@@ -1,0 +1,145 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { zonedDateInput } from "@/lib/dates";
+
+interface NewExpenseDialogProps {
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+export function NewExpenseDialog({ onClose, onSaved }: NewExpenseDialogProps) {
+  const [descripcion, setDescripcion] = useState("");
+  const [categoria, setCategoria] = useState("Operaciones");
+  const [monto, setMonto] = useState("");
+  const [metodo, setMetodo] = useState("Efectivo");
+  const [proveedor, setProveedor] = useState("");
+  const [notas, setNotas] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  // Mismo criterio que el pago: el día del negocio, no el día UTC del contenedor.
+  const [fecha, setFecha] = useState(() => zonedDateInput());
+  const [referencia, setReferencia] = useState("");
+
+  async function handleSave() {
+    if (!descripcion.trim() || !monto || Number(monto) <= 0) return;
+    setSaving(true);
+    const res = await fetch("/api/expenses", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        fecha: new Date(`${fecha}T12:00:00Z`).toISOString(),
+        referencia,
+        descripcion: descripcion.trim(),
+        categoria,
+        monto: Math.round(Number(monto) * 100),
+        metodo,
+        proveedor: proveedor.trim() || undefined,
+        notas: notas.trim() || undefined,
+      }),
+    }).catch(() => null);
+    setSaving(false);
+    if (res?.ok) onSaved();
+    else setError((await res?.json())?.error?.message ?? "No se pudo registrar el gasto");
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
+      onClick={onClose}
+    >
+      <div
+        className="my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="mb-4 font-semibold">Registrar Gasto</h3>
+        <div className="space-y-3">
+          {error && <p role="alert" className="text-destructive">{error}</p>}
+          <label className="block">Fecha<Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
+          <label className="block">Referencia<Input value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>
+          <div className="space-y-1.5">
+            <Label htmlFor="expense-descripcion">Descripción</Label>
+            <Input
+              id="expense-descripcion"
+              placeholder="Concepto del gasto"
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="expense-categoria">Categoría</Label>
+            <select
+              id="expense-categoria"
+              value={categoria}
+              onChange={(e) => setCategoria(e.target.value)}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+            >
+              <option value="Publicidad">Publicidad</option>
+              <option value="Operaciones">Operaciones</option>
+              <option value="Salarios">Salarios</option>
+              <option value="Servicios">Servicios</option>
+              <option value="Otros">Otros</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="expense-monto">Monto (MXN)</Label>
+            <Input
+              id="expense-monto"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="0.00"
+              value={monto}
+              onChange={(e) => setMonto(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="expense-metodo">Método de pago</Label>
+            <select
+              id="expense-metodo"
+              value={metodo}
+              onChange={(e) => setMetodo(e.target.value)}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+            >
+              <option value="Efectivo">Efectivo</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Tarjeta">Tarjeta</option>
+              <option value="Depósito">Depósito</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="expense-proveedor">Proveedor</Label>
+            <Input
+              id="expense-proveedor"
+              placeholder="Opcional"
+              value={proveedor}
+              onChange={(e) => setProveedor(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="expense-notas">Notas</Label>
+            <Textarea
+              id="expense-notas"
+              rows={3}
+              placeholder="Opcional"
+              value={notas}
+              onChange={(e) => setNotas(e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button disabled={!descripcion.trim() || !monto || Number(monto) <= 0 || saving} onClick={() => void handleSave()}>
+            Guardar
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

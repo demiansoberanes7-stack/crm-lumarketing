@@ -1,0 +1,368 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Sistema de diseño de Zorro Tech: chrome estilo Vercel (Geist) con acento
+  white-label. Neutros grises puros, bordes de 1px de bajo contraste, radios
+  ajustados y sombras mínimas; el color solo aparece en el acento de marca y en
+  los estados semánticos. Tipografía Geist para la interfaz, Instrument Serif
+  itálica para acentos editoriales y Geist Mono para etiquetas y horas.
+
+  El tema activo se selecciona con `data-theme` en <html> (ver src/lib/theme.ts):
+  el servidor lo escribe desde la cookie, así que no hay parpadeo.
+  Los tokens de acento (--accent*) se sobreescriben en runtime por el
+  white-label de la organización (Configuración → Marca), para AMBOS temas.
+*/
+@layer base {
+  :root {
+    color-scheme: light;
+
+    /* Neutros: lienzo ligeramente diferenciado, superficies blancas encima.
+       Es la relación de la referencia (fondo #FAFAFA, tarjeta #FFFFFF): sin
+       `--bg-app` el lienzo y las tarjetas eran el mismo blanco y los paneles
+       solo se distinguían por el borde. */
+    --bg-app: #fafafa;
+    --bg: #ffffff;
+    --bg-subtle: #fafafa;
+    --bg-panel: #f5f5f5;
+    --bg-hover: #f4f4f4;
+    --text: #171717;
+    --text-2: #737373;
+    --text-3: #a3a3a3;
+    --text-4: #d4d4d8;
+    --border: #eeeeee;
+    --border-strong: #e5e5e5;
+
+    /* Chat: entrante en gris neutro, saliente en el acento de marca */
+    --chat-bg: #fafafa;
+    --bubble-in: #f4f4f5;
+    --bubble-in-border: #e4e4e7;
+    --bubble-out: var(--accent-tint);
+    --bubble-out-border: var(--accent-soft);
+    --bubble-out-text: var(--text);
+
+    /* Acento (default: lima/verde Zorro Tech; el white-label lo sobreescribe) */
+    --accent: #65a30d;
+    --accent-hover: #55890b;
+    --accent-soft: #e3f6d3;
+    --accent-tint: #f6fbf1;
+    --accent-text: #497509;
+    --accent-fg: #ffffff;
+    /* Velo translúcido ENCIMA del acento (contadores dentro de un chip). */
+    --accent-veil: rgba(255, 255, 255, 0.22);
+    --bg-active: var(--accent-tint);
+
+    /* Estado: color puro + tríada (tint = fondo, soft = borde, text = tinta) */
+    --success: #16a34a;
+    --success-tint: #f0fdf4;
+    --success-soft: #bbf7d0;
+    --success-text: #15803d;
+
+    --warning: #d97706;
+    --warning-tint: #fffbeb;
+    --warning-soft: #fde68a;
+    --warning-text: #b45309;
+
+    --danger: #dc2626;
+    --danger-tint: #fef2f2;
+    --danger-soft: #fecaca;
+    --danger-text: #b91c1c;
+    --danger-fg: #ffffff;
+
+    --info: #65a30d;
+    --info-tint: #f6fbf1;
+    --info-soft: #e3f6d3;
+    --info-text: #497509;
+
+    /* Gráficas: paleta estilo starter (ámbar e índigo como voces principales,
+       el resto en tonos sólidos legibles). Cada color tiene su final (-end)
+       para los degradados de área/barra que ya usan los paneles. */
+    --chart-1: #d97706;
+    --chart-1-end: #f59e0b;
+    --chart-2: #6366f1;
+    --chart-2-end: #818cf8;
+    --chart-3: #0d9488;
+    --chart-3-end: #2dd4bf;
+    --chart-4: #ca8a04;
+    --chart-4-end: #facc15;
+    --chart-5: #7c3aed;
+    --chart-5-end: #a78bfa;
+    --chart-6: #db2777;
+    --chart-6-end: #f472b6;
+    --chart-track: #f4f4f5;
+    --chart-grid: #e4e4e7;
+    --chart-text: #71717a;
+    --chart-area-opacity: 0.25;
+    --chart-card-bg: var(--bg);
+    --chart-card-border: var(--border);
+    --chart-card-shadow: var(--shadow-sm);
+
+    /* Superficies auxiliares */
+    --overlay: rgba(10, 10, 10, 0.5);
+    --knob: #ffffff;
+    /* Cabecera translúcida (Tailwind 3 no aplica opacidad a var()). */
+    --header-bg: rgba(255, 255, 255, 0.85);
+
+    /* Radios: la escala separa CONTROLES de SUPERFICIES. Antes `rounded-lg`
+       (botones, campos, renglón del menú) y `rounded-xl` (tarjetas) apuntaban
+       al mismo token, así que subir el radio de la tarjeta redondeaba también
+       los botones. Ahora: chips 10, controles 12-14, tarjetas 20, paneles
+       grandes 24. */
+    --radius-sm: 10px;
+    --radius: 12px;
+    --radius-lg: 14px;
+    --radius-card: 20px;
+    --radius-card-lg: 24px;
+    /* `--shadow-xs` es el escalón que faltaba: Card y Button ya lo usaban y en
+       Tailwind 3 esa clase no existe, así que las tarjetas salían sin sombra. */
+    --shadow-xs: 0 1px 2px rgba(23, 23, 23, 0.04);
+    --shadow-sm: 0 1px 2px rgba(23, 23, 23, 0.04), 0 1px 3px rgba(23, 23, 23, 0.03);
+    --shadow-md: 0 6px 20px rgba(23, 23, 23, 0.06);
+    --shadow-pop: 0 24px 48px rgba(23, 23, 23, 0.1),
+      0 8px 16px rgba(23, 23, 23, 0.05);
+
+    /* Densidad de filas de conversación */
+    --row-py: 11px;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Neutros: escala zinc oscura, chrome Vercel */
+    --bg-app: #000000;
+    --bg: #0a0a0a;
+    --bg-subtle: #000000;
+    --bg-panel: #141414;
+    --bg-hover: #1a1a1a;
+    --text: #ededed;
+    --text-2: #a1a1aa;
+    --text-3: #71717a;
+    --text-4: #52525b;
+    --border: #262626;
+    --border-strong: #333333;
+
+    /* Chat */
+    --chat-bg: #000000;
+    --bubble-in: #1a1a1a;
+    --bubble-in-border: #262626;
+
+    /* Acento: lima aclarado para fondo oscuro; el white-label lo recalcula
+       (ver resolveAccentSet en lib/branding). */
+    --accent: #a3e635;
+    --accent-hover: #bef264;
+    --accent-soft: #2c3f14;
+    --accent-tint: #1c2910;
+    --accent-text: #bef264;
+    --accent-fg: #0f1419;
+    --accent-veil: rgba(0, 0, 0, 0.22);
+
+    /* Estado sobre fondo oscuro */
+    --success: #4ade80;
+    --success-tint: #052e16;
+    --success-soft: #14532d;
+    --success-text: #86efac;
+
+    --warning: #fbbf24;
+    --warning-tint: #291c05;
+    --warning-soft: #453009;
+    --warning-text: #fcd34d;
+
+    --danger: #f87171;
+    --danger-tint: #2a0f0f;
+    --danger-soft: #4a1515;
+    --danger-text: #fca5a5;
+    --danger-fg: #1a0a0a;
+
+    --info: #a3e635;
+    --info-tint: #1c2910;
+    --info-soft: #2c3f14;
+    --info-text: #bef264;
+
+    /* Gráficas: la misma paleta, acentuada para fondo oscuro */
+    --chart-1: #fbbf24;
+    --chart-1-end: #fcd34d;
+    --chart-2: #818cf8;
+    --chart-2-end: #a5b4fc;
+    --chart-3: #2dd4bf;
+    --chart-3-end: #5eead4;
+    --chart-4: #facc15;
+    --chart-4-end: #fde047;
+    --chart-5: #a78bfa;
+    --chart-5-end: #c4b5fd;
+    --chart-6: #f472b6;
+    --chart-6-end: #f9a8d4;
+    --chart-track: #27272a;
+    --chart-grid: #3f3f46;
+    --chart-text: #a1a1aa;
+    --chart-area-opacity: 0.35;
+    --chart-card-bg: var(--bg);
+    --chart-card-border: var(--border);
+    --chart-card-shadow: var(--shadow-sm);
+
+    --overlay: rgba(0, 0, 0, 0.7);
+    --knob: #d4d4d8;
+    --header-bg: rgba(10, 10, 10, 0.85);
+
+    /* Sombras: sobre oscuro necesitan más negro para leerse */
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.5);
+    --shadow-pop: 0 24px 48px rgba(0, 0, 0, 0.6),
+      0 8px 16px rgba(0, 0, 0, 0.4);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    /* El lienzo es el gris claro; las tarjetas (`--bg`) son el blanco encima. */
+    background: var(--bg-app);
+    @apply text-foreground antialiased;
+    letter-spacing: -0.01em;
+    text-rendering: optimizeLegibility;
+  }
+  /* El cascarón es la única superficie con scroll. Sin este candado, cualquier
+     caja en flujo fuera del shell (extensiones del navegador, nodos inyectados)
+     alarga el documento y la rueda, al agotar un scroller interno, arrastra el
+     rail y la cabecera fuera de pantalla sobre un vacío en blanco. */
+  html:has(.app-shell) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  /* Mosaico de marca: degradado del acento, como el favicon */
+  .brand-tile {
+    background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  }
+
+  /* Panel de gráfica: tarjeta plana del starter (sin halo ni degradado). */
+  .chart-card {
+    border-color: var(--chart-card-border);
+    background: var(--chart-card-bg);
+    box-shadow: var(--chart-card-shadow);
+  }
+
+  /* Cabecera translúcida con blur (Tailwind 3 no compone opacidad sobre var()). */
+  .header-surface {
+    background: var(--header-bg);
+  }
+
+  /* Tarjeta de KPI estilo starter: gradiente sutil del acento hacia arriba,
+     como `from-primary/5 to-card` (Tailwind 3 no compone opacidad sobre var()). */
+  .stat-card {
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--accent) 5%, var(--bg)),
+      var(--bg) 55%
+    );
+  }
+
+  /* Rejilla sutil del fondo del login, en neutro (chrome Vercel) */
+  .brand-grid {
+    background-image:
+      linear-gradient(to right, var(--border) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+    background-size: 52px 52px;
+    opacity: 0.5;
+    -webkit-mask-image: radial-gradient(
+      ellipse 90% 80% at 50% 20%,
+      #000 30%,
+      transparent 75%
+    );
+    mask-image: radial-gradient(ellipse 90% 80% at 50% 20%, #000 30%, transparent 75%);
+  }
+
+  /* Resplandores suaves que flotan detrás del formulario (momento de marca) */
+  .brand-glow {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(90px);
+    pointer-events: none;
+  }
+  .brand-glow-a {
+    width: 640px;
+    height: 640px;
+    right: -160px;
+    top: -120px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent) 14%, transparent),
+      transparent 65%
+    );
+    animation: brand-drift 14s ease-in-out infinite alternate;
+  }
+  .brand-glow-b {
+    width: 460px;
+    height: 460px;
+    left: -140px;
+    bottom: -180px;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent) 10%, transparent),
+      transparent 65%
+    );
+    animation: brand-drift 18s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes brand-drift {
+    from {
+      transform: translate(0, 0) scale(1);
+    }
+    to {
+      transform: translate(-40px, 30px) scale(1.08);
+    }
+  }
+
+  /* Fondo del hilo: plano, chrome limpio (sin resplandor decorativo). */
+  .thread-bg {
+    background-color: var(--chat-bg);
+  }
+
+  /* Etiqueta editorial en mono: "01 · BANDEJA", "ETAPA", "NOTAS" */
+  .kicker {
+    @apply font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-text-3;
+  }
+}
+
+/*
+  Safari en iOS hace zoom a la página cuando enfocas un campo cuya tipografía
+  mide menos de 16px, y luego no la devuelve: escribir en la Bandeja dejaba el
+  CRM descuadrado. Por debajo de `md` subimos el mínimo de TODO campo de texto
+  (los `select` quedan fuera: abren su propia rueda nativa y varios viven como
+  chips angostos). Va con `!important` a propósito — compite contra utilidades
+  de Tailwind (`text-sm`, `text-xs`) que ganan por especificidad de clase.
+*/
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

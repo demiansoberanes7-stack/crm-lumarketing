@@ -1,0 +1,650 @@
+{
+  "dialect": "postgresql",
+  "version": "7",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1789242298420,
+      "tag": "0000_baseline",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1789280474864,
+      "tag": "0001_conversation_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789370000000,
+      "tag": "0002_charge_quote_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1789426494185,
+      "tag": "0003_project_stages",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1789500000000,
+      "tag": "0004_archived_and_rename_stages",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1789600000000,
+      "tag": "0005_agent_ai_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1789700000000,
+      "tag": "0006_diagnostics_messaging",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1789800000000,
+      "tag": "0007_agent_ai_token_encrypted",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1789900000000,
+      "tag": "0008_tiktok_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1790000000000,
+      "tag": "0009_one_running_run_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1790100000000,
+      "tag": "0010_agent_pipeline_keywords",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1790200000000,
+      "tag": "0011_quote_archived_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1790300000000,
+      "tag": "0012_whatsapp_zernio",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1790400000000,
+      "tag": "0013_caltodo",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1790500000000,
+      "tag": "0014_caltodo_user_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1790600000000,
+      "tag": "0015_caltodo_contact",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1790700000000,
+      "tag": "0016_caltodo_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1790800000000,
+      "tag": "0017_booking_preserve_contact_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1790807200000,
+      "tag": "0018_supplier",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1790814400000,
+      "tag": "0019_drop_chatbot_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1790860800000,
+      "tag": "0020_project_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1790887200000,
+      "tag": "0021_drop_template",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1790890242156,
+      "tag": "0022_booking_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1790890280266,
+      "tag": "0023_catalog_product_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1790890320344,
+      "tag": "0024_integration_ads",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1790995907539,
+      "tag": "0025_automation_execution",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1790995908539,
+      "tag": "0026_project_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1791407431757,
+      "tag": "0027_task_calendar_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1791500371425,
+      "tag": "0028_contact_medium",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1791600000001,
+      "tag": "0029_quote_item_org",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1791600000002,
+      "tag": "0030_lead_is_primary",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1791600000003,
+      "tag": "0031_acquisition_channel",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1791600000004,
+      "tag": "0032_campaign_ad_offer",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1791600000005,
+      "tag": "0033_attribution_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1791600000006,
+      "tag": "0034_activity_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1791600000007,
+      "tag": "0035_service_cost",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1791600000008,
+      "tag": "0036_sync_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1791600000009,
+      "tag": "0037_experiment",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1791600000010,
+      "tag": "0038_lead_qualification",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1791600000011,
+      "tag": "0039_loss_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1791600000012,
+      "tag": "0040_marketplace_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1791600000013,
+      "tag": "0041_bulk_campaigns_note_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1791600000014,
+      "tag": "0042_agent_profile_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1791600000015,
+      "tag": "0043_agent_profile_extra_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1791600000016,
+      "tag": "0044_integration_credentials_encrypted",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1791600000017,
+      "tag": "0045_watsi_copilot",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1791600000018,
+      "tag": "0046_google_business",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1791600000019,
+      "tag": "0047_automation_active_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1791600000020,
+      "tag": "0048_campaign_insight",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1791600000021,
+      "tag": "0049_social_comment",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1791600000022,
+      "tag": "0050_campaign_metric_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1791840000000,
+      "tag": "0051_copilot_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1791843600000,
+      "tag": "0052_watsi_message_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1791900000000,
+      "tag": "0053_catalog_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1791960000000,
+      "tag": "0054_marketplace_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1791960000001,
+      "tag": "0055_catalog_drop_image_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1791960000002,
+      "tag": "0056_intel",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1791970000001,
+      "tag": "0057_intel_geo",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1791980000001,
+      "tag": "0058_intel_video_meta",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1791990000001,
+      "tag": "0059_intel_gt",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1792000000002,
+      "tag": "0061_intel_provider_creds",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1792000000003,
+      "tag": "0062_mcp_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1792000000004,
+      "tag": "0063_contact_purchase",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1792000000005,
+      "tag": "0064_mcp_oauth_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1792000000006,
+      "tag": "0065_security_buckets",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1792000000007,
+      "tag": "0066_intel_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1792000000008,
+      "tag": "0067_mcp_oauth_dcr",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1792000000009,
+      "tag": "0068_mcp_action_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1792000000010,
+      "tag": "0069_ciclo_comercial",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1792000000011,
+      "tag": "0070_google_oauth_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1792000000012,
+      "tag": "0071_multi_oportunidad_atribucion",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1792000000013,
+      "tag": "0072_project_item_product",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1792000000014,
+      "tag": "0073_google_ads_metric",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1792000000015,
+      "tag": "0074_sales_strategy",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1792000000016,
+      "tag": "0060_intel_cred_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1792000000017,
+      "tag": "0076_drop_strategy",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1792000000018,
+      "tag": "0077_intel_trending",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1792000000019,
+      "tag": "0078_instance_admin_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1792000000020,
+      "tag": "0079_project_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1792000000021,
+      "tag": "0080_whatsapp_templates_optin",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1792000000022,
+      "tag": "0081_agent_channel_ai",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1792000000023,
+      "tag": "0082_quote_client_phone",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1792000000024,
+      "tag": "0083_prospect_dismissal",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1792000000025,
+      "tag": "0084_branches",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1792000000026,
+      "tag": "0085_email_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1792000000027,
+      "tag": "0087_citas_usuario_google_por_usuario",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1792000000028,
+      "tag": "0088_product_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1792000000029,
+      "tag": "0089_google_sync_citas",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1792000000030,
+      "tag": "0090_product_costs",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1792000000031,
+      "tag": "0086_email_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1792000000032,
+      "tag": "0091_customer_roster",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1792000000033,
+      "tag": "0092_inbound_webhook_events",
+      "breakpoints": true
+    }
+  ]
+}

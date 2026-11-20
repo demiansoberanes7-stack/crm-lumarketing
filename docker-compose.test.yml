@@ -1,0 +1,76 @@
+name: lumark-crm-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${E2E_POSTGRES_PASSWORD:-e2e-local-only-password}
+      POSTGRES_DB: zorro_test
+    volumes:
+      - e2e_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d zorro_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  browser:
+    build:
+      context: .
+      target: test
+    environment:
+      # Chrome navega a https:// cualquier host SIN punto (`app`) y da
+      # ERR_SSL_PROTOCOL_ERROR; con punto sí usa http.
+      APP_BASE_URL: http://lumark.test:3000
+      DATABASE_URL: postgres://postgres:${E2E_POSTGRES_PASSWORD:-e2e-local-only-password}@postgres:5432/zorro_test
+    depends_on:
+      - app
+    profiles: [browser]
+
+  app:
+    image: lumark-crm-check
+    build:
+      context: .
+      target: deps
+    command: ["sh", "-c", "CI=true pnpm install --no-frozen-lockfile 2>&1 | tail -3 && MIGRATIONS_DIR=/app/drizzle node scripts/migrate.mjs && exec pnpm dev --hostname 0.0.0.0"]
+    ports:
+      - "127.0.0.1:3101:3000"
+    environment:
+      APP_BASE_URL: http://localhost:3000
+      DATABASE_URL: postgres://postgres:${E2E_POSTGRES_PASSWORD:-e2e-local-only-password}@postgres:5432/zorro_test
+      BETTER_AUTH_SECRET: ${E2E_BETTER_AUTH_SECRET:-e2e-local-only-secret-for-vocero-test}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      META_WEBHOOK_VERIFY_TOKEN: lumark-local-test-webhook
+      BOT_API_KEY: lumark-local-test-bot-key
+      WA_MOCK_ENABLED: "true"
+      NODE_ENV: development
+      NODE_OPTIONS: --max-old-space-size=4096
+      META_GRAPH_BASE_URL: http://localhost:3000/api/dev/wa-mock/graph
+      OPENROUTER_BASE_URL: http://localhost:3000/api/dev/ai-mock
+      ALLOW_SIGNUP: "true"
+      AGENT_COALESCE_MS: "200"
+      CHANNELS: whatsapp,instagram,messenger
+      WHATSAPP_ZERNIO_ENABLED: "true"
+      ZERNIO_BASE_URL: http://localhost:3000/api/dev/zernio-mock
+      # El E2E de webhooks de salida se apunta a sí mismo por http://localhost.
+      WEBHOOK_TRUSTED_HOSTS: localhost,127.0.0.1,preview
+      # El navegador E2E entra por el alias con punto (ver servicio `browser`);
+      # los guiones corridos desde el host usan el puerto publicado.
+      TRUSTED_ORIGINS: http://lumark.test:3000,http://127.0.0.1:3101,http://localhost:3101
+      MEDIA_DIR: /data/media
+      CI: "true"
+    networks:
+      default:
+        aliases:
+          - lumark.test
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+      - /data/media
+
+volumes:
+  e2e_postgres_data:

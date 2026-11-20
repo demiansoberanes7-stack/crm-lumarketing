@@ -1,0 +1,444 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Info, Search, Sparkles, UserRound, X, Mail } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import type { ConversationDto } from "@/lib/types";
+import { CHANNEL_ACTIVATION, CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import { ChannelBadge } from "@/components/channel-badge";
+import { matchesQuery } from "@/lib/search";
+import { cn } from "@/lib/utils";
+import { ContactAvatar } from "@/components/avatar";
+import { LoadError } from "@/components/load-error";
+import { Button } from "@/components/ui/button";
+import { formatTime, previewText } from "./helpers";
+
+/* Puntos de etapa con la paleta de la landing: azul, ámbar, verde WhatsApp. */
+const STAGE_DOT: Record<string, string> = {
+  Nuevo: "#8391aa",
+  "En conversación": "#0d5bff",
+  Interesado: "#f2a71b",
+  Cliente: "#1fb35b",
+  Perdido: "#d94a4a",
+};
+const STAGE_DOT_FALLBACK = "#8391aa";
+
+function EmptyState({ onSeeded }: { onSeeded: () => void }) {
+  const [seeding, setSeeding] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function seed() {
+    setSeeding(true);
+    const res = await fetch("/api/seed/demo", { method: "POST" }).catch(
+      () => null
+    );
+    setSeeding(false);
+    if (res?.ok) onSeeded();
+    else setFailed(true);
+  }
+
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="font-serif text-[21px] italic leading-tight text-foreground">
+        Sin conversaciones todavía
+      </p>
+      <p className="text-xs text-text-3">
+        Cuando alguien escriba por cualquiera de tus canales conectados, la
+        conversación aparecerá aquí en tiempo real.
+      </p>
+      {!failed && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={seeding}
+          onClick={() => void seed()}
+        >
+          <Sparkles className="h-4 w-4" strokeWidth={1.7} />
+          {seeding ? "Cargando demo…" : "Cargar datos de demostración"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function ConversationList({
+  conversations: conversationsProp,
+  loadFailed = false,
+  onRetry,
+  channels,
+  enabledChannels,
+  selectedId,
+  onSelect,
+  onSeeded,
+}: {
+  conversations: ConversationDto[] | null;
+  /** La última lectura de la lista falló: no es lo mismo que «no hay chats». */
+  loadFailed?: boolean;
+  onRetry?: () => void;
+  /** Todo el catálogo de canales: se pinta entero, encendido o no. */
+  channels: readonly Channel[];
+  /** Canales encendidos en esta instancia (ADR-001). */
+  enabledChannels: readonly Channel[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onSeeded: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [stage, setStage] = useState<string>("all");
+  const channelParam = useSearchParams().get("channel");
+  // Un enlace a un canal apagado no debe dejar la lista vacía sin explicación:
+  // se abre en "Todas" y el aviso sale al pulsar el chip.
+  const [inbox, setInbox] = useState<Channel | "all">(
+    enabledChannels.includes(channelParam as Channel)
+      ? (channelParam as Channel)
+      : "all"
+  );
+  // Canal apagado cuyo chip se pulsó: explica qué variable lo enciende.
+  const [notice, setNotice] = useState<Channel | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [emailUnread, setEmailUnread] = useState(0);
+
+  /**
+   * Rescate de lo tecleado ANTES de que hidratara el JS. La caja se pinta en
+   * el HTML del servidor, así que se puede escribir en ella mientras carga la
+   * página; al montar, React la dejaba vacía y esas pulsaciones se perdían en
+   * silencio (el usuario veía la lista entera "sin filtrar"). Por eso el input
+   * es NO controlado: el DOM manda y aquí solo adoptamos su valor.
+   */
+  useEffect(() => {
+    const typed = inputRef.current?.value ?? "";
+    if (typed) setQuery(typed);
+  }, []);
+
+  /**
+   * Distintivo de correos sin leer sobre el ícono Mail. Se consulta al montar
+   * y cada minuto (el buzón sincroniza en segundo plano): no hay evento SSE de
+   * email, así que el refresco es por sondeo. Si la llamada falla (sin sesión,
+   * red caída) el contador simplemente no aparece — jamás tumba la bandeja.
+   */
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      const res = await fetch("/api/email/stats").catch(() => null);
+      if (!alive || !res?.ok) return;
+      const data = (await res.json().catch(() => null)) as { unread?: number } | null;
+      if (data && typeof data.unread === "number") setEmailUnread(data.unread);
+    }
+    void load();
+    const id = setInterval(() => void load(), 60_000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  const loading = conversationsProp === null;
+  const conversations = conversationsProp ?? [];
+  // Solo NOMBRE y TELÉFONO, como cualquier filtro de contactos. Antes también
+  // miraba el preview, y como el agente nombra al dueño en sus propios
+  // mensajes, buscar ese nombre devolvía media bandeja. Encima era una
+  // búsqueda de mensajes a medias: solo el último de cada hilo, no el historial.
+  const searched = conversations.filter(
+    (c) =>
+      matchesQuery(query, {
+        text: [c.contact.name],
+        phone: c.contact.phone,
+      }) && (stage === "all" || c.stageName === stage)
+  );
+  // La bandeja elegida es el filtro de AFUERA: "Todas" y "No leídas" cuentan
+  // dentro de ella, no sobre la suma de los dos canales.
+  const inInbox =
+    inbox === "all" ? searched : searched.filter((c) => c.channel === inbox);
+  const inboxCount = (ch: Channel) =>
+    searched.filter((c) => c.channel === ch).length;
+  const unreadCount = inInbox.filter((c) => c.unreadCount > 0).length;
+  const visible =
+    filter === "unread" ? inInbox.filter((c) => c.unreadCount > 0) : inInbox;
+  // Con un solo canal encendido no hay bandejas que distinguir: ni marca en
+  // los renglones ni filtro. La pantalla queda exactamente como antes de 014.
+  const multiChannel = channels.length > 1;
+
+  // Etapas presentes en la bandeja, en el orden en que llegan del pipeline.
+  const stages: string[] = [];
+  for (const c of conversations) {
+    if (c.stageName && !stages.includes(c.stageName)) stages.push(c.stageName);
+  }
+
+  function clearQuery() {
+    if (inputRef.current) inputRef.current.value = "";
+    setQuery("");
+    inputRef.current?.focus();
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="border-b px-4 pb-3 pt-4">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <h2 className="text-[17px] font-bold tracking-tight">Bandeja</h2>
+          <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
+          {multiChannel && (
+            <div className="ml-auto flex max-w-full items-center gap-1 overflow-x-auto">
+              <Link href="/inbox?channel=email" title={emailUnread > 0 ? `Ver buzón de correo · ${emailUnread} sin leer` : "Ver buzón de correo"} aria-label="Ver buzón de correo" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-text-3 hover:bg-accent">
+                <span className="relative">
+                  <Mail size={14} />
+                  {emailUnread > 0 && (
+                    <span className="absolute -right-1.5 -top-1.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full border-[1.5px] border-background bg-brand px-0.5 text-[9px] font-bold leading-none text-brand-fg">
+                      {emailUnread > 99 ? "99+" : emailUnread}
+                    </span>
+                  )}
+                </span>
+              </Link>
+              {channels.map((ch) => {
+                const enabled = enabledChannels.includes(ch);
+                const on = enabled && inbox === ch;
+                return (
+                  <button
+                    key={ch}
+                    onClick={() => {
+                      if (!enabled) {
+                        setNotice((current) => (current === ch ? null : ch));
+                        return;
+                      }
+                      setNotice(null);
+                      setInbox(on ? "all" : ch);
+                    }}
+                    aria-pressed={enabled ? on : undefined}
+                    title={
+                      !enabled
+                        ? `${CHANNEL_LABEL[ch]}: apagado en este despliegue`
+                        : on
+                          ? "Ver todas las bandejas"
+                          : `Ver solo ${CHANNEL_LABEL[ch]}`
+                    }
+                    className={cn(
+                      "flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-2 text-[11.5px] font-medium transition-colors",
+                      on
+                        ? "border-brand bg-brand-veil text-foreground"
+                        : enabled
+                          ? "text-text-3 hover:bg-accent"
+                          : "border-dashed border-border-strong text-text-3 opacity-50 hover:opacity-90",
+                      inbox !== "all" && !on && enabled && "opacity-45"
+                    )}
+                  >
+                    <ChannelBadge
+                      channel={ch}
+                      className={cn(
+                        "h-[13px] w-[13px] rounded-[4px]",
+                        !enabled && "grayscale"
+                      )}
+                    />
+                    {enabled ? inboxCount(ch) : "—"}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        {notice && (
+          <p className="mb-3 flex items-start gap-2 rounded-md border border-border-strong bg-subtle p-2.5 text-[11.5px] leading-relaxed text-text-2">
+            <Info
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-text"
+              strokeWidth={1.8}
+            />
+            <span className="min-w-0">
+              <strong className="font-semibold text-foreground">
+                {CHANNEL_LABEL[notice]}
+              </strong>{" "}
+              está apagado en este despliegue.
+              {CHANNEL_ACTIVATION[notice] ? (
+                <>
+                  {" "}
+                  Para encenderlo agrega{" "}
+                  <code className="break-all rounded bg-background px-1 py-0.5 font-mono text-[11px] text-foreground">
+                    {CHANNEL_ACTIVATION[notice]}
+                  </code>{" "}
+                  a las variables del servidor y reconstruye.
+                </>
+              ) : (
+                <> Todavía no hay una forma de activarlo en esta instancia.</>
+              )}
+            </span>
+          </p>
+        )}
+        <div className="flex items-center gap-2 rounded-full border border-border-strong bg-background px-3.5 py-[7px] shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
+          <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
+          <input
+            ref={inputRef}
+            placeholder="Buscar por nombre o teléfono…"
+            aria-label="Buscar conversación"
+            defaultValue=""
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-full bg-transparent text-[13px] outline-none placeholder:text-text-3"
+          />
+          {query && (
+            <button
+              onClick={clearQuery}
+              aria-label="Limpiar búsqueda"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-text-3 hover:bg-accent hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-1.5 border-b px-4 py-2.5">
+        {(
+          [
+            { id: "all", label: "Todas", count: inInbox.length },
+            { id: "unread", label: "No leídas", count: unreadCount },
+          ] as const
+        ).map((f) => (
+          <button
+            key={f.id}
+            onClick={() => setFilter(f.id)}
+            className={cn(
+              "flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12.5px] font-semibold transition-colors",
+              filter === f.id
+                ? "border-brand bg-brand text-brand-fg"
+                : "border-border-strong bg-background text-text-2 hover:border-text-3"
+            )}
+          >
+            {f.label}
+            <span
+              className={cn(
+                "rounded-full px-1.5 text-[11px]",
+                filter === f.id ? "bg-brand-veil" : "bg-secondary text-text-3"
+              )}
+            >
+              {f.count}
+            </span>
+          </button>
+        ))}
+
+        {stages.length > 0 && (
+          <select
+            value={stage}
+            onChange={(e) => setStage(e.target.value)}
+            aria-label="Filtrar por etapa del embudo"
+            className={cn(
+              "ml-auto min-h-11 min-w-[110px] max-w-[42%] truncate rounded-full border px-2 text-[12.5px] font-semibold transition-colors",
+              stage === "all"
+                ? "border-border-strong bg-background text-text-2 hover:border-text-3"
+                : "border-brand bg-brand text-brand-fg"
+            )}
+          >
+            <option value="all">Toda etapa</option>
+            {stages.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      <div className="flex-1 overflow-y-auto overscroll-contain">
+        {loading ? (
+          <p className="p-6 text-center text-xs text-text-3">Cargando…</p>
+        ) : loadFailed && conversations.length === 0 ? (
+          <LoadError
+            message="No se pudo leer la bandeja."
+            detail="«Sin conversaciones» sería que nadie escribió; esto es otra cosa: la lista no llegó. Reintenta y, si sigue, avisa."
+            onRetry={onRetry}
+          />
+        ) : conversations.length === 0 ? (
+          <EmptyState onSeeded={onSeeded} />
+        ) : visible.length === 0 ? (
+          <p className="p-6 text-center text-xs text-text-3">
+            {inbox === "all"
+              ? "Sin resultados para este filtro."
+              : `Todavía no hay conversaciones de ${CHANNEL_LABEL[inbox]}.`}
+          </p>
+        ) : (
+          <ul>
+            {visible.map((c) => {
+              const unread = c.unreadCount > 0;
+              const active = selectedId === c.id;
+              return (
+                <li key={c.id} className="relative border-b border-border">
+                  {active && (
+                    <span className="absolute inset-y-0 left-0 w-[3px] bg-brand" />
+                  )}
+                  <button
+                    onClick={() => onSelect(c.id)}
+                    className={cn(
+                      "flex w-full items-start gap-[11px] px-4 py-[var(--row-py)] text-left transition-colors",
+                      active ? "bg-[var(--bg-active)]" : "hover:bg-subtle"
+                    )}
+                  >
+                    <span className="relative shrink-0">
+                      <ContactAvatar name={c.contact.name} seed={c.contact.id} size="lg" />
+                      {c.windowOpen && (
+                        <span className="absolute bottom-0 right-0 h-[11px] w-[11px] rounded-full border-[2.5px] border-background bg-success" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {multiChannel && <ChannelBadge channel={c.channel} />}
+                          <span
+                            className={cn(
+                              "truncate text-sm",
+                              unread ? "font-[680]" : "font-semibold"
+                            )}
+                          >
+                            {c.contact.name}
+                          </span>
+                        </span>
+                        <span
+                          className={cn(
+                            "shrink-0 font-mono text-[10.5px] tracking-[0.02em]",
+                            unread ? "font-semibold text-brand" : "text-text-3"
+                          )}
+                        >
+                          {formatTime(c.lastMessageAt)}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 flex items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            "truncate text-[13px]",
+                            unread ? "font-medium text-text-2" : "text-text-3"
+                          )}
+                        >
+                          {previewText(c.preview)}
+                        </span>
+                        {unread && (
+                          <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[10.5px] font-semibold text-brand-fg">
+                            {c.unreadCount}
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-1.5 flex items-center gap-1.5">
+                        {c.stageName && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-background px-2 py-0.5 text-[11px] font-medium text-text-2">
+                            <span
+                              className="h-[7px] w-[7px] rounded-full"
+                              style={{
+                                background: STAGE_DOT[c.stageName] ?? STAGE_DOT_FALLBACK,
+                              }}
+                            />
+                            {c.stageName}
+                          </span>
+                        )}
+                        {c.handoffAt && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-warning-soft bg-warning-tint px-2 py-0.5 text-[11px] text-warning-text">
+                            <UserRound className="h-3 w-3" strokeWidth={1.7} />
+                            Atención humana
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

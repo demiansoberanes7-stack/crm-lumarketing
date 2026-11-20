@@ -1,0 +1,4 @@
+{
+  "comment": "Exenciones del gate de migraciones. Cada entrada necesita tag, reason y until (YYYY-MM-DD). Se borra sola cuando el .sql aparece: el guardia convierte esa entrada en error.",
+  "waived": []
+}
