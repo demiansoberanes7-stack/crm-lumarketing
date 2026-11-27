@@ -8,14 +8,12 @@ import {
   DollarSign,
   Factory,
   Headset,
-  LineChart,
   Server,
   ShoppingBag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { KpiCard, formatCurrency, formatPercent } from "./kpi-card";
 import { HealthSection } from "./health-section";
-import { AdsMetricsSection } from "./ads-section";
 import { OriginLegend, OriginGroup } from "./metric-badge";
 
 // Todo lo que dibuja con recharts se pide aparte (ssr: false): el dashboard es
@@ -29,7 +27,6 @@ const ReceivablesSection = dynamic(() => import("./sections/receivables-section"
 const ProfitabilitySection = dynamic(() => import("./sections/profitability-section").then((m) => m.ProfitabilitySection), { ssr: false });
 const InboxSection = dynamic(() => import("./sections/inbox-section").then((m) => m.InboxSection), { ssr: false });
 const ContactsSection = dynamic(() => import("./sections/contacts-section").then((m) => m.ContactsSection), { ssr: false });
-const MarketingSection = dynamic(() => import("./marketing-section").then((m) => m.MarketingSection), { ssr: false });
 const CommercialSection = dynamic(() => import("./commercial-section").then((m) => m.CommercialSection), { ssr: false });
 const GanttSection = dynamic(() => import("./gantt-section").then((m) => m.GanttSection), { ssr: false });
 const FunnelSection = dynamic(() => import("./funnel-section").then((m) => m.FunnelSection), { ssr: false });
@@ -116,19 +113,14 @@ interface DashboardData {
     projects: { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[];
     tasks: { id: string; title: string; status: string; priority: string | null; startDate: string; endDate: string | null }[];
   };
-  ads: {
-    attributedLeads: number; attributedConversations: number; convertedFromAds: number;
-    conversions: { sent: number; pending: number; failed: number };
-  };
   velocity: { closedThisPeriod: number; avgDaysToClose: number; fastestCloseDays: number; slowestCloseDays: number };
-  margin: { serviceCostTotal: number; contribution: number; contributionPct: number | null; byService: { name: string; amount: number }[] };
   funnels: {
     commercial: { stage: string; value: number }[];
     channel: { stage: string; value: number }[];
     byChannel: { name: string; count: number }[];
   };
   health: {
-    errors24h: { automations: number; webhooks: number; capi: number; messages: number; total: number };
+    errors24h: { automations: number; webhooks: number; messages: number; total: number };
   };
 }
 
@@ -245,8 +237,6 @@ export function DashboardClient({ userName }: { userName: string }) {
               trend={data.profitability.netIncome === 0 ? "neutral" : data.profitability.netIncome > 0 ? "up" : "down"}
               trendValue={`${formatPercent(data.profitability.margin)} margen`} />
             <KpiCard title="Por Cobrar" value={formatCurrency(data.receivables.totalPending)} subtitle={`${data.receivables.overdueCount} vencidos`} />
-            <KpiCard title="Margen de contribución" value={formatCurrency(data.margin.contribution)}
-              subtitle={data.margin.contributionPct != null ? `${formatPercent(data.margin.contributionPct)} tras costos de servicio` : "Sin costos de servicio"} />
             <KpiCard title="Proyectos activos" value={data.projects.active} subtitle={`${data.projects.archived} archivados`} />
           </div>
           <ProfitabilitySection data={data.profitability} />
@@ -266,16 +256,6 @@ export function DashboardClient({ userName }: { userName: string }) {
             hint="De nuevos prospectos a cliente activo. Haz clic en una etapa para ver la caída." />
           <QuotesSection data={data.quotes} />
           <CommercialSection period={period} />
-        </Department>
-
-        {/* ── MARKETING / PUBLICIDAD ───────────── */}
-        <Department id="mkt" title="Marketing · Publicidad" icon={<LineChart className="h-4 w-4" />} defaultOpen={false}>
-          <OriginGroup origin="external" label="Datos de la plataforma (GA4)">
-            <MarketingSection period={period} />
-          </OriginGroup>
-          <OriginGroup origin="mixed" label="Atribución ads → CRM">
-            <AdsMetricsSection ads={data.ads} />
-          </OriginGroup>
           <OriginGroup origin="system" label="Clientes del CRM">
             <ContactsSection data={data.contacts} />
           </OriginGroup>

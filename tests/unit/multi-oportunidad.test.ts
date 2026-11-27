@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   recordLeadCreated: vi.fn(),
   publishWebhook: vi.fn(),
-  recordLeadFirstTouch: vi.fn(),
   onLeadCreated: vi.fn(),
 }));
 
@@ -57,9 +56,6 @@ vi.mock("@/server/leads/stage-history", () => ({
 vi.mock("@/server/webhooks/dispatcher", () => ({
   publishWebhook: mocks.publishWebhook,
 }));
-vi.mock("@/server/attribution/touch", () => ({
-  recordLeadFirstTouch: mocks.recordLeadFirstTouch,
-}));
 vi.mock("@/server/automation-events", () => ({
   onLeadCreated: mocks.onLeadCreated,
 }));
@@ -81,7 +77,6 @@ beforeEach(() => {
   });
   mocks.recordLeadCreated.mockResolvedValue(undefined);
   mocks.publishWebhook.mockResolvedValue(undefined);
-  mocks.recordLeadFirstTouch.mockResolvedValue(true);
   mocks.onLeadCreated.mockResolvedValue(undefined);
 });
 

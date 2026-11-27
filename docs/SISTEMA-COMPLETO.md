@@ -45,7 +45,7 @@
 30. [Guía de Configuración por Canal](#30-guía-de-configuración-por-canal)
 31. [Troubleshooting](#31-troubleshooting)
 32. [Glosario](#32-glosario)
-33. [Inteligencia de mercado](#33-inteligencia-de-mercado)
+33. [Inteligencia de mercado (retirada)](#33-inteligencia-de-mercado)
 34. [Agenda y Citas](#34-agenda-y-citas)
 35. [Capas del shell: rail, cabecera y tooltips](#35-capas-del-shell-rail-cabecera-y-tooltips)
 
@@ -1713,11 +1713,11 @@ tocar el archivo versionado.
 #### 3. Variables de Entorno
 El `.env` del servidor es la única fuente de secretos. **El compose es una lista nominal**:
 una variable que no aparece en su bloque `environment:` no llega al proceso aunque exista
-en `.env` (así fue como `INTEL` y las banderas de MCP «no hacían nada»). Mínimo:
+en `.env` (así fue como una bandera de MCP «no hacía nada»). Mínimo:
 ```
 DOMAIN, APP_BASE_URL, POSTGRES_PASSWORD, BETTER_AUTH_SECRET, ENCRYPTION_KEY,
 META_WEBHOOK_VERIFY_TOKEN, META_APP_SECRET, CHANNELS, MEDIA_DIR, ALLOW_SIGNUP,
-OPENROUTER_API_TOKEN, INTEL/AGENDA/ATRIBUCION/GOOGLE_BUSINESS (banderas), MCP_*
+OPENROUTER_API_TOKEN, AGENDA/ATRIBUCION/GOOGLE_BUSINESS (banderas), MCP_*
 ```
 Editar el `.env` con `>>` es un fallo conocido: si la última línea no termina en salto,
 las variables se pegan (`MCP_AUDIT_RETENTION_DAYS=180MCP_DCR_ENABLED=true`). Reescribir
@@ -2234,7 +2234,11 @@ es un fallo de permisos ni de `MEDIA_DIR`.
 
 ---
 
-## 33. Inteligencia de mercado (`/inteligencia`)
+## 33. Inteligencia de mercado
+
+> Este apartado describe una versión anterior del CRM. Inteligencia de mercado,
+> sus rutas y sus tablas se retiraron del código activo en la migración `0093_remove_intel`.
+> No habilites `INTEL` ni uses estas instrucciones para configurar la instancia actual.
 
 Módulo opt-in de investigación: qué se busca en el país, dónde, en qué formato y
 contra quién. No toca el pipeline ni envía nada: solo lee, guarda y muestra.

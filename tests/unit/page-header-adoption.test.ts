@@ -25,8 +25,6 @@ const PANTALLAS: Array<[string, string]> = [
   ["src/components/finance/balance-client.tsx", "Finanzas · Balance"],
   ["src/components/suppliers/suppliers-client.tsx", "Operación · Proveedores"],
   ["src/components/broadcasts/broadcasts-client.tsx", "Campañas por correo"],
-  ["src/components/inteligencia/intel-client.tsx", "Crecimiento · Inteligencia"],
-  ["src/components/analytics/analytics-client.tsx", "Crecimiento · Analítica"],
   ["src/components/automations/automations-client.tsx", "Operación · Automatizaciones"],
   ["src/app/(app)/bookings/page.tsx", "Operación · Citas"],
   ["src/app/(app)/settings/layout.tsx", "Sistema · Configuración"],

@@ -5,7 +5,7 @@ import { POST as postAiTest } from "@/app/api/settings/ai/test/route";
 /**
  * Rutas owner-only de la clave LLM compartida (agente + copiloto):
  * guardar/conservar/quitar la clave y probar la conexión — con la semántica
- * "····" = conservar la guardada, igual que las credenciales INTEL.
+ * "····" = conservar la guardada.
  */
 
 const h = vi.hoisted(() => ({

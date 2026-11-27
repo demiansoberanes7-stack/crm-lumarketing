@@ -227,7 +227,7 @@ export async function buildCopilotContext(
     const [business] = await db.select({ status: schema.googleBusinessCredentials.status }).from(schema.googleBusinessCredentials).where(scoped(schema.googleBusinessCredentials.organizationId, organizationId)).limit(1);
     const emailCount = await db.select({ count: sql<number>`count(*)::int` }).from(schema.emailAccount).where(scoped(schema.emailAccount.organizationId, organizationId, eq(schema.emailAccount.enabled, true)));
     return [
-      ...["meta_ads", "google_ads", "ga4", "automation_rules"].map((provider) => `- ${provider}: ${configured.has(provider) ? "configuración guardada; no es prueba en vivo" : "sin configurar"}`),
+      ...["automation_rules"].map((provider) => `- ${provider}: ${configured.has(provider) ? "configuración guardada; no es prueba en vivo" : "sin configurar"}`),
       `- Google Calendar: ${calendar?.status ?? "sin configurar"}`,
       `- Google Business Profile: ${business?.status ?? "sin configurar"}`,
       `- Cuentas de correo habilitadas: ${emailCount[0]?.count ?? 0}`,

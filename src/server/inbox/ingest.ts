@@ -20,9 +20,6 @@ import {
   type ResolvedIdentity,
 } from "@/server/inbox/identity";
 import { applyStatusUpdate } from "@/server/inbox/status";
-import { atribucionEnabled } from "@/server/attribution/flag";
-import { recordAttribution } from "@/server/attribution/store";
-import { recordReferralTouch } from "@/server/attribution/touch";
 import { onLeadActivity } from "@/server/inbox/lead-activity";
 import { captureContactPhoneFromText } from "@/server/inbox/phone-capture";
 import { requeueWaitingBroadcasts } from "@/server/broadcasts/requeue";
@@ -493,29 +490,6 @@ export async function ingestInboundMessage(input: {
     contact.id,
     { channel: contact.channel as Channel, threadRef: input.threadRef ?? null }
   );
-
-  // 016 — Si el mensaje viene de un anuncio, capturar su origen ANTES del
-  // dedup de mensaje: es idempotente por sí mismo (el primer referral gana) y
-  // así un reintento de Meta que llegue con el referral no lo pierde por
-  // haberse cortado antes en el dedup. Solo con la bandera encendida: una
-  // instancia que no atribuye no guarda identificadores de clic (ADR-001).
-  if (input.referral && atribucionEnabled()) {
-    await recordAttribution({
-      organizationId,
-      contactId: contact.id,
-      conversationId: conversation.id,
-      referral: input.referral,
-    });
-    // Y el ÚLTIMO toque en `attribution_event` (UTMs de la URL del anuncio,
-    // clic, campaña). El primero ya se anotó al nacer la oportunidad.
-    await recordReferralTouch({
-      organizationId,
-      contactId: contact.id,
-      conversationId: conversation.id,
-      referral: input.referral,
-      occurredAt: toDate(input.timestamp),
-    });
-  }
 
   const waTimestamp = toDate(input.timestamp);
 

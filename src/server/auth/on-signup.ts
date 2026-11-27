@@ -65,8 +65,8 @@ async function pickFreeSlug(tx: Tx, name: string): Promise<string> {
  * Configuración mínima que un negocio necesita para que la instancia le sirva:
  * pipeline, catálogo de canales, motivos de pérdida y perfil del agente.
  *
- * Todo lo demás (etapas de proyecto, términos de INTEL, ajustes de agenda,
- * credenciales de WhatsApp) se crea perezosamente al primer uso, así que
+ * Todo lo demás (etapas de proyecto, ajustes de agenda, credenciales de
+ * WhatsApp) se crea perezosamente al primer uso, así que
  * sembrar estas cuatro tablas es suficiente para que un negocio nuevo no
  * aparezca vacío ni roto.
  */

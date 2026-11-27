@@ -1,8 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
- * 0044 — Las credenciales de integraciones (Meta Ads, Google Ads, GA4,
- * reglas de automatización) se guardan cifradas con AES-256-GCM en un
+ * 0044 — Las reglas de automatización configurables se guardan cifradas con AES-256-GCM en un
  * triple cipher/iv/tag; el jsonb legado es solo fallback de lectura.
  */
 
@@ -50,11 +49,11 @@ describe("credenciales de integraciones (0044)", () => {
   it("saveIntegration guarda el triple cifrado y el jsonb queda vacío", async () => {
     const { saveIntegration } = await import("@/server/integrations");
     selectedRows.queue.push([]); // no existe → insert
-    const credentials = { accessToken: "EAAB-token-secreto-meta", adAccountId: "act_123" };
-    await saveIntegration("org_1", "meta_ads", credentials);
+    const credentials = { rules: [{ trigger: "lead_created", text: "seguimiento" }] };
+    await saveIntegration("org_1", "automation_rules", credentials);
 
     const row = insertedRows[0]!;
-    expect(JSON.stringify(row)).not.toContain("EAAB-token-secreto-meta");
+    expect(JSON.stringify(row)).not.toContain("seguimiento");
     expect(row.credentials).toEqual({});
     expect(row.credentialsCipher).toBeTruthy();
     expect(row.credentialsIv).toBeTruthy();
@@ -79,7 +78,7 @@ describe("credenciales de integraciones (0044)", () => {
     selectedRows.queue.push([{
       id: "int_1",
       organizationId: "org_1",
-      provider: "google_ads",
+      provider: "automation_rules",
       credentials: {},
       credentialsCipher: encrypted.cipher,
       credentialsIv: encrypted.iv,
@@ -87,7 +86,7 @@ describe("credenciales de integraciones (0044)", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     }]);
-    const integration = await getIntegration("org_1", "google_ads");
+    const integration = await getIntegration("org_1", "automation_rules");
     expect(integration?.credentials).toEqual(credentials);
   });
 
@@ -96,15 +95,15 @@ describe("credenciales de integraciones (0044)", () => {
     selectedRows.queue.push([{
       id: "int_legacy",
       organizationId: "org_1",
-      provider: "ga4",
-      credentials: { propertyId: "properties/999", serviceAccountJson: "{}" },
+      provider: "automation_rules",
+      credentials: { rules: [{ trigger: "lead_created" }] },
       credentialsCipher: null,
       credentialsIv: null,
       credentialsTag: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     }]);
-    const integration = await getIntegration("org_1", "ga4");
-    expect(integration?.credentials.propertyId).toBe("properties/999");
+    const integration = await getIntegration("org_1", "automation_rules");
+    expect(integration?.credentials.rules).toEqual([{ trigger: "lead_created" }]);
   });
 });

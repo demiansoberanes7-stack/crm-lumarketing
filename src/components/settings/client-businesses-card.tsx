@@ -146,7 +146,7 @@ export function ClientBusinessesCard() {
           </CardTitle>
           <CardDescription>
             Cada negocio es un tenant aislado: sus contactos, conversaciones,
-            proyectos y datos de inteligencia no se ven entre sí. Pulsa un negocio
+            proyectos y configuraciones no se ven entre sí. Pulsa un negocio
             para cambiar la contraseña de sus cuentas o eliminarlo.
           </CardDescription>
         </CardHeader>

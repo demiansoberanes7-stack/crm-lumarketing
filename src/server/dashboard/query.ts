@@ -92,24 +92,10 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
         from message join conversation on conversation.id = message.conversation_id
         where ${scope(schema.message)} and message.direction = 'in' and message.created_at between ${from} and ${to}
       ),
-      attr as (
-        select distinct contact_id from attribution_event
-        where ${scope(schema.attributionEvent)} and campaign_id is not null
-          and contact_id is not null and occurred_at between ${from} and ${to}
-      ),
-      attr_conv as (
-        select distinct conversation_id from attribution_event
-        where ${scope(schema.attributionEvent)} and campaign_id is not null
-          and conversation_id is not null and occurred_at between ${from} and ${to}
-      ),
       won as (
         select p.id, p.contact_id, p.updated_at as closed_at, contact.created_at as contact_created
         from p join contact on contact.id = p.contact_id and ${scope(schema.contact)}
         where p.archived_at is null and p.estado = 'cerrado' and p.updated_at between ${from} and ${to}
-      ),
-      svc as (
-        select service, cost_cents from service_cost
-        where ${scope(schema.serviceCost)} and (effective_to is null or effective_to >= ${from})
       ),
       auto_err as (
         select count(*) as n from automation_execution
@@ -120,11 +106,6 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
         select count(*) as n from outbound_delivery
         where ${scope(schema.outboundDelivery)} and created_at >= ${to} - interval '24 hours'
           and (status = 'failed' or (last_status_code is not null and last_status_code >= 400) or last_error is not null)
-      ),
-      capi_fail as (
-        select count(*) as n from conversion_event
-        where ${scope(schema.conversionEvent)} and created_at >= ${to} - interval '24 hours'
-          and (error is not null or status = 'error')
       ),
       msg_fail as (
         select count(*) as n from message
@@ -250,27 +231,11 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
                    else null end as "endDate"
             from t where estado <> 'terminado' order by due_date nulls last, created_at limit 50`)}
         ),
-        'ads', jsonb_build_object(
-          'attributedLeads', (select count(*) from attr),
-          'attributedConversations', (select count(*) from attr_conv),
-          'convertedFromAds', (select count(*) from won where contact_id in (select contact_id from attr)),
-          'conversions', (select jsonb_build_object(
-            'sent', count(*) filter (where status = 'sent'),
-            'pending', count(*) filter (where status = 'pending'),
-            'failed', count(*) filter (where status = 'error' or error is not null)
-          ) from conversion_event where ${scope(schema.conversionEvent)} and created_at between ${from} and ${to})
-        ),
         'velocity', jsonb_build_object(
           'closedThisPeriod', (select count(*) from won),
           'avgDaysToClose', coalesce((select avg(extract(epoch from (closed_at - contact_created)) / 86400) from won where closed_at >= contact_created), 0),
           'fastestCloseDays', coalesce((select min(extract(epoch from (closed_at - contact_created)) / 86400) from won where closed_at >= contact_created), 0),
           'slowestCloseDays', coalesce((select max(extract(epoch from (closed_at - contact_created)) / 86400) from won where closed_at >= contact_created), 0)
-        ),
-        'margin', jsonb_build_object(
-          'serviceCostTotal', (select coalesce(sum(cost_cents), 0) from svc),
-          'contribution', cash.gross - (select coalesce(sum(cost_cents), 0) from svc),
-          'contributionPct', 100.0 * (cash.gross - (select coalesce(sum(cost_cents), 0) from svc)) / nullif(cash.gross, 0),
-          'byService', ${list(sql`select coalesce(nullif(trim(service), ''), 'Sin servicio') as name, sum(cost_cents) as amount from svc group by 1 order by amount desc, name`)}
         ),
         'funnels', jsonb_build_object(
           'commercial', jsonb_build_array(
@@ -292,9 +257,8 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
           'errors24h', jsonb_build_object(
             'automations', (select n from auto_err),
             'webhooks', (select n from ob_fail),
-            'capi', (select n from capi_fail),
             'messages', (select n from msg_fail),
-            'total', (select n from auto_err) + (select n from ob_fail) + (select n from capi_fail) + (select n from msg_fail)
+            'total', (select n from auto_err) + (select n from ob_fail) + (select n from msg_fail)
           )
         )
       ) as data from cash

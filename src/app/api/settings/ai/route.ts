@@ -16,7 +16,7 @@ const putSchema = z.object({ token: z.string().trim().max(512) }).strict();
 
 /**
  * PUT: guarda o reemplaza la clave (cifrada en BD). Un token vacío o
- * enmascarado ("····") conserva la guardada — misma semántica que INTEL.
+ * enmascarado ("····") conserva la guardada.
  */
 export const PUT = withOwner(async (session, req: Request) => {
   const body = await parseBody(req, putSchema);

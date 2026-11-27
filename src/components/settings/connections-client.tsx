@@ -22,14 +22,10 @@ type Diagnostics = { status: ConnectionStatus };
 /** Estado de las conexiones que no son de mensajería (resuelto en una sola llamada). */
 type ConnectionsStatus = {
   status: Record<string, string>;
-  meta_ads_account: string | null;
-  ga4_property: string | null;
-  google_ads_customer: string | null;
   calendar_id: string | null;
   google_business_last_sync: string | null;
   mercado_libre_last_polled: string | null;
   email_accounts: string[];
-  intel_last_ingest: string | null;
 };
 
 const CONNECTIONS = [
@@ -42,47 +38,8 @@ const CONNECTIONS = [
   { key: "webchat", statusKey: "webchat", channel: "webchat", name: "Chat del sitio", href: "/settings/webchat", detail: "Burbuja de chat para tu web; los visitantes aparecen en la Bandeja.", activationSetting: null },
 ] as const;
 
-/** Conexiones de datos/publicidad: se resuelven con /api/settings/connections-status. */
+/** Conectores activos del negocio. Marketing/ads heredados fueron retirados. */
 const DATA_CONNECTIONS = [
-  {
-    key: "intel",
-    name: "Inteligencia de Mercado",
-    href: "/settings/intel",
-    detail: "SerpApi y Apify para Google Trends, token INEGI-DENUE para competencia local.",
-    activationSetting: "INTEL=on",
-    hint: null as string | null,
-    account: (s: ConnectionsStatus) =>
-      s.intel_last_ingest
-        ? `Último feed ${new Date(s.intel_last_ingest).toLocaleString("es-MX")}`
-        : null,
-  },
-  {
-    key: "meta_ads",
-    name: "Meta Ads",
-    href: "/settings/marketing",
-    detail: "Token de acceso y cuenta de anuncios para leer campañas de Facebook e Instagram.",
-    activationSetting: null as string | null,
-    hint: "Si Meta devuelve OAuthException 190 (subcode 460), el token del System User fue invalidado: regeneralo en Business Suite → Usuarios del sistema con permiso ads_read.",
-    account: (s: ConnectionsStatus) => s.meta_ads_account,
-  },
-  {
-    key: "ga4",
-    name: "Google Analytics 4",
-    href: "/settings/marketing",
-    detail: "Propiedad GA4 con service account para importar métricas de tráfico y conversiones.",
-    activationSetting: null,
-    hint: null as string | null,
-    account: (s: ConnectionsStatus) => s.ga4_property ? `Propiedad ${s.ga4_property}` : null,
-  },
-  {
-    key: "google_ads",
-    name: "Google Ads",
-    href: "/settings/marketing",
-    detail: "Cuenta de cliente con developer token para leer campañas y costos de Google Ads.",
-    activationSetting: null,
-    hint: null,
-    account: (s: ConnectionsStatus) => s.google_ads_customer ? `Cliente ${s.google_ads_customer}` : null,
-  },
   {
     key: "calendar",
     name: "Google Calendar",
@@ -116,15 +73,6 @@ const DATA_CONNECTIONS = [
       s.mercado_libre_last_polled
         ? `Última lectura ${new Date(s.mercado_libre_last_polled).toLocaleString("es-MX")}`
         : null,
-  },
-  {
-    key: "capi",
-    name: "Conversions API (Meta)",
-    href: "/settings/ads",
-    detail: "Dataset de Meta para enviar eventos de conversión desde el CRM (atribución de anuncios).",
-    activationSetting: "ATRIBUCION=on",
-    hint: null,
-    account: () => null,
   },
   {
     key: "email",

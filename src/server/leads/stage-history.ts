@@ -3,7 +3,6 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import type { LossReason, StageChangeSource, StageKind } from "@/lib/types";
-import { reportStageChange } from "@/server/attribution/conversions";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 
 /**
@@ -188,20 +187,6 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
       toStageName: target.name,
     };
   });
-
-  // 016 — Atribución: si esta instancia la tiene encendida, entrar a la etapa
-  // que el negocio marcó como "lead calificado" o a una etapa ganada se le
-  // reporta a Meta. Best-effort y ya fuera de la transacción: un fallo aquí
-  // jamás puede costar el movimiento del lead, que ya está en firme.
-  if (result.ok && result.changed && toStageKind !== null && !movingArchivedLead) {
-    await reportStageChange({
-      organizationId: input.organizationId,
-      leadId: result.lead.id,
-      contactId: result.lead.contactId,
-      toStageId: result.lead.stageId,
-      toStageKind,
-    });
-  }
 
   // Webhooks de salida: el sistema externo del dueño se entera del movimiento
   // por aquí. Best-effort y ya fuera de la transacción, igual que arriba.

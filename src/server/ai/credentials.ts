@@ -5,8 +5,7 @@ import { getEnv, isAiConfigured } from "@/lib/env";
 /**
  * Clave LLM compartida del agente (bandeja) y del copiloto: UNA sola clave por
  * organización, guardada cifrada (AES-256-GCM, triple cipher/iv/tag) en las
- * columnas `ai_token_*` de `agent_profile`. Misma semántica que las
- * credenciales INTEL: un token "····" o vacío en el body conserva el guardado,
+ * columnas `ai_token_*` de `agent_profile`. Un token "····" o vacío en el body conserva lo guardado,
  * y `null` lo borra para volver al respaldo de la variable de entorno.
  *
  * Prioridad de resolución (resolveAiConfig): la clave guardada desde

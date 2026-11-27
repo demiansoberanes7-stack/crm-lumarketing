@@ -11,7 +11,9 @@ const prefixes = {
   message: "msg",
   lead: "ld",
   stage: "stg",
+  pipelineStage: "stg",
   leadStageEvent: "lse",
+  leadAsignacionEvento: "lae",
   credentials: "cred",
   agentProfile: "agp",
   kbEntry: "kb",
@@ -24,10 +26,6 @@ const prefixes = {
   offeredSlot: "ofs",
   zoomCredentials: "zcred",
   googleCredentials: "gcred",
-  // 016 — atribución de anuncios
-  adAttribution: "att",
-  conversionEvent: "cve",
-  capiSettings: "capi",
   // Zorro Tech — módulos nuevos
   wahaCredentials: "waha",
   outboundWebhook: "wh",
@@ -40,7 +38,6 @@ const prefixes = {
   projectStep: "prjs",
   catalogProduct: "cat",
   productImage: "pimg",
-  productCostLine: "pcst",
   quote: "qt",
   quoteItem: "qti",
   quoteEvent: "qte",
@@ -52,22 +49,12 @@ const prefixes = {
   supplier: "sup",
   integration: "int",
   automationExecution: "aex",
-  // Ciclo 1 — modelo comercial, atribución, métricas
+  // Catálogos y eventos operacionales del CRM
   acquisitionChannel: "ach",
-  campaign: "cmp",
-  adSet: "ads",
-  adCreative: "acr",
-  offer: "ofr",
-  attributionEvent: "aev",
   activityEvent: "act",
-  serviceCost: "scst",
   syncState: "syn",
-  experiment: "exp_",
-  experimentVariant: "exv",
-  experimentObservation: "exo",
   qualificationCriteria: "qc",
   lossReason: "lr",
-  marketplaceOrder: "mo",
   contactNote: "ctn",
   broadcastCampaign: "bcm",
   broadcastRecipient: "bcr",
@@ -80,23 +67,8 @@ const prefixes = {
   googleBusinessReview: "gbr",
   // Credenciales OAuth de Mercado Libre (canal mercado_libre)
   marketplaceCredentials: "mlc",
-  // Insights de campañas de anuncios (Meta Ads)
-  campaignInsight: "cmi",
   // Comentarios públicos de publicaciones (canal comments)
   socialComment: "soc",
-  // Inteligencia de mercado (bandera INTEL)
-  intelCredentials: "ikc",
-  intelTerm: "itr",
-  intelSnapshot: "isn",
-  intelVideo: "ivd",
-  intelSearch: "isg",
-  intelGeo: "ige",
-  // Inteligencia de mercado — Google Trends
-  intelGtSnapshot: "igs",
-  intelGtRegion: "igr",
-  intelGtRelated: "irl",
-  intelGtTrending: "itd",
-  intelJob: "ijb",
   mcpCode: "mcpc",
   mcpToken: "mcpt",
   mcpClient: "mcpcl",
@@ -108,17 +80,35 @@ const prefixes = {
   serviceOrder: "os",
   serviceOrderEvent: "ose",
   googleOauthState: "gos",
-  // Métricas de Google Ads
-  googleAdsMetric: "gam",
   // Prospectos descartados (0083)
   prospectDismissal: "pdis",
   // Sucursales e inventario por sucursal (0084)
   branch: "br",
   branchInventory: "bri",
+  property: "prop",
+  propertyListing: "pub",
+  propertyListingEvent: "ple",
+  propertyAssignment: "pasg",
+  propertyPhoto: "pph",
+  // Titulares/cotitulares y bitácora fiscal (031)
+  parteInmobiliaria: "pin",
+  propiedadTitular: "pti",
+  accesoBitacora: "acb",
   // Plantillas de correo reutilizables (0086)
   emailTemplate: "etpl",
   // Bandeja durable de webhooks entrantes (0092)
   inboundWebhookEvent: "whev",
+  // Etiquetas, Rentas, Expedientes, Visitas y Ficha PDF (0102)
+  propertyTag: "ptag",
+  propertyTagAssignment: "ptga",
+  rentalContract: "rcon",
+  rentalCharge: "rchg",
+  rentalPayment: "rpay",
+  expediente: "expd",
+  expedienteDocumento: "edoc",
+  visitaInmobiliaria: "vis",
+  visitaInmobiliariaEvento: "vise",
+  fichaPdfEvento: "fpdf",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

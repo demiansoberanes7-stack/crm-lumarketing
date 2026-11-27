@@ -34,6 +34,10 @@ function safeRealpath(target: string): string | undefined {
   }
 }
 
+function isWithin(root: string, target: string): boolean {
+  return target === root || target.startsWith(root + sep);
+}
+
 /**
  * Lo que se puede servir **sin sesión**.
  *
@@ -71,14 +75,32 @@ export function resolveMediaFile(orgId: string, ...segments: string[]): string |
   const root = resolve(mediaRootDir(), orgId);
   const candidate = resolve(root, ...segments);
   if (!candidate.startsWith(root + sep)) return null;
-  if (!existsSync(candidate)) return candidate;
+  const realRoot = safeRealpath(root);
+  if (!existsSync(candidate)) {
+    // When creating a new file, the leaf has no realpath yet. Walk upward to
+    // the nearest existing parent so a symlinked subdirectory cannot redirect
+    // writes outside this organization's media tree.
+    if (realRoot !== undefined) {
+      let ancestor = resolve(candidate, "..");
+      while (ancestor !== root) {
+        const realAncestor = safeRealpath(ancestor);
+        if (realAncestor !== undefined) {
+          if (!isWithin(realRoot, realAncestor)) return null;
+          break;
+        }
+        const parent = resolve(ancestor, "..");
+        if (parent === ancestor || !isWithin(root, parent)) return null;
+        ancestor = parent;
+      }
+    }
+    return candidate;
+  }
 
   // Un eslabón simbólico dentro del árbol podría apuntar fuera: se contrasta el
   // camino real del archivo contra el camino real de la raíz.
   const real = safeRealpath(candidate);
   if (real === undefined) return null;
-  const realRoot = safeRealpath(root);
-  if (realRoot !== undefined && !real.startsWith(realRoot + sep)) return null;
+  if (realRoot !== undefined && !isWithin(realRoot, real)) return null;
   return real;
 }
 

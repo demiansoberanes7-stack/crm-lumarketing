@@ -72,10 +72,4 @@ describe("los sumideros siguen anclados al saneado", () => {
     expect(src).not.toMatch(/href=\{`mailto:/);
     expect(src).not.toMatch(/href=\{`tel:/);
   });
-
-  it("el export de Inteligencia comparte el escapado del servidor", () => {
-    const src = leer("src", "components", "inteligencia", "intel-export.ts");
-    expect(src.match(/import \{ escapeCsvCell \} from "@\/lib\/csv"/)).not.toBeNull();
-    expect(src).toContain("escapeCsvCell(String(v))");
-  });
 });

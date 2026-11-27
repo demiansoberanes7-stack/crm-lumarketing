@@ -4948,11 +4948,7 @@
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false,
-          "default": null,
-          "references": null,
-          "onDelete": null,
-          "onUpdate": null,
-          "generated": null
+          "default": null
         }
       },
       "indexes": {

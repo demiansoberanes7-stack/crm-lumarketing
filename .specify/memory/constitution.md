@@ -1,63 +1,50 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Versión: 1.3.0 → 1.4.0
+Versión: 1.4.0 → 2.0.0
 
 Cambios:
-  - Principio II "Soberanía / Self-Hosted" → EXPANDIDO: la lista cerrada de
-    dependencias de runtime gana una tercera categoría, **conectores
-    opcionales**, admisible SOLO bajo cinco condiciones (apagados por defecto
-    tras una bandera de despliegue, aislados tras adaptador dedicado con
-    contrato público, instancia completa sin ellos con degradación definida,
-    credenciales cifradas del propio negocio, y verificables en CI apagados y
-    encendidos). La frase de prohibición se acota: de "PROHIBIDO en v1 … y
-    servicios de Google" a "PROHIBIDO como dependencia del núcleo", con la vía
-    única del conector opcional para servicios de terceros.
-  - Principios I, III, IV, V, VI, VII, VIII y IX: íntegros (sin cambio).
-  - "Restricciones de Plataforma y Seguridad": sin cambio — su regla de
-    aislamiento tras adaptadores dedicados ya cubre a los conectores.
-  - Governance: sin cambio.
+  - Principio VIII "Foco Vertical" → REDEFINIDO: el producto pasa de CRM
+    genérico de WhatsApp a CRM inmobiliario mexicano para propiedades de venta,
+    renta, leads, visitas, contratos, cobranza y expedientes.
+  - Canales aprobados por el dueño para esta implementación: WhatsApp, Instagram
+    y Messenger por Zernio; transports directos WAHA/Meta no forman parte del
+    alcance de canales de este producto. Zernio sigue sujeto a las condiciones
+    de conector del Principio II.
+  - Principios I–VII y IX, soberanía, aislamiento de tenant, cifrado,
+    idempotencia, specs previas y verificación: conservados.
+  - Governance: sin cambio; los cambios de modelo de datos siguen requiriendo
+    ciclo SDD completo.
 
-Bump: MINOR (1.3.0 → 1.4.0) — expansión material de un principio; no elimina ni
-redefine nada de forma incompatible: una instancia default sigue cumpliendo
-exactamente la promesa vigente ("un VPS, un dominio, credenciales de Meta y un
-token de OpenRouter. Nada más").
-
-Motivación:
-  El canal de Instagram (014 / ADR-001) entró como integración opcional detrás
-  de CHANNELS sin tocar este principio, porque es la misma Meta Graph API del
-  canal permitido. El motor de agendamiento (feature 015) necesita Zoom y
-  Google — proveedores nuevos — y el principio no daba ninguna vía, ni siquiera
-  apagados por defecto; la única salida habría sido "cada quien su fork", que
-  ADR-001 ya demostró insostenible (la rama 004-motor-agenda quedó irrescatable
-  en 26 días: 76 commits atrás y migración colisionada). La soberanía que el
-  principio protege no se toca: el costo lo paga únicamente la instancia que
-  enciende la bandera y pega SUS credenciales, y la condición 5 lo vuelve
-  verificable en vez de prometido.
-  Propuesta por escrito y ratificación del responsable (2026-08-26):
-  specs/015-motor-agenda-universal/enmienda-constitucional.md.
+Bump: MAJOR (1.4.0 → 2.0.0) — reemplaza el foco vertical del producto. La
+ratificación explícita del dueño se recibió el 2026-11-19 al elegir
+"Enmendarla a inmobiliaria"; motivación y alcance se limitan a la inmobiliaria
+de México descrita en PROMPT-2-IAS.md.
 
 Plantillas dependientes:
-  - .specify/templates/spec-template.md — ✅ compatible (sin cambios).
-  - .specify/templates/plan-template.md — ✅ compatible; su Constitution Check
-    se evalúa contra esta versión (un conector externo pasa el gate si y solo
-    si cumple las cinco condiciones).
-  - .specify/templates/tasks-template.md — ✅ compatible.
-  - CLAUDE.md — ✅ actualizado en este mismo cambio (regla de Soberanía).
+  - .specify/templates/spec-template.md — estructuralmente compatible; el
+    Constitution Check debe evaluarse contra el nuevo dominio inmobiliario.
+  - .specify/templates/plan-template.md — compatible; propiedades/rentas y
+    contratos de datos requieren ciclo completo antes de implementar.
+  - .specify/templates/tasks-template.md — compatible.
+  - CLAUDE.md y documentación activa del producto — actualizar para que no
+    sigan definiendo el objetivo como CRM genérico de Zorro Tech.
 
 TODOs diferidos:
-  - Deuda documental heredada de la 1.3.0 (features entre `003` y la app 1.2.0
-    sin spec): sigue igual; esta enmienda no la toca.
+  - Resolver la generación de snapshots/migraciones Drizzle antes de la
+    siguiente migración del modelo inmobiliario.
+  - Retirar los módulos explícitos restantes de Etapa 0 y obtener decisión del
+    dueño sobre `commercial`.
 -->
 
-# Vocero CRM Constitution
+# Lumark Propiedades Constitution
 
-Vocero CRM es un CRM de WhatsApp con agente de IA, open source (MIT), self-hosted y
-gratuito, diseñado para que las agencias de IA lo desplieguen en el VPS de sus
-clientes: una instancia = un negocio. Esta constitución define las reglas no
-negociables del producto. Aplica a todas las fases del flujo de trabajo (specify,
-plan, tasks, implement). Cualquier conflicto entre una decisión de implementación y
-esta constitución SE RESUELVE A FAVOR de esta constitución.
+Lumark Propiedades es un CRM inmobiliario para una inmobiliaria de México que
+comercializa terrenos, casas y departamentos y administra rentas. Conserva el
+enfoque self-hosted y una instancia por negocio del CRM base. Esta constitución
+define las reglas no negociables del producto y aplica a todas las fases (specify,
+plan, tasks, implement). Cualquier conflicto entre una decisión de implementación
+y esta constitución SE RESUELVE A FAVOR de esta constitución.
 
 ## Core Principles
 
@@ -217,25 +204,40 @@ Las decisiones tomadas sin contexto suficiente se documentan para revisión huma
 **Rationale**: Las decisiones implícitas bajo incertidumbre son la principal fuente
 de deuda oculta; hacerlas visibles permite corregirlas a tiempo.
 
-### VIII. Foco Vertical — CRM de Conversaciones y Leads de WhatsApp
+### VIII. Foco Vertical — CRM inmobiliario de propiedades, conversaciones y rentas
 
-Es un CRM de conversaciones y leads de WhatsApp que las agencias despliegan para
-negocios. No es plataforma de marketing masivo, ni constructor visual de flujos, ni
-herramienta de scraping. Lo que no ayude a *atender, organizar y convertir
-conversaciones de WhatsApp de UN negocio* se rechaza.
+El producto sirve a una inmobiliaria mexicana que vende terrenos, casas y
+departamentos, renta inmuebles y administra contratos/cobros de renta. Debe unir
+el inventario de propiedades con contactos, leads, conversaciones, visitas,
+ofertas, cierres, arrendamientos y expedientes. No es una plataforma de marketing
+masivo, scraping de portales, constructor visual genérico de flujos ni SaaS
+centralizado multiempresa.
 
-- El modelo de datos y los flujos MUST reflejar ese dominio: contactos que escriben
-  por WhatsApp, conversaciones con ventana de 24h, leads en un pipeline, un agente
-  de IA que atiende con el conocimiento del negocio y escala a humanos.
-- WhatsApp Cloud API es el canal; el producto es el CRM. Features de canal que no
-  sirvan a atender/organizar/convertir (broadcast masivo, scraping de números,
-  flujos visuales genéricos) quedan FUERA del alcance de v1.
-- Toda feature MUST servir a la agencia que despliega o al negocio que opera UNA
-  instancia. Lo que solo sirva a una plataforma centralizada (billing, planes,
-  multi-instancia) queda FUERA.
+- El modelo MUST separar el inmueble físico de su publicación/operación; conservar
+  el historial de asignación de asesores, visitas, etapas y contratos.
+- WhatsApp, Instagram y Messenger se conectan exclusivamente por el adaptador
+  Zernio aprobado por el dueño para esta implementación. No se añaden rutas
+  directas a WAHA/Meta para estos canales; cualquier cambio requiere evaluación
+  contra el Principio II y una decisión escrita.
+- La IA solo puede citar precios y características presentes en la ficha vigente;
+  negociación, precio final y documentos se escalan a un humano.
+- Los asesores ven las propiedades activas y editan las asignadas; los datos
+  fiscales completos quedan reservados al administrador. Documentos y fotos
+  inmobiliarias permanecen privados y todo acceso sensible se audita.
+- Dinero se almacena en centavos con moneda explícita MXN/USD; fechas de negocio
+  respetan la zona horaria de la organización. Cobros periódicos deben ser
+  idempotentes y no reescribir períodos ya emitidos.
+- Toda feature MUST servir al negocio inmobiliario que opera UNA instancia:
+  administrar inventario, atender interesados, cerrar operaciones o cumplir el
+  servicio posterior de renta. Funciones que no sirvan a esos flujos quedan
+  FUERA de alcance.
+- WhatsApp/Zernio, Google Calendar, correo y mapas se integran mediante
+  adaptadores según el Principio II; credenciales y disponibilidad externa no
+  pueden bloquear el guardado de los datos centrales de la operación.
 
-**Rationale**: Un foco vertical explícito mantiene el modelo de datos alineado con el
-negocio real y da un criterio claro para aceptar o rechazar alcance.
+**Rationale**: un foco inmobiliario explícito alinea publicaciones, leads,
+visitas, contratos y cobranza, sin confundirlos con catálogo de productos,
+campañas o servicios del CRM base.
 
 ### IX. Verificación de Comportamiento en Vivo (NO NEGOCIABLE)
 
@@ -334,4 +336,4 @@ práctica, convención o preferencia; ante un conflicto, gana la constitución.
 - **Propagación**: al enmendar la constitución se revisan y, si procede, se actualizan
   las plantillas dependientes (plan, spec, tasks).
 
-**Version**: 1.4.0 | **Ratified**: 2026-07-09 | **Last Amended**: 2026-08-26
+**Version**: 2.0.0 | **Ratified**: 2026-07-09 | **Last Amended**: 2026-11-19

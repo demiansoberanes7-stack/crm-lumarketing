@@ -2,6 +2,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { PIPELINE_INMOBILIARIO_KEY } from "@/lib/pipeline-inmobiliario/stages";
 import { getBranding } from "@/server/branding";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,13 @@ export const GET = withAuth(async (session) => {
   const stages = await db
     .select()
     .from(schema.pipelineStage)
-    .where(scoped(schema.pipelineStage.organizationId, session.organizationId))
+      .where(
+        scoped(
+          schema.pipelineStage.organizationId,
+          session.organizationId,
+          eq(schema.pipelineStage.pipelineKey, PIPELINE_INMOBILIARIO_KEY),
+        ),
+      )
     .orderBy(asc(schema.pipelineStage.position));
 
   const leads = await db
@@ -51,7 +58,9 @@ export const GET = withAuth(async (session) => {
       id: s.id,
       name: s.name,
       position: s.position,
-      kind: s.kind,
+        kind: s.kind,
+        stageKey: s.stageKey,
+        pipelineKey: s.pipelineKey,
     })),
     leads: leads.map((r) => ({
       id: r.lead.id,

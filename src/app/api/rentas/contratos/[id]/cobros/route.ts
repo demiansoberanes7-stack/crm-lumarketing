@@ -1,0 +1,29 @@
+import { z } from "zod";
+import { apiError, parseBody, withAuth } from "@/lib/api";
+import { normalizarRol } from "@/server/permisos/policy";
+import { generateMonthlyCharge, listRentalCharges } from "@/server/rentas/service";
+
+export const dynamic = "force-dynamic";
+
+export const GET = withAuth(async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  if (!normalizarRol(session.role)) return apiError(403, "forbidden", "Sin permiso");
+  const { id } = await ctx.params;
+  const charges = await listRentalCharges(session.organizationId, session, id);
+  return Response.json({ charges });
+});
+
+export const POST = withAuth(async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  if (normalizarRol(session.role) !== "administrador") {
+    return apiError(403, "forbidden", "Solo administrador puede emitir cobros");
+  }
+  const { id } = await ctx.params;
+  const parsed = await parseBody(
+    req,
+    z.object({
+      periodKey: z.string().regex(/^\d{4}-\d{2}$/),
+    })
+  );
+  if (!parsed.ok) return parsed.response;
+  const result = await generateMonthlyCharge(session.organizationId, id, parsed.data.periodKey);
+  return Response.json(result, { status: result.created ? 201 : 200 });
+});

@@ -1,4 +1,4 @@
-import { CommercialRegistrationPage } from "@/components/commercial/registration-page";
+import { redirect } from "next/navigation";
 
 export const metadata = {
   // El `template` del layout raíz añade la marca del negocio: aquí solo va la
@@ -7,5 +7,5 @@ export const metadata = {
 };
 
 export default function CommercialPage() {
-  return <CommercialRegistrationPage />;
+  redirect("/dashboard");
 }

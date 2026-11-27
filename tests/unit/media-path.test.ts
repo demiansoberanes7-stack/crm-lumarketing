@@ -72,6 +72,13 @@ describe("resolveMediaFile", () => {
     expect(resolveMediaFile(ORG, "escape.png")).toBeNull();
   });
 
+  it("rechaza una ruta de escritura con un directorio padre enlazado fuera del negocio", () => {
+    const outside = join(root, "outside");
+    mkdirSync(outside, { recursive: true });
+    symlinkSync(outside, join(root, ORG, "properties"), "dir");
+    expect(resolveMediaFile(ORG, "properties", "prop_1", "new-photo.png")).toBeNull();
+  });
+
   it("sin segmentos no hay ruta", () => {
     expect(resolveMediaFile(ORG)).toBeNull();
   });
@@ -183,4 +190,3 @@ describe("publicMediaResponse", () => {
     expect(readFileSync(join(root, ORG, "catalog", "abc123.png"), "utf8")).toBe("png-falso");
   });
 });
-

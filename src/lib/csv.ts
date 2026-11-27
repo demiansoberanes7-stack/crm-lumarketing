@@ -111,9 +111,8 @@ const PURE_NUMBER = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
 
 /**
  * Escapa un valor para celda CSV: comillas según RFC 4180 y blindaje de
- * fórmulas. Se exporta porque el export de Inteligencia (`intel-export.ts`) se
- * hace en el navegador y necesita la MISMA regla; duplicarla es cómo una de
- * las dos se queda vieja.
+ * fórmulas. Se exporta para que distintas pantallas reutilicen la misma regla;
+ * duplicarla es cómo una de ellas se queda vieja.
  */
 export function escapeCsvCell(value: string): string {
   const safe =

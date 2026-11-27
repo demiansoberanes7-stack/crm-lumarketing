@@ -4,7 +4,6 @@ import { newId } from "@/lib/db/ids";
 import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
 import { recordLeadCreated } from "@/server/leads/stage-history";
-import { recordLeadFirstTouch } from "@/server/attribution/touch";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import type { StageChangeSource } from "@/lib/types";
 
@@ -216,14 +215,6 @@ export async function createLeadForContact(input: {
   publishWebhook(input.organizationId, "lead.created", {
     lead: { id: creado.id, stageId: creado.stageId },
     contactId: input.contactId,
-  });
-
-  // Primer toque de atribución del contacto (first touch). Best-effort: la
-  // atribución nunca puede tumbar el alta de la oportunidad.
-  await recordLeadFirstTouch({
-    organizationId: input.organizationId,
-    contactId: input.contactId,
-    occurredAt: input.at ?? undefined,
   });
 
   // Reglas de automatización con trigger "entró al pipeline" (la bienvenida).

@@ -2,10 +2,9 @@
  * Catálogo central de métricas.
  *
  * Una sola definición por métrica, compartida por todas las vistas
- * (dashboard, marketing hub, rentabilidad). Cada entrada documenta la fórmula
+ * (dashboard y embudo comercial). Cada entrada documenta la fórmula
  * en texto plano, las fuentes de datos que necesita y qué pasa cuando falta
- * información, de modo que ningún componente vuelva a calcular "su propio"
- * ROAS ni presente un cero inventado como si fuera un dato real.
+ * información, evitando ceros inventados en los reportes del CRM.
  */
 
 export type MetricUnit =
@@ -20,11 +19,7 @@ export type MetricCategory =
   | "resumen"
   | "ventas"
   | "embudo"
-  | "publicidad"
-  | "trafico"
   | "adquisicion"
-  | "rentabilidad"
-  | "experimentos"
   | "operaciones"
   | "calidad";
 
@@ -35,16 +30,9 @@ export type MetricSource =
   | "charge"
   | "payment"
   | "expense"
-  | "service_cost"
-  | "campaign"
-  | "attribution_event"
   | "activity_event"
   | "conversation"
-  | "marketplace_order"
-  | "experiment_observation"
-  | "ga4"
-  | "meta_ads"
-  | "google_ads";
+  | "contact";
 
 export type MetricDefinition = {
   id: string;
@@ -75,32 +63,14 @@ export const METRIC_CATALOG: readonly MetricDefinition[] = [
   { id: "qualified_to_quote", name: "Calificado → cotizado", category: "embudo", unit: "percent", formula: "Cotizados ÷ calificados × 100", requires: ["lead_stage_event"], mayBeUnavailable: true },
   { id: "quote_to_won", name: "Cotizado → ganado", category: "embudo", unit: "percent", formula: "Ganados ÷ cotizados × 100", requires: ["lead_stage_event"], mayBeUnavailable: true },
 
-  // Publicidad
-  { id: "ad_spend", name: "Inversión publicitaria", category: "publicidad", unit: "currency", formula: "Suma del costo de campañas en el periodo", requires: ["meta_ads"], mayBeUnavailable: true },
-  { id: "roas", name: "ROAS", category: "publicidad", unit: "ratio", formula: "Ingresos atribuidos ÷ inversión publicitaria", requires: ["campaign", "payment"], mayBeUnavailable: true },
-  { id: "romi", name: "ROMI", category: "publicidad", unit: "percent", formula: "(Ingresos atribuidos − inversión) ÷ inversión × 100", requires: ["campaign", "payment"], mayBeUnavailable: true },
-  { id: "cac", name: "CAC", category: "publicidad", unit: "currency", formula: "Costo de adquisición ÷ clientes nuevos", requires: ["campaign", "lead_stage_event"], mayBeUnavailable: true },
-  { id: "cpql", name: "CPQL", category: "publicidad", unit: "currency", formula: "Inversión publicitaria ÷ leads calificados", requires: ["campaign", "lead_stage_event"], mayBeUnavailable: true },
-
-  // Tráfico digital (GA4)
-  { id: "sessions", name: "Sesiones", category: "trafico", unit: "count", formula: "Sesiones de GA4 en el periodo", requires: ["ga4"], mayBeUnavailable: true },
-  { id: "session_to_lead", name: "Sesión → prospecto", category: "trafico", unit: "percent", formula: "Nuevos prospectos ÷ sesiones × 100", requires: ["ga4", "lead_stage_event"], mayBeUnavailable: true },
-
-  // Adquisición
-  { id: "leads_by_channel", name: "Prospectos por canal", category: "adquisicion", unit: "count", formula: "Primer toque agrupado por canal de adquisición", requires: ["attribution_event"], mayBeUnavailable: true },
-
-  // Rentabilidad
-  { id: "contribution", name: "Contribución", category: "rentabilidad", unit: "currency", formula: "Ingresos − costo de prestación − inversión (si se conoce)", requires: ["payment", "service_cost"], mayBeUnavailable: true },
-  { id: "contribution_margin", name: "Margen de contribución", category: "rentabilidad", unit: "percent", formula: "Contribución ÷ ingresos × 100", requires: ["payment", "service_cost"], mayBeUnavailable: true },
-
-  // Experimentos
-  { id: "experiment_lift", name: "Lift del experimento", category: "experimentos", unit: "percent", formula: "(Variante − control) ÷ control × 100 en la métrica primaria", requires: ["experiment_observation"], mayBeUnavailable: true },
+  // Adquisición de CRM, según el canal capturado en el contacto.
+  { id: "leads_by_channel", name: "Prospectos por canal", category: "adquisicion", unit: "count", formula: "Contactos activos agrupados por el canal registrado", requires: ["contact"], mayBeUnavailable: true },
 
   // Operaciones
   { id: "response_time_hours", name: "Tiempo de respuesta", category: "operaciones", unit: "hours", formula: "Promedio de horas entre mensaje entrante y respuesta saliente", requires: ["activity_event", "conversation"], mayBeUnavailable: true },
 
   // Calidad de datos
-  { id: "contacts_with_channel", name: "Contactos con canal capturado", category: "calidad", unit: "percent", formula: "Contactos con canal de adquisición ÷ total de contactos × 100", requires: ["attribution_event"], mayBeUnavailable: true },
+  { id: "contacts_with_channel", name: "Contactos con canal capturado", category: "calidad", unit: "percent", formula: "Contactos con canal de adquisición ÷ total de contactos × 100", requires: ["contact"], mayBeUnavailable: true },
 ];
 
 export function getMetric(id: string): MetricDefinition | undefined {

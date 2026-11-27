@@ -2,26 +2,13 @@ import { describe, it, expect } from "vitest";
 import {
   safeDivide,
   safePercent,
-  roas,
-  romi,
-  cac,
-  cpql,
-  contribution,
-  contributionMargin,
   conversionRate,
   winRate,
   averageTicket,
   percentChange,
   sumByCurrency,
-  attributionWeightedSpend,
-  averageOf,
-  experimentLift,
-  evidenceStatus,
   formatCurrency,
   formatPercent,
-  formatRatio,
-  grossMargin,
-  grossMarginPercent,
 } from "@/server/metrics/compute";
 import { METRIC_CATALOG, getMetric, metricsByCategory } from "@/server/metrics/catalog";
 
@@ -37,66 +24,6 @@ describe("metrics: división segura (no disponible ≠ 0)", () => {
   it("devuelve la razón cuando el denominador es positivo", () => {
     expect(safeDivide(10, 4)).toBe(2.5);
     expect(safePercent(1, 4)).toBe(25);
-  });
-});
-
-describe("metrics: ROAS y ROMI", () => {
-  it("ROAS = ingresos ÷ inversión", () => {
-    expect(roas(500000, 100000)).toBe(5);
-    expect(roas(0, 100000)).toBe(0);
-  });
-  it("sin inversión (>0) el ROAS no existe: null, no Infinity", () => {
-    expect(roas(500000, 0)).toBeNull();
-    expect(roas(500000, null)).toBeNull();
-  });
-  it("ROMI = (ingresos − inversión) ÷ inversión × 100; negativo si no se paga", () => {
-    expect(romi(500000, 100000)).toBe(400);
-    expect(romi(80000, 100000)).toBe(-20);
-    expect(romi(500000, 0)).toBeNull();
-  });
-});
-describe("metrics: CAC", () => {
-  it("CAC = costo ÷ clientes nuevos", () => {
-    expect(cac(300000, 10)).toBe(30000);
-  });
-
-  it("sin clientes el CAC no se inventa: null", () => {
-    expect(cac(300000, 0)).toBeNull();
-    expect(cac(300000, null)).toBeNull();
-  });
-});
-
-describe("metrics: CPQL", () => {
-  it("CPQL = inversión ÷ leads calificados", () => {
-    expect(cpql(500000, 5)).toBe(100000);
-  });
-
-  it("sin calificados el CPQL no se inventa: null", () => {
-    expect(cpql(500000, 0)).toBeNull();
-    expect(cpql(500000, null)).toBeNull();
-    expect(cpql(null, 5)).toBeNull();
-  });
-
-  it("está en el catálogo con fórmula y fuentes correctas", () => {
-    const m = getMetric("cpql");
-    expect(m).toBeDefined();
-    expect(m?.unit).toBe("currency");
-    expect(m?.requires).toEqual(expect.arrayContaining(["campaign", "lead_stage_event"]));
-    expect(m?.mayBeUnavailable).toBe(true);
-  });
-});
-
-describe("metrics: contribución y margen", () => {
-  it("contribución = ingresos − costo de prestación − inversión", () => {
-    expect(contribution(1000000, 400000, 200000)).toBe(400000);
-    // inversión desconocida se deja fuera
-    expect(contribution(1000000, 400000)).toBe(600000);
-    expect(contribution(1000000, 400000, null)).toBe(600000);
-  });
-  it("margen de contribución = contribución ÷ ingresos × 100 (null si ingresos ≤ 0)", () => {
-    expect(contributionMargin(400000, 1000000)).toBe(40);
-    expect(contributionMargin(400000, 0)).toBeNull();
-    expect(contributionMargin(-100, 1000)).toBe(-10);
   });
 });
 
@@ -143,37 +70,10 @@ describe("metrics: monedas no se mezclan", () => {
   });
 });
 
-describe("metrics: agregados auxiliares", () => {
-  it("inversión ponderada = Σ(spend × weight)", () => {
-    expect(attributionWeightedSpend([{ spend: 100, weight: 0.5 }, { spend: 200, weight: 1 }])).toBe(250);
-    expect(attributionWeightedSpend([])).toBe(0);
-  });
-  it("promedio ignora null/undefined y devuelve null si no hay números", () => {
-    expect(averageOf([2, null, 4, undefined, 6])).toBe(4);
-    expect(averageOf([null, undefined])).toBeNull();
-    expect(averageOf([])).toBeNull();
-  });
-});
-
-describe("metrics: experimentos", () => {
-  it("lift = (variante − control) ÷ control × 100", () => {
-    expect(experimentLift(0.12, 0.10)).toBeCloseTo(20);
-    expect(experimentLift(0.08, 0.10)).toBeCloseTo(-20);
-    expect(experimentLift(0.12, 0)).toBeNull();
-  });
-  it("evidencia concluyente solo cuando los intervalos NO se solapan", () => {
-    expect(evidenceStatus([0.15, 0.25], [0.05, 0.12])).toBe("concluyente");
-    expect(evidenceStatus([0.11, 0.20], [0.08, 0.14])).toBe("inconcluso");
-    expect(evidenceStatus(null, [0.05, 0.12])).toBe("inconcluso");
-    expect(evidenceStatus([0.15, 0.25], null)).toBe("inconcluso");
-  });
-});
-
 describe("metrics: formateadores", () => {
   it("formatea moneda MXN desde centavos, porcentaje y razón", () => {
     expect(formatCurrency(123450)).toContain("1,234.50");
     expect(formatPercent(42.35)).toBe("42.4%");
-    expect(formatRatio(4.567)).toBe("4.57x");
   });
 });
 
@@ -187,24 +87,10 @@ describe("metrics: catálogo", () => {
     }
   });
   it("getMetric y metricsByCategory filtran correctamente", () => {
-    expect(getMetric("roas")?.unit).toBe("ratio");
+    expect(getMetric("new_leads")?.unit).toBe("count");
     expect(getMetric("no_existe")).toBeUndefined();
-    const publicidad = metricsByCategory("publicidad");
-    expect(publicidad.every((m) => m.category === "publicidad")).toBe(true);
-    expect(publicidad.length).toBeGreaterThanOrEqual(3);
-  });
-});
-
-describe("metrics: margen bruto", () => {
-  it("ingreso − costo, y admite pérdida", () => {
-    expect(grossMargin(100000, 40000)).toBe(60000);
-    expect(grossMargin(40000, 100000)).toBe(-60000);
-  });
-  it("sin datos (null) en vez de 0", () => {
-    expect(grossMargin(null, 40000)).toBeNull();
-  });
-  it("porcentaje de margen bruto (null si ingreso ≤ 0)", () => {
-    expect(grossMarginPercent(100000, 40000)).toBe(60);
-    expect(grossMarginPercent(0, 10000)).toBeNull();
+    const ventas = metricsByCategory("ventas");
+    expect(ventas.every((m) => m.category === "ventas")).toBe(true);
+    expect(ventas.length).toBeGreaterThan(0);
   });
 });

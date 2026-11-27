@@ -645,6 +645,76 @@
       "when": 1792000000033,
       "tag": "0092_inbound_webhook_events",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1792000000034,
+      "tag": "0093_remove_intel",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1795201240258,
+      "tag": "0094_remove_marketing_legacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1795201800000,
+      "tag": "0095_property_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1795202000000,
+      "tag": "0096_property_listing_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1795202200000,
+      "tag": "0097_property_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1795202400000,
+      "tag": "0098_property_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1795202600000,
+      "tag": "0099_property_owners",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1795202800000,
+      "tag": "0100_pipeline_inmobiliario",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1795203000000,
+      "tag": "0101_lead_asignacion_evento",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1795203200000,
+      "tag": "0102_rentas_expedientes_etiquetas_visitas",
+      "breakpoints": true
     }
   ]
 }

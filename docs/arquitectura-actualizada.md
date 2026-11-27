@@ -1,7 +1,11 @@
-# Arquitectura actualizada — Zorro Tech
+# Arquitectura heredada — Zorro Tech
 
-> Descripción de la arquitectura **real** verificada en el repositorio (commit base `5ce91e2`).
-> No describe una arquitectura hipotética: cada capa corresponde a código existente.
+> **Referencia histórica del CRM recibido.** Esta descripción corresponde al
+> commit base `5ce91e2`; ya no refleja el runtime tras la adaptación a Lumark
+> Propiedades. En particular, los apartados de GA4, Ads/CAPI, campañas,
+> atribución, experimentos y costos heredados fueron retirados por
+> `0094_remove_marketing_legacy`. Para el alcance actual consulta `README.md`,
+> `COORDINACION/00-contratos.md` y `specs/`.
 
 ## Vista general
 
@@ -64,7 +68,7 @@ flowchart TB
 | `ads`, `analytics` | Meta Ads (real), GA4 (real), Google Ads (solo conexión) | Parcial |
 | `attribution` | CAPI Meta + captura `ctwa_clid` | Parcial |
 | `agenda`, `caltodo` | Agenda/citas + conector Google Calendar | Implementado pero apagado (`AGENDA`) |
-| `intel`, `google-business`, `suppliers`, `broadcasts`, `email`, `automations`, `lab` | Módulos verticales/opcionales | Implementado tras banderas |
+| `google-business`, `suppliers`, `broadcasts`, `email`, `automations`, `lab` | Módulos verticales/opcionales | Implementado tras banderas |
 
 ## Integraciones reales vs no operativas
 
@@ -81,7 +85,7 @@ flowchart TB
 ## Banderas de despliegue
 
 Apagadas por defecto salvo que se activen por entorno (`src/lib/env.ts`):
-`AGENDA`, `ATRIBUCION`, `GOOGLE_BUSINESS`, `INTEL`, `WHATSAPP_ZERNIO_ENABLED`, `CHANNELS`.
+`AGENDA`, `ATRIBUCION`, `GOOGLE_BUSINESS`, `WHATSAPP_ZERNIO_ENABLED`, `CHANNELS`.
 Patrón: la superficie devuelve 404 cuando la bandera está apagada; la migración se aplica igual
 (ADR-001/ADR-002).
 

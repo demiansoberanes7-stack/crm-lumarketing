@@ -73,7 +73,7 @@ export const settingsActions = [
     scope: "crm.settings.read",
     title: "Estado de conexiones",
     description:
-      "Estado de las integraciones no-mensajería (Meta Ads, GA4, Google Ads, Calendar, CAPI, Google Business, Mercado Libre, Intel, Buzón de correo). Solo banderas de estado e identificadores públicos; jamás tokens ni contraseñas.",
+      "Estado de las integraciones no-mensajería activas (Calendar, Google Business Profile, Mercado Libre si está habilitado y Buzón de correo). Solo banderas de estado e identificadores públicos; jamás tokens ni contraseñas.",
     input: emptyInput,
     handler: async (principal) => {
       const status = await getConnectionsStatus(principal.organizationId);

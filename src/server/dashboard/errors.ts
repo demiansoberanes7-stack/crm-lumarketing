@@ -6,7 +6,7 @@ import { scoped } from "@/lib/db/tenant";
  * Detalle de los contadores de "Infraestructura · Calidad".
  *
  * El dashboard solo cuenta; aquí se responde la pregunta que sigue: "¿A QUIÉN
- * le falló?" y "¿QUÉ evento de CAPI falló?". Cada lista trae los últimos
+ * le falló?". Cada lista trae los últimos
  * registros con error en la misma ventana de 24 h que usan los CTEs del
  * panel, con el destinatario (contacto) y el mensaje de error crudo.
  */
@@ -74,47 +74,6 @@ export async function failedMessages(organizationId: string): Promise<ErrorDetai
       m.direction === "out" ? "saliente" : "entrante"
     } · ${m.status}`,
     error: m.error ?? "Error sin detalle",
-  }));
-}
-
-/** Eventos de Conversions API rechazados por Meta, con el contacto origen. */
-export async function failedConversions(organizationId: string): Promise<ErrorDetailRow[]> {
-  const db = getDb();
-  const found = await db
-    .select({
-      id: schema.conversionEvent.id,
-      createdAt: schema.conversionEvent.createdAt,
-      error: schema.conversionEvent.error,
-      eventName: schema.conversionEvent.eventName,
-      fbTraceId: schema.conversionEvent.fbTraceId,
-      contactName: schema.contact.name,
-    })
-    .from(schema.conversionEvent)
-    .innerJoin(
-      schema.conversation,
-      eq(schema.conversation.id, schema.conversionEvent.conversationId)
-    )
-    .leftJoin(schema.contact, eq(schema.contact.id, schema.conversation.contactId))
-    .where(
-      scoped(
-        schema.conversionEvent.organizationId,
-        organizationId,
-        gte(schema.conversionEvent.createdAt, windowStart()),
-        or(
-          sql`${schema.conversionEvent.error} is not null`,
-          eq(schema.conversionEvent.status, "error")
-        )
-      )
-    )
-    .orderBy(desc(schema.conversionEvent.createdAt))
-    .limit(DETAIL_LIMIT);
-
-  return mapRows(found, (c) => ({
-    id: c.id,
-    at: c.createdAt.toISOString(),
-    subject: c.contactName ?? "(contacto eliminado)",
-    context: `evento ${c.eventName}${c.fbTraceId ? ` · trace ${c.fbTraceId}` : ""}`,
-    error: c.error ?? "Error sin detalle",
   }));
 }
 
@@ -207,18 +166,16 @@ export async function failedAutomations(organizationId: string): Promise<ErrorDe
 
 export type ErrorDetails = {
   messages: ErrorDetailRow[];
-  capi: ErrorDetailRow[];
   webhooks: ErrorDetailRow[];
   automations: ErrorDetailRow[];
 };
 
-/** Los cuatro detalles en paralelo: una llamada para la tarjeta completa. */
+/** Los detalles operacionales en paralelo: una llamada para la tarjeta completa. */
 export async function queryErrorDetails(organizationId: string): Promise<ErrorDetails> {
-  const [messages, capi, webhooks, automations] = await Promise.all([
+  const [messages, webhooks, automations] = await Promise.all([
     failedMessages(organizationId),
-    failedConversions(organizationId),
     failedWebhooks(organizationId),
     failedAutomations(organizationId),
   ]);
-  return { messages, capi, webhooks, automations };
+  return { messages, webhooks, automations };
 }

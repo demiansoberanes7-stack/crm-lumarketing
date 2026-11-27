@@ -1,15 +1,27 @@
-# Zorro Tech
+# Lumark Propiedades
 
 [![CI](https://github.com/demiansoberanes7-stack/crm-lumarketing/actions/workflows/ci.yml/badge.svg)](https://github.com/demiansoberanes7-stack/crm-lumarketing/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**El CRM de WhatsApp open source con un agente de IA que se pone a prueba solo.**
+**CRM inmobiliario para una empresa mexicana que vende y renta propiedades.**
 
-Zorro Tech es un CRM self-hosted y gratuito para negocios que venden por WhatsApp:
-bandeja en tiempo real, pipeline de ventas, un agente de IA con el conocimiento
-de tu negocio y un **Laboratorio** donde clientes simulados lo evalúan antes de
-que hable con clientes reales. Una instancia = un negocio, en tu propio
-servidor, con tus datos.
+Este repositorio parte de Zorro Tech y está en proceso de adaptación a Lumark
+Propiedades: inventario, publicaciones de venta/renta, leads, visitas, contratos
+y expedientes. Una instancia = un negocio, en tu propio servidor, con tus datos.
+La limpieza del CRM heredado y el alcance vigente están documentados en la
+carpeta de coordinación de esta entrega.
+
+> Las capturas y descripciones heredadas de abajo ilustran la base original; se
+> están revisando durante la adaptación y no representan que todos esos módulos
+> vayan a formar parte del producto inmobiliario final.
+
+**Estado de adaptación:** Inteligencia de mercado y marketing heredado (GA4,
+Ads/CAPI, experimentos, órdenes Marketplace y costos heredados) ya no forman
+parte del runtime. La migración `0094_remove_marketing_legacy` está aplicada en
+la base local. Se conserva el embudo CRM de Comercial, el catálogo/inventario
+con sus fotos y las credenciales de Marketplace hasta retirar su conector en el
+hito de canales. Las pantallas inmobiliarias están en desarrollo; la autorización
+final siempre se valida en el servidor.
 
 ¿Ya tienes tu propio agente? Puedes apagar el de Zorro Tech y conectar el tuyo por
 la [API de servicio `/api/bot/*`](#-trae-tu-propio-agente): el token de WhatsApp
@@ -160,24 +172,6 @@ bot. Si Meta se cae, el lead se mueve igual: una conversión jamás vale un
 movimiento bloqueado. Los gotchas de Meta que cuesta descubrir solo están en
 [`docs/atribucion-capi.md`](docs/atribucion-capi.md).
 
-### 🔎 Inteligencia de mercado (opcional, apagada por defecto)
-
-Enciéndela con `INTEL=on` y el CRM te dice **qué se está buscando en tu país, dónde y en qué
-formato**: series de Google Trends por nicho, desglose por estado, temas y consultas
-relacionados, tendencias actuales, los videos populares de YouTube que casan con tus
-términos y directorio económico del INEGI. Dieciséis nichos de tecnología mexicana vienen
-sembrados; los tuyos se editan en la pantalla.
-
-Nada de esto es una API oficial y el CRM lo declara: **cada dato dice de qué proveedor
-viene**, la cadena de respaldo es SerpApi → Apify → conector web → sin datos, y cuando no
-hay datos **la pantalla lo dice** en vez de inventar una curva. Las ingestas pesadas corren
-como trabajos asíncronos (`202` + avance real, imposible lanzar dos a la vez) para no quemar
-los créditos ni reventar timeouts. Se exportan a CSV desde el navegador, lo que está en
-pantalla.
-
-Sin la bandera, `/inteligencia` y sus doce rutas responden 404 y no se le pide una sola
-credencial a nadie.
-
 ### 👥 Multi-usuario · 🔐 Self-hosted
 
 Cuentas de equipo creadas por el propietario (el registro público
@@ -225,9 +219,8 @@ up -d --build` no compila nada aquí.
 Caddy emite el certificado HTTPS solo. Verifica con
 `https://crm.tudominio.com/api/health` → `{"ok":true}`.
 
-> Si una variable nueva no hace nada aunque esté en `.env`, suele ser porque el
-> bloque `environment:` del compose es una **lista nominal**: hay que declararla allí
-> también. (Así quedó apagada la bandera `INTEL` en una réplica del repo.)
+> Si una variable nueva no llega al proceso aunque esté en `.env`, comprueba que
+> también esté declarada en la lista `environment:` de Docker Compose.
 
 ### Primer arranque
 

@@ -1,9 +1,15 @@
-# Zorro Tech — Guía para Claude
+# Lumark Propiedades — Guía para asistentes
 
-Zorro Tech es un CRM de WhatsApp open source (MIT), self-hosted, con agente de IA y
-Laboratorio de auto-evaluación. Una instancia = un negocio. Este archivo guía a
-Claude Code (u otro asistente) para operar y **modificar** este repositorio —
-el caso típico: una agencia adaptando Zorro Tech para un cliente.
+Este repositorio parte del CRM open source Zorro Tech; su producto objetivo actual es
+**Lumark Propiedades**, un CRM inmobiliario self-hosted para una empresa mexicana que
+vende y renta propiedades y administra arrendamientos. Una instancia = un negocio.
+Conserva las capacidades de conversaciones/WhatsApp y el agente de IA que apoyan la
+atención de compradores e inquilinos. Las reglas del producto vigente están en
+[`.specify/memory/constitution.md`](.specify/memory/constitution.md) y
+[`COORDINACION/00-contratos.md`](../COORDINACION/00-contratos.md).
+
+Este archivo guía a Claude Code u otro asistente con acceso a herramientas para
+modificar el repositorio de forma segura y coherente con ese destino.
 
 ## Stack
 

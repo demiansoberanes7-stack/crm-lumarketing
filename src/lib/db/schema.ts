@@ -9,7 +9,7 @@ import {
   bigint,
   boolean,
   check,
-  date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -223,6 +223,227 @@ export const invitation = pgTable("invitation", {
  * Dominio (toda tabla lleva organization_id NOT NULL + índice org-first)
  * ============================================================ */
 
+/** Inmueble físico. Precio, operación y estado comercial viven en publicación. */
+export const property = pgTable(
+  "property",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    code: varchar("code", { length: 50 }).notNull(),
+    type: varchar("type", { length: 30 }).notNull(),
+    address: varchar("address", { length: 500 }).notNull(),
+    city: varchar("city", { length: 120 }).notNull(),
+    neighborhood: varchar("neighborhood", { length: 120 }).notNull(),
+    areaM2: numeric("area_m2", { precision: 12, scale: 2 }).$type<number>(),
+    bedrooms: integer("bedrooms"),
+    bathrooms: numeric("bathrooms", { precision: 4, scale: 1 }).$type<number>(),
+    parking: integer("parking"),
+    description: text("description"),
+    latitude: numeric("latitude", { precision: 10, scale: 7 }).$type<number>(),
+    longitude: numeric("longitude", { precision: 10, scale: 7 }).$type<number>(),
+    archivedAt: timestamp("archived_at"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("property_org_code_uq").on(t.organizationId, t.code),
+    uniqueIndex("property_org_id_uq").on(t.organizationId, t.id),
+    index("property_org_city_neighborhood_idx").on(
+      t.organizationId,
+      t.city,
+      t.neighborhood
+    ),
+    index("property_org_type_idx").on(t.organizationId, t.type),
+    check("property_type_check", sql`${t.type} in ('casa', 'departamento', 'terreno', 'local', 'otro')`),
+    check("property_area_check", sql`${t.areaM2} is null or ${t.areaM2} > 0`),
+    check("property_bedrooms_check", sql`${t.bedrooms} is null or ${t.bedrooms} >= 0`),
+    check("property_bathrooms_check", sql`${t.bathrooms} is null or ${t.bathrooms} >= 0`),
+    check("property_parking_check", sql`${t.parking} is null or ${t.parking} >= 0`),
+    check(
+      "property_coordinates_check",
+      sql`(${t.latitude} is null and ${t.longitude} is null) or (${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180)`
+    ),
+  ]
+);
+
+/** Oferta de venta/renta: puede coexistir una abierta de cada operación. */
+export const propertyListing = pgTable(
+  "property_listing",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: varchar("property_id", { length: 255 }).notNull(),
+    operation: varchar("operation", { length: 10 }).notNull(),
+    priceCents: bigint("price_cents", { mode: "number" }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("borrador"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.propertyId],
+      foreignColumns: [property.organizationId, property.id],
+      name: "property_listing_org_property_fk",
+    }).onDelete("cascade"),
+    uniqueIndex("property_listing_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("property_listing_org_property_open_operation_uq")
+      .on(t.organizationId, t.propertyId, t.operation)
+      .where(sql`${t.status} in ('borrador', 'activa', 'apartada')`),
+    index("property_listing_org_status_operation_idx").on(
+      t.organizationId,
+      t.status,
+      t.operation
+    ),
+    check("property_listing_operation_check", sql`${t.operation} in ('venta', 'renta')`),
+    check(
+      "property_listing_status_check",
+      sql`${t.status} in ('borrador', 'activa', 'apartada', 'vendida', 'rentada', 'retirada')`
+    ),
+    check("property_listing_price_check", sql`${t.priceCents} >= 0`),
+    check("property_listing_currency_check", sql`${t.currency} in ('MXN', 'USD')`),
+    check(
+      "property_listing_terminal_operation_check",
+      sql`(${t.status} <> 'vendida' or ${t.operation} = 'venta') and (${t.status} <> 'rentada' or ${t.operation} = 'renta')`
+    ),
+  ]
+);
+
+/** Historial append-only de estado de cada publicación. */
+export const propertyListingEvent = pgTable(
+  "property_listing_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyListingId: varchar("property_listing_id", { length: 255 }).notNull(),
+    fromStatus: varchar("from_status", { length: 20 }),
+    toStatus: varchar("to_status", { length: 20 }).notNull(),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    reason: varchar("reason", { length: 500 }),
+    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.propertyListingId],
+      foreignColumns: [propertyListing.organizationId, propertyListing.id],
+      name: "property_listing_event_org_listing_fk",
+    }).onDelete("cascade"),
+    index("property_listing_event_org_listing_time_idx").on(
+      t.organizationId,
+      t.propertyListingId,
+      t.occurredAt
+    ),
+    check(
+      "property_listing_event_from_status_check",
+      sql`${t.fromStatus} is null or ${t.fromStatus} in ('borrador', 'activa', 'apartada', 'vendida', 'rentada', 'retirada')`
+    ),
+    check(
+      "property_listing_event_to_status_check",
+      sql`${t.toStatus} in ('borrador', 'activa', 'apartada', 'vendida', 'rentada', 'retirada')`
+    ),
+  ]
+);
+
+/** Historial de asesores asignados; cerrar una fila preserva la trazabilidad. */
+export const propertyAssignment = pgTable(
+  "property_assignment",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: varchar("property_id", { length: 255 }).notNull(),
+    assignedUserId: varchar("assigned_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    assignedUserName: varchar("assigned_user_name", { length: 255 }).notNull(),
+    assignedByUserId: varchar("assigned_by_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    assignedAt: timestamp("assigned_at").notNull().defaultNow(),
+    endedAt: timestamp("ended_at"),
+    endedByUserId: varchar("ended_by_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    endReason: varchar("end_reason", { length: 500 }),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.propertyId],
+      foreignColumns: [property.organizationId, property.id],
+      name: "property_assignment_org_property_fk",
+    }).onDelete("cascade"),
+    index("property_assignment_org_property_time_idx").on(
+      t.organizationId,
+      t.propertyId,
+      t.assignedAt
+    ),
+    index("property_assignment_org_user_end_idx").on(
+      t.organizationId,
+      t.assignedUserId,
+      t.endedAt
+    ),
+    uniqueIndex("property_assignment_active_user_uq")
+      .on(t.organizationId, t.propertyId, t.assignedUserId)
+      .where(sql`${t.endedAt} is null and ${t.assignedUserId} is not null`),
+    check("property_assignment_end_check", sql`${t.endedAt} is null or ${t.endedAt} >= ${t.assignedAt}`),
+  ]
+);
+
+/** Imagen inmobiliaria privada. Nunca se sirve desde la ruta pública del catálogo. */
+export const propertyPhoto = pgTable(
+  "property_photo",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: varchar("property_id", { length: 255 }).notNull(),
+    storagePath: varchar("storage_path", { length: 512 }).notNull(),
+    mimeType: varchar("mime_type", { length: 50 }).notNull(),
+    bytes: integer("bytes").notNull(),
+    sha256: varchar("sha256", { length: 64 }).notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    altText: varchar("alt_text", { length: 255 }),
+    position: integer("position").notNull().default(0),
+    isPrimary: boolean("is_primary").notNull().default(false),
+    uploadedBy: varchar("uploaded_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.propertyId],
+      foreignColumns: [property.organizationId, property.id],
+      name: "property_photo_org_property_fk",
+    }).onDelete("cascade"),
+    index("property_photo_org_property_position_idx").on(
+      t.organizationId,
+      t.propertyId,
+      t.position
+    ),
+    uniqueIndex("property_photo_one_primary_uq")
+      .on(t.organizationId, t.propertyId)
+      .where(sql`${t.isPrimary} = true`),
+    check("property_photo_mime_check", sql`${t.mimeType} in ('image/jpeg', 'image/png')`),
+    check("property_photo_bytes_check", sql`${t.bytes} > 0 and ${t.bytes} <= 10485760`),
+    check("property_photo_position_check", sql`${t.position} >= 0`),
+  ]
+);
+
 export const contact = pgTable(
   "contact",
   {
@@ -283,6 +504,482 @@ export const contact = pgTable(
     index("contact_org_customer_since_idx")
       .on(t.organizationId, t.customerSince)
       .where(sql`${t.customerSince} IS NOT NULL`),
+    uniqueIndex("contact_org_id_uq").on(t.organizationId, t.id),
+  ]
+);
+
+/** Identidad civil/comercial de titulares/cotitulares; RFC/CURP cifrados. */
+export const parteInmobiliaria = pgTable(
+  "parte_inmobiliaria",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    contactId: varchar("contact_id", { length: 255 }),
+    kind: varchar("kind", { length: 20 }).notNull().default("fisica"),
+    name: varchar("name", { length: 255 }).notNull(),
+    normalizedName: varchar("normalized_name", { length: 255 }).notNull(),
+    rfcCipher: text("rfc_cipher"),
+    rfcIv: varchar("rfc_iv", { length: 64 }),
+    rfcTag: varchar("rfc_tag", { length: 64 }),
+    curpCipher: text("curp_cipher"),
+    curpIv: varchar("curp_iv", { length: 64 }),
+    curpTag: varchar("curp_tag", { length: 64 }),
+    notes: text("notes"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.contactId],
+      foreignColumns: [contact.organizationId, contact.id],
+      name: "parte_inmobiliaria_org_contact_fk",
+    }).onDelete("set null"),
+    uniqueIndex("parte_inmobiliaria_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("parte_inmobiliaria_org_contact_uq")
+      .on(t.organizationId, t.contactId)
+      .where(sql`${t.contactId} is not null`),
+    index("parte_inmobiliaria_org_normalized_name_idx").on(
+      t.organizationId,
+      t.normalizedName
+    ),
+    check("parte_inmobiliaria_kind_check", sql`${t.kind} in ('fisica', 'moral')`),
+    check(
+      "parte_inmobiliaria_rfc_check",
+      sql`(${t.rfcCipher} is null and ${t.rfcIv} is null and ${t.rfcTag} is null) or (${t.rfcCipher} is not null and ${t.rfcIv} is not null and ${t.rfcTag} is not null)`
+    ),
+    check(
+      "parte_inmobiliaria_curp_check",
+      sql`(${t.curpCipher} is null and ${t.curpIv} is null and ${t.curpTag} is null) or (${t.curpCipher} is not null and ${t.curpIv} is not null and ${t.curpTag} is not null)`
+    ),
+  ]
+);
+
+/** Relación N:M propiedad–titular/cotitular con participación y vigencia opcionales. */
+export const propiedadTitular = pgTable(
+  "propiedad_titular",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: varchar("property_id", { length: 255 }).notNull(),
+    parteId: varchar("parte_id", { length: 255 }).notNull(),
+    ownershipPercent: numeric("ownership_percent", { precision: 5, scale: 2 }).$type<number>(),
+    validFrom: timestamp("valid_from"),
+    validTo: timestamp("valid_to"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.organizationId, t.propertyId],
+      foreignColumns: [property.organizationId, property.id],
+      name: "propiedad_titular_org_property_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.organizationId, t.parteId],
+      foreignColumns: [parteInmobiliaria.organizationId, parteInmobiliaria.id],
+      name: "propiedad_titular_org_parte_fk",
+    }).onDelete("cascade"),
+    uniqueIndex("propiedad_titular_org_property_parte_uq").on(
+      t.organizationId,
+      t.propertyId,
+      t.parteId
+    ),
+    index("propiedad_titular_org_property_valid_idx").on(
+      t.organizationId,
+      t.propertyId,
+      t.validFrom
+    ),
+    index("propiedad_titular_org_parte_valid_idx").on(
+      t.organizationId,
+      t.parteId,
+      t.validFrom
+    ),
+    check(
+      "propiedad_titular_percent_check",
+      sql`${t.ownershipPercent} is null or (${t.ownershipPercent} >= 0 and ${t.ownershipPercent} <= 100)`
+    ),
+    check(
+      "propiedad_titular_validity_check",
+      sql`${t.validTo} is null or ${t.validFrom} is null or ${t.validTo} >= ${t.validFrom}`
+    ),
+  ]
+);
+
+/** Bitácora append-only de accesos a datos fiscales sensibles. */
+export const accesoBitacora = pgTable(
+  "acceso_bitacora",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    resourceType: varchar("resource_type", { length: 50 }).notNull(),
+    resourceId: varchar("resource_id", { length: 255 }).notNull(),
+    action: varchar("action", { length: 50 }).notNull(),
+    result: varchar("result", { length: 20 }).notNull().default("permitido"),
+    reason: varchar("reason", { length: 500 }),
+    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("acceso_bitacora_org_resource_time_idx").on(
+      t.organizationId,
+      t.resourceType,
+      t.resourceId,
+      t.occurredAt
+    ),
+    index("acceso_bitacora_org_actor_time_idx").on(
+      t.organizationId,
+      t.actorUserId,
+      t.occurredAt
+    ),
+    check("acceso_bitacora_result_check", sql`${t.result} in ('permitido', 'denegado')`),
+  ]
+);
+
+/** 0102 — Etiquetas de propiedades (comerciales o internas; internas se excluyen del PDF). */
+export const propertyTag = pgTable(
+  "property_tag",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    kind: varchar("kind", { length: 20 }).notNull().default("comercial"),
+    color: varchar("color", { length: 30 }).notNull().default("slate"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("property_tag_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("property_tag_org_name_uq").on(t.organizationId, t.name),
+    check("property_tag_kind_check", sql`${t.kind} in ('comercial', 'interna')`),
+  ]
+);
+
+export const propertyTagAssignment = pgTable(
+  "property_tag_assignment",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: varchar("property_id", { length: 255 }).notNull(),
+    tagId: varchar("tag_id", { length: 255 }).notNull(),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "property_tag_assignment_org_property_fk",
+      columns: [t.organizationId, t.propertyId],
+      foreignColumns: [property.organizationId, property.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "property_tag_assignment_org_tag_fk",
+      columns: [t.organizationId, t.tagId],
+      foreignColumns: [propertyTag.organizationId, propertyTag.id],
+    }).onDelete("cascade"),
+    uniqueIndex("property_tag_assignment_org_prop_tag_uq").on(
+      t.organizationId,
+      t.propertyId,
+      t.tagId
+    ),
+  ]
+);
+
+/** 0102 — Contratos de arrendamiento y cobranza mensual con prorrateo e idempotencia. */
+export const rentalContract = pgTable(
+  "rental_contract",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: varchar("property_id", { length: 255 }).notNull(),
+    listingId: varchar("listing_id", { length: 255 }),
+    tenantContactId: varchar("tenant_contact_id", { length: 255 }),
+    tenantName: varchar("tenant_name", { length: 255 }).notNull(),
+    tenantPhone: varchar("tenant_phone", { length: 50 }),
+    tenantEmail: varchar("tenant_email", { length: 255 }),
+    advisorUserId: varchar("advisor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    monthlyRentCents: bigint("monthly_rent_cents", { mode: "number" }).notNull(),
+    depositCents: bigint("deposit_cents", { mode: "number" }).notNull().default(0),
+    currency: varchar("currency", { length: 3 }).notNull().default("MXN"),
+    paymentDay: integer("payment_day").notNull().default(1),
+    startDate: timestamp("start_date").notNull(),
+    endDate: timestamp("end_date").notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("vigente"),
+    notes: text("notes"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("rental_contract_org_id_uq").on(t.organizationId, t.id),
+    index("rental_contract_org_status_idx").on(t.organizationId, t.status),
+    index("rental_contract_org_advisor_idx").on(t.organizationId, t.advisorUserId),
+    foreignKey({
+      name: "rental_contract_org_property_fk",
+      columns: [t.organizationId, t.propertyId],
+      foreignColumns: [property.organizationId, property.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "rental_contract_org_listing_fk",
+      columns: [t.organizationId, t.listingId],
+      foreignColumns: [propertyListing.organizationId, propertyListing.id],
+    }).onDelete("set null"),
+    foreignKey({
+      name: "rental_contract_org_contact_fk",
+      columns: [t.organizationId, t.tenantContactId],
+      foreignColumns: [contact.organizationId, contact.id],
+    }).onDelete("set null"),
+  ]
+);
+
+export const rentalCharge = pgTable(
+  "rental_charge",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    contractId: varchar("contract_id", { length: 255 }).notNull(),
+    periodKey: varchar("period_key", { length: 40 }).notNull(),
+    kind: varchar("kind", { length: 20 }).notNull().default("mensual"),
+    idempotencyKey: varchar("idempotency_key", { length: 255 }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull().default("MXN"),
+    dueDate: timestamp("due_date").notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("pendiente"),
+    prorationDays: integer("proration_days"),
+    prorationTotalDays: integer("proration_total_days"),
+    baseMonthlyCents: bigint("base_monthly_cents", { mode: "number" }),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("rental_charge_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("rental_charge_org_contract_idem_uq").on(
+      t.organizationId,
+      t.contractId,
+      t.idempotencyKey
+    ),
+    index("rental_charge_org_status_due_idx").on(t.organizationId, t.status, t.dueDate),
+    foreignKey({
+      name: "rental_charge_org_contract_fk",
+      columns: [t.organizationId, t.contractId],
+      foreignColumns: [rentalContract.organizationId, rentalContract.id],
+    }).onDelete("cascade"),
+  ]
+);
+
+export const rentalPayment = pgTable(
+  "rental_payment",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    chargeId: varchar("charge_id", { length: 255 }).notNull(),
+    contractId: varchar("contract_id", { length: 255 }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull().default("MXN"),
+    method: varchar("method", { length: 30 }).notNull().default("spei"),
+    reference: varchar("reference", { length: 255 }),
+    paidAt: timestamp("paid_at").notNull().defaultNow(),
+    recordedBy: varchar("recorded_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("rental_payment_org_contract_idx").on(t.organizationId, t.contractId),
+    foreignKey({
+      name: "rental_payment_org_charge_fk",
+      columns: [t.organizationId, t.chargeId],
+      foreignColumns: [rentalCharge.organizationId, rentalCharge.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "rental_payment_org_contract_fk",
+      columns: [t.organizationId, t.contractId],
+      foreignColumns: [rentalContract.organizationId, rentalContract.id],
+    }).onDelete("cascade"),
+  ]
+);
+
+/** 0102 — Expedientes privados y documentos con bitácora de lectura/descarga. */
+export const expediente = pgTable(
+  "expediente",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    scope: varchar("scope", { length: 20 }).notNull().default("propiedad"),
+    title: varchar("title", { length: 255 }).notNull(),
+    propertyId: varchar("property_id", { length: 255 }),
+    contractId: varchar("contract_id", { length: 255 }),
+    contactId: varchar("contact_id", { length: 255 }),
+    advisorUserId: varchar("advisor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    status: varchar("status", { length: 20 }).notNull().default("abierto"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("expediente_org_id_uq").on(t.organizationId, t.id),
+    index("expediente_org_advisor_idx").on(t.organizationId, t.advisorUserId),
+  ]
+);
+
+export const expedienteDocumento = pgTable(
+  "expediente_documento",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    expedienteId: varchar("expediente_id", { length: 255 }).notNull(),
+    name: varchar("name", { length: 255 }).notNull(),
+    category: varchar("category", { length: 30 }).notNull().default("adicional"),
+    status: varchar("status", { length: 20 }).notNull().default("pendiente"),
+    storageKey: varchar("storage_key", { length: 500 }).notNull(),
+    mimeType: varchar("mime_type", { length: 120 }).notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    sha256: varchar("sha256", { length: 64 }).notNull(),
+    uploadedBy: varchar("uploaded_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    reviewedBy: varchar("reviewed_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: timestamp("reviewed_at"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("expediente_doc_org_id_uq").on(t.organizationId, t.id),
+    index("expediente_doc_org_exp_idx").on(t.organizationId, t.expedienteId),
+    foreignKey({
+      name: "expediente_doc_org_exp_fk",
+      columns: [t.organizationId, t.expedienteId],
+      foreignColumns: [expediente.organizationId, expediente.id],
+    }).onDelete("cascade"),
+  ]
+);
+
+/** 0102 — Visitas inmobiliarias (10 estados, 4 tipos) + historial de eventos. */
+export const visitaInmobiliaria = pgTable(
+  "visita_inmobiliaria",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: varchar("property_id", { length: 255 }).notNull(),
+    listingId: varchar("listing_id", { length: 255 }),
+    leadId: varchar("lead_id", { length: 255 }).references(() => lead.id, {
+      onDelete: "set null",
+    }),
+    contactId: varchar("contact_id", { length: 255 }),
+    advisorUserId: varchar("advisor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    bookingId: varchar("booking_id", { length: 255 }).references(() => booking.id, {
+      onDelete: "set null",
+    }),
+    kind: varchar("kind", { length: 30 }).notNull().default("visita"),
+    status: varchar("status", { length: 30 }).notNull().default("pendiente"),
+    scheduledAt: timestamp("scheduled_at").notNull(),
+    durationMinutes: integer("duration_minutes").notNull().default(60),
+    notes: text("notes"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("visita_org_id_uq").on(t.organizationId, t.id),
+    index("visita_org_sched_idx").on(t.organizationId, t.scheduledAt),
+    index("visita_org_advisor_idx").on(t.organizationId, t.advisorUserId),
+  ]
+);
+
+export const visitaInmobiliariaEvento = pgTable(
+  "visita_inmobiliaria_evento",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    visitaId: varchar("visita_id", { length: 255 }).notNull(),
+    fromStatus: varchar("from_status", { length: 30 }),
+    toStatus: varchar("to_status", { length: 30 }).notNull(),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    reason: varchar("reason", { length: 500 }),
+    scheduledAt: timestamp("scheduled_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("visita_evento_org_visita_idx").on(t.organizationId, t.visitaId, t.createdAt),
+    foreignKey({
+      name: "visita_evento_org_visita_fk",
+      columns: [t.organizationId, t.visitaId],
+      foreignColumns: [visitaInmobiliaria.organizationId, visitaInmobiliaria.id],
+    }).onDelete("cascade"),
+  ]
+);
+
+/** 0102 — Registro de descargas y envíos de fichas técnicas PDF para reportes. */
+export const fichaPdfEvento = pgTable(
+  "ficha_pdf_evento",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    propertyId: varchar("property_id", { length: 255 }).notNull(),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    action: varchar("action", { length: 20 }).notNull().default("descargada"),
+    recipient: varchar("recipient", { length: 255 }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("ficha_pdf_org_time_idx").on(t.organizationId, t.createdAt),
+    foreignKey({
+      name: "ficha_pdf_org_property_fk",
+      columns: [t.organizationId, t.propertyId],
+      foreignColumns: [property.organizationId, property.id],
+    }).onDelete("cascade"),
   ]
 );
 
@@ -298,9 +995,27 @@ export const pipelineStage = pgTable(
     kind: varchar("kind", { length: 20 })
       .notNull()
       .default("open"),
+    /** Embudo al que pertenece la etapa; `general` conserva las etapas heredadas. */
+    pipelineKey: varchar("pipeline_key", { length: 30 })
+      .notNull()
+      .default("general"),
+    /** Clave estable de la etapa dentro del embudo (para semillas y contratos). */
+    stageKey: varchar("stage_key", { length: 50 }).notNull().default(""),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("stage_org_pos_idx").on(t.organizationId, t.position)]
+  (t) => [
+    index("stage_org_pos_idx").on(t.organizationId, t.position),
+    uniqueIndex("pipeline_stage_org_pipeline_stage_uq").on(
+      t.organizationId,
+      t.pipelineKey,
+      t.stageKey
+    ),
+    index("pipeline_stage_org_pipeline_pos_idx").on(
+      t.organizationId,
+      t.pipelineKey,
+      t.position
+    ),
+  ]
 );
 
 export const lead = pgTable(
@@ -392,6 +1107,33 @@ export const leadStageEvent = pgTable(
       t.toStageKind,
       t.occurredAt
     ),
+  ]
+);
+
+
+/** Historial append-only de asignaciones de leads (032). */
+export const leadAsignacionEvento = pgTable(
+  "lead_asignacion_evento",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    leadId: varchar("lead_id", { length: 255 })
+      .notNull()
+      .references(() => lead.id, { onDelete: "cascade" }),
+    assignedUserId: varchar("assigned_user_id", { length: 255 })
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    assignedByUserId: varchar("assigned_by_user_id", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("lead_asignacion_org_lead_idx").on(t.organizationId, t.leadId, t.createdAt),
+    index("lead_asignacion_org_user_idx").on(t.organizationId, t.assignedUserId),
   ]
 );
 
@@ -1037,102 +1779,6 @@ export const agentTestCase = pgTable(
 );
 
 /* ============================================================
- * 016 — Atribución de anuncios y Conversions API
- * ============================================================ */
-
-export const adAttribution = pgTable(
-  "ad_attribution",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    contactId: varchar("contact_id", { length: 255 })
-      .notNull()
-      .references(() => contact.id, { onDelete: "cascade" }),
-    conversationId: varchar("conversation_id", { length: 255 })
-      .notNull()
-      .references(() => conversation.id, { onDelete: "cascade" }),
-    ctwaClid: varchar("ctwa_clid", { length: 255 }),
-    sourceId: varchar("source_id", { length: 255 }),
-    sourceType: varchar("source_type", { length: 50 }),
-    sourceUrl: varchar("source_url", { length: 1024 }),
-    headline: varchar("headline", { length: 512 }),
-    body: text("body"),
-    mediaType: varchar("media_type", { length: 50 }),
-    raw: jsonb("raw").notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("ad_attribution_org_conversation_uq").on(
-      t.organizationId,
-      t.conversationId
-    ),
-    index("ad_attribution_org_contact_idx").on(t.organizationId, t.contactId),
-  ]
-);
-
-export const conversionEvent = pgTable(
-  "conversion_event",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    conversationId: varchar("conversation_id", { length: 255 })
-      .notNull()
-      .references(() => conversation.id, { onDelete: "cascade" }),
-    attributionId: varchar("attribution_id", { length: 255 }).references(
-      () => adAttribution.id,
-      { onDelete: "set null" }
-    ),
-    eventName: varchar("event_name", { length: 100 }).notNull(),
-    status: varchar("status", { length: 20 })
-      .notNull()
-      .default("pending"),
-    error: text("error"),
-    fbTraceId: varchar("fb_trace_id", { length: 255 }),
-    sentAt: timestamp("sent_at"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("conversion_event_org_conv_name_uq").on(
-      t.organizationId,
-      t.conversationId,
-      t.eventName
-    ),
-    index("conversion_event_org_created_idx").on(
-      t.organizationId,
-      t.createdAt
-    ),
-  ]
-);
-
-export const capiSettings = pgTable(
-  "capi_settings",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    datasetId: varchar("dataset_id", { length: 255 }).notNull(),
-    tokenCipher: varchar("token_cipher", { length: 1024 }).notNull(),
-    tokenIv: varchar("token_iv", { length: 255 }).notNull(),
-    tokenTag: varchar("token_tag", { length: 255 }).notNull(),
-    qualifiedStageId: varchar("qualified_stage_id", { length: 255 }).references(
-      () => pipelineStage.id,
-      { onDelete: "set null" }
-    ),
-    status: varchar("status", { length: 20 })
-      .notNull()
-      .default("connected"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [uniqueIndex("capi_settings_org_uq").on(t.organizationId)]
-);
-
-/* ============================================================
  * WAHA — Credenciales del adaptador WhatsApp HTTP
  * ============================================================ */
 
@@ -1535,59 +2181,6 @@ export const productImage = pgTable(
     index("product_image_product_idx").on(t.productId, t.position),
     index("product_image_org_idx").on(t.organizationId),
     uniqueIndex("product_image_primary_uq").on(t.productId).where(sql`${t.isPrimary}`),
-  ]
-);
-
-/**
- * Un insumo de la receta de un producto (migración 0090).
- *
- * **Se guarda la cantidad y el valor; el costo y los porcentajes se calculan.**
- * Ese es el criterio que sostiene todo el módulo: si el almacén guardara
- * `cost_cents` o `share_percent`, un cambio de precio de la cera dejaría cada
- * una de las líneas mintiendo, y nadie avisa de que 40 % de un costo viejo ya no
- * es 40 % de nada. Con `quantity × unit_price_cents` la cuenta se hace siempre
- * contra el dato vivo y el porcentaje que ve el negocio es una consecuencia.
- *
- * `quantity` es la única columna no entera del dinero-medible de la app: admite
- * decimales porque «0,3 kg de cera» es la realidad del taller. Es `numeric`, no
- * `real`: `real` redondea en binario y 0.3 × 80000 da 23999.9999…; `numeric` es
- * exacto. El valor por unidad sí sigue la convención de centavos enteros de todo
- * el CRM (ver `projectItem.unitPrice`).
- *
- * `unit` es una etiqueta libre, no una FK a un catálogo de unidades: el negocio
- * escribe «kg», «g», «ml», «pza» y no hay conversión entre ellas —convertir
- * unidades es la puerta por la que entran los errores de costo del doble o la
- * mitad. Lo que sí depende de ella es el «% de la mezcla», que el servicio solo
- * calcula cuando **todas** las líneas comparten unidad; mezclar 300 g con 2 piezas
- * daría un 60/40 que no significa nada, y es mejor devolver `null` y explicarlo
- * que devolver un número falso.
- */
-export const productCostLine = pgTable(
-  "product_cost_line",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    productId: varchar("product_id", { length: 255 })
-      .notNull()
-      .references(() => catalogProduct.id, { onDelete: "cascade" }),
-    /** Nombre libre del insumo («Cera de soya», «Esencia vainilla»). */
-    name: varchar("name", { length: 255 }).notNull(),
-    /** Cantidad usada por unidad de producto vendible, en `unit`. */
-    quantity: numeric("quantity", { precision: 14, scale: 4 }).notNull(),
-    /** Etiqueta de la medida. No se convierte: solo se compara con las demás. */
-    unit: varchar("unit", { length: 16 }).notNull(),
-    /** Centavos de UNA `unit`. Entero, como todo el dinero del CRM. */
-    unitPriceCents: integer("unit_price_cents").notNull(),
-    /** Orden en la tabla. Sin unicidad: manda `created_at` en los empates. */
-    position: integer("position").notNull().default(0),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [
-    index("product_cost_line_product_idx").on(t.productId, t.position),
-    index("product_cost_line_org_idx").on(t.organizationId),
   ]
 );
 
@@ -2324,167 +2917,6 @@ export const acquisitionChannel = pgTable(
   (t) => [uniqueIndex("acquisition_channel_org_name_uq").on(t.organizationId, t.name)]
 );
 
-/** Campañas de marketing (plataforma discriminatoria: meta_ads, google_ads, manual…). */
-export const campaign = pgTable(
-  "campaign",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    platform: varchar("platform", { length: 30 }).notNull(),
-    name: varchar("name", { length: 255 }).notNull(),
-    externalId: varchar("external_id", { length: 255 }),
-    objective: varchar("objective", { length: 100 }),
-    status: varchar("status", { length: 30 }).notNull().default("active"),
-    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
-    budgetPlannedCents: integer("budget_planned_cents"),
-    startDate: timestamp("start_date"),
-    endDate: timestamp("end_date"),
-    raw: jsonb("raw"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("campaign_org_external_uq")
-      .on(t.organizationId, t.platform, t.externalId)
-      .where(sql`${t.externalId} IS NOT NULL`),
-    index("campaign_org_idx").on(t.organizationId),
-  ]
-);
-
-/** Conjuntos de anuncios dentro de una campaña. */
-export const adSet = pgTable(
-  "ad_set",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    campaignId: varchar("campaign_id", { length: 255 })
-      .notNull()
-      .references(() => campaign.id, { onDelete: "cascade" }),
-    name: varchar("name", { length: 255 }).notNull(),
-    externalId: varchar("external_id", { length: 255 }),
-    status: varchar("status", { length: 30 }).notNull().default("active"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("ad_set_campaign_external_uq")
-      .on(t.campaignId, t.externalId)
-      .where(sql`${t.externalId} IS NOT NULL`),
-  ]
-);
-
-/** Creatividades (anuncios) asociadas a un conjunto o campaña. */
-export const adCreative = pgTable(
-  "ad_creative",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    adSetId: varchar("ad_set_id", { length: 255 }).references(() => adSet.id, {
-      onDelete: "cascade",
-    }),
-    campaignId: varchar("campaign_id", { length: 255 }).references(
-      () => campaign.id,
-      { onDelete: "cascade" }
-    ),
-    name: varchar("name", { length: 255 }).notNull(),
-    externalId: varchar("external_id", { length: 255 }),
-    creativeType: varchar("creative_type", { length: 50 }),
-    headline: varchar("headline", { length: 512 }),
-    body: text("body"),
-    mediaUrl: varchar("media_url", { length: 1024 }),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [index("ad_creative_campaign_idx").on(t.campaignId)]
-);
-
-/** Ofertas comerciales (descuentos, promociones) con vigencia. */
-export const offer = pgTable(
-  "offer",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    name: varchar("name", { length: 255 }).notNull(),
-    service: varchar("service", { length: 100 }),
-    discountType: varchar("discount_type", { length: 20 }),
-    discountValue: integer("discount_value"),
-    status: varchar("status", { length: 30 }).notNull().default("active"),
-    startDate: timestamp("start_date"),
-    endDate: timestamp("end_date"),
-    notes: text("notes"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [index("offer_org_idx").on(t.organizationId)]
-);
-
-/** Eventos de atribución first/last touch por contacto. */
-export const attributionEvent = pgTable(
-  "attribution_event",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    contactId: varchar("contact_id", { length: 255 }).references(
-      () => contact.id,
-      { onDelete: "set null" }
-    ),
-    conversationId: varchar("conversation_id", { length: 255 }).references(
-      () => conversation.id,
-      { onDelete: "set null" }
-    ),
-    channelId: varchar("channel_id", { length: 255 }).references(
-      () => acquisitionChannel.id,
-      { onDelete: "set null" }
-    ),
-    campaignId: varchar("campaign_id", { length: 255 }).references(
-      () => campaign.id,
-      { onDelete: "set null" }
-    ),
-    offerId: varchar("offer_id", { length: 255 }).references(() => offer.id, {
-      onDelete: "set null",
-    }),
-    creativeId: varchar("creative_id", { length: 255 }).references(
-      () => adCreative.id,
-      { onDelete: "set null" }
-    ),
-    touchType: varchar("touch_type", { length: 10 }).notNull(),
-    attributionType: varchar("attribution_type", { length: 20 }).notNull(),
-    source: varchar("source", { length: 100 }),
-    medium: varchar("medium", { length: 100 }),
-    campaignName: varchar("campaign_name", { length: 255 }),
-    utmSource: varchar("utm_source", { length: 255 }),
-    utmMedium: varchar("utm_medium", { length: 255 }),
-    utmCampaign: varchar("utm_campaign", { length: 255 }),
-    utmContent: varchar("utm_content", { length: 255 }),
-    utmTerm: varchar("utm_term", { length: 255 }),
-    clickId: varchar("click_id", { length: 255 }),
-    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    index("attribution_event_org_contact_idx").on(t.organizationId, t.contactId),
-    index("attribution_event_org_occurred_idx").on(t.organizationId, t.occurredAt),
-    index("attribution_event_org_touch_idx").on(
-      t.organizationId,
-      t.touchType,
-      t.occurredAt
-    ),
-    // Un solo primer toque por contacto: hace de idempotencia para el
-    // productor (dos webhooks simultáneos no anotan dos "first").
-    uniqueIndex("attribution_event_first_uq")
-      .on(t.organizationId, t.contactId)
-      .where(sql`touch_type = 'first'`),
-  ]
-);
-
 /** Actividades comerciales de prospección (llamadas, correos, visitas…). */
 export const activityEvent = pgTable(
   "activity_event",
@@ -2524,62 +2956,6 @@ export const activityEvent = pgTable(
   ]
 );
 
-/** Google Ads métricas: impresiones, clics, costo, conversiones, CTR, CPC, ROAS.
- *  Cada fila representa el rendimiento de un anuncio o grupo de anuncios en
- *  una fecha concreta, asociado a una campaña de la integración Google Ads. */
-export const googleAdsMetric = pgTable(
-  "google_ads_metric",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    campaignId: varchar("campaign_id", { length: 255 }).notNull(),
-    adGroupId: varchar("ad_group_id", { length: 255 }),
-    date: date("date").notNull(),
-    impressions: integer("impressions").notNull().default(0),
-    clicks: integer("clicks").notNull().default(0),
-    costCents: integer("cost_cents").notNull().default(0),
-    conversions: integer("conversions").notNull().default(0),
-    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [
-    index("google_ads_metric_org_idx").on(t.organizationId),
-    index("google_ads_metric_campaign_idx").on(t.campaignId),
-    index("google_ads_metric_date_idx").on(t.date),
-  ]
-);
-
-/** Costo de prestación por servicio/producto, con vigencia. */
-export const serviceCost = pgTable(
-  "service_cost",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    catalogProductId: varchar("catalog_product_id", { length: 255 }).references(
-      () => catalogProduct.id,
-      { onDelete: "set null" }
-    ),
-    service: varchar("service", { length: 100 }),
-    name: varchar("name", { length: 255 }).notNull(),
-    costCents: integer("cost_cents").notNull().default(0),
-    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
-    effectiveFrom: timestamp("effective_from"),
-    effectiveTo: timestamp("effective_to"),
-    notes: text("notes"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [
-    index("service_cost_org_idx").on(t.organizationId),
-    index("service_cost_org_service_idx").on(t.organizationId, t.service),
-  ]
-);
-
 /** Estado de sincronización por proveedor de integración. */
 export const syncState = pgTable(
   "sync_state",
@@ -2602,114 +2978,6 @@ export const syncState = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("sync_state_org_provider_uq").on(t.organizationId, t.provider)]
-);
-
-/** Experimentos A/B: hipótesis, variantes y evidencia. */
-export const experiment = pgTable(
-  "experiment",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    name: varchar("name", { length: 255 }).notNull(),
-    hypothesis: text("hypothesis"),
-    problem: text("problem"),
-    service: varchar("service", { length: 100 }),
-    channelId: varchar("channel_id", { length: 255 }).references(
-      () => acquisitionChannel.id,
-      { onDelete: "set null" }
-    ),
-    campaignId: varchar("campaign_id", { length: 255 }).references(
-      () => campaign.id,
-      { onDelete: "set null" }
-    ),
-    offerId: varchar("offer_id", { length: 255 }).references(() => offer.id, {
-      onDelete: "set null",
-    }),
-    primaryMetric: varchar("primary_metric", { length: 50 }),
-    status: varchar("status", { length: 20 }).notNull().default("borrador"),
-    evidenceStatus: varchar("evidence_status", { length: 20 })
-      .notNull()
-      .default("inconcluso"),
-    conclusion: text("conclusion"),
-    budgetPlannedCents: integer("budget_planned_cents"),
-    startDate: timestamp("start_date"),
-    endDate: timestamp("end_date"),
-    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
-      onDelete: "set null",
-    }),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [index("experiment_org_idx").on(t.organizationId)]
-);
-
-/** Variantes de un experimento (A/B). */
-export const experimentVariant = pgTable(
-  "experiment_variant",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    experimentId: varchar("experiment_id", { length: 255 })
-      .notNull()
-      .references(() => experiment.id, { onDelete: "cascade" }),
-    key: varchar("key", { length: 10 }).notNull(),
-    name: varchar("name", { length: 255 }).notNull(),
-    creativeId: varchar("creative_id", { length: 255 }).references(
-      () => adCreative.id,
-      { onDelete: "set null" }
-    ),
-    offerId: varchar("offer_id", { length: 255 }).references(() => offer.id, {
-      onDelete: "set null",
-    }),
-    message: text("message"),
-    isControl: boolean("is_control").notNull().default(false),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [uniqueIndex("experiment_variant_exp_key_uq").on(t.experimentId, t.key)]
-);
-
-/** Observaciones diarias de un experimento por variante. */
-export const experimentObservation = pgTable(
-  "experiment_observation",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    experimentId: varchar("experiment_id", { length: 255 })
-      .notNull()
-      .references(() => experiment.id, { onDelete: "cascade" }),
-    variantId: varchar("variant_id", { length: 255 })
-      .notNull()
-      .references(() => experimentVariant.id, { onDelete: "cascade" }),
-    observedOn: date("observed_on").notNull(),
-    impressions: integer("impressions").notNull().default(0),
-    clicks: integer("clicks").notNull().default(0),
-    leads: integer("leads").notNull().default(0),
-    qualifiedLeads: integer("qualified_leads").notNull().default(0),
-    quotes: integer("quotes").notNull().default(0),
-    sales: integer("sales").notNull().default(0),
-    revenueCents: integer("revenue_cents").notNull().default(0),
-    costCents: integer("cost_cents").notNull().default(0),
-    contributionCents: integer("contribution_cents").notNull().default(0),
-    sampleSize: integer("sample_size"),
-    confidenceLow: numeric("confidence_low"),
-    confidenceHigh: numeric("confidence_high"),
-    notes: text("notes"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("experiment_observation_unique_idx").on(
-      t.experimentId,
-      t.variantId,
-      t.observedOn
-    ),
-    index("experiment_observation_org_idx").on(t.organizationId, t.observedOn),
-  ]
 );
 
 /** Criterios de calificación configurables por organización. */
@@ -2744,40 +3012,6 @@ export const lossReasonCatalog = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("loss_reason_org_key_uq").on(t.organizationId, t.key)]
-);
-
-/** Ventas de marketplace (Mercado Libre) registradas manualmente. */
-export const marketplaceOrder = pgTable(
-  "marketplace_order",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    platform: varchar("platform", { length: 30 }).notNull().default("mercado_libre"),
-    externalId: varchar("external_id", { length: 255 }),
-    orderNumber: varchar("order_number", { length: 100 }).notNull(),
-    contactId: varchar("contact_id", { length: 255 }).references(
-      () => contact.id,
-      { onDelete: "set null" }
-    ),
-    itemName: varchar("item_name", { length: 255 }).notNull(),
-    quantity: integer("quantity").notNull().default(1),
-    amountCents: integer("amount_cents").notNull().default(0),
-    commissionCents: integer("commission_cents").notNull().default(0),
-    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
-    status: varchar("status", { length: 30 }).notNull().default("completed"),
-    orderedAt: timestamp("ordered_at").notNull().defaultNow(),
-    notes: text("notes"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("marketplace_order_org_external_uq")
-      .on(t.organizationId, t.platform, t.externalId)
-      .where(sql`${t.externalId} IS NOT NULL`),
-    index("marketplace_order_org_idx").on(t.organizationId, t.orderedAt),
-  ]
 );
 
 /** Historial append-only de notas manuales y capturadas por la IA. */
@@ -2951,56 +3185,6 @@ export const copilotSettings = pgTable("copilot_settings", {
 });
 
 /**
- * Insights diarios de campañas de anuncios (Meta Ads), sincronizados por el
- * poller. Guarda componentes atómicos (gasto, impresiones, alcance, clics,
- * conversiones y métricas de video/reels); las razones (CTR, CPC, CPM, ROAS,
- * frecuencia, retención) se recalculan al consultar para que la agregación por
- * selección múltiple sea correcta.
- */
-export const campaignInsight = pgTable(
-  "campaign_insight",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    platform: varchar("platform", { length: 30 }).notNull().default("meta_ads"),
-    campaignExternalId: varchar("campaign_external_id", { length: 255 }).notNull(),
-    campaignName: varchar("campaign_name", { length: 500 }),
-    campaignObjective: varchar("campaign_objective", { length: 100 }),
-    status: varchar("status", { length: 30 }),
-    dateStart: date("date_start"),
-    dateStop: date("date_stop"),
-    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
-    spendCents: bigint("spend_cents", { mode: "number" }).notNull().default(0),
-    impressions: bigint("impressions", { mode: "number" }).notNull().default(0),
-    reach: bigint("reach", { mode: "number" }).notNull().default(0),
-    clicks: bigint("clicks", { mode: "number" }).notNull().default(0),
-    uniqueClicks: bigint("unique_clicks", { mode: "number" }).notNull().default(0),
-    conversions: bigint("conversions", { mode: "number" }).notNull().default(0),
-    conversionValueCents: bigint("conversion_value_cents", { mode: "number" }).notNull().default(0),
-    videoViews: bigint("video_views", { mode: "number" }).notNull().default(0),
-    thruplay: bigint("thruplay", { mode: "number" }).notNull().default(0),
-    avgWatchTimeMs: bigint("avg_watch_time_ms", { mode: "number" }).notNull().default(0),
-    videoP25: bigint("video_p25", { mode: "number" }).notNull().default(0),
-    videoP50: bigint("video_p50", { mode: "number" }).notNull().default(0),
-    videoP75: bigint("video_p75", { mode: "number" }).notNull().default(0),
-    videoP100: bigint("video_p100", { mode: "number" }).notNull().default(0),
-    videoPlays: bigint("video_plays", { mode: "number" }).notNull().default(0),
-    uniqueVideoViews: bigint("unique_video_views", { mode: "number" }).notNull().default(0),
-    videoPlays2s: bigint("video_plays_2s", { mode: "number" }).notNull().default(0),
-    actions: jsonb("actions"),
-    raw: jsonb("raw"),
-    syncedAt: timestamp("synced_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("campaign_insight_org_platform_camp_day_uq")
-      .on(t.organizationId, t.platform, t.campaignExternalId, t.dateStart),
-    index("campaign_insight_org_date_idx").on(t.organizationId, t.dateStart),
-  ]
-);
-
-/**
  * Comentarios públicos de publicaciones (Instagram / Facebook / TikTok),
  * sincronizados por el poller de `comments`. Cada comentario es un mensaje
  * entrante en la conversación del autor sobre ese post (hebra por autor/post).
@@ -3041,354 +3225,6 @@ export const socialComment = pgTable(
   ]
 );
 
-/* ============================================================
- * Inteligencia de mercado (bandera INTEL)
- *
- * Todas las tablas del módulo son org-scoped (Constitución III): el dato de
- * mercado se captura por instancia/organización, sin excepciones de datos
- * "globales". Secretos cifrados AES-256-GCM (triple cipher/iv/tag), mismo
- * patrón que google_business_credentials.
- * ============================================================ */
-
-/**
- * Credenciales del módulo de inteligencia. Cada proveedor es independiente:
- * SerpApi y Apify para Google Trends, DENUE para INEGI, YouTube opcional.
- * Secretos cifrados AES-256-GCM (triple cipher/iv/tag). YouTubeKey* ahora
- * es opcional: no se exige para configurar SerpApi/Apify/INEGI.
- */
-export const intelCredentials = pgTable(
-  "intel_credentials",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    // YouTube (opcional)
-    youtubeKeyCipher: text("youtube_key_cipher"),
-    youtubeKeyIv: text("youtube_key_iv"),
-    youtubeKeyTag: text("youtube_key_tag"),
-    // INEGI DENUE
-    denueTokenCipher: text("denue_token_cipher"),
-    denueTokenIv: text("denue_token_iv"),
-    denueTokenTag: text("denue_token_tag"),
-    // SerpApi (Google Trends principal)
-    serpapiKeyCipher: text("serpapi_key_cipher"),
-    serpapiKeyIv: text("serpapi_key_iv"),
-    serpapiKeyTag: text("serpapi_key_tag"),
-    serpapiStatus: varchar("serpapi_status", { length: 20 }),
-    serpapiLastTestAt: timestamp("serpapi_last_test_at"),
-    serpapiLastSyncAt: timestamp("serpapi_last_sync_at"),
-    serpapiQueriesUsed: integer("serpapi_queries_used").notNull().default(0),
-    // Apify (Google Trends respaldo)
-    apifyTokenCipher: text("apify_token_cipher"),
-    apifyTokenIv: text("apify_token_iv"),
-    apifyTokenTag: text("apify_token_tag"),
-    apifyActorId: varchar("apify_actor_id", { length: 255 }),
-    apifyStatus: varchar("apify_status", { length: 20 }),
-    apifyLastTestAt: timestamp("apify_last_test_at"),
-    apifyLastSyncAt: timestamp("apify_last_sync_at"),
-    apifyQueriesUsed: integer("apify_queries_used").notNull().default(0),
-    /** Último ingest exitoso (fuente YouTube legacy). */
-    lastIngestAt: timestamp("last_ingest_at"),
-    status: varchar("status", { length: 20 }).notNull().default("connected"),
-    // Estado de pruebas en vivo por fuente (distingue "guardado" de "conectado")
-    youtubeLastTestAt: timestamp("youtube_last_test_at"),
-    youtubeStatus: varchar("youtube_status", { length: 20 }),
-    denueLastTestAt: timestamp("denue_last_test_at"),
-    denueStatus: varchar("denue_status", { length: 20 }),
-    // Google Trends (ADR-001): habilitado por org + estado de la última prueba
-    gtEnabled: boolean("gt_enabled").notNull().default(false),
-    gtLastSyncAt: timestamp("gt_last_sync_at"),
-    gtStatus: varchar("gt_status", { length: 20 }),
-    gtLastTestAt: timestamp("gt_last_test_at"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [uniqueIndex("intel_credentials_org_uq").on(t.organizationId)]
-);
-
-/** Término/nicho monitoreado. `keywords` = JSON array de strings. */
-export const intelTerm = pgTable(
-  "intel_term",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    name: varchar("name", { length: 120 }).notNull(),
-    /** JSON array de palabras clave (minúsculas) con las que se matchean videos. */
-    keywords: jsonb("keywords").$type<string[]>().notNull(),
-    /** ISO 3166-1 alpha-2 del geo monitoreado. */
-    geo: varchar("geo", { length: 2 }).notNull().default("MX"),
-    active: boolean("active").notNull().default(true),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("intel_term_org_name_uq").on(t.organizationId, t.name),
-    index("intel_term_org_active_idx").on(t.organizationId, t.active),
-  ]
-);
-
-/**
- * Snapshot diario por término: agregados del matching del día.
- * `day` es "YYYY-MM-DD" (UTC) para dedupe determinista.
- */
-export const intelSnapshot = pgTable(
-  "intel_snapshot",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    termId: varchar("term_id", { length: 255 })
-      .notNull()
-      .references(() => intelTerm.id, { onDelete: "cascade" }),
-    /** Día UTC del snapshot, formato "YYYY-MM-DD". */
-    day: varchar("day", { length: 10 }).notNull(),
-    /** Suma de vistas de los videos coincidentes del día (proxy de interés). */
-    value: bigint("value", { mode: "number" }).notNull(),
-    /** Videos coincidentes del día. */
-    videoCount: integer("video_count").notNull().default(0),
-    /** Origen del dato: "youtube_mostpopular". */
-    source: varchar("source", { length: 40 }).notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("intel_snapshot_term_day_uq").on(t.termId, t.day),
-    index("intel_snapshot_org_day_idx").on(t.organizationId, t.day),
-    index("intel_snapshot_org_term_idx").on(t.organizationId, t.termId),
-  ]
-);
-
-/** Videos coincidentes capturados por ingest (muestra cruda del snapshot). */
-export const intelVideo = pgTable(
-  "intel_video",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    termId: varchar("term_id", { length: 255 })
-      .notNull()
-      .references(() => intelTerm.id, { onDelete: "cascade" }),
-    /** Id del video en YouTube. */
-    videoId: varchar("video_id", { length: 40 }).notNull(),
-    title: varchar("title", { length: 300 }),
-    views: bigint("views", { mode: "number" }).notNull().default(0),
-    likes: bigint("likes", { mode: "number" }).notNull().default(0),
-    /** Duración en segundos (contentDetails del API). */
-    durationSeconds: integer("duration_seconds"),
-    /** Fecha de publicación del video. */
-    publishedAt: timestamp("published_at"),
-    channelTitle: varchar("channel_title", { length: 200 }),
-    /** Día UTC de captura, "YYYY-MM-DD". */
-    day: varchar("day", { length: 10 }).notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("intel_video_term_video_day_uq").on(t.termId, t.videoId, t.day),
-    index("intel_video_org_term_idx").on(t.organizationId, t.termId, t.day),
-  ]
-);
-
-/** Historial de búsquedas del motor (UX + métrica de uso del módulo). */
-export const intelSearchLog = pgTable(
-  "intel_search_log",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    query: varchar("query", { length: 200 }).notNull(),
-    /** Término con el que se resolvió la búsqueda (null si no hubo match). */
-    termId: varchar("term_id", { length: 255 }).references(() => intelTerm.id, { onDelete: "set null" }),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [index("intel_search_log_org_idx").on(t.organizationId, t.createdAt)]
-);
-
-/**
- * Conteo de establecimientos DENUE por estado y día (competencia por
- * geografía). `censored` = la ventana devolvió 10 registros: el total real
- * es ≥10 (la API no entrega el total exacto).
- */
-export const intelGeoSnapshot = pgTable(
-  "intel_geo_snapshot",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    termId: varchar("term_id", { length: 255 })
-      .notNull()
-      .references(() => intelTerm.id, { onDelete: "cascade" }),
-    /** Clave INEGI de la entidad federativa, "01"…"32". */
-    state: varchar("state", { length: 2 }).notNull(),
-    count: integer("count").notNull(),
-    censored: boolean("censored").notNull().default(false),
-    /** Día UTC del conteo, formato "YYYY-MM-DD". */
-    day: varchar("day", { length: 10 }).notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("intel_geo_term_state_day_uq").on(t.termId, t.state, t.day),
-    index("intel_geo_org_day_idx").on(t.organizationId, t.day),
-    index("intel_geo_org_term_idx").on(t.organizationId, t.termId),
-  ]
-);
-
-/**
- * Snapshot diario de Google Trends por término (índice 0–100, escala GT).
- * Se separa de `intel_snapshot` (vistas YouTube, bigint) porque la escala es
- * distinta y así el fallback YouTube→GT es explícito en la UI.
- */
-export const intelGtSnapshot = pgTable(
-  "intel_gt_snapshot",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    termId: varchar("term_id", { length: 255 })
-      .notNull()
-      .references(() => intelTerm.id, { onDelete: "cascade" }),
-    /** Día UTC "YYYY-MM-DD". */
-    day: varchar("day", { length: 10 }).notNull(),
-    /** Índice 0–100 de Google Trends (100 = máximo de la ventana). */
-    value: integer("value").notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("intel_gt_snapshot_term_day_uq").on(t.termId, t.day),
-    index("intel_gt_snapshot_org_term_idx").on(t.organizationId, t.termId),
-  ]
-);
-
-/** Interés por subregión (estado) de Google Trends, índice 0–100. */
-export const intelGtRegion = pgTable(
-  "intel_gt_region",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    termId: varchar("term_id", { length: 255 })
-      .notNull()
-      .references(() => intelTerm.id, { onDelete: "cascade" }),
-    /** Clave INEGI de la entidad, "01"…"32". */
-    state: varchar("state", { length: 2 }).notNull(),
-    /** Índice 0–100 (100 = estado con más interés). */
-    value: integer("value").notNull(),
-    day: varchar("day", { length: 10 }).notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("intel_gt_region_term_state_day_uq").on(t.termId, t.state, t.day),
-    index("intel_gt_region_org_term_idx").on(t.organizationId, t.termId),
-  ]
-);
-
-/**
- * Temas y consultas relacionados de Google Trends.
- * `isBreakout` = Google lo marcó «breakout» (rising); la UI lo muestra como
- * «Aumento puntual» sin % (denominador ~0).
- *
- * `list` distingue las dos listas que Google muestra por separado («Principal»
- * con índice 0–100 y «Subiendo» con % de alza). Sin ella, el mismo tema que
- * aparece en ambas se pisaba en el upsert por (término, tipo, etiqueta, día)
- * y se perdía una de las dos mediciones.
- */
-export const intelGtRelated = pgTable(
-  "intel_gt_related",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    termId: varchar("term_id", { length: 255 })
-      .notNull()
-      .references(() => intelTerm.id, { onDelete: "cascade" }),
-    /** "topic" (tema) o "query" (consulta). */
-    kind: varchar("kind", { length: 10 }).notNull(),
-    /** "top" (índice 0–100) o "rising" (% de alza / aumento puntual). */
-    list: varchar("list", { length: 10 }).notNull().default("top"),
-    /** Texto del tema/consulta. */
-    label: varchar("label", { length: 300 }).notNull(),
-    /** Índice 0–100 (para top) o valor crudo del rising. */
-    value: integer("value").notNull().default(0),
-    /** Cambio % vs periodo previo; null si es breakout o sin base. */
-    pct: integer("pct"),
-    isBreakout: boolean("is_breakout").notNull().default(false),
-    day: varchar("day", { length: 10 }).notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("intel_gt_related_term_kind_list_label_day_uq").on(
-      t.termId,
-      t.kind,
-      t.list,
-      t.label,
-      t.day
-    ),
-    index("intel_gt_related_org_term_idx").on(t.organizationId, t.termId),
-  ]
-);
-
-/**
- * «Tendencias actuales» de Google Trends (búsquedas en tendencia, no la
- * comparación de términos). Es otra fuente: el explorador del nicho da series
- * e índices; esta tabla guarda qué se está buscando ahora mismo en el país,
- * con su volumen, hora de inicio y el desglose que Google agrupa debajo.
- *
- * `breakdown` = JSON array `[{ name, type }]` (consultas/temas del desglose).
- * No hay serie horaria: ninguna de las dos fuentes la publica, así que la
- * columna «Últimas 24 horas» de la UI muestra el % de alza, no un invento.
- */
-export const intelGtTrending = pgTable(
-  "intel_gt_trending",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    /** ISO 3166-1 alpha-2, "MX". */
-    geo: varchar("geo", { length: 2 }).notNull().default("MX"),
-    /** Día UTC de la lectura, "YYYY-MM-DD". */
-    day: varchar("day", { length: 10 }).notNull(),
-    title: varchar("title", { length: 300 }).notNull(),
-    /** Volumen de búsquedas aproximado; null cuando la fuente no lo publica. */
-    volume: integer("volume"),
-    /** % de incremento vs la ventana previa. */
-    increasePct: integer("increase_pct"),
-    /** Momento en que empezó la tendencia (para «hace 5 horas»). */
-    startedAt: timestamp("started_at"),
-    /** Sigue activa según la fuente. */
-    active: boolean("active").notNull().default(true),
-    /** Categoría publicada por la fuente ("Pop culture", "Sports"…). */
-    category: varchar("category", { length: 120 }),
-    /** "Breakout" | "Trending" | "News" | "Popular spike"… */
-    trendType: varchar("trend_type", { length: 30 }),
-    breakdown: jsonb("breakdown").$type<Array<{ name: string; type?: string }>>(),
-    /** serpapi | rss — declara de dónde viene la fila. */
-    source: varchar("source", { length: 40 }).notNull(),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("intel_gt_trending_org_geo_day_title_uq").on(
-      t.organizationId,
-      t.geo,
-      t.day,
-      t.title
-    ),
-    index("intel_gt_trending_org_geo_day_idx").on(
-      t.organizationId,
-      t.geo,
-      t.day
-    ),
-  ]
-);
-
 /** Bucket atómico de rate limit compartido entre réplicas del monolito. */
 export const rateLimitBucket = pgTable("rate_limit_bucket", {
   key: varchar("key", { length: 255 }).primaryKey(),
@@ -3396,40 +3232,6 @@ export const rateLimitBucket = pgTable("rate_limit_bucket", {
   count: integer("count").notNull().default(0),
   expiresAt: timestamp("expires_at").notNull(),
 });
-
-/**
- * Job asíncrono de las ingestas INTEL (todos los nichos, un término, mapa
- * DENUE). El índice único parcial sobre (org, kind, term) en estado
- * "running" es el candado anti-ingestas duplicadas: dos clics en «Actualizar»
- * comparten un solo job y no gastan dos veces la cuota.
- */
-export const intelJob = pgTable(
-  "intel_job",
-  {
-    id: varchar("id", { length: 255 }).primaryKey(),
-    organizationId: varchar("organization_id", { length: 255 })
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
-    /** "gt_all" (todos los nichos) | "gt_term" (uno) | "geo" (mapa DENUE). */
-    kind: varchar("kind", { length: 20 }).notNull(),
-    termId: varchar("term_id", { length: 255 }),
-    geo: varchar("geo", { length: 10 }),
-    /** "running" | "done" | "error". */
-    status: varchar("status", { length: 20 }).notNull().default("running"),
-    total: integer("total").notNull().default(0),
-    completed: integer("completed").notNull().default(0),
-    result: jsonb("result"),
-    error: text("error"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    finishedAt: timestamp("finished_at"),
-  },
-  (t) => [
-    uniqueIndex("intel_job_active_uq")
-      .on(t.organizationId, t.kind, sql`COALESCE(${t.termId}, '')`)
-      .where(sql`${t.status} = 'running'`),
-    index("intel_job_org_created_idx").on(t.organizationId, t.createdAt),
-  ]
-);
 
 /**
  * Un prospecto descartado: la marca de «este ya no me interesa en la lista».

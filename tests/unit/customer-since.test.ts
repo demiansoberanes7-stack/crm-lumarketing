@@ -3,7 +3,6 @@ import { getTableName } from "drizzle-orm";
 
 const mocks = vi.hoisted(() => ({
   getDb: vi.fn(),
-  reportStageChange: vi.fn(),
   publishWebhook: vi.fn(),
   onStageChanged: vi.fn(),
 }));
@@ -54,7 +53,6 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   getDb: mocks.getDb,
 }));
-vi.mock("@/server/attribution/conversions", () => ({ reportStageChange: mocks.reportStageChange }));
 vi.mock("@/server/webhooks/dispatcher", () => ({ publishWebhook: mocks.publishWebhook }));
 vi.mock("@/server/automation-events", () => ({ onStageChanged: mocks.onStageChanged }));
 
@@ -82,7 +80,6 @@ beforeEach(() => {
     pipeline_stage: [[{ id: "stage_won", name: "Cliente", kind: "won" }]],
   };
   mocks.getDb.mockReturnValue(transactionDb());
-  mocks.reportStageChange.mockResolvedValue(undefined);
   mocks.publishWebhook.mockResolvedValue(undefined);
   mocks.onStageChanged.mockResolvedValue(undefined);
 });

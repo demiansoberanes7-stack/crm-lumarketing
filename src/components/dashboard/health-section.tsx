@@ -6,7 +6,7 @@ import { ChevronRight, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChartCard } from "./chart-card";
 
-interface Errors { automations: number; webhooks: number; capi: number; messages: number; total: number }
+interface Errors { automations: number; webhooks: number; messages: number; total: number }
 interface Health { errors24h: Errors }
 
 export type ErrorDetailRow = {
@@ -19,15 +19,14 @@ export type ErrorDetailRow = {
   error: string;
 };
 
-type ErrorKey = "messages" | "automations" | "webhooks" | "capi";
+type ErrorKey = "messages" | "automations" | "webhooks";
 
 /**
  * Errores de las últimas 24 h. Cada contador es expandible: al abrirlo pide
- * /api/dashboard/errors y muestra QUIÉN recibió el mensaje fallido y QUÉ
- * evento de Conversions API falló, en vez de solo el número.
+ * /api/dashboard/errors y muestra el detalle de los módulos operacionales.
  */
 export function HealthSection({ health }: { health: Health }) {
-  const errors = health.errors24h ?? { automations: 0, webhooks: 0, capi: 0, messages: 0, total: 0 };
+  const errors = health.errors24h ?? { automations: 0, webhooks: 0, messages: 0, total: 0 };
   const [open, setOpen] = useState<ErrorKey | null>(null);
   const [details, setDetails] = useState<Partial<Record<ErrorKey, ErrorDetailRow[]>>>({});
   const [loading, setLoading] = useState(false);
@@ -37,7 +36,6 @@ export function HealthSection({ health }: { health: Health }) {
     { key: "messages", label: "Mensajes fallidos", value: errors.messages },
     { key: "automations", label: "Automatizaciones", value: errors.automations },
     { key: "webhooks", label: "Webhooks", value: errors.webhooks },
-    { key: "capi", label: "Conversions API", value: errors.capi },
   ];
 
   const load = useCallback(async () => {
@@ -51,7 +49,6 @@ export function HealthSection({ health }: { health: Health }) {
           messages: data.messages ?? [],
           automations: data.automations ?? [],
           webhooks: data.webhooks ?? [],
-          capi: data.capi ?? [],
         });
       }
     } else {

@@ -1,5 +1,9 @@
 # DOCUMENTACION COMPLETA DEL SISTEMA Zorro Tech
 
+> **Nota de vigencia:** este documento describe el CRM base anterior a la limpieza
+> inmobiliaria. La sección de Inteligencia de mercado y sus 11 tablas son históricas;
+> el código activo las retiró con la migración `0093_remove_intel`.
+
 ---
 
 **Version:** 1.8.0  
@@ -51,7 +55,6 @@ Zorro Tech es un sistema de gestion de relaciones con clientes (CRM) open source
 - **Proyectos**: Procesos personalizables por negocio (pasos y campos propios), tareas y reportes; cada proyecto conserva la definicion con la que nacio
 - **Agenda**: Citas con motor de disponibilidad propio y conectores Zoom, Google Calendar o enlace fijo; las ofrece el agente o las da de alta el operador
 - **Prospectos**: Proyeccion de quien escribio al negocio (chat y correo), con extraccion append-only del telefono que el cliente teclea
-- **Inteligencia de mercado** (flag `INTEL`): tendencias de Google Trends, videos populares de YouTube, desglose INEGI y tendencias actuales del pais
 - **Finanzas**: Cuentas por cobrar, pagos, gastos, balance mensual
 - **Email**: Integracion IMAP/SMTP para envio y recepcion
 - **Branding**: White-label con color de acento personalizable. Se resuelve por
@@ -340,9 +343,8 @@ services:
       - NODE_OPTIONS=--max-old-space-size=384
       - DATABASE_URL=postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/lumark
       # Lista NOMINAL: una variable que no aparece aqui no llega al proceso aunque
-      # exista en .env (asi quedo INTEL apagada en una replica del repo).
+      # exista en .env.
       - META_APP_SECRET=${META_APP_SECRET:-}
-      - INTEL=${INTEL:-}
       - MCP_WRITE_ENABLED=${MCP_WRITE_ENABLED:-false}
       # ... demas variables
     volumes:
@@ -665,7 +667,10 @@ Sucursales no escribe el stock general y el cotizador no descuenta estas cantida
 | `capi_settings` | Configuracion CAPI | organizationId, datasetId, tokenCipher/iv/tag |
 | `conversion_event` | Eventos de conversion | organizationId, attributionId, type (QualifiedLead/Purchase), status |
 
-### Inteligencia de mercado (flag `INTEL`)
+### Inteligencia de mercado (retirada; referencia histórica)
+
+> Esta sección describe las tablas que existían antes de `0093_remove_intel`.
+> La migración nueva las elimina del esquema activo.
 
 | Tabla | Descripcion | Columnas clave |
 |-------|-------------|----------------|
@@ -1306,7 +1311,9 @@ tabla**: no duplica el modelo de identidad ni pide migracion.
   viajan como `sql` sin decodificador y su tipo runtime depende del driver. Llamaba
   `.toISOString()` sobre un string y era un 500 real en produccion.
 
-## Inteligencia de mercado (`/inteligencia`, flag `INTEL`)
+## Inteligencia de mercado (retirada; referencia histórica)
+
+> Esta capacidad, sus APIs y sus tablas se retiraron con `0093_remove_intel`.
 
 Investigacion de mercado: que se busca, donde, en que formato y contra quien. Solo lee, guarda
 y muestra; no toca el pipeline ni envia nada. Ver §33 de `docs/SISTEMA-COMPLETO.md`.
@@ -1597,7 +1604,7 @@ APP_BASE_URL=http://localhost:3147 META_WEBHOOK_VERIFY_TOKEN=TOKEN_DE_PRUEBAS \
 |------|--------|-------------|
 | `/api/prospects` | GET | Proyeccion de quien escribio al negocio. Filtros `q`, `channel`, `phone=falta\|tiene`, `archived`. Mergea chat (`message.direction='in'`) y correo (`email_message.direction='inbound'`), limite fijo 200 |
 
-## Inteligencia de mercado (flag `INTEL`, 404 sin bandera)
+## Inteligencia de mercado (retirada; rutas históricas)
 
 | Ruta | Metodo | Descripcion |
 |------|--------|-------------|
@@ -1953,7 +1960,6 @@ WAHA_API_KEY=(api key)
 WAHA_TRUSTED_HOSTS=localhost        # hosts privadas toleradas para un WAHA interno (sin HTTPS)
 
 # Banderas de modulo (ADR-001, apagadas por defecto)
-INTEL=true
 AGENDA=
 ATRIBUCION=
 GOOGLE_BUSINESS=
@@ -1976,8 +1982,7 @@ APP_IMAGE=
 ```
 
 **Trampa del compose**: el bloque `environment:` es una **lista nominal**. Una variable que no
-aparece ahi no llega al proceso aunque exista en `.env` — asi fue como la bandera `INTEL` dejaba
-`/inteligencia` en 404 en una replica del repo. Cualquier variable nueva tiene que estar en el
+aparece ahi no llega al proceso aunque exista en `.env`. Cualquier variable nueva tiene que estar en el
 compose del repo **y** en el del servidor.
 
 **Trampa del `.env`**: no se anexa con `>>`. Si la ultima linea no termina en salto, las claves se
