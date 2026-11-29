@@ -88,7 +88,7 @@ export const NAV: NavItem[] = [
   { href: "/quotes", label: "Cotizador", icon: FileText, section: "comercial" },
   { href: "/catalog", label: "Inventario", icon: Package, section: "comercial" },
   { href: "/branches", label: "Sucursales", icon: Store, section: "comercial" },
-  { href: "/balance", label: "Rentas y Balance", icon: DollarSign, section: "comercial" },
+  { href: "/balance", label: "Crédito y Balance", icon: DollarSign, section: "comercial" },
   { href: "/projects", label: "Proyectos", icon: FolderKanban, section: "trabajo" },
   { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo" },
   { href: "/suppliers", label: "Proveedores", icon: Truck, section: "trabajo" },

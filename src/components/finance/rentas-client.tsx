@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -31,7 +32,7 @@ export function RentasClient() {
   const refetch = useCallback(async () => {
     const res = await fetch("/api/rentas/contratos").catch(() => null);
     if (!res?.ok) {
-      setError("No se pudo cargar el historial de rentas.");
+      setError("No se pudo cargar el historial de créditos.");
       return;
     }
     const data = (await res.json()) as { contracts: Contrato[] };
@@ -56,7 +57,7 @@ export function RentasClient() {
     });
     if (!res.ok) {
       const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-      setError(data?.error?.message ?? "No se pudo guardar la renta.");
+      setError(data?.error?.message ?? "No se pudo guardar el crédito.");
       return;
     }
     setForm(EMPTY);
@@ -64,66 +65,100 @@ export function RentasClient() {
   }
 
   return (
-    <div data-module="rentas">
-      <div data-rentas-form>
-        <Label htmlFor="renta-inquilino">Inquilino</Label>
-        <Input
-          id="renta-inquilino"
-          value={form.tenantName}
-          onChange={(event) => setForm((f) => ({ ...f, tenantName: event.target.value }))}
-        />
-        <Label htmlFor="renta-mensualidad">Renta mensual</Label>
-        <Input
-          id="renta-mensualidad"
-          type="number"
-          min="0"
-          step="0.01"
-          value={form.monthlyRent}
-          onChange={(event) => setForm((f) => ({ ...f, monthlyRent: event.target.value }))}
-        />
-        <Label htmlFor="renta-inicio">Inicio</Label>
-        <Input
-          id="renta-inicio"
-          type="date"
-          value={form.startDate}
-          onChange={(event) => setForm((f) => ({ ...f, startDate: event.target.value }))}
-        />
-        <Label htmlFor="renta-fin">Fin</Label>
-        <Input
-          id="renta-fin"
-          type="date"
-          value={form.endDate}
-          onChange={(event) => setForm((f) => ({ ...f, endDate: event.target.value }))}
-        />
-        <Label htmlFor="renta-dia">Día de pago</Label>
-        <Input
-          id="renta-dia"
-          type="number"
-          min="1"
-          max="31"
-          value={form.paymentDay}
-          onChange={(event) => setForm((f) => ({ ...f, paymentDay: event.target.value }))}
-        />
-        <Button onClick={() => void guardar()} disabled={!form.tenantName || !form.monthlyRent || !form.startDate || !form.endDate}>
-          Crear contrato
-        </Button>
-        {error && <p role="alert">{error}</p>}
-      </div>
+    <div data-module="rentas" className="grid gap-4 lg:grid-cols-2">
+      <Card data-rentas-form>
+        <CardHeader>
+          <CardTitle>Nuevo crédito</CardTitle>
+          <CardDescription>
+            Cada mensualidad se registra como cuenta por cobrar y aparece en el balance al pagarse.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="renta-inquilino">Inquilino</Label>
+            <Input
+              id="renta-inquilino"
+              value={form.tenantName}
+              onChange={(event) => setForm((f) => ({ ...f, tenantName: event.target.value }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="renta-mensualidad">Renta mensual</Label>
+            <Input
+              id="renta-mensualidad"
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.monthlyRent}
+              onChange={(event) => setForm((f) => ({ ...f, monthlyRent: event.target.value }))}
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="renta-inicio">Inicio</Label>
+              <Input
+                id="renta-inicio"
+                type="date"
+                value={form.startDate}
+                onChange={(event) => setForm((f) => ({ ...f, startDate: event.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="renta-fin">Fin</Label>
+              <Input
+                id="renta-fin"
+                type="date"
+                value={form.endDate}
+                onChange={(event) => setForm((f) => ({ ...f, endDate: event.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="renta-dia">Día de pago</Label>
+            <Input
+              id="renta-dia"
+              type="number"
+              min="1"
+              max="31"
+              value={form.paymentDay}
+              onChange={(event) => setForm((f) => ({ ...f, paymentDay: event.target.value }))}
+            />
+          </div>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <Button
+            onClick={() => void guardar()}
+            disabled={!form.tenantName || !form.monthlyRent || !form.startDate || !form.endDate}
+          >
+            Crear crédito
+          </Button>
+        </CardContent>
+      </Card>
 
-      <div data-rentas-historial>
-        {contratos.length === 0 ? (
-          <p>Sin contratos de renta.</p>
-        ) : (
-          contratos.map((contrato) => (
-            <article key={contrato.id} data-renta-id={contrato.id}>
-              <h3>{contrato.tenantName}</h3>
-              <p>{(contrato.monthlyRent / 100).toLocaleString("es-MX")} {contrato.currency} / mes</p>
-              <p>{contrato.startDate} — {contrato.endDate}</p>
-              <p>{contrato.status}</p>
-            </article>
-          ))
-        )}
-      </div>
+      <Card data-rentas-historial>
+        <CardHeader>
+          <CardTitle>Historial de créditos</CardTitle>
+          <CardDescription>Contratos registrados y su estado actual.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {contratos.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Sin contratos registrados.</p>
+          ) : (
+            <ul className="space-y-2">
+              {contratos.map((contrato) => (
+                <li key={contrato.id} data-renta-id={contrato.id} className="rounded-lg border px-3 py-2">
+                  <p className="text-sm font-medium">{contrato.tenantName}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {(contrato.monthlyRent / 100).toLocaleString("es-MX")} {contrato.currency} / mes
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {contrato.startDate} — {contrato.endDate} · {contrato.status}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -115,6 +115,15 @@ Reglas vigentes:
 - Verificación en vivo: login `demo@lumark.mx` / `Lumark2026!`; `/api/catalog` devuelve `tipo/estado/caracteristicas`; `/api/rentas/contratos` devuelve contratos y genera 12 cargos mensuales; `/api/pipeline/stages` devuelve "Nuevo contacto"; rutas `/prospects`, `/copiloto`, `/todo`, `/analytics` responden 404; `/catalog`, `/balance`, `/settings/roles` responden 200.
 - Pendiente de decisión del propietario: si quiere que estos cambios se vean en otra máquina/rama, hay que hacer commit/merge de `feat/estructura`.
 
+## Ajustes visuales/funcionales posteriores (11-29, segunda ronda)
+
+- `Crédito y Balance`: renombrado en el menú y en la cabecera. Se conservó `BalanceClient` completo y sus acciones; las pestañas ahora viven dentro de `PageHeader` con el mismo patrón que Agente, y las vistas Crédito/Resumen usan `Card`/`Badge` en vez de HTML crudo.
+- Roles y Permisos: matriz y lista de miembros reescritas con `Card`, `Badge` y `ContactAvatar`; ya no muestran texto pegado ni tabla sin estilo.
+- Inventario: la tarjeta ahora muestra galería con miniaturas, tipo, estado, descripción, características y botón de descarga de ficha PDF (`GET /api/catalog/[id]/ficha`). `/api/catalog` devuelve la galería completa.
+- Pipeline: las tarjetas muestran teléfono, origen/medio, propiedad de interés (si `ficha` la trae), último contacto, alta, calificación, seguimiento y mensajes sin leer. `/api/pipeline/board` entrega esos datos.
+- Citas: verificado el flujo completo desde Playwright; "Nueva cita" abre el formulario y "Crear cita" / "Crear bloqueo" persiste el registro (`bk_0b2tz1eivu4217jtbc5d`). Se renombraron los botones de envío para que la acción sea explícita.
+- Canales: `.env.local` tenía `CHANNELS` corto que sobreescribía `.env`; se actualizó con todos los canales y `GOOGLE_BUSINESS=on`. La Bandeja ya no muestra canales apagados.
+
 ## Conflictos
 
 (sin conflictos)

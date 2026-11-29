@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   DollarSign,
   TrendingDown,
@@ -70,7 +70,7 @@ function formatDate(dateStr: string): string {
   });
 }
 
-export function BalanceClient() {
+export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const [data, setData] = useState<BalanceData | null>(null);
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [showExpenseDialog, setShowExpenseDialog] = useState(false);
@@ -124,7 +124,7 @@ export function BalanceClient() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        module="Finanzas · Balance"
+        module="Finanzas · Crédito y Balance"
         title="Balance General"
         actions={
           <>
@@ -139,7 +139,9 @@ export function BalanceClient() {
             </Button>
           </>
         }
-      />
+      >
+        {tabs}
+      </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">

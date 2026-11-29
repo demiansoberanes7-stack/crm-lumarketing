@@ -10,16 +10,17 @@ const modulo = readFileSync(
 const nav = readFileSync(path.join(RAIZ, "src", "config", "nav.ts"), "utf8");
 
 describe("Rentas y Balance", () => {
-  it("ofrece las pestañas Rentas, Balance y Resumen", () => {
-    expect(modulo).toContain('data-rentas-tab="rentas"');
-    expect(modulo).toContain('data-rentas-tab="balance"');
-    expect(modulo).toContain('data-rentas-tab="resumen"');
-    expect(modulo).toContain('data-rentas-panel={tab}');
+  it("ofrece las pestañas Crédito, Balance y Resumen", () => {
+    expect(modulo).toContain('id: "rentas", label: "Crédito"');
+    expect(modulo).toContain('id: "balance", label: "Balance"');
+    expect(modulo).toContain('id: "resumen", label: "Resumen"');
+    expect(modulo).toContain("data-rentas-tab={item.id}");
+    expect(modulo).toContain("data-rentas-panel={tab}");
   });
 
   it("la única entrada del menú agrupa ambos módulos", () => {
-    expect(nav).toContain('label: "Rentas y Balance"');
-    expect(nav).not.toContain('label: "Balance"');
+    expect(nav).toContain('label: "Crédito y Balance"');
+    expect(nav).not.toContain('label: "Rentas y Balance"');
   });
 
   it("la migración conecta rentas con la cobranza", () => {

@@ -22,6 +22,8 @@ export const GET = withAuth(async (session) => {
       contact: schema.contact,
       conversationId: schema.conversation.id,
       conversationChannel: schema.conversation.channel,
+      conversationLastMessageAt: schema.conversation.lastMessageAt,
+      conversationUnreadCount: schema.conversation.unreadCount,
     })
     .from(schema.lead)
     .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
@@ -62,6 +64,7 @@ export const GET = withAuth(async (session) => {
       amountCents: r.lead.amountCents,
       currency: r.lead.currency,
       priority: r.lead.priority,
+      qualifiedAt: r.lead.qualifiedAt?.toISOString() ?? null,
       // Canal del lead: preferimos la conversación real; si no tiene, el canal
       // del contacto (siempre no-null, default whatsapp).
       channel: r.conversationChannel ?? r.contact.channel,
@@ -69,8 +72,15 @@ export const GET = withAuth(async (session) => {
         id: r.contact.id,
         name: r.contact.name,
         phone: r.contact.phone,
+        notes: r.contact.notes,
+        source: r.contact.source,
+        medium: r.contact.medium,
+        mediumDetail: r.contact.mediumDetail,
+        ficha: (r.contact.ficha as Record<string, unknown> | null) ?? null,
       },
       conversationId: r.conversationId,
+      lastMessageAt: r.conversationLastMessageAt?.toISOString() ?? null,
+      unreadCount: r.conversationUnreadCount,
     })),
   });
 });

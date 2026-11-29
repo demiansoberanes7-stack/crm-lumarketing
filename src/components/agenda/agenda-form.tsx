@@ -364,8 +364,8 @@ export function AgendaForm({
           {busy
             ? "Guardando…"
             : kind === "session"
-              ? "Agendar cita"
-              : "Bloquear el rango"}
+              ? "Crear cita"
+              : "Crear bloqueo"}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={busy}>
           Cerrar

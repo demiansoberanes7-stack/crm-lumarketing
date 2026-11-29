@@ -20,7 +20,7 @@ const PANTALLAS: Array<[string, string]> = [
   ["src/components/pipeline/pipeline-client.tsx", "Comercial · Pipeline"],
   ["src/components/projects/projects-client.tsx", "Trabajo · Proyectos"],
   ["src/components/catalog/catalog-client.tsx", "Comercial · Inventario"],
-  ["src/components/finance/balance-client.tsx", "Finanzas · Balance"],
+  ["src/components/finance/balance-client.tsx", "Finanzas · Crédito y Balance"],
   ["src/components/suppliers/suppliers-client.tsx", "Operación · Proveedores"],
   ["src/components/broadcasts/broadcasts-client.tsx", "Campañas por correo"],
   ["src/components/inteligencia/intel-client.tsx", "Crecimiento · Inteligencia"],

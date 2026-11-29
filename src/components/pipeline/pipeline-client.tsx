@@ -17,7 +17,9 @@ import { MessageSquareText, Settings2, Trophy, XCircle, Calendar, Filter, Plus }
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
-import { cn } from "@/lib/utils";
+import { mediumLabel } from "@/lib/contact-medium";
+import { SOURCE_LABELS, isSourceValue } from "@/server/contact-source";
+import { cn, formatPhone } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
@@ -38,9 +40,21 @@ export type BoardLead = {
   position: number;
   lastActivityAt: string | null;
   createdAt: string;
+  qualifiedAt: string | null;
   channel: string;
-  contact: { id: string; name: string; phone: string | null };
+  contact: {
+    id: string;
+    name: string;
+    phone: string | null;
+    notes: string | null;
+    source: string | null;
+    medium: string | null;
+    mediumDetail: string | null;
+    ficha: Record<string, unknown> | null;
+  };
   conversationId: string | null;
+  lastMessageAt: string | null;
+  unreadCount: number;
   amountCents: number | null;
   currency: string | null;
   priority: PriorityValue | null;
@@ -549,6 +563,34 @@ function DraggableLead({
   );
 }
 
+function followUpState(lead: BoardLead): string {
+  const reference = lead.lastMessageAt ?? lead.lastActivityAt ?? lead.createdAt;
+  const hours = (Date.now() - Date.parse(reference)) / 3_600_000;
+  if (!Number.isFinite(hours)) return "Sin registro";
+  if (hours <= 24) return "Al día";
+  if (hours <= 72) return "Seguimiento pendiente";
+  return "Atrasado";
+}
+
+function sourceText(lead: BoardLead): string {
+  const source = isSourceValue(lead.contact.source)
+    ? SOURCE_LABELS[lead.contact.source]
+    : SOURCE_LABELS.desconocida;
+  const medium = mediumLabel(lead.contact.medium, lead.contact.mediumDetail);
+  return medium ? `${source} · ${medium}` : source;
+}
+
+function interestProperty(lead: BoardLead): string | null {
+  const ficha = lead.contact.ficha;
+  if (!ficha) return null;
+  for (const key of ["inmueble", "propiedad", "property", "propiedadInteres"]) {
+    const value = ficha[key];
+    if (typeof value === "string" && value.trim()) return value;
+    if (typeof value === "number") return String(value);
+  }
+  return null;
+}
+
 function LeadCard({
   lead,
   currency,
@@ -599,6 +641,53 @@ function LeadCard({
           </Link>
         )}
       </div>
+      <dl data-lead-extra className="mt-2 space-y-1 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between gap-2">
+          <dt className="sr-only">Teléfono</dt>
+          <dd className="truncate tabular-nums">{formatPhone(lead.contact.phone)}</dd>
+          {lead.unreadCount > 0 && (
+            <dd>
+              <Badge variant="success">{lead.unreadCount} sin leer</Badge>
+            </dd>
+          )}
+        </div>
+        <div>
+          <dt className="sr-only">Origen</dt>
+          <dd className="truncate">{sourceText(lead)}</dd>
+        </div>
+        {interestProperty(lead) && (
+          <div>
+            <dt className="sr-only">Propiedad de interés</dt>
+            <dd className="truncate">{interestProperty(lead)}</dd>
+          </div>
+        )}
+        <div>
+          <dt className="sr-only">Último contacto</dt>
+          <dd className="tabular-nums">
+            {lead.lastMessageAt || lead.lastActivityAt
+              ? `Último contacto: ${formatTime(lead.lastMessageAt ?? lead.lastActivityAt ?? "")}`
+              : "Último contacto: sin registro"}
+          </dd>
+        </div>
+        <div>
+          <dt className="sr-only">Creado</dt>
+          <dd className="tabular-nums">Alta: {formatTime(lead.createdAt)}</dd>
+        </div>
+        {lead.qualifiedAt && (
+          <div>
+            <dt className="sr-only">Calificación</dt>
+            <dd className="tabular-nums">Calificado: {formatTime(lead.qualifiedAt)}</dd>
+          </div>
+        )}
+        <div>
+          <dt className="sr-only">Seguimiento</dt>
+          <dd>
+            <Badge variant="outline" data-followup={followUpState(lead)}>
+              {followUpState(lead)}
+            </Badge>
+          </dd>
+        </div>
+      </dl>
       {!overlay && onEditAmount && (
         <button
           // `stopPropagation` en pointerdown: sin esto, tocar el monto empieza

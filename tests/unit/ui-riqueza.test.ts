@@ -1,0 +1,49 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const RAIZ = path.resolve(import.meta.dirname, "..", "..");
+const leer = (archivo: string) => readFileSync(path.join(RAIZ, archivo), "utf8");
+
+describe("Riqueza de fichas y consistencia visual", () => {
+  it("Roles y Permisos usa componentes del sistema", () => {
+    const roles = leer("src/components/settings/roles-permissions-client.tsx");
+    expect(roles).toContain("<Card>");
+    expect(roles).toContain("<ContactAvatar");
+    expect(roles).toContain("<Badge");
+    expect(roles).toContain("Crédito y balance");
+  });
+
+  it("Crédito y Balance conserva la cabecera común y el módulo renombrado", () => {
+    const wrapper = leer("src/components/finance/rentas-y-balance-client.tsx");
+    expect(wrapper).toContain('title="Crédito y Balance"');
+    expect(wrapper).toContain("<PageHeader");
+    expect(wrapper).toContain("data-rentas-tabs");
+    const nav = leer("src/config/nav.ts");
+    expect(nav).toContain('label: "Crédito y Balance"');
+  });
+
+  it("Inventario tiene galería y descarga de ficha", () => {
+    const catalogo = leer("src/components/catalog/catalog-client.tsx");
+    expect(catalogo).toContain("ProductGallery");
+    expect(catalogo).toContain("data-inventario-galeria");
+    expect(catalogo).toContain("/api/catalog/${p.id}/ficha");
+    expect(leer("src/app/api/catalog/[id]/ficha/route.ts")).toContain("application/pdf");
+  });
+
+  it("Pipeline entrega y muestra datos completos de la tarjeta", () => {
+    const board = leer("src/app/api/pipeline/board/route.ts");
+    expect(board).toContain("qualifiedAt");
+    expect(board).toContain("lastMessageAt");
+    expect(board).toContain("unreadCount");
+    const card = leer("src/components/pipeline/pipeline-client.tsx");
+    expect(card).toContain("data-lead-extra");
+    expect(card).toContain("data-followup");
+  });
+
+  it("Alta de citas tiene una acción explícita", () => {
+    const form = leer("src/components/agenda/agenda-form.tsx");
+    expect(form).toContain('"Crear cita"');
+    expect(form).toContain('"Crear bloqueo"');
+  });
+});

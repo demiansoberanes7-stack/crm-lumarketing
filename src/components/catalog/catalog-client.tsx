@@ -32,35 +32,64 @@ interface Product {
   available: boolean;
   /** Portada resuelta por el servidor: null si el producto no tiene fotos. */
   primaryImage: ProductImageDto | null;
+  /** Galería completa de la ficha, en el orden definido por el negocio. */
+  images: ProductImageDto[];
   /** null = sin receta de costos; NO es «cuesta 0». */
   costSummary: { totalCostCents: number; lineCount: number } | null;
 }
 
-function CardPhoto({ image, name }: { image: ProductImageDto; name: string }) {
-  const [broken, setBroken] = useState(false);
-  // Sin foto no hay hueco gris: la tarjeta de un catálogo sin imágenes era
-  // exactamente la que ya existía. Con foto perdida, la banda se queda para que
-  // el relleno de la rejilla no brinque, pero dice lo que pasa.
-  if (broken) {
+function ProductGallery({
+  images,
+  name,
+}: {
+  images: ProductImageDto[];
+  name: string;
+}) {
+  const [active, setActive] = useState(0);
+  const [broken, setBroken] = useState<Record<number, boolean>>({});
+  const safeIndex = Math.min(active, Math.max(0, images.length - 1));
+  const current = images[safeIndex];
+
+  if (!current || broken[safeIndex]) {
     return (
-      <div className="flex h-28 items-center justify-center gap-1.5 border-b bg-subtle text-xs text-text-3">
-        <ImageOff className="h-4 w-4" aria-hidden />
-        Foto no disponible
+      <div className="flex h-28 flex-col items-center justify-center gap-1 border-b bg-subtle text-xs text-text-3">
+        <ImageOff className="h-5 w-5" aria-hidden />
+        Sin fotografía
       </div>
     );
   }
+
   return (
-    <div className="h-28 w-full overflow-hidden border-b bg-subtle">
-      {/* eslint-disable-next-line @next/next/no-img-element -- la foto vive en MEDIA_DIR con dimensiones arbitrarias y el negocio la sube ya comprimida; pasarla por el optimizador recodifica en cada petición y invalida la caché cada vez que cambia la portada. */}
-      <img
-        src={image.url}
-        alt={image.altText ?? name}
-        width={image.width ?? undefined}
-        height={image.height ?? undefined}
-        loading="lazy"
-        onError={() => setBroken(true)}
-        className="h-full w-full object-cover"
-      />
+    <div data-inventario-galeria>
+      <div className="h-28 w-full overflow-hidden border-b bg-subtle">
+        {/* eslint-disable-next-line @next/next/no-img-element -- la foto vive en MEDIA_DIR con dimensiones arbitrarias y el negocio la sube ya comprimida; pasarla por el optimizador recodifica en cada petición y invalida la caché cada vez que cambia la portada. */}
+        <img
+          src={current.url}
+          alt={current.altText ?? name}
+          width={current.width ?? undefined}
+          height={current.height ?? undefined}
+          loading="lazy"
+          onError={() => setBroken((prev) => ({ ...prev, [safeIndex]: true }))}
+          className="h-full w-full object-cover"
+        />
+      </div>
+      {images.length > 1 && (
+        <div className="flex gap-1 border-b px-2 py-1.5">
+          {images.slice(0, 5).map((image, index) => (
+            <button
+              key={image.id}
+              type="button"
+              aria-label={`Ver foto ${index + 1} de ${name}`}
+              aria-pressed={index === safeIndex}
+              onClick={() => setActive(index)}
+              className="h-8 w-8 shrink-0 overflow-hidden rounded-sm border"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- misma razón que la imagen principal. */}
+              <img src={image.url} alt="" className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -262,7 +291,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 key={p.id}
                 className="group relative flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md"
               >
-                {p.primaryImage && <CardPhoto image={p.primaryImage} name={p.name} />}
+                <ProductGallery images={p.images ?? (p.primaryImage ? [p.primaryImage] : [])} name={p.name} />
                 <div className="flex flex-1 flex-col gap-1.5 p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
@@ -275,11 +304,11 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                         <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{p.description}</p>
                       )}
                       {p.caracteristicas && Object.keys(p.caracteristicas).length > 0 && (
-                        <dl data-inventario-caracteristicas>
+                        <dl data-inventario-caracteristicas className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
                           {Object.entries(p.caracteristicas).map(([key, value]) => (
-                            <div key={key}>
-                              <dt>{key}</dt>
-                              <dd>{value}</dd>
+                            <div key={key} className="flex justify-between gap-2">
+                              <dt className="truncate">{key}</dt>
+                              <dd className="truncate font-medium text-foreground">{value}</dd>
                             </div>
                           ))}
                         </dl>
@@ -299,9 +328,18 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                           {p.websiteUrl}
                         </a>
                       )}
-                    </div>
-                     {!compact && (
-                       <Button
+                     </div>
+                      <a
+                        href={`/api/catalog/${p.id}/ficha`}
+                        download
+                        aria-label={`Descargar ficha de ${p.name}`}
+                        title="Descargar ficha PDF"
+                        className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </a>
+                      {!compact && (
+                        <Button
                          variant="ghost"
                          size="icon"
                          className="h-7 w-7 shrink-0"
