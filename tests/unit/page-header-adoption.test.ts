@@ -15,9 +15,7 @@ const RAIZ = path.resolve(import.meta.dirname, "..", "..");
 const PANTALLAS: Array<[string, string]> = [
   ["src/components/quotes/quotes-client.tsx", "Comercial · Cotizador"],
   ["src/components/tasks/tasks-client.tsx", "Trabajo · Tareas"],
-  ["src/app/(app)/todo/todo-page-client.tsx", "Trabajo · Pendientes"],
   ["src/components/branches/branches-client.tsx", "Comercial · Sucursales"],
-  ["src/components/prospects/prospects-client.tsx", "Comercial · Prospectos"],
   ["src/components/contacts/contacts-client.tsx", "Comercial · Clientes"],
   ["src/components/pipeline/pipeline-client.tsx", "Comercial · Pipeline"],
   ["src/components/projects/projects-client.tsx", "Trabajo · Proyectos"],

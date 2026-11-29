@@ -23,6 +23,7 @@ export function serializeContact(
     phone: c.phone,
     notes: c.notes,
     channel: c.channel,
+    estado: c.customerSince ? ("cliente" as const) : ("prospecto" as const),
     stageName,
     amountCents,
     archivedAt: c.archivedAt?.toISOString() ?? null,

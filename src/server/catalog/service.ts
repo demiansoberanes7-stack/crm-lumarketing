@@ -12,6 +12,10 @@ import { scoped } from "@/lib/db/tenant";
 export type CreateCatalogProductInput = {
   organizationId: string;
   name: string;
+  tipo?: "producto" | "inmueble";
+  estado?: "disponible" | "reservado" | "vendido" | "rentado" | "retirado";
+  description?: string | null;
+  caracteristicas?: Record<string, string> | null;
   shortDescription?: string | null;
   websiteUrl?: string | null;
   stock?: number | null;
@@ -27,6 +31,10 @@ export async function createCatalogProduct(
     id,
     organizationId: input.organizationId,
     name: input.name,
+    tipo: input.tipo ?? "producto",
+    estado: input.estado ?? "disponible",
+    description: input.description ?? null,
+    caracteristicas: input.caracteristicas ?? null,
     shortDescription: input.shortDescription ?? null,
     websiteUrl: input.websiteUrl ?? null,
     stock: input.stock ?? null,
@@ -40,6 +48,10 @@ export type UpdateCatalogProductInput = {
   organizationId: string;
   productId: string;
   name?: string;
+  tipo?: "producto" | "inmueble";
+  estado?: "disponible" | "reservado" | "vendido" | "rentado" | "retirado";
+  description?: string | null;
+  caracteristicas?: Record<string, string> | null;
   shortDescription?: string | null;
   websiteUrl?: string | null;
   stock?: number | null;
@@ -55,6 +67,10 @@ export async function updateCatalogProduct(
 ): Promise<UpdateCatalogProductResult> {
   const set: Record<string, unknown> = { updatedAt: new Date() };
   if (input.name !== undefined) set.name = input.name;
+  if (input.tipo !== undefined) set.tipo = input.tipo;
+  if (input.estado !== undefined) set.estado = input.estado;
+  if (input.description !== undefined) set.description = input.description;
+  if (input.caracteristicas !== undefined) set.caracteristicas = input.caracteristicas;
   if (input.shortDescription !== undefined) set.shortDescription = input.shortDescription;
   if (input.websiteUrl !== undefined) set.websiteUrl = input.websiteUrl;
   if (input.stock !== undefined) set.stock = input.stock;

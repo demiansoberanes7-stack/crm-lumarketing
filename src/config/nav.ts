@@ -9,14 +9,11 @@ import {
   Inbox,
   Kanban,
   LayoutDashboard,
-  ListTodo,
   Mail,
   Package,
   Settings,
-  Sparkles,
   Store,
   Truck,
-  UserPlus,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -88,13 +85,11 @@ export const NAV: NavItem[] = [
    */
   { href: "/agent", label: "Agente IA", icon: Bot, section: "operacion" },
   { href: "/contacts", label: "Clientes", icon: Users, section: "operacion" },
-  { href: "/prospects", label: "Prospectos", icon: UserPlus, section: "operacion" },
   { href: "/quotes", label: "Cotizador", icon: FileText, section: "comercial" },
   { href: "/catalog", label: "Inventario", icon: Package, section: "comercial" },
   { href: "/branches", label: "Sucursales", icon: Store, section: "comercial" },
-  { href: "/balance", label: "Balance", icon: DollarSign, section: "comercial" },
+  { href: "/balance", label: "Rentas y Balance", icon: DollarSign, section: "comercial" },
   { href: "/projects", label: "Proyectos", icon: FolderKanban, section: "trabajo" },
-  { href: "/todo", label: "Pendientes", icon: ListTodo, section: "trabajo" },
   { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo" },
   { href: "/suppliers", label: "Proveedores", icon: Truck, section: "trabajo" },
   /**
@@ -109,7 +104,6 @@ export const NAV: NavItem[] = [
 
 /** Pie de la barra lateral: siempre visibles, fuera del grupo principal. */
 export const NAV_FOOTER: NavItem[] = [
-  { href: "/copiloto", label: "Copiloto", icon: Sparkles, section: "sistema" },
   { href: "/settings", label: "Ajustes", icon: Settings, section: "sistema" },
 ];
 

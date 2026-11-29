@@ -180,7 +180,7 @@ export function ConversationList({
           <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
           {multiChannel && (
             <div className="ml-auto flex max-w-full items-center gap-1 overflow-x-auto">
-              <Link href="/inbox?channel=email" title={emailUnread > 0 ? `Ver buzón de correo · ${emailUnread} sin leer` : "Ver buzón de correo"} aria-label="Ver buzón de correo" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-text-3 hover:bg-accent">
+              <Link href="/inbox?channel=email" data-channel="email" title={emailUnread > 0 ? `Ver buzón de correo · ${emailUnread} sin leer` : "Ver buzón de correo"} aria-label="Ver buzón de correo" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-text-3 hover:bg-accent">
                 <span className="relative">
                   <Mail size={14} />
                   {emailUnread > 0 && (
@@ -196,6 +196,7 @@ export function ConversationList({
                 return (
                   <button
                     key={ch}
+                    data-channel={ch}
                     onClick={() => {
                       if (!enabled) {
                         setNotice((current) => (current === ch ? null : ch));

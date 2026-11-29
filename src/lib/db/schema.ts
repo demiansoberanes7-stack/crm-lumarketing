@@ -1459,6 +1459,12 @@ export const catalogProduct = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 255 }).notNull(),
+    /** Inventario unificado: producto/servicio o inmueble. */
+    tipo: varchar("tipo", { length: 32 }).notNull().default("producto"),
+    /** Estado comercial de la ficha, independiente de `available` (cotizable). */
+    estado: varchar("estado", { length: 32 }).notNull().default("disponible"),
+    /** Características libres de la ficha (p. ej. superficie, recámaras). */
+    caracteristicas: jsonb("caracteristicas").$type<Record<string, string>>(),
     description: text("description"),
     shortDescription: varchar("short_description", { length: 500 }),
     longDescription: text("long_description"),
@@ -1474,6 +1480,7 @@ export const catalogProduct = pgTable(
   },
   (t) => [
     index("catalog_product_org_idx").on(t.organizationId),
+    index("catalog_product_org_tipo_idx").on(t.organizationId, t.tipo),
   ]
 );
 
@@ -1868,6 +1875,47 @@ export const serviceOrderEvent = pgTable(
 );
 
 /* ============================================================
+ * Rentas — contratos que alimentan la cobranza y el balance
+ * ============================================================ */
+export const rentalContract = pgTable(
+  "rental_contract",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Ficha de inventario con tipo = inmueble, cuando existe. */
+    inventoryId: varchar("inventory_id", { length: 255 }).references(
+      () => catalogProduct.id,
+      { onDelete: "set null" }
+    ),
+    contactId: varchar("contact_id", { length: 255 }).references(
+      () => contact.id,
+      { onDelete: "set null" }
+    ),
+    tenantName: varchar("tenant_name", { length: 255 }).notNull(),
+    monthlyRent: integer("monthly_rent").notNull(),
+    deposit: integer("deposit").notNull().default(0),
+    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    paymentDay: integer("payment_day").notNull().default(1),
+    status: varchar("status", { length: 20 }).notNull().default("vigente"),
+    notes: text("notes"),
+    createdBy: varchar("created_by", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("rental_contract_org_idx").on(t.organizationId),
+    index("rental_contract_org_status_idx").on(t.organizationId, t.status),
+  ]
+);
+
+/* ============================================================
  * Cobranza — cuentas por cobrar, pagos y gastos
  * ============================================================ */
 export const charge = pgTable(
@@ -1879,6 +1927,11 @@ export const charge = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     quoteId: varchar("quote_id", { length: 255 }).references(
       () => quote.id,
+      { onDelete: "set null" }
+    ),
+    /** Cobro generado por un contrato de renta; null en cobros manuales. */
+    rentalContractId: varchar("rental_contract_id", { length: 255 }).references(
+      () => rentalContract.id,
       { onDelete: "set null" }
     ),
     contactId: varchar("contact_id", { length: 255 }).references(
@@ -1897,6 +1950,7 @@ export const charge = pgTable(
   },
   (t) => [
     index("charge_org_idx").on(t.organizationId),
+    index("charge_rental_contract_idx").on(t.rentalContractId),
     index("charge_contact_idx").on(t.contactId),
     index("charge_status_idx").on(t.status),
     uniqueIndex("charge_quote_uq").on(t.organizationId, t.quoteId),

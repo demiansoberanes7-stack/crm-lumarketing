@@ -55,6 +55,7 @@ export function ContactsClient() {
    * sigue aquí aunque su oportunidad se quite del Pipeline.
    */
   const [query, setQuery] = useState("");
+  const [estado, setEstado] = useState<"todos" | "prospecto" | "cliente">("todos");
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<ContactDto | null>(null);
   const [viewing, setViewing] = useState<ContactDto | null>(null);
@@ -72,7 +73,7 @@ export function ContactsClient() {
   const refetch = useCallback(async () => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
-    params.set("won", "1");
+    if (estado !== "todos") params.set("estado", estado);
     if (showArchived) params.set("archived", "true");
     const res = await fetch(`/api/contacts?${params}`).catch(() => null);
     if (!res?.ok) {
@@ -86,7 +87,7 @@ export function ContactsClient() {
         (a, b) => priorityRank(a.priority ?? null) - priorityRank(b.priority ?? null)
       )
     );
-  }, [query, showArchived]);
+  }, [query, estado, showArchived]);
 
   useEffect(() => {
     const t = setTimeout(() => void refetch(), 250);
@@ -137,7 +138,7 @@ export function ContactsClient() {
               onClick={() => {
                 const params = new URLSearchParams();
                 if (query.trim()) params.set("q", query.trim());
-                params.set("won", "1");
+                if (estado !== "todos") params.set("estado", estado);
                 if (showArchived) params.set("archived", "true");
                 window.open(`/api/contacts/export?${params}`, "_blank");
               }}
@@ -149,6 +150,18 @@ export function ContactsClient() {
         }
       >
         <div className="mt-3 flex flex-wrap items-center gap-2 sm:justify-end sm:gap-3">
+          <label className="flex items-center gap-2 text-xs text-text-2">
+            Estado
+            <select
+              aria-label="Filtrar por estado"
+              value={estado}
+              onChange={(event) => setEstado(event.target.value as typeof estado)}
+            >
+              <option value="todos">Todos</option>
+              <option value="prospecto">Prospecto</option>
+              <option value="cliente">Cliente activo</option>
+            </select>
+          </label>
           <label className="flex items-center gap-2 text-xs text-text-2">
             <input
               type="checkbox"
@@ -310,6 +323,9 @@ export function ContactsClient() {
                           {SOURCE_LABELS[c.source.value]}
                         </Badge>
                       )}
+                      <Badge variant="outline" data-estado={c.estado ?? "prospecto"} className="text-[10px]">
+                        {c.estado === "cliente" ? "Cliente activo" : "Prospecto"}
+                      </Badge>
                       {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
                     </div>
                     <div className="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">

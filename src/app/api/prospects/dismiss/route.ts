@@ -47,7 +47,7 @@ export const POST = withAuth(async (session, req: Request) => {
 });
 
 /**
- * `DELETE` se resuelve por query, como `DELETE /api/caltodo/tasks?id=`: en esta
+ * `DELETE` se resuelve por query, como en otras rutas de borrado por id: en esta
  * API los borrados no llevan body, y un cuerpo en una petición DELETE no está
  * garantizado por los intermediarios. La dirección va codificada —`?email=`
  * admite `@` y `.`, pero no cualquier carácter—.

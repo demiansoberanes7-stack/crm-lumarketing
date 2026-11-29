@@ -93,13 +93,16 @@ function queueCatalog(...extra: unknown[][]) {
   h.state.selects.push(termRows, termRows, ...extra);
 }
 
-describe("analyzeKeyword ancla los datos a la consulta", () => {
+  const dia = (desplazamiento: number) =>
+    new Date(Date.now() + desplazamiento * 86_400_000).toISOString().slice(0, 10);
+
+  describe("analyzeKeyword ancla los datos a la consulta", () => {
   it("usa el proveedor en vivo aunque el nicho coincida, y anida su serie", async () => {
     queueCatalog(
-      [{ termId: "itr_red", day: "2026-10-12", value: 5 }],
+      [{ termId: "itr_red", day: dia(-1), value: 5 }],
       Array.from({ length: 8 }, (_, i) => ({
         termId: "itr_red",
-        day: `2026-10-${String(i + 5).padStart(2, "0")}`,
+        day: dia(-8 + i),
         value: 40 + i,
       }))
     );
