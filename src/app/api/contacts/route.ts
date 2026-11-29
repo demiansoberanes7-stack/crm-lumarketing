@@ -23,7 +23,10 @@ export const GET = withAuth(async (session, req: Request) => {
   const stage = url.searchParams.get("stage")?.trim();
   // `won=1` conserva su contrato histórico, pero ahora lee la marca sticky del
   // contacto: archivar o quitar una oportunidad del Pipeline no elimina al cliente.
-  const soloClientes = url.searchParams.get("won") === "1";
+  const estadoParam = url.searchParams.get("estado");
+  const soloClientes =
+    estadoParam === "cliente" || url.searchParams.get("won") === "1";
+  const soloProspectos = estadoParam === "prospecto";
   const includeArchived = url.searchParams.get("archived") === "true";
 
   const db = getDb();
@@ -95,7 +98,8 @@ export const GET = withAuth(async (session, req: Request) => {
         session.organizationId,
         search,
         stageContactIds ? inArray(schema.contact.id, stageContactIds) : undefined,
-        soloClientes ? isNotNull(schema.contact.customerSince) : undefined
+        soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
+        soloProspectos ? isNull(schema.contact.customerSince) : undefined
       )
     )
     .orderBy(desc(schema.contact.updatedAt))

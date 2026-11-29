@@ -18,3 +18,17 @@ export const productWebsiteUrlSchema = z
  * "consultar"); 0 = agotado.
  */
 export const productStockSchema = z.number().int().min(0).max(1_000_000).nullable();
+
+export const INVENTARIO_TIPOS = ["producto", "inmueble"] as const;
+export const INVENTARIO_ESTADOS = [
+  "disponible",
+  "reservado",
+  "vendido",
+  "rentado",
+  "retirado",
+] as const;
+
+export const productTipoSchema = z.enum(INVENTARIO_TIPOS);
+export const productEstadoSchema = z.enum(INVENTARIO_ESTADOS);
+export const productCaracteristicasSchema = z.record(z.string().max(120), z.string().max(500));
+export const productDescriptionSchema = z.string().max(10_000).nullable();

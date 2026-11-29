@@ -3,7 +3,14 @@ import { eq } from "drizzle-orm";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { productStockSchema, productWebsiteUrlSchema } from "@/lib/catalog-schema";
+import {
+  productCaracteristicasSchema,
+  productDescriptionSchema,
+  productEstadoSchema,
+  productStockSchema,
+  productTipoSchema,
+  productWebsiteUrlSchema,
+} from "@/lib/catalog-schema";
 import { primaryImagesByProducts, removeProductImageFiles } from "@/server/catalog/images";
 import { getCatalogProduct, updateCatalogProduct } from "@/server/catalog/service";
 
@@ -22,6 +29,10 @@ export const GET = withAuth(async (session, _req, { params }) => {
 
 const patchSchema = z.object({
   name: z.string().min(1).max(255).optional(),
+  tipo: productTipoSchema.optional(),
+  estado: productEstadoSchema.optional(),
+  description: productDescriptionSchema.nullable().optional(),
+  caracteristicas: productCaracteristicasSchema.nullable().optional(),
   shortDescription: z.string().max(500).nullable().optional(),
   websiteUrl: productWebsiteUrlSchema.nullable().optional(),
   stock: productStockSchema.optional(),

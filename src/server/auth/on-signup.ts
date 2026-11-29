@@ -7,12 +7,12 @@ import { LOSS_REASON_KEYS, LOSS_REASON_KEY_LABELS } from "@/lib/loss-reason";
 
 /** Etapas sembradas del pipeline (US2). */
 const SEED_STAGES: { name: string; kind: StageKind }[] = [
-  { name: "Nuevo", kind: "open" },
-  { name: "En conversación", kind: "open" },
-  { name: "Interesado", kind: "open" },
+  { name: "Nuevo contacto", kind: "open" },
   { name: "Calificado", kind: "qualified" },
-  { name: "Cliente", kind: "won" },
-  { name: "Perdido", kind: "lost" },
+  { name: "Visita agendada", kind: "open" },
+  { name: "Negociación", kind: "open" },
+  { name: "Cierre ganado", kind: "won" },
+  { name: "Cierre perdido", kind: "lost" },
 ];
 
 type Db = ReturnType<typeof getDb>;

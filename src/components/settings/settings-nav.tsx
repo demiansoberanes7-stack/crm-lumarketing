@@ -9,9 +9,13 @@ type Tab = { href: string; label: string };
 type TabGroup = { label: string; tabs: Tab[] };
 
 // Ajustes generales no relacionados con credenciales o con la configuración global de IA.
-const CORE_TABS: Tab[] = [
+const GENERAL_TABS: Tab[] = [
   { href: "/settings/branding", label: "Marca" },
   { href: "/settings/business", label: "Datos de Empresa" },
+];
+
+const ROLES_TABS: Tab[] = [
+  { href: "/settings/roles", label: "Roles y Permisos" },
   { href: "/settings/team", label: "Equipo" },
 ];
 
@@ -55,14 +59,20 @@ export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean
   const groups: TabGroup[] = owner
     ? [
         {
+          label: "General",
+          tabs: [...GENERAL_TABS, ...AI_TABS],
+        },
+        {
+          label: "Roles y Permisos",
+          tabs: ROLES_TABS,
+        },
+        {
           label: "Conexiones",
           tabs: [CONNECTIONS_TAB],
         },
         {
-          label: "Ajustes",
+          label: "Operación",
           tabs: [
-            ...AI_TABS,
-            ...CORE_TABS,
             ...(agenda ? [CALENDAR_TAB] : []),
             WEBHOOKS_TAB,
             DIAGNOSTICS_TAB,
@@ -72,8 +82,16 @@ export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean
       ]
     : [
         {
-          label: "Ajustes",
-          tabs: [...CORE_TABS, ...(agenda ? [PERSONAL_CALENDAR_TAB] : [])],
+          label: "General",
+          tabs: GENERAL_TABS,
+        },
+        {
+          label: "Roles y Permisos",
+          tabs: ROLES_TABS,
+        },
+        {
+          label: "Operación",
+          tabs: agenda ? [PERSONAL_CALENDAR_TAB] : [],
         },
       ];
 
@@ -89,7 +107,7 @@ export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean
       className="flex shrink-0 gap-1 overflow-x-auto scroll-smooth border-b p-2 sm:w-48 sm:flex-col sm:gap-4 sm:overflow-visible sm:border-b-0 sm:border-r sm:p-3"
     >
       {groups.map((group) => (
-        <div key={group.label} className="flex shrink-0 gap-1 sm:flex-col sm:gap-1">
+        <div key={group.label} data-settings-group={group.label} className="flex shrink-0 gap-1 sm:flex-col sm:gap-1">
           <p
             className="hidden shrink-0 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-text-3 sm:block"
             aria-hidden="true"
@@ -100,6 +118,7 @@ export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean
             <Link
               key={t.href}
               href={t.href}
+              data-settings-tab={t.label}
               ref={pathname.startsWith(t.href) ? activeTabRef : undefined}
               className={cn(
                 "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm px-3 text-[13.5px] font-semibold transition-colors",

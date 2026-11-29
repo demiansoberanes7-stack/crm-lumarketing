@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { intParam, parseBody, withAuth } from "@/lib/api";
-import { productStockSchema, productWebsiteUrlSchema } from "@/lib/catalog-schema";
+import {
+  productCaracteristicasSchema,
+  productDescriptionSchema,
+  productEstadoSchema,
+  productStockSchema,
+  productTipoSchema,
+  productWebsiteUrlSchema,
+} from "@/lib/catalog-schema";
 import { primaryImagesByProducts } from "@/server/catalog/images";
 import { costSummariesByProducts } from "@/server/catalog/costs";
 import {
@@ -41,6 +48,10 @@ export const GET = withAuth(async (session, req: Request) => {
 
 const postSchema = z.object({
   name: z.string().min(1).max(255),
+  tipo: productTipoSchema.default("producto"),
+  estado: productEstadoSchema.default("disponible"),
+  description: productDescriptionSchema.nullable().optional(),
+  caracteristicas: productCaracteristicasSchema.nullable().optional(),
   shortDescription: z.string().max(500).nullable().optional(),
   websiteUrl: productWebsiteUrlSchema.nullable().optional(),
   stock: productStockSchema.optional(),
@@ -57,6 +68,10 @@ export const POST = withAuth(async (session, req: Request) => {
   const { id } = await createCatalogProduct({
     organizationId: session.organizationId,
     name: body.data.name,
+    tipo: body.data.tipo,
+    estado: body.data.estado,
+    description: body.data.description ?? null,
+    caracteristicas: body.data.caracteristicas ?? null,
     shortDescription: body.data.shortDescription ?? null,
     websiteUrl: body.data.websiteUrl ?? null,
     stock: body.data.stock ?? null,

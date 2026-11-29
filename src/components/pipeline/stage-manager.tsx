@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 import { ArrowDown, ArrowUp, BadgeCheck, Trash2 } from "lucide-react";
 import type { StageDto } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +65,22 @@ export function StageManager({
     onChanged();
   }
 
+  async function reorder(result: DropResult) {
+    const { source, destination } = result;
+    if (!destination || source.index === destination.index) return;
+    const sorted = [...stages].sort((a, b) => a.position - b.position);
+    const ids = sorted.map((s) => s.id);
+    const [moved] = ids.splice(source.index, 1);
+    if (!moved) return;
+    ids.splice(destination.index, 0, moved);
+    await fetch("/api/pipeline/stages/reorder", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ids }),
+    }).catch(() => null);
+    onChanged();
+  }
+
   async function add() {
     if (!newName.trim()) return;
     await fetch("/api/pipeline/stages", {
@@ -99,7 +116,8 @@ export function StageManager({
   }
 
   const sorted = [...stages].sort((a, b) => a.position - b.position);
-  // "won"/"lost" son anclas: no se marcan como calificadas ni se eliminan.
+  // Solo las etapas de avance pueden marcarse como "calificado". Cualquier
+  // etapa puede eliminarse, con reasignación de tarjetas si las tiene.
   const isAdvance = (s: StageDto) => s.kind === "open" || s.kind === "qualified";
 
   return (
@@ -115,61 +133,80 @@ export function StageManager({
         <p className="mb-4 text-xs text-muted-foreground">
           Marca con el check la etapa que significa &quot;lead calificado&quot;: alimenta el embudo y el CPQL.
         </p>
-        <ul className="space-y-2">
-          {sorted.map((s, i) => (
-            <li key={s.id} className="flex items-center gap-2">
-              <Input
-                defaultValue={s.name}
-                onBlur={(e) => void rename(s, e.target.value)}
-                className="flex-1"
-              />
-              {s.kind === "won" && <Badge variant="success">ganado</Badge>}
-              {s.kind === "lost" && <Badge variant="secondary">perdido</Badge>}
-              {s.kind === "qualified" && <Badge variant="default">calificado</Badge>}
-              {isAdvance(s) && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={s.kind === "qualified" ? "Quitar calificado" : "Marcar calificado"}
-                  title={s.kind === "qualified" ? "Quitar calificado" : "Marcar calificado"}
-                  onClick={() => void toggleQualified(s)}
-                >
-                  <BadgeCheck
-                    className={cn("h-4 w-4", s.kind === "qualified" ? "text-brand" : "text-muted-foreground/50")}
-                  />
-                </Button>
-              )}
-              {isAdvance(s) && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Eliminar etapa"
-                  onClick={() => void remove(s, null)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={i === 0}
-                aria-label="Subir"
-                onClick={() => void move(s, -1)}
+        <DragDropContext onDragEnd={(result) => void reorder(result)}>
+          <Droppable droppableId="pipeline-stages">
+            {(provided) => (
+              <ul
+                ref={provided.innerRef}
+                {...provided.droppableProps}
+                className="space-y-2"
+                data-pipeline-stages-list
               >
-                <ArrowUp className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={i === sorted.length - 1}
-                aria-label="Bajar"
-                onClick={() => void move(s, 1)}
-              >
-                <ArrowDown className="h-4 w-4" />
-              </Button>
-            </li>
-          ))}
-        </ul>
+                {sorted.map((s, i) => (
+                  <Draggable key={s.id} draggableId={s.id} index={i}>
+                    {(dragProvided) => (
+                      <li
+                        ref={dragProvided.innerRef}
+                        {...dragProvided.draggableProps}
+                        {...dragProvided.dragHandleProps}
+                        className="flex items-center gap-2"
+                      >
+                        <Input
+                          defaultValue={s.name}
+                          onBlur={(e) => void rename(s, e.target.value)}
+                          className="flex-1"
+                        />
+                        {s.kind === "won" && <Badge variant="success">ganado</Badge>}
+                        {s.kind === "lost" && <Badge variant="secondary">perdido</Badge>}
+                        {s.kind === "qualified" && <Badge variant="default">calificado</Badge>}
+                        {isAdvance(s) && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={s.kind === "qualified" ? "Quitar calificado" : "Marcar calificado"}
+                            title={s.kind === "qualified" ? "Quitar calificado" : "Marcar calificado"}
+                            onClick={() => void toggleQualified(s)}
+                          >
+                            <BadgeCheck
+                              className={cn("h-4 w-4", s.kind === "qualified" ? "text-brand" : "text-muted-foreground/50")}
+                            />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Eliminar etapa"
+                          onClick={() => void remove(s, null)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={i === 0}
+                          aria-label="Subir"
+                          onClick={() => void move(s, -1)}
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={i === sorted.length - 1}
+                          aria-label="Bajar"
+                          onClick={() => void move(s, 1)}
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </Button>
+                      </li>
+                    )}
+                  </Draggable>
+                ))}
+                {provided.placeholder}
+              </ul>
+            )}
+          </Droppable>
+        </DragDropContext>
 
         {deleting && (
           <div className="mt-4 rounded-md border border-warning-soft bg-warning-tint p-3">

@@ -1,0 +1,131 @@
+# COORDINACION
+
+Rama de estructura: `feat/estructura` (IA 1). Rama de diseño: `feat/diseno` (IA 2). Nunca editar `feat/diseno` desde esta rama.
+
+Reglas vigentes:
+
+- Antes de cada tarea, leer este archivo.
+- Al terminar cada tarea, registrar aquí qué cambió, qué archivos se tocaron y qué componentes nuevos debe estilizar IA 2.
+- Si IA 2 debe hacer algo, escribirlo en "Pendientes para IA 2".
+- Si hay conflicto en un archivo, anotarlo en "Conflictos" y esperar.
+- Antes de borrar un módulo, auditar archivos, rutas y referencias; no dejar imports muertos ni rutas huérfanas.
+- Al final de cada tarea, ejecutar build y verificar que no haya errores.
+- IA 1 no toca estilos, colores ni layout visual. Las secciones/pestañas nuevas se entregan como contenedores estructurales listos para IA 2.
+
+## Estado inicial
+
+- Repositorio: `crm-lumarketing`.
+- Base: rama `main` limpia.
+- Rama de trabajo creada: `feat/estructura`.
+
+## Registro de tareas
+
+### Tarea 1 — PROSPECTOS → CLIENTES (completada)
+
+- Eliminada la entrada "Prospectos" de `src/config/nav.ts`, la página `src/app/(app)/prospects/page.tsx` y el componente `src/components/prospects/prospects-client.tsx`. No quedan links entrantes a `/prospects`.
+- Clientes pasa a ser la única vista comercial de personas: `ContactDto` incorpora `estado` derivado de `customerSince` (`prospecto` | `cliente`), la API `/api/contacts` acepta `?estado=` y la pantalla ofrece filtro y etiqueta de estado.
+- La lógica de descarte sigue disponible como API interna (`/api/prospects`, `/api/prospects/dismiss`) para no perder historial; no tiene módulo visible.
+- Archivos tocados: `src/config/nav.ts`, `src/lib/types.ts`, `src/server/contacts.ts`, `src/app/api/contacts/route.ts`, `src/components/contacts/contacts-client.tsx`, `tests/unit/prospects-dismiss-ui.test.ts`, `tests/unit/page-header-adoption.test.ts`, `tests/unit/intel-keyword-anchor.test.ts` (fechas relativas; fallaba por tiempo, no por este cambio), archivos eliminados de Prospectos.
+- Verificación: `pnpm typecheck`, `pnpm lint`, `pnpm test` y `pnpm build` OK.
+
+### Tarea 2 — REPORTES → DASHBOARD (completada)
+
+- No existía un módulo "Reportes" en el menú: la única superficie era `/analytics`, un redirect muerto a `/dashboard`, y `AnalyticsClient` estaba huérfano. Se eliminó la ruta `/analytics` y su contenido se movió al Dashboard como pestaña "Reportes".
+- `DashboardHome` organiza el Dashboard en pestañas estructurales "Resumen" y "Reportes", con `data-dashboard-tabs` / `data-dashboard-panel` para que IA 2 las estilice. Resumen conserva `DashboardClient`; Reportes monta `AnalyticsClient` con sus métricas, gráficas, filtros y exportaciones.
+- Archivos tocados: `src/components/dashboard/dashboard-home.tsx` (nuevo), `src/app/(app)/dashboard/page.tsx`, `tests/unit/dashboard-tabs.test.ts` (nuevo); ruta `src/app/(app)/analytics/page.tsx` eliminada.
+- Verificación: `pnpm typecheck`, `pnpm lint`, `pnpm test` (2032), `pnpm build` OK.
+
+### Tarea 3 — PROPIEDADES → INVENTARIO (completada)
+
+- No existía un módulo "Propiedades": el inventario (`/catalog`) era el único lugar de fichas. Se unificó con campo `tipo` (`producto` | `inmueble`) y `estado` comercial (`disponible`, `reservado`, `vendido`, `rentado`, `retirado`), más `descripción` y `caracteristicas` (jsonb). La bandera heredada `available` sigue significando solo «cotizable».
+- La ficha expone nombre, tipo, precio, estado, descripción, características y galería múltiple existente (`ProductImages` ya permite cargar varias imágenes y reordenarlas).
+- Archivos tocados: `src/lib/db/schema.ts`, `src/lib/catalog-schema.ts`, `src/server/catalog/service.ts`, `src/app/api/catalog/route.ts`, `src/app/api/catalog/[id]/route.ts`, `src/components/catalog/catalog-client.tsx`; migración nueva `drizzle/0093_inventario_ficha.sql` + journal.
+- Verificación: `pnpm typecheck`, `pnpm lint`, `pnpm db:guard`, `pnpm test` (2032), `pnpm build` OK. La migración no se aplicó localmente porque la `DATABASE_URL` de `.env.local` tiene credenciales desactualizadas contra el contenedor; queda lista para aplicar con la URL correcta.
+
+### Tarea 4 — RENTA + BALANCE → MÓDULO ÚNICO (completada)
+
+- No existía un módulo de Rentas. Se creó un contrato de renta mínimo y funcional: tabla `rental_contract`, alta/listado por API y generación automática de cargos mensuales en `charge` (con `rental_contract_id`). Al pagar esos cargos con el flujo existente se crea un `payment`, que ya entra en el balance. No se duplicó la lógica financiera.
+- `/balance` pasa a ser el módulo "Rentas y Balance", con pestañas estructurales Rentas / Balance / Resumen. `BalanceClient` se conserva íntegro dentro de la pestaña Balance; Resumen muestra rentas cobradas/por cobrar junto a ingresos, egresos y balance.
+- Archivos tocados: `src/lib/db/schema.ts`, `src/lib/db/ids.ts`, `src/server/rentas/service.ts` (nuevo), `src/app/api/rentas/contratos/route.ts` (nuevo), `src/components/finance/rentas-client.tsx` (nuevo), `src/components/finance/rentas-y-balance-client.tsx` (nuevo), `src/app/(app)/balance/page.tsx`, `src/config/nav.ts`, `drizzle/0094_rentas_balance.sql` + journal, `tests/unit/rentas-balance-tabs.test.ts` (nuevo).
+- Verificación: `pnpm typecheck`, `pnpm lint`, `pnpm db:guard`, `pnpm test` (2035), `pnpm build` OK. La migración 0094 queda pendiente de aplicar con una `DATABASE_URL` válida, igual que la 0093.
+
+### Tarea 5 — COPILOTO (completada)
+
+- Retirada la entrada "Copiloto" del menú y el botón de acceso de la cabecera. Eliminadas la página `/copiloto`, el componente de chat, las rutas `/api/copilot/chat` y `/api/copilot/conversations/*`, el contexto de servidor del chat y su prueba de propiedad.
+- Se conservan `/api/copilot/settings`, `components/settings/copilot-client.tsx` y `lib/copilot-config.ts` porque son configuración usada por Ajustes y por la clave LLM compartida con el Agente; no son el módulo de chat.
+- Archivos tocados: `src/config/nav.ts`, `src/components/app-header.tsx`, `tests/unit/copilot-removal.test.ts` (nuevo); archivos eliminados de la pantalla y las rutas de chat.
+- Verificación: `pnpm typecheck`, `pnpm lint`, `pnpm test` (2037), `pnpm build` OK.
+
+### Tarea 6 — ROLES + RBAC + AJUSTES (completada)
+
+- El módulo Ajustes queda organizado en grupos/pestañas internas: General, Roles y Permisos, Conexiones y Operación (`data-settings-group` / `data-settings-tab`). No se eliminó ninguna pantalla de ajustes existente.
+- Nueva pestaña "Roles y Permisos" con matriz owner/miembro y gestión de equipo reutilizando `TeamClient`. Toda la lógica RBAC existente (sesión, `withAuth`, `withOwner`, gates por rol) queda intacta; solo cambió la organización de la navegación.
+- Archivos tocados: `src/components/settings/settings-nav.tsx`, `src/components/settings/roles-permissions-client.tsx` (nuevo), `src/app/(app)/settings/roles/page.tsx` (nuevo), `tests/unit/settings-roles-tabs.test.ts` (nuevo).
+- Verificación: `pnpm typecheck`, `pnpm lint`, `pnpm test` (2039), `pnpm build` OK.
+
+### Tarea 7 — PIPELINE PERSONALIZABLE (completada)
+
+- Las etapas siguen guardadas en `pipeline_stage` (BD) y se siembran solo para organizaciones nuevas. Etapas por defecto: Nuevo contacto, Calificado, Visita agendada, Negociación, Cierre ganado, Cierre perdido.
+- `StageManager` permite renombrar, agregar, eliminar (con confirmación y `moveTo` para reasignar tarjetas) y reordenar con drag & drop. Nuevo endpoint `POST /api/pipeline/stages/reorder` persiste el orden completo en la BD.
+- Se retiró la restricción que impedía borrar etapas `won`/`lost`; ahora cualquier etapa puede eliminarse y sus tarjetas se reubican con evento de historial.
+- Archivos tocados: `src/server/auth/on-signup.ts`, `src/app/api/pipeline/stages/route.ts`, `src/app/api/pipeline/stages/[id]/route.ts`, `src/app/api/pipeline/stages/reorder/route.ts` (nuevo), `src/components/pipeline/stage-manager.tsx`, `tests/unit/pipeline-custom-stages.test.ts` (nuevo).
+- Verificación: `pnpm typecheck`, `pnpm lint`, `pnpm test` (2042), `pnpm build` OK.
+
+### Tarea 8 — CALENDARIO ÚNICO (completada)
+
+- Se conserva "Citas" (`/bookings`) como único calendario operativo: es el que usa el conector de Google Calendar y el flujo de citas con sincronización creada/editada/borrada (`bookings-sync.ts`).
+- Se eliminó el segundo calendario "Pendientes"/CalTodo: ruta `/todo`, menú, componentes, API `/api/caltodo/*` y servidor `server/caltodo/*`. Se conservaron los helpers de zona horaria de `lib/caltodo.ts` porque los formularios de Citas los usan, y la sincronización de tareas de proyecto con Google sigue intacta.
+- Verificación específica: `agenda-bookings-sync.test.ts` (20 pruebas, creación/edición/borrado), `agenda-poller.test.ts` y `google-personal-routes.test.ts` en verde.
+- Archivos tocados: `src/config/nav.ts`, `src/app/api/prospects/dismiss/route.ts` (comentario), `tests/unit/page-header-adoption.test.ts`, `tests/unit/calendario-unico.test.ts` (nuevo); eliminados los módulos CalTodo.
+- Verificación general: `pnpm typecheck`, `pnpm lint`, `pnpm test` (2031), `pnpm build` OK.
+
+## Pendientes para IA 2
+
+- No hay componentes nuevos de IA 2 en la tarea 5; solo se retiraron enlaces y superficies.
+- Estilizar los items arrastrables `data-pipeline-stages-list` en `src/components/pipeline/stage-manager.tsx`. Se conservaron los botones Subir/Bajar como alternativa accesible.
+- Estilizar `data-settings-group` y `data-settings-tab` en `src/components/settings/settings-nav.tsx`, y la matriz `data-roles-matrix` / `data-roles-miembros` en `roles-permissions-client.tsx`.
+- Estilizar las pestañas `data-rentas-tabs` y el panel `data-rentas-panel` de `src/components/finance/rentas-y-balance-client.tsx`, y el formulario/historial `data-rentas-form` / `data-rentas-historial` de `rentas-client.tsx`.
+- Estilizar las pestañas `data-dashboard-tabs` y el panel `data-dashboard-panel` de `src/components/dashboard/dashboard-home.tsx`. No se aplicaron clases visuales nuevas.
+- Estilizar los selectores `aria-label="Tipo de ficha"` / `"Estado de la ficha"`, los campos de descripción/características y las insignias `data-inventario-tipo` / `data-inventario-estado` / `data-inventario-caracteristicas` en `src/components/catalog/catalog-client.tsx`.
+
+### Tarea 9 — CANALES DE COMUNICACIÓN (completada)
+
+- Auditoría: implementados WhatsApp (Graph/WAHA/Zernio), Instagram, Messenger, TikTok, Google Business, comentarios públicos, Mercado Libre, Webchat y correo (IMAP/SMTP). Correo ya convive con la Bandeja mediante `?channel=email`; se reforzó con `data-channel` en los controles de canal.
+- Activadas todas las superficies implementadas con `CHANNELS=whatsapp,instagram,messenger,tiktok,comments,mercado_libre,webchat` y `GOOGLE_BUSINESS=on` en `.env`. Las credenciales NO se inventaron: se documentaron nombres y guía en `.env.example`.
+- Corregidos los guards de los webhooks de Instagram y Messenger: antes se abrían si solo TikTok estaba encendido; ahora exigen su propio canal.
+- No existen SMS ni llamadas telefónicas en el código: requieren elegir proveedor (por ejemplo, un gateway SMS y un proveedor de voz) antes de poder implementarlas. Quedan listadas como pendientes de decisión, no como canales falsos en la Bandeja.
+- Archivos tocados: `src/lib/channels.ts` (documentación de activación), `.env`, `.env.example`, `src/app/api/webhooks/ig/[webhookToken]/route.ts`, `src/app/api/webhooks/messenger/[webhookToken]/route.ts`, `src/components/inbox/conversation-list.tsx`, `tests/unit/canales-unificados.test.ts` (nuevo).
+- Verificación: `pnpm typecheck`, `pnpm lint`, `pnpm test` (2035), `pnpm build` OK, incluidas las pruebas de webhooks duraderos de IG/Messenger.
+
+## Configuraciones que debe aportar el usuario
+
+- WhatsApp: `META_WEBHOOK_VERIFY_TOKEN`, `META_APP_SECRET` y/o cuenta Zernio (`accountId`, API key, signing secret en Ajustes) o WAHA (`WAHA_BASE_URL`, `WAHA_API_KEY`).
+- Instagram/Messenger/TikTok/comentarios: credenciales de la cuenta Meta o de Zernio por negocio, más `IG_GRAPH_BASE_URL` / `ZERNIO_BASE_URL` si se usa un proxy.
+- Google Business: `GOOGLE_BUSINESS=on` ya está puesto; conectar la cuenta desde Ajustes → Google Business.
+- Webchat: orígenes permitidos en `TRUSTED_ORIGINS` y clave pública generada en Ajustes → Chat del sitio.
+- Correo: `AUTH_SMTP_HOST`, `AUTH_SMTP_PORT`, `AUTH_SMTP_USER`, `AUTH_SMTP_PASSWORD`, `AUTH_SMTP_FROM` y credenciales IMAP (`AUTH_IMAP_HOST`, `AUTH_IMAP_PORT`, `AUTH_IMAP_USER`, `AUTH_IMAP_PASSWORD`) en la cuenta de Ajustes → Correo.
+- SMS y llamadas: decidir proveedor y entregar credenciales; hoy no hay adaptador en el repositorio.
+
+## Auditoría final y corrección de entorno (11-29)
+
+- Los cambios de IA 1 están presentes en el árbol de trabajo de `feat/estructura` (69 archivos modificados/borrados/nuevos), pero **no están commiteados**. Quien mire `main` u otro clone no los ve.
+- El servidor escuchando en `http://localhost:3000` pertenecía a `/Users/ghostbreakfast/Desktop/SISTEMA LUMARK PROPIEDADES/base`, no a este repo. Por eso la UI visible seguía mostrando los módulos antiguos.
+- Se corrigió `.env.local`: `DATABASE_URL` apuntaba a la BD `lumark` compartida con el otro proyecto (esquema incompatible). Ahora apunta a una BD propia `crm_lumarketing` en el mismo PostgreSQL local; se aplicaron todas las migraciones con `pnpm db:migrate` y `pnpm db:guard` quedó en verde.
+- Se inició este CRM en `http://localhost:3100` (PID en `/tmp/crm-lumarketing-dev.pid`, log `/tmp/crm-lumarketing-dev.log`) con `APP_BASE_URL=http://localhost:3100`.
+- Verificación en vivo: login `demo@lumark.mx` / `Lumark2026!`; `/api/catalog` devuelve `tipo/estado/caracteristicas`; `/api/rentas/contratos` devuelve contratos y genera 12 cargos mensuales; `/api/pipeline/stages` devuelve "Nuevo contacto"; rutas `/prospects`, `/copiloto`, `/todo`, `/analytics` responden 404; `/catalog`, `/balance`, `/settings/roles` responden 200.
+- Pendiente de decisión del propietario: si quiere que estos cambios se vean en otra máquina/rama, hay que hacer commit/merge de `feat/estructura`.
+
+## Conflictos
+
+(sin conflictos)
+
+## Decisiones y ambigüedades
+
+- Renta + Balance se interpretan como un único módulo "Rentas y Balance" con pestañas internas: Rentas / Balance / Resumen. Cada renta debe reflejarse en el balance.
+- "Reportes" no existía como módulo: se interpretó como la pantalla huérfana `/analytics` y se integró en Dashboard como pestaña "Reportes". `/commercial` y `/inteligencia` se conservan porque son módulos operativos distintos, no informes.
+- "Propiedades" no existía como módulo: se interpretó que debía unificarse en el inventario existente con `tipo=inmueble`, en vez de crear un módulo paralelo.
+- "Copiloto" se eliminó como módulo de chat, pero su configuración permanece dentro de Ajustes porque el Agente comparte la misma credencial LLM y la misma configuración de fuentes.
+- No existía un módulo "Roles" ni "RBAC" separado: solo `owner`/`member` en la sesión. Se agrupó la vista de roles y permisos dentro de Ajustes sin cambiar las reglas de autorización.
+- Se decidió permitir borrar también las etapas terminales (`won`/`lost`) porque la petición pedía poder eliminar cualquier etapa; la reasignación usa el mismo mecanismo auditado que el resto. Quien quiera mantener anclas debe recrearlas con `kind=won`/`lost`.
+- El "calendario vinculado a Google" se interpretó como Citas (conector Google del negocio). CalTodo/Pendientes se eliminó aunque también podía subir tareas a Google, porque era una agenda de tareas paralela; la sincronización de tareas de proyecto se conservó.
+- SMS y llamadas no se agregaron al catálogo porque no hay proveedor ni adaptador en el repositorio: se prefiere pedir la decisión de proveedor antes que publicar un canal que no puede enviar ni recibir.

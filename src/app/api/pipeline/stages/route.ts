@@ -19,8 +19,7 @@ export const GET = withAuth(async (session) => {
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(60),
-  // `won`/`lost` son anclas y solo se siembran; el dueño marca etapas de avance.
-  kind: z.enum(["open", "qualified"]).optional(),
+  kind: z.enum(["open", "qualified", "won", "lost"]).optional(),
 });
 
 export const POST = withAuth(async (session, req: Request) => {

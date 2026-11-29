@@ -9,16 +9,22 @@ import type { ProductImageDto } from "@/lib/catalog/dto";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ImportInventoryDialog } from "@/components/catalog/import-inventory-dialog";
 import { ProductCosts } from "@/components/catalog/product-costs";
 import { ProductImages } from "@/components/catalog/product-images";
 import { SendProductDialog } from "@/components/catalog/send-product-dialog";
 import { marginOf } from "@/lib/catalog/cost";
+import { INVENTARIO_ESTADOS, INVENTARIO_TIPOS } from "@/lib/catalog-schema";
 import { PageHeader } from "@/components/page-header";
 
 interface Product {
   id: string;
   name: string;
+  tipo: "producto" | "inmueble";
+  estado: "disponible" | "reservado" | "vendido" | "rentado" | "retirado";
+  description: string | null;
+  caracteristicas: Record<string, string> | null;
   price: number;
   shortDescription: string | null;
   websiteUrl: string | null;
@@ -68,6 +74,10 @@ function formatMXN(amount: number): string {
 
 const EMPTY_FORM = {
   name: "",
+  tipo: "producto" as (typeof INVENTARIO_TIPOS)[number],
+  estado: "disponible" as (typeof INVENTARIO_ESTADOS)[number],
+  description: "",
+  caracteristicas: "",
   price: "",
   shortDescription: "",
   websiteUrl: "",
@@ -80,6 +90,23 @@ function stockPayload(value: string): number | null {
   if (!trimmed) return null;
   const n = Number(trimmed);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+}
+
+function caracteristicasText(value: Record<string, string> | null): string {
+  if (!value) return "";
+  return Object.entries(value).map(([key, item]) => `${key}: ${item}`).join("\n");
+}
+
+function parseCaracteristicas(value: string): Record<string, string> | null {
+  const result: Record<string, string> = {};
+  for (const line of value.split("\n")) {
+    const separator = line.indexOf(":");
+    if (separator <= 0) continue;
+    const key = line.slice(0, separator).trim();
+    const item = line.slice(separator + 1).trim();
+    if (key) result[key] = item;
+  }
+  return Object.keys(result).length > 0 ? result : null;
 }
 
 function stockLabel(stock: number | null): { text: string; variant: "success" | "secondary" | "warning" } {
@@ -136,6 +163,10 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     setEditingId(product.id);
     setForm({
       name: product.name,
+      tipo: product.tipo ?? "producto",
+      estado: product.estado ?? "disponible",
+      description: product.description ?? "",
+      caracteristicas: caracteristicasText(product.caracteristicas ?? null),
       price: (product.price / 100).toFixed(2),
       shortDescription: product.shortDescription ?? "",
       websiteUrl: product.websiteUrl ?? "",
@@ -155,6 +186,10 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: form.name.trim(),
+          tipo: form.tipo,
+          estado: form.estado,
+          description: form.description.trim() || null,
+          caracteristicas: parseCaracteristicas(form.caracteristicas),
           price: Math.round(Number(form.price) * 100),
           shortDescription: form.shortDescription || null,
           websiteUrl: form.websiteUrl.trim() || null,
@@ -232,6 +267,23 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <p className="truncate text-sm font-semibold">{p.name}</p>
+                      <div data-inventario-tipo={p.tipo} data-inventario-estado={p.estado}>
+                        <Badge variant="outline">{p.tipo}</Badge>
+                        <Badge variant="outline">{p.estado}</Badge>
+                      </div>
+                      {p.description && (
+                        <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{p.description}</p>
+                      )}
+                      {p.caracteristicas && Object.keys(p.caracteristicas).length > 0 && (
+                        <dl data-inventario-caracteristicas>
+                          {Object.entries(p.caracteristicas).map(([key, value]) => (
+                            <div key={key}>
+                              <dt>{key}</dt>
+                              <dd>{value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      )}
                       {p.shortDescription && (
                         <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
                           {p.shortDescription}
@@ -331,7 +383,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b px-5 py-4">
-              <h3 className="font-semibold">{editingId ? "Editar producto / servicio" : "Nuevo producto / servicio"}</h3>
+              <h3 className="font-semibold">{editingId ? "Editar ficha de inventario" : "Nueva ficha de inventario"}</h3>
               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeNew}>
                 <X className="h-4 w-4" />
               </Button>
@@ -340,12 +392,56 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
             <div className="space-y-4 p-5">
               {/* Nombre */}
               <div className="space-y-1.5">
-                <Label htmlFor="prod-name">Nombre del producto / servicio *</Label>
+                <Label htmlFor="prod-name">Nombre de la ficha *</Label>
                 <Input
                   id="prod-name"
                   placeholder="Ej. Romance vintage"
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                />
+              </div>
+
+              {/* Tipo y estado de la ficha unificada */}
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-tipo">Tipo</Label>
+                <select
+                  id="prod-tipo"
+                  aria-label="Tipo de ficha"
+                  value={form.tipo}
+                  onChange={(e) => setForm((f) => ({ ...f, tipo: e.target.value as typeof f.tipo }))}
+                >
+                  {INVENTARIO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+                </select>
+                <Label htmlFor="prod-estado">Estado</Label>
+                <select
+                  id="prod-estado"
+                  aria-label="Estado de la ficha"
+                  value={form.estado}
+                  onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as typeof f.estado }))}
+                >
+                  {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                </select>
+              </div>
+
+              {/* Descripción completa */}
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-description">Descripción</Label>
+                <Textarea
+                  id="prod-description"
+                  value={form.description}
+                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                />
+              </div>
+
+              {/* Características: una por línea, clave: valor */}
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-caracteristicas">Características</Label>
+                <Textarea
+                  id="prod-caracteristicas"
+                  aria-label="Características"
+                  placeholder="Superficie: 120 m2"
+                  value={form.caracteristicas}
+                  onChange={(e) => setForm((f) => ({ ...f, caracteristicas: e.target.value }))}
                 />
               </div>
 
@@ -447,7 +543,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 disabled={saving || !form.name.trim() || !form.price}
                 onClick={() => void saveProduct()}
               >
-                {saving ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar producto"}
+                {saving ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar ficha"}
               </Button>
             </div>
           </div>
