@@ -172,6 +172,13 @@ Reglas vigentes:
 - Crédito: nueva alta manual de deudas (`POST /api/rentas/cargos`) con concepto, monto, contrato opcional y fecha de pago; aparece en la tabla de cobranza.
 - Verificación ejecutada: `tsc`, `eslint`, `vitest` (2041) y `next build` en verde. En navegador: Poppins activa, fondo blanco, primary gris `#374151`, pestañas separadas, alta manual de deuda probada con `201` y cargo visible en la tabla.
 
+## Ficha PDF — orden y estructura
+
+- Corregido el solape del título con la cabecera: el contenido ahora empieza por debajo de la banda (`y = height - 104`) y la banda incluye kicker "LUMARK PROPIEDADES" y "Ficha de inventario".
+- Paleta del PDF alineada con el CRM: cabecera y acentos en gris (`#374151`/`#6b7280`), sin azul.
+- Orden: kicker → título → bloque destacado de precio → tabla de datos (tipo, estado, código) → Resumen → Descripción → Características en filas alternas → Galería fotográfica con fotos embebidas → pie con fecha y paginación.
+- Verificación: descarga `200`, PDF de 881 KB con foto embebida; `tsc`, `eslint`, `vitest` (2041) y `next build` en verde.
+
 ## Conflictos
 
 (sin conflictos)

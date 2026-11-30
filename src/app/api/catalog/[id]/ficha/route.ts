@@ -12,12 +12,12 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-const NAVY = rgb(0.11, 0.23, 0.54);
-const BLUE = rgb(0.15, 0.4, 0.75);
-const INK = rgb(0.13, 0.13, 0.16);
+const HEADER = rgb(0.22, 0.25, 0.29);
+const ACCENT = rgb(0.42, 0.45, 0.5);
+const INK = rgb(0.07, 0.09, 0.13);
 const GRAY = rgb(0.42, 0.45, 0.5);
-const LIGHT = rgb(0.96, 0.96, 0.99);
-const LINE = rgb(0.85, 0.87, 0.92);
+const LIGHT = rgb(0.96, 0.97, 0.98);
+const LINE = rgb(0.85, 0.87, 0.9);
 const WHITE = rgb(1, 1, 1);
 
 export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
@@ -54,10 +54,10 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
   const contentWidth = width - margin * 2;
 
   let page = doc.addPage([width, height]);
-  let y = height - 72;
+  let y = height - 104;
 
   function drawBand(target: typeof page) {
-    target.drawRectangle({ x: 0, y: height - 62, width, height: 62, color: NAVY });
+    target.drawRectangle({ x: 0, y: height - 62, width, height: 62, color: HEADER });
     target.drawText("LUMARK PROPIEDADES", {
       x: margin,
       y: height - 27,
@@ -72,7 +72,7 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
       font: bold,
       color: WHITE,
     });
-    target.drawRectangle({ x: 0, y: height - 66, width, height: 4, color: BLUE });
+    target.drawRectangle({ x: 0, y: height - 66, width, height: 4, color: ACCENT });
   }
 
   drawBand(page);
@@ -80,11 +80,11 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
   function newPage() {
     page = doc.addPage([width, height]);
     drawBand(page);
-    y = height - 92;
+    y = height - 104;
   }
 
   function ensure(space: number) {
-    if (y - space < 72) newPage();
+    if (y - space < 90) newPage();
   }
 
   function text(
@@ -124,7 +124,7 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
     y -= 8;
     page.drawRectangle({ x: margin, y: y - 5, width: contentWidth, height: 1, color: LINE });
     y -= 18;
-    text(title.toUpperCase(), { font: bold, size: 11, color: NAVY });
+    text(title.toUpperCase(), { font: bold, size: 11, color: HEADER });
   }
 
   function field(label: string, value: string) {
@@ -135,11 +135,19 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
     y -= 26;
   }
 
-  text(product.name, { font: bold, size: 20, color: NAVY });
+  text("INVENTARIO · LUMARK PROPIEDADES", { font: bold, size: 8, color: GRAY });
   y -= 4;
+  text(product.name, { font: bold, size: 20, color: INK });
+  y -= 6;
+
+  const price = formatMoneyCents(product.price, product.currency ?? "MXN") ?? "—";
+  page.drawRectangle({ x: margin, y: y - 68, width: contentWidth, height: 68, color: LIGHT });
+  page.drawText("PRECIO", { x: margin + 14, y: y - 18, size: 8, font: bold, color: GRAY });
+  page.drawText(price, { x: margin + 14, y: y - 46, size: 18, font: bold, color: INK });
+  y -= 84;
+
   field("Tipo", product.tipo);
   field("Estado", product.estado);
-  field("Precio", formatMoneyCents(product.price, product.currency ?? "MXN") ?? "—");
   field("Código", product.id.slice(-10).toUpperCase());
 
   if (product.shortDescription) {
