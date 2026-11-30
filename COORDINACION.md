@@ -162,6 +162,16 @@ Reglas vigentes:
 - Prueba añadida/actualizada para el mock de `next/font/google` en el test del layout.
 - Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde.
 
+## Ajustes finales de UI (Poppins / gris / deudas)
+
+- Tipografía única Poppins en display, cuerpo y cifras (`next/font/google`); se retiraron Plus Jakarta Sans, DM Sans y JetBrains Mono del runtime.
+- Paleta virada a blanco y grises: primary `#374151`, superficies `#ffffff`/`#f9fafb`/`#f3f4f6`, texto `#111827`; azules de marca reemplazados por grises. Tema oscuro usa grises slate.
+- Bordes más redondeados (controles 16 px, tarjetas 24 px, paneles 32 px) y sombras más profundas para dar sensación de profundidad.
+- Pestañas Resumen/Reportes separadas con espacio, borde inferior y estado activo/inactivo.
+- "Roles y Permisos" y "Equipo" unificados en un solo espacio de configuración; `/settings/team` redirige a `/settings/roles` y la matriz incluye la gestión de equipo.
+- Crédito: nueva alta manual de deudas (`POST /api/rentas/cargos`) con concepto, monto, contrato opcional y fecha de pago; aparece en la tabla de cobranza.
+- Verificación ejecutada: `tsc`, `eslint`, `vitest` (2041) y `next build` en verde. En navegador: Poppins activa, fondo blanco, primary gris `#374151`, pestañas separadas, alta manual de deuda probada con `201` y cargo visible en la tabla.
+
 ## Conflictos
 
 (sin conflictos)

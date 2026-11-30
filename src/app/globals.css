@@ -978,9 +978,63 @@ body {
 
 /* La paleta MATERIAL manda sobre el bloque anterior de compatibilidad. */
 :root {
-  --font-display: var(--font-plus-jakarta), sans-serif;
-  --font-sans: var(--font-dm-sans), var(--font-plus-jakarta), sans-serif;
-  --font-mono: var(--font-jetbrains-mono), monospace;
+  --font-display: var(--font-poppins), sans-serif;
+  --font-sans: var(--font-poppins), sans-serif;
+  --font-mono: var(--font-poppins), sans-serif;
+
+  --color-surface: #ffffff;
+  --color-surface-bright: #ffffff;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f9fafb;
+  --color-surface-container: #f3f4f6;
+  --color-surface-container-high: #e5e7eb;
+  --color-surface-container-highest: #d1d5db;
+  --color-surface-dim: #e5e7eb;
+
+  --color-primary: #374151;
+  --color-primary-container: #4b5563;
+  --color-primary-accent: #6b7280;
+  --color-brand-text: #374151;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #d1d5db;
+  --color-primary-fixed: #f3f4f6;
+  --color-on-primary-fixed: #111827;
+
+  --color-secondary: #4b5563;
+  --color-secondary-text: #4b5563;
+  --color-secondary-container: #e5e7eb;
+  --color-on-secondary: #ffffff;
+  --color-on-secondary-container: #374151;
+
+  --color-tertiary: #6b7280;
+  --color-tertiary-container: #9ca3af;
+  --color-on-tertiary-container: #374151;
+  --color-tertiary-fixed: #f3f4f6;
+  --color-tertiary-fixed-dim: #9ca3af;
+  --color-on-tertiary-fixed: #111827;
+
+  --color-error: #991b1b;
+  --color-error-container: #fee2e2;
+  --color-on-error: #ffffff;
+  --color-on-error-container: #7f1d1d;
+
+  --color-on-surface: #111827;
+  --color-on-surface-variant: #4b5563;
+  --color-outline: #9ca3af;
+  --color-outline-variant: #e5e7eb;
+  --color-inverse-surface: #374151;
+  --color-inverse-on-surface: #f9fafb;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-card: 24px;
+  --radius-card-lg: 32px;
+
+  --shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-sm: 0 2px 8px rgba(17, 24, 39, 0.06), 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-md: 0 12px 32px rgba(17, 24, 39, 0.08), 0 4px 10px rgba(17, 24, 39, 0.04);
+  --shadow-pop: 0 24px 48px rgba(17, 24, 39, 0.12), 0 8px 16px rgba(17, 24, 39, 0.06);
 
   --bg-app: var(--color-surface);
   --bg: var(--color-surface-bright);
@@ -993,7 +1047,7 @@ body {
   --text-4: var(--color-outline-variant);
   --border: var(--color-outline-variant);
   --border-strong: var(--color-outline);
-  --header-bg: rgba(255, 255, 255, 0.85);
+  --header-bg: rgba(255, 255, 255, 0.88);
 
   --accent: var(--color-primary);
   --accent-hover: var(--color-primary-container);
@@ -1005,24 +1059,57 @@ body {
 
   --success: var(--color-secondary);
   --success-tint: var(--color-secondary-container);
-  --success-soft: var(--color-secondary-fixed);
+  --success-soft: var(--color-secondary-container);
   --success-text: var(--color-secondary-text);
-  --warning: var(--color-tertiary-fixed-dim);
+  --warning: var(--color-tertiary);
   --warning-tint: var(--color-tertiary-fixed);
-  --warning-soft: var(--color-on-tertiary-container);
+  --warning-soft: var(--color-tertiary-container);
   --warning-text: var(--color-tertiary);
   --danger: var(--color-error);
   --danger-tint: var(--color-error-container);
-  --danger-soft: var(--color-on-error-container);
+  --danger-soft: var(--color-error-container);
   --danger-text: var(--color-error);
   --info: var(--color-primary-accent);
   --info-tint: var(--color-primary-fixed);
-  --info-soft: var(--color-on-primary-container);
+  --info-soft: var(--color-surface-container-high);
   --info-text: var(--color-primary-accent);
 }
 
 :root[data-theme="dark"],
 .dark {
+  --color-surface: #0b0f17;
+  --color-surface-bright: #111827;
+  --color-surface-container-lowest: #1f2937;
+  --color-surface-container-low: #111827;
+  --color-surface-container: #1f2937;
+  --color-surface-container-high: #374151;
+  --color-surface-container-highest: #4b5563;
+  --color-surface-dim: #030712;
+
+  --color-primary: #9ca3af;
+  --color-primary-container: #4b5563;
+  --color-primary-accent: #d1d5db;
+  --color-brand-text: #d1d5db;
+  --color-on-primary: #111827;
+  --color-on-primary-container: #e5e7eb;
+  --color-primary-fixed: #374151;
+  --color-on-primary-fixed: #f9fafb;
+
+  --color-secondary: #9ca3af;
+  --color-secondary-text: #d1d5db;
+  --color-secondary-container: #374151;
+  --color-tertiary: #d1d5db;
+  --color-tertiary-container: #4b5563;
+  --color-error: #f87171;
+  --color-error-container: #450a0a;
+
+  --color-on-surface: #f9fafb;
+  --color-on-surface-variant: #9ca3af;
+  --color-outline: #6b7280;
+  --color-outline-variant: #374151;
+  --color-inverse-surface: #e5e7eb;
+  --color-inverse-on-surface: #111827;
+
   --bg-app: var(--color-surface);
   --bg: var(--color-surface-bright);
   --bg-subtle: var(--color-surface-container-low);
@@ -1034,7 +1121,7 @@ body {
   --text-4: var(--color-outline-variant);
   --border: var(--color-outline-variant);
   --border-strong: var(--color-outline);
-  --header-bg: rgba(17, 24, 39, 0.85);
+  --header-bg: rgba(17, 24, 39, 0.88);
 
   --accent: var(--color-primary);
   --accent-hover: var(--color-primary-accent);

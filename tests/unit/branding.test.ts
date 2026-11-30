@@ -48,18 +48,18 @@ describe("white-label: acento", () => {
     expect(lum).toBeLessThan(0xd0);
   });
 
-  it("hex inválido cae al default (navy Lumark)", () => {
-    expect(resolveAccentSet("rojo")).toEqual(ACCENT_PRESETS["#1e3a8a"]!.set);
+  it("hex inválido cae al default (gris Lumark)", () => {
+    expect(resolveAccentSet("rojo")).toEqual(ACCENT_PRESETS["#374151"]!.set);
   });
 
-  it("el navy de Lumark es el default y conserva su preset", () => {
-    expect(DEFAULT_BRANDING.accent).toBe("#1e3a8a");
+  it("el gris de Lumark es el default y conserva su preset", () => {
+    expect(DEFAULT_BRANDING.accent).toBe("#374151");
     expect(resolveAccentSet(DEFAULT_BRANDING.accent)).toEqual({
-      accent: "#1e3a8a",
-      hover: "#172554",
-      soft: "#bfdbfe",
-      tint: "#eff6ff",
-      text: "#1d4ed8",
+      accent: "#374151",
+      hover: "#1f2937",
+      soft: "#d1d5db",
+      tint: "#f3f4f6",
+      text: "#4b5563",
       fg: "#ffffff",
     });
   });
@@ -121,7 +121,7 @@ describe("white-label: normalización", () => {
   });
 
   it("acento inválido → default", () => {
-    expect(normalizeBranding({ accent: "azul" }).accent).toBe("#1e3a8a");
+    expect(normalizeBranding({ accent: "azul" }).accent).toBe("#374151");
     expect(normalizeBranding({ accent: "#3F6B66" }).accent).toBe("#3f6b66");
   });
 });

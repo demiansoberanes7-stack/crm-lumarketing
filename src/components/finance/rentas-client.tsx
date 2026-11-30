@@ -54,6 +54,7 @@ export function RentasClient() {
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [cargos, setCargos] = useState<Cargo[]>([]);
   const [form, setForm] = useState(EMPTY);
+  const [debt, setDebt] = useState({ concept: "", amount: "", dueDate: "", contractId: "" });
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [estatus, setEstatus] = useState("todos");
@@ -115,6 +116,27 @@ export function RentasClient() {
       setError("No se pudo aplicar el pago.");
       return;
     }
+    void refetch();
+  }
+
+  async function crearDeuda() {
+    if (!debt.concept.trim() || !debt.amount || !debt.dueDate) return;
+    setError("");
+    const res = await fetch("/api/rentas/cargos", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        concept: debt.concept.trim(),
+        amount: Math.round(Number(debt.amount) * 100),
+        dueDate: debt.dueDate,
+        contractId: debt.contractId || null,
+      }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setError("No se pudo registrar la deuda.");
+      return;
+    }
+    setDebt({ concept: "", amount: "", dueDate: "", contractId: "" });
     void refetch();
   }
 
@@ -183,6 +205,41 @@ export function RentasClient() {
           </CardContent>
         </Card>
       )}
+
+      <Card data-credito-nueva-deuda>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Nueva deuda de crédito</CardTitle>
+          <CardDescription>Carga un cargo manual con su fecha de pago.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="deuda-concepto">Concepto</Label>
+            <Input id="deuda-concepto" value={debt.concept} onChange={(e) => setDebt((d) => ({ ...d, concept: e.target.value }))} placeholder="Ej. Pago de seguro" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="deuda-monto">Monto</Label>
+            <Input id="deuda-monto" type="number" min="0" step="0.01" value={debt.amount} onChange={(e) => setDebt((d) => ({ ...d, amount: e.target.value }))} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="deuda-fecha">Fecha de pago</Label>
+            <Input id="deuda-fecha" type="date" value={debt.dueDate} onChange={(e) => setDebt((d) => ({ ...d, dueDate: e.target.value }))} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="deuda-contrato">Contrato</Label>
+            <select id="deuda-contrato" value={debt.contractId} onChange={(e) => setDebt((d) => ({ ...d, contractId: e.target.value }))} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+              <option value="">Sin contrato</option>
+              {contratos.map((contrato) => (
+                <option key={contrato.id} value={contrato.id}>{contrato.tenantName}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-end">
+            <Button className="w-full" onClick={() => void crearDeuda()} disabled={!debt.concept.trim() || !debt.amount || !debt.dueDate}>
+              Registrar deuda
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
 

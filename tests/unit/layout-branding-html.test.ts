@@ -20,9 +20,7 @@ vi.mock("next/font/local", () => ({
 }));
 
 vi.mock("next/font/google", () => ({
-  Plus_Jakarta_Sans: () => ({ variable: "--font-plus-jakarta" }),
-  DM_Sans: () => ({ variable: "--font-dm-sans" }),
-  JetBrains_Mono: () => ({ variable: "--font-jetbrains-mono" }),
+  Poppins: () => ({ variable: "--font-poppins" }),
 }));
 
 vi.mock("next/headers", () => ({

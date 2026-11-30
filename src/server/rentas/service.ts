@@ -121,6 +121,41 @@ export async function rentalSummary(
   };
 }
 
+export async function createRentalCharge(input: {
+  organizationId: string;
+  contractId: string | null;
+  concept: string;
+  totalAmount: number;
+  dueDate: Date;
+}) {
+  if (input.contractId) {
+    const rows = await getDb()
+      .select({ id: schema.rentalContract.id })
+      .from(schema.rentalContract)
+      .where(
+        scoped(
+          schema.rentalContract.organizationId,
+          input.organizationId,
+          eq(schema.rentalContract.id, input.contractId)
+        )
+      )
+      .limit(1);
+    if (!rows[0]) return { ok: false as const, code: "contract_not_found" };
+  }
+  const id = newId("charge");
+  await getDb().insert(schema.charge).values({
+    id,
+    organizationId: input.organizationId,
+    rentalContractId: input.contractId,
+    concept: input.concept,
+    totalAmount: input.totalAmount,
+    paidAmount: 0,
+    dueDate: input.dueDate,
+    status: "pendiente",
+  });
+  return { ok: true as const, id };
+}
+
 export async function getRentalContract(organizationId: string, id: string) {
   const rows = await getDb()
     .select()

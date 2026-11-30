@@ -77,7 +77,7 @@ export const DEFAULT_BRANDING: Branding = {
   name: "LUMARK PROPIEDADES",
   // Azul marino corporativo del canvas Lumark PropTech.
   // Se cambia en Configuración → Marca.
-  accent: "#1e3a8a",
+  accent: "#374151",
   currency: DEFAULT_CURRENCY,
   favicon: null,
   pdfColors: DEFAULT_PDF_COLORS,
@@ -88,9 +88,9 @@ export const DEFAULT_BRANDING: Branding = {
  * disponibles para quien quiera un CRM más discreto.
  */
 export const ACCENT_PRESETS: Record<string, { label: string; set: AccentSet }> = {
-  "#1e3a8a": {
-    label: "Navy Lumark",
-    set: { accent: "#1e3a8a", hover: "#172554", soft: "#bfdbfe", tint: "#eff6ff", text: "#1d4ed8", fg: "#ffffff" },
+  "#374151": {
+    label: "Gris Lumark",
+    set: { accent: "#374151", hover: "#1f2937", soft: "#d1d5db", tint: "#f3f4f6", text: "#4b5563", fg: "#ffffff" },
   },
   "#65a30d": {
     label: "Lima Zorro Tech",

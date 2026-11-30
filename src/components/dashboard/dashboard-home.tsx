@@ -16,13 +16,14 @@ export function DashboardHome({ userName }: { userName: string }) {
 
   return (
     <div data-dashboard-home className="flex h-full min-h-0 flex-col">
-      <nav role="tablist" aria-label="Secciones del Dashboard" data-dashboard-tabs className="shrink-0">
+      <nav role="tablist" aria-label="Secciones del Dashboard" data-dashboard-tabs className="mt-3 flex shrink-0 gap-2 border-b px-4 sm:px-6">
         <button
           type="button"
           role="tab"
           aria-selected={tab === "resumen"}
           data-dashboard-tab="resumen"
           onClick={() => setTab("resumen")}
+          className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${tab === "resumen" ? "border-primary text-foreground" : "border-transparent text-text-2"}`}
         >
           Resumen
         </button>
@@ -32,6 +33,7 @@ export function DashboardHome({ userName }: { userName: string }) {
           aria-selected={tab === "reportes"}
           data-dashboard-tab="reportes"
           onClick={() => setTab("reportes")}
+          className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${tab === "resumen" ? "border-primary text-foreground" : "border-transparent text-text-2"}`}
         >
           Reportes
         </button>

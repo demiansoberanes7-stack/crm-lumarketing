@@ -16,7 +16,6 @@ const GENERAL_TABS: Tab[] = [
 
 const ROLES_TABS: Tab[] = [
   { href: "/settings/roles", label: "Roles y Permisos" },
-  { href: "/settings/team", label: "Equipo" },
 ];
 
 // Configuración global de IA: solo la administra el owner.

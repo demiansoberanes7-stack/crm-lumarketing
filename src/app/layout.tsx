@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { DM_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Poppins } from "next/font/google";
 import localFont from "next/font/local";
 import { BRAND_TAGLINE } from "@/lib/brand";
 import { accentCssVariables, DEFAULT_BRANDING } from "@/lib/branding";
@@ -9,24 +9,10 @@ import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
 import { getBrandingContextForRequest } from "@/server/branding";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const poppins = Poppins({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-dm-sans",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-jetbrains-mono",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-poppins",
   display: "swap",
 });
 
@@ -77,7 +63,7 @@ export default async function RootLayout({
   return (
     <html
       lang="es"
-      className={`${plusJakarta.variable} ${dmSans.variable} ${jetbrainsMono.variable} ${instrumentSerif.variable}`}
+      className={`${poppins.variable} ${instrumentSerif.variable}`}
       suppressHydrationWarning
       // La preferencia siempre es explícita: el tema viaja resuelto en el HTML
       // del servidor, así que no hay divergencia con el cliente ni parpadeo.

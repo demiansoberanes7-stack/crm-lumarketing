@@ -1,0 +1,26 @@
+import { z } from "zod";
+import { apiError, parseBody, withAuth } from "@/lib/api";
+import { createRentalCharge } from "@/server/rentas/service";
+
+export const dynamic = "force-dynamic";
+
+const schema = z.object({
+  contractId: z.string().nullable().optional(),
+  concept: z.string().trim().min(1).max(255),
+  amount: z.number().int().positive(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Usa YYYY-MM-DD"),
+});
+
+export const POST = withAuth(async (session, req: Request) => {
+  const body = await parseBody(req, schema);
+  if (!body.ok) return body.response;
+  const created = await createRentalCharge({
+    organizationId: session.organizationId,
+    contractId: body.data.contractId ?? null,
+    concept: body.data.concept,
+    totalAmount: body.data.amount,
+    dueDate: new Date(`${body.data.dueDate}T12:00:00.000Z`),
+  });
+  if (!created.ok) return apiError(404, created.code, "Contrato no encontrado");
+  return Response.json({ ok: true, id: created.id }, { status: 201 });
+});
