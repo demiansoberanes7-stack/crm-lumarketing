@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 // La versión sale de package.json y no de una constante aparte: duplicarla es
 // tenerla desactualizada en uno de los dos lados, y justo esta no puede mentir.
@@ -11,6 +12,7 @@ const nextConfig: NextConfig = {
   // standalone es para la imagen Docker (Linux). En Windows el trazado crea
   // symlinks que requieren permisos elevados, así que ahí se omite.
   output: process.platform === "win32" ? undefined : "standalone",
+  outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
   // Paquetes que no deben empaquetarse en el bundle: nativos o que usan
   // APIs de Node que solo existen en runtime.
   serverExternalPackages: ["postgres", "nodemailer", "imapflow", "@resvg/resvg-js"],
@@ -19,7 +21,7 @@ const nextConfig: NextConfig = {
   // no llegaba al despliegue standalone y el logo SVG reventaba la ruta de PDF.
   // Declararlo aquí lo copia junto al resto del paquete.
   outputFileTracingIncludes: {
-    "/**/*": ["./node_modules/@resvg/**/*"],
+    "/api/**/*": ["./node_modules/@resvg/**/*"],
   },
   // Se congelan al construir: el binario lleva dentro de qué código salió, así
   // que no puede mentir en tiempo de ejecución. `SOURCE_COMMIT` lo inyecta
