@@ -207,6 +207,17 @@ Reglas vigentes:
 - En la tarjeta del inventario se añadió el enlace "JSON" junto al de descarga PDF.
 - Verificado en vivo con la propiedad `cat_irafcdqlo5vd5okf8lll`, devolviendo 4 fotos y todos los campos.
 
+## Descarga de ficha
+
+- El botón "JSON" se retiró de las tarjetas del inventario. Cada ficha solo ofrece el icono de descarga, que apunta a `/api/catalog/{id}/ficha` y devuelve `application/pdf` con `Content-Disposition: attachment`.
+- El endpoint `?format=json` se conserva solo como API, sin acceso desde la UI.
+
+## Corrección final de descarga PDF
+
+- Se retiró el botón "JSON" de la tarjeta: el icono de descarga apunta únicamente a `/api/catalog/{id}/ficha`, que responde `application/pdf` con `Content-Disposition: attachment`.
+- Se corrigió el error `WinAnsi cannot encode` que hacía fallar el PDF cuando la descripción traía emojis; ahora el texto se normaliza antes de dibujarlo (comillas, guiones y caracteres fuera de WinAnsi).
+- Verificado en vivo: `200`, `application/pdf`, `attachment; filename="ficha-verona-residencial-entrada-a-santa-fe-tijuana.pdf"`.
+
 ## Conflictos
 
 (sin conflictos)

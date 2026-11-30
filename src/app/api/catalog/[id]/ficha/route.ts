@@ -111,13 +111,22 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
     if (y - space < 90) newPage();
   }
 
+  function safeText(value: string): string {
+    return value
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/[\u2022]/g, "-")
+      .replace(/[^\x20-\x7E\u00A0-\u00FF]/g, "");
+  }
+
   function text(
     value: string,
     options: { font?: typeof regular; size?: number; color?: typeof INK; x?: number } = {}
   ) {
     const font = options.font ?? regular;
     const size = options.size ?? 10.5;
-    page.drawText(value, {
+    page.drawText(safeText(value), {
       x: options.x ?? margin,
       y,
       size,
@@ -128,7 +137,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
   }
 
   function wrap(value: string, font = regular, size = 10.5, color = INK) {
-    const clean = value.replace(/\s+/g, " ").trim();
+    const clean = safeText(value).replace(/\s+/g, " ").trim();
     if (!clean) return;
     let line = "";
     for (const word of clean.split(" ")) {
@@ -200,7 +209,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
       scaled.forEach((item, column) => {
         const x = margin + column * (columnWidth + gap) + (columnWidth - item.width) / 2;
         page.drawImage(item.image, { x, y: y - item.height, width: item.width, height: item.height });
-        page.drawText(item.alt.slice(0, 70), {
+        page.drawText(safeText(item.alt).slice(0, 70), {
           x: margin + column * (columnWidth + gap),
           y: y - item.height - 12,
           size: 8,
