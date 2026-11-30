@@ -225,6 +225,11 @@ Reglas vigentes:
 - Se eliminó el texto "Imagen de la ficha" y cualquier pie de foto; la galería muestra solo las imágenes.
 - Descarga verificada: `200`, `application/pdf`, `attachment`.
 
+## Filtros rápidos
+
+- Se retiraron los chips "Filtros rápidos" del inventario junto con su estado y lógica. Se conservan los filtros principales y "Restablecer filtros".
+- Verificado en HTML del `/catalog`: ya no aparece "Solo Exclusivas" ni "Filtros rápidos".
+
 ## Conflictos
 
 (sin conflictos)

@@ -176,32 +176,6 @@ function productSpecs(product: Product): Array<{ label: string; value: string; i
   ];
 }
 
-const QUICK_FILTERS = [
-  "Solo Exclusivas",
-  "Alberca privada",
-  "Vista al Océano",
-  "Listo para escriturar",
-  "Uso Comercial Mixto",
-] as const;
-
-function matchesQuick(product: Product, chip: string): boolean {
-  const text = Object.values(product.caracteristicas ?? {}).join(" ").toLowerCase();
-  switch (chip) {
-    case "Solo Exclusivas":
-      return /exclusiv/.test(text);
-    case "Alberca privada":
-      return /alberca/.test(text);
-    case "Vista al Océano":
-      return /oc.eano|vista al mar|frente al mar/.test(text);
-    case "Listo para escriturar":
-      return /escritur/.test(text);
-    case "Uso Comercial Mixto":
-      return /comercial|mixto/.test(text);
-    default:
-      return true;
-  }
-}
-
 const SELECT_CLASS =
   "h-10 w-full rounded-xl border border-outline-variant bg-surface-bright px-3 text-sm font-medium text-on-surface shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-outline";
 
@@ -277,7 +251,6 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
   const [precioMax, setPrecioMax] = useState("");
   const [estatus, setEstatus] = useState("todos");
   const [asesor, setAsesor] = useState("todos");
-  const [quick, setQuick] = useState<string[]>([]);
   const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
   const [prospectos, setProspectos] = useState(0);
 
@@ -387,7 +360,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     const max = precioMax ? Number(precioMax) * 100 : null;
     if (min !== null && product.price < min) return false;
     if (max !== null && product.price > max) return false;
-    return quick.every((chip) => matchesQuick(product, chip));
+    return true;
   });
 
   const activas = products.filter((product) => product.estado === "disponible").length;
@@ -404,10 +377,6 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
   const comisiones = Math.round(valorPortafolio * 0.05);
   const asesores = Array.from(new Set(products.map(productAdvisor))).filter((name) => name !== "Sin asesor asignado");
 
-  function toggleQuick(chip: string) {
-    setQuick((current) => current.includes(chip) ? current.filter((item) => item !== chip) : [...current, chip]);
-  }
-
   function resetFilters() {
     setQuery("");
     setOperacion("todas");
@@ -417,7 +386,6 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     setPrecioMax("");
     setEstatus("todos");
     setAsesor("todos");
-    setQuick([]);
   }
 
   return (
@@ -563,20 +531,8 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                   </select>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted-foreground">Filtros rápidos:</span>
-                {QUICK_FILTERS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => toggleQuick(chip)}
-                    aria-pressed={quick.includes(chip)}
-                    className="rounded-full border px-2.5 py-1 text-[11px] font-medium"
-                  >
-                    {chip}
-                  </button>
-                ))}
-                <button type="button" onClick={resetFilters} className="ml-auto text-xs font-semibold underline">
+              <div className="flex justify-end">
+                <button type="button" onClick={resetFilters} className="text-xs font-semibold underline">
                   Restablecer filtros
                 </button>
               </div>
