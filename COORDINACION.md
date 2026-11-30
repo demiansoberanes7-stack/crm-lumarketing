@@ -108,12 +108,12 @@ Reglas vigentes:
 
 ## Auditoría final y corrección de entorno (11-29)
 
-- Los cambios de IA 1 están presentes en el árbol de trabajo de `feat/estructura` (69 archivos modificados/borrados/nuevos), pero **no están commiteados**. Quien mire `main` u otro clone no los ve.
+- Los cambios de IA 1 se commitaron en `5dc13da` y se integraron en `main` mediante `e98628a`; el historial completo ya está pusheado a `origin/main`.
 - El servidor escuchando en `http://localhost:3000` pertenecía a `/Users/ghostbreakfast/Desktop/SISTEMA LUMARK PROPIEDADES/base`, no a este repo. Por eso la UI visible seguía mostrando los módulos antiguos.
 - Se corrigió `.env.local`: `DATABASE_URL` apuntaba a la BD `lumark` compartida con el otro proyecto (esquema incompatible). Ahora apunta a una BD propia `crm_lumarketing` en el mismo PostgreSQL local; se aplicaron todas las migraciones con `pnpm db:migrate` y `pnpm db:guard` quedó en verde.
-- Se inició este CRM en `http://localhost:3100` (PID en `/tmp/crm-lumarketing-dev.pid`, log `/tmp/crm-lumarketing-dev.log`) con `APP_BASE_URL=http://localhost:3100`.
+- Este CRM se sirve en modo producción en `http://localhost:3100` con `next start` (log `/tmp/crm-prod.log`) y `APP_BASE_URL=http://localhost:3100`.
 - Verificación en vivo: login `demo@lumark.mx` / `Lumark2026!`; `/api/catalog` devuelve `tipo/estado/caracteristicas`; `/api/rentas/contratos` devuelve contratos y genera 12 cargos mensuales; `/api/pipeline/stages` devuelve "Nuevo contacto"; rutas `/prospects`, `/copiloto`, `/todo`, `/analytics` responden 404; `/catalog`, `/balance`, `/settings/roles` responden 200.
-- Pendiente de decisión del propietario: si quiere que estos cambios se vean en otra máquina/rama, hay que hacer commit/merge de `feat/estructura`.
+- El push a `origin/main` ya se realizó; `main` está sincronizada en `c47398b`.
 
 ## Ajustes visuales/funcionales posteriores (11-29, segunda ronda)
 
