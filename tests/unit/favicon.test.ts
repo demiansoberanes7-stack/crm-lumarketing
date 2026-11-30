@@ -91,19 +91,18 @@ describe("icono generado", () => {
   });
 });
 
-describe("icono generado: la marca Zorro Tech", () => {
-  it("con el nombre Zorro Tech dibuja la Z, no una letra", () => {
+describe("icono generado: la marca Lumark", () => {
+  it("con el nombre Lumark dibuja la L, no el mosaico Zorro", () => {
     const svg = generatedFaviconSvg(DEFAULT_BRANDING);
     expect(svg.startsWith("<svg")).toBe(true);
-    expect(svg).toContain(BRAND_MARK_BODY);
-    expect(svg).toContain(BRAND_MARK_TAIL);
-    expect(svg).not.toContain("<text");
+    expect(svg).toContain("<text");
+    expect(svg).toContain(">L</text>");
   });
 
   it("el degradado del mosaico sigue al acento de la instancia", () => {
     const svg = generatedFaviconSvg({ ...DEFAULT_BRANDING, accent: "#3f5972" });
     expect(svg).toContain("#3f5972");
-    expect(svg).toContain(BRAND_MARK_BODY);
+    expect(svg).toContain("<text");
   });
 
   it("solo se llama Zorro Tech quien se llama así: sin importar mayúsculas ni espacios", () => {

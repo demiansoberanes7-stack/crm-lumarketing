@@ -169,9 +169,9 @@ describe("layout de acceso: la escenografía también es white-label", () => {
     // La puerta de la marca madre es naranja y lleva su cara de zorro; el acento
     // neutro del catálogo solo se usa cuando el negocio no es Zorro Tech.
     expect(markup).toContain(
-      `--zx-accent:${resolveAccentSet("#f56600", "light").accent}`
+      `--zx-accent:${resolveAccentSet(DEFAULT_BRANDING.accent, "light").accent}`
     );
-    expect(markup).toContain("/brand/zorro-tech.png");
+    expect(markup).toContain('class="zx-mark"');
   });
 
   it("nombre de dos palabras: la segunda pinta en el color de la marca", async () => {

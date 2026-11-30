@@ -145,6 +145,14 @@ Reglas vigentes:
 - `ATRIBUCION=on` añadido al entorno para encender Conversions API (Meta); Mercado Libre y correo siguen "Sin configurar" hasta que se aporten credenciales reales.
 - Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde; APIs de crédito y expediente probadas en vivo; PDF descargado correctamente.
 
+## Marca Lumark PropTech Canvas aplicada
+
+- `src/app/globals.css`: se integró el sistema de diseño propuesto (Plus Jakarta Sans, navy `#1e3a8a`, cobalto `#2563eb`, lienzo lavanda, superficies/bordes, estados semánticos, radios, sombras, scrollbars, `.lumark-card`, `.lumark-glass`, badges, botones y `animate-ping-subtle`). Compatible con el tema oscuro existente (`data-theme="dark"` y `.dark`).
+- `src/app/layout.tsx`: Geist ya no ocupa `--font-sans`; el sans de Tailwind usa Plus Jakarta Sans. Se conservan Instrument Serif y Geist Mono para acentos editoriales/mono.
+- `src/lib/branding.ts`: default de la instancia cambiado a `LUMARK PROPIEDADES` con acento navy; añadido preset "Navy Lumark".
+- Pruebas de branding/favicon/layout actualizadas al nuevo default. Verificado en navegador: `font-family` Plus Jakarta Sans, fondo `rgb(250,248,255)` y acento `#1e3a8a`.
+- Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde.
+
 ## Conflictos
 
 (sin conflictos)

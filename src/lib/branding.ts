@@ -74,10 +74,10 @@ export function pdfInkOn(hex: string): Rgb {
 }
 
 export const DEFAULT_BRANDING: Branding = {
-  name: "ZORRO TECH",
-  // Lima luminoso: la instancia recién instalada se ve con la marca madre.
+  name: "LUMARK PROPIEDADES",
+  // Azul marino corporativo del canvas Lumark PropTech.
   // Se cambia en Configuración → Marca.
-  accent: "#65a30d",
+  accent: "#1e3a8a",
   currency: DEFAULT_CURRENCY,
   favicon: null,
   pdfColors: DEFAULT_PDF_COLORS,
@@ -88,6 +88,10 @@ export const DEFAULT_BRANDING: Branding = {
  * disponibles para quien quiera un CRM más discreto.
  */
 export const ACCENT_PRESETS: Record<string, { label: string; set: AccentSet }> = {
+  "#1e3a8a": {
+    label: "Navy Lumark",
+    set: { accent: "#1e3a8a", hover: "#172554", soft: "#bfdbfe", tint: "#eff6ff", text: "#1d4ed8", fg: "#ffffff" },
+  },
   "#65a30d": {
     label: "Lima Zorro Tech",
     set: { accent: "#65a30d", hover: "#55890b", soft: "#e3f6d3", tint: "#f6fbf1", text: "#497509", fg: "#ffffff" },

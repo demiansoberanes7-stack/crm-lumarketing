@@ -48,18 +48,18 @@ describe("white-label: acento", () => {
     expect(lum).toBeLessThan(0xd0);
   });
 
-  it("hex inválido cae al default (el lima de Zorro Tech)", () => {
-    expect(resolveAccentSet("rojo")).toEqual(ACCENT_PRESETS["#65a30d"]!.set);
+  it("hex inválido cae al default (navy Lumark)", () => {
+    expect(resolveAccentSet("rojo")).toEqual(ACCENT_PRESETS["#1e3a8a"]!.set);
   });
 
-  it("el lima de Zorro Tech es el default y conserva su preset", () => {
-    expect(DEFAULT_BRANDING.accent).toBe("#65a30d");
+  it("el navy de Lumark es el default y conserva su preset", () => {
+    expect(DEFAULT_BRANDING.accent).toBe("#1e3a8a");
     expect(resolveAccentSet(DEFAULT_BRANDING.accent)).toEqual({
-      accent: "#65a30d",
-      hover: "#55890b",
-      soft: "#e3f6d3",
-      tint: "#f6fbf1",
-      text: "#497509",
+      accent: "#1e3a8a",
+      hover: "#172554",
+      soft: "#bfdbfe",
+      tint: "#eff6ff",
+      text: "#1d4ed8",
       fg: "#ffffff",
     });
   });
@@ -114,14 +114,14 @@ describe("white-label: acento en tema oscuro", () => {
 });
 
 describe("white-label: normalización", () => {
-  it("nombre vacío o nulo → default 'ZORRO TECH'; se recorta a 30", () => {
-    expect(normalizeBranding(null).name).toBe("ZORRO TECH");
-    expect(normalizeBranding({ name: "   " }).name).toBe("ZORRO TECH");
+  it("nombre vacío o nulo → default 'LUMARK PROPIEDADES'; se recorta a 30", () => {
+    expect(normalizeBranding(null).name).toBe("LUMARK PROPIEDADES");
+    expect(normalizeBranding({ name: "   " }).name).toBe("LUMARK PROPIEDADES");
     expect(normalizeBranding({ name: "x".repeat(50) }).name).toHaveLength(30);
   });
 
   it("acento inválido → default", () => {
-    expect(normalizeBranding({ accent: "azul" }).accent).toBe("#65a30d");
+    expect(normalizeBranding({ accent: "azul" }).accent).toBe("#1e3a8a");
     expect(normalizeBranding({ accent: "#3F6B66" }).accent).toBe("#3f6b66");
   });
 });

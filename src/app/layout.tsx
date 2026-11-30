@@ -12,7 +12,7 @@ import "./globals.css";
 // Geist y Geist Mono: la voz del chrome del starter (vercel/geist-font).
 const geist = localFont({
   src: [{ path: "../fonts/Geist-Variable.woff2", weight: "100 900", style: "normal" }],
-  variable: "--font-sans",
+  variable: "--font-geist",
   display: "swap",
 });
 const instrumentSerif = localFont({
