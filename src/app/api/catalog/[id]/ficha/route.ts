@@ -89,10 +89,10 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
       font: bold,
       color: WHITE,
     });
-    target.drawText("Ficha de inventario", {
+    target.drawText("Ficha tecnica de propiedad", {
       x: margin,
       y: height - 46,
-      size: 16,
+      size: 14,
       font: bold,
       color: WHITE,
     });
@@ -152,6 +152,23 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
     if (line) text(line, { font, size, color });
   }
 
+  function drawTitle(value: string) {
+    const size = 16;
+    const words = safeText(value).replace(/\s+/g, " ").trim().split(" ");
+    let line = "";
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (bold.widthOfTextAtSize(candidate, size) > contentWidth && line) {
+        text(line, { font: bold, size, color: INK });
+        line = word;
+      } else {
+        line = candidate;
+      }
+    }
+    if (line) text(line, { font: bold, size, color: INK });
+    y -= 4;
+  }
+
   async function loadImages() {
     const loaded: Array<{ image: Awaited<ReturnType<typeof doc.embedJpg>>; alt: string }> = [];
     for (const row of imageRows) {
@@ -170,7 +187,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
             : row.mimeType === "image/png"
               ? await doc.embedPng(bytes)
               : null;
-        if (image) loaded.push({ image, alt: row.altText || "Imagen de la ficha" });
+        if (image) loaded.push({ image, alt: row.altText ?? "" });
       } catch {
         continue;
       }
@@ -188,8 +205,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
 
   text("INVENTARIO · LUMARK PROPIEDADES", { font: bold, size: 8, color: GRAY });
   y -= 4;
-  text(product.name, { font: bold, size: 20, color: INK });
-  y -= 10;
+  drawTitle(product.name);
 
   const photos = await loadImages();
   if (photos.length > 0) {
@@ -204,18 +220,11 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
         const scale = Math.min(columnWidth / photo.image.width, maxHeight / photo.image.height, 1);
         return { ...photo, width: photo.image.width * scale, height: photo.image.height * scale };
       });
-      const rowHeight = Math.max(...scaled.map((item) => item.height)) + 26;
+      const rowHeight = Math.max(...scaled.map((item) => item.height)) + 10;
       ensure(rowHeight + 10);
       scaled.forEach((item, column) => {
         const x = margin + column * (columnWidth + gap) + (columnWidth - item.width) / 2;
         page.drawImage(item.image, { x, y: y - item.height, width: item.width, height: item.height });
-        page.drawText(safeText(item.alt).slice(0, 70), {
-          x: margin + column * (columnWidth + gap),
-          y: y - item.height - 12,
-          size: 8,
-          font: regular,
-          color: GRAY,
-        });
       });
       y -= rowHeight + 10;
     }

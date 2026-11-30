@@ -218,6 +218,13 @@ Reglas vigentes:
 - Se corrigió el error `WinAnsi cannot encode` que hacía fallar el PDF cuando la descripción traía emojis; ahora el texto se normaliza antes de dibujarlo (comillas, guiones y caracteres fuera de WinAnsi).
 - Verificado en vivo: `200`, `application/pdf`, `attachment; filename="ficha-verona-residencial-entrada-a-santa-fe-tijuana.pdf"`.
 
+## Texto del PDF
+
+- Título del documento cambiado a "Ficha tecnica de propiedad", tamaño 14 en la cabecera.
+- El nombre del inmueble ahora se ajusta a varias líneas dentro del ancho de página; ya no se corta al final.
+- Se eliminó el texto "Imagen de la ficha" y cualquier pie de foto; la galería muestra solo las imágenes.
+- Descarga verificada: `200`, `application/pdf`, `attachment`.
+
 ## Conflictos
 
 (sin conflictos)
