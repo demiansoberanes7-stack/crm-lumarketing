@@ -52,6 +52,14 @@
 .zx-brand-inner {
   width: 100%;
 }
+.zx-logo {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  max-height: 160px;
+}
+
 .zx-name {
   display: block;
   color: #101820;

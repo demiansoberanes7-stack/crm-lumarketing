@@ -3,9 +3,11 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
   addDaysISO,
+  dayIsoInTz,
   eachDateInRange,
   expandWorkingDayToUtc,
   labelInTz,
+  minutesInTz,
   overlaps,
   todayInTz,
   weekdayKeyOf,
@@ -162,7 +164,42 @@ export async function findSlot(
     settings,
     durationMinutes: opts?.durationMinutes,
   });
-  return slots.find((s) => Date.parse(s.startUtc) === target) ?? null;
+  const exact = slots.find((s) => Date.parse(s.startUtc) === target);
+  if (exact) return exact;
+
+  const day = dayIsoInTz(new Date(target), settings.timezone);
+  const maxDay = addDaysISO(todayInTz(opts?.now ?? new Date(), settings.timezone), settings.maxDaysAhead);
+  if (day > maxDay) return null;
+  if (target < (opts?.now ?? new Date()).getTime() + settings.minNoticeHours * 3_600_000) return null;
+
+  const weekday = weekdayKeyOf(day, settings.timezone);
+  const intervals = weekday ? settings.weeklyHours[weekday] ?? [] : [];
+  const minutes = minutesInTz(new Date(target), settings.timezone);
+  const duration = opts?.durationMinutes ?? settings.slotMinutes;
+  const inside = intervals.some((interval) => {
+    const [startHour, startMinute] = interval.start.split(":").map(Number);
+    const [endHour, endMinute] = interval.end.split(":").map(Number);
+    const from = (startHour ?? 0) * 60 + (startMinute ?? 0);
+    const to = (endHour ?? 0) * 60 + (endMinute ?? 0);
+    return minutes >= from && minutes + duration <= to;
+  });
+  if (!inside) return null;
+
+  const endUtc = new Date(target + duration * 60_000).toISOString();
+  const busy = await getBusyIntervals(organizationId, {
+    fromUtc: new Date(target),
+    toUtc: new Date(endUtc),
+    excludeBookingId: opts?.excludeBookingId,
+  });
+  const clash = busy.find((slot) =>
+    overlaps(whenISO, endUtc, slot.startUtc, slot.endUtc)
+  );
+  if (clash) return null;
+  return {
+    startUtc: whenISO,
+    endUtc,
+    label: labelInTz(whenISO, settings.timezone),
+  };
 }
 
 /**

@@ -127,14 +127,6 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
     text(title.toUpperCase(), { font: bold, size: 11, color: HEADER });
   }
 
-  function field(label: string, value: string) {
-    ensure(26);
-    page.drawRectangle({ x: margin, y: y - 6, width: contentWidth, height: 24, color: LIGHT });
-    page.drawText(label, { x: margin + 8, y: y + 2, size: 9.5, font: bold, color: GRAY });
-    page.drawText(value.slice(0, 90), { x: margin + 175, y: y + 2, size: 10, font: regular, color: INK });
-    y -= 26;
-  }
-
   text("INVENTARIO · LUMARK PROPIEDADES", { font: bold, size: 8, color: GRAY });
   y -= 4;
   text(product.name, { font: bold, size: 20, color: INK });
@@ -145,10 +137,6 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
   page.drawText("PRECIO", { x: margin + 14, y: y - 18, size: 8, font: bold, color: GRAY });
   page.drawText(price, { x: margin + 14, y: y - 46, size: 18, font: bold, color: INK });
   y -= 84;
-
-  field("Tipo", product.tipo);
-  field("Estado", product.estado);
-  field("Código", product.id.slice(-10).toUpperCase());
 
   if (product.shortDescription) {
     section("Resumen");

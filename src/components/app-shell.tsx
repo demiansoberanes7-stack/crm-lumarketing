@@ -124,7 +124,7 @@ export function AppShell({
           onOpenSearch={() => setSearchOpen(true)}
         />
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{children}</main>
       </div>
 
       <CommandPalette open={searchOpen} agenda={agenda} onOpenChange={setSearchOpen} />

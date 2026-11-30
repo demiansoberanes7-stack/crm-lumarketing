@@ -194,10 +194,15 @@ function matchesQuick(product: Product, chip: string): boolean {
   }
 }
 
+const SELECT_CLASS =
+  "h-10 w-full rounded-xl border border-outline-variant bg-surface-bright px-3 text-sm font-medium text-on-surface shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-outline";
+
 const EMPTY_FORM = {
   name: "",
   tipo: "producto" as (typeof INVENTARIO_TIPOS)[number],
   estado: "disponible" as (typeof INVENTARIO_ESTADOS)[number],
+  banos: "",
+  autos: "",
   description: "",
   caracteristicas: "",
   price: "",
@@ -301,6 +306,8 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
       name: product.name,
       tipo: product.tipo ?? "producto",
       estado: product.estado ?? "disponible",
+      banos: charValue(product, ["baños", "banos"]) ?? "",
+      autos: charValue(product, ["autos", "estacionamiento"]) ?? "",
       description: product.description ?? "",
       caracteristicas: caracteristicasText(product.caracteristicas ?? null),
       price: (product.price / 100).toFixed(2),
@@ -316,6 +323,9 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     if (!form.name.trim() || !form.price) return;
     setSaving(true);
     setFormError("");
+    const characteristics = parseCaracteristicas(form.caracteristicas) ?? {};
+    if (form.banos.trim()) characteristics["Baños"] = form.banos.trim();
+    if (form.autos.trim()) characteristics["Autos"] = form.autos.trim();
     try {
       const response = await fetch(editingId ? `/api/catalog/${editingId}` : "/api/catalog", {
         method: editingId ? "PATCH" : "POST",
@@ -325,7 +335,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
           tipo: form.tipo,
           estado: form.estado,
           description: form.description.trim() || null,
-          caracteristicas: parseCaracteristicas(form.caracteristicas),
+          caracteristicas: Object.keys(characteristics).length > 0 ? characteristics : null,
           price: Math.round(Number(form.price) * 100),
           shortDescription: form.shortDescription || null,
           websiteUrl: form.websiteUrl.trim() || null,
@@ -499,7 +509,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
                 <div className="space-y-1">
                   <Label htmlFor="inv-operacion">Operación</Label>
-                  <select id="inv-operacion" value={operacion} onChange={(e) => setOperacion(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+                  <select id="inv-operacion" value={operacion} onChange={(e) => setOperacion(e.target.value)} className={SELECT_CLASS}>
                     <option value="todas">Todas</option>
                     <option value="venta">En Venta</option>
                     <option value="renta">En Renta</option>
@@ -507,7 +517,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="inv-tipo">Inmueble</Label>
-                  <select id="inv-tipo" value={tipoFilter} onChange={(e) => setTipoFilter(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+                  <select id="inv-tipo" value={tipoFilter} onChange={(e) => setTipoFilter(e.target.value)} className={SELECT_CLASS}>
                     <option value="todos">Todos los tipos</option>
                     {INVENTARIO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
                   </select>
@@ -526,14 +536,14 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="inv-estatus">Estatus</Label>
-                  <select id="inv-estatus" value={estatus} onChange={(e) => setEstatus(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+                  <select id="inv-estatus" value={estatus} onChange={(e) => setEstatus(e.target.value)} className={SELECT_CLASS}>
                     <option value="todos">Todos</option>
                     {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
                   </select>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="inv-asesor">Asesor asignado</Label>
-                  <select id="inv-asesor" value={asesor} onChange={(e) => setAsesor(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+                  <select id="inv-asesor" value={asesor} onChange={(e) => setAsesor(e.target.value)} className={SELECT_CLASS}>
                     <option value="todos">Todos</option>
                     {asesores.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
                   </select>
@@ -777,25 +787,49 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
               </div>
 
               {/* Tipo y estado de la ficha unificada */}
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-tipo">Tipo</Label>
-                <select
-                  id="prod-tipo"
-                  aria-label="Tipo de ficha"
-                  value={form.tipo}
-                  onChange={(e) => setForm((f) => ({ ...f, tipo: e.target.value as typeof f.tipo }))}
-                >
-                  {INVENTARIO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
-                </select>
-                <Label htmlFor="prod-estado">Estado</Label>
-                <select
-                  id="prod-estado"
-                  aria-label="Estado de la ficha"
-                  value={form.estado}
-                  onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as typeof f.estado }))}
-                >
-                  {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
-                </select>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="prod-tipo">Tipo</Label>
+                  <select
+                    id="prod-tipo"
+                    aria-label="Tipo de ficha"
+                    className={SELECT_CLASS}
+                    value={form.tipo}
+                    onChange={(e) => setForm((f) => ({ ...f, tipo: e.target.value as typeof f.tipo }))}
+                  >
+                    {INVENTARIO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="prod-estado">Estado</Label>
+                  <select
+                    id="prod-estado"
+                    aria-label="Estado de la ficha"
+                    className={SELECT_CLASS}
+                    value={form.estado}
+                    onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as typeof f.estado }))}
+                  >
+                    {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="prod-banos">Baños</Label>
+                  <Input
+                    id="prod-banos"
+                    value={form.banos}
+                    onChange={(e) => setForm((f) => ({ ...f, banos: e.target.value }))}
+                    placeholder="Ej. 2.5"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="prod-autos">Autos</Label>
+                  <Input
+                    id="prod-autos"
+                    value={form.autos}
+                    onChange={(e) => setForm((f) => ({ ...f, autos: e.target.value }))}
+                    placeholder="Ej. 2"
+                  />
+                </div>
               </div>
 
               {/* Descripción completa */}

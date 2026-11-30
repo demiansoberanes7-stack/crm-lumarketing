@@ -28,13 +28,13 @@ export type WeeklyHours = Partial<Record<WeekdayKey, Interval[]>>;
 
 export const DEFAULT_TIMEZONE = "America/Mexico_City";
 
-/** L-V 09:00-18:00 — se ajusta en Ajustes → Agenda. */
+/** L-V 08:00-20:00 — se ajusta en Ajustes → Agenda. */
 export const DEFAULT_WEEKLY_HOURS: WeeklyHours = {
-  mon: [{ start: "09:00", end: "18:00" }],
-  tue: [{ start: "09:00", end: "18:00" }],
-  wed: [{ start: "09:00", end: "18:00" }],
-  thu: [{ start: "09:00", end: "18:00" }],
-  fri: [{ start: "09:00", end: "18:00" }],
+  mon: [{ start: "08:00", end: "20:00" }],
+  tue: [{ start: "08:00", end: "20:00" }],
+  wed: [{ start: "08:00", end: "20:00" }],
+  thu: [{ start: "08:00", end: "20:00" }],
+  fri: [{ start: "08:00", end: "20:00" }],
 };
 
 export type CalendarSettings = {

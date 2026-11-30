@@ -2,6 +2,8 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { BRAND_TAGLINE, isZorroTechName } from "@/lib/brand";
 import { DEFAULT_BRANDING, resolveAccentSet } from "@/lib/branding";
+import { PhotoLogo } from "@/components/photo-logo";
+import { getBusinessSettings } from "@/server/business-settings";
 import { getBrandingContextForRequest } from "@/server/branding";
 import "./zorro-auth.css";
 
@@ -24,9 +26,12 @@ import "./zorro-auth.css";
 export default async function AuthLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const branding =
-    (await getBrandingContextForRequest().catch(() => null))?.branding ??
-    DEFAULT_BRANDING;
+  const ctx = await getBrandingContextForRequest().catch(() => null);
+  const branding = ctx?.branding ?? DEFAULT_BRANDING;
+  const business = ctx?.organizationId
+    ? await getBusinessSettings(ctx.organizationId).catch(() => null)
+    : null;
+  const logoUrl = business?.logoUrl?.trim() || null;
   const marcaMadre = isZorroTechName(branding.name);
   // La puerta de Zorro Tech es naranja; un negocio white-label conserva su
   // propio acento para no romper su identidad.
@@ -46,17 +51,23 @@ export default async function AuthLayout({
     <main className="zx-page" style={estilo}>
       <section className="zx-brand" aria-label={branding.name}>
         <div className="zx-brand-inner">
-          <span className="zx-name">
-            {primera}
-            {resto.length > 0 && (
-              <>
-                {" "}
-                <span className="zx-tech">{resto.join(" ")}</span>
-              </>
-            )}
-          </span>
-          <p className="zx-tagline">{BRAND_TAGLINE}</p>
-          <span className="zx-accent" aria-hidden="true" />
+          {logoUrl ? (
+            <PhotoLogo src={logoUrl} alt="" className="zx-logo" />
+          ) : (
+            <>
+              <span className="zx-name">
+                {primera}
+                {resto.length > 0 && (
+                  <>
+                    {" "}
+                    <span className="zx-tech">{resto.join(" ")}</span>
+                  </>
+                )}
+              </span>
+              <p className="zx-tagline">{BRAND_TAGLINE}</p>
+              <span className="zx-accent" aria-hidden="true" />
+            </>
+          )}
         </div>
       </section>
 

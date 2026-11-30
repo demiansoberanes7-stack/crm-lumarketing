@@ -39,9 +39,9 @@ describe("buildCandidateSlots", () => {
       "2026-08-05",
       "2026-08-05"
     );
-    // 09:00-18:00 ⇒ 18 slots de 30 min, 9 de 60.
-    expect(cortos).toHaveLength(18);
-    expect(largos).toHaveLength(9);
+    // 08:00-20:00 ⇒ 24 slots de 30 min, 12 de 60.
+    expect(cortos).toHaveLength(24);
+    expect(largos).toHaveLength(12);
   });
 
   it("un horario vacío no genera nada (negocio sin configurar días)", () => {
@@ -129,7 +129,7 @@ describe("filterFreeSlots", () => {
     });
     const tiempos = libres.map((s) => Date.parse(s.startUtc));
     expect([...tiempos].sort((a, b) => a - b)).toEqual(tiempos);
-    expect(libres[0]!.label).toContain("09:00");
+    expect(libres[0]!.label).toContain("08:00");
   });
 
   it("agenda llena ⇒ lista vacía, no error", () => {
@@ -200,7 +200,7 @@ describe("spreadByDay", () => {
     });
     expect(spread[0]!.dayLabel).toMatch(/^hoy /);
     expect(spread[1]!.dayLabel).toMatch(/^mañana /);
-    expect(spread[0]!.time).toBe("09:00");
+    expect(spread[0]!.time).toBe("08:00");
   });
 
   it("sin huecos no inventa días", () => {

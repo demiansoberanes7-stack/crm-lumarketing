@@ -9,7 +9,6 @@ import { resolveMediaFile } from "@/server/media-path";
 
 export const dynamic = "force-dynamic";
 
-const CARPETAS = ["Contrato", "Identificación", "Comprobantes", "Escritura", "Otros"] as const;
 const SCOPES = ["contrato", "cliente", "expediente"] as const;
 
 function esPdf(bytes: Uint8Array): boolean {
@@ -57,8 +56,9 @@ export const POST = withAuth(async (session, req: Request) => {
   if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
     return apiError(422, "invalid_scope", "Scope u ownerId inválidos");
   }
-  if (!(CARPETAS as readonly string[]).includes(folder)) {
-    return apiError(422, "invalid_folder", "Carpeta no válida");
+  const safeFolder = folder.trim().replace(/[^\w.\- ]/g, "_").slice(0, 80);
+  if (!safeFolder) {
+    return apiError(422, "invalid_folder", "Escribe un nombre de carpeta");
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) {
@@ -84,7 +84,7 @@ export const POST = withAuth(async (session, req: Request) => {
     organizationId: session.organizationId,
     scope,
     ownerId,
-    folder,
+    folder: safeFolder,
     name,
     storagePath: `expedientes/${id}.pdf`,
     bytes: bytes.length,

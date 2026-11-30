@@ -179,6 +179,19 @@ Reglas vigentes:
 - Orden: kicker → título → bloque destacado de precio → tabla de datos (tipo, estado, código) → Resumen → Descripción → Características en filas alternas → Galería fotográfica con fotos embebidas → pie con fecha y paginación.
 - Verificación: descarga `200`, PDF de 881 KB con foto embebida; `tsc`, `eslint`, `vitest` (2041) y `next build` en verde.
 
+## Auditoría funcional y correcciones finales
+
+- Scrolling: `AppShell` ahora usa `main overflow-y-auto overscroll-contain`; auditado con Playwright en Dashboard, Inventario, Crédito, Pipeline, Expedientes, Citas, Configuración y Bandeja: todos tienen contenedor con scroll real.
+- Citas: `findSlot` acepta minutos arbitrarios dentro del horario laboral (antes solo multiples de `slotMinutes`), respetando aviso previo, rango futuro y solapamiento. Horario default ampliado a L-V 08:00-20:00 y aplicado a la instancia. Probada cita a las 08:09 → `201`.
+- Desplegables: chevron global con trazo grueso y centrado, versión clara y oscura.
+- Login: si hay logo subido, el panel de marca muestra **solo el logo** (sin nombre ni tagline); si no hay logo, conserva el wordmark anterior.
+- Expedientes: se eliminaron las carpetas predefinidas; el usuario escribe nombre de carpeta y nombre de archivo y sube un PDF. La API acepta carpetas libres saneadas.
+- Inventario: campos explícitos para **Baños** y **Autos** que se guardan en `caracteristicas`; selects con estilo consistente (bordes redondeados, sombra, chevron propio).
+- Instancias: apartado "Negocios de la instancia" restaurado dentro de Roles y Permisos, solo para el operador de la instancia. Probado crear negocio (`201`) y borrarlo (`200`).
+- PDF: quitados Tipo, Estado y Código; queda kicker, título, precio destacado, descripción, características y galería.
+- Auditoría API: todas las rutas principales responden `200`; probados alta/borrado de contacto, producto, miembro de equipo y negocio, además de carga de PDF y pago de deuda. Datos de prueba eliminados.
+- Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde.
+
 ## Conflictos
 
 (sin conflictos)

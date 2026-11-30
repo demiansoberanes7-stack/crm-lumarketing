@@ -40,8 +40,6 @@ type Selected = { scope: "contrato" | "cliente" | "expediente"; ownerId: string;
 
 type Tab = "todos" | "contratos" | "clientes";
 
-const CARPETAS = ["Contrato", "Identificación", "Comprobantes", "Escritura", "Otros"] as const;
-
 export function ExpedientesClient() {
   const [tab, setTab] = useState<Tab>("todos");
   const [query, setQuery] = useState("");
@@ -54,6 +52,8 @@ export function ExpedientesClient() {
   const [documents, setDocuments] = useState<Documento[]>([]);
   const [uploadError, setUploadError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [folderName, setFolderName] = useState("");
+  const [docName, setDocName] = useState("");
   const [error, setError] = useState("");
 
   const loadDocuments = useCallback(async (scope: string, ownerId: string) => {
@@ -92,8 +92,12 @@ export function ExpedientesClient() {
     await loadDocuments(next.scope, next.ownerId);
   }
 
-  async function upload(file: File | undefined, folder: string) {
+  async function upload(file: File | undefined, folder: string, name: string) {
     if (!selected || !file) return;
+    if (!folder.trim()) {
+      setUploadError("Escribe el nombre de la carpeta.");
+      return;
+    }
     setUploadError("");
     if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
       setUploadError("Solo se permiten archivos PDF.");
@@ -109,7 +113,7 @@ export function ExpedientesClient() {
     form.append("scope", selected.scope);
     form.append("ownerId", selected.ownerId);
     form.append("folder", folder);
-    form.append("name", file.name);
+    form.append("name", name.trim() || file.name);
     const res = await fetch("/api/expedientes/documentos", { method: "POST", body: form }).catch(() => null);
     setUploading(false);
     if (!res?.ok) {
@@ -293,41 +297,50 @@ export function ExpedientesClient() {
             </CardHeader>
             <CardContent className="space-y-3">
               {uploadError && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{uploadError}</p>}
-              {CARPETAS.map((carpeta) => {
+              <div data-expediente-alta className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs text-muted-foreground" htmlFor="expediente-carpeta">Nombre de la carpeta</label>
+                  <Input id="expediente-carpeta" value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="Ej. Contratos 2026" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs text-muted-foreground" htmlFor="expediente-archivo">Nombre del archivo</label>
+                  <Input id="expediente-archivo" value={docName} onChange={(e) => setDocName(e.target.value)} placeholder="Ej. Contrato de arrendamiento.pdf" />
+                </div>
+                <div className="flex items-end">
+                  <label className="flex h-10 w-full cursor-pointer items-center justify-center rounded-xl border bg-card px-3 text-sm font-medium transition-colors hover:bg-accent">
+                    {uploading ? "Subiendo…" : "Seleccionar PDF"}
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="hidden"
+                      disabled={uploading}
+                      onChange={(event) => {
+                        void upload(event.target.files?.[0], folderName, docName);
+                        event.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+              {Array.from(new Set(documents.map((doc) => doc.folder))).sort().map((carpeta) => {
                 const docs = documents.filter((doc) => doc.folder === carpeta);
                 return (
                   <section key={carpeta} data-expediente-carpeta={carpeta} className="rounded-lg border p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="text-sm font-medium">{carpeta}</h4>
-                      <label className="cursor-pointer text-xs font-semibold underline">
-                        Subir PDF
-                        <input
-                          type="file"
-                          accept="application/pdf,.pdf"
-                          className="hidden"
-                          disabled={uploading}
-                          onChange={(event) => {
-                            void upload(event.target.files?.[0], carpeta);
-                            event.target.value = "";
-                          }}
-                        />
-                      </label>
-                    </div>
-                    {docs.length === 0 ? (
-                      <p className="mt-1 text-xs text-muted-foreground">Sin documentos en esta carpeta.</p>
-                    ) : (
-                      <ul className="mt-2 space-y-1">
-                        {docs.map((doc) => (
-                          <li key={doc.id} className="flex items-center justify-between gap-2 text-xs">
-                            <span className="truncate">{doc.name}</span>
-                            <a href={`/api/expedientes/documentos/${doc.id}`} className="shrink-0 font-semibold underline">Descargar</a>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    <h4 className="text-sm font-medium">{carpeta}</h4>
+                    <ul className="mt-2 space-y-1">
+                      {docs.map((doc) => (
+                        <li key={doc.id} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate">{doc.name}</span>
+                          <a href={`/api/expedientes/documentos/${doc.id}`} className="shrink-0 font-semibold underline">Descargar</a>
+                        </li>
+                      ))}
+                    </ul>
                   </section>
                 );
               })}
+              {documents.length === 0 && (
+                <p className="text-xs text-muted-foreground">Aún no hay carpetas ni documentos. Escribe un nombre y selecciona un PDF.</p>
+              )}
             </CardContent>
           </Card>
         )}
