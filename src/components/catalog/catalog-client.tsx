@@ -682,6 +682,16 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                       >
                         <Download className="h-3.5 w-3.5" />
                       </a>
+                      <a
+                        href={`/api/catalog/${p.id}/ficha?format=json`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Ver ficha JSON de ${p.name}`}
+                        title="Ver ficha JSON"
+                        className="rounded-md px-1.5 py-1 text-[10px] font-semibold text-muted-foreground hover:bg-accent hover:text-foreground"
+                      >
+                        JSON
+                      </a>
                       {!compact && (
                         <Button
                           variant="ghost"

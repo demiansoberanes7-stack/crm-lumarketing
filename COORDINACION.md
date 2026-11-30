@@ -201,6 +201,12 @@ Reglas vigentes:
 - Auditoría visual final verificada en navegador: etapa coloreada, sidebar sin texto con logo, campo Recámaras y chevrons personalizados.
 - Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde.
 
+## Ficha properties en JSON
+
+- `GET /api/catalog/[id]/ficha?format=json` devuelve la misma ficha del PDF como JSON: id, nombre, tipo, estado, precio (centavos/moneda/formato), resumen, descripción, características y fotos con URL pública.
+- En la tarjeta del inventario se añadió el enlace "JSON" junto al de descarga PDF.
+- Verificado en vivo con la propiedad `cat_irafcdqlo5vd5okf8lll`, devolviendo 4 fotos y todos los campos.
+
 ## Conflictos
 
 (sin conflictos)

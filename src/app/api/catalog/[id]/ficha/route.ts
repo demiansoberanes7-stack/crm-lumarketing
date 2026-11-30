@@ -4,6 +4,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { catalogImageUrl } from "@/lib/product-images";
 import { formatMoneyCents } from "@/lib/money";
 import { resolveMediaFile } from "@/server/media-path";
 import { getCatalogProduct } from "@/server/catalog/service";
@@ -20,7 +21,7 @@ const LIGHT = rgb(0.96, 0.97, 0.98);
 const LINE = rgb(0.85, 0.87, 0.9);
 const WHITE = rgb(1, 1, 1);
 
-export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
+export const GET = withAuth(async (session, req: Request, ctx: Context) => {
   const { id } = await ctx.params;
   const product = await getCatalogProduct(session.organizationId, id);
   if (!product) return apiError(404, "not_found", "Ficha no encontrada");
@@ -41,6 +42,29 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
     )
     .orderBy(asc(schema.productImage.position), asc(schema.productImage.createdAt))
     .limit(4);
+
+  if (new URL(req.url).searchParams.get("format") === "json") {
+    return Response.json({
+      id: product.id,
+      nombre: product.name,
+      tipo: product.tipo,
+      estado: product.estado,
+      precio: {
+        centavos: product.price,
+        moneda: product.currency ?? "MXN",
+        formato: formatMoneyCents(product.price, product.currency ?? "MXN"),
+      },
+      resumen: product.shortDescription ?? null,
+      descripcion: product.description ?? null,
+      caracteristicas: product.caracteristicas ?? {},
+      fotos: imageRows.map((image) => ({
+        url: catalogImageUrl(session.organizationId, image.storagePath),
+        mimeType: image.mimeType,
+        altText: image.altText ?? null,
+      })),
+      generado: new Date().toISOString(),
+    });
+  }
 
   const doc = await PDFDocument.create();
   doc.setTitle(`Ficha · ${product.name}`);

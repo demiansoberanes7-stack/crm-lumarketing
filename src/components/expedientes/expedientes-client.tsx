@@ -121,6 +121,8 @@ export function ExpedientesClient() {
       setUploadError(data?.error?.message ?? "No se pudo subir el documento.");
       return;
     }
+    setFolderName("");
+    setDocName("");
     await loadDocuments(selected.scope, selected.ownerId);
   }
 
