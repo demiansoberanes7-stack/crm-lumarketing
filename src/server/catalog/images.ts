@@ -110,6 +110,34 @@ export async function primaryImagesByProducts(
   return out;
 }
 
+/** Galerías completas de muchos productos en una sola consulta. */
+export async function galleryByProducts(
+  organizationId: string,
+  productIds: string[]
+): Promise<Record<string, ProductImageDto[]>> {
+  const out: Record<string, ProductImageDto[]> = {};
+  if (productIds.length === 0) return out;
+  const rows = await getDb()
+    .select()
+    .from(schema.productImage)
+    .where(
+      scoped(
+        schema.productImage.organizationId,
+        organizationId,
+        inArray(schema.productImage.productId, productIds)
+      )
+    )
+    .orderBy(
+      asc(schema.productImage.productId),
+      asc(schema.productImage.position),
+      asc(schema.productImage.createdAt)
+    );
+  for (const row of rows) {
+    (out[row.productId] ??= []).push(toDto(row));
+  }
+  return out;
+}
+
 /**
  * Portadas listas para congelar en `quote_item`.
  *

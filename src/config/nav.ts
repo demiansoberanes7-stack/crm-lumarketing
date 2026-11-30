@@ -6,6 +6,7 @@ import {
   FileText,
   FlaskConical,
   FolderKanban,
+  FolderOpen,
   Inbox,
   Kanban,
   LayoutDashboard,
@@ -90,6 +91,7 @@ export const NAV: NavItem[] = [
   { href: "/branches", label: "Sucursales", icon: Store, section: "comercial" },
   { href: "/balance", label: "Crédito y Balance", icon: DollarSign, section: "comercial" },
   { href: "/projects", label: "Proyectos", icon: FolderKanban, section: "trabajo" },
+  { href: "/expedientes", label: "Expedientes", icon: FolderOpen, section: "trabajo" },
   { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo" },
   { href: "/suppliers", label: "Proveedores", icon: Truck, section: "trabajo" },
   /**

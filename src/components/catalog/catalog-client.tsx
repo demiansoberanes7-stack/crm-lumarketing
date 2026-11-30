@@ -1,13 +1,30 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, ImageOff, Package, Pencil, Plus, Send, Trash2, Upload, X } from "lucide-react";
+import {
+  Bath,
+  BedDouble,
+  Car,
+  Download,
+  ImageOff,
+  MapPin,
+  Package,
+  Pencil,
+  Plus,
+  Ruler,
+  Send,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
-import { webHref } from "@/lib/safe-url";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { webHref } from "@/lib/safe-url";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ImportInventoryDialog } from "@/components/catalog/import-inventory-dialog";
@@ -38,13 +55,8 @@ interface Product {
   costSummary: { totalCostCents: number; lineCount: number } | null;
 }
 
-function ProductGallery({
-  images,
-  name,
-}: {
-  images: ProductImageDto[];
-  name: string;
-}) {
+function ProductGallery({ product }: { product: Product }) {
+  const images = product.images ?? (product.primaryImage ? [product.primaryImage] : []);
   const [active, setActive] = useState(0);
   const [broken, setBroken] = useState<Record<number, boolean>>({});
   const safeIndex = Math.min(active, Math.max(0, images.length - 1));
@@ -52,26 +64,43 @@ function ProductGallery({
 
   if (!current || broken[safeIndex]) {
     return (
-      <div className="flex h-28 flex-col items-center justify-center gap-1 border-b bg-subtle text-xs text-text-3">
+      <div className="relative flex h-40 flex-col items-center justify-center gap-1 border-b bg-subtle text-xs text-text-3">
         <ImageOff className="h-5 w-5" aria-hidden />
         Sin fotografía
+        <span className="absolute bottom-2 left-2 font-semibold text-foreground">
+          {formatMXN(product.price)}
+        </span>
+        <span className="absolute bottom-2 right-2 rounded bg-background/80 px-1.5 py-0.5 text-[10px]">
+          {productCode(product)}
+        </span>
       </div>
     );
   }
 
   return (
     <div data-inventario-galeria>
-      <div className="h-28 w-full overflow-hidden border-b bg-subtle">
+      <div className="relative h-40 w-full overflow-hidden border-b bg-subtle">
         {/* eslint-disable-next-line @next/next/no-img-element -- la foto vive en MEDIA_DIR con dimensiones arbitrarias y el negocio la sube ya comprimida; pasarla por el optimizador recodifica en cada petición y invalida la caché cada vez que cambia la portada. */}
         <img
           src={current.url}
-          alt={current.altText ?? name}
+          alt={current.altText ?? product.name}
           width={current.width ?? undefined}
           height={current.height ?? undefined}
           loading="lazy"
           onError={() => setBroken((prev) => ({ ...prev, [safeIndex]: true }))}
           className="h-full w-full object-cover"
         />
+        <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+          <Badge variant="default" className="text-[10px]">{productOperation(product)}</Badge>
+          <Badge variant="success" className="text-[10px]">{product.estado}</Badge>
+        </div>
+        <div className="absolute bottom-2 left-2 text-white drop-shadow">
+          <p className="text-[11px] uppercase tracking-wide">{productOperation(product)}</p>
+          <p className="text-lg font-bold tabular-nums">{formatMXN(product.price)}</p>
+        </div>
+        <span className="absolute bottom-2 right-2 rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-medium">
+          {productCode(product)}
+        </span>
       </div>
       {images.length > 1 && (
         <div className="flex gap-1 border-b px-2 py-1.5">
@@ -79,7 +108,7 @@ function ProductGallery({
             <button
               key={image.id}
               type="button"
-              aria-label={`Ver foto ${index + 1} de ${name}`}
+              aria-label={`Ver foto ${index + 1} de ${product.name}`}
               aria-pressed={index === safeIndex}
               onClick={() => setActive(index)}
               className="h-8 w-8 shrink-0 overflow-hidden rounded-sm border"
@@ -99,6 +128,70 @@ function formatMXN(amount: number): string {
     style: "currency",
     currency: "MXN",
   }).format(amount / 100);
+}
+
+function charValue(product: Product, keys: string[]): string | null {
+  const characteristics = product.caracteristicas ?? {};
+  const normalized = Object.entries(characteristics).map(([key, value]) => [
+    key.trim().toLowerCase(),
+    value,
+  ] as const);
+  for (const key of keys) {
+    const found = normalized.find(([candidate]) => candidate === key.toLowerCase());
+    if (found?.[1]) return found[1];
+  }
+  return null;
+}
+
+function productCode(product: Product): string {
+  return charValue(product, ["código", "codigo", "code"]) ?? product.id.slice(-8).toUpperCase();
+}
+
+function productOperation(product: Product): string {
+  return charValue(product, ["operación", "operacion", "operation"]) ?? "Venta";
+}
+
+function productLocation(product: Product): string {
+  return charValue(product, ["ubicación", "ubicacion", "location", "ciudad"]) ?? "Sin ubicación";
+}
+
+function productAdvisor(product: Product): string {
+  return charValue(product, ["asesor", "advisor", "agente"]) ?? "Sin asesor asignado";
+}
+
+function productSpecs(product: Product): Array<{ label: string; value: string; icon: typeof BedDouble }> {
+  return [
+    { label: "Recs", value: charValue(product, ["recámaras", "recamaras", "recs"]) ?? "—", icon: BedDouble },
+    { label: "Baños", value: charValue(product, ["baños", "banos"]) ?? "—", icon: Bath },
+    { label: "Autos", value: charValue(product, ["autos", "estacionamiento"]) ?? "—", icon: Car },
+    { label: "m²", value: charValue(product, ["m²", "m2", "superficie"]) ?? "—", icon: Ruler },
+  ];
+}
+
+const QUICK_FILTERS = [
+  "Solo Exclusivas",
+  "Alberca privada",
+  "Vista al Océano",
+  "Listo para escriturar",
+  "Uso Comercial Mixto",
+] as const;
+
+function matchesQuick(product: Product, chip: string): boolean {
+  const text = Object.values(product.caracteristicas ?? {}).join(" ").toLowerCase();
+  switch (chip) {
+    case "Solo Exclusivas":
+      return /exclusiv/.test(text);
+    case "Alberca privada":
+      return /alberca/.test(text);
+    case "Vista al Océano":
+      return /oc.eano|vista al mar|frente al mar/.test(text);
+    case "Listo para escriturar":
+      return /escritur/.test(text);
+    case "Uso Comercial Mixto":
+      return /comercial|mixto/.test(text);
+    default:
+      return true;
+  }
 }
 
 const EMPTY_FORM = {
@@ -138,12 +231,6 @@ function parseCaracteristicas(value: string): Record<string, string> | null {
   return Object.keys(result).length > 0 ? result : null;
 }
 
-function stockLabel(stock: number | null): { text: string; variant: "success" | "secondary" | "warning" } {
-  if (stock === null) return { text: "Consultar", variant: "secondary" };
-  if (stock <= 0) return { text: "Agotado", variant: "warning" };
-  return { text: `${stock} pieza${stock === 1 ? "" : "s"}`, variant: "success" };
-}
-
 /**
  * Precio del formulario en centavos, para la receta.
  *
@@ -167,6 +254,17 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [sendingProduct, setSendingProduct] = useState<Product | null>(null);
+  const [query, setQuery] = useState("");
+  const [operacion, setOperacion] = useState("todas");
+  const [tipoFilter, setTipoFilter] = useState("todos");
+  const [ubicacion, setUbicacion] = useState("");
+  const [precioMin, setPrecioMin] = useState("");
+  const [precioMax, setPrecioMax] = useState("");
+  const [estatus, setEstatus] = useState("todos");
+  const [asesor, setAsesor] = useState("todos");
+  const [quick, setQuick] = useState<string[]>([]);
+  const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
+  const [prospectos, setProspectos] = useState(0);
 
   const refetch = useCallback(async () => {
     const res = await fetch("/api/catalog").catch(() => null);
@@ -180,6 +278,15 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
   }, []);
 
   useEffect(() => { void refetch(); }, [refetch]);
+
+  useEffect(() => {
+    void (async () => {
+      const res = await fetch("/api/pipeline/stats").catch(() => null);
+      if (!res?.ok) return;
+      const data = (await res.json().catch(() => null)) as { leads?: number } | null;
+      setProspectos(data?.leads ?? 0);
+    })();
+  }, []);
 
   function closeNew() {
     setShowNew(false);
@@ -244,31 +351,214 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     void refetch();
   }
 
+  const filtered = products.filter((product) => {
+    const text = `${product.name} ${product.description ?? ""} ${productCode(product)} ${productLocation(product)}`.toLowerCase();
+    if (query.trim() && !text.includes(query.trim().toLowerCase())) return false;
+    if (operacion !== "todas" && productOperation(product).toLowerCase() !== operacion) return false;
+    if (tipoFilter !== "todos" && product.tipo !== tipoFilter) return false;
+    if (ubicacion.trim() && !productLocation(product).toLowerCase().includes(ubicacion.trim().toLowerCase())) return false;
+    if (estatus !== "todos" && product.estado !== estatus) return false;
+    if (asesor !== "todos" && productAdvisor(product) !== asesor) return false;
+    const min = precioMin ? Number(precioMin) * 100 : null;
+    const max = precioMax ? Number(precioMax) * 100 : null;
+    if (min !== null && product.price < min) return false;
+    if (max !== null && product.price > max) return false;
+    return quick.every((chip) => matchesQuick(product, chip));
+  });
+
+  const activas = products.filter((product) => product.estado === "disponible").length;
+  const enCierre = products.filter((product) =>
+    ["reservado", "vendido", "rentado"].includes(product.estado)
+  ).length;
+  const valorPortafolio = products
+    .filter((product) => ["disponible", "reservado"].includes(product.estado))
+    .reduce((total, product) => total + product.price, 0);
+  const ventas = products.filter((product) => productOperation(product).toLowerCase() === "venta");
+  const ticketPromedio = ventas.length
+    ? Math.round(ventas.reduce((total, product) => total + product.price, 0) / ventas.length)
+    : 0;
+  const comisiones = Math.round(valorPortafolio * 0.05);
+  const asesores = Array.from(new Set(products.map(productAdvisor))).filter((name) => name !== "Sin asesor asignado");
+
+  function toggleQuick(chip: string) {
+    setQuick((current) => current.includes(chip) ? current.filter((item) => item !== chip) : [...current, chip]);
+  }
+
+  function resetFilters() {
+    setQuery("");
+    setOperacion("todas");
+    setTipoFilter("todos");
+    setUbicacion("");
+    setPrecioMin("");
+    setPrecioMax("");
+    setEstatus("todos");
+    setAsesor("todos");
+    setQuick([]);
+  }
+
   return (
     <div className={`flex h-full flex-col ${compact ? "min-h-[70dvh]" : ""}`}>
       <PageHeader
         module="Comercial · Inventario"
-        title="Inventario"
+        title={compact ? "Inventario" : "Inventario de Propiedades"}
+        description={
+          compact
+            ? undefined
+            : "Supervisión integral de activos residenciales, corporativos y macro lotes con analítica transaccional en tiempo real."
+        }
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={() => setShowImport(true)}>
-              <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Importar
-            </Button>
+            {!compact && (
+              <div className="flex items-center gap-1" role="group" aria-label="Vista del inventario">
+                <Button size="sm" variant={view === "tarjetas" ? "default" : "outline"} onClick={() => setView("tarjetas")}>
+                  Tarjetas
+                </Button>
+                <Button size="sm" variant={view === "tabla" ? "default" : "outline"} onClick={() => setView("tabla")}>
+                  Tabla
+                </Button>
+              </div>
+            )}
             <Button size="sm" variant="outline" onClick={() => { window.location.href = "/api/catalog/export"; }}>
               <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Exportar
+              {compact ? "Exportar" : "Ficha Resumen"}
             </Button>
+            {!compact && (
+              <Button size="sm" variant="outline" onClick={() => setShowImport(true)}>
+                <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+                Importar
+              </Button>
+            )}
             <Button size="sm" onClick={() => { setEditingId(null); setForm(EMPTY_FORM); setFormError(""); setShowNew(true); }}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nuevo producto
+              {compact ? "Nuevo producto" : "Registrar nueva propiedad"}
             </Button>
             {onClose && <Button size="sm" variant="ghost" onClick={onClose}>Cerrar</Button>}
           </>
         }
-      />
+      >
+        {!compact && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge variant="success">{activas} Activas</Badge>
+            <Badge variant="secondary">{enCierre} En cierre</Badge>
+          </div>
+        )}
+      </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        {!compact && (
+          <>
+            <div data-inventario-kpis className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground">Valor portafolio</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xl font-bold tabular-nums">{formatMXN(valorPortafolio)}</p>
+                  <p className="text-[11px] text-muted-foreground">Activos disponibles y en cierre</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground">Ticket promedio venta</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xl font-bold tabular-nums">{formatMXN(ticketPromedio)}</p>
+                  <p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground">Prospectos activos</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xl font-bold tabular-nums">{prospectos}</p>
+                  <p className="text-[11px] text-muted-foreground">En el pipeline comercial</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p>
+                  <p className="text-[11px] text-muted-foreground">5.0% sobre el portafolio</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div data-inventario-filtros className="mb-4 space-y-3 rounded-xl border p-3">
+              <div className="relative">
+                <Input
+                  aria-label="Buscar en inventario"
+                  placeholder="Buscar por título, código, colonia, calle o características…"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="w-full pl-3"
+                />
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+                <div className="space-y-1">
+                  <Label htmlFor="inv-operacion">Operación</Label>
+                  <select id="inv-operacion" value={operacion} onChange={(e) => setOperacion(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+                    <option value="todas">Todas</option>
+                    <option value="venta">En Venta</option>
+                    <option value="renta">En Renta</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="inv-tipo">Inmueble</Label>
+                  <select id="inv-tipo" value={tipoFilter} onChange={(e) => setTipoFilter(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+                    <option value="todos">Todos los tipos</option>
+                    {INVENTARIO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="inv-ubicacion">Ubicación</Label>
+                  <Input id="inv-ubicacion" value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Tijuana, Rosarito…" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="inv-min">Precio mínimo</Label>
+                  <Input id="inv-min" type="number" min="0" value={precioMin} onChange={(e) => setPrecioMin(e.target.value)} placeholder="0" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="inv-max">Precio máximo</Label>
+                  <Input id="inv-max" type="number" min="0" value={precioMax} onChange={(e) => setPrecioMax(e.target.value)} placeholder="0" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="inv-estatus">Estatus</Label>
+                  <select id="inv-estatus" value={estatus} onChange={(e) => setEstatus(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+                    <option value="todos">Todos</option>
+                    {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="inv-asesor">Asesor asignado</Label>
+                  <select id="inv-asesor" value={asesor} onChange={(e) => setAsesor(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+                    <option value="todos">Todos</option>
+                    {asesores.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">Filtros rápidos:</span>
+                {QUICK_FILTERS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => toggleQuick(chip)}
+                    aria-pressed={quick.includes(chip)}
+                    className="rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                  >
+                    {chip}
+                  </button>
+                ))}
+                <button type="button" onClick={resetFilters} className="ml-auto text-xs font-semibold underline">
+                  Restablecer filtros
+                </button>
+              </div>
+            </div>
+          </>
+        )}
         {listFailed && products.length === 0 ? (
           <LoadError
             message="No se pudo leer el inventario."
@@ -284,51 +574,81 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
               armar cotizaciones y responder disponibilidad.
             </p>
           </div>
+        ) : view === "tabla" ? (
+          <div data-inventario-tabla className="overflow-x-auto rounded-xl border">
+            <table className="w-full text-sm">
+              <thead className="kicker text-left">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Código</th>
+                  <th className="px-3 py-2 font-medium">Nombre</th>
+                  <th className="px-3 py-2 font-medium">Tipo</th>
+                  <th className="px-3 py-2 font-medium">Estatus</th>
+                  <th className="px-3 py-2 font-medium">Operación</th>
+                  <th className="px-3 py-2 font-medium">Ubicación</th>
+                  <th className="px-3 py-2 font-medium">Precio</th>
+                  <th className="px-3 py-2 font-medium">Asesor</th>
+                  <th className="px-3 py-2 font-medium">Ficha</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((p) => (
+                  <tr key={p.id} className="border-t">
+                    <td className="px-3 py-2 font-mono text-xs">{productCode(p)}</td>
+                    <td className="px-3 py-2">{p.name}</td>
+                    <td className="px-3 py-2">{p.tipo}</td>
+                    <td className="px-3 py-2">{p.estado}</td>
+                    <td className="px-3 py-2">{productOperation(p)}</td>
+                    <td className="px-3 py-2">{productLocation(p)}</td>
+                    <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
+                    <td className="px-3 py-2">{productAdvisor(p)}</td>
+                    <td className="px-3 py-2">
+                      <a href={`/api/catalog/${p.id}/ficha`} download className="underline">Descargar</a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : view === "resumen" ? (
+          <div data-inventario-resumen className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {INVENTARIO_ESTADOS.map((estado) => {
+              const rows = filtered.filter((p) => p.estado === estado);
+              const total = rows.reduce((sum, p) => sum + p.price, 0);
+              return (
+                <Card key={estado}>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">{estado}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-xl font-bold tabular-nums">{rows.length}</p>
+                    <p className="text-[11px] text-muted-foreground">{formatMXN(total)}</p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {products.map((p) => (
+            {filtered.map((p) => (
               <li
                 key={p.id}
                 className="group relative flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md"
               >
-                <ProductGallery images={p.images ?? (p.primaryImage ? [p.primaryImage] : [])} name={p.name} />
-                <div className="flex flex-1 flex-col gap-1.5 p-3">
+                <ProductGallery product={p} />
+                <div
+                  data-inventario-tipo={p.tipo}
+                  data-inventario-estado={p.estado}
+                  className="flex flex-1 flex-col gap-2 p-3"
+                >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="truncate text-sm font-semibold">{p.name}</p>
-                      <div data-inventario-tipo={p.tipo} data-inventario-estado={p.estado}>
-                        <Badge variant="outline">{p.tipo}</Badge>
-                        <Badge variant="outline">{p.estado}</Badge>
-                      </div>
-                      {p.description && (
-                        <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{p.description}</p>
-                      )}
-                      {p.caracteristicas && Object.keys(p.caracteristicas).length > 0 && (
-                        <dl data-inventario-caracteristicas className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
-                          {Object.entries(p.caracteristicas).map(([key, value]) => (
-                            <div key={key} className="flex justify-between gap-2">
-                              <dt className="truncate">{key}</dt>
-                              <dd className="truncate font-medium text-foreground">{value}</dd>
-                            </div>
-                          ))}
-                        </dl>
-                      )}
-                      {p.shortDescription && (
-                        <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
-                          {p.shortDescription}
-                        </p>
-                      )}
-                      {p.websiteUrl && (
-                        <a
-                          href={webHref(p.websiteUrl) ?? undefined}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-1 block truncate text-xs text-primary hover:underline"
-                        >
-                          {p.websiteUrl}
-                        </a>
-                      )}
-                     </div>
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                        <MapPin className="h-3 w-3 shrink-0" aria-hidden />
+                        <span className="truncate">{productLocation(p)}</span>
+                      </p>
+                      <h3 className="mt-1 truncate text-sm font-semibold">{p.name}</h3>
+                    </div>
+                    <div className="flex shrink-0 gap-0.5">
                       <a
                         href={`/api/catalog/${p.id}/ficha`}
                         download
@@ -340,68 +660,85 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                       </a>
                       {!compact && (
                         <Button
-                         variant="ghost"
-                         size="icon"
-                         className="h-7 w-7 shrink-0"
-                         onClick={() => setSendingProduct(p)}
-                         aria-label={`Enviar ${p.name}`}
-                         title="Enviar producto a un chat"
-                       >
-                         <Send className="h-3.5 w-3.5" />
-                       </Button>
-                     )}
-                     <Button
-                       variant="ghost"
-                       size="icon"
-                       className="h-7 w-7 shrink-0"
-                       onClick={() => editProduct(p)}
-                       aria-label={`Editar ${p.name}`}
-                     >
-                       <Pencil className="h-3.5 w-3.5" />
-                     </Button>
-                     <Button
-                       variant="ghost"
-                      size="icon"
-                      className="h-9 w-9 shrink-0 opacity-100 transition-opacity sm:h-7 sm:w-7 sm:opacity-0 sm:group-hover:opacity-100"
-                      onClick={() => void deleteProduct(p.id)}
-                      aria-label="Eliminar producto"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 shrink-0"
+                          onClick={() => setSendingProduct(p)}
+                          aria-label={`Enviar ${p.name}`}
+                          title="Enviar a un chat"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 shrink-0"
+                        onClick={() => editProduct(p)}
+                        aria-label={`Editar ${p.name}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 shrink-0 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+                        onClick={() => void deleteProduct(p.id)}
+                        aria-label="Eliminar"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {p.description && (
+                    <p className="text-xs text-muted-foreground line-clamp-2">{p.description}</p>
+                  )}
+                  {p.websiteUrl && (
+                    <a
+                      href={webHref(p.websiteUrl) ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block truncate text-xs text-primary hover:underline"
                     >
-                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      {p.websiteUrl}
+                    </a>
+                  )}
+
+                  <dl data-inventario-caracteristicas className="grid grid-cols-4 gap-1 rounded-lg bg-secondary/60 p-2 text-center text-[11px]">
+                    {productSpecs(p).map((spec) => (
+                      <div key={spec.label}>
+                        <dt className="flex items-center justify-center gap-1 text-muted-foreground">
+                          <spec.icon className="h-3 w-3" aria-hidden />
+                          {spec.label}
+                        </dt>
+                        <dd className="font-semibold text-foreground">{spec.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+
+                  {p.costSummary && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Costo: {formatMXN(p.costSummary.totalCostCents)} · Margen {marginOf(p.price, p.costSummary.totalCostCents).marginPct ?? "—"}%
+                    </p>
+                  )}
+
+                  <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <ContactAvatar name={productAdvisor(p)} seed={p.id} size="sm" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium">{productAdvisor(p)}</p>
+                        <p className="text-[10px] text-muted-foreground">Asesor asignado</p>
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => { window.location.href = `/contacts?q=${encodeURIComponent(p.name)}`; }}
+                    >
+                      Expediente
                     </Button>
                   </div>
-
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      {(() => {
-                        const s = stockLabel(p.stock);
-                        return <Badge variant={s.variant} className="text-[10px]">{s.text}</Badge>;
-                      })()}
-                      {!p.available && <Badge variant="secondary" className="text-[10px]">No cotizable</Badge>}
-                    </div>
-                    <span className="text-sm font-bold tabular-nums">{formatMXN(p.price)}</span>
-                  </div>
-
-                  {/* Costo solo si hay receta: sin receta es «sin registrar», no $0. */}
-                  {p.costSummary && (() => {
-                    const m = marginOf(p.price, p.costSummary.totalCostCents);
-                    return (
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                        <span>
-                          Cuesta producir{" "}
-                          <strong className="tabular-nums text-foreground">
-                            {formatMXN(p.costSummary.totalCostCents)}
-                          </strong>
-                        </span>
-                        <span className={m.marginCents < 0 ? "font-semibold text-destructive" : "tabular-nums"}>
-                          {m.marginPct === null
-                            ? "Margen sin precio"
-                            : m.marginCents < 0
-                              ? `Pierdes ${formatMXN(-m.marginCents)}`
-                              : `Margen ${m.marginPct}%`}
-                        </span>
-                      </div>
-                    );
-                  })()}
                 </div>
               </li>
             ))}

@@ -24,6 +24,7 @@ import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatTime } from "@/components/inbox/helpers";
 import { StageManager } from "./stage-manager";
@@ -96,6 +97,10 @@ export function PipelineClient() {
   const [channelFilter, setChannelFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [view, setView] = useState<"kanban" | "lista" | "forecast">("kanban");
+  const [advisorFilter, setAdvisorFilter] = useState("todos");
+  const [sourceFilter, setSourceFilter] = useState("todos");
+  const [ticketFilter, setTicketFilter] = useState("todos");
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
@@ -106,8 +111,27 @@ export function PipelineClient() {
     if (channelFilter !== "all" && l.channel !== channelFilter) return false;
     if (dateFrom && l.createdAt.slice(0, 10) < dateFrom) return false;
     if (dateTo && l.createdAt.slice(0, 10) > dateTo) return false;
+    if (advisorFilter !== "todos" && advisorOf(l) !== advisorFilter) return false;
+    if (sourceFilter !== "todos" && sourceText(l) !== sourceFilter) return false;
+    if (ticketFilter === "sin" && l.amountCents !== null) return false;
+    if (ticketFilter === "con" && l.amountCents === null) return false;
     return true;
   });
+
+  const pipelineTotal = leads.reduce((total, lead) => total + (lead.amountCents ?? 0), 0);
+  const visitas = leads.filter((lead) => {
+    const stage = stages.find((item) => item.id === lead.stageId);
+    return stage?.name.toLowerCase().includes("visita");
+  }).length;
+  const ofertas = leads.filter((lead) => {
+    const stage = stages.find((item) => item.id === lead.stageId);
+    return stage?.name.toLowerCase().includes("negoci") || stage?.name.toLowerCase().includes("oferta");
+  }).length;
+  const ganados = leads.filter((lead) => stages.find((s) => s.id === lead.stageId)?.kind === "won").length;
+  const comisiones = Math.round(pipelineTotal * 0.04);
+  const conversion = leads.length ? Math.round((ganados / leads.length) * 1000) / 10 : 0;
+  const asesores = Array.from(new Set(leads.map(advisorOf))).filter((name) => name !== "Sin asesor");
+  const origenes = Array.from(new Set(leads.map(sourceText)));
 
   const refetch = useCallback(async () => {
     const res = await fetch("/api/pipeline/board").catch(() => null);
@@ -246,11 +270,22 @@ export function PipelineClient() {
     <div className="flex h-full flex-col">
       <PageHeader
         module="Comercial · Pipeline"
-        title="Pipeline"
+        title="Pipeline Comercial de Prospectos"
         actions={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setNuevoAbierto(true)}>
-              <Plus className="h-4 w-4" /> Nuevo prospecto
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1" role="group" aria-label="Vista del pipeline">
+              <Button size="sm" variant={view === "kanban" ? "default" : "outline"} onClick={() => setView("kanban")}>
+                Kanban
+              </Button>
+              <Button size="sm" variant={view === "lista" ? "default" : "outline"} onClick={() => setView("lista")}>
+                Lista
+              </Button>
+              <Button size="sm" variant={view === "forecast" ? "default" : "outline"} onClick={() => setView("forecast")}>
+                Forecast
+              </Button>
+            </div>
+            <Button size="sm" onClick={() => setNuevoAbierto(true)}>
+              <Plus className="h-4 w-4" /> Nuevo Prospecto
             </Button>
             <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
               <Settings2 className="h-4 w-4" /> Gestionar etapas
@@ -258,6 +293,55 @@ export function PipelineClient() {
           </div>
         }
       >
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Badge variant="success">Venta de Inmuebles</Badge>
+          <Badge variant="outline">{formatMoneyCents(pipelineTotal, currency)} en juego</Badge>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground" htmlFor="pipe-asesor">Asesor</label>
+            <select id="pipe-asesor" value={advisorFilter} onChange={(e) => setAdvisorFilter(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+              <option value="todos">Todos los asesores</option>
+              {asesores.map((asesor) => <option key={asesor} value={asesor}>{asesor}</option>)}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground" htmlFor="pipe-origen">Origen</label>
+            <select id="pipe-origen" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+              <option value="todos">Todos los orígenes</option>
+              {origenes.map((origen) => <option key={origen} value={origen}>{origen}</option>)}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-muted-foreground" htmlFor="pipe-ticket">Ticket</label>
+            <select id="pipe-ticket" value={ticketFilter} onChange={(e) => setTicketFilter(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
+              <option value="todos">Cualquier monto</option>
+              <option value="con">Con monto</option>
+              <option value="sin">Sin monto</option>
+            </select>
+          </div>
+        </div>
+        <div data-pipeline-kpis className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Pipeline total</CardTitle></CardHeader>
+            <CardContent><p className="text-xl font-bold tabular-nums">{formatMoneyCents(pipelineTotal, currency)}</p><p className="text-[11px] text-muted-foreground">{leads.length} prospectos</p></CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Citas esta semana</CardTitle></CardHeader>
+            <CardContent><p className="text-xl font-bold tabular-nums">{visitas}</p><p className="text-[11px] text-muted-foreground">En etapa de visita</p></CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ofertas activas</CardTitle></CardHeader>
+            <CardContent><p className="text-xl font-bold tabular-nums">{ofertas}</p><p className="text-[11px] text-muted-foreground">En negociación u oferta</p></CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones estimadas</CardTitle></CardHeader>
+            <CardContent><p className="text-xl font-bold tabular-nums">{formatMoneyCents(comisiones, currency)}</p><p className="text-[11px] text-muted-foreground">4% honorario comercial promedio</p></CardContent>
+          </Card>
+        </div>
+        <div className="mt-3 text-xs text-muted-foreground">
+          {leads.length} prospectos · Conversión {conversion}% · Ponderado {formatMoneyCents(pipelineTotal, currency)}
+        </div>
         {/* Barra de filtros: canal + fechas */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Filter className="h-3.5 w-3.5 text-muted-foreground" />
@@ -279,24 +363,12 @@ export function PipelineClient() {
           </div>
           <div className="ml-auto flex items-center gap-1.5">
             <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              aria-label="Desde"
-              className="h-8 w-36 text-xs"
-            />
+            <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="Desde" className="h-8 w-36 text-xs" />
             <span className="text-xs text-muted-foreground">—</span>
-            <Input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              aria-label="Hasta"
-              className="h-8 w-36 text-xs"
-            />
-            {(channelFilter !== "all" || dateFrom || dateTo) && (
+            <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label="Hasta" className="h-8 w-36 text-xs" />
+            {(channelFilter !== "all" || dateFrom || dateTo || advisorFilter !== "todos" || sourceFilter !== "todos" || ticketFilter !== "todos") && (
               <button
-                onClick={() => { setChannelFilter("all"); setDateFrom(""); setDateTo(""); }}
+                onClick={() => { setChannelFilter("all"); setDateFrom(""); setDateTo(""); setAdvisorFilter("todos"); setSourceFilter("todos"); setTicketFilter("todos"); }}
                 className="text-xs text-muted-foreground underline hover:text-foreground"
               >
                 Limpiar
@@ -309,8 +381,9 @@ export function PipelineClient() {
       {/* El tablero se arrastra en horizontal; en el teléfono cada columna
           se detiene en su sitio (snap) para no quedar a medio camino. */}
       <div className="flex-1 snap-x snap-mandatory overflow-x-auto p-3 sm:snap-none sm:p-4">
-        <DndContext
-          sensors={sensors}
+      {view === "kanban" ? (
+      <DndContext
+        sensors={sensors}
           onDragStart={onDragStart}
           onDragEnd={(e) => void onDragEnd(e)}
         >
@@ -346,6 +419,55 @@ export function PipelineClient() {
             ) : null}
           </DragOverlay>
         </DndContext>
+      ) : view === "lista" ? (
+        <div data-pipeline-lista className="overflow-x-auto rounded-xl border">
+          <table className="w-full text-sm">
+            <thead className="kicker text-left">
+              <tr>
+                <th className="px-3 py-2 font-medium">Prospecto</th>
+                <th className="px-3 py-2 font-medium">Etapa</th>
+                <th className="px-3 py-2 font-medium">Origen</th>
+                <th className="px-3 py-2 font-medium">Asesor</th>
+                <th className="px-3 py-2 font-medium">Monto</th>
+                <th className="px-3 py-2 font-medium">Seguimiento</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredLeads.map((lead) => (
+                <tr key={lead.id} className="cursor-pointer border-t" onClick={() => setAbiertoId(lead.id)}>
+                  <td className="px-3 py-2">
+                    <p className="font-medium">{lead.contact.name}</p>
+                    <p className="text-xs text-muted-foreground">{formatPhone(lead.contact.phone)}</p>
+                  </td>
+                  <td className="px-3 py-2">{stages.find((s) => s.id === lead.stageId)?.name ?? "—"}</td>
+                  <td className="px-3 py-2">{sourceText(lead)}</td>
+                  <td className="px-3 py-2">{advisorOf(lead)}</td>
+                  <td className="px-3 py-2 tabular-nums">{formatMoneyCents(lead.amountCents ?? 0, lead.currency ?? currency)}</td>
+                  <td className="px-3 py-2"><Badge variant="outline">{followUpState(lead)}</Badge></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div data-pipeline-forecast className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {stages.map((stage) => {
+            const rows = filteredLeads.filter((lead) => lead.stageId === stage.id);
+            const total = rows.reduce((sum, lead) => sum + (lead.amountCents ?? 0), 0);
+            return (
+              <Card key={stage.id}>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground">{stage.name}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xl font-bold tabular-nums">{formatMoneyCents(total, currency)}</p>
+                  <p className="text-[11px] text-muted-foreground">{rows.length} prospectos</p>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
       </div>
 
       {managing && (
@@ -561,6 +683,16 @@ function DraggableLead({
       <LeadCard lead={lead} currency={currency} onEditAmount={onEditAmount} />
     </div>
   );
+}
+
+function advisorOf(lead: BoardLead): string {
+  const ficha = lead.contact.ficha;
+  if (!ficha) return "Sin asesor";
+  for (const key of ["asesor", "advisor", "agente"]) {
+    const value = ficha[key];
+    if (typeof value === "string" && value.trim()) return value;
+  }
+  return "Sin asesor";
 }
 
 function followUpState(lead: BoardLead): string {

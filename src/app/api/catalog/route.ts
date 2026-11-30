@@ -8,7 +8,7 @@ import {
   productTipoSchema,
   productWebsiteUrlSchema,
 } from "@/lib/catalog-schema";
-import { listProductImages, primaryImagesByProducts } from "@/server/catalog/images";
+import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import { costSummariesByProducts } from "@/server/catalog/costs";
 import {
   createCatalogProduct,
@@ -36,16 +36,16 @@ export const GET = withAuth(async (session, req: Request) => {
     session.organizationId,
     products.map((p) => p.id)
   );
-  const galleries = await Promise.all(
-    products.map((p) => listProductImages(session.organizationId, p.id))
+  const imagesByProduct = await galleryByProducts(
+    session.organizationId,
+    products.map((p) => p.id)
   );
-  const imagesByProduct = new Map(products.map((p, index) => [p.id, galleries[index] ?? []]));
 
   return Response.json({
     products: products.map((p) => ({
       ...p,
       primaryImage: images[p.id] ?? null,
-      images: imagesByProduct.get(p.id) ?? [],
+      images: imagesByProduct[p.id] ?? [],
       costSummary: costs[p.id] ?? null,
     })),
   });

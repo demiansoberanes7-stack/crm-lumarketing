@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -90,10 +90,8 @@ export async function listRentalContracts(organizationId: string) {
     .orderBy(sql`${schema.rentalContract.createdAt} DESC`);
 }
 
-export async function rentalSummary(organizationId: string) {
-  const contracts = await listRentalContracts(organizationId);
-  const db = getDb();
-  const charges = await db
+export async function listRentalCharges(organizationId: string) {
+  return getDb()
     .select()
     .from(schema.charge)
     .where(
@@ -101,21 +99,20 @@ export async function rentalSummary(organizationId: string) {
         scoped(schema.charge.organizationId, organizationId),
         sql`${schema.charge.rentalContractId} IS NOT NULL`
       )
-    );
-  const ids = charges.map((charge) => charge.id);
-  const payments = ids.length
-    ? await db
-        .select({ monto: schema.payment.monto })
-        .from(schema.payment)
-        .where(
-          and(
-            scoped(schema.payment.organizationId, organizationId),
-            inArray(schema.payment.chargeId, ids)
-          )
-        )
-    : [];
-  const charged = charges.reduce((total, charge) => total + charge.totalAmount, 0);
-  const paid = payments.reduce((total, payment) => total + payment.monto, 0);
+    )
+    .orderBy(sql`${schema.charge.dueDate} DESC`);
+}
+
+export async function rentalSummary(
+  organizationId: string,
+  charges: Awaited<ReturnType<typeof listRentalCharges>> | null = null
+) {
+  const [contracts, cobros] = await Promise.all([
+    listRentalContracts(organizationId),
+    charges ? Promise.resolve(charges) : listRentalCharges(organizationId),
+  ]);
+  const charged = cobros.reduce((total, charge) => total + charge.totalAmount, 0);
+  const paid = cobros.reduce((total, charge) => total + charge.paidAmount, 0);
   return {
     contratos: contracts.length,
     rentaMensual: contracts.reduce((total, contract) => total + contract.monthlyRent, 0),

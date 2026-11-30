@@ -2,6 +2,7 @@ import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import {
   createRentalContract,
+  listRentalCharges,
   listRentalContracts,
   rentalSummary,
 } from "@/server/rentas/service";
@@ -9,11 +10,12 @@ import {
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session) => {
-  const [contracts, resumen] = await Promise.all([
+  const [contracts, charges] = await Promise.all([
     listRentalContracts(session.organizationId),
-    rentalSummary(session.organizationId),
+    listRentalCharges(session.organizationId),
   ]);
-  return Response.json({ contracts, resumen });
+  const resumen = await rentalSummary(session.organizationId, charges);
+  return Response.json({ contracts, charges, resumen });
 });
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Usa YYYY-MM-DD");

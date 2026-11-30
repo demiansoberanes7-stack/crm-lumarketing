@@ -1,0 +1,95 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { eq } from "drizzle-orm";
+import { apiError, withAuth } from "@/lib/api";
+import { getDb, schema } from "@/lib/db";
+import { newId } from "@/lib/db/ids";
+import { scoped } from "@/lib/db/tenant";
+import { resolveMediaFile } from "@/server/media-path";
+
+export const dynamic = "force-dynamic";
+
+const CARPETAS = ["Contrato", "Identificación", "Comprobantes", "Escritura", "Otros"] as const;
+const SCOPES = ["contrato", "cliente"] as const;
+
+function esPdf(bytes: Uint8Array): boolean {
+  const firma = [0x25, 0x50, 0x44, 0x46, 0x2d];
+  return firma.every((byte, index) => bytes[index] === byte);
+}
+
+export const GET = withAuth(async (session, req: Request) => {
+  const url = new URL(req.url);
+  const scope = url.searchParams.get("scope") ?? "";
+  const ownerId = url.searchParams.get("ownerId") ?? "";
+  if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
+    return apiError(422, "invalid_scope", "Scope u ownerId inválidos");
+  }
+  const docs = await getDb()
+    .select()
+    .from(schema.expedienteDocumento)
+    .where(
+      scoped(
+        schema.expedienteDocumento.organizationId,
+        session.organizationId,
+        eq(schema.expedienteDocumento.scope, scope),
+        eq(schema.expedienteDocumento.ownerId, ownerId)
+      )
+    );
+  return Response.json({ documents: docs });
+});
+
+export const POST = withAuth(async (session, req: Request) => {
+  const contentType = req.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("multipart/form-data")) {
+    return apiError(422, "invalid_type", "Se esperaba multipart/form-data");
+  }
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return apiError(422, "invalid_body", "No se pudo leer el archivo");
+  }
+  const file = form.get("file");
+  const scope = String(form.get("scope") ?? "");
+  const ownerId = String(form.get("ownerId") ?? "");
+  const folder = String(form.get("folder") ?? "Otros");
+  if (!(file instanceof File)) return apiError(422, "missing_file", "Falta el archivo");
+  if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
+    return apiError(422, "invalid_scope", "Scope u ownerId inválidos");
+  }
+  if (!(CARPETAS as readonly string[]).includes(folder)) {
+    return apiError(422, "invalid_folder", "Carpeta no válida");
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) {
+    return apiError(413, "invalid_size", "El PDF debe pesar entre 1 byte y 10 MiB");
+  }
+  if (!esPdf(bytes)) {
+    return apiError(415, "unsupported_file", "Solo se permiten archivos PDF");
+  }
+  const name = (String(form.get("name") ?? file.name) || "documento.pdf")
+    .replace(/[^\w.\- ]/g, "_")
+    .slice(0, 255);
+  const id = newId("expedienteDocumento");
+  const absolute = resolveMediaFile(session.organizationId, "expedientes", `${id}.pdf`);
+  if (!absolute) return apiError(422, "invalid_path", "Ruta de almacenamiento inválida");
+  try {
+    await mkdir(dirname(absolute), { recursive: true });
+    await writeFile(absolute, bytes, { flag: "wx" });
+  } catch {
+    return apiError(503, "storage_error", "No se pudo guardar el documento en el servidor");
+  }
+  await getDb().insert(schema.expedienteDocumento).values({
+    id,
+    organizationId: session.organizationId,
+    scope,
+    ownerId,
+    folder,
+    name,
+    storagePath: `expedientes/${id}.pdf`,
+    bytes: bytes.length,
+    mimeType: "application/pdf",
+    uploadedBy: session.userId,
+  });
+  return Response.json({ ok: true, documentId: id }, { status: 201 });
+});

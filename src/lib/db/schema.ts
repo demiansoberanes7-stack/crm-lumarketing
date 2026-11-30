@@ -1916,6 +1916,35 @@ export const rentalContract = pgTable(
 );
 
 /* ============================================================
+ * Expedientes — documentos PDF agrupados por carpeta
+ * ============================================================ */
+export const expedienteDocumento = pgTable(
+  "expediente_documento",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    scope: varchar("scope", { length: 20 }).notNull(),
+    ownerId: varchar("owner_id", { length: 255 }).notNull(),
+    folder: varchar("folder", { length: 80 }).notNull(),
+    name: varchar("name", { length: 255 }).notNull(),
+    storagePath: varchar("storage_path", { length: 512 }).notNull(),
+    bytes: integer("bytes").notNull(),
+    mimeType: varchar("mime_type", { length: 32 }).notNull().default("application/pdf"),
+    uploadedBy: varchar("uploaded_by", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("expediente_documento_org_idx").on(t.organizationId),
+    index("expediente_documento_owner_idx").on(t.organizationId, t.scope, t.ownerId),
+  ]
+);
+
+/* ============================================================
  * Cobranza — cuentas por cobrar, pagos y gastos
  * ============================================================ */
 export const charge = pgTable(

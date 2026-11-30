@@ -659,6 +659,13 @@
       "when": 1792000000035,
       "tag": "0094_rentas_balance",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1792000000036,
+      "tag": "0095_expedientes_documentos",
+      "breakpoints": true
     }
   ]
 }

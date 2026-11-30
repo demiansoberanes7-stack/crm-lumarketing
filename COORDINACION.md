@@ -124,6 +124,16 @@ Reglas vigentes:
 - Citas: verificado el flujo completo desde Playwright; "Nueva cita" abre el formulario y "Crear cita" / "Crear bloqueo" persiste el registro (`bk_0b2tz1eivu4217jtbc5d`). Se renombraron los botones de envío para que la acción sea explícita.
 - Canales: `.env.local` tenía `CHANNELS` corto que sobreescribía `.env`; se actualizó con todos los canales y `GOOGLE_BUSINESS=on`. La Bandeja ya no muestra canales apagados.
 
+## Última ronda — PRD, rendimiento y expedientes
+
+- Inventario reorganizado como "Inventario de Propiedades": KPIs (valor portafolio, ticket promedio, prospectos activos, comisiones 5%), buscador, filtros (operación, tipo, ubicación, precio, estatus, asesor), chips rápidos y vistas Tarjetas / Tabla / Resumen. Tarjetas con foto, badges, precio, código, specs, asesor, descarga de ficha PDF y acceso a expediente.
+- Pipeline reorganizado como "Pipeline Comercial de Prospectos": vistas Kanban / Lista / Forecast, filtros de asesor/origen/ticket y KPIs (pipeline total, citas, ofertas, comisiones 4%). Tarjetas enriquecidas con teléfono, origen, última actividad, alta, calificación, seguimiento y no leídos.
+- Crédito y Balance: pestaña Crédito con KPIs de cartera, facturación, cobranza, mora y vencimientos; tabla operativa con aplicación directa de pago.
+- Expedientes restaurado: `/expedientes` en el menú, vista por contratos/clientes y **carpetas de documentos PDF**. Solo se acepta PDF (firma `%PDF-`; se rechazan imágenes con 415). Archivos se guardan en `MEDIA_DIR/expedientes/<id>.pdf` y se descargan por `/api/expedientes/documentos/[id]`.
+- Corregido `MEDIA_DIR`: `.env` ahora apunta a `./.dev-media` (antes el código caía en `/data/media`, inexistente, y las fotos fallaban). Subida de foto verificada (201).
+- Optimización: `galleryByProducts()` resuelve todas las galerías del catálogo en una sola consulta (antes N+1); `rentalSummary()` reutiliza los cargos ya consultados y usa `paidAmount` (antes consultaba pagos por separado); el listado de expedientes filtra en SQL en vez de en JS.
+- Verificación: `tsc`, `eslint`, `vitest` (2040) y `next build` en verde; flujos probados en vivo en `http://localhost:3100`.
+
 ## Conflictos
 
 (sin conflictos)
