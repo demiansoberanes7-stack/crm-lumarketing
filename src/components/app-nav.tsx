@@ -226,7 +226,7 @@ export function AppNav({
           <BrandLogo
             branding={branding}
             logoUrl={logoUrl}
-            markClassName="hidden max-w-full min-w-0 lg:flex [&_img]:max-w-full"
+            markClassName={logoUrl ? "flex max-w-full min-w-0 [&_img]:max-w-full" : "hidden max-w-full min-w-0 lg:flex [&_img]:max-w-full"}
             className={cn(
               "min-w-0 shrink",
               collapsed && "lg:[&_span:last-child]:hidden"

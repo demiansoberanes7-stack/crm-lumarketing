@@ -119,6 +119,32 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
     if (line) text(line, { font, size, color });
   }
 
+  async function loadImages() {
+    const loaded: Array<{ image: Awaited<ReturnType<typeof doc.embedJpg>>; alt: string }> = [];
+    for (const row of imageRows) {
+      const absolute = resolveMediaFile(session.organizationId, ...row.storagePath.split("/"));
+      if (!absolute) continue;
+      let bytes: Buffer;
+      try {
+        bytes = await readFile(absolute);
+      } catch {
+        continue;
+      }
+      try {
+        const image =
+          row.mimeType === "image/jpeg"
+            ? await doc.embedJpg(bytes)
+            : row.mimeType === "image/png"
+              ? await doc.embedPng(bytes)
+              : null;
+        if (image) loaded.push({ image, alt: row.altText || "Imagen de la ficha" });
+      } catch {
+        continue;
+      }
+    }
+    return loaded;
+  }
+
   function section(title: string) {
     ensure(46);
     y -= 8;
@@ -130,7 +156,37 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
   text("INVENTARIO · LUMARK PROPIEDADES", { font: bold, size: 8, color: GRAY });
   y -= 4;
   text(product.name, { font: bold, size: 20, color: INK });
-  y -= 6;
+  y -= 10;
+
+  const photos = await loadImages();
+  if (photos.length > 0) {
+    section("Galería fotográfica");
+    const columns = photos.length === 1 ? 1 : 2;
+    const gap = 12;
+    const columnWidth = (contentWidth - gap * (columns - 1)) / columns;
+    const maxHeight = columns === 1 ? 230 : 170;
+    for (let index = 0; index < photos.length; index += columns) {
+      const row = photos.slice(index, index + columns);
+      const scaled = row.map((photo) => {
+        const scale = Math.min(columnWidth / photo.image.width, maxHeight / photo.image.height, 1);
+        return { ...photo, width: photo.image.width * scale, height: photo.image.height * scale };
+      });
+      const rowHeight = Math.max(...scaled.map((item) => item.height)) + 26;
+      ensure(rowHeight + 10);
+      scaled.forEach((item, column) => {
+        const x = margin + column * (columnWidth + gap) + (columnWidth - item.width) / 2;
+        page.drawImage(item.image, { x, y: y - item.height, width: item.width, height: item.height });
+        page.drawText(item.alt.slice(0, 70), {
+          x: margin + column * (columnWidth + gap),
+          y: y - item.height - 12,
+          size: 8,
+          font: regular,
+          color: GRAY,
+        });
+      });
+      y -= rowHeight + 10;
+    }
+  }
 
   const price = formatMoneyCents(product.price, product.currency ?? "MXN") ?? "—";
   page.drawRectangle({ x: margin, y: y - 68, width: contentWidth, height: 68, color: LIGHT });
@@ -164,42 +220,6 @@ export const GET = withAuth(async (session, _req: Request, ctx: Context) => {
       );
       y -= 24;
     });
-  }
-
-  if (imageRows.length > 0) {
-    section("Galería fotográfica");
-    for (const row of imageRows) {
-      const absolute = resolveMediaFile(session.organizationId, ...row.storagePath.split("/"));
-      if (!absolute) continue;
-      let bytes: Buffer;
-      try {
-        bytes = await readFile(absolute);
-      } catch {
-        continue;
-      }
-      let image;
-      try {
-        if (row.mimeType === "image/jpeg") image = await doc.embedJpg(bytes);
-        else if (row.mimeType === "image/png") image = await doc.embedPng(bytes);
-        else continue;
-      } catch {
-        continue;
-      }
-      const maxHeight = 230;
-      const scale = Math.min(contentWidth / image.width, maxHeight / image.height, 1);
-      const imageWidth = image.width * scale;
-      const imageHeight = image.height * scale;
-      ensure(imageHeight + 34);
-      page.drawImage(image, {
-        x: margin + (contentWidth - imageWidth) / 2,
-        y: y - imageHeight,
-        width: imageWidth,
-        height: imageHeight,
-      });
-      y -= imageHeight + 8;
-      text(row.altText || "Imagen de la ficha", { font: regular, size: 8.5, color: GRAY });
-      y -= 6;
-    }
   }
 
   const totalPages = doc.getPageCount();

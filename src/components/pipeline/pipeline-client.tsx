@@ -455,9 +455,12 @@ export function PipelineClient() {
             const rows = filteredLeads.filter((lead) => lead.stageId === stage.id);
             const total = rows.reduce((sum, lead) => sum + (lead.amountCents ?? 0), 0);
             return (
-              <Card key={stage.id}>
+              <Card key={stage.id} className={cn("border-t-4", stageStyle(stage).bar)}>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-xs font-medium text-muted-foreground">{stage.name}</CardTitle>
+                  <CardTitle className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                    <span className={cn("h-2 w-2 rounded-full", stageStyle(stage).dot)} aria-hidden="true" />
+                    {stage.name}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-xl font-bold tabular-nums">{formatMoneyCents(total, currency)}</p>
@@ -581,19 +584,21 @@ function StageColumn({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex h-full w-64 shrink-0 snap-start flex-col rounded-lg border border-border-strong bg-subtle transition-[box-shadow,border-color]",
+        "flex h-full w-64 shrink-0 snap-start flex-col rounded-lg border border-t-4 border-border-strong bg-subtle transition-[box-shadow,border-color]",
+        stageStyle(stage).bar,
         isOver && "border-brand ring-[3px] ring-brand-soft"
       )}
     >
       <div className="flex items-center justify-between px-3 py-2.5">
         <span className="flex items-center gap-1.5 text-[13.5px] font-bold tracking-tight">
+          <span className={cn("h-2 w-2 shrink-0 rounded-full", stageStyle(stage).dot)} aria-hidden="true" />
           {stage.kind === "won" && <Trophy className="h-3.5 w-3.5 text-primary" />}
           {stage.kind === "lost" && (
             <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
           )}
           {stage.name}
         </span>
-        <span className="rounded-full border border-border-strong bg-background px-2 py-0.5 font-mono text-[11px] text-text-3">
+        <span className={cn("rounded-full border px-2 py-0.5 font-mono text-[11px]", stageStyle(stage).chip)}>
           {leads.length}
         </span>
       </div>
@@ -693,6 +698,26 @@ function advisorOf(lead: BoardLead): string {
     if (typeof value === "string" && value.trim()) return value;
   }
   return "Sin asesor";
+}
+
+function stageStyle(stage: StageDto): { bar: string; chip: string; dot: string } {
+  const name = stage.name.toLowerCase();
+  if (stage.kind === "won") {
+    return { bar: "border-t-success", chip: "bg-success-tint text-success-text border-success-soft", dot: "bg-success" };
+  }
+  if (stage.kind === "lost") {
+    return { bar: "border-t-danger", chip: "bg-danger-tint text-danger-text border-danger-soft", dot: "bg-danger" };
+  }
+  if (name.includes("visita") || name.includes("cita")) {
+    return { bar: "border-t-info", chip: "bg-info-tint text-brand-text border-info-soft", dot: "bg-info" };
+  }
+  if (name.includes("oferta") || name.includes("negoci")) {
+    return { bar: "border-t-warning", chip: "bg-warning-tint text-warning-text border-warning-soft", dot: "bg-warning" };
+  }
+  if (name.includes("calific")) {
+    return { bar: "border-t-brand", chip: "bg-brand-tint text-brand-text border-brand-soft", dot: "bg-brand" };
+  }
+  return { bar: "border-t-outline", chip: "bg-secondary text-text-2 border-border-strong", dot: "bg-outline" };
 }
 
 function followUpState(lead: BoardLead): string {

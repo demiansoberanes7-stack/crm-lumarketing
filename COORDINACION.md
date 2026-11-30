@@ -192,6 +192,15 @@ Reglas vigentes:
 - Auditoría API: todas las rutas principales responden `200`; probados alta/borrado de contacto, producto, miembro de equipo y negocio, además de carga de PDF y pago de deuda. Datos de prueba eliminados.
 - Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde.
 
+## Cierre — diferenciación visual y campos finales
+
+- Ficha PDF reordenada: galería primero (hasta 2 columnas para ahorrar espacio), luego precio, resumen, descripción y características. Sin tipos/estado/código.
+- Marca: con logo subido, la barra lateral y la pantalla de acceso muestran solo el logo, sin wordmark ni tagline. Sin logo, se conserva el texto anterior.
+- Pipeline: cada etapa tiene color propio según su naturaleza (éxito, pérdida, visita, negociación, calificación, abierta) en borde superior, punto y contador; las tarjetas de Forecast heredan el color.
+- Inventario: estados con colores semánticos y campos explícitos para Recámaras, Baños, Autos y Superficie (m²), todos persistidos en `caracteristicas`.
+- Auditoría visual final verificada en navegador: etapa coloreada, sidebar sin texto con logo, campo Recámaras y chevrons personalizados.
+- Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde.
+
 ## Conflictos
 
 (sin conflictos)

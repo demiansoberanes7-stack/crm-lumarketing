@@ -92,7 +92,7 @@ function ProductGallery({ product }: { product: Product }) {
         />
         <div className="absolute left-2 top-2 flex flex-wrap gap-1">
           <Badge variant="default" className="text-[10px]">{productOperation(product)}</Badge>
-          <Badge variant="success" className="text-[10px]">{product.estado}</Badge>
+          <Badge variant={inventoryStatusVariant(product.estado)} className="text-[10px]">{product.estado}</Badge>
         </div>
         <div className="absolute bottom-2 left-2 text-white drop-shadow">
           <p className="text-[11px] uppercase tracking-wide">{productOperation(product)}</p>
@@ -159,6 +159,14 @@ function productAdvisor(product: Product): string {
   return charValue(product, ["asesor", "advisor", "agente"]) ?? "Sin asesor asignado";
 }
 
+function inventoryStatusVariant(estado: string): "success" | "warning" | "secondary" | "destructive" {
+  const value = estado.toLowerCase();
+  if (value === "disponible") return "success";
+  if (value === "reservado") return "warning";
+  if (value === "retirado") return "destructive";
+  return "secondary";
+}
+
 function productSpecs(product: Product): Array<{ label: string; value: string; icon: typeof BedDouble }> {
   return [
     { label: "Recs", value: charValue(product, ["recámaras", "recamaras", "recs"]) ?? "—", icon: BedDouble },
@@ -201,7 +209,9 @@ const EMPTY_FORM = {
   name: "",
   tipo: "producto" as (typeof INVENTARIO_TIPOS)[number],
   estado: "disponible" as (typeof INVENTARIO_ESTADOS)[number],
+  recamaras: "",
   banos: "",
+  superficie: "",
   autos: "",
   description: "",
   caracteristicas: "",
@@ -306,7 +316,9 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
       name: product.name,
       tipo: product.tipo ?? "producto",
       estado: product.estado ?? "disponible",
+      recamaras: charValue(product, ["recámaras", "recamaras", "recs"]) ?? "",
       banos: charValue(product, ["baños", "banos"]) ?? "",
+      superficie: charValue(product, ["m²", "m2", "superficie"]) ?? "",
       autos: charValue(product, ["autos", "estacionamiento"]) ?? "",
       description: product.description ?? "",
       caracteristicas: caracteristicasText(product.caracteristicas ?? null),
@@ -324,7 +336,9 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     setSaving(true);
     setFormError("");
     const characteristics = parseCaracteristicas(form.caracteristicas) ?? {};
+    if (form.recamaras.trim()) characteristics["Recámaras"] = form.recamaras.trim();
     if (form.banos.trim()) characteristics["Baños"] = form.banos.trim();
+    if (form.superficie.trim()) characteristics["Superficie"] = form.superficie.trim();
     if (form.autos.trim()) characteristics["Autos"] = form.autos.trim();
     try {
       const response = await fetch(editingId ? `/api/catalog/${editingId}` : "/api/catalog", {
@@ -606,7 +620,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                     <td className="px-3 py-2 font-mono text-xs">{productCode(p)}</td>
                     <td className="px-3 py-2">{p.name}</td>
                     <td className="px-3 py-2">{p.tipo}</td>
-                    <td className="px-3 py-2">{p.estado}</td>
+                    <td className="px-3 py-2"><Badge variant={inventoryStatusVariant(p.estado)}>{p.estado}</Badge></td>
                     <td className="px-3 py-2">{productOperation(p)}</td>
                     <td className="px-3 py-2">{productLocation(p)}</td>
                     <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
@@ -813,6 +827,15 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                   </select>
                 </div>
                 <div className="space-y-1.5">
+                  <Label htmlFor="prod-recamaras">Recámaras</Label>
+                  <Input
+                    id="prod-recamaras"
+                    value={form.recamaras}
+                    onChange={(e) => setForm((f) => ({ ...f, recamaras: e.target.value }))}
+                    placeholder="Ej. 3"
+                  />
+                </div>
+                <div className="space-y-1.5">
                   <Label htmlFor="prod-banos">Baños</Label>
                   <Input
                     id="prod-banos"
@@ -828,6 +851,15 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                     value={form.autos}
                     onChange={(e) => setForm((f) => ({ ...f, autos: e.target.value }))}
                     placeholder="Ej. 2"
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="prod-superficie">Superficie (m²)</Label>
+                  <Input
+                    id="prod-superficie"
+                    value={form.superficie}
+                    onChange={(e) => setForm((f) => ({ ...f, superficie: e.target.value }))}
+                    placeholder="Ej. 180 m2"
                   />
                 </div>
               </div>

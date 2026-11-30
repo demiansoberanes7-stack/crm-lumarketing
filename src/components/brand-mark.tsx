@@ -142,20 +142,20 @@ export function BrandLogo({
           )}
         </span>
       ) : null}
-      <span
-        className={cn(
-          // Siempre contraste con el fondo del tema: blanco sobre negro,
-          // negro sobre blanco (el color heredado del botón era gris).
-          "min-w-0 truncate text-foreground",
-          marcaMadre
-            ? "font-[800] leading-none tracking-[-0.045em]"
-            : "font-[750] leading-none tracking-tight",
-          marcaMadre ? WORDMARK_SIZE[size] : size === "lg" ? "text-[26px]" : "text-[17px]",
-          nameClassName
-        )}
-      >
-        {branding.name}
-      </span>
+      {!logoUrl ? (
+        <span
+          className={cn(
+            "min-w-0 truncate text-foreground",
+            marcaMadre
+              ? "font-[800] leading-none tracking-[-0.045em]"
+              : "font-[750] leading-none tracking-tight",
+            marcaMadre ? WORDMARK_SIZE[size] : size === "lg" ? "text-[26px]" : "text-[17px]",
+            nameClassName
+          )}
+        >
+          {branding.name}
+        </span>
+      ) : null}
     </span>
   );
 }
