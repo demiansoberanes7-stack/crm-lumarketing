@@ -13,6 +13,7 @@ import {
   Mail,
   Package,
   Settings,
+  Sparkles,
   Store,
   Truck,
   Users,
@@ -106,6 +107,7 @@ export const NAV: NavItem[] = [
 
 /** Pie de la barra lateral: siempre visibles, fuera del grupo principal. */
 export const NAV_FOOTER: NavItem[] = [
+  { href: "/copiloto", label: "Copiloto", icon: Sparkles, section: "sistema" },
   { href: "/settings", label: "Ajustes", icon: Settings, section: "sistema" },
 ];
 

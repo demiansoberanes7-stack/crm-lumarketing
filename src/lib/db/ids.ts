@@ -46,6 +46,7 @@ const prefixes = {
   quoteEvent: "qte",
   charge: "chr",
   rentalContract: "rcon",
+  expediente: "exp",
   expedienteDocumento: "expdoc",
   payment: "pay",
   expense: "exp",

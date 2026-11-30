@@ -15,8 +15,8 @@ export function DashboardHome({ userName }: { userName: string }) {
   const [tab, setTab] = useState<DashboardTab>("resumen");
 
   return (
-    <div data-dashboard-home>
-      <nav role="tablist" aria-label="Secciones del Dashboard" data-dashboard-tabs>
+    <div data-dashboard-home className="flex h-full min-h-0 flex-col">
+      <nav role="tablist" aria-label="Secciones del Dashboard" data-dashboard-tabs className="shrink-0">
         <button
           type="button"
           role="tab"
@@ -36,7 +36,7 @@ export function DashboardHome({ userName }: { userName: string }) {
           Reportes
         </button>
       </nav>
-      <section role="tabpanel" data-dashboard-panel={tab}>
+      <section role="tabpanel" data-dashboard-panel={tab} className="min-h-0 flex-1 overflow-hidden">
         {tab === "resumen" ? <DashboardClient userName={userName} /> : <AnalyticsClient />}
       </section>
     </div>

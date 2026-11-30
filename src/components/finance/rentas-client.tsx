@@ -58,6 +58,7 @@ export function RentasClient() {
   const [search, setSearch] = useState("");
   const [estatus, setEstatus] = useState("todos");
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const refetch = useCallback(async () => {
     const res = await fetch("/api/rentas/contratos").catch(() => null);
@@ -117,6 +118,18 @@ export function RentasClient() {
     void refetch();
   }
 
+  async function eliminar(contractId: string) {
+    if (!confirm("¿Eliminar este crédito y todos sus cargos? Esta acción no se puede deshacer.")) return;
+    setDeletingId(contractId);
+    const res = await fetch(`/api/rentas/contratos/${contractId}`, { method: "DELETE" }).catch(() => null);
+    setDeletingId(null);
+    if (!res?.ok) {
+      setError("No se pudo eliminar el crédito.");
+      return;
+    }
+    void refetch();
+  }
+
   const now = new Date().getTime();
   const facturacionMensual = contratos.reduce((sum, c) => sum + c.monthlyRent, 0);
   const cobranzaRealizada = cargos.reduce((sum, c) => sum + c.paidAmount, 0);
@@ -162,6 +175,9 @@ export function RentasClient() {
               <Button variant="outline" onClick={() => { window.location.href = "/api/finances/balance?format=pdf"; }}>Recibo</Button>
               <Button onClick={() => { const cargo = cargos.find((c) => c.rentalContractId === destacado.id); if (cargo) void pagar(cargo); }}>
                 Aplicar pago directo
+              </Button>
+              <Button variant="destructive" disabled={deletingId === destacado.id} onClick={() => void eliminar(destacado.id)}>
+                {deletingId === destacado.id ? "Eliminando…" : "Eliminar crédito"}
               </Button>
             </div>
           </CardContent>

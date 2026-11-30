@@ -134,6 +134,17 @@ Reglas vigentes:
 - Optimización: `galleryByProducts()` resuelve todas las galerías del catálogo en una sola consulta (antes N+1); `rentalSummary()` reutiliza los cargos ya consultados y usa `paidAmount` (antes consultaba pagos por separado); el listado de expedientes filtra en SQL en vez de en JS.
 - Verificación: `tsc`, `eslint`, `vitest` (2040) y `next build` en verde; flujos probados en vivo en `http://localhost:3100`.
 
+## Ronda final — copiloto, créditos, expedientes y usabilidad
+
+- Copiloto restaurado: menú, cabecera, `/copiloto`, componente de chat, rutas `/api/copilot/chat` y `/api/copilot/conversations/*`, contexto de servidor y prueba de propiedad. Se conservó la configuración en Ajustes.
+- Créditos: alta existente + borrado con `DELETE /api/rentas/contratos/[id]` (elimina contrato, cargos y pagos asociados) y botón "Eliminar crédito" en la vista.
+- Expedientes: creación de expedientes propios (`POST /api/expedientes`), borrado (`DELETE /api/expedientes/[id]`) y documentos PDF por carpeta con `scope=expediente`.
+- Dashboard: se corrigió el contenedor (`flex h-full min-h-0 flex-col` + panel `min-h-0 flex-1 overflow-hidden`); verificado scroll real de 820 px visibles sobre 2661 px de contenido.
+- Citas: el formulario de alta ahora se muestra arriba del calendario al pulsar "Nueva cita", así que queda visible de inmediato; botón de envío "Crear cita"/"Crear bloqueo".
+- Ficha PDF de inventario rediseñada: cabecera corporativa, tablas de datos/características, descripción ajustada, galería con fotos embebidas y pie de página numerado. Generada de 881 KB con la foto del producto.
+- `ATRIBUCION=on` añadido al entorno para encender Conversions API (Meta); Mercado Libre y correo siguen "Sin configurar" hasta que se aporten credenciales reales.
+- Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde; APIs de crédito y expediente probadas en vivo; PDF descargado correctamente.
+
 ## Conflictos
 
 (sin conflictos)
@@ -143,7 +154,7 @@ Reglas vigentes:
 - Renta + Balance se interpretan como un único módulo "Rentas y Balance" con pestañas internas: Rentas / Balance / Resumen. Cada renta debe reflejarse en el balance.
 - "Reportes" no existía como módulo: se interpretó como la pantalla huérfana `/analytics` y se integró en Dashboard como pestaña "Reportes". `/commercial` y `/inteligencia` se conservan porque son módulos operativos distintos, no informes.
 - "Propiedades" no existía como módulo: se interpretó que debía unificarse en el inventario existente con `tipo=inmueble`, en vez de crear un módulo paralelo.
-- "Copiloto" se eliminó como módulo de chat, pero su configuración permanece dentro de Ajustes porque el Agente comparte la misma credencial LLM y la misma configuración de fuentes.
+- "Copiloto" se eliminó temporalmente y luego se restauró a petición del propietario: vuelve a estar en el menú, la cabecera y como módulo de chat, además de su configuración en Ajustes.
 - No existía un módulo "Roles" ni "RBAC" separado: solo `owner`/`member` en la sesión. Se agrupó la vista de roles y permisos dentro de Ajustes sin cambiar las reglas de autorización.
 - Se decidió permitir borrar también las etapas terminales (`won`/`lost`) porque la petición pedía poder eliminar cualquier etapa; la reasignación usa el mismo mecanismo auditado que el resto. Quien quiera mantener anclas debe recrearlas con `kind=won`/`lost`.
 - El "calendario vinculado a Google" se interpretó como Citas (conector Google del negocio). CalTodo/Pendientes se eliminó aunque también podía subir tareas a Google, porque era una agenda de tareas paralela; la sincronización de tareas de proyecto se conservó.

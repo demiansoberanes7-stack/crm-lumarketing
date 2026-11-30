@@ -275,6 +275,22 @@ export function BookingsClient() {
         </p>
       )}
 
+      {formOpen && (
+        <AgendaForm
+          timezone={timezone}
+          preset={preset}
+          slots={slots}
+          busy={busy}
+          error={error}
+          onCancel={() => {
+            setFormOpen(false);
+            setPreset(null);
+            setError(null);
+          }}
+          onSubmit={create}
+        />
+      )}
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
           {!bookings && <p className="text-sm text-text-3">Cargando…</p>}
@@ -301,22 +317,6 @@ export function BookingsClient() {
                 onPick={pick}
               />
             )
-          )}
-
-          {formOpen && (
-            <AgendaForm
-              timezone={timezone}
-              preset={preset}
-              slots={slots}
-              busy={busy}
-              error={error}
-              onCancel={() => {
-                setFormOpen(false);
-                setPreset(null);
-                setError(null);
-              }}
-              onSubmit={create}
-            />
           )}
 
           {bookings && bookings.length === 0 && !listFailed && (

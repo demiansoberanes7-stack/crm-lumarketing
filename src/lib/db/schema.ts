@@ -1916,8 +1916,26 @@ export const rentalContract = pgTable(
 );
 
 /* ============================================================
- * Expedientes — documentos PDF agrupados por carpeta
+ * Expedientes — carpetas documentales y sus PDF
  * ============================================================ */
+export const expediente = pgTable(
+  "expediente",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 255 }).notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("abierto"),
+    createdBy: varchar("created_by", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("expediente_org_idx").on(t.organizationId)]
+);
+
 export const expedienteDocumento = pgTable(
   "expediente_documento",
   {

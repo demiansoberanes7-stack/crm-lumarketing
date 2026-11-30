@@ -10,7 +10,7 @@ import { resolveMediaFile } from "@/server/media-path";
 export const dynamic = "force-dynamic";
 
 const CARPETAS = ["Contrato", "Identificación", "Comprobantes", "Escritura", "Otros"] as const;
-const SCOPES = ["contrato", "cliente"] as const;
+const SCOPES = ["contrato", "cliente", "expediente"] as const;
 
 function esPdf(bytes: Uint8Array): boolean {
   const firma = [0x25, 0x50, 0x44, 0x46, 0x2d];

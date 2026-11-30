@@ -34,7 +34,9 @@ type Documento = {
   createdAt: string;
 };
 
-type Selected = { scope: "contrato" | "cliente"; ownerId: string; title: string };
+type Dossier = { id: string; title: string; status: string; createdAt: string };
+
+type Selected = { scope: "contrato" | "cliente" | "expediente"; ownerId: string; title: string };
 
 type Tab = "todos" | "contratos" | "clientes";
 
@@ -45,6 +47,9 @@ export function ExpedientesClient() {
   const [query, setQuery] = useState("");
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [contactos, setContactos] = useState<Contacto[]>([]);
+  const [dossiers, setDossiers] = useState<Dossier[]>([]);
+  const [showNew, setShowNew] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
   const [selected, setSelected] = useState<Selected | null>(null);
   const [documents, setDocuments] = useState<Documento[]>([]);
   const [uploadError, setUploadError] = useState("");
@@ -63,18 +68,21 @@ export function ExpedientesClient() {
 
   useEffect(() => {
     void (async () => {
-      const [rentasRes, contactsRes] = await Promise.all([
+      const [rentasRes, contactsRes, dossiersRes] = await Promise.all([
         fetch("/api/rentas/contratos"),
         fetch("/api/contacts"),
+        fetch("/api/expedientes"),
       ]);
-      if (!rentasRes.ok || !contactsRes.ok) {
+      if (!rentasRes.ok || !contactsRes.ok || !dossiersRes.ok) {
         setError("No se pudo leer el historial de expedientes.");
         return;
       }
       const rentas = (await rentasRes.json()) as { contracts: Contrato[] };
       const contacts = (await contactsRes.json()) as { contacts: Contacto[] };
+      const dossiersData = (await dossiersRes.json()) as { dossiers: Dossier[] };
       setContratos(rentas.contracts ?? []);
       setContactos(contacts.contacts ?? []);
+      setDossiers(dossiersData.dossiers ?? []);
     })();
   }, []);
 
@@ -112,6 +120,40 @@ export function ExpedientesClient() {
     await loadDocuments(selected.scope, selected.ownerId);
   }
 
+  async function crearExpediente() {
+    const title = newTitle.trim();
+    if (!title) return;
+    const res = await fetch("/api/expedientes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setUploadError("No se pudo crear el expediente.");
+      return;
+    }
+    const data = (await res.json()) as { id: string };
+    setNewTitle("");
+    setShowNew(false);
+    const dossiersRes = await fetch("/api/expedientes");
+    if (dossiersRes.ok) {
+      const dossiersData = (await dossiersRes.json()) as { dossiers: Dossier[] };
+      setDossiers(dossiersData.dossiers ?? []);
+    }
+    await openExpediente({ scope: "expediente", ownerId: data.id, title });
+  }
+
+  async function eliminarExpediente(id: string) {
+    if (!confirm("¿Eliminar este expediente y sus documentos?")) return;
+    const res = await fetch(`/api/expedientes/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) {
+      setUploadError("No se pudo eliminar el expediente.");
+      return;
+    }
+    if (selected?.ownerId === id) setSelected(null);
+    setDossiers((current) => current.filter((item) => item.id !== id));
+  }
+
   const contratosVisibles = contratos.filter((c) => !query.trim() || `${c.tenantName} ${c.id}`.toLowerCase().includes(query.trim().toLowerCase()));
   const contactosVisibles = contactos.filter((c) => !query.trim() || `${c.name} ${c.phone ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
   const showContratos = tab === "todos" || tab === "contratos";
@@ -124,6 +166,10 @@ export function ExpedientesClient() {
         title="Expedientes"
         description="Historial documental de contratos y clientes del negocio."
         actions={
+          <>
+          <Button size="sm" onClick={() => setShowNew((value) => !value)}>
+            {showNew ? "Ocultar alta" : "Nuevo expediente"}
+          </Button>
           <div className="flex gap-1" role="group" aria-label="Ámbito de expedientes">
             {(["todos", "contratos", "clientes"] as const).map((value) => (
               <Button key={value} size="sm" variant={tab === value ? "default" : "outline"} onClick={() => setTab(value)}>
@@ -131,6 +177,7 @@ export function ExpedientesClient() {
               </Button>
             ))}
           </div>
+          </>
         }
       >
         <div className="mt-3">
@@ -140,6 +187,43 @@ export function ExpedientesClient() {
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
         {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
+
+        {showNew && (
+          <Card data-expediente-nuevo>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Nuevo expediente</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-end gap-2">
+              <div className="min-w-64 flex-1 space-y-1">
+                <label className="text-xs text-muted-foreground" htmlFor="expediente-titulo">Título</label>
+                <Input id="expediente-titulo" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Ej. Expediente cliente Lumark" />
+              </div>
+              <Button onClick={() => void crearExpediente()} disabled={!newTitle.trim()}>Crear expediente</Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {showContratos && dossiers.length > 0 && (
+          <section data-expedientes-propios>
+            <h2 className="mb-2 text-sm font-semibold">Expedientes creados</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {dossiers.filter((d) => !query.trim() || d.title.toLowerCase().includes(query.trim().toLowerCase())).map((dossier) => (
+                <Card key={dossier.id} data-expediente-id={dossier.id}>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">{dossier.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex items-center justify-between gap-2">
+                    <Badge variant="success">{dossier.status}</Badge>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "expediente", ownerId: dossier.id, title: dossier.title })}>Abrir</Button>
+                      <Button size="sm" variant="destructive" onClick={() => void eliminarExpediente(dossier.id)}>Eliminar</Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
 
         {showContratos && (
           <section data-expedientes-contratos>
