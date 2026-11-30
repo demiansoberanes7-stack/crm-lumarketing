@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BRAND_MARK_BODY, BRAND_MARK_TAIL, isZorroTechName } from "@/lib/brand";
+import { BRAND_MARK_BODY, isZorroTechName } from "@/lib/brand";
 import { DEFAULT_BRANDING, normalizeBranding } from "@/lib/branding";
 import {
   faviconCacheKey,

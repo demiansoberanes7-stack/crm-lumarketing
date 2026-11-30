@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -370,6 +368,258 @@
 }
 
 /* ==========================================================================
+   LUMARK PROPIEDADES — MATERIAL-STYLE PROPTECH TOKENS
+   ========================================================================== */
+:root {
+  --font-display: var(--font-plus-jakarta), sans-serif;
+  --font-sans: var(--font-dm-sans), var(--font-plus-jakarta), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+
+  --color-surface: #faf8ff;
+  --color-surface-bright: #ffffff;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f2f3ff;
+  --color-surface-container: #eaedff;
+  --color-surface-container-high: #e2e7ff;
+  --color-surface-container-highest: #dae2fd;
+  --color-surface-dim: #d2d9f4;
+
+  --color-primary: #00236f;
+  --color-primary-container: #1e3a8a;
+  --color-primary-accent: #2563eb;
+  --color-brand-text: #00236f;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #90a8ff;
+  --color-primary-fixed: #dce1ff;
+  --color-on-primary-fixed: #00164e;
+
+  --color-secondary: #006c4a;
+  --color-secondary-text: #006c4a;
+  --color-secondary-container: #82f5c1;
+  --color-on-secondary: #ffffff;
+  --color-on-secondary-container: #005137;
+  --color-secondary-fixed: #85f8c4;
+  --color-on-secondary-fixed: #002114;
+
+  --color-tertiary: #3e2400;
+  --color-tertiary-container: #5c3800;
+  --color-on-tertiary-container: #c47a00;
+  --color-tertiary-fixed: #ffddb8;
+  --color-tertiary-fixed-dim: #d97706;
+  --color-on-tertiary-fixed: #2a1700;
+
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-on-error: #ffffff;
+  --color-on-error-container: #93000a;
+
+  --color-on-surface: #131b2e;
+  --color-on-surface-variant: #444651;
+  --color-outline: #757682;
+  --color-outline-variant: #c5c5d3;
+
+  --color-inverse-surface: #283044;
+  --color-inverse-on-surface: #eef0ff;
+
+  --bg-app: var(--color-surface);
+  --bg: var(--color-surface-bright);
+  --bg-subtle: var(--color-surface-container-low);
+  --bg-panel: var(--color-surface-container);
+  --bg-hover: var(--color-surface-container-high);
+  --text: var(--color-on-surface);
+  --text-2: var(--color-on-surface-variant);
+  --text-3: var(--color-outline);
+  --text-4: var(--color-outline-variant);
+  --border: var(--color-outline-variant);
+  --border-strong: var(--color-outline);
+  --header-bg: rgba(255, 255, 255, 0.85);
+
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-container);
+  --accent-soft: var(--color-on-primary-container);
+  --accent-tint: var(--color-primary-fixed);
+  --accent-text: var(--color-primary-accent);
+  --accent-fg: var(--color-on-primary);
+  --accent-veil: rgba(255, 255, 255, 0.22);
+
+  --success: var(--color-secondary);
+  --success-tint: var(--color-secondary-container);
+  --success-soft: var(--color-secondary-fixed);
+  --success-text: var(--color-secondary-text);
+  --warning: var(--color-tertiary-fixed-dim);
+  --warning-tint: var(--color-tertiary-fixed);
+  --warning-soft: var(--color-on-tertiary-container);
+  --warning-text: var(--color-tertiary);
+  --danger: var(--color-error);
+  --danger-tint: var(--color-error-container);
+  --danger-soft: var(--color-on-error-container);
+  --danger-text: var(--color-error);
+  --info: var(--color-primary-accent);
+  --info-tint: var(--color-primary-fixed);
+  --info-soft: var(--color-on-primary-container);
+  --info-text: var(--color-primary-accent);
+
+  --chart-1: var(--color-primary-container);
+  --chart-1-end: var(--color-primary-accent);
+  --chart-2: var(--color-secondary);
+  --chart-2-end: var(--color-secondary-container);
+  --chart-3: var(--color-tertiary-fixed-dim);
+  --chart-3-end: var(--color-on-tertiary-container);
+  --chart-4: var(--color-primary);
+  --chart-4-end: var(--color-primary-container);
+  --chart-5: var(--color-outline);
+  --chart-5-end: var(--color-on-surface-variant);
+  --chart-6: var(--color-error);
+  --chart-6-end: var(--color-on-error-container);
+
+  --shadow-xs: 0 1px 2px rgba(0, 35, 111, 0.04);
+  --shadow-sm: 0 2px 8px rgba(0, 35, 111, 0.05);
+  --shadow-md: 0 12px 32px rgba(0, 35, 111, 0.06);
+  --shadow-pop: 0 20px 48px rgba(0, 35, 111, 0.12);
+}
+
+:root[data-theme="dark"],
+.dark {
+  --color-surface: #0b1120;
+  --color-surface-bright: #111827;
+  --color-surface-container-lowest: #131b2e;
+  --color-surface-container-low: #172036;
+  --color-surface-container: #1e2942;
+  --color-surface-container-high: #253252;
+  --color-surface-container-highest: #2e3d63;
+  --color-surface-dim: #070b14;
+
+  --color-primary: #2563eb;
+  --color-primary-container: #1e3a8a;
+  --color-primary-accent: #60a5fa;
+  --color-brand-text: #93c5fd;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #bfdbfe;
+  --color-primary-fixed: #1e3a8a;
+  --color-on-primary-fixed: #dbeafe;
+
+  --color-secondary: #059669;
+  --color-secondary-text: #34d399;
+  --color-secondary-container: #064e3b;
+  --color-on-secondary: #ffffff;
+  --color-on-secondary-container: #6ee7b7;
+  --color-secondary-fixed: #065f46;
+  --color-on-secondary-fixed: #a7f3d0;
+
+  --color-tertiary: #f59e0b;
+  --color-tertiary-container: #451a03;
+  --color-on-tertiary-container: #fbbf24;
+  --color-tertiary-fixed: #451a03;
+  --color-tertiary-fixed-dim: #f59e0b;
+  --color-on-tertiary-fixed: #fde68a;
+
+  --color-error: #f87171;
+  --color-error-container: #450a0a;
+  --color-on-error: #ffffff;
+  --color-on-error-container: #fca5a5;
+
+  --color-on-surface: #f1f5f9;
+  --color-on-surface-variant: #94a3b8;
+  --color-outline: #64748b;
+  --color-outline-variant: #2e3b56;
+
+  --color-inverse-surface: #e2e8f0;
+  --color-inverse-on-surface: #0f172a;
+
+  --bg-app: var(--color-surface);
+  --bg: var(--color-surface-bright);
+  --bg-subtle: var(--color-surface-container-low);
+  --bg-panel: var(--color-surface-container);
+  --bg-hover: var(--color-surface-container-high);
+  --text: var(--color-on-surface);
+  --text-2: var(--color-on-surface-variant);
+  --text-3: var(--color-outline);
+  --text-4: var(--color-outline-variant);
+  --border: var(--color-outline-variant);
+  --border-strong: var(--color-outline);
+  --header-bg: rgba(17, 24, 39, 0.85);
+
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-accent);
+  --accent-soft: var(--color-primary-container);
+  --accent-tint: var(--color-surface-container-high);
+  --accent-text: var(--color-brand-text);
+  --accent-fg: var(--color-on-primary);
+
+  --success: var(--color-secondary);
+  --success-tint: var(--color-secondary-container);
+  --success-soft: var(--color-secondary-fixed);
+  --success-text: var(--color-secondary-text);
+  --warning: var(--color-tertiary);
+  --warning-tint: var(--color-tertiary-container);
+  --warning-soft: var(--color-tertiary-fixed);
+  --warning-text: var(--color-on-tertiary-container);
+  --danger: var(--color-error);
+  --danger-tint: var(--color-error-container);
+  --danger-soft: var(--color-error-container);
+  --danger-text: var(--color-error);
+  --info: var(--color-primary-accent);
+  --info-tint: var(--color-primary-container);
+  --info-soft: var(--color-primary);
+  --info-text: var(--color-primary-accent);
+
+  --chart-1: var(--color-primary-accent);
+  --chart-1-end: var(--color-on-primary-container);
+  --chart-2: var(--color-secondary-text);
+  --chart-2-end: var(--color-on-secondary-container);
+  --chart-3: var(--color-tertiary);
+  --chart-3-end: var(--color-on-tertiary-container);
+  --chart-4: var(--color-primary);
+  --chart-4-end: var(--color-primary-accent);
+  --chart-5: var(--color-outline);
+  --chart-5-end: var(--color-on-surface-variant);
+  --chart-6: var(--color-error);
+  --chart-6-end: var(--color-on-error-container);
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-headline {
+    font-family: var(--font-display);
+  }
+
+  ::selection {
+    background: rgba(0, 35, 111, 0.2);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--color-outline-variant);
+  border-radius: 9999px;
+}
+
+/* ==========================================================================
    LUMARK PROPIEDADES — PROPTECH CANVAS
    ========================================================================== */
 :root {
@@ -724,4 +974,94 @@ body {
 
 .animate-ping-subtle {
   animation: ping-subtle 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* La paleta MATERIAL manda sobre el bloque anterior de compatibilidad. */
+:root {
+  --font-display: var(--font-plus-jakarta), sans-serif;
+  --font-sans: var(--font-dm-sans), var(--font-plus-jakarta), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+
+  --bg-app: var(--color-surface);
+  --bg: var(--color-surface-bright);
+  --bg-subtle: var(--color-surface-container-low);
+  --bg-panel: var(--color-surface-container);
+  --bg-hover: var(--color-surface-container-high);
+  --text: var(--color-on-surface);
+  --text-2: var(--color-on-surface-variant);
+  --text-3: var(--color-outline);
+  --text-4: var(--color-outline-variant);
+  --border: var(--color-outline-variant);
+  --border-strong: var(--color-outline);
+  --header-bg: rgba(255, 255, 255, 0.85);
+
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-container);
+  --accent-soft: var(--color-on-primary-container);
+  --accent-tint: var(--color-primary-fixed);
+  --accent-text: var(--color-primary-accent);
+  --accent-fg: var(--color-on-primary);
+  --accent-veil: rgba(255, 255, 255, 0.22);
+
+  --success: var(--color-secondary);
+  --success-tint: var(--color-secondary-container);
+  --success-soft: var(--color-secondary-fixed);
+  --success-text: var(--color-secondary-text);
+  --warning: var(--color-tertiary-fixed-dim);
+  --warning-tint: var(--color-tertiary-fixed);
+  --warning-soft: var(--color-on-tertiary-container);
+  --warning-text: var(--color-tertiary);
+  --danger: var(--color-error);
+  --danger-tint: var(--color-error-container);
+  --danger-soft: var(--color-on-error-container);
+  --danger-text: var(--color-error);
+  --info: var(--color-primary-accent);
+  --info-tint: var(--color-primary-fixed);
+  --info-soft: var(--color-on-primary-container);
+  --info-text: var(--color-primary-accent);
+}
+
+:root[data-theme="dark"],
+.dark {
+  --bg-app: var(--color-surface);
+  --bg: var(--color-surface-bright);
+  --bg-subtle: var(--color-surface-container-low);
+  --bg-panel: var(--color-surface-container);
+  --bg-hover: var(--color-surface-container-high);
+  --text: var(--color-on-surface);
+  --text-2: var(--color-on-surface-variant);
+  --text-3: var(--color-outline);
+  --text-4: var(--color-outline-variant);
+  --border: var(--color-outline-variant);
+  --border-strong: var(--color-outline);
+  --header-bg: rgba(17, 24, 39, 0.85);
+
+  --accent: var(--color-primary);
+  --accent-hover: var(--color-primary-accent);
+  --accent-soft: var(--color-primary-container);
+  --accent-tint: var(--color-surface-container-high);
+  --accent-text: var(--color-brand-text);
+  --accent-fg: var(--color-on-primary);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-headline {
+    font-family: var(--font-display);
+  }
+
+  ::selection {
+    background: rgba(0, 35, 111, 0.2);
+  }
 }

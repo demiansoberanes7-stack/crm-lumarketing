@@ -153,6 +153,15 @@ Reglas vigentes:
 - Pruebas de branding/favicon/layout actualizadas al nuevo default. Verificado en navegador: `font-family` Plus Jakarta Sans, fondo `rgb(250,248,255)` y acento `#1e3a8a`.
 - Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde.
 
+## Rediseño visual final — Material PropTech Canvas (segunda entrega)
+
+- `globals.css`: paleta completa Lumark PropTech Canvas para claro y oscuro (`--color-surface*`, `--color-primary*`, `--color-secondary*`, `--color-tertiary*`, `--color-error*`, `--color-on-*`, `--color-outline*`), junto con `--font-display/--font-sans/--font-mono`, scrollbar personalizada, `.custom-scrollbar`, `::selection` y mapeo de los tokens antiguos (`--bg`, `--accent`, `--success`, etc.) a los nuevos para no romper componentes existentes.
+- `layout.tsx`: carga de Plus Jakarta Sans, DM Sans y JetBrains Mono con `next/font/google`; `body` usa `bg-surface text-on-surface font-sans antialiased`; se conservó Instrument Serif self-hosted para acentos editoriales.
+- `tailwind.config.ts`: nuevas utilidades `bg-surface*`, `text-on-surface`, `bg-primary`, `text-on-primary`, `border-outline-variant`, `font-display`, `font-mono` (JetBrains), además de los colores semánticos; las clases anteriores siguen funcionando porque apuntan a los mismos tokens.
+- Verificado en navegador: claro = superficie `#faf8ff`, primary `#00236f`, texto `#131b2e`, cuerpo DM Sans, display Plus Jakarta Sans; oscuro = superficie `#0b1120`, primary `#2563eb`, texto `#f1f5f9`.
+- Prueba añadida/actualizada para el mock de `next/font/google` en el test del layout.
+- Verificación: `tsc`, `eslint`, `vitest` (2041), `next build` en verde.
+
 ## Conflictos
 
 (sin conflictos)

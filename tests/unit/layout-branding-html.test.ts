@@ -19,6 +19,12 @@ vi.mock("next/font/local", () => ({
   default: () => ({ variable: "--font-test" }),
 }));
 
+vi.mock("next/font/google", () => ({
+  Plus_Jakarta_Sans: () => ({ variable: "--font-plus-jakarta" }),
+  DM_Sans: () => ({ variable: "--font-dm-sans" }),
+  JetBrains_Mono: () => ({ variable: "--font-jetbrains-mono" }),
+}));
+
 vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve({ get: () => undefined }),
 }));
