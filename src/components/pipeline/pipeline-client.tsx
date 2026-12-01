@@ -26,6 +26,7 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { mediumLabel } from "@/lib/contact-medium";
 import { SOURCE_LABELS, isSourceValue } from "@/server/contact-source";
 import { cn, formatPhone } from "@/lib/utils";
+import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
@@ -493,7 +494,7 @@ export function PipelineClient() {
                   <td className="px-3 py-2">{sourceText(lead)}</td>
                   <td className="px-3 py-2">{advisorOf(lead)}</td>
                   <td className="px-3 py-2 tabular-nums">{formatMoneyCents(lead.amountCents ?? 0, lead.currency ?? currency)}</td>
-                  <td className="px-3 py-2"><Badge variant="outline">{followUpState(lead)}</Badge></td>
+                  <td className="px-3 py-2"><Badge variant="outline" className={INSIGHT_TONES[followUpTone(followUpState(lead))].chip}>{followUpState(lead)}</Badge></td>
                 </tr>
               ))}
             </tbody>
@@ -783,6 +784,24 @@ function followUpState(lead: BoardLead): string {
   return "Atrasado";
 }
 
+const CHANNEL_COLORS: Record<string, string> = {
+  whatsapp: "var(--chart-2)",
+  messenger: "var(--chart-4)",
+  instagram: "var(--chart-6)",
+  tiktok: "var(--chart-1)",
+};
+
+function channelColor(channel: string): string {
+  return CHANNEL_COLORS[channel] ?? "var(--chart-5)";
+}
+
+function followUpTone(state: string): InsightTone {
+  if (state === "Al día") return "positive";
+  if (state === "Seguimiento pendiente") return "attention";
+  if (state === "Atrasado") return "critical";
+  return "neutral";
+}
+
 function sourceText(lead: BoardLead): string {
   const source = isSourceValue(lead.contact.source)
     ? SOURCE_LABELS[lead.contact.source]
@@ -830,7 +849,12 @@ function LeadCard({
           <div className="flex items-center gap-1.5">
             {/* De qué canal vino el trato: se distingue de un vistazo al
                 recorrer la columna, sin abrir cada cajón. */}
-            <Badge variant="outline" className="text-[10px]">
+            <Badge
+              variant="outline"
+              className="gap-1 text-[10px]"
+              style={{ color: channelColor(lead.channel), borderColor: channelColor(lead.channel) }}
+            >
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: channelColor(lead.channel) }} aria-hidden />
               {CHANNEL_LABEL[lead.channel as Channel] ?? lead.channel}
             </Badge>
             <p className="truncate text-[11px] text-muted-foreground">
@@ -893,7 +917,11 @@ function LeadCard({
         <div>
           <dt className="sr-only">Seguimiento</dt>
           <dd>
-            <Badge variant="outline" data-followup={followUpState(lead)}>
+            <Badge
+              variant="outline"
+              data-followup={followUpState(lead)}
+              className={cn(INSIGHT_TONES[followUpTone(followUpState(lead))].chip)}
+            >
               {followUpState(lead)}
             </Badge>
           </dd>

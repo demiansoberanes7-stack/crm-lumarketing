@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +52,7 @@ export function ExpedientesClient() {
   const [documents, setDocuments] = useState<Documento[]>([]);
   const [uploadError, setUploadError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [folderName, setFolderName] = useState("");
   const [docName, setDocName] = useState("");
   const [error, setError] = useState("");
@@ -89,6 +90,7 @@ export function ExpedientesClient() {
   async function openExpediente(next: Selected) {
     setSelected(next);
     setUploadError("");
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     await loadDocuments(next.scope, next.ownerId);
   }
 
@@ -191,8 +193,67 @@ export function ExpedientesClient() {
         </div>
       </PageHeader>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
         {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
+
+        {selected && (
+          <Card data-expediente-abierto>
+            <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-sm">{selected.title}</CardTitle>
+                <p className="text-xs text-muted-foreground">Expediente {selected.scope} · {documents.length} documentos</p>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>Cerrar</Button>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {uploadError && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{uploadError}</p>}
+              <div data-expediente-alta className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs text-muted-foreground" htmlFor="expediente-carpeta">Nombre de la carpeta</label>
+                  <Input id="expediente-carpeta" value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="Ej. Contratos 2026" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs text-muted-foreground" htmlFor="expediente-archivo">Nombre del archivo</label>
+                  <Input id="expediente-archivo" value={docName} onChange={(e) => setDocName(e.target.value)} placeholder="Ej. Contrato de arrendamiento.pdf" />
+                </div>
+                <div className="flex items-end">
+                  <label className="flex h-10 w-full cursor-pointer items-center justify-center rounded-xl border bg-card px-3 text-sm font-medium transition-colors hover:bg-accent">
+                    {uploading ? "Subiendo…" : "Seleccionar PDF"}
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="hidden"
+                      disabled={uploading}
+                      onChange={(event) => {
+                        void upload(event.target.files?.[0], folderName, docName);
+                        event.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+              {Array.from(new Set(documents.map((doc) => doc.folder))).sort().map((carpeta) => {
+                const docs = documents.filter((doc) => doc.folder === carpeta);
+                return (
+                  <section key={carpeta} data-expediente-carpeta={carpeta} className="rounded-lg border p-3">
+                    <h4 className="text-sm font-medium">{carpeta}</h4>
+                    <ul className="mt-2 space-y-1">
+                      {docs.map((doc) => (
+                        <li key={doc.id} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate">{doc.name}</span>
+                          <a href={`/api/expedientes/documentos/${doc.id}`} className="shrink-0 font-semibold underline">Descargar</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+              {documents.length === 0 && (
+                <p className="text-xs text-muted-foreground">Aún no hay carpetas ni documentos. Escribe un nombre y selecciona un PDF.</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {showNew && (
           <Card data-expediente-nuevo>
@@ -288,64 +349,6 @@ export function ExpedientesClient() {
           </section>
         )}
 
-        {selected && (
-          <Card data-expediente-abierto className="lg:sticky lg:top-0">
-            <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-sm">{selected.title}</CardTitle>
-                <p className="text-xs text-muted-foreground">Expediente {selected.scope} · {documents.length} documentos</p>
-              </div>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>Cerrar</Button>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {uploadError && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{uploadError}</p>}
-              <div data-expediente-alta className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground" htmlFor="expediente-carpeta">Nombre de la carpeta</label>
-                  <Input id="expediente-carpeta" value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="Ej. Contratos 2026" />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground" htmlFor="expediente-archivo">Nombre del archivo</label>
-                  <Input id="expediente-archivo" value={docName} onChange={(e) => setDocName(e.target.value)} placeholder="Ej. Contrato de arrendamiento.pdf" />
-                </div>
-                <div className="flex items-end">
-                  <label className="flex h-10 w-full cursor-pointer items-center justify-center rounded-xl border bg-card px-3 text-sm font-medium transition-colors hover:bg-accent">
-                    {uploading ? "Subiendo…" : "Seleccionar PDF"}
-                    <input
-                      type="file"
-                      accept="application/pdf,.pdf"
-                      className="hidden"
-                      disabled={uploading}
-                      onChange={(event) => {
-                        void upload(event.target.files?.[0], folderName, docName);
-                        event.target.value = "";
-                      }}
-                    />
-                  </label>
-                </div>
-              </div>
-              {Array.from(new Set(documents.map((doc) => doc.folder))).sort().map((carpeta) => {
-                const docs = documents.filter((doc) => doc.folder === carpeta);
-                return (
-                  <section key={carpeta} data-expediente-carpeta={carpeta} className="rounded-lg border p-3">
-                    <h4 className="text-sm font-medium">{carpeta}</h4>
-                    <ul className="mt-2 space-y-1">
-                      {docs.map((doc) => (
-                        <li key={doc.id} className="flex items-center justify-between gap-2 text-xs">
-                          <span className="truncate">{doc.name}</span>
-                          <a href={`/api/expedientes/documentos/${doc.id}`} className="shrink-0 font-semibold underline">Descargar</a>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                );
-              })}
-              {documents.length === 0 && (
-                <p className="text-xs text-muted-foreground">Aún no hay carpetas ni documentos. Escribe un nombre y selecciona un PDF.</p>
-              )}
-            </CardContent>
-          </Card>
-        )}
       </div>
     </div>
   );

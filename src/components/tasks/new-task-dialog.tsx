@@ -1,0 +1,114 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { MemberPicker, type CrmMember } from "@/components/member-picker";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { TASK_STATES } from "@/lib/project-contract";
+import { taskRequest } from "./api";
+
+type ProjectOption = { id: string; name: string };
+
+export function NewTaskDialog({
+  projects,
+  members,
+  onClose,
+  onCreated,
+}: {
+  projects: ProjectOption[];
+  members: CrmMember[];
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [prioridad, setPrioridad] = useState("");
+  const [estado, setEstado] = useState("pendiente");
+  const [dueDate, setDueDate] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!projectId || !title.trim() || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      await taskRequest(`/api/projects/${projectId}/tasks`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim() || null,
+          assigneeId: assigneeId || null,
+          prioridad: prioridad || null,
+          estado,
+          dueDate: dueDate ? new Date(`${dueDate}T12:00:00`).toISOString() : null,
+        }),
+      });
+      onCreated();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo crear la tarea");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
+      <form
+        onSubmit={(event) => void submit(event)}
+        aria-label="Nueva tarea"
+        className="my-auto max-h-[85dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-xl border bg-card p-5 shadow-pop"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h3 className="font-semibold">Nueva tarea</h3>
+
+        <label className="block text-sm">
+          Proyecto
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2" required>
+            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          Título
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ej. Enviar propuesta al cliente" required />
+        </label>
+        <label className="block text-sm">
+          Descripción
+          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="Detalle opcional" />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <MemberPicker label="Responsable" emptyLabel="Sin asignar" members={members} value={assigneeId} onChange={setAssigneeId} />
+          <label className="block text-sm">
+            Prioridad
+            <select value={prioridad} onChange={(e) => setPrioridad(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2">
+              <option value="">Sin prioridad</option>
+              <option value="alta">Alta</option>
+              <option value="media">Media</option>
+              <option value="baja">Baja</option>
+            </select>
+          </label>
+          <label className="block text-sm">
+            Estado
+            <select value={estado} onChange={(e) => setEstado(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2">
+              {Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm">
+            Fecha límite
+            <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1" />
+          </label>
+        </div>
+        {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
+        <div className="flex justify-end gap-2 border-t pt-3">
+          <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button type="submit" disabled={!projectId || !title.trim() || saving}>{saving ? "Guardando…" : "Crear tarea"}</Button>
+        </div>
+      </form>
+    </div>
+  );
+}

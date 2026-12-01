@@ -309,6 +309,14 @@ Reglas vigentes:
 - Verificación local: `db:guard`, `tsc --noEmit`, `eslint .`, `vitest run` (2049/2049), `next build`, `/api/health` 200, `/tareas` y `/login` servidos por el build nuevo.
 - Estas correcciones requieren redespliegue en `crm.lumarketing.digital` para que el bundle y las puertas de esquema estén activas en producción.
 
+## Tareas, expedientes y colores de fichas
+
+- El módulo Tareas permite crear tareas desde su propia pantalla: proyecto, título, descripción, responsable, prioridad, estado y fecha límite. Usa la misma puerta `POST /api/projects/{id}/tasks` que Proyectos.
+- El panel de un expediente se abre arriba del listado y hace scroll al inicio al seleccionarlo, en vez de quedar al final de la página.
+- Las tarjetas del pipeline diferencian conceptos por color: canal con color y punto propios, seguimiento con verde/naranja/rojo/gris, y las columnas conservan su color por etapa.
+- Archivos tocados: `src/components/tasks/new-task-dialog.tsx` (nuevo), `src/components/tasks/tasks-client.tsx`, `src/components/expedientes/expedientes-client.tsx`, `src/components/pipeline/pipeline-client.tsx`.
+- Verificación: `tsc --noEmit`, `eslint .`, `vitest run` (2049/2049) y `next build` OK.
+
 ## Conflictos
 
 (sin conflictos)
