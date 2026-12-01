@@ -15,7 +15,10 @@ import {
 } from "@/server/connect/auth";
 import { validateWebhookUrl } from "@/server/webhooks/url";
 import { deliverConnectEvent } from "@/server/connect/webhooks";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { getEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -101,7 +104,27 @@ export const GET = withOwner(async (session) => {
     webhooksEnviados: events.length,
     webhooksPendientes: events.filter((e) => e.status === "pendiente").length,
   };
+  const zipPath = path.join(process.cwd(), "public", "plugin", "lumark-connect.zip");
+  const zipBytes = existsSync(zipPath) ? readFileSync(zipPath) : null;
+  const plugin = {
+    name: "Lumark Connect",
+    version: "2.0.0",
+    description: "Publica el inventario de Lumark CRM en WordPress mediante URL y API Key.",
+    requiresWordPress: "6.4+",
+    requiresPHP: "8.1+",
+    updatedAt: "2026-12-01",
+    sizeBytes: zipBytes?.length ?? 0,
+    sha256: zipBytes ? createHash("sha256").update(zipBytes).digest("hex") : null,
+    downloadUrl: "/plugin/lumark-connect.zip",
+    changelog: [
+      "Conexión con URL y API Key y descubrimiento automático",
+      "Webhooks autorregistrados y sincronización WP-Cron",
+      "Panel progresivo y personalización visual",
+    ],
+  };
   return Response.json({
+    crmUrl: getEnv().APP_BASE_URL.replace(/\/$/, ""),
+    plugin,
     dashboard,
     integrations: integrations.map(publicIntegration),
     keys,
@@ -154,10 +177,8 @@ export const POST = withOwner(async (session, req: Request) => {
     }),
     credentials: {
       apiKey: creds.apiKey,
-      apiSecret: creds.apiSecret,
       integrationId: publicId,
       apiBaseUrl: "/api/connect/v1",
-      webhookSecret: creds.webhookSecret,
     },
   }, { status: 201 });
 });
@@ -232,6 +253,10 @@ export const PUT = withOwner(async (session, req: Request) => {
     if (!key) return apiError(404, "not_found", "Credencial no encontrada");
     await getDb().update(schema.connectApiKey).set({ revokedAt: new Date() }).where(eq(schema.connectApiKey.id, key.id));
     await getDb().update(schema.connectIntegration).set({ status: "revocada", updatedAt: new Date() }).where(eq(schema.connectIntegration.id, integration.id));
+    const secret = integration.webhookSecretCipher && integration.webhookSecretIv && integration.webhookSecretTag
+      ? decryptSecret({ cipher: integration.webhookSecretCipher, iv: integration.webhookSecretIv, tag: integration.webhookSecretTag })
+      : null;
+    void deliverConnectEvent(integration, "integracion.revocada", { motivo: "credencial revocada" }, { maxRetries: 0, secret: secret ?? undefined });
     return Response.json({ ok: true, revoked: true });
   }
   if (d.action === "activar") {

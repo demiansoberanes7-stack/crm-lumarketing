@@ -15,6 +15,7 @@ const files = [
   "includes/class-lumark-client.php",
   "includes/class-lumark-permissions.php",
   "includes/class-lumark-render.php",
+  "includes/class-lumark-sync.php",
   "includes/class-lumark-webhooks.php",
   "public/class-lumark-shortcodes.php",
   "assets/lumark-admin.css",
@@ -36,13 +37,18 @@ const all = files.filter((f) => f.endsWith(".php"))
   .map((f) => readFileSync(path.join(pluginDir, f), "utf8")).join("\n");
 for (const symbol of [
   "add_menu_page", "register_rest_route", "add_shortcode", "wp_remote_get",
+  "wp_remote_post", "wp_schedule_event", "wp_schedule_single_event",
   "hash_hmac", "hash_equals", "wp_verify_nonce", "register_activation_hook",
-  "X-Lumark-Signature", "lumark_inventory", "lumark_property",
+  "X-Lumark-Signature", "X-API-Key", "lumark_inventory", "lumark_property",
+  "api/connect/v1/integrations", "webhooks/register",
 ]) {
   if (!all.includes(symbol)) failures.push(`falta símbolo ${symbol}`);
 }
-for (const forbidden of ["wp_remote_post", "wp_remote_request", "DELETE FROM", "UPDATE /*"]) {
-  if (all.includes(forbidden)) failures.push(`operación de escritura no autorizada: ${forbidden}`);
+for (const forbidden of ["wp_remote_request", "DELETE FROM", "UPDATE /*", "sanitize_key($field"]) {
+  if (all.includes(forbidden)) failures.push(`operación no autorizada: ${forbidden}`);
+}
+if (!all.includes('wp_verify_nonce') || !all.includes('openssl_encrypt')) {
+  failures.push("faltan controles de seguridad (nonce/cifrado)");
 }
 if (!existsSync(zip)) {
   failures.push("falta public/plugin/lumark-connect.zip");

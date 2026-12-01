@@ -1,50 +1,64 @@
-# Lumark Connect
+# Lumark Connect 2.0.0
 
 Plugin de WordPress que publica el inventario inmobiliario de Lumark CRM.
+La conexión estándar requiere únicamente **URL del CRM + API Key**.
 
 ## Requisitos
 
 - WordPress 6.4 o superior.
 - PHP 8.1 o superior.
-- CRM con el módulo Lumark Connect habilitado y una integración creada.
+- CRM con Lumark Connect y una integración activa.
 
-## Instalación
+## Flujo de conexión
 
-1. Descarga `lumark-connect.zip` desde el CRM: Configuración → Integraciones → Lumark Connect.
-2. En WordPress: Plugins → Añadir nuevo → Subir plugin.
-3. Sube el ZIP y activa el plugin.
-4. Abre `Lumark Connect` en el menú lateral.
+1. En el CRM: Configuración → Integraciones → WordPress → Lumark Connect → Conectar sitio web.
+2. Descargar el ZIP e instalarlo en WordPress.
+3. En WordPress: Lumark Connect → pegar URL del CRM y API Key → Conectar.
+4. El plugin descubre permisos, campos y endpoints; registra el webhook y sincroniza.
+5. Diseñar el inventario, generar el shortcode y publicarlo.
 
-## Configuración
+## Handshake
 
-1. **Conexión API**: pega URL base del CRM, ID de integración, API Key y API Secret.
-2. **Probar conexión**: el plugin consulta `/api/connect/v1/integrations` y actualiza los permisos concedidos.
-3. **Permisos de acceso**: activa únicamente los concedidos por el CRM. La escritura está bloqueada.
-4. **Mapeo de campos**: elige campos, etiquetas y qué aparece en tarjetas/fichas.
-5. **Webhooks**: copia la URL de recepción, regístrala en el CRM y selecciona eventos.
-6. **Diseño**: ajusta colores, tipografías y CSS; usa la vista previa.
-7. **Generador de shortcodes**: crea y copia el shortcode deseado.
+`GET {crm}/api/connect/v1/integrations` con header `X-API-Key` devuelve:
+protocolo, versión API, identidad del CRM, permisos concedidos, campos
+públicos, eventos, endpoints y capabilities. El plugin no pide al usuario
+configurar endpoints, headers ni secretos de firma.
+
+## Sincronización
+
+- WP-Cron periódico con intervalo configurable.
+- Sincronización manual y por webhook (vía `wp_schedule_single_event`).
+- Paginación completa (100 por página) y sustitución atómica del inventario.
+- El frontend renderiza desde datos locales: ninguna visita pública consulta al CRM.
+
+## Seguridad
+
+- API Key hasheada en el CRM; verificada en cada solicitud.
+- Webhooks con HMAC-SHA256, timestamp (segundos o ms), deduplicación y anti-replay.
+- Registro automático de webhook con evento de prueba firmado.
+- Permisos efectivos = concedidos por CRM ∩ habilitados en WordPress.
+- Campos privados (costos, comisiones, propietarios, documentos) nunca se sincronizan.
 
 ## Shortcodes
 
 ```
 [lumark_inventory]
 [lumark_inventory operation="venta"]
-[lumark_inventory operation="renta"]
 [lumark_inventory featured="true" limit="6"]
 [lumark_inventory columns="3" filters="true"]
 [lumark_property id="cat_..."]
 ```
 
-## Seguridad
-
-- Las credenciales se guardan en `wp_options` y nunca se envían al navegador salvo en el campo de administración.
-- Los webhooks exigen HMAC-SHA256 con `X-Lumark-Timestamp`, `X-Lumark-Signature` y deduplicación por `X-Lumark-Delivery`.
-- El cliente solo ejecuta GET. No hay rutas de escritura ni borrado.
-- Los campos privados del CRM (costos, comisiones, propietarios, documentos) no se solicitan ni se renderizan.
-
 ## Registro de cambios
 
-### 1.0.0
+### 2.0.0
+- Conexión solo con URL + API Key y handshake con descubrimiento automático.
+- Registro automático y verificado de webhooks.
+- Sincronización con WP-Cron, paginación completa y almacenamiento local.
+- Panel progresivo: bienvenida, 8 secciones, vista previa y generador visual.
+- Permisos efectivos y campos con identificadores exactos de la API.
+- URLs amigables `/propiedad-lumark/{id}/`, SEO y Open Graph.
+- Cifrado del secreto de webhook y deduplicación reforzada.
 
-- Primera versión: conexión API, permisos granulares, mapeo, diseño, shortcodes, webhooks y diagnóstico.
+### 1.0.0
+- Primera versión.

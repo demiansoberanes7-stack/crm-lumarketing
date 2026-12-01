@@ -1,1 +1,16 @@
-.lumark-inventory{display:grid;gap:16px}.lumark-card{overflow:hidden;background:#fff}.lumark-card__image{width:100%;object-fit:cover}.lumark-card__body{padding:16px}.lumark-card__title{margin:0 0 8px}.lumark-card__price{font-weight:700}.lumark-card__link{display:inline-block;margin-top:8px;padding:8px 14px;text-decoration:none}.lumark-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.lumark-pagination{margin-top:16px}.lumark-gallery{display:grid;gap:8px}.lumark-gallery__image{width:100%;object-fit:cover}
+.lumark-inventory{display:grid;gap:var(--lm-gap,16px)}
+.lumark-card{overflow:hidden;background:#fff;border-radius:var(--lm-radius,8px)}
+.lumark-card__image{width:100%;aspect-ratio:var(--lm-ratio,4/3);object-fit:cover;display:block}
+.lumark-card__body{padding:var(--lm-gap,16px)}
+.lumark-card__title{margin:0 0 8px;color:var(--lm-primary,#0f3d3e)}
+.lumark-card__price{font-weight:700;color:var(--lm-price,#0f3d3e);font-size:1.2em}
+.lumark-card__label{color:var(--lm-secondary,#b98a4b);font-weight:600}
+.lumark-card__link{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:var(--lm-radius,8px);background:var(--lm-primary,#0f3d3e);color:#fff;text-decoration:none}
+.lumark-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.lumark-pagination{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+.lumark-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:16px}
+.lumark-gallery__image{width:100%;aspect-ratio:4/3;object-fit:cover}
+.lumark-property__title{color:var(--lm-primary,#0f3d3e)}
+.lumark-property__price{color:var(--lm-price,#0f3d3e);font-size:1.25em;font-weight:700}
+.lumark-related-title{margin-top:24px}
+.lumark-error{padding:12px;border:1px solid #dba;background:#fff6f5;color:#8a2b23}

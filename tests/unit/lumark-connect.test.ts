@@ -20,7 +20,38 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     }
     expect(plugin).toContain('public static function can_write(): bool {\n        return false;\n    }');
     expect(client).toContain("wp_remote_get");
-    expect(client).not.toContain("wp_remote_post");
+    expect(client).toContain("wp_remote_post");
+    expect(client).toContain("register_webhook");
+    expect(client).not.toContain('api_secret');
+  });
+
+  it("conecta solo con URL y API Key y descubre el protocolo", () => {
+    const handshake = read("src", "app", "api", "connect", "v1", "integrations", "route.ts");
+    expect(handshake).toContain('protocol: "lumark-connect"');
+    expect(client).toContain("body['protocol']");
+    expect(handshake).toContain("apiVersion: CONNECT_API_VERSION");
+    expect(handshake).toContain("capabilities: CONNECT_CAPABILITIES");
+    expect(client).toContain("X-API-Key");
+    expect(client).toContain("X-Lumark-Site-Url");
+    expect(client).toContain("api/connect/v1/integrations");
+  });
+
+  it("registra webhooks automáticamente con prueba firmada y anti-SSRF", () => {
+    const register = read("src", "app", "api", "connect", "v1", "webhooks", "register", "route.ts");
+    expect(register).toContain("validateWebhookUrl");
+    expect(register).toContain("webhook.prueba");
+    expect(register).toContain("webhookSecret");
+    expect(register).toContain("authenticateApiKey");
+  });
+
+  it("sincroniza con WP-Cron y almacena localmente sin consultas públicas", () => {
+    const sync = read("plugin", "lumark-connect", "includes", "class-lumark-sync.php");
+    const boot = read("plugin", "lumark-connect", "lumark-connect.php");
+    expect(boot).toContain("wp_schedule_event");
+    expect(sync).toContain("MAX_PAGES");
+    expect(sync).toContain("hasMore");
+    expect(sync).toContain("update_option(self::OPTION");
+    expect(sync).toContain("self::report");
   });
 
   it("nunca expone campos privados del CRM", () => {

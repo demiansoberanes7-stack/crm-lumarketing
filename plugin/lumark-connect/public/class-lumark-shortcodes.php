@@ -3,6 +3,7 @@ if (!defined('ABSPATH')) exit;
 
 final class Lumark_Connect_Shortcodes {
     const PRESETS = 'lumark_connect_presets';
+    private static ?array $current = null;
 
     public static function instance(): self {
         static $instance = null;
@@ -13,15 +14,19 @@ final class Lumark_Connect_Shortcodes {
     private function __construct() {
         add_shortcode('lumark_inventory', [$this, 'inventory']);
         add_shortcode('lumark_property', [$this, 'property']);
-        add_action('wp_enqueue_scripts', [$this, 'assets']);
+        add_action('wp_head', [$this, 'seo']);
+        add_filter('the_content', [$this, 'property_from_rewrite']);
     }
 
-    public function assets(): void {
-        wp_register_style('lumark-connect', LUMARK_CONNECT_URL . 'assets/lumark-connect.css', [], LUMARK_CONNECT_VERSION);
+    private static function assets(): void {
+        if (!wp_style_is('lumark-connect', 'registered')) {
+            wp_register_style('lumark-connect', LUMARK_CONNECT_URL . 'assets/lumark-connect.css', [], LUMARK_CONNECT_VERSION);
+        }
+        wp_enqueue_style('lumark-connect');
     }
 
     public static function build_shortcode(array $atts): string {
-        $attributes = [
+        $attrs = [
             'operation' => sanitize_text_field($atts['operation'] ?? ''),
             'tipo' => sanitize_text_field($atts['tipo'] ?? ''),
             'featured' => !empty($atts['featured']) ? 'true' : '',
@@ -30,87 +35,111 @@ final class Lumark_Connect_Shortcodes {
             'filters' => !empty($atts['filters']) ? 'true' : '',
             'order' => sanitize_text_field($atts['order'] ?? 'recientes'),
         ];
-        $attributes = array_filter($attributes, fn($v) => $v !== '' && $v !== 0);
+        $attrs = array_filter($attrs, fn($v) => $v !== '' && $v !== 0);
         $parts = [];
-        foreach ($attributes as $key => $value) $parts[] = $key . '="' . esc_attr($value) . '"';
+        foreach ($attrs as $key => $value) $parts[] = $key . '="' . esc_attr((string) $value) . '"';
         return '[lumark_inventory ' . implode(' ', $parts) . ']';
     }
 
+    /** El frontend nunca llama al CRM: renderiza solo datos sincronizados. */
     public function inventory($atts): string {
-        wp_enqueue_style('lumark-connect');
-        wp_add_inline_style('lumark-connect', Lumark_Connect_Render::styles());
         $atts = shortcode_atts([
             'operation' => '', 'tipo' => '', 'featured' => '', 'limit' => 24,
             'columns' => 3, 'filters' => '', 'order' => 'recientes', 'preset' => '',
         ], $atts, 'lumark_inventory');
-
         if ($atts['preset'] !== '') {
-            $presets = get_option(self::PRESETS, []);
+            $presets = (array) get_option(self::PRESETS, []);
             $key = sanitize_key($atts['preset']);
             if (isset($presets[$key])) $atts = array_merge($atts, (array) $presets[$key]);
         }
-        $paged = max(1, (int) (get_query_var('paged') ?: ($_GET['lm_page'] ?? 1)));
-        $limit = max(1, min(100, (int) $atts['limit']));
-        $operation = sanitize_text_field($_GET['lm_operacion'] ?? $atts['operation']);
-        $tipo = sanitize_text_field($_GET['lm_tipo'] ?? $atts['tipo']);
-        $client = new Lumark_Connect_Client();
-        $result = $client->inventory([
-            'limit' => $limit,
-            'offset' => ($paged - 1) * $limit,
-            'operation' => $operation,
-            'tipo' => $tipo,
-            'featured' => $atts['featured'],
-            'order' => $atts['order'],
-        ]);
-        if (!$result['ok']) {
-            return '<p class="lumark-error">' . esc_html($result['message']) . '</p>';
+
+        $items = Lumark_Connect_Sync::items();
+        if (!$items) {
+            return '<p class="lumark-error">' . esc_html__('El inventario todavía no se ha sincronizado.', 'lumark-connect') . '</p>';
         }
-        $items = (array) ($result['body']['data'] ?? []);
-        $pagination = (array) ($result['body']['pagination'] ?? []);
+        $operation = sanitize_text_field((string) ($_GET['lm_operacion'] ?? $atts['operation']));
+        $tipo = sanitize_text_field((string) ($_GET['lm_tipo'] ?? $atts['tipo']));
+        $filtered = [];
+        foreach ($items as $item) {
+            $features = (array) ($item['caracteristicas'] ?? []);
+            $op = strtolower((string) ($features['Operacion'] ?? ''));
+            if ($operation !== '' && strpos($op, strtolower($operation)) === false) continue;
+            if ($tipo !== '' && strtolower((string) ($item['tipo'] ?? '')) !== strtolower($tipo)) continue;
+            if (!empty($atts['featured']) && ($item['destacada'] ?? false) !== true && ($item['destacada'] ?? '') !== 'true') continue;
+            $filtered[] = $item;
+        }
+        if ($atts['order'] === 'precio_asc') usort($filtered, fn($a, $b) => (float) ($a['precio'] ?? 0) <=> (float) ($b['precio'] ?? 0));
+        if ($atts['order'] === 'precio_desc') usort($filtered, fn($a, $b) => (float) ($b['precio'] ?? 0) <=> (float) ($a['precio'] ?? 0));
+
+        $limit = max(1, min(100, (int) $atts['limit']));
+        $paged = max(1, (int) ($_GET['lm_page'] ?? 1));
+        $pageItems = array_slice($filtered, ($paged - 1) * $limit, $limit);
+        $pages = (int) ceil(count($filtered) / $limit);
+
+        self::assets();
         $html = '<style>' . Lumark_Connect_Render::styles() . '</style>';
         if ($atts['filters'] === 'true') {
-            $html .= '<form class="lumark-filters" method="get">';
-            $html .= '<label>' . esc_html__('Operación', 'lumark-connect') . '<input name="lm_operacion" value="' . esc_attr($operation) . '"></label>';
-            $html .= '<label>' . esc_html__('Tipo', 'lumark-connect') . '<input name="lm_tipo" value="' . esc_attr($tipo) . '"></label>';
-            $html .= '<button type="submit">' . esc_html__('Buscar', 'lumark-connect') . '</button></form>';
+            $html .= '<form class="lumark-filters" method="get">'
+                . '<label>' . esc_html__('Operación', 'lumark-connect') . ' <input name="lm_operacion" value="' . esc_attr($operation) . '"></label>'
+                . '<label>' . esc_html__('Tipo', 'lumark-connect') . ' <input name="lm_tipo" value="' . esc_attr($tipo) . '"></label>'
+                . '<button type="submit">' . esc_html__('Buscar', 'lumark-connect') . '</button></form>';
         }
-        $html .= '<div class="lumark-inventory" style="grid-template-columns:repeat(' . max(1, min(6, (int) $atts['columns'])) . ',minmax(0,1fr))">';
-        foreach ($items as $property) {
-            if (is_array($property)) $html .= Lumark_Connect_Render::card($property, ['columns' => $atts['columns']]);
-        }
+        $html .= '<div class="' . esc_attr(Lumark_Connect_Render::wrapper_class((int) $atts['columns'])) . '" style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">';
+        foreach ($pageItems as $item) $html .= Lumark_Connect_Render::card((array) $item);
         $html .= '</div>';
-        if (!empty($pagination['hasMore'])) {
-            $html .= '<nav class="lumark-pagination"><a href="' . esc_url(add_query_arg('lm_page', $paged + 1)) . '">' . esc_html__('Siguiente', 'lumark-connect') . '</a></nav>';
+        if ($pages > 1) {
+            $html .= '<nav class="lumark-pagination">';
+            for ($i = 1; $i <= $pages; $i++) {
+                $html .= '<a href="' . esc_url(add_query_arg('lm_page', $i)) . '">' . $i . '</a> ';
+            }
+            $html .= '</nav>';
         }
         return $html;
     }
 
     public function property($atts): string {
         $atts = shortcode_atts(['id' => ''], $atts, 'lumark_property');
-        $id = sanitize_text_field($atts['id']);
+        $id = sanitize_text_field((string) $atts['id']);
         if ($id === '') return '';
-        $client = new Lumark_Connect_Client();
-        $result = $client->property($id);
-        if (!$result['ok']) return '<p class="lumark-error">' . esc_html($result['message']) . '</p>';
-        $property = (array) ($result['body']['data'] ?? []);
-        if (!$property) return '';
-        $html = '<style>' . Lumark_Connect_Render::styles() . '</style><div class="lumark-property">';
-        $html .= Lumark_Connect_Render::gallery($property);
-        $detail = array_intersect(
-            (array) (Lumark_Connect_Permissions::settings()['detail_fields'] ?? []),
-            Lumark_Connect_Permissions::visible_fields()
-        );
-        foreach ($detail as $field) {
-            if (!isset($property[$field])) continue;
-            $value = $property[$field];
-            if (is_array($value)) $value = implode(' · ', array_map('strval', $value));
-            $html .= '<p class="lumark-property__' . esc_attr(sanitize_key($field)) . '">' . esc_html((string) $value) . '</p>';
+        $property = Lumark_Connect_Sync::find($id);
+        if (!$property) {
+            return '<p class="lumark-error">' . esc_html__('Esta propiedad no está disponible.', 'lumark-connect') . '</p>';
         }
-        $phone = (string) (Lumark_Connect_Permissions::settings()['whatsapp'] ?? '');
-        if ($phone !== '') {
-            $text = rawurlencode(sprintf(__('Me interesa %s', 'lumark-connect'), $property['name'] ?? ''));
-            $html .= '<a class="lumark-card__link" href="https://wa.me/' . esc_attr(preg_replace('/\D+/', '', $phone)) . '?text=' . $text . '" rel="noopener">WhatsApp</a>';
-        }
+        self::$current = $property;
+        self::assets();
+        return '<style>' . Lumark_Connect_Render::styles() . '</style><div style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">'
+            . Lumark_Connect_Render::detail($property) . '</div>' . self::related($property);
+    }
+
+    public function property_from_rewrite(string $content): string {
+        $id = (string) get_query_var('lumark_property');
+        if ($id === '') return $content;
+        return $this->property(['id' => $id]) . $content;
+    }
+
+    private function related(array $property): string {
+        $items = array_filter(Lumark_Connect_Sync::items(), fn($i) => (string) ($i['id'] ?? '') !== (string) ($property['id'] ?? ''));
+        $items = array_slice($items, 0, 3);
+        if (!$items) return '';
+        $html = '<h3 class="lumark-related-title">' . esc_html__('Propiedades relacionadas', 'lumark-connect') . '</h3>';
+        $html .= '<div class="' . esc_attr(Lumark_Connect_Render::wrapper_class(3)) . '" style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">';
+        foreach ($items as $item) $html .= Lumark_Connect_Render::card((array) $item);
         return $html . '</div>';
+    }
+
+    public function seo(): void {
+        if (!self::$current) return;
+        $p = self::$current;
+        $title = (string) ($p['name'] ?? 'Propiedad');
+        $desc = wp_strip_all_tags((string) ($p['descripcion'] ?? ''));
+        if (function_exists('wp_get_document_title')) {
+            echo '<title>' . esc_html($title . ' | ' . get_bloginfo('name')) . '</title>';
+        }
+        echo '<link rel="canonical" href="' . esc_url(Lumark_Connect_Render::property_url((string) ($p['id'] ?? ''))) . '">';
+        echo '<meta property="og:type" content="website">';
+        echo '<meta property="og:title" content="' . esc_attr($title) . '">';
+        echo '<meta property="og:description" content="' . esc_attr(mb_substr($desc, 0, 155)) . '">';
+        $photo = $p['fotoPrincipal'] ?? ($p['galeria'][0] ?? '');
+        if ($photo) echo '<meta property="og:image" content="' . esc_url((string) $photo) . '">';
     }
 }

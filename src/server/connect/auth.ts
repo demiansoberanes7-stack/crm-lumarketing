@@ -17,18 +17,24 @@ export type ConnectAuth = {
   integrationName: string;
   permissions: Set<string>;
   keyId: string;
+  siteUrl: string;
 };
 
-export async function createCredentials() {
+/**
+ * Credenciales por integración. El flujo estándar usa SOLO API Key: el
+ * API Secret queda reservado para integraciones legadas que lo requieran.
+ * El secreto de firma se genera internamente y nunca se comparte con el sitio.
+ */
+export async function createCredentials(opts?: { withSecret?: boolean }) {
   const apiKey = `lmk_live_${randomBytes(24).toString("base64url")}`;
-  const apiSecret = `lms_${randomBytes(32).toString("base64url")}`;
+  const apiSecret = opts?.withSecret ? `lms_${randomBytes(32).toString("base64url")}` : null;
   const webhookSecret = `lmw_${randomBytes(32).toString("base64url")}`;
   return {
     apiKey,
     apiSecret,
     webhookSecret,
     apiKeyHash: hashSecret(apiKey),
-    apiSecretHash: hashSecret(apiSecret),
+    apiSecretHash: apiSecret ? hashSecret(apiSecret) : null,
   };
 }
 
@@ -115,7 +121,24 @@ export async function authenticateApiKey(
     integrationName: integration.name,
     permissions: allowed,
     keyId: key.id,
+    siteUrl: integration.siteUrl,
   };
+}
+
+/**
+ * El dominio se usa como señal de coherencia, NO como autorización: la
+ * autoridad es la API Key validada en cada solicitud.El sitio declara su URL
+ * y el CRM la compara con la registrada al crear la integración.
+ */
+export function siteMatches(declared: string | null, registered: string): boolean {
+  if (!declared) return true;
+  try {
+    const declaredHost = new URL(declared.startsWith("http") ? declared : `https://${declared}`).hostname.toLowerCase();
+    const registeredHost = new URL(registered).hostname.toLowerCase();
+    return declaredHost === registeredHost || declaredHost === `www.${registeredHost}` || registeredHost === `www.${declaredHost}`;
+  } catch {
+    return false;
+  }
 }
 
 /** Normaliza y valida una lista de permisos contra el catálogo real. */
@@ -203,3 +226,5 @@ export async function getWebhookSecret(
 export async function validateWebhookUrlForConnect(value: string): Promise<URL> {
   return validateWebhookUrl(value);
 }
+
+export { encryptSecret };

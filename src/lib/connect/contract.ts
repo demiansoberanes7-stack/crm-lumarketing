@@ -58,6 +58,8 @@ export const CONNECT_EVENTS = [
   "fotos.cambiadas",
   "propiedad.publicada",
   "propiedad.despublicada",
+  "permisos.cambiados",
+  "integracion.revocada",
   "webhook.prueba",
 ] as const;
 
@@ -73,3 +75,21 @@ export const CONNECT_WEBHOOK_HEADERS = {
 export const CONNECT_RATE_LIMIT = { windowMs: 60_000, max: 120 } as const;
 export const CONNECT_MAX_RETRIES = 3;
 export const CONNECT_RETRY_DELAYS_MS = [5_000, 30_000, 120_000] as const;
+
+/** Contrato versionado: el plugin descubre todo desde /integrations. */
+export const CONNECT_API_VERSION = "1.1.0";
+export const CONNECT_ENDPOINTS = {
+  handshake: "/api/connect/v1/integrations",
+  inventory: "/api/connect/v1/inventory",
+  property: "/api/connect/v1/inventory/{id}",
+  webhookRegister: "/api/connect/v1/webhooks/register",
+  report: "/api/connect/v1/report",
+} as const;
+export const CONNECT_CAPABILITIES = [
+  "inventory.paged",
+  "property.detail",
+  "webhooks.register",
+  "webhooks.signed",
+  "permissions.discovery",
+  "fields.discovery",
+] as const;

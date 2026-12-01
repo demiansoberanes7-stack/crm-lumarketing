@@ -2,102 +2,193 @@
 if (!defined('ABSPATH')) exit;
 
 final class Lumark_Connect_Client {
-    private array $settings;
-
-    public function __construct() {
-        $this->settings = Lumark_Connect_Permissions::settings();
-    }
-
-    private function base_url(): string {
-        return rtrim((string) ($this->settings['crm_base_url'] ?? ''), '/');
-    }
-
-    private function headers(): array {
+    /** @return array{ok:bool,status:int,body:array,message:string} */
+    public static function request(string $path, array $query = [], bool $useKey = true, ?string $base = null, ?string $key = null): array {
+        $settings = Lumark_Connect_Permissions::settings();
+        $base = rtrim((string) ($base ?? ($settings['crm_base_url'] ?? '')), '/');
+        $key = (string) ($key ?? ($settings['api_key'] ?? ''));
+        if ($base === '' || ($useKey && $key === '')) {
+            return self::error(__('Faltan URL del CRM o API Key.', 'lumark-connect'));
+        }
+        if (!self::valid_url($base)) {
+            return self::error(__('La URL del CRM debe ser HTTPS (HTTP solo en desarrollo local).', 'lumark-connect'));
+        }
+        $url = $base . '/' . ltrim($path, '/');
+        if ($query) $url = add_query_arg($query, $url);
         $headers = [
             'Accept' => 'application/json',
             'Content-Type' => 'application/json',
             'User-Agent' => 'LumarkConnect/' . LUMARK_CONNECT_VERSION,
         ];
-        foreach ((array) ($this->settings['allowed_headers'] ?? []) as $header) {
-            if (!in_array($header, ['X-API-Key', 'X-API-Secret'], true)) continue;
-            if ($header === 'X-API-Key' && !empty($this->settings['api_key'])) $headers[$header] = $this->settings['api_key'];
-            if ($header === 'X-API-Secret' && !empty($this->settings['api_secret'])) $headers[$header] = $this->settings['api_secret'];
-        }
-        return $headers;
-    }
+        if ($useKey) $headers['X-API-Key'] = $key;
+        $headers['X-Lumark-Site-Url'] = home_url('/');
 
-    public function configured(): bool {
-        return $this->base_url() !== '' && !empty($this->settings['api_key']);
-    }
-
-    /** @return array{ok:bool,status:int,body:array,message:string} */
-    public function request(string $path, array $query = []): array {
-        if (!$this->configured()) {
-            return ['ok' => false, 'status' => 0, 'body' => [], 'message' => __('La conexión no está configurada.', 'lumark-connect')];
-        }
-        $url = $this->base_url() . '/api/connect/v1/' . ltrim($path, '/');
-        if ($query) $url = add_query_arg($query, $url);
         $response = wp_remote_get($url, [
-            'headers' => $this->headers(),
-            'timeout' => max(5, min(60, (int) ($this->settings['timeout'] ?? 15))),
+            'headers' => $headers,
+            'timeout' => max(5, min(60, (int) ($settings['timeout'] ?? 15))),
             'redirection' => 0,
         ]);
-        if (is_wp_error($response)) {
-            return ['ok' => false, 'status' => 0, 'body' => [], 'message' => $response->get_error_message()];
+        if (is_wp_error($response)) return self::error($response->get_error_message());
+        $status = (int) wp_remote_retrieve_response_code($response);
+        $raw = wp_remote_retrieve_body($response);
+        $body = json_decode($raw, true);
+        if (!is_array($body)) {
+            return ['ok' => false, 'status' => $status, 'body' => [],
+                'message' => sprintf(__('El CRM devolvió una respuesta no válida (HTTP %d).', 'lumark-connect'), $status)];
         }
+        if ($status < 200 || $status >= 300) {
+            return ['ok' => false, 'status' => $status, 'body' => $body,
+                'message' => (string) ($body['error']['message'] ?? sprintf(__('HTTP %d', 'lumark-connect'), $status))];
+        }
+        return ['ok' => true, 'status' => $status, 'body' => $body, 'message' => ''];
+    }
+
+    private static function error(string $message): array {
+        return ['ok' => false, 'status' => 0, 'body' => [], 'message' => $message];
+    }
+
+    public static function valid_url(string $value): bool {
+        $parts = wp_parse_url($value);
+        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) return false;
+        $host = strtolower((string) $parts['host']);
+        if ($parts['scheme'] === 'https') return true;
+        return $parts['scheme'] === 'http' && in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+    }
+
+    /** Handshake: URL + API Key descubren toda la configuración. */
+    public static function connect(string $base, string $key): array {
+        if ($base === '') return self::error(__('Introduce la URL del CRM.', 'lumark-connect'));
+        if ($key === '') return self::error(__('Introduce la API Key.', 'lumark-connect'));
+        $base = rtrim($base, '/');
+        $result = self::request('api/connect/v1/integrations', [], true, $base, $key);
+        if (!$result['ok']) return $result;
+        $body = $result['body'];
+        if (($body['protocol'] ?? '') !== 'lumark-connect' || empty($body['apiVersion'])) {
+            return self::error(__('El servidor no responde al protocolo Lumark Connect.', 'lumark-connect'));
+        }
+        $integration = (array) ($body['integration'] ?? []);
+        if (empty($integration['publicId'])) return self::error(__('Respuesta de integración incompleta.', 'lumark-connect'));
+        if (($integration['status'] ?? '') !== 'activa') {
+            return self::error(__('La integración está suspendida o revocada en el CRM.', 'lumark-connect'));
+        }
+
+        $granted = array_values(array_intersect(
+            array_map('strval', (array) ($integration['permissions'] ?? [])),
+            array_keys(Lumark_Connect_Permissions::CATALOG)
+        ));
+        $fields = Lumark_Connect_Permissions::clean_fields((array) ($integration['fields'] ?? []));
+        $enabled = array_values(array_intersect(
+            (array) (Lumark_Connect_Permissions::settings()['enabled_permissions'] ?? $granted),
+            $granted
+        ));
+        self::update([
+            'crm_base_url' => $base,
+            'api_key' => $key,
+            'crm_name' => (string) ($body['crm']['name'] ?? 'Lumark CRM'),
+            'integration_public_id' => (string) $integration['publicId'],
+            'api_version' => (string) $body['apiVersion'],
+            'endpoints' => (array) ($body['endpoints'] ?? []),
+            'granted_permissions' => $granted,
+            'remote_fields' => $fields,
+            'enabled_permissions' => $enabled,
+            'visible_fields' => Lumark_Connect_Permissions::clean_fields($fields ?: Lumark_Connect_Permissions::FIELDS),
+            'connection_status' => 'connected',
+            'status_reason' => '',
+            'last_success' => time(),
+            'last_error' => '',
+        ]);
+        $result['message'] = sprintf(__('Conectado con %s · API %s', 'lumark-connect'),
+            (string) ($body['crm']['name'] ?? 'Lumark CRM'), (string) $body['apiVersion']);
+        return $result;
+    }
+
+    public static function disconnect(): void {
+        self::update([
+            'connection_status' => 'disconnected',
+            'status_reason' => 'disconnected',
+            'api_key' => '',
+            'granted_permissions' => [],
+            'enabled_permissions' => [],
+            'webhook_status' => 'pending',
+            'webhook_secret' => '',
+        ]);
+        Lumark_Connect_Sync::clear();
+    }
+
+    public static function update(array $changes): void {
+        update_option('lumark_connect_settings', array_merge(Lumark_Connect_Permissions::settings(), $changes));
+    }
+
+    /** Registro automático del receptor: el CRM envía un evento de prueba firmado. */
+    public static function register_webhook(): array {
+        if (!Lumark_Connect_Permissions::is_connected()) return self::error(__('Conecta primero con el CRM.', 'lumark-connect'));
+        $settings = Lumark_Connect_Permissions::settings();
+        $endpoint = (string) ($settings['endpoints']['webhookRegister'] ?? '/api/connect/v1/webhooks/register');
+        $events = array_values(array_intersect(
+            Lumark_Connect_Permissions::EVENTS,
+            (array) ($settings['webhook_events'] ?? Lumark_Connect_Permissions::EVENTS)
+        ));
+        $url = rest_url('lumark-connect/v1/receive');
+        $response = wp_remote_post(rtrim((string) $settings['crm_base_url'], '/') . '/' . ltrim($endpoint, '/'), [
+            'headers' => [
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+                'X-API-Key' => (string) $settings['api_key'],
+                'User-Agent' => 'LumarkConnect/' . LUMARK_CONNECT_VERSION,
+            ],
+            'body' => wp_json_encode([
+                'url' => $url,
+                'events' => $events,
+                'pluginVersion' => LUMARK_CONNECT_VERSION,
+                'siteUrl' => home_url('/'),
+            ]),
+            'timeout' => max(5, min(60, (int) ($settings['timeout'] ?? 15))),
+            'redirection' => 0,
+        ]);
+        if (is_wp_error($response)) return self::error($response->get_error_message());
         $status = (int) wp_remote_retrieve_response_code($response);
         $body = json_decode(wp_remote_retrieve_body($response), true);
-        $body = is_array($body) ? $body : [];
-        $ok = $status >= 200 && $status < 300;
-        $message = $ok ? '' : ($body['error']['message'] ?? sprintf(__('HTTP %d', 'lumark-connect'), $status));
-        return ['ok' => $ok, 'status' => $status, 'body' => $body, 'message' => $message];
+        if (!is_array($body)) return self::error(__('Respuesta inválida al registrar el webhook.', 'lumark-connect'));
+        $verified = !empty($body['verified']);
+        self::update([
+            'webhook_status' => $verified ? 'verified' : 'failed',
+            'webhook_secret' => !empty($body['webhookSecret']) ? self::encrypt((string) $body['webhookSecret']) : '',
+            'webhook_events' => $events,
+            'last_error' => $verified ? '' : (string) ($body['error'] ?? 'webhook no verificado'),
+        ]);
+        return [
+            'ok' => $verified,
+            'status' => $status,
+            'body' => $body,
+            'message' => $verified ? __('Webhook verificado.', 'lumark-connect') : __('El CRM no pudo verificar el receptor.', 'lumark-connect'),
+        ];
     }
 
-    public function test_connection(): array {
-        $result = $this->request('integrations');
-        if ($result['ok']) {
-            $integration = $result['body']['integration'] ?? [];
-            Lumark_Connect_Admin::update_settings([
-                'connection_status' => 'connected',
-                'granted_permissions' => array_values(array_intersect(
-                    (array) ($integration['permissions'] ?? []),
-                    array_keys(Lumark_Connect_Permissions::CATALOG)
-                )),
-                'remote_fields' => array_values(array_intersect(
-                    (array) ($integration['fields'] ?? []),
-                    Lumark_Connect_Permissions::FIELDS
-                )),
-            ]);
-            $result['message'] = __('Conexión verificada. Permisos concedidos actualizados.', 'lumark-connect');
-        }
-        return $result;
+    public static function webhook_secret(): string {
+        return self::decrypt((string) (Lumark_Connect_Permissions::settings()['webhook_secret'] ?? ''));
     }
 
-    public function inventory(array $args = []): array {
-        $query = array_filter([
-            'limit' => max(1, min(100, (int) ($args['limit'] ?? 24))),
-            'offset' => max(0, (int) ($args['offset'] ?? 0)),
-            'operation' => sanitize_text_field($args['operation'] ?? ''),
-            'tipo' => sanitize_text_field($args['tipo'] ?? ''),
-            'featured' => !empty($args['featured']) ? 'true' : '',
-            'order' => in_array($args['order'] ?? '', ['recientes', 'precio_asc', 'precio_desc'], true) ? $args['order'] : 'recientes',
-        ], fn($v) => $v !== '');
-        if (!Lumark_Connect_Permissions::can('inventory.read')) {
-            return ['ok' => false, 'status' => 403, 'body' => [], 'message' => __('El CRM no concede lectura de inventario.', 'lumark-connect')];
+    private static function encrypt(string $value): string {
+        if ($value === '') return '';
+        if (function_exists('openssl_encrypt') && defined('AUTH_KEY')) {
+            $key = hash('sha256', (defined('AUTH_SALT') ? AUTH_KEY . AUTH_SALT : AUTH_KEY), true);
+            $iv = random_bytes(16);
+            $cipher = openssl_encrypt($value, 'AES-256-CBC', $key, 0, $iv);
+            if ($cipher !== false) return 'enc:' . base64_encode($iv . $cipher);
         }
-        $result = $this->request('inventory', $query);
-        if ($result['ok']) {
-            $cache = get_option('lumark_connect_cache', []);
-            $cache[md5(wp_json_encode($query))] = ['time' => time(), 'body' => $result['body']];
-            update_option('lumark_connect_cache', array_slice($cache, -20, 20, true));
-        }
-        return $result;
+        return 'raw:' . base64_encode($value);
     }
 
-    public function property(string $id): array {
-        if (!Lumark_Connect_Permissions::can('property.read')) {
-            return ['ok' => false, 'status' => 403, 'body' => [], 'message' => __('El CRM no concede lectura individual.', 'lumark-connect')];
+    private static function decrypt(string $value): string {
+        if (str_starts_with($value, 'enc:') && function_exists('openssl_decrypt') && defined('AUTH_KEY')) {
+            $key = hash('sha256', (defined('AUTH_SALT') ? AUTH_KEY . AUTH_SALT : AUTH_KEY), true);
+            $data = base64_decode(substr($value, 4), true);
+            if ($data !== false && strlen($data) > 16) {
+                $plain = openssl_decrypt(substr($data, 16), 'AES-256-CBC', $key, 0, substr($data, 0, 16));
+                if ($plain !== false) return $plain;
+            }
         }
-        return $this->request('inventory/' . rawurlencode($id));
+        if (str_starts_with($value, 'raw:')) return (string) base64_decode(substr($value, 4), true);
+        return $value;
     }
 }

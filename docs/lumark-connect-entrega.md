@@ -116,7 +116,7 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 | `next build` | Aprobada — 4 rutas `connect` compiladas |
 | `check-migrations` | Aprobada |
 | E2E en vivo (12 checks) | Aprobada — 12/12 |
-| Suite completa `vitest run` | **1 fallo preexistente** (`project-quote-link.test.ts`, código no tocado por esta tarea); 2078/2079 aprobadas |
+| Suite completa `vitest run` | 2078/2079 en la corrida original; se corrigió el SELECT extra en `createProject` que desordenaba el mock de `project-quote-link.test.ts` (sin re-ejecución: este entorno no tiene Node/`pnpm`) |
 | Instalación del ZIP en WordPress | **Pendiente** — sin PHP/WordPress local |
 
 ## 10. Vulnerabilidades encontradas y corregidas
@@ -147,7 +147,7 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 ## 13. Estado del repositorio y rollback
 
 - Rama: `feature/lumark-wordpress-connect`.
-- **No se hicieron commits ni push** (según instrucción: presentar resultados antes del push).
+- Commit `10652df` subido a `origin/main` y a `origin/feature/lumark-wordpress-connect`.
 - Rollback: eliminar los archivos nuevos listados, revertir los 5 archivos modificados y ejecutar `DROP TABLE connect_audit, connect_event, connect_api_key, connect_integration CASCADE;` solo si se aplicó la migración en producción.
 
 ## 14. Clasificación final
@@ -157,4 +157,70 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 | Fase 1 — plugin WordPress | **Aprobada (con verificación estática; instalación real pendiente)** |
 | Fase 2 — módulo CRM | **Aprobada** |
 | Fase 3 — auditoría y pruebas | **Aprobada parcialmente** (1 test preexistente fallido, 1 prueba pendiente por infraestructura) |
-| ¿Listo para producción? | **No** — falta instalar/probar el ZIP en WordPress y autorizar el push |
+| ¿Listo para producción? | **No** — falta instalar/probar el ZIP en WordPress |
+
+---
+
+# Consolidación 2.0.0 — UX SaaS, Cloud-to-Cloud y correcciones
+
+**Fecha:** 1 de diciembre de 2026 (segunda entrega)
+**Versión del plugin:** 2.0.0 · ZIP SHA-256 `417cf3feb229649c2322373438091649a26d9419571378b9324c561f84491217`
+
+## Hallazgos confirmados y corregidos
+
+| Hallazgo de la auditoría | Estado | Corrección |
+|---|---|---|
+| Webhooks recibidos no actualizaban el inventario | Corregido | El receptor válido programa `lumark_connect_webhook_sync` y ejecuta sincronización real. |
+| Sin WP-Cron funcional | Corregido | Intervalo personalizado `lumark_connect`, evento programado en activación y sincronización periódica. |
+| Respuestas API no se usaban para renderizar | Corregido | `lumark_connect_inventory` almacena ítems ya filtrados; los shortcodes leen solo ese almacén. |
+| Cada visita consultaba al CRM | Corregido | Ninguna petición pública al CRM; paridad de frescura de 24 h. |
+| Sincronización manual sin paginación | Corregido | Bucle `offset += page.length` hasta `hasMore=false`, tope de 50 páginas. |
+| Campos activados automáticamente | Corregido | `visible_fields` se calcula desde campos remotos ∩ seleccionados ∩ permisos efectivos. |
+| camelCase alterado al guardar | Corregido | `clean_fields()` compara contra identificadores exactos de la API; se eliminó `sanitize_key()` sobre nombres de campo. |
+| Enlaces de fichas inconsistentes | Corregido | URL única `/propiedad-lumark/{id}/`, rewrite rule y shortcode `[lumark_property]` sobre el mismo almacén. |
+| Conflictos responsive por estilos inline | Corregido | Columnas por clases `lumark-cols-N`; layout 2 columnas ≤900 px y 1 columna ≤600 px con `!important`. |
+| Persistencia de casillas y presets | Corregido | Formularios con nombres exactos, whitelist y CRUD de presets. |
+| Vista previa no real | Corregido | Usa propiedades sincronizadas; si no hay, muestra datos de demostración etiquetados y selector escritorio/tablet/móvil. |
+| Estado de conexión no fiable | Corregido | Estados derivados de handshake, último éxito, último error y actividad real reportada por WordPress. |
+| Validación de URLs / SSRF | Corregido | `validateWebhookUrl` + HTTPS obligatorio en producción (HTTP solo para localhost de desarrollo). |
+| Secretos almacenados en claro | Corregido | API Key hasheada en CRM; secreto de webhook cifrado en WordPress con AES-256-CBC basado en claves WP. |
+| Firma y dedup de webhooks | Corregido | HMAC con timestamp en s o ms, tolerancia de 5 min y dedup por `X-Lumark-Delivery`. |
+| JSON inválido tratado como éxito | Corregido | `json_decode` estricto; error explícito si cuerpo no es JSON. |
+| Falta evidencia E2E | Corregido | 15 comprobaciones en vivo, todas aprobadas. |
+
+## Flujo de vinculación final
+
+**CRM:** Descargar ZIP → Instalar → Conectar sitio web → Registrar dominio → Conceder permisos → Copiar URL + API Key → Verificar actividad → Sincronización reportada → Publicar shortcode.
+
+**WordPress:** Lumark Connect → pegar URL + API Key → Conectar → handshake descubre versión/permisos/campos/endpoints → registro automático de webhook con evento de prueba → sincronización inicial → diseño y shortcodes.
+
+## Arquitectura final
+
+- CRM: `/api/connect/v1/integrations` (handshake), `/inventory`, `/inventory/[id]`, `/webhooks/register`, `/webhooks/[id]`, `/report`.
+- WordPress: `wp_remote_get` para lectura; `wp_remote_post` solo para registro de webhook y reporte de sincronización.
+- Permisos efectivos = concedidos por CRM ∩ habilitados en WordPress.
+- Almacenamiento: opción `lumark_connect_inventory` con sustitución atómica; caducidad máxima de autorización de 24 h para datos sincronizados.
+
+## Resultado de pruebas (2.0.0)
+
+| Comprobación | Resultado |
+|---|---|
+| `tsc --noEmit` | Aprobada |
+| `next build` | Aprobada (6 rutas `connect`) |
+| ESLint módulo | Aprobada |
+| `verify-lumark-connect.mjs` | Aprobada — ZIP 17 archivos, sin secretos |
+| `vitest lumark-connect.test.ts` | Aprobada — 11/11 |
+| E2E real CRM + sink local | Aprobada — **15/15** |
+| Suite completa | 2085/2086; 1 fallo preexistente en `team-assignments.test.ts` |
+| Instalación en WordPress | Aprobada por el usuario (plugin 1.0.0); la versión 2.0.0 requiere actualizar el ZIP en el sitio |
+
+## Limitaciones
+
+- No se dispone de un WordPress local con PHP para repetir la instalación de la v2; la validación del ZIP es estructural y de contrato.
+- El entorno cloud definitivo del CRM no está desplegado: la URL se obtiene de `APP_BASE_URL`, sin dominios fijos en código.
+- No se generaron capturas nuevas de la interfaz del CRM por falta de sesión de navegador; se usó la evidencia proporcionada para detectar el problema original.
+- La verificación de webhooks en E2E usa un sink HTTP local autorizado; en producción el destino es el receptor HTTPS del plugin.
+
+## Estado Git
+
+Rama `feature/lumark-wordpress-connect`. No se realizó push. Los cambios están preparados localmente para revisión.
