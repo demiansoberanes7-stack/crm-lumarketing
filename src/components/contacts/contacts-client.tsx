@@ -22,6 +22,7 @@ import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { ContactAvatar } from "@/components/avatar";
+import { MemberPicker } from "@/components/member-picker";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,7 @@ export function ContactsClient() {
    */
   const [query, setQuery] = useState("");
   const [estado, setEstado] = useState<"todos" | "prospecto" | "cliente">("todos");
+  const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<ContactDto | null>(null);
   const [viewing, setViewing] = useState<ContactDto | null>(null);
@@ -78,6 +80,7 @@ export function ContactsClient() {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (estado !== "todos") params.set("estado", estado);
+    if (assignedUserId) params.set("assignedUserId", assignedUserId);
     if (showArchived) params.set("archived", "true");
     const res = await fetch(`/api/contacts?${params}`).catch(() => null);
     if (!res?.ok) {
@@ -91,7 +94,7 @@ export function ContactsClient() {
         (a, b) => priorityRank(a.priority ?? null) - priorityRank(b.priority ?? null)
       )
     );
-  }, [query, estado, showArchived]);
+  }, [query, estado, assignedUserId, showArchived]);
 
   useEffect(() => {
     const t = setTimeout(() => void refetch(), 250);
@@ -175,6 +178,7 @@ export function ContactsClient() {
             />
             Ver archivados
           </label>
+          <MemberPicker label="Filtrar responsable" emptyLabel="Todos" value={assignedUserId} onChange={setAssignedUserId} />
           <div className="relative w-full sm:w-auto">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
@@ -327,6 +331,7 @@ export function ContactsClient() {
                           {SOURCE_LABELS[c.source.value]}
                         </Badge>
                       )}
+                      <Badge variant={c.assignedUserName ? "warning" : "secondary"} className="text-[10px]">Responsable: {c.assignedUserName ?? "Sin asignar"}</Badge>
                       <Badge variant="outline" data-estado={c.estado ?? "prospecto"} className="text-[10px]">
                         {c.estado === "cliente" ? "Cliente activo" : "Prospecto"}
                       </Badge>
@@ -598,6 +603,7 @@ function ContactDetailDialog({
           )}
           <DetailField label="Prioridad" value={contact.priority ?? null} tone={priorityTone} />
           <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : "Activo"} tone={statusTone} />
+          <DetailField label="Responsable" value={contact.assignedUserName ?? "Sin asignar"} />
         </dl>
 
         <div
@@ -716,6 +722,7 @@ function EditDialog({
   const [name, setName] = useState(contact.name);
   const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.estado ?? "prospecto");
   const [phone, setPhone] = useState(contact.phone ?? "");
+  const [assignedUserId, setAssignedUserId] = useState<string | null>(contact.assignedUserId ?? null);
   const [email, setEmail] = useState(((contact.ficha as Record<string, unknown>)?.email as string) ?? "");
   const [interests, setInterests] = useState(((contact.ficha as Record<string, unknown>)?.interests as string) ?? "");
   const originalEmail = ((contact.ficha as Record<string, unknown>)?.email as string) ?? "";
@@ -799,6 +806,12 @@ function EditDialog({
               placeholder="correo@ejemplo.com"
             />
           </div>
+          <MemberPicker
+            value={assignedUserId}
+            onChange={setAssignedUserId}
+            label="Responsable del cliente"
+            emptyLabel="Sin asignar"
+          />
           <MediumPicker
             idPrefix="edit"
             medium={medium}
@@ -900,6 +913,7 @@ function EditDialog({
             onClick={() => {
               const patch: Record<string, unknown> = { name: name.trim(), estado: tipo };
               if (phone !== (contact.phone ?? "")) patch.phone = phone || null;
+              if (assignedUserId !== (contact.assignedUserId ?? null)) patch.assignedUserId = assignedUserId;
               patch.medium = medium || null;
               patch.mediumDetail = medium === "red_social" ? mediumDetail || null : null;
               patch.source = source || null;

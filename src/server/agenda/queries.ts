@@ -1,4 +1,4 @@
-import { desc, eq, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { asc, desc, eq, gte, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { BookingDto } from "@/lib/agenda/dto";
@@ -25,6 +25,11 @@ export type ListBookingsOptions = {
    * se imprimen en otra, el borde del mes y lo que se ve no cuadran.
    */
   timezone?: string;
+  /** La lista de próximas citas requiere inicios desde este instante. */
+  scheduledAfterUtc?: Date;
+  upcomingOnly?: boolean;
+  ascending?: boolean;
+  limit?: number;
 };
 
 export async function listBookings(
@@ -44,6 +49,12 @@ export async function listBookings(
     );
   }
   if (opts?.toUtc) filters.push(lt(schema.booking.scheduledAt, opts.toUtc));
+  if (opts?.scheduledAfterUtc) {
+    filters.push(gte(schema.booking.scheduledAt, opts.scheduledAfterUtc));
+  }
+  if (opts?.upcomingOnly) {
+    filters.push(eq(schema.booking.kind, "session"), eq(schema.booking.status, "agendada"));
+  }
   if (opts?.userId) {
     filters.push(
       or(
@@ -66,10 +77,10 @@ export async function listBookings(
     .where(
       scoped(schema.booking.organizationId, organizationId, ...filters)
     )
-    .orderBy(desc(schema.booking.scheduledAt))
+    .orderBy(opts?.ascending ? asc(schema.booking.scheduledAt) : desc(schema.booking.scheduledAt))
     // Con ventana se dibuja un mes completo: 200 se quedan cortos en un
     // negocio ocupado. Sin ventana (la tabla de siempre) basta lo reciente.
-    .limit(opts?.fromUtc || opts?.toUtc ? 500 : 200);
+    .limit(opts?.limit ?? (opts?.fromUtc || opts?.toUtc ? 500 : 200));
 
   return rows.map((r) => {
     const scheduledAtUtc = r.booking.scheduledAt.toISOString();

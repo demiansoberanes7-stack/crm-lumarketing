@@ -54,7 +54,7 @@ export async function createPropertyOffer(input: {
   await ensurePropertyOffersSchema();
   await ensureCatalogFichaSchema();
   const db = getDb();
-  const [contact] = await db.select({ id: schema.contact.id }).from(schema.contact)
+  const [contact] = await db.select({ id: schema.contact.id, assignedUserId: schema.contact.assignedUserId }).from(schema.contact)
     .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, input.contactId))).limit(1);
   if (!contact) throw new Error("Selecciona un cliente o prospecto de esta organización.");
 
@@ -62,7 +62,8 @@ export async function createPropertyOffer(input: {
     .where(scoped(schema.catalogProduct.organizationId, input.organizationId, eq(schema.catalogProduct.id, input.propertyId))).limit(1);
   if (!property || property.tipo !== "inmueble") throw new Error("Selecciona una propiedad válida del inventario.");
 
-  await validateProjectMember(input.organizationId, input.advisorUserId ?? null);
+  const advisorUserId = input.advisorUserId === undefined ? contact.assignedUserId : input.advisorUserId;
+  await validateProjectMember(input.organizationId, advisorUserId);
   const amount = property.price;
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("El monto de la oferta debe ser mayor a cero.");
 
@@ -76,7 +77,7 @@ export async function createPropertyOffer(input: {
       code,
       contactId: input.contactId,
       propertyId: input.propertyId,
-      advisorUserId: input.advisorUserId ?? null,
+      advisorUserId: advisorUserId ?? null,
       status: "negociacion",
       currency: property.currency,
       askingPriceCents: property.price,

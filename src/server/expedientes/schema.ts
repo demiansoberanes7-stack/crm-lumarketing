@@ -19,12 +19,15 @@ export function ensureExpedientesSchema(): Promise<void> {
           title varchar(255) NOT NULL,
           status varchar(20) NOT NULL DEFAULT 'abierto',
           created_by varchar(255),
+          assigned_user_id varchar(255),
           created_at timestamp NOT NULL DEFAULT now()
         )
       `);
+      await db.execute(sql`ALTER TABLE expediente ADD COLUMN IF NOT EXISTS assigned_user_id varchar(255)`);
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS expediente_org_idx ON expediente (organization_id)
       `);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS expediente_org_assigned_user_idx ON expediente (organization_id, assigned_user_id)`);
       await db.execute(sql`
         CREATE TABLE IF NOT EXISTS expediente_documento (
           id varchar(255) PRIMARY KEY NOT NULL,

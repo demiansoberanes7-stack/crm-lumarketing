@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
 import { formatMoneyCents } from "@/lib/money";
+import { MemberPicker, type CrmMember } from "@/components/member-picker";
 
 type Contrato = {
   id: string;
@@ -16,6 +17,8 @@ type Contrato = {
   status: string;
   startDate: string;
   endDate: string;
+  assignedUserId: string | null;
+  assignedUserName?: string | null;
 };
 
 type Contacto = {
@@ -24,6 +27,8 @@ type Contacto = {
   phone: string | null;
   notes: string | null;
   stageName: string | null;
+  assignedUserId: string | null;
+  assignedUserName?: string | null;
 };
 
 type Documento = {
@@ -35,9 +40,9 @@ type Documento = {
 };
 type ExpedienteFolder = { id: string; name: string; path: string; parentPath: string | null };
 
-type Dossier = { id: string; title: string; status: string; createdAt: string };
+type Dossier = { id: string; title: string; status: string; createdAt: string; assignedUserId: string | null; assignedUserName?: string | null };
 
-type Selected = { scope: "contrato" | "cliente" | "expediente"; ownerId: string; title: string };
+type Selected = { scope: "contrato" | "cliente" | "expediente"; ownerId: string; title: string; assignedUserId: string | null; assignedUserName: string | null };
 
 type Tab = "todos" | "contratos" | "clientes";
 
@@ -49,6 +54,8 @@ export function ExpedientesClient() {
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [showNew, setShowNew] = useState(false);
   const [newTitle, setNewTitle] = useState("");
+  const [newAssignedUserId, setNewAssignedUserId] = useState<string | null>(null);
+  const [members, setMembers] = useState<CrmMember[]>([]);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [documents, setDocuments] = useState<Documento[]>([]);
   const [folders, setFolders] = useState<ExpedienteFolder[]>([]);
@@ -62,6 +69,7 @@ export function ExpedientesClient() {
   const [docName, setDocName] = useState("");
   const [error, setError] = useState("");
   const [createError, setCreateError] = useState("");
+  const [assignmentError, setAssignmentError] = useState("");
 
   const loadDocuments = useCallback(async (scope: string, ownerId: string) => {
     const [res, folderRes] = await Promise.all([
@@ -82,10 +90,11 @@ export function ExpedientesClient() {
 
   useEffect(() => {
     void (async () => {
-      const [rentasRes, contactsRes, dossiersRes] = await Promise.all([
+      const [rentasRes, contactsRes, dossiersRes, membersRes] = await Promise.all([
         fetch("/api/rentas/contratos").catch(() => null),
         fetch("/api/contacts").catch(() => null),
         fetch("/api/expedientes").catch(() => null),
+        fetch("/api/members").catch(() => null),
       ]);
       if (rentasRes?.ok) {
         const rentas = (await rentasRes.json()) as { contracts: Contrato[] };
@@ -103,6 +112,10 @@ export function ExpedientesClient() {
         setDossiers([]);
         setError("No se pudo leer la lista de expedientes.");
       }
+      if (membersRes?.ok) {
+        const data = await membersRes.json() as { members: CrmMember[] };
+        setMembers(data.members ?? []);
+      }
     })();
   }, []);
 
@@ -113,12 +126,42 @@ export function ExpedientesClient() {
 
   async function openExpediente(next: Selected) {
     setSelected(next);
+    setAssignmentError("");
     setUploadError("");
     setFolderError("");
     setFolderParent("");
     setFolderName("");
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     await loadDocuments(next.scope, next.ownerId);
+  }
+
+  async function cambiarResponsable(assignedUserId: string | null) {
+    if (!selected) return;
+    setAssignmentError("");
+    const endpoint = selected.scope === "expediente"
+      ? `/api/expedientes/${selected.ownerId}`
+      : selected.scope === "cliente"
+        ? `/api/contacts/${selected.ownerId}`
+        : `/api/rentas/contratos/${selected.ownerId}`;
+    const response = await fetch(endpoint, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ assignedUserId }),
+    }).catch(() => null);
+    if (!response?.ok) {
+      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setAssignmentError(data?.error?.message ?? "No se pudo actualizar el responsable.");
+      return;
+    }
+    const assignedUserName = members.find((member) => member.userId === assignedUserId)?.name ?? null;
+    setSelected((current) => current ? { ...current, assignedUserId, assignedUserName } : current);
+    if (selected.scope === "expediente") {
+      setDossiers((current) => current.map((dossier) => dossier.id === selected.ownerId ? { ...dossier, assignedUserId, assignedUserName } : dossier));
+    } else if (selected.scope === "cliente") {
+      setContactos((current) => current.map((contact) => contact.id === selected.ownerId ? { ...contact, assignedUserId, assignedUserName } : contact));
+    } else {
+      setContratos((current) => current.map((contract) => contract.id === selected.ownerId ? { ...contract, assignedUserId, assignedUserName } : contract));
+    }
   }
 
   async function crearSubcarpeta() {
@@ -182,7 +225,7 @@ export function ExpedientesClient() {
     const res = await fetch("/api/expedientes", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title }),
+      body: JSON.stringify({ title, assignedUserId: newAssignedUserId }),
     }).catch(() => null);
     if (!res?.ok) {
       const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
@@ -191,13 +234,14 @@ export function ExpedientesClient() {
     }
     const data = (await res.json()) as { id: string };
     setNewTitle("");
+    setNewAssignedUserId(null);
     setShowNew(false);
     const dossiersRes = await fetch("/api/expedientes").catch(() => null);
     if (dossiersRes?.ok) {
       const dossiersData = (await dossiersRes.json()) as { dossiers: Dossier[] };
       setDossiers(dossiersData.dossiers ?? []);
     }
-    await openExpediente({ scope: "expediente", ownerId: data.id, title });
+    await openExpediente({ scope: "expediente", ownerId: data.id, title, assignedUserId: newAssignedUserId, assignedUserName: members.find((member) => member.userId === newAssignedUserId)?.name ?? null });
   }
 
   async function eliminarExpediente(id: string) {
@@ -260,6 +304,16 @@ export function ExpedientesClient() {
               <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>Cerrar</Button>
             </CardHeader>
             <CardContent className="space-y-3">
+              <div className="max-w-sm">
+                <MemberPicker
+                  members={members}
+                  value={selected.assignedUserId}
+                  onChange={(userId) => void cambiarResponsable(userId)}
+                  label="Responsable"
+                  emptyLabel="Sin asignar"
+                />
+              </div>
+              {assignmentError && <p role="alert" className="text-xs text-danger-text">{assignmentError}</p>}
               {uploadError && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{uploadError}</p>}
               <div data-expediente-alta className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
@@ -349,6 +403,9 @@ export function ExpedientesClient() {
                 <label className="text-xs text-muted-foreground" htmlFor="expediente-titulo">Título</label>
                 <Input id="expediente-titulo" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Ej. Expediente cliente Lumark" />
               </div>
+              <div className="min-w-56 flex-1">
+                <MemberPicker members={members} value={newAssignedUserId} onChange={setNewAssignedUserId} label="Responsable" emptyLabel="Sin asignar" />
+              </div>
               <Button onClick={() => void crearExpediente()} disabled={!newTitle.trim()}>Crear expediente</Button>
             </CardContent>
             {createError && <p role="alert" className="px-4 pb-3 text-sm text-danger-text">{createError}</p>}
@@ -361,13 +418,14 @@ export function ExpedientesClient() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {dossiers.filter((d) => !query.trim() || d.title.toLowerCase().includes(query.trim().toLowerCase())).map((dossier) => (
                 <Card key={dossier.id} data-expediente-id={dossier.id}>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">{dossier.title}</CardTitle>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm">{dossier.title}</CardTitle>
+                      <p className="text-xs text-muted-foreground">Responsable: {dossier.assignedUserName ?? "Sin asignar"}</p>
                   </CardHeader>
                   <CardContent className="flex items-center justify-between gap-2">
                     <Badge variant="success">{dossier.status}</Badge>
                     <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "expediente", ownerId: dossier.id, title: dossier.title })}>Abrir</Button>
+                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "expediente", ownerId: dossier.id, title: dossier.title, assignedUserId: dossier.assignedUserId, assignedUserName: dossier.assignedUserName ?? null })}>Abrir</Button>
                       <Button size="sm" variant="destructive" onClick={() => void eliminarExpediente(dossier.id)}>Eliminar</Button>
                     </div>
                   </CardContent>
@@ -396,7 +454,8 @@ export function ExpedientesClient() {
                       </div>
                       <p>Renta: {formatMoneyCents(contrato.monthlyRent, contrato.currency)}</p>
                       <p>Vigencia: {contrato.startDate} — {contrato.endDate}</p>
-                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "contrato", ownerId: contrato.id, title: contrato.tenantName })}>
+                      <p>Responsable: {contrato.assignedUserName ?? "Sin asignar"}</p>
+                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "contrato", ownerId: contrato.id, title: contrato.tenantName, assignedUserId: contrato.assignedUserId, assignedUserName: contrato.assignedUserName ?? null })}>
                         Abrir expediente
                       </Button>
                     </CardContent>
@@ -422,8 +481,9 @@ export function ExpedientesClient() {
                     <CardContent className="space-y-1 text-xs text-muted-foreground">
                       <p>{contacto.phone ?? "Sin teléfono"}</p>
                       {contacto.stageName && <Badge variant="outline">{contacto.stageName}</Badge>}
+                      <p>Responsable: {contacto.assignedUserName ?? "Sin asignar"}</p>
                       {contacto.notes && <p className="line-clamp-2">{contacto.notes}</p>}
-                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "cliente", ownerId: contacto.id, title: contacto.name })}>
+                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "cliente", ownerId: contacto.id, title: contacto.name, assignedUserId: contacto.assignedUserId, assignedUserName: contacto.assignedUserName ?? null })}>
                         Abrir expediente
                       </Button>
                     </CardContent>

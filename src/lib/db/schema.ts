@@ -240,6 +240,11 @@ export const contact = pgTable(
     nameSource: varchar("name_source", { length: 20 })
       .notNull()
       .default("perfil"),
+    /** Miembro responsable de la relación comercial con este contacto. */
+    assignedUserId: varchar("assigned_user_id", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
     notes: text("notes"),
     ficha: jsonb("ficha"),
     source: varchar("source", { length: 20 }),
@@ -280,6 +285,7 @@ export const contact = pgTable(
     ),
     index("contact_org_wa_user_id_idx").on(t.organizationId, t.waUserId),
     index("contact_org_name_idx").on(t.organizationId, t.name),
+    index("contact_org_assigned_user_idx").on(t.organizationId, t.assignedUserId),
     index("contact_org_customer_since_idx")
       .on(t.organizationId, t.customerSince)
       .where(sql`${t.customerSince} IS NOT NULL`),
@@ -1907,6 +1913,11 @@ export const rentalContract = pgTable(
     paymentDay: integer("payment_day").notNull().default(1),
     status: varchar("status", { length: 20 }).notNull().default("vigente"),
     notes: text("notes"),
+    /** Responsable heredado del contacto por defecto; admite cambios por contrato. */
+    assignedUserId: varchar("assigned_user_id", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
     createdBy: varchar("created_by", { length: 255 }).references(
       () => user.id,
       { onDelete: "set null" }
@@ -1917,6 +1928,7 @@ export const rentalContract = pgTable(
   (t) => [
     index("rental_contract_org_idx").on(t.organizationId),
     index("rental_contract_org_status_idx").on(t.organizationId, t.status),
+    index("rental_contract_org_assigned_user_idx").on(t.organizationId, t.assignedUserId),
   ]
 );
 
@@ -1936,9 +1948,17 @@ export const expediente = pgTable(
       () => user.id,
       { onDelete: "set null" }
     ),
+    /** Responsable propio, heredado del cliente al crear si no se cambia. */
+    assignedUserId: varchar("assigned_user_id", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("expediente_org_idx").on(t.organizationId)]
+  (t) => [
+    index("expediente_org_idx").on(t.organizationId),
+    index("expediente_org_assigned_user_idx").on(t.organizationId, t.assignedUserId),
+  ]
 );
 
 export const expedienteDocumento = pgTable(

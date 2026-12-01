@@ -58,7 +58,6 @@ export async function createProject(
     assignedUserId?: string;
   }
 ): Promise<string> {
-  await validateProjectMember(organizationId, input.assignedUserId);
   const template = await resolveProjectTemplate(organizationId, input.projectType);
   const projectType = template.key;
   if (input.contactId) {
@@ -79,6 +78,15 @@ export async function createProject(
     if (quoteRow.archivedAt) throw new ProjectError(422, "La cotización está archivada");
     quoteContactId = quoteRow.contactId;
   }
+  const linkedContactId = input.contactId ?? quoteContactId ?? null;
+  const [linkedContact] = linkedContactId
+    ? await getDb().select({ assignedUserId: schema.contact.assignedUserId }).from(schema.contact)
+      .where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, linkedContactId))).limit(1)
+    : [];
+  const assignedUserId = input.assignedUserId === undefined
+    ? linkedContact?.assignedUserId ?? undefined
+    : input.assignedUserId;
+  await validateProjectMember(organizationId, assignedUserId);
   const stages = await getProjectStages(organizationId);
   const stepDefs = templateStepDefs(template);
   const created = await getDb().transaction(async (db) => {
@@ -103,7 +111,7 @@ export async function createProject(
     prioridad: input.prioridad ?? null,
     riesgo: input.riesgo ?? null,
     notas: input.notas ?? null,
-    assignedUserId: input.assignedUserId ?? null,
+    assignedUserId: assignedUserId ?? null,
   });
 
   // Vínculo cotización → proyecto (índice único por org: una cotización, un
@@ -308,8 +316,10 @@ export async function createTask(
   }
 ): Promise<string> {
   const db = getDb();
-  if (!await getProject(organizationId, projectId)) throw new ProjectError(404, "Proyecto no encontrado");
-  await validateProjectMember(organizationId, input.assigneeId);
+  const project = await getProject(organizationId, projectId);
+  if (!project) throw new ProjectError(404, "Proyecto no encontrado");
+  const assigneeId = input.assigneeId === undefined ? project.assignedUserId ?? undefined : input.assigneeId;
+  await validateProjectMember(organizationId, assigneeId);
   const id = newId("projectTask");
 
   await db.insert(schema.projectTask).values({
@@ -318,7 +328,7 @@ export async function createTask(
     projectId,
     title: input.title,
     description: input.description ?? null,
-    assigneeId: input.assigneeId ?? null,
+    assigneeId: assigneeId ?? null,
     priority: input.prioridad ?? null,
     estado: input.estado ?? "no_empezado",
     dueDate: input.dueDate ?? null,

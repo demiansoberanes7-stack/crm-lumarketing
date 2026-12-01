@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useId, useState } from "react";
 import { taskRequest } from "@/components/tasks/api";
+import { teamRoleLabel } from "@/lib/auth/team-roles";
 
-export type CrmMember = { userId: string; name: string; email: string };
+export type CrmMember = { userId: string; name: string; email: string; role?: string };
 
 export function MemberPicker({ value, onChange, members, disabled, label = "Responsable", emptyLabel = "Sin asignar" }: {
   value: string | null; onChange: (userId: string | null) => void; members?: CrmMember[]; disabled?: boolean; label?: string; emptyLabel?: string;
@@ -22,7 +23,7 @@ export function MemberPicker({ value, onChange, members, disabled, label = "Resp
     <select id={id} className="mt-1 w-full rounded-md border bg-background p-2" disabled={disabled} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
       <option value="">{emptyLabel}</option>
       {value && !choices.some((m) => m.userId === value) && <option value={value}>Miembro no disponible</option>}
-      {choices.map((m) => <option key={m.userId} value={m.userId}>{m.name || m.email}</option>)}
+      {choices.map((m) => <option key={m.userId} value={m.userId}>{m.name || m.email} · {teamRoleLabel(m.role ?? "member")}</option>)}
     </select>
     {error && <span role="alert" className="text-destructive">{error}</span>}
   </div>;

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ContactPicker } from "@/components/contact-picker";
+import { MemberPicker } from "@/components/member-picker";
 import { zonedInputToUtc } from "@/lib/caltodo";
 import { isValidTimeZone } from "@/lib/time/slots";
 import {
@@ -36,6 +37,7 @@ export type NewBookingDraft = {
   title: string | null;
   location: string | null;
   notes: string | null;
+  assignedUserId?: string | null;
 };
 
 /**
@@ -66,6 +68,7 @@ export type DraftInput = {
   location: string;
   notes: string;
   timezone: string;
+  assignedUserId?: string | null;
 };
 
 export function buildDraft(
@@ -99,6 +102,7 @@ export function buildDraft(
       title: input.kind === "session" ? text(input.title) : null,
       location: text(input.location),
       notes: text(input.notes),
+      ...(input.assignedUserId !== undefined ? { assignedUserId: input.assignedUserId } : {}),
     },
   };
 }
@@ -124,6 +128,7 @@ export function AgendaForm({
 }) {
   const [kind, setKind] = useState<"session" | "block">("session");
   const [contactId, setContactId] = useState<string | null>(null);
+  const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
   const [day, setDay] = useState(preset?.dayIso ?? "");
   const [start, setStart] = useState(
     preset?.startMinutes != null ? hhmm(preset.startMinutes) : ""
@@ -167,6 +172,7 @@ export function AgendaForm({
     const built = buildDraft({
       kind,
       contactId,
+      assignedUserId,
       day,
       start,
       durationMinutes: effectiveDuration,
@@ -210,7 +216,18 @@ export function AgendaForm({
       </div>
 
       {kind === "session" && (
-        <ContactPicker value={contactId} onChange={setContactId} />
+        <>
+          <ContactPicker value={contactId} onChange={(id, contact) => {
+            setContactId(id);
+            setAssignedUserId(contact?.assignedUserId ?? null);
+          }} />
+          <MemberPicker
+            value={assignedUserId}
+            onChange={setAssignedUserId}
+            label="Responsable de la cita"
+            emptyLabel="Heredar del cliente"
+          />
+        </>
       )}
 
       {kind === "session" && (

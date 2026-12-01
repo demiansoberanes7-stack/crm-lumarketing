@@ -111,6 +111,8 @@ export type FichaDto = Record<string, FichaValue>;
 
 export type ContactDto = {
   id: string;
+  assignedUserId?: string | null;
+  assignedUserName?: string | null;
   name: string;
   /** null en contactos que llegaron solo con BSUID (003). */
   phone: string | null;

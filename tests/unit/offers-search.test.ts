@@ -17,6 +17,9 @@ describe("ofertas y búsqueda global", () => {
     expect(events).not.toContain('"oferta_inicial"');
     expect(pdf).toContain("Fotos de la propiedad");
     expect(pdf).toContain("Descripción de la propiedad");
+    expect(pdf).toContain("getBusinessSettings");
+    expect(pdf).toContain("tryLoadLogo");
+    expect(pdf).toContain("branding.pdfColors.accent");
     expect(pdf).not.toContain("offer.propertyCode");
     expect(existsSync(path.join(RAIZ, "src", "app", "api", "ofertas", "[id]", "pdf", "route.ts"))).toBe(true);
   });

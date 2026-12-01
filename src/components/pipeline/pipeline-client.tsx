@@ -60,6 +60,8 @@ export type BoardLead = {
     medium: string | null;
     mediumDetail: string | null;
     ficha: Record<string, unknown> | null;
+    assignedUserId?: string | null;
+    assignedUserName?: string | null;
   };
   conversationId: string | null;
   lastMessageAt: string | null;
@@ -131,7 +133,7 @@ export function PipelineClient() {
 
   // Leads filtrados por canal y fechas (client-side, preserva el DnD optimista)
   const filteredLeads = leads.filter((l) => {
-    if (query.trim() && !`${l.contact.name} ${l.contact.phone ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())) return false;
+    if (query.trim() && !`${l.contact.name} ${l.contact.phone ?? ""} ${l.contact.assignedUserName ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())) return false;
     if (channelFilter !== "all" && l.channel !== channelFilter) return false;
     if (dateFrom && l.createdAt.slice(0, 10) < dateFrom) return false;
     if (dateTo && l.createdAt.slice(0, 10) > dateTo) return false;
@@ -880,6 +882,7 @@ function LeadCard({
             <p className="truncate text-sm font-semibold">{lead.contact.name}</p>
             {lead.priority && <PriorityBadge value={lead.priority} />}
           </div>
+          {lead.contact.assignedUserName && <p className="truncate text-[11px] text-brand-text">Responsable: {lead.contact.assignedUserName}</p>}
           <div className="flex items-center gap-1.5">
             {/* De qué canal vino el trato: se distingue de un vistazo al
                 recorrer la columna, sin abrir cada cajón. */}

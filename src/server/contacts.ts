@@ -9,16 +9,20 @@ import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { upsertFicha } from "@/server/bot/ficha";
 import { effectiveSource } from "@/server/contact-source";
+import { validateProjectMember } from "@/server/projects/members";
 import type { FichaDto, PriorityValue } from "@/lib/types";
 
 export function serializeContact(
   c: typeof schema.contact.$inferSelect,
   stageName: string | null = null,
   priority: PriorityValue | null = null,
-  amountCents: number | null = null
+  amountCents: number | null = null,
+  assignedUserName: string | null = null
 ) {
   return {
     id: c.id,
+    assignedUserId: c.assignedUserId,
+    assignedUserName,
     name: c.name,
     phone: c.phone,
     notes: c.notes,
@@ -124,6 +128,7 @@ export type CreateContactInput = {
   stageId?: string;
   /** Se crea desde la cartera Clientes, no desde una captura de prospecto. */
   isCustomer?: boolean;
+  assignedUserId?: string | null;
 };
 
 export type CreateContactResult =
@@ -132,7 +137,7 @@ export type CreateContactResult =
       contact: ReturnType<typeof serializeContact>;
       lead: { id: string };
     }
-  | { ok: false; code: "medium" | "duplicate" | "no_stage"; message: string };
+  | { ok: false; code: "medium" | "duplicate" | "no_stage" | "member"; message: string };
 
 export async function createContact(
   input: CreateContactInput
@@ -143,6 +148,11 @@ export async function createContact(
   });
   if (!medium.ok) {
     return { ok: false, code: "medium", message: medium.error };
+  }
+  try {
+    await validateProjectMember(input.organizationId, input.assignedUserId);
+  } catch {
+    return { ok: false, code: "member", message: "El responsable debe pertenecer a este equipo." };
   }
 
   const db = getDb();
@@ -155,6 +165,7 @@ export async function createContact(
       id: contactId,
       organizationId: input.organizationId,
       name: input.name,
+      assignedUserId: input.assignedUserId ?? null,
       phone,
       waIdentity: phone,
       notes: input.notes ?? null,
@@ -250,11 +261,12 @@ export type UpdateContactInput = {
   waMarketingOptIn?: boolean;
   /** true = cliente activo; false = prospecto. Ausente = no se toca. */
   isCustomer?: boolean;
+  assignedUserId?: string | null;
 };
 
 export type UpdateContactResult =
   | { ok: true; contact: ReturnType<typeof serializeContact> }
-  | { ok: false; code: "not_found" | "medium"; message: string };
+  | { ok: false; code: "not_found" | "medium" | "member"; message: string };
 
 export async function updateContact(
   input: UpdateContactInput
@@ -262,6 +274,13 @@ export async function updateContact(
   const current = await getContactById(input.organizationId, input.contactId);
   if (!current) {
     return { ok: false, code: "not_found", message: "Contacto no encontrado" };
+  }
+  if (input.assignedUserId !== undefined) {
+    try {
+      await validateProjectMember(input.organizationId, input.assignedUserId);
+    } catch {
+      return { ok: false, code: "member", message: "El responsable debe pertenecer a este equipo." };
+    }
   }
 
   if (input.ficha !== undefined) {
@@ -294,6 +313,7 @@ export async function updateContact(
     set.name = input.name;
     set.nameSource = "manual";
   }
+  if (input.assignedUserId !== undefined) set.assignedUserId = input.assignedUserId;
   if (input.phone !== undefined) {
     // Normaliza al formato canónico (solo dígitos + 521→52): es el mismo
     // formato con el que la ingesta guarda `phone`/`wa_identity`.

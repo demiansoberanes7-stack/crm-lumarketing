@@ -57,6 +57,8 @@ export function BookingsClient() {
   const [timezone, setTimezone] = useState("America/Mexico_City");
   const [today, setToday] = useState("");
   const [bookings, setBookings] = useState<BookingDto[] | null>(null);
+  const [upcomingBookings, setUpcomingBookings] = useState<BookingDto[] | null>(null);
+  const [upcomingFailed, setUpcomingFailed] = useState(false);
   const [slots, setSlots] = useState<SlotDto[]>([]);
   const [listFailed, setListFailed] = useState(false);
   const [availFailed, setAvailFailed] = useState(false);
@@ -72,9 +74,10 @@ export function BookingsClient() {
   const refresh = useCallback(async () => {
     const { from, to } = rangeForView(anchor, view);
     const query = `from=${from}&to=${to}`;
-    const [listRes, availRes] = await Promise.all([
+    const [listRes, availRes, upcomingRes] = await Promise.all([
       fetch(`/api/bookings?${query}`).catch(() => null),
       fetch(`/api/calendar/availability?${query}`).catch(() => null),
+      fetch("/api/bookings?upcoming=1").catch(() => null),
     ]);
 
     if (listRes?.ok) {
@@ -96,6 +99,15 @@ export function BookingsClient() {
       setListFailed(true);
     }
 
+    if (upcomingRes?.ok) {
+      const data = (await upcomingRes.json().catch(() => null)) as { bookings?: BookingDto[] } | null;
+      setUpcomingBookings(data?.bookings ?? []);
+      setUpcomingFailed(false);
+    } else {
+      setUpcomingBookings([]);
+      setUpcomingFailed(true);
+    }
+
     if (availRes?.ok) {
       const data = (await availRes.json().catch(() => null)) as {
         slots?: SlotDto[];
@@ -115,7 +127,9 @@ export function BookingsClient() {
   // La agenda también la mueve la IA: SSE mantiene la vista viva.
   useEvents({ onBookingUpdated: () => void refresh() });
 
-  const selected = bookings?.find((b) => b.id === selectedId) ?? null;
+  const selected = bookings?.find((b) => b.id === selectedId)
+    ?? upcomingBookings?.find((b) => b.id === selectedId)
+    ?? null;
 
   const gridBlocks: GridBlock[] = (bookings ?? []).map((b) => ({
     id: b.id,
@@ -197,10 +211,6 @@ export function BookingsClient() {
     setSelectedId(null);
     setError(null);
   }
-
-  const ordered = [...(bookings ?? [])].sort(
-    (a, b) => Date.parse(a.scheduledAtUtc) - Date.parse(b.scheduledAtUtc)
-  );
 
   return (
     <div className="space-y-4">
@@ -327,50 +337,6 @@ export function BookingsClient() {
             </p>
           )}
 
-          {ordered.length > 0 && (
-            <ul className="divide-y rounded-md border">
-              {ordered.slice(0, 60).map((b) => (
-              <li key={b.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(b.id)}
-                  className={`flex w-full flex-wrap items-center gap-2 p-2 text-left text-sm hover:bg-accent ${
-                    selectedId === b.id ? "bg-accent" : ""
-                  }`}
-                >
-                  <span className="text-text-3">
-                    {b.weekday} {b.date} · {b.time}
-                  </span>
-                  <span className="font-medium">
-                    {b.title ?? (b.kind === "block" ? "Bloqueo" : "Cita")}
-                  </span>
-                  {b.contact && (
-                    <span className="text-text-2">{b.contact.name}</span>
-                  )}
-                  <Badge
-                    variant={
-                      b.status === "cancelada"
-                        ? "secondary"
-                        : b.status === "realizada"
-                          ? "success"
-                          : "default"
-                    }
-                  >
-                    {STATUS_LABEL[b.status]}
-                  </Badge>
-                  <span className="text-xs text-text-3">
-                    {b.durationMinutes} min
-                  </span>
-                  {b.assigneeName && (
-                    <span className="text-xs text-text-3">
-                      {b.assigneeName}
-                    </span>
-                  )}
-                </button>
-              </li>
-              ))}
-            </ul>
-          )}
         </div>
 
         <div className="space-y-4">
@@ -385,10 +351,18 @@ export function BookingsClient() {
               onClose={() => setSelectedId(null)}
             />
           ) : (
-            <aside className="rounded-md border border-dashed p-4 text-sm text-text-3">
-              Selecciona una cita en la rejilla para verla y editarla. Pincha un
-              hueco libre para agendar ahí.
-            </aside>
+            <UpcomingBookings
+              bookings={upcomingBookings ?? []}
+              loading={upcomingBookings === null && !upcomingFailed}
+              failed={upcomingFailed}
+              timezone={timezone}
+              onRetry={() => void refresh()}
+              onSelect={(booking) => {
+                setSelectedId(booking.id);
+                setFormOpen(false);
+                setError(null);
+              }}
+            />
           )}
           {availFailed && (
             <LoadError
@@ -400,5 +374,66 @@ export function BookingsClient() {
         </div>
       </div>
     </div>
+  );
+}
+
+function UpcomingBookings({
+  bookings,
+  loading,
+  failed,
+  timezone,
+  onRetry,
+  onSelect,
+}: {
+  bookings: BookingDto[];
+  loading: boolean;
+  failed: boolean;
+  timezone: string;
+  onRetry: () => void;
+  onSelect: (booking: BookingDto) => void;
+}) {
+  return (
+    <aside className="flex max-h-[calc(100dvh-12rem)] min-h-[28rem] flex-col rounded-xl border bg-card p-4 sm:p-5" aria-label="Próximas citas">
+      <header className="mb-3">
+        <h2 className="text-lg font-semibold">Próximas citas</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Ordenadas de la más cercana a la más lejana</p>
+      </header>
+      {failed ? (
+        <LoadError
+          message="No se pudieron cargar las próximas citas."
+          detail="La lista no está vacía: no se pudo consultar la agenda."
+          onRetry={onRetry}
+        />
+      ) : loading ? (
+        <p className="py-4 text-sm text-muted-foreground">Cargando próximas citas…</p>
+      ) : bookings.length === 0 ? (
+        <p className="py-4 text-sm text-muted-foreground">No hay citas próximas registradas.</p>
+      ) : (
+        <ol className="min-h-0 flex-1 divide-y overflow-y-auto">
+          {bookings.map((booking) => {
+            const date = new Intl.DateTimeFormat("es-MX", {
+              day: "numeric",
+              month: "short",
+              timeZone: timezone,
+            }).format(new Date(booking.scheduledAtUtc));
+            const details = [booking.contact?.name, booking.assigneeName].filter(Boolean).join(" · ");
+            return (
+              <li key={booking.id}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(booking)}
+                  className="flex w-full flex-col items-start gap-2 py-4 text-left transition-colors hover:bg-accent/50"
+                >
+                  <span className="text-xs font-semibold text-brand-text">{date} · {booking.time}</span>
+                  <span className="text-sm font-semibold">{booking.title ?? booking.contact?.name ?? "Cita"}</span>
+                  {details && <span className="text-sm text-muted-foreground">{details}</span>}
+                  <Badge variant="success">{STATUS_LABEL[booking.status]}</Badge>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </aside>
   );
 }

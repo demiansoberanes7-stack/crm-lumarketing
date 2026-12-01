@@ -84,6 +84,10 @@ export async function ensureServiceOrderTx(
 
   const id = newId("serviceOrder");
   const code = await nextServiceOrderCode(db, input.organizationId);
+  const [project] = await db.select({ assignedUserId: schema.project.assignedUserId })
+    .from(schema.project)
+    .where(scoped(schema.project.organizationId, input.organizationId, eq(schema.project.id, input.projectId)))
+    .limit(1);
   await db.insert(schema.serviceOrder).values({
     id,
     organizationId: input.organizationId,
@@ -95,7 +99,7 @@ export async function ensureServiceOrderTx(
     description: input.description ?? null,
     status: input.status ?? "pendiente",
     priority: input.priority ?? null,
-    assignedUserId: input.assignedUserId ?? null,
+    assignedUserId: input.assignedUserId ?? project?.assignedUserId ?? null,
     createdBy: input.createdBy ?? null,
   });
   await db.insert(schema.serviceOrderEvent).values({

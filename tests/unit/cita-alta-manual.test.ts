@@ -51,6 +51,11 @@ describe("buildDraft", () => {
     expect(madrid.ok && madrid.draft.startUtc).toBe("2026-08-05T07:00:00.000Z");
   });
 
+  it("conserva el responsable elegido para la cita", () => {
+    const draft = buildDraft({ ...base, assignedUserId: "user_1" });
+    expect(draft.ok && draft.draft.assignedUserId).toBe("user_1");
+  });
+
   it("un bloqueo no es una reunión con nadie: sin contacto ni motivo", () => {
     const draft = buildDraft({
       ...base,

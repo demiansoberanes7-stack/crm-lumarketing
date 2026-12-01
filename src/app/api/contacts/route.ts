@@ -1,4 +1,4 @@
-import { desc, eq, inArray, isNull, isNotNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, isNotNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -21,6 +21,7 @@ export const GET = withAuth(async (session, req: Request) => {
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
   const stage = url.searchParams.get("stage")?.trim();
+  const assignedUserId = url.searchParams.get("assignedUserId")?.trim();
   // `won=1` conserva su contrato histórico, pero ahora lee la marca sticky del
   // contacto: archivar o quitar una oportunidad del Pipeline no elimina al cliente.
   const estadoParam = url.searchParams.get("estado");
@@ -98,6 +99,7 @@ export const GET = withAuth(async (session, req: Request) => {
         session.organizationId,
         search,
         stageContactIds ? inArray(schema.contact.id, stageContactIds) : undefined,
+        assignedUserId ? eq(schema.contact.assignedUserId, assignedUserId) : undefined,
         soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
         soloProspectos ? isNull(schema.contact.customerSince) : undefined
       )
@@ -105,17 +107,28 @@ export const GET = withAuth(async (session, req: Request) => {
     .orderBy(desc(schema.contact.updatedAt))
     .limit(200);
 
-  const contacts = rows
-    .filter((c) => includeArchived || !c.archivedAt)
-    .map((c) =>
-      serializeContact(
-        c,
-        stageByContact.get(c.id) ?? null,
-        (priorityByContact.get(c.id) ?? null) as "alta" | "media" | "baja" | null,
-        amountByContact.get(c.id) ?? null
-      )
-    );
-  return Response.json({ contacts });
+  const contacts = rows.filter((c) => includeArchived || !c.archivedAt);
+  const assignedIds = [...new Set(contacts.flatMap((c) => c.assignedUserId ? [c.assignedUserId] : []))];
+  const assignedRows = assignedIds.length
+    ? await db.select({ userId: schema.member.userId, name: schema.user.name })
+      .from(schema.member)
+      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+      .where(and(
+        scoped(schema.member.organizationId, session.organizationId),
+        inArray(schema.member.userId, assignedIds)
+      ))
+    : [];
+  const assignedNames = new Map(assignedRows.map((row) => [row.userId, row.name]));
+  const serializedContacts = contacts.map((c) =>
+    serializeContact(
+      c,
+      stageByContact.get(c.id) ?? null,
+      (priorityByContact.get(c.id) ?? null) as "alta" | "media" | "baja" | null,
+      amountByContact.get(c.id) ?? null,
+      c.assignedUserId ? assignedNames.get(c.assignedUserId) ?? null : null
+    )
+  );
+  return Response.json({ contacts: serializedContacts });
 });
 
 const createSchema = z.object({
@@ -142,6 +155,7 @@ const createSchema = z.object({
   mediumDetail: z.unknown().optional(),
   /** Etapa inicial del lead; si no viene, la primera abierta del tablero. */
   stageId: z.string().min(1).optional(),
+  assignedUserId: z.string().min(1).max(255).nullable().optional(),
 });
 
 export const POST = withAuth(async (session, req: Request) => {

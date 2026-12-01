@@ -149,6 +149,9 @@ export function LeadDrawer({
                 <p className="text-xs text-text-3">
                   {formatPhone(lead.contact.phone)}
                 </p>
+                <p className="mt-1 truncate text-xs font-medium text-brand-text">
+                  Responsable: {lead.contact.assignedUserName ?? "Sin asignar"}
+                </p>
               </div>
             </div>
 

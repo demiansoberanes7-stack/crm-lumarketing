@@ -25,6 +25,7 @@ export const GET = withAuth(async (session, req: Request) => {
       conversationChannel: schema.conversation.channel,
       conversationLastMessageAt: schema.conversation.lastMessageAt,
       conversationUnreadCount: schema.conversation.unreadCount,
+      assignedUserName: schema.user.name,
     })
     .from(schema.lead)
     .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
@@ -36,6 +37,11 @@ export const GET = withAuth(async (session, req: Request) => {
         eq(schema.conversation.isTest, false)
       )
     )
+    .leftJoin(schema.member, and(
+      eq(schema.member.userId, schema.contact.assignedUserId),
+      eq(schema.member.organizationId, session.organizationId)
+    ))
+    .leftJoin(schema.user, eq(schema.user.id, schema.member.userId))
     .where(
       and(
         scoped(
@@ -84,6 +90,8 @@ export const GET = withAuth(async (session, req: Request) => {
         medium: r.contact.medium,
         mediumDetail: r.contact.mediumDetail,
         ficha: (r.contact.ficha as Record<string, unknown> | null) ?? null,
+        assignedUserId: r.contact.assignedUserId,
+        assignedUserName: r.assignedUserName,
       },
       conversationId: r.conversationId,
       lastMessageAt: r.conversationLastMessageAt?.toISOString() ?? null,

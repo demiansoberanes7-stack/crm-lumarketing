@@ -694,6 +694,13 @@
       "when": 1792000000040,
       "tag": "0099_property_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1792000000041,
+      "tag": "0100_assigned_team_members",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,9 @@ import {
   updateContact,
 } from "@/server/contacts";
 import { ensureContactInPipeline } from "@/server/leads/contact-pipeline";
+import { getDb, schema } from "@/lib/db";
+import { and, eq } from "drizzle-orm";
+import { scoped } from "@/lib/db/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +21,22 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   const contact = await getContactById(session.organizationId, id);
   if (!contact) return apiError(404, "not_found", "Contacto no encontrado");
   const stageRow = await getContactStage(session.organizationId, id);
+  const [assigned] = contact.assignedUserId
+    ? await getDb().select({ name: schema.user.name })
+      .from(schema.member)
+      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+      .where(and(
+        scoped(schema.member.organizationId, session.organizationId),
+        eq(schema.member.userId, contact.assignedUserId)
+      )).limit(1)
+    : [];
   return Response.json({
     contact: serializeContact(
       contact,
       stageRow?.stage.name ?? null,
       null,
-      stageRow?.lead.amountCents ?? null
+      stageRow?.lead.amountCents ?? null,
+      assigned?.name ?? null
     ),
     stage: stageRow
       ? {
@@ -64,6 +77,7 @@ const patchSchema = z.object({
   waMarketingOptIn: z.boolean().optional(),
   /** Cliente activo o prospecto; define en qué pipeline cae su oportunidad. */
   estado: z.enum(["cliente", "prospecto"]).optional(),
+  assignedUserId: z.string().min(1).max(255).nullable().optional(),
 });
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {

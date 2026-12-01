@@ -31,6 +31,7 @@ const postSchema = z.object({
   endDate: fecha,
   paymentDay: z.number().int().min(1).max(31).default(1),
   notes: z.string().max(2000).nullable().optional(),
+  assignedUserId: z.string().min(1).max(255).nullable().optional(),
 });
 
 export const POST = withAuth(async (session, req: Request) => {

@@ -10,7 +10,7 @@ import { taskRequest } from "./api";
 import { TaskRow, type Task } from "./task-panel";
 import { NewTaskDialog } from "./new-task-dialog";
 
-type ProjectOption = { id: string; name: string };
+type ProjectOption = { id: string; name: string; assignedUserId?: string | null };
 
 export function TasksClient() {
   const [tasks, setTasks] = useState<Task[]>([]);

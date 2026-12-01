@@ -26,14 +26,17 @@ export function ensureRentasSchema(): Promise<void> {
           payment_day integer NOT NULL DEFAULT 1,
           status varchar(20) NOT NULL DEFAULT 'vigente',
           notes text,
+          assigned_user_id varchar(255),
           created_by varchar(255),
           created_at timestamp NOT NULL DEFAULT now(),
           updated_at timestamp NOT NULL DEFAULT now()
         )
       `);
+      await db.execute(sql`ALTER TABLE rental_contract ADD COLUMN IF NOT EXISTS assigned_user_id varchar(255)`);
       await db.execute(sql`ALTER TABLE charge ADD COLUMN IF NOT EXISTS rental_contract_id varchar(255)`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS rental_contract_org_idx ON rental_contract (organization_id)`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS rental_contract_org_status_idx ON rental_contract (organization_id, status)`);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS rental_contract_org_assigned_user_idx ON rental_contract (organization_id, assigned_user_id)`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS charge_rental_contract_idx ON charge (rental_contract_id)`);
     })().catch((error) => {
       ready = null;

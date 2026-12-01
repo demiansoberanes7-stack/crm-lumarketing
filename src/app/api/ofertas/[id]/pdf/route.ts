@@ -1,6 +1,10 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { apiError, withAuth } from "@/lib/api";
+import { pdfInkOn } from "@/lib/branding";
 import { formatMoneyCents } from "@/lib/money";
+import { getBusinessSettings } from "@/server/business-settings";
+import { clean, fitText, tryLoadLogo } from "@/server/documents/pdf";
+import { getBranding } from "@/server/branding";
 import { getPropertyOffer } from "@/server/offers/service";
 import { productImageFilesForPdf } from "@/server/catalog/images";
 
@@ -9,6 +13,14 @@ type Params = { params: Promise<{ id: string }> };
 
 function safePdfText(value: string): string {
   return value.normalize("NFC").replace(/[\u{10000}-\u{10FFFF}]/gu, "").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-");
+}
+
+function pdfColor(hex: string) {
+  return rgb(
+    parseInt(hex.slice(1, 3), 16) / 255,
+    parseInt(hex.slice(3, 5), 16) / 255,
+    parseInt(hex.slice(5, 7), 16) / 255
+  );
 }
 
 function drawWrapped(page: PDFPage, text: string, font: PDFFont, x: number, y: number, width: number, size: number, color = rgb(0.16, 0.19, 0.25)) {
@@ -31,11 +43,23 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const offer = await getPropertyOffer(session.organizationId, id);
   if (!offer) return apiError(404, "not_found", "Oferta no encontrada.");
-  const propertyImages = await productImageFilesForPdf(session.organizationId, offer.propertyId);
+  const [business, branding, propertyImages] = await Promise.all([
+    getBusinessSettings(session.organizationId),
+    getBranding(session.organizationId),
+    productImageFilesForPdf(session.organizationId, offer.propertyId),
+  ]);
+  const companyName = business.companyName || branding.name;
+  const accent = pdfColor(branding.pdfColors.accent);
+  const titleColor = pdfColor(branding.pdfColors.header);
+  const headerInk = pdfInkOn(branding.pdfColors.header);
+  const headerTextColor = rgb(headerInk.r / 255, headerInk.g / 255, headerInk.b / 255);
 
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  pdf.setTitle(`Seguimiento de oferta ${offer.code}`);
+  pdf.setAuthor(companyName);
+  pdf.setSubject(`Negociación de ${offer.propertyName}`);
   const pages: PDFPage[] = [];
   const width = 612;
   const height = 792;
@@ -54,7 +78,8 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   const section = (title: string) => {
     ensure(28);
     y -= 8;
-    page.drawText(safePdfText(title.toUpperCase()), { x: margin, y, size: 9, font: bold, color: rgb(0.25, 0.3, 0.4) });
+    page.drawRectangle({ x: margin, y: y - 1, width: 3, height: 10, color: accent });
+    page.drawText(safePdfText(title.toUpperCase()), { x: margin + 10, y, size: 9, font: bold, color: rgb(0.25, 0.3, 0.4) });
     y -= 20;
   };
   const line = (label: string, value: string) => {
@@ -64,11 +89,62 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
     y -= 6;
   };
 
-  page.drawText("SEGUIMIENTO DE OFERTA INMOBILIARIA", { x: margin, y, size: 16, font: bold, color: rgb(0.08, 0.17, 0.38) });
-  y -= 28;
-  page.drawText(`Folio ${safePdfText(offer.code)}`, { x: margin, y, size: 11, font: bold, color: rgb(0.36, 0.4, 0.48) });
-  page.drawText(`Generado ${new Date().toLocaleDateString("es-MX")}`, { x: width - margin - 150, y, size: 9, font: regular, color: rgb(0.42, 0.45, 0.5) });
-  y -= 28;
+  const headerTop = height - margin;
+  page.drawRectangle({ x: margin, y: height - 18, width: contentWidth, height: 3, color: accent });
+
+  const logoData = await tryLoadLogo(business.logoUrl, session.organizationId);
+  let logo: PDFImage | null = null;
+  if (logoData?.mime === "image/png") {
+    try { logo = await pdf.embedPng(logoData.data); } catch { /* PDF conserva su membrete textual si el logo está dañado. */ }
+  } else if (logoData?.mime === "image/jpeg" || logoData?.mime === "image/jpg") {
+    try { logo = await pdf.embedJpg(logoData.data); } catch { /* PDF conserva su membrete textual si el logo está dañado. */ }
+  }
+
+  const brandX = logo ? margin + 126 : margin;
+  const brandWidth = logo ? 190 : 300;
+  if (logo) {
+    const scale = Math.min(112 / logo.width, 48 / logo.height);
+    const logoWidth = logo.width * scale;
+    const logoHeight = logo.height * scale;
+    page.drawImage(logo, {
+      x: margin,
+      y: headerTop - 51 + (48 - logoHeight) / 2,
+      width: logoWidth,
+      height: logoHeight,
+    });
+  }
+  const fittedCompany = fitText(bold, clean(safePdfText(companyName)), 13, brandWidth);
+  page.drawText(fittedCompany.text, {
+    x: brandX,
+    y: headerTop - 15,
+    size: fittedCompany.size,
+    font: bold,
+    color: titleColor,
+  });
+  const businessLine = [business.phone, business.email].filter(Boolean).join("  ·  ");
+  const detailsLine = [business.website, business.rfc ? `RFC ${business.rfc}` : ""].filter(Boolean).join("  ·  ");
+  if (businessLine) {
+    const fitted = fitText(regular, clean(safePdfText(businessLine)), 8, brandWidth);
+    page.drawText(fitted.text, { x: brandX, y: headerTop - 30, size: fitted.size, font: regular, color: rgb(0.38, 0.42, 0.49) });
+  }
+  if (business.address || detailsLine) {
+    const line = [business.address, detailsLine].filter(Boolean).join("  ·  ");
+    const fitted = fitText(regular, clean(safePdfText(line)), 7.5, brandWidth);
+    page.drawText(fitted.text, { x: brandX, y: headerTop - 43, size: fitted.size, font: regular, color: rgb(0.43, 0.47, 0.53) });
+  }
+
+  const rightEdge = width - margin;
+  const rightWidth = 190;
+  const drawRight = (text: string, yPosition: number, font: PDFFont, size: number, color: ReturnType<typeof rgb>) => {
+    const fitted = fitText(font, clean(safePdfText(text)), size, rightWidth);
+    const textWidth = font.widthOfTextAtSize(fitted.text, fitted.size);
+    page.drawText(fitted.text, { x: rightEdge - textWidth, y: yPosition, size: fitted.size, font, color });
+  };
+  drawRight("SEGUIMIENTO DE OFERTA", headerTop - 13, bold, 11, titleColor);
+  drawRight(`Folio ${offer.code}`, headerTop - 29, bold, 9, rgb(0.31, 0.35, 0.42));
+  drawRight(`Emitido ${new Date().toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}`, headerTop - 44, regular, 8, rgb(0.43, 0.47, 0.53));
+  page.drawLine({ start: { x: margin, y: headerTop - 62 }, end: { x: rightEdge, y: headerTop - 62 }, thickness: 0.8, color: accent });
+  y = headerTop - 82;
 
   section("Partes y propiedad");
   line("Cliente / prospecto", `${offer.contactName} (${offer.contactType})`);
@@ -136,7 +212,11 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   }
 
   pages.forEach((pdfPage, index) => {
-    pdfPage.drawText(`Documento de seguimiento · ${offer.code} · ${index + 1}/${pages.length}`, { x: margin, y: 24, size: 8, font: regular, color: rgb(0.48, 0.5, 0.54) });
+    pdfPage.drawLine({ start: { x: margin, y: 43 }, end: { x: width - margin, y: 43 }, thickness: 0.6, color: accent });
+    const footerInfo = [companyName, business.phone, business.email, business.website].filter(Boolean).join("  ·  ");
+    const fittedFooter = fitText(regular, clean(safePdfText(footerInfo)), 7.5, contentWidth - 54);
+    pdfPage.drawText(fittedFooter.text, { x: margin, y: 29, size: fittedFooter.size, font: regular, color: rgb(0.42, 0.45, 0.5) });
+    pdfPage.drawText(`${index + 1} / ${pages.length}`, { x: width - margin - 28, y: 29, size: 8, font: bold, color: headerTextColor });
   });
   const bytes = await pdf.save();
   return new Response(Buffer.from(bytes), {

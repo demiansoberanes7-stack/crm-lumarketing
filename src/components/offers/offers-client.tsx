@@ -11,10 +11,11 @@ import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
+import { teamRoleLabel } from "@/lib/auth/team-roles";
 
-type ContactOption = { id: string; name: string; phone: string | null; estado?: "cliente" | "prospecto" };
+type ContactOption = { id: string; name: string; phone: string | null; estado?: "cliente" | "prospecto"; assignedUserId?: string | null };
 type PropertyOption = { id: string; name: string; tipo: "producto" | "inmueble"; price: number; currency: string; caracteristicas: Record<string, string> | null };
-type MemberOption = { userId: string; name: string };
+type MemberOption = { userId: string; name: string; role?: string };
 type OfferEvent = { id: string; kind: string; amountCents: number | null; message: string | null; actorUserId: string | null; createdAt: string };
 type Offer = {
   id: string;
@@ -218,7 +219,11 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1.5 text-sm">Cliente o prospecto
-            <select required value={contactId} onChange={(event) => setContactId(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3">
+            <select required value={contactId} onChange={(event) => {
+              const selectedContact = contacts.find((contact) => contact.id === event.target.value);
+              setContactId(event.target.value);
+              setAdvisorUserId(selectedContact?.assignedUserId ?? "");
+            }} className="h-10 w-full rounded-md border bg-background px-3">
               <option value="">Selecciona un contacto</option>
               {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado ?? "prospecto"}</option>)}
             </select>
@@ -234,7 +239,7 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
           <label className="space-y-1.5 text-sm">Asesor
             <select value={advisorUserId} onChange={(event) => setAdvisorUserId(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3">
               <option value="">Sin asignar</option>
-              {members.map((member) => <option key={member.userId} value={member.userId}>{member.name}</option>)}
+              {members.map((member) => <option key={member.userId} value={member.userId}>{member.name} · {teamRoleLabel(member.role ?? "member")}</option>)}
             </select>
           </label>
           <div className="space-y-1.5 text-sm"><span>Oferta inicial</span><p className="rounded-md border bg-subtle px-3 py-2">{property ? formatMoneyCents(property.price, property.currency) : "Se tomará del precio publicado"}</p></div>

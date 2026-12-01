@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
+import { validateProjectMember } from "@/server/projects/members";
 import { ensureRentasSchema } from "./schema";
 
 export type CreateRentalContractInput = {
@@ -18,6 +19,7 @@ export type CreateRentalContractInput = {
   endDate: string;
   paymentDay?: number;
   notes?: string | null;
+  assignedUserId?: string | null;
 };
 
 const MAX_MONTHS = 120;
@@ -44,11 +46,17 @@ export async function createRentalContract(input: CreateRentalContractInput) {
   const db = getDb();
   if (!input.contactId) throw new Error("Selecciona un cliente o prospecto para vincular el crédito.");
   const [contact] = await db
-    .select({ name: schema.contact.name })
+    .select({ name: schema.contact.name, assignedUserId: schema.contact.assignedUserId })
     .from(schema.contact)
     .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, input.contactId)))
     .limit(1);
   if (!contact) throw new Error("El cliente o prospecto seleccionado no existe en esta organización.");
+  const assignedUserId = input.assignedUserId === undefined ? contact.assignedUserId : input.assignedUserId;
+  try {
+    await validateProjectMember(input.organizationId, assignedUserId);
+  } catch {
+    throw new Error("El responsable debe pertenecer a este equipo.");
+  }
   if (input.inventoryId) {
     const [property] = await db
       .select({ id: schema.catalogProduct.id })
@@ -81,6 +89,7 @@ export async function createRentalContract(input: CreateRentalContractInput) {
       paymentDay: input.paymentDay ?? 1,
       status: "vigente",
       notes: input.notes ?? null,
+      assignedUserId: assignedUserId ?? null,
       createdBy: input.actorUserId,
     });
 
@@ -114,6 +123,7 @@ export async function listRentalContracts(organizationId: string) {
       contract: schema.rentalContract,
       contactName: schema.contact.name,
       propertyName: schema.catalogProduct.name,
+      assignedUserName: schema.user.name,
     })
     .from(schema.rentalContract)
     .leftJoin(schema.contact, and(
@@ -124,9 +134,14 @@ export async function listRentalContracts(organizationId: string) {
       eq(schema.catalogProduct.id, schema.rentalContract.inventoryId),
       eq(schema.catalogProduct.organizationId, organizationId)
     ))
+    .leftJoin(schema.member, and(
+      eq(schema.member.userId, schema.rentalContract.assignedUserId),
+      eq(schema.member.organizationId, organizationId)
+    ))
+    .leftJoin(schema.user, eq(schema.user.id, schema.member.userId))
     .where(scoped(schema.rentalContract.organizationId, organizationId))
     .orderBy(sql`${schema.rentalContract.createdAt} DESC`);
-  return rows.map(({ contract, contactName, propertyName }) => ({ ...contract, contactName, propertyName }));
+  return rows.map(({ contract, contactName, propertyName, assignedUserName }) => ({ ...contract, contactName, propertyName, assignedUserName }));
 }
 
 export async function listRentalCharges(organizationId: string) {

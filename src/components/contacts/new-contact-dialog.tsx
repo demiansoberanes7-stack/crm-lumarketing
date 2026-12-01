@@ -6,6 +6,7 @@ import { normalizeMedium } from "@/lib/contact-medium";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { MemberPicker } from "@/components/member-picker";
 import { MediumPicker } from "./medium-picker";
 
 const SOURCES: { value: SourceValue; label: string }[] = [
@@ -40,6 +41,7 @@ export function NewContactDialog({
   const [medium, setMedium] = useState("");
   const [mediumDetail, setMediumDetail] = useState("");
   const [notes, setNotes] = useState("");
+  const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
   const [stages, setStages] = useState<StageDto[]>([]);
   const [stagesFailed, setStagesFailed] = useState(false);
   const [stageId, setStageId] = useState("");
@@ -88,6 +90,7 @@ export function NewContactDialog({
         notes: notes.trim() || undefined,
         stageId: stageId || undefined,
         isCustomer: tipo === "cliente",
+        assignedUserId,
       }),
     }).catch(() => null);
     setSaving(false);
@@ -232,6 +235,13 @@ export function NewContactDialog({
               setMedium(next.medium);
               setMediumDetail(next.mediumDetail);
             }}
+          />
+
+          <MemberPicker
+            value={assignedUserId}
+            onChange={setAssignedUserId}
+            label="Responsable del cliente"
+            emptyLabel="Sin asignar"
           />
 
           <div className="space-y-1.5">

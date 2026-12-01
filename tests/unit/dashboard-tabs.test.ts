@@ -8,12 +8,12 @@ const home = readFileSync(
   "utf8"
 );
 
-describe("Dashboard con pestañas", () => {
-  it("ofrece Resumen y Reportes como secciones estructurales", () => {
-    expect(home).toContain('data-dashboard-tab="resumen"');
-    expect(home).toContain('data-dashboard-tab="reportes"');
-    expect(home).toContain('data-dashboard-panel={tab}');
-    expect(home).toContain("AnalyticsClient");
+describe("Dashboard sin pestaña de Reportes", () => {
+  it("muestra el resumen directamente, sin la pestaña Reportes", () => {
+    expect(home).toContain("<DashboardClient");
+    expect(home).not.toContain("Reportes");
+    expect(home).not.toContain("data-dashboard-tab");
+    expect(home).not.toContain("AnalyticsClient");
   });
 
   it("la ruta /analytics ya no existe", () => {

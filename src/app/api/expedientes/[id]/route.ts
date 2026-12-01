@@ -1,10 +1,32 @@
 import { eq, inArray } from "drizzle-orm";
-import { apiError, withAuth } from "@/lib/api";
+import { z } from "zod";
+import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
+import { validateProjectMember } from "@/server/projects/members";
 
 export const dynamic = "force-dynamic";
+
+const patchSchema = z.object({ assignedUserId: z.string().min(1).max(255).nullable() });
+
+export const PATCH = withAuth(async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  await ensureExpedientesSchema();
+  const { id } = await ctx.params;
+  const body = await parseBody(req, patchSchema);
+  if (!body.ok) return body.response;
+  try {
+    await validateProjectMember(session.organizationId, body.data.assignedUserId);
+  } catch {
+    return apiError(422, "invalid_assignee", "El responsable debe pertenecer a este equipo.");
+  }
+  const updated = await getDb().update(schema.expediente)
+    .set({ assignedUserId: body.data.assignedUserId })
+    .where(scoped(schema.expediente.organizationId, session.organizationId, eq(schema.expediente.id, id)))
+    .returning({ id: schema.expediente.id });
+  if (!updated[0]) return apiError(404, "not_found", "Expediente no encontrado");
+  return Response.json({ ok: true });
+});
 
 export const DELETE = withAuth(async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
   await ensureExpedientesSchema();

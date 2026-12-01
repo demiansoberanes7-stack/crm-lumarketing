@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TASK_STATES } from "@/lib/project-contract";
 import { taskRequest } from "./api";
 
-type ProjectOption = { id: string; name: string };
+type ProjectOption = { id: string; name: string; assignedUserId?: string | null };
 
 export function NewTaskDialog({
   projects,
@@ -24,7 +24,7 @@ export function NewTaskDialog({
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [assigneeId, setAssigneeId] = useState<string | null>(projects[0]?.assignedUserId ?? null);
   const [prioridad, setPrioridad] = useState("");
   const [estado, setEstado] = useState("pendiente");
   const [dueDate, setDueDate] = useState("");
@@ -69,7 +69,11 @@ export function NewTaskDialog({
 
         <label className="block text-sm">
           Proyecto
-          <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2" required>
+          <select value={projectId} onChange={(e) => {
+            const selectedProject = projects.find((project) => project.id === e.target.value);
+            setProjectId(e.target.value);
+            setAssigneeId(selectedProject?.assignedUserId ?? null);
+          }} className="mt-1 w-full rounded-md border bg-background p-2" required>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
           </select>
         </label>

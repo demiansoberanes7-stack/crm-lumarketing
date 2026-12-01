@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MemberPicker } from "@/components/member-picker";
 import { formatMoneyCents } from "@/lib/money";
 
 interface Contrato {
@@ -22,9 +23,11 @@ interface Contrato {
   endDate: string;
   paymentDay: number;
   status: string;
+  assignedUserId: string | null;
+  assignedUserName?: string | null;
 }
 
-type ContactOption = { id: string; name: string; phone: string | null; estado?: "cliente" | "prospecto" };
+type ContactOption = { id: string; name: string; phone: string | null; estado?: "cliente" | "prospecto"; assignedUserId?: string | null };
 type PropertyOption = { id: string; name: string; tipo?: "producto" | "inmueble"; caracteristicas: Record<string, string> | null };
 
 interface Cargo {
@@ -45,6 +48,7 @@ const EMPTY = {
   startDate: "",
   endDate: "",
   paymentDay: "1",
+  assignedUserId: "",
 };
 
 function formatCurrency(amount: number, currency = "MXN"): string {
@@ -117,6 +121,7 @@ export function RentasClient() {
         startDate: form.startDate,
         endDate: form.endDate,
         paymentDay: Number(form.paymentDay),
+        assignedUserId: form.assignedUserId || null,
       }),
     });
     if (!res.ok) {
@@ -225,6 +230,7 @@ export function RentasClient() {
               <p className="text-xs text-muted-foreground">
                 {formatCurrency(destacado.monthlyRent, destacado.currency)} / mes · Día de corte {destacado.paymentDay}
               </p>
+              <p className="mt-1 text-xs text-muted-foreground">Responsable: {destacado.assignedUserName ?? "Sin asignar"}</p>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => { window.location.href = "/api/finances/balance?format=pdf"; }}>Recibo</Button>
@@ -309,6 +315,7 @@ export function RentasClient() {
             <tr>
               <th className="px-3 py-2 font-medium">Inmueble / código</th>
               <th className="px-3 py-2 font-medium">Arrendatario / contacto</th>
+              <th className="px-3 py-2 font-medium">Responsable</th>
               <th className="px-3 py-2 font-medium">Renta mensual</th>
               <th className="px-3 py-2 font-medium">Día corte</th>
               <th className="px-3 py-2 font-medium">Estado del mes</th>
@@ -323,6 +330,7 @@ export function RentasClient() {
                 <tr key={cargo.id} data-renta-id={cargo.id} className="border-t align-top">
                   <td className="px-3 py-2">{contrato?.propertyName ?? cargo.concept}</td>
                   <td className="px-3 py-2">{contrato?.contactName ?? contrato?.tenantName ?? "—"}</td>
+                  <td className="px-3 py-2">{contrato?.assignedUserName ?? "Sin asignar"}</td>
                   <td className="px-3 py-2 tabular-nums">{formatCurrency(cargo.totalAmount, contrato?.currency)}</td>
                   <td className="px-3 py-2 tabular-nums">{contrato?.paymentDay ?? "—"}</td>
                   <td className="px-3 py-2"><Badge variant={statusVariant(cargo.status)}>{cargo.status}</Badge></td>
@@ -351,12 +359,18 @@ export function RentasClient() {
             <Label htmlFor="renta-contacto">Cliente o prospecto</Label>
             <select id="renta-contacto" value={form.contactId} onChange={(e) => {
               const contact = contacts.find((item) => item.id === e.target.value);
-              setForm((f) => ({ ...f, contactId: e.target.value, tenantName: contact?.name ?? "" }));
+              setForm((f) => ({ ...f, contactId: e.target.value, tenantName: contact?.name ?? "", assignedUserId: contact?.assignedUserId ?? "" }));
             }} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
               <option value="">Selecciona un cliente/prospecto</option>
               {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado === "cliente" ? "Cliente" : "Prospecto"}{contact.phone ? ` · ${contact.phone}` : ""}</option>)}
             </select>
           </div>
+          <MemberPicker
+            value={form.assignedUserId || null}
+            onChange={(assignedUserId) => setForm((f) => ({ ...f, assignedUserId: assignedUserId ?? "" }))}
+            label="Responsable del crédito"
+            emptyLabel="Sin asignar"
+          />
           <div className="space-y-1.5">
             <Label htmlFor="renta-propiedad">Propiedad</Label>
             <select id="renta-propiedad" value={form.inventoryId} onChange={(e) => setForm((f) => ({ ...f, inventoryId: e.target.value }))} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">

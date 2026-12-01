@@ -4,7 +4,7 @@ import { scoped } from "@/lib/db/tenant";
 import { ProjectError } from "./errors";
 
 export async function listProjectMembers(organizationId: string) {
-  return getDb().select({ userId: schema.user.id, name: schema.user.name, email: schema.user.email })
+  return getDb().select({ userId: schema.user.id, name: schema.user.name, email: schema.user.email, role: schema.member.role })
     .from(schema.member).innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
     .where(scoped(schema.member.organizationId, organizationId)).orderBy(schema.user.name);
 }
