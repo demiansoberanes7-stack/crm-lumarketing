@@ -292,6 +292,14 @@ Reglas vigentes:
 - Archivos tocados: `src/components/contacts/contacts-client.tsx`.
 - Verificación: `tsc --noEmit`, `eslint`, `vitest run` (2049/2049), `next build` y `/api/health` 200 tras el reinicio.
 
+## Auditoría final del día
+
+- Verificado en código y en el bundle servido: filtros de inventario, selector de pipelines, desplegable Cliente/Prospecto, login centrado con logo, Copiloto solo en cabecera, seis tipos de gráfica y colores semánticos en la ficha del cliente.
+- Base de datos: columna `pipeline` aplicada; 6 etapas de prospectos y 7 de clientes sembradas. Migración `0097` en el journal y guardia OK.
+- Servidor `localhost:3100` reiniciado con el build final; `/api/health` responde 200.
+- `db:guard`, `tsc --noEmit`, `eslint .`, `vitest run` (2049/2049) y `next build` OK.
+- Todo el trabajo del día quedó en `origin/main` en los commits `26c09f8`, `264ea3c` y `ea5a07f`.
+
 ## Conflictos
 
 (sin conflictos)
