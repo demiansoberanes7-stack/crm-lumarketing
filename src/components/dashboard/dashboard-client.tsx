@@ -33,6 +33,7 @@ const MarketingSection = dynamic(() => import("./marketing-section").then((m) =>
 const CommercialSection = dynamic(() => import("./commercial-section").then((m) => m.CommercialSection), { ssr: false });
 const GanttSection = dynamic(() => import("./gantt-section").then((m) => m.GanttSection), { ssr: false });
 const FunnelSection = dynamic(() => import("./funnel-section").then((m) => m.FunnelSection), { ssr: false });
+const ChartTypesSection = dynamic(() => import("./chart-types-section").then((m) => m.ChartTypesSection), { ssr: false });
 
 /** Sección colapsable por departamento. */
 function Department({ id, title, icon, defaultOpen = true, children }: {
@@ -251,6 +252,14 @@ export function DashboardClient({ userName }: { userName: string }) {
           </div>
           <ProfitabilitySection data={data.profitability} />
           <ReceivablesSection data={data.receivables} />
+          <ChartTypesSection
+            byChannel={data.inbox.byChannel}
+            byMonth={data.quotes.byMonth}
+            bySource={data.contacts.bySource}
+            byStage={data.projects.projectsByStage}
+            byPriority={data.tasks.byPriority}
+            incomeByMonth={data.payments.byMonth}
+          />
         </Department>
 
         {/* ── COMERCIAL / VENTAS ───────────────── */}

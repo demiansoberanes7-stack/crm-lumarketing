@@ -1012,14 +1012,18 @@ async function advanceLeadStage(
       id: schema.pipelineStage.id,
       position: schema.pipelineStage.position,
       kind: schema.pipelineStage.kind,
+      pipeline: schema.pipelineStage.pipeline,
     })
     .from(schema.pipelineStage)
     .where(scoped(schema.pipelineStage.organizationId, organizationId))
     .orderBy(asc(schema.pipelineStage.position));
 
-  const currentIdx = stages.findIndex((s) => s.id === lead.stageId);
+  const current = stages.find((s) => s.id === lead.stageId);
+  if (!current) return;
+  const samePipeline = stages.filter((s) => s.pipeline === current.pipeline);
+  const currentIdx = samePipeline.findIndex((s) => s.id === lead.stageId);
   if (currentIdx < 0) return;
-  const nextOpen = stages.find((s, i) => i > currentIdx && s.kind === "open");
+  const nextOpen = samePipeline.find((s, i) => i > currentIdx && s.kind === "open");
   if (!nextOpen) return; // ya está en la última etapa abierta (o en un ancla)
 
   await moveLeadToStage({

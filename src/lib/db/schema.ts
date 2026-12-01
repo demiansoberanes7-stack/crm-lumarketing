@@ -298,9 +298,14 @@ export const pipelineStage = pgTable(
     kind: varchar("kind", { length: 20 })
       .notNull()
       .default("open"),
+    /** Pipeline al que pertenece la etapa: `prospectos` o `clientes`. */
+    pipeline: varchar("pipeline", { length: 20 }).notNull().default("prospectos"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("stage_org_pos_idx").on(t.organizationId, t.position)]
+  (t) => [
+    index("stage_org_pos_idx").on(t.organizationId, t.position),
+    index("stage_org_pipeline_pos_idx").on(t.organizationId, t.pipeline, t.position),
+  ]
 );
 
 export const lead = pgTable(

@@ -96,6 +96,7 @@ export type StageDto = {
   name: string;
   position: number;
   kind: StageKind;
+  pipeline: "prospectos" | "clientes";
 };
 
 /** Un dato de la ficha. Escalar a propósito: ver `server/bot/ficha`. */

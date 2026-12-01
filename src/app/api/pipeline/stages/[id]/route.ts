@@ -92,7 +92,7 @@ export const DELETE = withAuth(async (session, req: Request, ctx: Params) => {
       );
     }
     const dest = await db
-      .select({ id: schema.pipelineStage.id })
+      .select({ id: schema.pipelineStage.id, pipeline: schema.pipelineStage.pipeline })
       .from(schema.pipelineStage)
       .where(
         scoped(
@@ -102,7 +102,7 @@ export const DELETE = withAuth(async (session, req: Request, ctx: Params) => {
         )
       )
       .limit(1);
-    if (!dest[0] || moveTo === id) {
+    if (!dest[0] || moveTo === id || dest[0].pipeline !== stage.pipeline) {
       return apiError(422, "invalid_move_to", "Etapa destino inválida");
     }
     // Por la puerta única, un evento por lead: el embudo debe poder explicar

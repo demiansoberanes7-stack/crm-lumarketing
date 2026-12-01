@@ -68,7 +68,13 @@ export const POST = withAuth(async (session, req: Request) => {
   const stages = await db
     .select({ id: schema.pipelineStage.id, name: schema.pipelineStage.name })
     .from(schema.pipelineStage)
-    .where(scoped(schema.pipelineStage.organizationId, session.organizationId));
+    .where(
+      scoped(
+        schema.pipelineStage.organizationId,
+        session.organizationId,
+        eq(schema.pipelineStage.pipeline, "prospectos")
+      )
+    );
   const stageByName = new Map(stages.map((s) => [s.name.toLowerCase(), s.id]));
 
   let imported = 0;

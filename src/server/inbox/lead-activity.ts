@@ -126,6 +126,7 @@ export async function createLeadForContact(input: {
         .where(
           and(
             eq(schema.pipelineStage.organizationId, input.organizationId),
+            eq(schema.pipelineStage.pipeline, "prospectos"),
             eq(schema.pipelineStage.kind, "open")
           )
         )
@@ -141,6 +142,7 @@ export async function createLeadForContact(input: {
         .where(
           and(
             eq(schema.lead.contactId, input.contactId),
+            eq(schema.pipelineStage.pipeline, "prospectos"),
             eq(schema.pipelineStage.kind, "open"),
             eq(schema.lead.organizationId, input.organizationId),
             isNull(schema.lead.archivedAt)

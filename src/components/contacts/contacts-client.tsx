@@ -598,6 +598,7 @@ function EditDialog({
   onSave: (patch: Record<string, unknown>) => Promise<void>;
 }) {
   const [name, setName] = useState(contact.name);
+  const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.estado ?? "prospecto");
   const [phone, setPhone] = useState(contact.phone ?? "");
   const [email, setEmail] = useState(((contact.ficha as Record<string, unknown>)?.email as string) ?? "");
   const [interests, setInterests] = useState(((contact.ficha as Record<string, unknown>)?.interests as string) ?? "");
@@ -652,6 +653,24 @@ function EditDialog({
               onChange={(e) => setPhone(e.target.value)}
               placeholder="521XXXXXXXXXX"
             />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="edit-tipo">
+              Tipo de contacto
+            </label>
+            <select
+              id="edit-tipo"
+              value={tipo}
+              onChange={(e) => setTipo(e.target.value as "cliente" | "prospecto")}
+              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+              data-contact-tipo
+            >
+              <option value="prospecto">Prospecto</option>
+              <option value="cliente">Cliente</option>
+            </select>
+            <p className="text-xs text-muted-foreground">
+              Al guardar, su oportunidad se coloca en el pipeline de {tipo === "cliente" ? "clientes" : "prospectos"}.
+            </p>
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-email">
@@ -775,7 +794,7 @@ function EditDialog({
               compraInvalida
             }
             onClick={() => {
-              const patch: Record<string, unknown> = { name: name.trim(), notes };
+              const patch: Record<string, unknown> = { name: name.trim(), notes, estado: tipo };
               if (phone !== (contact.phone ?? "")) patch.phone = phone || null;
               patch.medium = medium || null;
               patch.mediumDetail = medium === "red_social" ? mediumDetail || null : null;

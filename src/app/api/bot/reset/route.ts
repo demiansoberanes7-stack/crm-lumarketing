@@ -63,7 +63,12 @@ export async function POST(req: Request) {
     const stages = await db
       .select()
       .from(schema.pipelineStage)
-      .where(eq(schema.pipelineStage.organizationId, organizationId));
+      .where(
+        and(
+          eq(schema.pipelineStage.organizationId, organizationId),
+          eq(schema.pipelineStage.pipeline, "prospectos")
+        )
+      );
     const first = [...stages].sort((a, b) => a.position - b.position)[0];
     const leadRows = await db
       .select({ id: schema.lead.id })

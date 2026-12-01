@@ -35,6 +35,7 @@ export function NewContactDialog({
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [tipo, setTipo] = useState<"cliente" | "prospecto">("cliente");
   const [source, setSource] = useState<SourceValue>("referido");
   const [medium, setMedium] = useState("");
   const [mediumDetail, setMediumDetail] = useState("");
@@ -49,7 +50,9 @@ export function NewContactDialog({
   );
 
   const loadStages = useCallback(async () => {
-    const res = await fetch("/api/pipeline/stages").catch(() => null);
+    const pipeline = tipo === "cliente" ? "clientes" : "prospectos";
+    setStageId("");
+    const res = await fetch(`/api/pipeline/stages?pipeline=${pipeline}`).catch(() => null);
     const data = res?.ok
       ? ((await res.json().catch(() => null)) as { stages?: StageDto[] } | null)
       : null;
@@ -63,7 +66,7 @@ export function NewContactDialog({
     setStages(abiertas);
     setStageId(abiertas[0]?.id ?? "");
     setStagesFailed(false);
-  }, []);
+  }, [tipo]);
 
   useEffect(() => {
     void loadStages();
@@ -84,7 +87,7 @@ export function NewContactDialog({
         mediumDetail: mediumDetail || undefined,
         notes: notes.trim() || undefined,
         stageId: stageId || undefined,
-        isCustomer: true,
+        isCustomer: tipo === "cliente",
       }),
     }).catch(() => null);
     setSaving(false);
@@ -124,11 +127,11 @@ export function NewContactDialog({
     >
       <div
         role="dialog"
-        aria-label="Nuevo cliente"
+        aria-label={tipo === "cliente" ? "Nuevo cliente" : "Nuevo prospecto"}
         className="my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-1 font-semibold">Nuevo cliente</h3>
+        <h3 className="mb-1 font-semibold">Nuevo {tipo === "cliente" ? "cliente" : "prospecto"}</h3>
         <p className="mb-4 text-xs text-text-3">
           Registra su ficha y abre una oportunidad en el Pipeline para futuras
           ventas. También puedes añadir referidos, clientes de otras redes o conocidos.
@@ -162,6 +165,25 @@ export function NewContactDialog({
               <strong>incluye el código de país</strong> (52 para México). Sin
               él, WhatsApp no lo reconoce como la misma persona que te escriba
               después.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="nc-tipo">
+              Tipo de contacto
+            </label>
+            <select
+              id="nc-tipo"
+              value={tipo}
+              onChange={(e) => setTipo(e.target.value as "cliente" | "prospecto")}
+              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+              data-contact-tipo
+            >
+              <option value="cliente">Cliente</option>
+              <option value="prospecto">Prospecto</option>
+            </select>
+            <p className="text-[11px] text-text-3">
+              Su oportunidad se abrirá en el pipeline de {tipo === "cliente" ? "clientes" : "prospectos"}.
             </p>
           </div>
 

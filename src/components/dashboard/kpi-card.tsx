@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardFooter, CardHeader, CardMetric, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 
 interface KpiCardProps {
   title: string;
@@ -27,6 +28,7 @@ interface KpiCardProps {
  */
 export function KpiCard({ title, value, subtitle, icon, trend, trendValue, origin, window: windowLabel, className }: KpiCardProps) {
   const TrendIcon = trend === "up" ? ArrowUp : trend === "down" ? ArrowDown : Minus;
+  const tone: InsightTone = trend === "up" ? "positive" : trend === "down" ? "critical" : "neutral";
   return (
     <Card className={cn("stat-card overflow-hidden", className)}>
       <CardHeader className="px-4 pb-1 pt-4 sm:px-5">
@@ -37,12 +39,7 @@ export function KpiCard({ title, value, subtitle, icon, trend, trendValue, origi
           {trend && trendValue ? (
             <Badge
               variant="outline"
-              className={cn(
-                "gap-1 text-[11px] font-medium",
-                trend === "up" && "text-success-text",
-                trend === "down" && "text-danger-text",
-                trend === "neutral" && "text-text-3"
-              )}
+              className={cn("gap-1 text-[11px] font-medium", INSIGHT_TONES[tone].chip)}
             >
               <TrendIcon className="h-3 w-3" strokeWidth={2.2} />
               {trendValue}

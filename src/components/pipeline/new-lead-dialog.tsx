@@ -10,11 +10,13 @@ import { Input } from "@/components/ui/input";
 export function NewLeadDialog({
   stages,
   currency,
+  noun = "Prospecto",
   onClose,
   onCreated,
 }: {
   stages: StageDto[];
   currency: string;
+  noun?: string;
   onClose: () => void;
   onCreated: () => void;
 }) {
@@ -31,6 +33,7 @@ export function NewLeadDialog({
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const lowerNoun = noun.toLowerCase();
 
   const parsedAmount = amount.trim() ? parseMoneyToCents(amount) : null;
   const invalidAmount = amount.trim().length > 0 && parsedAmount === null;
@@ -55,12 +58,12 @@ export function NewLeadDialog({
         error?: { message?: string };
       } | null;
       if (!response.ok) {
-        setError(data?.error?.message ?? "No se pudo crear el prospecto. Intenta de nuevo.");
+        setError(data?.error?.message ?? `No se pudo crear el ${lowerNoun}. Intenta de nuevo.`);
         return;
       }
       onCreated();
     } catch {
-      setError("No se pudo crear el prospecto. Revisa tu conexión e intenta de nuevo.");
+      setError(`No se pudo crear el ${lowerNoun}. Revisa tu conexión e intenta de nuevo.`);
     } finally {
       setSaving(false);
     }
@@ -71,13 +74,13 @@ export function NewLeadDialog({
       className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Nuevo prospecto"
+      aria-label={`Nuevo ${lowerNoun}`}
     >
       <form
         onSubmit={(event) => void submit(event)}
         className="my-auto max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-lg border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop"
       >
-        <h3 className="font-semibold">Nuevo prospecto</h3>
+        <h3 className="font-semibold">Nuevo {lowerNoun}</h3>
 
         <div className="mt-4">
           <ContactPicker value={contactId} onChange={setContactId} />
@@ -100,7 +103,7 @@ export function NewLeadDialog({
           ))}
         </select>
         {availableStages.length === 0 && (
-          <p className="mt-1 text-xs text-danger-text">No hay etapas disponibles para prospectos nuevos.</p>
+          <p className="mt-1 text-xs text-danger-text">No hay etapas disponibles para {lowerNoun}s nuevos.</p>
         )}
 
         <label className="mt-4 block text-sm font-medium" htmlFor="new-lead-amount">
@@ -131,7 +134,7 @@ export function NewLeadDialog({
             Cancelar
           </Button>
           <Button type="submit" disabled={!contactId || !stageId || invalidAmount || saving}>
-            {saving ? "Guardando…" : "Crear prospecto"}
+            {saving ? "Guardando…" : `Crear ${lowerNoun}`}
           </Button>
         </div>
       </form>

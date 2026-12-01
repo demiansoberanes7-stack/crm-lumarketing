@@ -78,18 +78,18 @@
     /* Gráficas: paleta estilo starter (ámbar e índigo como voces principales,
        el resto en tonos sólidos legibles). Cada color tiene su final (-end)
        para los degradados de área/barra que ya usan los paneles. */
-    --chart-1: #d97706;
-    --chart-1-end: #f59e0b;
-    --chart-2: #6366f1;
-    --chart-2-end: #818cf8;
-    --chart-3: #0d9488;
-    --chart-3-end: #2dd4bf;
-    --chart-4: #ca8a04;
-    --chart-4-end: #facc15;
-    --chart-5: #7c3aed;
-    --chart-5-end: #a78bfa;
-    --chart-6: #db2777;
-    --chart-6-end: #f472b6;
+    --chart-1: #173a7a;
+    --chart-1-end: #3b5fab;
+    --chart-2: #0f7b4f;
+    --chart-2-end: #22a06b;
+    --chart-3: #e9a23b;
+    --chart-3-end: #f3bd63;
+    --chart-4: #7c8cf8;
+    --chart-4-end: #a5b4fc;
+    --chart-5: #0d9488;
+    --chart-5-end: #2dd4bf;
+    --chart-6: #7c3aed;
+    --chart-6-end: #a78bfa;
     --chart-track: #f4f4f5;
     --chart-grid: #e4e4e7;
     --chart-text: #71717a;
@@ -459,18 +459,18 @@
   --info-soft: var(--color-on-primary-container);
   --info-text: var(--color-primary-accent);
 
-  --chart-1: var(--color-primary-container);
-  --chart-1-end: var(--color-primary-accent);
-  --chart-2: var(--color-secondary);
-  --chart-2-end: var(--color-secondary-container);
-  --chart-3: var(--color-tertiary-fixed-dim);
-  --chart-3-end: var(--color-on-tertiary-container);
-  --chart-4: var(--color-primary);
-  --chart-4-end: var(--color-primary-container);
-  --chart-5: var(--color-outline);
-  --chart-5-end: var(--color-on-surface-variant);
-  --chart-6: var(--color-error);
-  --chart-6-end: var(--color-on-error-container);
+  --chart-1: #173a7a;
+  --chart-1-end: #3b5fab;
+  --chart-2: #0f7b4f;
+  --chart-2-end: #22a06b;
+  --chart-3: #e9a23b;
+  --chart-3-end: #f3bd63;
+  --chart-4: #7c8cf8;
+  --chart-4-end: #a5b4fc;
+  --chart-5: #0d9488;
+  --chart-5-end: #2dd4bf;
+  --chart-6: #7c3aed;
+  --chart-6-end: #a78bfa;
 
   --shadow-xs: 0 1px 2px rgba(0, 35, 111, 0.04);
   --shadow-sm: 0 2px 8px rgba(0, 35, 111, 0.05);
@@ -563,18 +563,18 @@
   --info-soft: var(--color-primary);
   --info-text: var(--color-primary-accent);
 
-  --chart-1: var(--color-primary-accent);
-  --chart-1-end: var(--color-on-primary-container);
-  --chart-2: var(--color-secondary-text);
-  --chart-2-end: var(--color-on-secondary-container);
-  --chart-3: var(--color-tertiary);
-  --chart-3-end: var(--color-on-tertiary-container);
-  --chart-4: var(--color-primary);
-  --chart-4-end: var(--color-primary-accent);
-  --chart-5: var(--color-outline);
-  --chart-5-end: var(--color-on-surface-variant);
-  --chart-6: var(--color-error);
-  --chart-6-end: var(--color-on-error-container);
+  --chart-1: #173a7a;
+  --chart-1-end: #3b5fab;
+  --chart-2: #0f7b4f;
+  --chart-2-end: #22a06b;
+  --chart-3: #e9a23b;
+  --chart-3-end: #f3bd63;
+  --chart-4: #7c8cf8;
+  --chart-4-end: #a5b4fc;
+  --chart-5: #0d9488;
+  --chart-5-end: #2dd4bf;
+  --chart-6: #7c3aed;
+  --chart-6-end: #a78bfa;
 }
 
 @layer base {

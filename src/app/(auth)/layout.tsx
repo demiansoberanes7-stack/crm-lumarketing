@@ -76,7 +76,10 @@ export default async function AuthLayout({
             tarjeta z-index 1). Sin interacción: es decoración. La inicial sale de
             la marca; un `aria-hidden` basta porque el nombre ya está en el panel
             de al lado y en el `aria-label` de este. */}
-        <span className="zx-mark" aria-hidden="true">
+        <span
+          className={logoUrl && !marcaMadre ? "zx-mark zx-mark-logo" : "zx-mark"}
+          aria-hidden="true"
+        >
           {marcaMadre ? (
             <Image
               src="/brand/zorro-tech.png"
@@ -86,6 +89,8 @@ export default async function AuthLayout({
               priority
               className="zx-fox"
             />
+          ) : logoUrl ? (
+            <PhotoLogo src={logoUrl} alt="" className="zx-logo-mark" />
           ) : (
             sello
           )}

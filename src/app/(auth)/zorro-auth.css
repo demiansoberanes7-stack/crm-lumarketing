@@ -50,7 +50,11 @@
   padding-bottom: 8px;
 }
 .zx-brand-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 100%;
+  text-align: center;
 }
 .zx-logo {
   display: block;
@@ -96,8 +100,8 @@
   min-width: 0;
   width: 100%;
   max-width: 680px;
-  justify-self: end;
-  margin-top: 76px;
+  justify-self: center;
+  margin-top: 48px;
 }
 .zx-card {
   position: relative;
@@ -213,7 +217,9 @@
   position: absolute;
   z-index: 2;
   top: calc(-0.55 * var(--zx-sello));
-  right: clamp(16px, 4%, 48px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
   display: grid;
   place-items: center;
   width: var(--zx-sello);
@@ -234,6 +240,18 @@
 /* La cara del zorro ocupa todo el sello (la imagen ya es cuadrada). */
 .zx-fox {
   object-fit: cover;
+}
+/* Un logo subido suele ser horizontal: el sello se ensancha para que se lea. */
+.zx-mark-logo {
+  width: clamp(168px, 14vw, 220px);
+  height: clamp(92px, 7.5vw, 120px);
+  border-radius: 22px;
+  padding: 8px;
+}
+.zx-logo-mark {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* ── Tablet ── */
@@ -295,11 +313,14 @@
     width: 100%;
     max-width: 570px;
     justify-self: center;
-    margin: 100px 0 0;
+    margin: 56px 0 0;
   }
   .zx-mark {
     --zx-sello: 104px;
-    right: 18px;
+  }
+  .zx-mark-logo {
+    width: 168px;
+    height: 92px;
   }
   .zx-card {
     padding: 26px 28px 29px;
@@ -347,11 +368,14 @@
     line-height: 1.35;
   }
   .zx-form-panel {
-    margin-top: 88px;
+    margin-top: 48px;
   }
   .zx-mark {
     --zx-sello: 92px;
-    right: 14px;
+  }
+  .zx-mark-logo {
+    width: 148px;
+    height: 84px;
   }
   .zx-card {
     padding: 23px 19px 24px;

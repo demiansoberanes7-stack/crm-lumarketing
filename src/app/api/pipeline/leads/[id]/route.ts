@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
+import { firstPipelineStage, leadPipeline } from "@/server/leads/pipeline";
 import { archiveLeadFromPipeline, updateLead } from "@/server/leads/service";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,8 @@ const patchSchema = z.object({
   currency: z.string().length(3).nullable().optional(),
   /** `null` explícito la quita; ausente la deja como estaba. */
   priority: z.enum(["alta", "media", "baja"]).nullable().optional(),
+  /** Mueve la tarjeta al otro pipeline; se coloca en su primera etapa. */
+  pipeline: z.enum(["prospectos", "clientes"]).optional(),
 });
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
@@ -47,14 +50,26 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
+  const currentPipeline = await leadPipeline(session.organizationId, id);
+  let stageId = body.data.stageId;
+  let position = body.data.position;
+  if (body.data.pipeline && body.data.pipeline !== currentPipeline) {
+    const first = await firstPipelineStage(session.organizationId, body.data.pipeline);
+    if (!first) {
+      return apiError(422, "no_open_stages", "El pipeline destino no tiene etapas.");
+    }
+    stageId = first.id;
+    position = 0;
+  }
+
   // Misma fuente que el MCP: mover, capturar monto y cambiar prioridad viven
   // en un solo lugar (server/leads/service.ts).
   const result = await updateLead({
     organizationId: session.organizationId,
     actorUserId: session.userId,
     leadId: id,
-    stageId: body.data.stageId,
-    position: body.data.position,
+    stageId,
+    position,
     lossReason: body.data.lossReason ?? null,
     lossNote: body.data.lossNote ?? null,
     amountCents: body.data.amountCents,

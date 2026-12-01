@@ -15,6 +15,12 @@ import {
 } from "@dnd-kit/core";
 import { MessageSquareText, Settings2, Trophy, XCircle, Calendar, Filter, Plus } from "lucide-react";
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
+import {
+  PIPELINE_LABELS,
+  PIPELINE_NOUNS,
+  PIPELINES,
+  type PipelineKey,
+} from "@/lib/pipeline";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { mediumLabel } from "@/lib/contact-medium";
@@ -38,6 +44,7 @@ import { PageHeader } from "@/components/page-header";
 export type BoardLead = {
   id: string;
   stageId: string;
+  pipeline: PipelineKey;
   position: number;
   lastActivityAt: string | null;
   createdAt: string;
@@ -70,6 +77,7 @@ const CHANNEL_FILTERS = [
 ] as const;
 
 export function PipelineClient() {
+  const [pipeline, setPipeline] = useState<PipelineKey>("prospectos");
   const [stages, setStages] = useState<StageDto[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [currency, setCurrency] = useState("MXN");
@@ -101,6 +109,10 @@ export function PipelineClient() {
   const [advisorFilter, setAdvisorFilter] = useState("todos");
   const [sourceFilter, setSourceFilter] = useState("todos");
   const [ticketFilter, setTicketFilter] = useState("todos");
+
+  const pipelineLabel = PIPELINE_LABELS[pipeline];
+  const pipelineNoun = PIPELINE_NOUNS[pipeline];
+  const pipelineItem = pipelineNoun.charAt(0).toUpperCase() + pipelineNoun.slice(1);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
@@ -134,7 +146,7 @@ export function PipelineClient() {
   const origenes = Array.from(new Set(leads.map(sourceText)));
 
   const refetch = useCallback(async () => {
-    const res = await fetch("/api/pipeline/board").catch(() => null);
+    const res = await fetch(`/api/pipeline/board?pipeline=${pipeline}`).catch(() => null);
     if (!res?.ok) {
       // Sin esto el tablero se quedaba en blanco puro: ni columnas ni aviso.
       setLoadFailed(true);
@@ -149,7 +161,7 @@ export function PipelineClient() {
     setStages(data.stages);
     setLeads(data.leads);
     setLoadFailed(false);
-  }, []);
+  }, [pipeline]);
 
   useEffect(() => {
     void refetch();
@@ -266,13 +278,51 @@ export function PipelineClient() {
     void moverLead(leadId, stageId);
   }
 
+  function seleccionarPipeline(next: PipelineKey) {
+    if (next === pipeline) return;
+    setPipeline(next);
+    setAbiertoId(null);
+    setActiveLead(null);
+    setPendingLoss(null);
+    setEditandoMonto(null);
+    setChannelFilter("all");
+    setDateFrom("");
+    setDateTo("");
+    setAdvisorFilter("todos");
+    setSourceFilter("todos");
+    setTicketFilter("todos");
+  }
+
+  async function moverAlPipeline(lead: BoardLead, next: PipelineKey) {
+    if (next === lead.pipeline) return;
+    setAbiertoId(null);
+    await fetch(`/api/pipeline/leads/${lead.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ pipeline: next }),
+    }).catch(() => null);
+    seleccionarPipeline(next);
+  }
+
   return (
     <div className="flex h-full flex-col">
       <PageHeader
         module="Comercial · Pipeline"
-        title="Pipeline Comercial de Prospectos"
+        title={`Pipeline Comercial de ${pipelineLabel}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              id="pipeline-selector"
+              aria-label="Seleccionar pipeline"
+              value={pipeline}
+              onChange={(event) => seleccionarPipeline(event.target.value as PipelineKey)}
+              className="h-9 rounded-md border border-input bg-card px-2 text-sm font-medium"
+              data-pipeline-selector
+            >
+              {PIPELINES.map((key) => (
+                <option key={key} value={key}>{PIPELINE_LABELS[key]}</option>
+              ))}
+            </select>
             <div className="flex items-center gap-1" role="group" aria-label="Vista del pipeline">
               <Button size="sm" variant={view === "kanban" ? "default" : "outline"} onClick={() => setView("kanban")}>
                 Kanban
@@ -285,7 +335,7 @@ export function PipelineClient() {
               </Button>
             </div>
             <Button size="sm" onClick={() => setNuevoAbierto(true)}>
-              <Plus className="h-4 w-4" /> Nuevo Prospecto
+              <Plus className="h-4 w-4" /> Nuevo {pipelineItem}
             </Button>
             <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
               <Settings2 className="h-4 w-4" /> Gestionar etapas
@@ -324,7 +374,7 @@ export function PipelineClient() {
         <div data-pipeline-kpis className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Pipeline total</CardTitle></CardHeader>
-            <CardContent><p className="text-xl font-bold tabular-nums">{formatMoneyCents(pipelineTotal, currency)}</p><p className="text-[11px] text-muted-foreground">{leads.length} prospectos</p></CardContent>
+            <CardContent><p className="text-xl font-bold tabular-nums">{formatMoneyCents(pipelineTotal, currency)}</p><p className="text-[11px] text-muted-foreground">{leads.length} {pipelineLabel.toLowerCase()}</p></CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Citas esta semana</CardTitle></CardHeader>
@@ -340,7 +390,7 @@ export function PipelineClient() {
           </Card>
         </div>
         <div className="mt-3 text-xs text-muted-foreground">
-          {leads.length} prospectos · Conversión {conversion}% · Ponderado {formatMoneyCents(pipelineTotal, currency)}
+          {leads.length} {pipelineLabel.toLowerCase()} · Conversión {conversion}% · Ponderado {formatMoneyCents(pipelineTotal, currency)}
         </div>
         {/* Barra de filtros: canal + fechas */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -424,7 +474,7 @@ export function PipelineClient() {
           <table className="w-full text-sm">
             <thead className="kicker text-left">
               <tr>
-                <th className="px-3 py-2 font-medium">Prospecto</th>
+                <th className="px-3 py-2 font-medium">{pipelineItem}</th>
                 <th className="px-3 py-2 font-medium">Etapa</th>
                 <th className="px-3 py-2 font-medium">Origen</th>
                 <th className="px-3 py-2 font-medium">Asesor</th>
@@ -464,7 +514,7 @@ export function PipelineClient() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-xl font-bold tabular-nums">{formatMoneyCents(total, currency)}</p>
-                  <p className="text-[11px] text-muted-foreground">{rows.length} prospectos</p>
+                  <p className="text-[11px] text-muted-foreground">{rows.length} {pipelineLabel.toLowerCase()}</p>
                 </CardContent>
               </Card>
             );
@@ -476,6 +526,8 @@ export function PipelineClient() {
       {managing && (
         <StageManager
           stages={stages}
+          pipeline={pipeline}
+          pipelineLabel={pipelineLabel}
           onClose={() => setManaging(false)}
           onChanged={() => void refetch()}
         />
@@ -490,6 +542,7 @@ export function PipelineClient() {
           currency={currency}
           onClose={() => setAbiertoId(null)}
           onMoveStage={(stageId) => moverDesdeCajon(abierto.id, stageId)}
+          onMovePipeline={(next) => void moverAlPipeline(abierto, next)}
           onAmount={(cents) => void guardarMonto(abierto.id, cents)}
           onPriority={(p) => void guardarPrioridad(abierto.id, p)}
           onArchive={() => quitarLeadDelPipeline(abierto.id, abierto.contact.name)}
@@ -531,6 +584,7 @@ export function PipelineClient() {
         <NewLeadDialog
           stages={stages}
           currency={currency}
+          noun={pipelineItem}
           onClose={() => setNuevoAbierto(false)}
           onCreated={() => {
             setNuevoAbierto(false);

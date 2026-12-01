@@ -248,6 +248,8 @@ export type UpdateContactInput = {
   purchaseAmountCents?: number | null;
   /** Registra o revoca el consentimiento para plantillas de marketing. */
   waMarketingOptIn?: boolean;
+  /** true = cliente activo; false = prospecto. Ausente = no se toca. */
+  isCustomer?: boolean;
 };
 
 export type UpdateContactResult =
@@ -329,6 +331,10 @@ export async function updateContact(
   if (input.waMarketingOptIn !== undefined) {
     set.waMarketingOptInAt = input.waMarketingOptIn ? new Date() : null;
     set.waMarketingOptInSource = input.waMarketingOptIn ? "operador" : null;
+  }
+  if (input.isCustomer !== undefined) {
+    const next = input.isCustomer ? (current.customerSince ?? new Date()) : null;
+    if (next !== current.customerSince) set.customerSince = next;
   }
 
   const db = getDb();

@@ -239,6 +239,52 @@ Reglas vigentes:
 - Archivos tocados: `src/components/catalog/catalog-client.tsx`, `tests/unit/catalog-costs-ui.test.ts` (actualiza el nombre del campo de precio en la aserción de cableado).
 - Verificación: `tsc --noEmit`, `eslint .`, `vitest run` (2041/2041) y `next build` OK.
 
+## Ficha de propiedades: campos mínimos
+
+- Se conservan solo los campos que alimentan la tarjeta, los filtros, la ficha PDF y el bot: tipo, subtipo, título, descripción, operación, precio, moneda, ubicación, código, recámaras, baños, autos, superficie, asesor, sitio web, estado, descripción corta, fotos y características adicionales.
+- La dirección se unifica en un solo campo «Ubicación»; se retiraron calle, número, código postal, colonia, ciudad y estado por separado. También se retiraron terreno, antigüedad, comisión, honorarios, agencia y URL de video como campos propios: pueden capturarse en «Características adicionales».
+- Inventario piezas y costos de producción solo aparecen cuando la ficha es `producto`.
+- Los datos antiguos no se pierden: las claves que ya existían en `caracteristicas` siguen siendo leídas por la tarjeta y el PDF; el editor muestra solo los campos vigentes.
+- Archivos tocados: `src/components/catalog/catalog-client.tsx`.
+- Verificación: `tsc --noEmit`, `eslint`, `vitest run` (2041/2041) y `next build` OK.
+
+## Dos pipelines: prospectos y clientes
+
+- `pipeline_stage` incorpora la columna `pipeline` (`prospectos` por defecto) con índice por organización/pipeline/posición. Migración `0097_pipeline_clientes.sql` + journal; aplicada localmente.
+- El pipeline de prospectos conserva sus seis etapas actuales. El pipeline de clientes se siembra perezosamente la primera vez que se abre, con: Nuevo cliente, En seguimiento, Buscando propiedad, Visita agendada, Negociación, Cliente cerrado y Cierre perdido.
+- La ruta `/api/pipeline/board?pipeline=...` filtra etapas y tarjetas por pipeline. El tablero trae un selector «Prospectos / Clientes» en la cabecera; el título, el botón de alta, los encabezados y los KPIs cambian según la selección.
+- El cajón de la tarjeta incluye «Tipo de oportunidad» con Prospecto/Cliente. Cambiarlo mueve la tarjeta a la primera etapa del otro pipeline por la misma puerta de historial que el arrastre, y deja al usuario en el pipeline destino.
+- «Gestionar etapas» y «Nuevo prospecto/Nuevo cliente» trabajan solo sobre el pipeline seleccionado. Las etapas de destino al borrar no pueden cruzar de un pipeline a otro.
+- Los caminos automáticos que crean oportunidades (agente, importación, reset del bot, citas) siguen usando el pipeline de prospectos o el pipeline de la tarjeta, nunca el otro por accidente.
+- Archivos tocados: `src/lib/pipeline.ts` (nuevo), `src/lib/db/schema.ts`, `src/lib/types.ts`, `src/server/leads/pipeline.ts` (nuevo), `src/app/api/pipeline/board/route.ts`, `src/app/api/pipeline/stages/route.ts`, `src/app/api/pipeline/stages/[id]/route.ts`, `src/app/api/pipeline/leads/[id]/route.ts`, `src/server/ai/pipeline.ts`, `src/server/inbox/lead-activity.ts`, `src/app/api/contacts/import/route.ts`, `src/app/api/bot/reset/route.ts`, `src/server/agenda/service.ts`, `src/components/pipeline/pipeline-client.tsx`, `src/components/pipeline/new-lead-dialog.tsx`, `src/components/pipeline/lead-drawer.tsx`, `src/components/pipeline/stage-manager.tsx`, `tests/unit/pipeline-dual.test.ts` (nuevo), `drizzle/0097_pipeline_clientes.sql`, `drizzle/meta/_journal.json`.
+- Verificación: `tsc --noEmit`, `eslint .`, `db:guard`, `vitest run` (2045/2045) y `next build` OK.
+
+## Inventario: tipo de propiedad y financiamiento
+
+- El editor de propiedades ofrece «Tipo de propiedad» con Casa, Departamento, Renta, Bodega, Terreno, Nave industrial, Local comercial, Oficina y Hectáreas, y «Tipo de financiamiento» con Infonavit, Fovissste, Contado y Bancario.
+- El inventario incorpora los filtros «Tipo de propiedad» y «Tipo de financiamiento», que combinan con los existentes y se limpian con «Restablecer filtros».
+- Ambos datos se guardan en `caracteristicas` con las claves `Subtipo` y `Financiamiento`; la tarjeta, el PDF y el bot siguen leyendo las mismas claves.
+
+## Plantilla de clientes: cliente o prospecto
+
+- Los diálogos «Nuevo cliente» y «Editar cliente» incluyen «Tipo de contacto» con Cliente/Prospecto.
+- Al guardar, `estado` actualiza `customer_since` y la oportunidad del contacto se abre o se mueve al pipeline de `clientes` o `prospectos`, en su primera etapa. Si el contacto ya tenía lead en el otro pipeline, se usa la misma puerta de historial que el arrastre.
+- Archivos tocados: `src/components/contacts/contacts-client.tsx`, `src/components/contacts/new-contact-dialog.tsx`, `src/app/api/contacts/[id]/route.ts`, `src/server/contacts.ts`, `src/server/leads/contact-pipeline.ts` (nuevo).
+
+## Acceso y navegación
+
+- La pantalla de acceso centra el panel del formulario; el sello con la inicial «L» se sustituye por el logo Lumark Group cuando el negocio lo tiene cargado, y queda centrado sobre el borde superior de la tarjeta.
+- Copiloto sale de `NAV_FOOTER` y permanece accesible únicamente como icono en la cabecera; la ruta, el chat y la configuración en Ajustes no cambian.
+- Archivos tocados: `src/app/(auth)/layout.tsx`, `src/app/(auth)/zorro-auth.css`, `src/config/nav.ts`, `tests/unit/copilot-removal.test.ts`.
+
+## Colores compartidos y tipos de gráfica
+
+- Se unifica la paleta de seis series en `src/app/globals.css`: azul marino, verde, naranja, lila, teal y morado, con la misma definición en tema claro y oscuro. El verde comparte significado con los estados positivos y el naranja con los de atención.
+- `src/lib/chart-colors.ts` expone la paleta y los tonos semánticos de énfasis. Las tarjetas KPI usan ese mismo tono para el badge de tendencia: verde para subida, rojo para bajada, gris para neutro.
+- El dashboard incorpora una sección «Tipos de gráfica» con datos reales del período para los seis estilos solicitados: barras, líneas, pastel, columnas, donut y área. Columnas y donut son envoltorios explícitos sobre las gráficas existentes, sin duplicar la lógica.
+- Archivos tocados: `src/app/globals.css`, `src/lib/chart-colors.ts` (nuevo), `src/components/dashboard/charts.tsx`, `src/components/dashboard/kpi-card.tsx`, `src/components/dashboard/chart-types-section.tsx` (nuevo), `src/components/dashboard/dashboard-client.tsx`, `tests/unit/dashboard-chart-colors.test.ts` (nuevo).
+- Verificación: `tsc --noEmit`, `eslint .`, `vitest run` (2049/2049) y `next build` OK.
+
 ## Conflictos
 
 (sin conflictos)

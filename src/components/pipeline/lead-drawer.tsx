@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Archive, MessageSquareText, X } from "lucide-react";
 import type { FichaDto, FichaValue, PriorityValue, StageDto } from "@/lib/types";
+import { PIPELINE_LABELS, type PipelineKey } from "@/lib/pipeline";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { cn, formatPhone } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
@@ -27,6 +28,7 @@ export function LeadDrawer({
   currency,
   onClose,
   onMoveStage,
+  onMovePipeline,
   onAmount,
   onPriority,
   onArchive,
@@ -38,6 +40,8 @@ export function LeadDrawer({
   onClose: () => void;
   /** Pasa por el mismo camino que el arrastre: perder exige motivo. */
   onMoveStage: (stageId: string) => void;
+  /** Cambia la oportunidad entre prospectos y clientes. */
+  onMovePipeline: (pipeline: PipelineKey) => void;
   onAmount: (cents: number | null) => void;
   onPriority: (value: PriorityValue | null) => void;
   onArchive: () => Promise<void>;
@@ -160,6 +164,26 @@ export function LeadDrawer({
                 Todavía no hay conversación con este contacto.
               </p>
             )}
+          </section>
+
+          <section className="border-b p-4">
+            <label className="kicker mb-2 block" htmlFor="lead-pipeline">
+              Tipo de oportunidad
+            </label>
+            <select
+              id="lead-pipeline"
+              value={lead.pipeline}
+              onChange={(event) => onMovePipeline(event.target.value as PipelineKey)}
+              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+              data-lead-pipeline
+            >
+              {Object.entries(PIPELINE_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-text-3">
+              Cambiarlo mueve la tarjeta al pipeline de {PIPELINE_LABELS[lead.pipeline]} y la coloca en su primera etapa.
+            </p>
           </section>
 
           {/* Cuánto */}

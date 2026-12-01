@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useId } from "react";
+import { Fragment, useId, type ComponentProps } from "react";
 import {
   BarChart,
   Bar,
@@ -265,6 +265,16 @@ export function AreaChartCard({ data, xKey, yKeys, labels, height = 250 }: Chart
       </AreaChart>
     </ResponsiveContainer>
   );
+}
+
+/** Columnas: nombre explícito para el tipo "Gráfica de Columnas". */
+export function ColumnChartCard(props: ComponentProps<typeof BarChartCard>) {
+  return <BarChartCard {...props} />;
+}
+
+/** Donut: pastel con centro, con el mismo color compartido por sector. */
+export function DonutChartCard(props: ComponentProps<typeof PieChartCard>) {
+  return <PieChartCard {...props} inner />;
 }
 
 /** Neon semicircle gauge, clamped to the configured range. */

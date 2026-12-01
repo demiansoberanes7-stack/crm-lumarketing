@@ -275,7 +275,12 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
   const stages = await db
     .select({ id: schema.pipelineStage.id, name: schema.pipelineStage.name })
     .from(schema.pipelineStage)
-    .where(eq(schema.pipelineStage.organizationId, organizationId))
+    .where(
+      and(
+        eq(schema.pipelineStage.organizationId, organizationId),
+        eq(schema.pipelineStage.pipeline, "prospectos")
+      )
+    )
     .orderBy(asc(schema.pipelineStage.position));
 
   // Pipeline keywords: si el mensaje contiene una keyword configurada,

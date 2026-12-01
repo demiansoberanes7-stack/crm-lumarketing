@@ -7,6 +7,7 @@ import {
   serializeContact,
   updateContact,
 } from "@/server/contacts";
+import { ensureContactInPipeline } from "@/server/leads/contact-pipeline";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,8 @@ const patchSchema = z.object({
   purchaseAmountCents: z.number().int().nullable().optional(),
   /** Opt-in para plantillas de WhatsApp de marketing (requisito de Meta). */
   waMarketingOptIn: z.boolean().optional(),
+  /** Cliente activo o prospecto; define en qué pipeline cae su oportunidad. */
+  estado: z.enum(["cliente", "prospecto"]).optional(),
 });
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
@@ -68,18 +71,34 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
+  const { estado, ...contactPatch } = body.data;
+
   // Misma fuente que el MCP: identidad, ficha, compra y la nota derivada de
   // cambios en notas viven en un solo lugar (server/contacts.ts).
   const result = await updateContact({
     organizationId: session.organizationId,
     actorUserId: session.userId,
     contactId: id,
-    ...body.data,
+    ...contactPatch,
+    isCustomer: estado === undefined ? undefined : estado === "cliente",
   });
   if (!result.ok) {
     const status = result.code === "not_found" ? 404 : 422;
     return apiError(status, result.code, result.message);
   }
+
+  if (estado) {
+    const pipeline = await ensureContactInPipeline({
+      organizationId: session.organizationId,
+      actorUserId: session.userId,
+      contactId: id,
+      pipeline: estado === "cliente" ? "clientes" : "prospectos",
+    });
+    if (!pipeline.ok) {
+      return apiError(422, "pipeline_sync_failed", pipeline.message);
+    }
+  }
+
   return Response.json({ contact: result.contact });
 });
 

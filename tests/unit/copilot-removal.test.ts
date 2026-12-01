@@ -6,9 +6,9 @@ const RAIZ = path.resolve(import.meta.dirname, "..", "..");
 const nav = readFileSync(path.join(RAIZ, "src", "config", "nav.ts"), "utf8");
 const header = readFileSync(path.join(RAIZ, "src", "components", "app-header.tsx"), "utf8");
 
-describe("Copiloto restaurado", () => {
-  it("aparece en el menú y en la cabecera", () => {
-    expect(nav).toContain('"/copiloto"');
+describe("Copiloto en la cabecera", () => {
+  it("sale del menú lateral y queda en la cabecera", () => {
+    expect(nav).not.toContain('"/copiloto"');
     expect(header).toContain('href="/copiloto"');
   });
 

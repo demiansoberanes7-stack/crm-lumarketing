@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 import { ArrowDown, ArrowUp, BadgeCheck, Trash2 } from "lucide-react";
 import type { StageDto } from "@/lib/types";
+import type { PipelineKey } from "@/lib/pipeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,10 +13,14 @@ import { cn } from "@/lib/utils";
 /** Gestión de etapas: renombrar, reordenar, marcar calificado, agregar, eliminar. */
 export function StageManager({
   stages,
+  pipeline,
+  pipelineLabel,
   onClose,
   onChanged,
 }: {
   stages: StageDto[];
+  pipeline: PipelineKey;
+  pipelineLabel: string;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -86,7 +91,7 @@ export function StageManager({
     await fetch("/api/pipeline/stages", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: newName.trim() }),
+      body: JSON.stringify({ name: newName.trim(), pipeline }),
     }).catch(() => null);
     setNewName("");
     onChanged();
@@ -129,7 +134,7 @@ export function StageManager({
         className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-1 font-semibold">Etapas del pipeline</h3>
+        <h3 className="mb-1 font-semibold">Etapas del pipeline de {pipelineLabel}</h3>
         <p className="mb-4 text-xs text-muted-foreground">
           Marca con el check la etapa que significa &quot;lead calificado&quot;: alimenta el embudo y el CPQL.
         </p>
