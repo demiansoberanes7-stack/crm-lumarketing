@@ -31,7 +31,7 @@ describe("Inventario: la receta montada", () => {
   });
 
   it("le pasa el precio del formulario, no el guardado, para el margen en vivo", () => {
-    expect(cliente).toMatch(/<ProductCosts[\s\S]*?priceCents=\{priceCentsOf\(form\.price\)\}/);
+    expect(cliente).toMatch(/<ProductCosts[\s\S]*?priceCents=\{priceCentsOf\(form\.precio\)\}/);
     expect(cliente).toContain("function priceCentsOf(value: string): number");
   });
 

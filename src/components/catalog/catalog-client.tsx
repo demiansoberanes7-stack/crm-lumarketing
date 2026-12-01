@@ -43,6 +43,7 @@ interface Product {
   description: string | null;
   caracteristicas: Record<string, string> | null;
   price: number;
+  currency: string | null;
   shortDescription: string | null;
   websiteUrl: string | null;
   stock: number | null;
@@ -181,19 +182,48 @@ const SELECT_CLASS =
 
 const EMPTY_FORM = {
   name: "",
-  tipo: "producto" as (typeof INVENTARIO_TIPOS)[number],
+  tipo: "inmueble" as (typeof INVENTARIO_TIPOS)[number],
   estado: "disponible" as (typeof INVENTARIO_ESTADOS)[number],
+  code: "",
+  operacion: "Venta",
+  subtipo: "",
+  calle: "",
+  numero: "",
+  colonia: "",
+  cp: "",
+  ciudad: "",
+  estadoDir: "",
   recamaras: "",
   banos: "",
-  superficie: "",
   autos: "",
-  description: "",
-  caracteristicas: "",
-  price: "",
-  shortDescription: "",
+  superficie: "",
+  terreno: "",
+  antiguedad: "",
+  descripcion: "",
+  precio: "",
+  moneda: "MXN",
+  comision: "",
+  honorarios: "",
+  agencia: "",
+  asesor: "",
   websiteUrl: "",
+  videoUrl: "",
+  shortDescription: "",
+  caracteristicas: "",
   stock: "",
 };
+
+type FormState = typeof EMPTY_FORM;
+type FormStep = "esencial" | "detalles" | "multimedia" | "publicacion";
+const FORM_STEPS: Array<{ id: FormStep; label: string }> = [
+  { id: "esencial", label: "Lo esencial" },
+  { id: "detalles", label: "Detalles" },
+  { id: "multimedia", label: "Multimedia" },
+  { id: "publicacion", label: "Publicación" },
+];
+
+const PROPERTY_SUBTIPOS = ["Casa", "Departamento", "Terreno", "Local comercial", "Oficina", "Bodega", "Quinta", "Otro"];
+const PROPERTY_OPERACIONES = ["Venta", "Renta"];
 
 /** Inventario a payload: vacío = sin control (null). */
 function stockPayload(value: string): number | null {
@@ -220,6 +250,89 @@ function parseCaracteristicas(value: string): Record<string, string> | null {
   return Object.keys(result).length > 0 ? result : null;
 }
 
+const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
+  name: null,
+  tipo: null,
+  estado: null,
+  code: "Código",
+  operacion: "Operación",
+  subtipo: "Subtipo",
+  calle: "Calle",
+  numero: "Número",
+  colonia: "Colonia",
+  cp: "Código postal",
+  ciudad: "Ciudad",
+  estadoDir: "Estado",
+  recamaras: "Recámaras",
+  banos: "Baños",
+  autos: "Autos",
+  superficie: "Superficie",
+  terreno: "Terreno",
+  antiguedad: "Antigüedad",
+  descripcion: null,
+  precio: null,
+  moneda: "Moneda",
+  comision: "Comisión",
+  honorarios: "Honorarios",
+  agencia: "Agencia",
+  asesor: "Asesor",
+  websiteUrl: null,
+  videoUrl: "Video",
+  shortDescription: null,
+  caracteristicas: null,
+  stock: null,
+};
+
+function formFromProduct(product: Product): FormState {
+  const get = (...keys: string[]) => charValue(product, keys) ?? "";
+  return {
+    name: product.name,
+    tipo: product.tipo ?? "producto",
+    estado: product.estado ?? "disponible",
+    code: get("código", "codigo", "code") || product.id.slice(-8).toUpperCase(),
+    operacion: get("operación", "operacion", "operation") || "Venta",
+    subtipo: get("subtipo", "tipo de propiedad", "property type"),
+    calle: get("calle", "street"),
+    numero: get("número", "numero", "number"),
+    colonia: get("colonia", "neighborhood"),
+    cp: get("código postal", "codigo postal", "cp", "zip"),
+    ciudad: get("ciudad", "city"),
+    estadoDir: get("estado", "state"),
+    recamaras: get("recámaras", "recamaras", "recs"),
+    banos: get("baños", "banos"),
+    autos: get("autos", "estacionamiento"),
+    superficie: get("m²", "m2", "superficie"),
+    terreno: get("terreno", "terreno m2"),
+    antiguedad: get("antigüedad", "antiguedad"),
+    descripcion: product.description ?? "",
+    precio: (product.price / 100).toFixed(2),
+    moneda: get("moneda", "currency") || product.currency || "MXN",
+    comision: get("comisión", "comision"),
+    honorarios: get("honorarios"),
+    agencia: get("agencia", "anunciante", "agency"),
+    asesor: get("asesor", "advisor", "agente") || productAdvisorDefault(product),
+    websiteUrl: product.websiteUrl ?? "",
+    videoUrl: get("video", "video url"),
+    shortDescription: product.shortDescription ?? "",
+    caracteristicas: caracteristicasText(product.caracteristicas ?? null),
+    stock: product.stock === null ? "" : String(product.stock),
+  };
+}
+
+function productAdvisorDefault(product: Product): string {
+  return charValue(product, ["asesor", "advisor", "agente"]) ?? "Sin asesor asignado";
+}
+
+function characteristicsFromForm(form: FormState): Record<string, string> {
+  const base = parseCaracteristicas(form.caracteristicas) ?? {};
+  for (const [key, value] of Object.entries(form)) {
+    const label = FORM_CHAR_KEYS[key as keyof FormState];
+    if (!label || !value.trim()) continue;
+    base[label] = value.trim();
+  }
+  return base;
+}
+
 /**
  * Precio del formulario en centavos, para la receta.
  *
@@ -240,6 +353,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
   const [showImport, setShowImport] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [formStep, setFormStep] = useState<FormStep>("esencial");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [sendingProduct, setSendingProduct] = useState<Product | null>(null);
@@ -280,39 +394,23 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     setShowNew(false);
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setFormStep("esencial");
     setFormError("");
   }
 
   function editProduct(product: Product) {
     setEditingId(product.id);
-    setForm({
-      name: product.name,
-      tipo: product.tipo ?? "producto",
-      estado: product.estado ?? "disponible",
-      recamaras: charValue(product, ["recámaras", "recamaras", "recs"]) ?? "",
-      banos: charValue(product, ["baños", "banos"]) ?? "",
-      superficie: charValue(product, ["m²", "m2", "superficie"]) ?? "",
-      autos: charValue(product, ["autos", "estacionamiento"]) ?? "",
-      description: product.description ?? "",
-      caracteristicas: caracteristicasText(product.caracteristicas ?? null),
-      price: (product.price / 100).toFixed(2),
-      shortDescription: product.shortDescription ?? "",
-      websiteUrl: product.websiteUrl ?? "",
-      stock: product.stock === null ? "" : String(product.stock),
-    });
+    setForm(formFromProduct(product));
+    setFormStep("esencial");
     setFormError("");
     setShowNew(true);
   }
 
   async function saveProduct() {
-    if (!form.name.trim() || !form.price) return;
+    if (!form.name.trim() || !form.precio) return;
     setSaving(true);
     setFormError("");
-    const characteristics = parseCaracteristicas(form.caracteristicas) ?? {};
-    if (form.recamaras.trim()) characteristics["Recámaras"] = form.recamaras.trim();
-    if (form.banos.trim()) characteristics["Baños"] = form.banos.trim();
-    if (form.superficie.trim()) characteristics["Superficie"] = form.superficie.trim();
-    if (form.autos.trim()) characteristics["Autos"] = form.autos.trim();
+    const characteristics = characteristicsFromForm(form);
     try {
       const response = await fetch(editingId ? `/api/catalog/${editingId}` : "/api/catalog", {
         method: editingId ? "PATCH" : "POST",
@@ -321,9 +419,9 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
           name: form.name.trim(),
           tipo: form.tipo,
           estado: form.estado,
-          description: form.description.trim() || null,
+          description: form.descripcion.trim() || null,
           caracteristicas: Object.keys(characteristics).length > 0 ? characteristics : null,
-          price: Math.round(Number(form.price) * 100),
+          price: Math.round(Number(form.precio) * 100),
           shortDescription: form.shortDescription || null,
           websiteUrl: form.websiteUrl.trim() || null,
           stock: stockPayload(form.stock),
@@ -420,7 +518,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 Importar
               </Button>
             )}
-            <Button size="sm" onClick={() => { setEditingId(null); setForm(EMPTY_FORM); setFormError(""); setShowNew(true); }}>
+            <Button size="sm" onClick={() => { setEditingId(null); setForm(EMPTY_FORM); setFormStep("esencial"); setFormError(""); setShowNew(true); }}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               {compact ? "Nuevo producto" : "Registrar nueva propiedad"}
             </Button>
@@ -726,222 +824,322 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
         )}
       </div>
 
-      {/* Modal nuevo o editar producto */}
       {showNew && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-overlay p-3 sm:p-6"
           onClick={closeNew}
         >
           <div
-            className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border bg-card shadow-2xl"
+            className="w-full max-w-6xl rounded-2xl border bg-card shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b px-5 py-4">
-              <h3 className="font-semibold">{editingId ? "Editar ficha de inventario" : "Nueva ficha de inventario"}</h3>
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closeNew}>
+            <div className="flex items-center justify-between border-b px-6 py-4">
+              <div>
+                <h3 className="text-lg font-semibold">{editingId ? "Editar propiedad" : "Agregar propiedad"}</h3>
+                <p className="text-xs text-muted-foreground">Completa la ficha por pasos. Puedes guardar en cualquier momento.</p>
+              </div>
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeNew}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
 
-            <div className="space-y-4 p-5">
-              {/* Nombre */}
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-name">Nombre de la ficha *</Label>
-                <Input
-                  id="prod-name"
-                  placeholder="Ej. Romance vintage"
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                />
-              </div>
-
-              {/* Tipo y estado de la ficha unificada */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="prod-tipo">Tipo</Label>
-                  <select
-                    id="prod-tipo"
-                    aria-label="Tipo de ficha"
-                    className={SELECT_CLASS}
-                    value={form.tipo}
-                    onChange={(e) => setForm((f) => ({ ...f, tipo: e.target.value as typeof f.tipo }))}
+            <div className="flex items-center gap-2 overflow-x-auto border-b px-6 py-4" role="tablist" aria-label="Secciones de la ficha">
+              {FORM_STEPS.map((step, index) => {
+                const active = formStep === step.id;
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setFormStep(step.id)}
+                    className="flex shrink-0 items-center gap-2"
                   >
-                    {INVENTARIO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="prod-estado">Estado</Label>
-                  <select
-                    id="prod-estado"
-                    aria-label="Estado de la ficha"
-                    className={SELECT_CLASS}
-                    value={form.estado}
-                    onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as typeof f.estado }))}
-                  >
-                    {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="prod-recamaras">Recámaras</Label>
-                  <Input
-                    id="prod-recamaras"
-                    value={form.recamaras}
-                    onChange={(e) => setForm((f) => ({ ...f, recamaras: e.target.value }))}
-                    placeholder="Ej. 3"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="prod-banos">Baños</Label>
-                  <Input
-                    id="prod-banos"
-                    value={form.banos}
-                    onChange={(e) => setForm((f) => ({ ...f, banos: e.target.value }))}
-                    placeholder="Ej. 2.5"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="prod-autos">Autos</Label>
-                  <Input
-                    id="prod-autos"
-                    value={form.autos}
-                    onChange={(e) => setForm((f) => ({ ...f, autos: e.target.value }))}
-                    placeholder="Ej. 2"
-                  />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="prod-superficie">Superficie (m²)</Label>
-                  <Input
-                    id="prod-superficie"
-                    value={form.superficie}
-                    onChange={(e) => setForm((f) => ({ ...f, superficie: e.target.value }))}
-                    placeholder="Ej. 180 m2"
-                  />
-                </div>
-              </div>
-
-              {/* Descripción completa */}
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-description">Descripción</Label>
-                <Textarea
-                  id="prod-description"
-                  value={form.description}
-                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                />
-              </div>
-
-              {/* Características: una por línea, clave: valor */}
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-caracteristicas">Características</Label>
-                <Textarea
-                  id="prod-caracteristicas"
-                  aria-label="Características"
-                  placeholder="Superficie: 120 m2"
-                  value={form.caracteristicas}
-                  onChange={(e) => setForm((f) => ({ ...f, caracteristicas: e.target.value }))}
-                />
-              </div>
-
-              {/* Precio */}
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-price">Precio (MXN) *</Label>
-                <Input
-                  id="prod-price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="0.00"
-                  value={form.price}
-                  onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-                  onBlur={(e) => {
-                    const val = parseFloat(e.target.value);
-                    if (!isNaN(val)) setForm((f) => ({ ...f, price: val.toFixed(2) }));
-                  }}
-                />
-              </div>
-
-              {/* Descripción corta (para WhatsApp) */}
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-short">
-                  Descripción corta{" "}
-                  <span className="text-xs text-muted-foreground">(aparece en el mensaje de WhatsApp)</span>
-                </Label>
-                <Input
-                  id="prod-short"
-                  maxLength={500}
-                  placeholder="Ej. Ramo pequeño"
-                  value={form.shortDescription}
-                  onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))}
-                />
-                <p className="text-right text-[10px] text-muted-foreground">
-                  {form.shortDescription.length}/500
-                </p>
-              </div>
-
-              {/* URL del sitio web */}
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-url">
-                  URL del sitio web{" "}
-                  <span className="text-xs text-muted-foreground">(opcional — tienda, marketplace o landing del producto)</span>
-                </Label>
-                <Input
-                  id="prod-url"
-                  type="url"
-                  placeholder="https://…"
-                  value={form.websiteUrl}
-                  onChange={(e) => setForm((f) => ({ ...f, websiteUrl: e.target.value }))}
-                />
-              </div>
-
-              {/* Inventario */}
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-stock">
-                  Inventario (piezas){" "}
-                  <span className="text-xs text-muted-foreground">(vacío = sin control, el agente dirá &quot;consultar&quot;)</span>
-                </Label>
-                <Input
-                  id="prod-stock"
-                  type="number"
-                  min="0"
-                  step="1"
-                  placeholder="Ej. 12"
-                  value={form.stock}
-                  onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
-                />
-              </div>
-
-              {/* Receta de costos: se guarda sola, como las fotos. */}
-              <div className="space-y-1.5">
-                <Label>Costos de producción</Label>
-                <p className="text-xs text-muted-foreground">
-                  Los insumos que entran en una unidad del producto, con lo que cuesta cada uno.
-                  El costo total, el porcentaje de mezcla y el margen se calculan solos.
-                </p>
-                <ProductCosts
-                  productId={editingId}
-                  productName={form.name.trim() || "producto"}
-                  priceCents={priceCentsOf(form.price)}
-                />
-              </div>
-
-              {/* Fotos: se suben solas, sin esperar a «Guardar cambios». */}
-              <div className="space-y-1.5">
-                <Label>Fotos del producto</Label>
-                <ProductImages productId={editingId} productName={form.name.trim() || "producto"} />
-              </div>
-
-              {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
+                        active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
+                      }`}
+                    >
+                      {index + 1}
+                    </span>
+                    <span className={`text-sm ${active ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                      {step.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Footer */}
-            <div className="flex items-center justify-end gap-2 border-t px-5 py-4">
-              <Button variant="ghost" onClick={closeNew}>Cancelar</Button>
-              <Button
-                disabled={saving || !form.name.trim() || !form.price}
-                onClick={() => void saveProduct()}
-              >
-                {saving ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar ficha"}
-              </Button>
+            <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="min-w-0 space-y-6">
+                {formStep === "esencial" && (
+                  <>
+                    <section className="space-y-4">
+                      <h4 className="text-base font-semibold">Datos generales</h4>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-tipo">Tipo de ficha</Label>
+                          <select
+                            id="prod-tipo"
+                            aria-label="Tipo de ficha"
+                            className={SELECT_CLASS}
+                            value={form.tipo}
+                            onChange={(e) => setForm((f) => ({ ...f, tipo: e.target.value as typeof f.tipo }))}
+                          >
+                            {INVENTARIO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-subtipo">Tipo de propiedad</Label>
+                          <select
+                            id="prod-subtipo"
+                            aria-label="Tipo de propiedad"
+                            className={SELECT_CLASS}
+                            value={form.subtipo}
+                            onChange={(e) => setForm((f) => ({ ...f, subtipo: e.target.value }))}
+                          >
+                            <option value="">Elige un tipo de propiedad</option>
+                            {PROPERTY_SUBTIPOS.map((s) => <option key={s} value={s}>{s}</option>)}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label htmlFor="prod-name">Título del anuncio *</Label>
+                          <Input
+                            id="prod-name"
+                            placeholder="Ej. Casa de 3 recámaras en venta"
+                            value={form.name}
+                            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                          />
+                        </div>
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label htmlFor="prod-description">Descripción del anuncio</Label>
+                          <Textarea
+                            id="prod-description"
+                            rows={5}
+                            placeholder="Describe la propiedad y lo que la hace destacar."
+                            value={form.descripcion}
+                            onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))}
+                          />
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="space-y-4">
+                      <h4 className="text-base font-semibold">Operación y precio</h4>
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-operacion">Operación</Label>
+                          <select
+                            id="prod-operacion"
+                            aria-label="Operación"
+                            className={SELECT_CLASS}
+                            value={form.operacion}
+                            onChange={(e) => setForm((f) => ({ ...f, operacion: e.target.value }))}
+                          >
+                            {PROPERTY_OPERACIONES.map((o) => <option key={o} value={o}>{o}</option>)}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-precio">Precio *</Label>
+                          <Input
+                            id="prod-precio"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="0.00"
+                            value={form.precio}
+                            onChange={(e) => setForm((f) => ({ ...f, precio: e.target.value }))}
+                            onBlur={(e) => {
+                              const val = parseFloat(e.target.value);
+                              if (!isNaN(val)) setForm((f) => ({ ...f, precio: val.toFixed(2) }));
+                            }}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-moneda">Moneda</Label>
+                          <select
+                            id="prod-moneda"
+                            aria-label="Moneda"
+                            className={SELECT_CLASS}
+                            value={form.moneda}
+                            onChange={(e) => setForm((f) => ({ ...f, moneda: e.target.value }))}
+                          >
+                            <option value="MXN">MXN</option>
+                            <option value="USD">USD</option>
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-comision">Comisión (%)</Label>
+                          <Input
+                            id="prod-comision"
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            placeholder="Ej. 5"
+                            value={form.comision}
+                            onChange={(e) => setForm((f) => ({ ...f, comision: e.target.value }))}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-honorarios">Honorarios</Label>
+                          <Input
+                            id="prod-honorarios"
+                            placeholder="Ej. 3% + IVA"
+                            value={form.honorarios}
+                            onChange={(e) => setForm((f) => ({ ...f, honorarios: e.target.value }))}
+                          />
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="space-y-4">
+                      <h4 className="text-base font-semibold">Ubicación</h4>
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="prod-calle">Calle</Label><Input id="prod-calle" value={form.calle} onChange={(e) => setForm((f) => ({ ...f, calle: e.target.value }))} /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-numero">Número</Label><Input id="prod-numero" value={form.numero} onChange={(e) => setForm((f) => ({ ...f, numero: e.target.value }))} /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-cp">Código postal</Label><Input id="prod-cp" value={form.cp} onChange={(e) => setForm((f) => ({ ...f, cp: e.target.value }))} /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-colonia">Colonia</Label><Input id="prod-colonia" value={form.colonia} onChange={(e) => setForm((f) => ({ ...f, colonia: e.target.value }))} /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-ciudad">Ciudad</Label><Input id="prod-ciudad" value={form.ciudad} onChange={(e) => setForm((f) => ({ ...f, ciudad: e.target.value }))} /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-estado-dir">Estado</Label><Input id="prod-estado-dir" value={form.estadoDir} onChange={(e) => setForm((f) => ({ ...f, estadoDir: e.target.value }))} /></div>
+                      </div>
+                    </section>
+                  </>
+                )}
+
+                {formStep === "detalles" && (
+                  <>
+                    <section className="space-y-4">
+                      <h4 className="text-base font-semibold">Características principales</h4>
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="space-y-1.5"><Label htmlFor="prod-recamaras">Recámaras</Label><Input id="prod-recamaras" value={form.recamaras} onChange={(e) => setForm((f) => ({ ...f, recamaras: e.target.value }))} placeholder="Ej. 3" /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-banos">Baños</Label><Input id="prod-banos" value={form.banos} onChange={(e) => setForm((f) => ({ ...f, banos: e.target.value }))} placeholder="Ej. 2.5" /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-autos">Autos</Label><Input id="prod-autos" value={form.autos} onChange={(e) => setForm((f) => ({ ...f, autos: e.target.value }))} placeholder="Ej. 2" /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-superficie">Superficie (m²)</Label><Input id="prod-superficie" value={form.superficie} onChange={(e) => setForm((f) => ({ ...f, superficie: e.target.value }))} placeholder="Ej. 180" /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-terreno">Terreno (m²)</Label><Input id="prod-terreno" value={form.terreno} onChange={(e) => setForm((f) => ({ ...f, terreno: e.target.value }))} placeholder="Ej. 250" /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-antiguedad">Antigüedad</Label><Input id="prod-antiguedad" value={form.antiguedad} onChange={(e) => setForm((f) => ({ ...f, antiguedad: e.target.value }))} placeholder="Ej. 10 años" /></div>
+                      </div>
+                    </section>
+                    <section className="space-y-4">
+                      <h4 className="text-base font-semibold">Ficha técnica</h4>
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="space-y-1.5"><Label htmlFor="prod-code">Código</Label><Input id="prod-code" value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} placeholder="Ej. EB-123456" /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-agencia">Agencia / anunciante</Label><Input id="prod-agencia" value={form.agencia} onChange={(e) => setForm((f) => ({ ...f, agencia: e.target.value }))} /></div>
+                        <div className="space-y-1.5"><Label htmlFor="prod-asesor">Asesor</Label><Input id="prod-asesor" value={form.asesor} onChange={(e) => setForm((f) => ({ ...f, asesor: e.target.value }))} /></div>
+                      </div>
+                    </section>
+                    <section className="space-y-1.5">
+                      <Label htmlFor="prod-caracteristicas">Características adicionales</Label>
+                      <Textarea
+                        id="prod-caracteristicas"
+                        aria-label="Características adicionales"
+                        rows={6}
+                        placeholder={"Una característica por línea: clave: valor\nEj. Piscina: Sí"}
+                        value={form.caracteristicas}
+                        onChange={(e) => setForm((f) => ({ ...f, caracteristicas: e.target.value }))}
+                      />
+                      <p className="text-xs text-muted-foreground">Se guardan tal cual y aparecen en la ficha PDF.</p>
+                    </section>
+                  </>
+                )}
+
+                {formStep === "multimedia" && (
+                  <>
+                    <section className="space-y-1.5">
+                      <Label>Fotos de la propiedad</Label>
+                      <p className="text-xs text-muted-foreground">Las fotos se suben solas, sin esperar a guardar la ficha.</p>
+                      <ProductImages productId={editingId} productName={form.name.trim() || "propiedad"} />
+                    </section>
+                    <section className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-video">URL de video</Label>
+                        <Input id="prod-video" type="url" placeholder="https://…" value={form.videoUrl} onChange={(e) => setForm((f) => ({ ...f, videoUrl: e.target.value }))} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-url">URL del sitio web</Label>
+                        <Input id="prod-url" type="url" placeholder="https://…" value={form.websiteUrl} onChange={(e) => setForm((f) => ({ ...f, websiteUrl: e.target.value }))} />
+                      </div>
+                    </section>
+                  </>
+                )}
+
+                {formStep === "publicacion" && (
+                  <>
+                    <section className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-estado">Estado</Label>
+                        <select id="prod-estado" aria-label="Estado de la ficha" className={SELECT_CLASS} value={form.estado} onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as typeof f.estado }))}>
+                          {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-stock">Inventario (piezas)</Label>
+                        <Input id="prod-stock" type="number" min="0" step="1" placeholder="Vacío = sin control" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} />
+                      </div>
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor="prod-short">Descripción corta para WhatsApp</Label>
+                        <Input id="prod-short" maxLength={500} placeholder="Ej. Casa de 3 recámaras con jardín" value={form.shortDescription} onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))} />
+                        <p className="text-right text-[10px] text-muted-foreground">{form.shortDescription.length}/500</p>
+                      </div>
+                    </section>
+                    {form.tipo === "producto" && (
+                      <section className="space-y-1.5">
+                        <Label>Costos de producción</Label>
+                        <p className="text-xs text-muted-foreground">Los insumos de una unidad; el costo y margen se calculan solos.</p>
+                        <ProductCosts productId={editingId} productName={form.name.trim() || "producto"} priceCents={priceCentsOf(form.precio)} />
+                      </section>
+                    )}
+                  </>
+                )}
+
+                {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+              </div>
+
+              <aside className="space-y-4 rounded-xl bg-subtle p-4">
+                <h4 className="text-sm font-semibold">Resumen</h4>
+                <div className="space-y-2 text-xs">
+                  <p className="truncate font-medium">{form.name || "Sin título"}</p>
+                  <p className="text-muted-foreground">{form.subtipo || form.tipo} · {form.operacion}</p>
+                  <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(Number(form.precio) * 100)) : "—"} {form.moneda}</p>
+                  <p className="text-muted-foreground">{[form.colonia, form.ciudad, form.estadoDir].filter(Boolean).join(", ") || "Sin ubicación"}</p>
+                </div>
+                <div className="grid grid-cols-4 gap-1 border-t pt-3 text-center text-[11px]">
+                  {[
+                    ["Recs", form.recamaras],
+                    ["Baños", form.banos],
+                    ["Autos", form.autos],
+                    ["m²", form.superficie],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <p className="text-muted-foreground">{label}</p>
+                      <p className="font-semibold">{value || "—"}</p>
+                    </div>
+                  ))}
+                </div>
+              </aside>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t px-6 py-4">
+              <div className="flex gap-2">
+                <Button variant="ghost" onClick={closeNew}>Cancelar</Button>
+                {formStep !== "esencial" && (
+                  <Button variant="outline" onClick={() => {
+                    const index = FORM_STEPS.findIndex((s) => s.id === formStep);
+                    setFormStep(FORM_STEPS[index - 1]!.id);
+                  }}>Anterior</Button>
+                )}
+              </div>
+              <div className="flex gap-2">
+                {formStep !== "publicacion" ? (
+                  <Button onClick={() => {
+                    const index = FORM_STEPS.findIndex((s) => s.id === formStep);
+                    setFormStep(FORM_STEPS[index + 1]!.id);
+                  }}>Siguiente</Button>
+                ) : (
+                  <Button disabled={saving || !form.name.trim() || !form.precio} onClick={() => void saveProduct()}>
+                    {saving ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar propiedad"}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </div>

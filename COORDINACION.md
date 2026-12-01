@@ -230,6 +230,15 @@ Reglas vigentes:
 - Se retiraron los chips "Filtros rápidos" del inventario junto con su estado y lógica. Se conservan los filtros principales y "Restablecer filtros".
 - Verificado en HTML del `/catalog`: ya no aparece "Solo Exclusivas" ni "Filtros rápidos".
 
+## Ficha ampliada de propiedades
+
+- El modal de alta/edición de inventario pasa de `max-w-lg` a `max-w-6xl` y se organiza en cuatro pasos: Lo esencial, Detalles, Multimedia y Publicación.
+- Se añaden campos para propiedad: código, operación, subtipo, calle, número, colonia, código postal, ciudad, estado, recámaras, baños, autos, superficie, terreno, antigüedad, precio, moneda, comisión, honorarios, agencia/anunciante, asesor, video y URL del sitio. Los campos nuevos se guardan en `caracteristicas` (JSONB) con claves estables; no se creó migración ni se cambió el contrato de la API.
+- El panel lateral resume en vivo título, operación, precio, ubicación y características principales.
+- La tarjeta y el PDF siguen leyendo los mismos campos por `charValue`, sin consultas adicionales ni dependencias nuevas.
+- Archivos tocados: `src/components/catalog/catalog-client.tsx`, `tests/unit/catalog-costs-ui.test.ts` (actualiza el nombre del campo de precio en la aserción de cableado).
+- Verificación: `tsc --noEmit`, `eslint .`, `vitest run` (2041/2041) y `next build` OK.
+
 ## Conflictos
 
 (sin conflictos)
