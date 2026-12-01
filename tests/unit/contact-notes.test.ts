@@ -13,11 +13,13 @@ describe("notas de clientes como historial", () => {
     expect(route).toContain("asc(schema.contactNote.createdAt)");
   });
 
-  it("el editor separa el compositor del historial y no vuelve a guardar un bloque acumulado", () => {
+  it("registra notas desde la ficha, junto al historial, sin editar el contacto", () => {
     const client = leer("src", "components", "contacts", "contacts-client.tsx");
-    expect(client).toContain("Agregar nota");
+    expect(client).toContain("Registrar nota");
     expect(client).toContain("Historial de notas");
     expect(client).toContain("noteHistory.map");
+    expect(client).toContain('data-contact-note-history');
+    expect(client).not.toContain('id="edit-note"');
     expect(client).not.toContain("{ name: name.trim(), notes, estado: tipo }");
   });
 });

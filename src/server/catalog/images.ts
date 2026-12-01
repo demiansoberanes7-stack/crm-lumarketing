@@ -420,6 +420,41 @@ async function removeFiles(organizationId: string, storagePaths: string[]): Prom
 /** Adjunto listo para mandar por chat: bytes de la portada, tipo y nombre. */
 export type ProductPhotoFile = { data: Buffer; mimeType: string; fileName: string };
 
+/** Galería de la propiedad leída del disco para incrustarla en un PDF de oferta. */
+export async function productImageFilesForPdf(
+  organizationId: string,
+  productId: string
+): Promise<ProductPhotoFile[]> {
+  const rows = await getDb()
+    .select({ storagePath: schema.productImage.storagePath, mimeType: schema.productImage.mimeType })
+    .from(schema.productImage)
+    .where(scoped(
+      schema.productImage.organizationId,
+      organizationId,
+      eq(schema.productImage.productId, productId)
+    ))
+    .orderBy(
+      sql`${schema.productImage.isPrimary} DESC`,
+      asc(schema.productImage.position),
+      asc(schema.productImage.createdAt)
+    );
+  const files: ProductPhotoFile[] = [];
+  for (const row of rows) {
+    const absolute = resolveMediaFile(organizationId, ...row.storagePath.split("/"));
+    if (!absolute) continue;
+    try {
+      files.push({
+        data: readFileSync(absolute),
+        mimeType: row.mimeType,
+        fileName: row.storagePath.split("/").pop() ?? `${productId}.jpg`,
+      });
+    } catch {
+      // Una foto ausente no debe impedir descargar el resto del seguimiento.
+    }
+  }
+  return files;
+}
+
 /**
  * Portadas leídas del disco, para varios productos de una vez.
  *

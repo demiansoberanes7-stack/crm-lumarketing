@@ -49,7 +49,6 @@ export async function createPropertyOffer(input: {
   contactId: string;
   propertyId: string;
   advisorUserId?: string | null;
-  amountCents?: number | null;
   message?: string | null;
 }) {
   await ensurePropertyOffersSchema();
@@ -64,7 +63,7 @@ export async function createPropertyOffer(input: {
   if (!property || property.tipo !== "inmueble") throw new Error("Selecciona una propiedad válida del inventario.");
 
   await validateProjectMember(input.organizationId, input.advisorUserId ?? null);
-  const amount = input.amountCents ?? property.price;
+  const amount = property.price;
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("El monto de la oferta debe ser mayor a cero.");
 
   const id = newId("propertyOffer");

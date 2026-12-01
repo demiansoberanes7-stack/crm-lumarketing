@@ -185,7 +185,6 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
   const [contactId, setContactId] = useState("");
   const [propertyId, setPropertyId] = useState("");
   const [advisorUserId, setAdvisorUserId] = useState("");
-  const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -194,17 +193,12 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!contactId || !propertyId || busy) return;
-    const amountCents = amount.trim() ? parseMoneyToCents(amount) : property?.price ?? null;
-    if (amountCents == null || amountCents <= 0) {
-      setError("Escribe un monto de oferta válido.");
-      return;
-    }
     setBusy(true);
     setError("");
     const response = await fetch("/api/ofertas", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ contactId, propertyId, advisorUserId: advisorUserId || null, amountCents, message: message.trim() || null }),
+      body: JSON.stringify({ contactId, propertyId, advisorUserId: advisorUserId || null, message: message.trim() || null }),
     }).catch(() => null);
     setBusy(false);
     if (!response?.ok) {
@@ -219,7 +213,7 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
       <form onSubmit={(event) => void submit(event)} onClick={(event) => event.stopPropagation()} className="my-auto max-h-[88dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-pop" role="dialog" aria-modal="true" aria-label="Nueva oferta">
         <div className="flex items-start justify-between gap-3">
-          <div><h2 className="text-lg font-semibold">Nueva oferta</h2><p className="text-sm text-muted-foreground">Se guarda una entrada inicial y el precio publicado como referencia.</p></div>
+          <div><h2 className="text-lg font-semibold">Nueva oferta</h2><p className="text-sm text-muted-foreground">El precio publicado se registra automáticamente como oferta inicial.</p></div>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar"><X className="h-4 w-4" /></Button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -231,9 +225,7 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
           </label>
           <label className="space-y-1.5 text-sm">Propiedad
             <select required value={propertyId} onChange={(event) => {
-              const next = properties.find((item) => item.id === event.target.value);
               setPropertyId(event.target.value);
-              if (next) setAmount((next.price / 100).toFixed(2));
             }} className="h-10 w-full rounded-md border bg-background px-3">
               <option value="">Selecciona una propiedad</option>
               {properties.map((item) => <option key={item.id} value={item.id}>{item.name}{codeOf(item) ? ` · ${codeOf(item)}` : ""}</option>)}
@@ -245,9 +237,7 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
               {members.map((member) => <option key={member.userId} value={member.userId}>{member.name}</option>)}
             </select>
           </label>
-          <label className="space-y-1.5 text-sm">Oferta inicial ({property?.currency ?? "MXN"})
-            <Input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={property ? (property.price / 100).toFixed(2) : "0.00"} />
-          </label>
+          <div className="space-y-1.5 text-sm"><span>Oferta inicial</span><p className="rounded-md border bg-subtle px-3 py-2">{property ? formatMoneyCents(property.price, property.currency) : "Se tomará del precio publicado"}</p></div>
           <label className="space-y-1.5 text-sm sm:col-span-2">Mensaje inicial / condiciones
             <Textarea rows={3} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Vigencia, condiciones o contexto de la propuesta" />
           </label>

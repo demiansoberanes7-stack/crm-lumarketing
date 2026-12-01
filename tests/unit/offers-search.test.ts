@@ -9,9 +9,15 @@ describe("ofertas y búsqueda global", () => {
   it("registra vínculo comercial, eventos y documento PDF de seguimiento", () => {
     const service = leer("src", "server", "offers", "service.ts");
     const events = leer("src", "app", "api", "ofertas", "[id]", "events", "route.ts");
+    const pdf = leer("src", "app", "api", "ofertas", "[id]", "pdf", "route.ts");
     expect(service).toContain("schema.propertyOffer");
     expect(service).toContain("schema.propertyOfferEvent");
+    expect(service).toContain("const amount = property.price");
     expect(events).toContain("contraoferta");
+    expect(events).not.toContain('"oferta_inicial"');
+    expect(pdf).toContain("Fotos de la propiedad");
+    expect(pdf).toContain("Descripción de la propiedad");
+    expect(pdf).not.toContain("offer.propertyCode");
     expect(existsSync(path.join(RAIZ, "src", "app", "api", "ofertas", "[id]", "pdf", "route.ts"))).toBe(true);
   });
 

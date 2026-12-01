@@ -13,12 +13,13 @@ type Miembro = {
 };
 
 const PERMISOS = [
-  { permiso: "Operación diaria (bandeja, pipeline, clientes)", owner: true, member: true },
-  { permiso: "Inventario, cotizaciones y proyectos", owner: true, member: true },
-  { permiso: "Crédito y balance", owner: true, member: true },
-  { permiso: "Crear y eliminar cuentas del equipo", owner: true, member: false },
-  { permiso: "Cambiar credenciales y conexiones", owner: true, member: false },
-  { permiso: "Webhooks, diagnóstico y limpieza de datos", owner: true, member: false },
+  { permiso: "Operación diaria (bandeja, pipeline, clientes)", owner: true, admin: true, member: true },
+  { permiso: "Inventario, cotizaciones y proyectos", owner: true, admin: true, member: true },
+  { permiso: "Crédito y balance", owner: true, admin: true, member: true },
+  { permiso: "Crear cuentas y administrar roles del equipo", owner: true, admin: true, member: false },
+  { permiso: "Eliminar cuentas del equipo", owner: true, admin: true, member: false },
+  { permiso: "Cambiar credenciales y conexiones", owner: true, admin: false, member: false },
+  { permiso: "Webhooks, diagnóstico y limpieza de datos", owner: true, admin: false, member: false },
 ];
 
 function PermisoBadge({ value }: { value: boolean }) {
@@ -57,7 +58,7 @@ export function RolesPermissionsClient() {
         <CardHeader>
           <CardTitle>Matriz de permisos</CardTitle>
           <CardDescription>
-            Los permisos se derivan del rol de la membresía: propietario o miembro.
+            Los permisos se derivan del rol de la membresía: propietario, administrador o miembro.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -66,6 +67,7 @@ export function RolesPermissionsClient() {
               <tr>
                 <th className="py-2 pr-3 font-medium">Permiso</th>
                 <th className="py-2 pr-3 font-medium">Propietario</th>
+                <th className="py-2 pr-3 font-medium">Administrador</th>
                 <th className="py-2 font-medium">Miembro</th>
               </tr>
             </thead>
@@ -74,6 +76,7 @@ export function RolesPermissionsClient() {
                 <tr key={fila.permiso} className="border-t align-top">
                   <td className="py-2 pr-3">{fila.permiso}</td>
                   <td className="py-2 pr-3"><PermisoBadge value={fila.owner} /></td>
+                  <td className="py-2 pr-3"><PermisoBadge value={fila.admin} /></td>
                   <td className="py-2"><PermisoBadge value={fila.member} /></td>
                 </tr>
               ))}
@@ -107,8 +110,8 @@ export function RolesPermissionsClient() {
                       <p className="truncate text-xs text-muted-foreground">{miembro.email}</p>
                     </div>
                   </div>
-                  <Badge variant={miembro.role === "owner" ? "success" : "secondary"}>
-                    {miembro.role === "owner" ? "Propietario" : "Miembro"}
+                  <Badge variant={miembro.role === "owner" ? "success" : miembro.role === "admin" ? "warning" : "secondary"}>
+                    {miembro.role === "owner" ? "Propietario" : miembro.role === "admin" ? "Administrador" : "Miembro"}
                   </Badge>
                 </div>
               ))

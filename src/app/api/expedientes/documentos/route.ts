@@ -58,7 +58,7 @@ export const POST = withAuth(async (session, req: Request) => {
   const file = form.get("file");
   const scope = String(form.get("scope") ?? "");
   const ownerId = String(form.get("ownerId") ?? "");
-  const folder = String(form.get("folder") ?? "General");
+  const folder = String(form.get("folder") ?? "");
   if (!(file instanceof File)) return apiError(422, "missing_file", "Falta el archivo");
   if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
     return apiError(422, "invalid_scope", "Scope u ownerId inválidos");
@@ -66,15 +66,19 @@ export const POST = withAuth(async (session, req: Request) => {
   if (!(await validateExpedienteOwner({ organizationId: session.organizationId, scope: scope as ExpedienteScope, ownerId }))) {
     return apiError(404, "owner_not_found", "No se encontró el cliente, contrato o expediente.");
   }
-  const safeFolder = await ensureExpedienteFolderPath({
-    organizationId: session.organizationId,
-    scope: scope as ExpedienteScope,
-    ownerId,
-    path: folder,
-    createdBy: session.userId,
-  });
-  if (!safeFolder) {
-    return apiError(422, "invalid_folder", "La ruta de carpeta no es válida. Usa nombres separados por /.");
+  let safeFolder = "";
+  if (folder.trim()) {
+    const validatedFolder = await ensureExpedienteFolderPath({
+      organizationId: session.organizationId,
+      scope: scope as ExpedienteScope,
+      ownerId,
+      path: folder,
+      createdBy: session.userId,
+    });
+    if (!validatedFolder) {
+      return apiError(422, "invalid_folder", "La ruta de carpeta no es válida. Usa nombres separados por /.");
+    }
+    safeFolder = validatedFolder;
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) {

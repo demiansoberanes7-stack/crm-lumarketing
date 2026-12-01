@@ -15,12 +15,14 @@ type Member = {
   name: string;
   email: string;
   createdAt: string;
+  canDelete: boolean;
 };
 
 export function TeamClient() {
   const [members, setMembers] = useState<Member[]>([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"member" | "admin">("member");
   const [tempPassword, setTempPassword] = useState("");
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export function TeamClient() {
     const res = await fetch("/api/settings/team", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, email, password: tempPassword }),
+      body: JSON.stringify({ name, email, password: tempPassword, role }),
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) {
@@ -75,6 +77,7 @@ export function TeamClient() {
     setName("");
     setEmail("");
     setTempPassword("");
+    setRole("member");
     void refetch();
   }
 
@@ -129,6 +132,19 @@ export function TeamClient() {
             </div>
           </div>
           <div className="space-y-1.5">
+            <Label htmlFor="team-role">Rol de la cuenta</Label>
+            <select
+              id="team-role"
+              value={role}
+              onChange={(event) => setRole(event.target.value as typeof role)}
+              className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
+            >
+              <option value="member">Miembro</option>
+              <option value="admin">Administrador</option>
+            </select>
+            <p className="text-xs text-muted-foreground">Los administradores pueden gestionar cuentas y roles del equipo.</p>
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="team-password">Contraseña temporal</Label>
             <div className="flex gap-2">
               <Input
@@ -180,10 +196,10 @@ export function TeamClient() {
               <p className="truncate text-sm font-medium">{m.name}</p>
               <p className="text-xs text-muted-foreground">{m.email}</p>
             </div>
-            <Badge variant={m.role === "owner" ? "default" : "secondary"}>
-              {m.role === "owner" ? "Propietario" : "Miembro"}
+            <Badge variant={m.role === "owner" ? "default" : m.role === "admin" ? "warning" : "secondary"}>
+              {m.role === "owner" ? "Propietario" : m.role === "admin" ? "Administrador" : "Miembro"}
             </Badge>
-            {m.role !== "owner" && (
+            {m.canDelete && (
               confirming === m.id ? (
                 <span className="flex items-center gap-1.5">
                   <Button

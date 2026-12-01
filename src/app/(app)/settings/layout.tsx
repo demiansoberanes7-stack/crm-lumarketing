@@ -13,7 +13,7 @@ export default async function SettingsLayout({
     <div className="flex h-full flex-col">
       <PageHeader module="Sistema · Configuración" title="Configuración" />
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        <SettingsNav owner={session.role === "owner"} agenda={agendaEnabled()} />
+        <SettingsNav owner={session.role === "owner"} admin={session.role === "admin"} agenda={agendaEnabled()} />
         <div className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">{children}</div>
       </div>
     </div>

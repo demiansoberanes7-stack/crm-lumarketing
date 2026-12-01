@@ -13,18 +13,20 @@ const roles = readFileSync(
 );
 
 describe("Ajustes unificado", () => {
-  it("agrupa General, Roles y Permisos y el resto de secciones", () => {
+  it("muestra Roles y Permisos de forma condicional para propietarios y administradores", () => {
     expect(nav).toContain('label: "General"');
     expect(nav).toContain('label: "Roles y Permisos"');
     expect(nav).toContain('label: "Conexiones"');
     expect(nav).toContain('label: "Operación"');
     expect(nav).toContain('{ href: "/settings/roles", label: "Roles y Permisos" }');
+    expect(nav).toContain('...(admin ? [{ label: "Roles y Permisos", tabs: ROLES_TABS }] : [])');
     expect(nav).toContain("data-settings-group={group.label}");
   });
 
-  it("la matriz de permisos conserva los dos roles existentes", () => {
+  it("la matriz muestra permisos diferenciados para propietario, administrador y miembro", () => {
     expect(roles).toContain("data-roles-matrix");
     expect(roles).toContain("owner: true");
+    expect(roles).toContain("admin: true");
     expect(roles).toContain("member: false");
   });
 });

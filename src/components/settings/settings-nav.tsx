@@ -52,7 +52,7 @@ const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza
  */
 const PERSONAL_CALENDAR_TAB: Tab = { href: "/settings/google", label: "Mi calendario" };
 
-export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean; agenda?: boolean }) {
+export function SettingsNav({ owner = false, admin = false, agenda = false }: { owner?: boolean; admin?: boolean; agenda?: boolean }) {
   const pathname = usePathname();
   const activeTabRef = useRef<HTMLAnchorElement | null>(null);
 
@@ -87,10 +87,7 @@ export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean
           label: "General",
           tabs: GENERAL_TABS,
         },
-        {
-          label: "Roles y Permisos",
-          tabs: ROLES_TABS,
-        },
+        ...(admin ? [{ label: "Roles y Permisos", tabs: ROLES_TABS }] : []),
         {
           label: "Operación",
           tabs: agenda ? [PERSONAL_CALENDAR_TAB] : [],

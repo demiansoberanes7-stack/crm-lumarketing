@@ -1,7 +1,8 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { apiError, withAuth } from "@/lib/api";
 import { formatMoneyCents } from "@/lib/money";
 import { getPropertyOffer } from "@/server/offers/service";
+import { productImageFilesForPdf } from "@/server/catalog/images";
 
 export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
@@ -30,6 +31,7 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const offer = await getPropertyOffer(session.organizationId, id);
   if (!offer) return apiError(404, "not_found", "Oferta no encontrada.");
+  const propertyImages = await productImageFilesForPdf(session.organizationId, offer.propertyId);
 
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -71,8 +73,38 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   section("Partes y propiedad");
   line("Cliente / prospecto", `${offer.contactName} (${offer.contactType})`);
   line("Asesor", offer.advisorName ?? "Sin asesor asignado");
-  line("Propiedad", `${offer.propertyName}${offer.propertyCode ? ` · Código ${offer.propertyCode}` : ""}`);
-  if (offer.propertyDescription) y = drawWrapped(page, offer.propertyDescription, regular, margin, y, contentWidth, 9, rgb(0.38, 0.41, 0.47)) - 8;
+  line("Propiedad", offer.propertyName);
+  section("Descripción de la propiedad");
+  y = drawWrapped(page, offer.propertyDescription?.trim() || "Sin descripción registrada.", regular, margin, y, contentWidth, 10, rgb(0.3, 0.34, 0.41)) - 10;
+
+  section("Fotos de la propiedad");
+  const embeddedImages: PDFImage[] = [];
+  for (const image of propertyImages) {
+    try {
+      if (image.mimeType === "image/jpeg") embeddedImages.push(await pdf.embedJpg(image.data));
+      else if (image.mimeType === "image/png") embeddedImages.push(await pdf.embedPng(image.data));
+    } catch {
+      // Un archivo de imagen dañado no debe invalidar el PDF de seguimiento.
+    }
+  }
+  if (embeddedImages.length === 0) {
+    y = drawWrapped(page, "No hay fotos JPEG o PNG disponibles para esta propiedad.", regular, margin, y, contentWidth, 9) - 8;
+  } else {
+    const gap = 16;
+    const slotWidth = (contentWidth - gap) / 2;
+    const slotHeight = 132;
+    for (let index = 0; index < embeddedImages.length; index += 1) {
+      const image = embeddedImages[index]!;
+      const column = index % 2;
+      if (column === 0) ensure(slotHeight + 22);
+      const scale = Math.min(slotWidth / image.width, slotHeight / image.height);
+      const imageWidth = image.width * scale;
+      const imageHeight = image.height * scale;
+      const x = margin + column * (slotWidth + gap) + (slotWidth - imageWidth) / 2;
+      page.drawImage(image, { x, y: y - imageHeight, width: imageWidth, height: imageHeight });
+      if (column === 1 || index === embeddedImages.length - 1) y -= slotHeight + 12;
+    }
+  }
 
   section("Resumen económico");
   line("Precio publicado", formatMoneyCents(offer.askingPriceCents, offer.currency) ?? "—");

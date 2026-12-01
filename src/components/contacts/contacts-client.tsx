@@ -361,7 +361,6 @@ export function ContactsClient() {
         <EditDialog
           contact={editing}
           onClose={() => setEditing(null)}
-          onNoteAdded={() => void refetch()}
           onSave={async (patchBody) => {
             await patch(editing.id, patchBody);
             setEditing(null);
@@ -373,6 +372,7 @@ export function ContactsClient() {
         <ContactDetailDialog
           contact={viewing}
           onClose={() => setViewing(null)}
+          onNoteAdded={() => void refetch()}
           onEdit={(contact) => { setViewing(null); setEditing(contact); }}
           onSchedule={(contact) => { setViewing(null); setScheduling(contact); }}
         />
@@ -440,16 +440,22 @@ function noteDate(value: string | Date): string {
 function ContactDetailDialog({
   contact: initial,
   onClose,
+  onNoteAdded,
   onEdit,
   onSchedule,
 }: {
   contact: ContactDto;
   onClose: () => void;
+  onNoteAdded: () => void;
   onEdit: (contact: ContactDto) => void;
   onSchedule: (contact: ContactDto) => void;
 }) {
   const [detail, setDetail] = useState<ContactDetailResponse | null>(null);
   const [noteHistory, setNoteHistory] = useState<ContactNoteEntry[]>([]);
+  const [notesLoading, setNotesLoading] = useState(true);
+  const [newNote, setNewNote] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [noteError, setNoteError] = useState("");
   const [error, setError] = useState("");
   const [optInAt, setOptInAt] = useState<string | null>(initial.waMarketingOptInAt ?? null);
   const [optInBusy, setOptInBusy] = useState(false);
@@ -473,7 +479,8 @@ function ContactDetailDialog({
     fetch(`/api/contacts/${initial.id}/notes`)
       .then((res) => res.ok ? res.json() as Promise<{ notes: ContactNoteEntry[] }> : null)
       .then((data) => { if (active && data) setNoteHistory(data.notes ?? []); })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => { if (active) setNotesLoading(false); });
     return () => { active = false; };
   }, [initial.id]);
 
@@ -494,6 +501,28 @@ function ContactDetailDialog({
       return;
     }
     setOptInAt(next ? new Date().toISOString() : null);
+  }
+
+  async function agregarNota() {
+    const body = newNote.trim();
+    if (!body || noteSaving) return;
+    setNoteSaving(true);
+    setNoteError("");
+    const response = await fetch(`/api/contacts/${contact.id}/notes`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body }),
+    }).catch(() => null);
+    setNoteSaving(false);
+    if (!response?.ok) {
+      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setNoteError(data?.error?.message ?? "No se pudo agregar la nota.");
+      return;
+    }
+    const data = await response.json() as { note: ContactNoteEntry };
+    setNoteHistory((current) => [...current, data.note].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
+    setNewNote("");
+    onNoteAdded();
   }
   const ficha = contact.ficha ?? {};
   const fichaEntries = Object.entries(ficha).filter(([key]) => key !== "email");
@@ -604,9 +633,28 @@ function ContactDetailDialog({
           {optInError && <p role="alert" className="mt-2 text-xs text-destructive">{optInError}</p>}
         </div>
 
-        {noteHistory.length > 0 && (
-          <div className="mt-4 rounded-lg border p-3">
-            <h3 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h3>
+        <div className="mt-4 space-y-3 rounded-lg border p-3" data-contact-note-history>
+          <h3 className="text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h3>
+          <div className="space-y-2">
+            <label className="sr-only" htmlFor="contact-detail-new-note">Registrar nota en el historial</label>
+            <Textarea
+              id="contact-detail-new-note"
+              rows={2}
+              maxLength={4000}
+              value={newNote}
+              onChange={(event) => setNewNote(event.target.value)}
+              placeholder="Escribe una nota para agregarla al historial…"
+            />
+            <div className="flex justify-end">
+              <Button type="button" size="sm" disabled={!newNote.trim() || noteSaving} onClick={() => void agregarNota()}>
+                {noteSaving ? "Guardando nota…" : "Registrar nota"}
+              </Button>
+            </div>
+            {noteError && <p role="alert" className="text-xs text-danger-text">{noteError}</p>}
+          </div>
+          {notesLoading ? <p className="text-xs text-muted-foreground">Cargando historial…</p> : noteHistory.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Aún no hay notas.</p>
+          ) : (
             <ol className="space-y-3">
               {noteHistory.map((note) => (
                 <li key={note.id} className="border-l-2 border-brand-soft pl-3">
@@ -618,8 +666,8 @@ function ContactDetailDialog({
                 </li>
               ))}
             </ol>
-          </div>
-        )}
+          )}
+        </div>
         {fichaEntries.length > 0 && (
           <div className="mt-4 rounded-lg border p-3">
             <h3 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Información adicional</h3>
@@ -660,12 +708,10 @@ function EditDialog({
   contact,
   onClose,
   onSave,
-  onNoteAdded,
 }: {
   contact: ContactDto;
   onClose: () => void;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
-  onNoteAdded: () => void;
 }) {
   const [name, setName] = useState(contact.name);
   const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.estado ?? "prospecto");
@@ -674,11 +720,6 @@ function EditDialog({
   const [interests, setInterests] = useState(((contact.ficha as Record<string, unknown>)?.interests as string) ?? "");
   const originalEmail = ((contact.ficha as Record<string, unknown>)?.email as string) ?? "";
   const originalInterests = ((contact.ficha as Record<string, unknown>)?.interests as string) ?? "";
-  const [newNote, setNewNote] = useState("");
-  const [noteHistory, setNoteHistory] = useState<ContactNoteEntry[]>([]);
-  const [notesLoading, setNotesLoading] = useState(true);
-  const [noteSaving, setNoteSaving] = useState(false);
-  const [noteError, setNoteError] = useState("");
   const [medium, setMedium] = useState(contact.medium ?? "");
   const [mediumDetail, setMediumDetail] = useState(contact.mediumDetail ?? "");
   // La fuente deducida ("desconocida") no se puede elegir: o la captura el
@@ -695,38 +736,6 @@ function EditDialog({
   );
   const compraParse = purchaseAmount.trim() ? parseMoneyToCents(purchaseAmount) : null;
   const compraInvalida = purchaseAmount.trim().length > 0 && compraParse === null;
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/contacts/${contact.id}/notes`)
-      .then((res) => res.ok ? res.json() as Promise<{ notes: ContactNoteEntry[] }> : null)
-      .then((data) => { if (active && data) setNoteHistory(data.notes ?? []); })
-      .catch(() => undefined)
-      .finally(() => { if (active) setNotesLoading(false); });
-    return () => { active = false; };
-  }, [contact.id]);
-
-  async function agregarNota() {
-    const body = newNote.trim();
-    if (!body || noteSaving) return;
-    setNoteSaving(true);
-    setNoteError("");
-    const response = await fetch(`/api/contacts/${contact.id}/notes`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ body }),
-    }).catch(() => null);
-    setNoteSaving(false);
-    if (!response?.ok) {
-      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
-      setNoteError(data?.error?.message ?? "No se pudo agregar la nota.");
-      return;
-    }
-    const data = await response.json() as { note: ContactNoteEntry };
-    setNoteHistory((current) => [...current, data.note].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
-    setNewNote("");
-    onNoteAdded();
-  }
 
   return (
     <div
@@ -876,44 +885,6 @@ function EditDialog({
               onChange={(e) => setInterests(e.target.value)}
               placeholder="Ej: Interesado en productos premium, servicio de entrega..."
             />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="edit-note">
-              Agregar nota
-            </label>
-            <Textarea
-              id="edit-note"
-              rows={3}
-              value={newNote}
-              onChange={(e) => setNewNote(e.target.value)}
-              placeholder="Escribe una nota. Cada guardado se conserva como una entrada independiente."
-            />
-            <div className="flex justify-end">
-              <Button type="button" variant="outline" size="sm" disabled={!newNote.trim() || noteSaving} onClick={() => void agregarNota()}>
-                {noteSaving ? "Guardando nota…" : "Agregar nota"}
-              </Button>
-            </div>
-            {noteError && <p role="alert" className="text-xs text-danger-text">{noteError}</p>}
-          </div>
-          <div className="space-y-2 rounded-lg border p-3" data-contact-note-history>
-            <h4 className="text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h4>
-            {notesLoading ? (
-              <p className="text-xs text-muted-foreground">Cargando historial…</p>
-            ) : noteHistory.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Aún no hay notas.</p>
-            ) : (
-              <ol className="space-y-3">
-                {noteHistory.map((note) => (
-                  <li key={note.id} className="border-l-2 border-brand-soft pl-3">
-                    <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                      <span className="rounded-full border border-info-soft bg-info-tint px-2 py-0.5 font-medium text-info-text">{noteSourceLabel(note.source)}</span>
-                      <time dateTime={new Date(note.createdAt).toISOString()}>{noteDate(note.createdAt)}</time>
-                    </div>
-                    <p className="whitespace-pre-wrap text-sm">{note.body}</p>
-                  </li>
-                ))}
-              </ol>
-            )}
           </div>
         </div>
         <div className="mt-4 flex justify-end gap-2">

@@ -2,14 +2,17 @@ import { ClientBusinessesCard } from "@/components/settings/client-businesses-ca
 import { RolesPermissionsClient } from "@/components/settings/roles-permissions-client";
 import { TeamClient } from "@/components/settings/team-client";
 import { getSessionOrNull } from "@/lib/auth/session";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import { isInstanceOwner } from "@/server/auth/on-signup";
+import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default async function RolesSettingsPage() {
   const session = await getSessionOrNull();
+  if (!session || !canManageTeam(session.role)) notFound();
   const canProvision =
-    !!session && session.role === "owner" && (await isInstanceOwner(session.userId));
+    session.role === "owner" && (await isInstanceOwner(session.userId));
 
   return (
     <div data-module="roles-y-permisos" className="space-y-6">

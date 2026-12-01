@@ -5,14 +5,19 @@ import { getAuth, runInternalSignup } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session) => {
+  if (!canManageTeam(session.role)) {
+    return apiError(403, "forbidden", "Solo el propietario o un administrador puede consultar el equipo.");
+  }
   const db = getDb();
   const members = await db
     .select({
       id: schema.member.id,
+      userId: schema.member.userId,
       role: schema.member.role,
       createdAt: schema.member.createdAt,
       name: schema.user.name,
@@ -28,6 +33,7 @@ export const GET = withAuth(async (session) => {
       name: m.name,
       email: m.email,
       createdAt: m.createdAt.toISOString(),
+      canDelete: m.role !== "owner" && m.userId !== session.userId,
     })),
   });
 });
@@ -36,12 +42,13 @@ const createSchema = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email(),
   password: z.string().min(8).max(128),
+  role: z.enum(["member", "admin"]).default("member"),
 });
 
-/** Alta de cuenta de equipo (owner only): email + contraseña temporal (FR-061). */
+/** Alta de cuenta de equipo (owner/admin): email + contraseña temporal (FR-061). */
 export const POST = withAuth(async (session, req: Request) => {
-  if (session.role !== "owner") {
-    return apiError(403, "forbidden", "Solo el propietario puede crear cuentas");
+  if (!canManageTeam(session.role)) {
+    return apiError(403, "forbidden", "Solo el propietario o un administrador puede crear cuentas");
   }
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
@@ -78,7 +85,7 @@ export const POST = withAuth(async (session, req: Request) => {
       id: newId("member"),
       organizationId: session.organizationId,
       userId: newUserId,
-      role: "member",
+      role: body.data.role,
     })
     .onConflictDoNothing();
 
@@ -94,8 +101,8 @@ const deleteSchema = z.object({ memberId: z.string().min(1) });
  * disponible; si pertenece a otro, solo se retira la membresía.
  */
 export const DELETE = withAuth(async (session, req: Request) => {
-  if (session.role !== "owner") {
-    return apiError(403, "forbidden", "Solo el propietario puede eliminar miembros");
+  if (!canManageTeam(session.role)) {
+    return apiError(403, "forbidden", "Solo el propietario o un administrador puede eliminar miembros");
   }
   const body = await parseBody(req, deleteSchema);
   if (!body.ok) return body.response;

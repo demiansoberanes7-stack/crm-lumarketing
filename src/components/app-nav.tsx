@@ -15,6 +15,7 @@ import {
 } from "@/config/nav";
 import { BrandLogo } from "@/components/brand-mark";
 import { APP_VERSION, BUILD_COMMIT, versionLabel } from "@/lib/version";
+import { teamRoleLabel } from "@/lib/auth/team-roles";
 
 /**
  * Preferencia del lateral en escritorio. Vive en localStorage y no en cookie a
@@ -317,7 +318,7 @@ export function AppNav({
         <span className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
           <span className="block truncate text-[13px] font-semibold">{userName}</span>
           <span className="block truncate text-[11px] text-text-3">
-            {role === "owner" ? "Propietario" : "Equipo"} · En línea
+            {teamRoleLabel(role)} · En línea
           </span>
         </span>
 
@@ -369,7 +370,7 @@ export function AppNav({
               <div className="my-2 h-px bg-border" />
               <p className="truncate text-xs font-semibold">{userName}</p>
               <p className="truncate text-[11px] text-text-3">
-                {role === "owner" ? "Propietario" : "Equipo"}
+                {teamRoleLabel(role)}
               </p>
               <button
                 type="button"

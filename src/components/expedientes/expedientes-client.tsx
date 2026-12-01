@@ -56,7 +56,7 @@ export function ExpedientesClient() {
   const [folderError, setFolderError] = useState("");
   const [uploading, setUploading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [folderName, setFolderName] = useState("General");
+  const [folderName, setFolderName] = useState("");
   const [folderParent, setFolderParent] = useState("");
   const [subfolderName, setSubfolderName] = useState("");
   const [docName, setDocName] = useState("");
@@ -116,7 +116,7 @@ export function ExpedientesClient() {
     setUploadError("");
     setFolderError("");
     setFolderParent("");
-    setFolderName("General");
+    setFolderName("");
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     await loadDocuments(next.scope, next.ownerId);
   }
@@ -147,10 +147,6 @@ export function ExpedientesClient() {
 
   async function upload(file: File | undefined, folder: string, name: string) {
     if (!selected || !file) return;
-    if (!folder.trim()) {
-      setUploadError("Escribe el nombre de la carpeta.");
-      return;
-    }
     setUploadError("");
     if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
       setUploadError("Solo se permiten archivos PDF.");
@@ -219,6 +215,11 @@ export function ExpedientesClient() {
   const contactosVisibles = contactos.filter((c) => !query.trim() || `${c.name} ${c.phone ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
   const showContratos = tab === "todos" || tab === "contratos";
   const showClientes = tab === "todos" || tab === "clientes";
+  const rootDocs = documents.filter((doc) => !doc.folder || doc.folder === "General");
+  const folderPaths = Array.from(new Set([
+    ...folders.map((folder) => folder.path),
+    ...documents.map((doc) => doc.folder).filter((folder) => Boolean(folder) && folder !== "General"),
+  ])).sort();
 
   return (
     <div className="flex h-full flex-col">
@@ -264,7 +265,7 @@ export function ExpedientesClient() {
                 <div className="space-y-1.5">
                   <label className="text-xs text-muted-foreground" htmlFor="expediente-carpeta">Carpeta destino</label>
                   <select id="expediente-carpeta" value={folderName} onChange={(e) => setFolderName(e.target.value)} className="h-10 w-full rounded-xl border bg-background px-3 text-sm">
-                    <option value="General">General</option>
+                    <option value="">Expediente (raíz)</option>
                     {folders.filter((folder) => folder.path !== "General").map((folder) => <option key={folder.id} value={folder.path}>{folder.path}</option>)}
                   </select>
                 </div>
@@ -303,7 +304,20 @@ export function ExpedientesClient() {
                 <Button size="sm" variant="outline" disabled={!subfolderName.trim()} onClick={() => void crearSubcarpeta()}>Crear carpeta</Button>
                 {folderError && <p role="alert" className="text-xs text-danger-text sm:col-span-3">{folderError}</p>}
               </div>
-              {Array.from(new Set(["General", ...folders.map((folder) => folder.path), ...documents.map((doc) => doc.folder)])).sort().map((carpeta) => {
+              <section data-expediente-carpeta="" className="rounded-lg border p-3">
+                <h4 className="text-sm font-medium">Expediente (raíz)</h4>
+                {rootDocs.length ? (
+                  <ul className="mt-2 space-y-1">
+                    {rootDocs.map((doc) => (
+                      <li key={doc.id} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="truncate">{doc.name}</span>
+                        <a href={`/api/expedientes/documentos/${doc.id}`} className="shrink-0 font-semibold underline">Descargar</a>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="mt-2 text-xs text-muted-foreground">Sin documentos en la raíz del expediente.</p>}
+              </section>
+              {folderPaths.map((carpeta) => {
                 const docs = documents.filter((doc) => doc.folder === carpeta);
                 return (
                   <section key={carpeta} data-expediente-carpeta={carpeta} className="rounded-lg border p-3">
