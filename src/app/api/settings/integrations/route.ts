@@ -66,7 +66,7 @@ function publicIntegration(row: typeof schema.connectIntegration.$inferSelect) {
 
 export const GET = withOwner(async (session) => {
   const db = getDb();
-  const [integrations, keys, events, audit] = await Promise.all([
+  const result = await Promise.all([
     db.select().from(schema.connectIntegration)
       .where(scoped(schema.connectIntegration.organizationId, session.organizationId))
       .orderBy(desc(schema.connectIntegration.createdAt)),
@@ -93,7 +93,18 @@ export const GET = withOwner(async (session) => {
       .where(scoped(schema.connectAudit.organizationId, session.organizationId))
       .orderBy(desc(schema.connectAudit.createdAt))
       .limit(200),
-  ]);
+  ]).catch((error: unknown) => {
+    // Solo diagnosticar la migración si Postgres identifica una de sus tablas.
+    // Errores de conexión u otras consultas siguen el manejo normal de withOwner.
+    for (let cause = error, depth = 0; cause instanceof Error && depth < 4; cause = cause.cause, depth++) {
+      if ("code" in cause && cause.code === "42P01" && /\bconnect_(integration|api_key|audit|event)\b/.test(cause.message)) {
+        return apiError(503, "connect_schema_missing", "Faltan tablas de Lumark Connect. Revisa la migración 0101 en esta instalación del CRM.");
+      }
+    }
+    throw error;
+  });
+  if (result instanceof Response) return result;
+  const [integrations, keys, events, audit] = result;
   const dashboard = {
     total: integrations.length,
     activas: integrations.filter((i) => i.status === "activa").length,

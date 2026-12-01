@@ -54,15 +54,36 @@ export function IntegrationsClient() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [advanced, setAdvanced] = useState(false);
   const [detailTab, setDetailTab] = useState<"general" | "permisos" | "actividad">("general");
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/settings/integrations", { cache: "no-store" });
-    if (!res.ok) { setError("No se pudo cargar Lumark Connect"); return; }
-    const data = (await res.json()) as State;
-    setState(data);
-    setSelectedId((prev) => prev ?? data.integrations[0]?.id ?? null);
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await fetch("/api/settings/integrations", { cache: "no-store", signal: AbortSignal.timeout(20000) });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.plugin || !Array.isArray(data?.integrations)) {
+        const message = res.status === 401 ? "Tu sesión no está activa. Vuelve a iniciar sesión en el CRM."
+          : res.status === 403 ? "Solo el propietario de la organización puede administrar integraciones."
+          : res.status === 404 ? "Esta instalación del CRM no tiene disponible la ruta de integraciones."
+          : data?.error?.code === "connect_schema_missing" ? "La base del CRM necesita la migración 0101 de Lumark Connect. Pide al administrador que revise las migraciones de esta instalación."
+          : !res.ok ? "El servidor del CRM no pudo cargar las integraciones. Reintenta; si persiste, indica este código al administrador."
+          : "La respuesta del CRM no corresponde a esta versión del panel. Recarga la página y comprueba la versión instalada.";
+        setState(null);
+        setLoadError(`${message} (HTTP ${res.status})`);
+        return;
+      }
+      setState(data as State);
+      setSelectedId((prev) => prev ?? data.integrations[0]?.id ?? null);
+    } catch {
+      setState(null);
+      setLoadError("No hubo respuesta del CRM. Comprueba la conexión y vuelve a intentarlo.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -103,7 +124,7 @@ export function IntegrationsClient() {
           <p className="mt-1 max-w-2xl text-sm text-text-2">Vincula tu sitio WordPress con Lumark CRM usando solo la URL del CRM y una API Key. Endpoints, permisos y webhooks se descubren automáticamente.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => setWizard(0)} className="inline-flex items-center gap-2 rounded-sm bg-brand px-4 py-2 text-sm font-semibold text-white">
+          <button disabled={!state || loading} onClick={() => setWizard(0)} className="inline-flex items-center gap-2 rounded-sm bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             <Plus size={16} /> Conectar sitio web
           </button>
           {state?.plugin.downloadUrl ? (
@@ -116,7 +137,8 @@ export function IntegrationsClient() {
 
       {error ? <div role="alert" className="flex items-center gap-2 rounded-sm border border-red-300 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={16} />{error}</div> : null}
       {notice ? <div role="status" className="flex items-center gap-2 rounded-sm border border-green-300 bg-green-50 p-3 text-sm text-green-700"><Check size={16} />{notice}</div> : null}
-      {!state ? <div className="flex items-center gap-2 p-8 text-sm text-text-2"><Loader2 className="animate-spin" size={16} />Cargando Lumark Connect…</div> : null}
+      {loadError ? <div role="alert" className="space-y-2 rounded-sm border p-3 text-sm"><p>{loadError}</p><button type="button" onClick={() => void load()} className="rounded-sm border px-3 py-1">Reintentar</button></div> : null}
+      {loading && !state && !loadError ? <div role="status" className="flex items-center gap-2 p-8 text-sm text-text-2"><Loader2 className="animate-spin" size={16} />Cargando Lumark Connect…</div> : null}
 
       {state && state.integrations.length === 0 ? (
         <section className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
