@@ -3658,3 +3658,125 @@ export const prospectDismissal = pgTable(
     index("prospect_dismissal_org_kind_idx").on(t.organizationId, t.kind),
   ]
 );
+
+/* ============================================================
+ * Lumark Connect — integraciones con sitios WordPress externos
+ *
+ * El CRM es la autoridad: cada sitio tiene credenciales propias,
+ * permisos concedidos y una bitácora. La API pública solo lee
+ * inventario publicable; ninguna credencial se guarda en claro.
+ * ============================================================ */
+
+export const connectIntegration = pgTable(
+  "connect_integration",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** `int_` — identificador público de la integración. */
+    publicId: varchar("public_id", { length: 64 }).notNull().unique(),
+    name: varchar("name", { length: 200 }).notNull(),
+    siteUrl: varchar("site_url", { length: 1024 }).notNull(),
+    environment: varchar("environment", { length: 20 }).notNull().default("produccion"),
+    description: text("description"),
+    /** Permisos concedidos por el CRM (intersección con la política de la key). */
+    permissions: jsonb("permissions").$type<string[]>().notNull().default([]),
+    /** Campos autorizados para publicar; evita exponer datos internos del CRM. */
+    publicFields: jsonb("public_fields").$type<string[]>().notNull().default([]),
+    /** Reglas de publicación: todos | seleccionados | por operación/tipo/estado/destacados. */
+    publishRules: jsonb("publish_rules").$type<Record<string, unknown>>().notNull().default({}),
+    webhookUrl: varchar("webhook_url", { length: 1024 }),
+    webhookSecretCipher: text("webhook_secret_cipher"),
+    webhookSecretIv: varchar("webhook_secret_iv", { length: 255 }),
+    webhookSecretTag: varchar("webhook_secret_tag", { length: 255 }),
+    webhookEvents: jsonb("webhook_events").$type<string[]>().notNull().default([]),
+    status: varchar("status", { length: 20 }).notNull().default("activa"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    lastSyncAt: timestamp("last_sync_at"),
+  },
+  (t) => [
+    uniqueIndex("connect_integration_org_public_uq").on(t.organizationId, t.publicId),
+    index("connect_integration_org_idx").on(t.organizationId),
+  ]
+);
+
+export const connectApiKey = pgTable(
+  "connect_api_key",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    integrationId: varchar("integration_id", { length: 255 })
+      .notNull()
+      .references(() => connectIntegration.id, { onDelete: "cascade" }),
+    /** Prefijo visible para identificar la key sin revelarla. */
+    keyPrefix: varchar("key_prefix", { length: 32 }).notNull(),
+    /** SHA-256 de la key; el valor completo solo se muestra al crearla. */
+    keyHash: varchar("key_hash", { length: 64 }).notNull().unique(),
+    secretHash: varchar("secret_hash", { length: 64 }),
+    name: varchar("name", { length: 120 }).notNull().default("Principal"),
+    permissions: jsonb("permissions").$type<string[]>().notNull().default([]),
+    expiresAt: timestamp("expires_at"),
+    revokedAt: timestamp("revoked_at"),
+    lastUsedAt: timestamp("last_used_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("connect_api_key_hash_idx").on(t.keyHash),
+    index("connect_api_key_integration_idx").on(t.integrationId),
+  ]
+);
+
+export const connectEvent = pgTable(
+  "connect_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    integrationId: varchar("integration_id", { length: 255 })
+      .notNull()
+      .references(() => connectIntegration.id, { onDelete: "cascade" }),
+    eventType: varchar("event_type", { length: 100 }).notNull(),
+    /** ID de evento del CRM: dedup e idempotencia por integración. */
+    idempotencyKey: varchar("idempotency_key", { length: 128 }).notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("pendiente"),
+    attempts: integer("attempts").notNull().default(0),
+    lastStatusCode: integer("last_status_code"),
+    lastError: text("last_error"),
+    nextRetryAt: timestamp("next_retry_at"),
+    deliveredAt: timestamp("delivered_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("connect_event_dedup_uq").on(t.integrationId, t.idempotencyKey),
+    index("connect_event_integration_idx").on(t.integrationId, t.createdAt),
+    index("connect_event_status_idx").on(t.status, t.nextRetryAt),
+  ]
+);
+
+export const connectAudit = pgTable(
+  "connect_audit",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    integrationId: varchar("integration_id", { length: 255 }),
+    method: varchar("method", { length: 12 }).notNull(),
+    endpoint: varchar("endpoint", { length: 255 }).notNull(),
+    statusCode: integer("status_code").notNull(),
+    permission: varchar("permission", { length: 80 }),
+    durationMs: integer("duration_ms").notNull().default(0),
+    detail: varchar("detail", { length: 500 }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("connect_audit_org_created_idx").on(t.organizationId, t.createdAt),
+    index("connect_audit_integration_idx").on(t.integrationId, t.createdAt),
+  ]
+);

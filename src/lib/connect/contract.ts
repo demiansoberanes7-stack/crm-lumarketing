@@ -1,0 +1,75 @@
+/**
+ * Lumark Connect — catálogo de permisos y política de publicación.
+ *
+ * El CRM los concede; WordPress solo puede activar lo concedido. Las claves
+ * pueden limitar aún más su propio conjunto, pero nunca ampliarlo.
+ */
+
+export const CONNECT_PERMISSIONS = [
+  "inventory.read",
+  "property.read",
+  "photo.read",
+  "price.read",
+  "features.read",
+  "availability.read",
+  "advisor.read",
+  "lead.create",
+  "record.update",
+  "record.delete",
+  "webhook.receive",
+] as const;
+
+export type ConnectPermission = (typeof CONNECT_PERMISSIONS)[number];
+
+/** Datos que jamás salen del CRM, ni aunque el administrador los seleccione. */
+export const CONNECT_PRIVATE_FIELDS = [
+  "cost",
+  "costSummary",
+  "commission",
+  "owner",
+  "documents",
+  "internalNotes",
+  "organizationId",
+  "userId",
+] as const;
+
+/** Campos públicos disponibles, mapeados desde catalog_product y sus fotos. */
+export const CONNECT_PUBLIC_FIELDS = [
+  "id",
+  "name",
+  "descripcion",
+  "tipo",
+  "estado",
+  "precio",
+  "moneda",
+  "caracteristicas",
+  "fotoPrincipal",
+  "galeria",
+  "disponibilidad",
+  "destacada",
+] as const;
+
+export const CONNECT_EVENTS = [
+  "propiedad.creada",
+  "propiedad.actualizada",
+  "propiedad.eliminada",
+  "precio.cambiado",
+  "disponibilidad.cambiada",
+  "fotos.cambiadas",
+  "propiedad.publicada",
+  "propiedad.despublicada",
+  "webhook.prueba",
+] as const;
+
+export type ConnectEvent = (typeof CONNECT_EVENTS)[number];
+
+export const CONNECT_WEBHOOK_HEADERS = {
+  event: "X-Lumark-Event",
+  delivery: "X-Lumark-Delivery",
+  timestamp: "X-Lumark-Timestamp",
+  signature: "X-Lumark-Signature",
+} as const;
+
+export const CONNECT_RATE_LIMIT = { windowMs: 60_000, max: 120 } as const;
+export const CONNECT_MAX_RETRIES = 3;
+export const CONNECT_RETRY_DELAYS_MS = [5_000, 30_000, 120_000] as const;

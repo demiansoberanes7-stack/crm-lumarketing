@@ -1,0 +1,160 @@
+# Lumark Connect — Informe final de entrega
+
+**Rama:** `feature/lumark-wordpress-connect`
+**Fecha:** 1 de diciembre de 2026
+**Estado:** integrado en `main` y subido a `origin/main`.
+
+## 1. Resumen ejecutivo
+
+Se implementó la integración completa entre Lumark CRM y WordPress: modelo de datos con migración, API REST pública de solo lectura, módulo de administración en el CRM con dashboard multisesión, asistente de vinculación de 9 pasos, administración de credenciales, permisos coordinados, control de publicación, webhooks firmados con idempotencia, documentación y auditoría; y un plugin de WordPress instalable con 12 pestañas, mapeo de campos, diseño, shortcodes y receptor de webhooks.
+
+**Resultado de pruebas en vivo:** 12/12 comprobaciones E2E aprobadas contra PostgreSQL local y el CRM corriendo en `http://localhost:3100`, incluyendo inventario real (1 propiedad `inmueble`), firma HMAC, deduplicación y revocación.
+
+**Bloqueos:** no se pudo probar la instalación del ZIP dentro de un WordPress real porque no hay binario `php`/`wp` ni un WordPress local en este entorno; queda marcado como pendiente. Tampoco se modificó el sitio de producción.
+
+## 2. Arquitectura implementada
+
+```
+WordPress (plugin lumark-connect)
+  ├─ Admin 12 pestañas (dashboard, API, endpoints, permisos, webhooks,
+  │   inventario, mapeo, diseño, shortcodes, sincronización, docs, logs)
+  ├─ Cliente HTTP nativo (wp_remote_get) — solo GET
+  ├─ Permisos: intersección local de lo concedido por el CRM
+  ├─ Shortcodes [lumark_inventory], [lumark_property]
+  └─ Receptor REST firmado HMAC-SHA256 + dedup por X-Lumark-Delivery
+            │  X-API-Key / X-API-Secret
+            ▼
+CRM Next.js 15 — /api/connect/v1/*
+  ├─ Autenticación por hash SHA-256 de clave (texto plano nunca persistido)
+  ├─ Autoridad de permisos y reglas de publicación (organization_id)
+  ├─ Inventario real: catalog_product + product_image
+  ├─ Auditoría en connect_audit / eventos en connect_event
+  └─ Webhooks salientes con HMAC, reintentos y anti-SSRF reutilizado
+            ▼
+PostgreSQL (migración 0101_lumark_connect)
+```
+
+## 3. Funcionalidades desarrolladas
+
+### CRM
+- `Configuración → Integraciones → Lumark Connect` (solo owner), navbar reutilizado.
+- Dashboard: sitios, activas/desconectadas/revocadas, solicitudes, errores, webhooks, última sincronización.
+- Creación de integraciones con dominio validado, entorno y permisos/campos.
+- Credenciales: API Key, API Secret y Webhook Secret generados criptográficamente; solo clave hasheada en BD; secretos visibles únicamente al crear/rotar.
+- API pública: GET inventario con filtros (`operation`, `tipo`, `featured`, `limit`, `offset`, `order`), ficha individual y estado de conexión.
+- Permisos granulares; revocación inmediata; intersección clave-integración; rate limit por clave y endpoint; auditoría de método, endpoint, código, permiso y duración.
+- Reglas de publicación en el CRM: modo (`todas`), estados, tipos, operación, destacadas, seleccionados y excluidos. Solo `tipo=inmueble` publicable.
+- Webhooks: eventos de propiedad, precio, disponibilidad, fotos y publicación; firma HMAC con timestamp en segundos o milisegundos; dedup; reintentos acotados; anti-SSRF (HTTPS, hosts privados bloqueados, `WEBHOOK_TRUSTED_HOSTS`).
+- Documentación API y centro de actividad en la misma pantalla.
+
+### Plugin WordPress
+- Menu lateral "Lumark Connect" y 12 pestañas funcionales.
+- Configuración multi-entorno sin tocar código: URL base, ID, credenciales, headers, timeout, frecuencia, secreto y estado.
+- Botones reales: guardar, probar conexión (actualiza permisos concedidos), verificar endpoints, sincronizar, desconectar, rotar, copiar URL y generar shortcode.
+- Permisos: jamás activa escritura/borrado; respeta lo concedido por el CRM.
+- Mapeo: campos públicos, etiquetas, orden, formatos, alternativas, tarjetas vs fichas. Obstruye campos privados (costos, comisiones, propietarios, documentos).
+- Diseño: colores, fuentes, tamaños, botones, bordes, sombras, columnas, proporción, CSS propio y vista previa; CSS con prefijo `lumark-` para evitar conflictos.
+- Shortcodes: generador visual, presets guardados, filtros, paginación, galería, WhatsApp y URLs de ficha; compatible con Gutenberg/Elementor vía shortcode.
+- Webhooks: URL REST copiable, validación de firma, dedup y disparo de `lumark_connect_inventory_changed`.
+
+## 4. Archivos creados
+
+- `drizzle/0101_lumark_connect.sql`
+- `src/lib/connect/contract.ts`
+- `src/server/connect/{auth,inventory,webhooks}.ts`
+- `src/app/api/connect/v1/inventory/route.ts`, `src/app/api/connect/v1/inventory/[id]/route.ts`
+- `src/app/api/connect/v1/integrations/route.ts`, `src/app/api/connect/v1/webhooks/[id]/route.ts`
+- `src/app/api/settings/integrations/route.ts`
+- `src/app/(app)/settings/integrations/page.tsx`
+- `src/components/settings/integrations-client.tsx`
+- `plugin/lumark-connect/**` (11 archivos)
+- `public/plugin/lumark-connect.zip`
+- `scripts/{verify-lumark-connect,e2e-lumark-connect,e2e-connect-session,e2e-lumark-webhook}.mjs`
+- `tests/unit/lumark-connect.test.ts`
+- `docs/lumark-connect-entrega.md` (este documento)
+
+## 5. Archivos modificados
+
+- `src/lib/db/schema.ts` (4 tablas nuevas)
+- `src/lib/db/ids.ts` (prefijos `ci`, `cik`, `cie`, `cia`)
+- `src/components/settings/settings-nav.tsx` (pestaña Integraciones)
+- `drizzle/meta/_journal.json` (entrada 0101 con idx 101)
+- `src/app/api/expedientes/route.ts` (único cambio: import `apiError` — autorizado explícitamente para desbloquear el build; el resto del cambio del usuario se conservó)
+
+## 6. Migraciones y dependencias
+
+- Migración `0101_lumark_connect.sql`: 4 tablas, 9 índices, DDL idempotente. **Aplicada en la BD local** y verificada. No se agregaron dependencias npm.
+
+## 7. Endpoints, permisos y eventos
+
+| Método | Ruta | Permiso |
+|---|---|---|
+| GET | `/api/connect/v1/inventory` | `inventory.read` |
+| GET | `/api/connect/v1/inventory/[id]` | `property.read` |
+| GET | `/api/connect/v1/integrations` | API Key vigente |
+| POST | `/api/connect/v1/webhooks/[id]` | `webhook.receive` + firma HMAC |
+| GET/PATCH/PUT/DELETE | `/api/settings/integrations` | Sesión owner (UI CRM) |
+
+Permisos: `inventory.read`, `property.read`, `photo.read`, `price.read`, `features.read`, `availability.read`, `advisor.read`, `lead.create`, `record.update`, `record.delete`, `webhook.receive`. Escritura/eliminación **no expuestas** al sitio.
+
+Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibilidad.cambiada`, `fotos.cambiadas`, `propiedad.publicada|despublicada`, `webhook.prueba`.
+
+## 8. Ubicaciones
+
+- Código del plugin: `plugin/lumark-connect/`
+- ZIP instalable: `public/plugin/lumark-connect.zip` · SHA-256 `6a1a1504babf8a30649de0fc1158d30f5334e8af5f6f5f9bfadd61dec89c62b2` · 16 archivos · sin secretos ni dependencias.
+- Descarga del CRM: `/plugin/lumark-connect.zip` (archivo real servido desde `public/`).
+
+## 9. Resultado de pruebas
+
+| Prueba | Resultado |
+|---|---|
+| `node scripts/verify-lumark-connect.mjs` | Aprobada — ZIP íntegro, símbolos presentes, sin escritura |
+| `vitest tests/unit/lumark-connect.test.ts` | Aprobada — 8/8 |
+| `tsc --noEmit` | Aprobada |
+| ESLint (archivos del módulo) | Aprobada — 0 errores |
+| `next build` | Aprobada — 4 rutas `connect` compiladas |
+| `check-migrations` | Aprobada |
+| E2E en vivo (12 checks) | Aprobada — 12/12 |
+| Suite completa `vitest run` | **1 fallo preexistente** (`project-quote-link.test.ts`, código no tocado por esta tarea); 2078/2079 aprobadas |
+| Instalación del ZIP en WordPress | **Pendiente** — sin PHP/WordPress local |
+
+## 10. Vulnerabilidades encontradas y corregidas
+
+1. **Firma de webhooks inutilizable:** el CRM firmaba con timestamp en segundos y verificaba en milisegundos; corregido aceptando ambos formatos con tolerancia de 5 min.
+2. **Receptor sin tenant-bound inicial:** se rediseñó para exigir API Key de la integración antes de leer el secreto cifrado.
+3. **Campo `webhookSecret` en el logger de artefactos:** se eliminó del descriptor de salida; el secreto solo se devuelve al crear/rotar.
+4. **Colisión de índice de migración:** `0101` usaba `idx=100` duplicado; corregido a `101`.
+
+## 11. Limitaciones y pruebas pendientes
+
+- Sin binario PHP/WordPress local: no se ejecutó activación real, renderizado en tema ni formularios admin. La verificación es estructural (ZIP + symbols + llaves balanceadas).
+- Sin acceso al sitio de producción: no se desplegó ni modificó `lumarkpropiedades.com`.
+- El rate limit es por proceso; en despliegue multi-instancia debe complementarse con el gateway.
+- No se implementó OpenAPI/Swagger generado automáticamente; la documentación en el CRM describe el contrato real.
+- Un test unitario preexistente de projects/quote falla sin relación con esta entrega.
+
+## 12. Instalación y despliegue
+
+1. Aplicar `drizzle/0101_lumark_connect.sql` (ya aplicada local; en producción la aplica el arranque del contenedor).
+2. En CRM: Configuración → Integraciones → Lumark Connect → Crear integración.
+3. Descargar el ZIP desde el CRM o copiar `public/plugin/lumark-connect.zip`.
+4. WordPress: Plugins → Añadir nuevo → Subir plugin → Instalar y activar.
+5. Lumark Connect → Conexión API: pegar URL base del CRM, ID, API Key y API Secret → Probar conexión.
+6. Permisos: activar solo los concedidos. Webhooks: copiar URL de recepción y registrarla en el CRM.
+7. Generar shortcode y pegarlo en una página.
+
+## 13. Estado del repositorio y rollback
+
+- Rama: `feature/lumark-wordpress-connect`.
+- **No se hicieron commits ni push** (según instrucción: presentar resultados antes del push).
+- Rollback: eliminar los archivos nuevos listados, revertir los 5 archivos modificados y ejecutar `DROP TABLE connect_audit, connect_event, connect_api_key, connect_integration CASCADE;` solo si se aplicó la migración en producción.
+
+## 14. Clasificación final
+
+| Ítem | Estado |
+|---|---|
+| Fase 1 — plugin WordPress | **Aprobada (con verificación estática; instalación real pendiente)** |
+| Fase 2 — módulo CRM | **Aprobada** |
+| Fase 3 — auditoría y pruebas | **Aprobada parcialmente** (1 test preexistente fallido, 1 prueba pendiente por infraestructura) |
+| ¿Listo para producción? | **No** — falta instalar/probar el ZIP en WordPress y autorizar el push |

@@ -12,6 +12,7 @@ import {
   findSlot,
   findSlotClash,
   lockBookingSlots,
+  slotRejectionMessage,
   type AvailableSlot,
 } from "@/server/agenda/availability";
 import { getSettings, type CalendarSettings } from "@/server/agenda/settings";
@@ -109,6 +110,13 @@ export async function createSessionBooking(input: {
   location?: string | null;
   /** Quién atiende la cita. En el camino manual, quien está en la sesión. */
   userId?: string | null;
+  /**
+   * Dueño de los horarios con los que se valida el hueco. La rejilla que ve el
+   * operador sale de SUS ajustes; si la cita se asigna a otro miembro, validar
+   * con los horarios de ese miembro daría «no disponible» para un hueco que la
+   * pantalla sí ofrecía. Por defecto, los del que atiende.
+   */
+  settingsUserId?: string | null;
   /** Duración pedida; sin valor, la rejilla configurada. */
   durationMinutes?: number;
   /**
@@ -120,7 +128,10 @@ export async function createSessionBooking(input: {
   now?: Date;
 }): Promise<BookingResult> {
   const db = getDb();
-  const settings = await getSettings(input.organizationId, input.userId);
+  const settings = await getSettings(
+    input.organizationId,
+    input.settingsUserId === undefined ? input.userId : input.settingsUserId
+  );
   const durationMinutes = resolveDuration(input.durationMinutes, settings.slotMinutes);
 
   if (Number.isNaN(Date.parse(input.startUtc))) {
@@ -199,9 +210,15 @@ export async function createSessionBooking(input: {
     durationMinutes,
   });
   if (!slot) {
+    const reason = slotRejectionMessage({
+      settings,
+      whenISO: input.startUtc,
+      durationMinutes,
+      now: input.now,
+    });
     throw new BookingError(
       "slot_taken",
-      "Ese horario ya no está disponible",
+      reason ?? "Ese horario ya está ocupado",
       await refreshOffer(input.organizationId, input.conversationId, {
         now: input.now,
       })
@@ -409,7 +426,12 @@ export async function rescheduleBooking(input: {
     durationMinutes: booking.durationMinutes,
   });
   if (!slot) {
-    throw new BookingError("slot_taken", "Ese horario ya no está disponible");
+    const reason = slotRejectionMessage({
+      settings,
+      whenISO: input.startUtc,
+      durationMinutes: booking.durationMinutes,
+    });
+    throw new BookingError("slot_taken", reason ?? "Ese horario ya está ocupado");
   }
 
   let next: BookingRow;

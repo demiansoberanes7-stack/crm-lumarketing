@@ -111,6 +111,7 @@ const MODALITIES = ["Videollamada", "Presencial", "Teléfono", "En oficina"];
 
 export function AgendaForm({
   timezone,
+  maxDate,
   preset,
   slots,
   busy,
@@ -119,6 +120,8 @@ export function AgendaForm({
   onSubmit,
 }: {
   timezone: string;
+  /** Última fecha reservable según la ventana configurada en Ajustes → Agenda. */
+  maxDate?: string;
   preset: AgendaPreset;
   slots: SlotDto[];
   busy: boolean;
@@ -249,6 +252,7 @@ export function AgendaForm({
           <Input
             id="cita-day"
             type="date"
+            max={maxDate}
             value={day}
             onChange={(e) => setDay(e.target.value)}
             className="w-44"

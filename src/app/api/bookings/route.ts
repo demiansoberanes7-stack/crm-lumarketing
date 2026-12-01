@@ -60,6 +60,9 @@ export const GET = withAuth(async (session, req: Request) => {
   return Response.json({
     bookings,
     timezone: settings.timezone,
+    // La rejilla del formulario no debe dejar elegir fechas que el servidor
+    // rechazaría por quedar fuera de la ventana de reserva.
+    maxDaysAhead: settings.maxDaysAhead,
     // La ventana que realmente se usó, para que el cliente no vuelva a adivinar
     // en qué zona está pintando.
     today: dayIsoInTz(now, settings.timezone),
@@ -134,6 +137,9 @@ export const POST = withAuth(async (session, req: Request) => {
     const result = await createSessionBooking({
       organizationId: session.organizationId,
       userId: assignedUserId,
+      // La rejilla que el operador está viendo sale de SUS ajustes: validar con
+      // los del responsable asignado rechazaría huecos que la pantalla ofrece.
+      settingsUserId: session.userId,
       contactId: body.data.contactId ?? null,
       conversationId: body.data.conversationId ?? null,
       startUtc: body.data.startUtc,

@@ -1,0 +1,71 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const ROOT = path.resolve(import.meta.dirname, "..", "..");
+const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "utf8");
+const auth = read("src", "server", "connect", "auth.ts");
+const inventory = read("src", "server", "connect", "inventory.ts");
+const contract = read("src", "lib", "connect", "contract.ts");
+const webhooks = read("src", "server", "connect", "webhooks.ts");
+const integrationApi = read("src", "app", "api", "settings", "integrations", "route.ts");
+const publicApi = read("src", "app", "api", "connect", "v1", "inventory", "route.ts");
+const plugin = read("plugin", "lumark-connect", "includes", "class-lumark-permissions.php");
+const client = read("plugin", "lumark-connect", "includes", "class-lumark-client.php");
+
+describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
+  it("define permisos granulares y bloquea escritura en WordPress", () => {
+    for (const p of ["inventory.read", "property.read", "photo.read", "price.read", "features.read", "availability.read", "advisor.read", "lead.create", "record.update", "record.delete", "webhook.receive"]) {
+      expect(contract).toContain(`"${p}"`);
+    }
+    expect(plugin).toContain('public static function can_write(): bool {\n        return false;\n    }');
+    expect(client).toContain("wp_remote_get");
+    expect(client).not.toContain("wp_remote_post");
+  });
+
+  it("nunca expone campos privados del CRM", () => {
+    for (const field of ["cost", "commission", "owner", "documents", "organizationId"]) {
+      expect(contract).toContain(`"${field}"`);
+    }
+    expect(inventory).toContain("CONNECT_PRIVATE_FIELDS");
+    expect(inventory).toContain("if (!ALLOWED.has(key)) continue;");
+  });
+
+  it("intersecta permisos concedidos con los de la clave y exige key vigente", () => {
+    expect(auth).toContain("granted as Set<string>");
+    expect(auth).toContain("isNull(schema.connectApiKey.revokedAt)");
+    expect(auth).toContain("gt(schema.connectApiKey.expiresAt, new Date())");
+    expect(auth).toContain("const allowed = new Set(");
+  });
+
+  it("valida firma HMAC con tolerancia temporal y usa timingSafeEqual", () => {
+    expect(auth).toContain("createHmac(\"sha256\"");
+    expect(auth).toContain("timingSafeEqual");
+    expect(auth).toContain("toleranceMs");
+  });
+
+  it("aplica rate limit y devuelve 403 cuando el permiso no está concedido", () => {
+    expect(publicApi).toContain("rateLimited");
+    expect(publicApi).toContain('apiError(403, "forbidden"');
+    expect(publicApi).toContain('authorize(req, "inventory.read")');
+  });
+
+  it("dedupe eventos por integración y usa reintentos acotados", () => {
+    expect(webhooks).toContain("integrationId, schema.connectEvent.idempotencyKey");
+    expect(webhooks).toContain("onConflictDoNothing");
+    expect(webhooks).toContain("CONNECT_MAX_RETRIES");
+  });
+
+  it("valida anti-SSRF y cifra secretos en reposo", () => {
+    expect(integrationApi).toContain("validateWebhookUrl");
+    expect(integrationApi).toContain("encryptSecret");
+    expect(integrationApi).toContain("webhookSecretCipher");
+    expect(integrationApi).not.toContain("webhookSecret: creds.webhookSecret, // persistido");
+  });
+
+  it("publica el ZIP real con los archivos del plugin", () => {
+    const zip = readFileSync(path.join(ROOT, "public", "plugin", "lumark-connect.zip"));
+    expect(zip.subarray(0, 2).toString()).toBe("PK");
+    expect(zip.length).toBeGreaterThan(10_000);
+  });
+});

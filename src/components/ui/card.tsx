@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Tarjetas al estilo del starter: borde fino, sombra mínima (xs) y radio
- * amplio. `CardAction` vive a la derecha del título (badge de tendencia);
+ * Tarjetas al estilo del starter: borde fino, relieve sutil y radio amplio.
+ * `CardAction` vive a la derecha del título (badge de tendencia);
  * `CardFooter` es el insight en dos líneas del KPI. `stat-card` agrega el
  * gradiente sutil del acento (ver globals.css).
  */
@@ -13,7 +13,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-xl border border-border bg-card text-card-foreground shadow-xs",
+        "relief rounded-xl border border-border bg-card text-card-foreground",
         className
       )}
       {...props}

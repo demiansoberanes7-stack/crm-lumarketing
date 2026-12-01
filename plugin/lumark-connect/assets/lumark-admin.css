@@ -1,0 +1,16 @@
+.lumark-admin .lumark-tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #dcdcde;margin:16px 0;padding-bottom:8px}
+.lumark-admin .lumark-tabs a{padding:6px 10px;border-radius:4px;text-decoration:none;color:#2271b1}
+.lumark-admin .lumark-tabs a.active{background:#2271b1;color:#fff}
+.lumark-admin .lumark-panel{max-width:900px;background:#fff;border:1px solid #dcdcde;padding:20px;border-radius:6px}
+.lumark-admin .lumark-field{display:block;margin:0 0 14px}
+.lumark-admin .lumark-field>span{display:block;font-weight:600;margin-bottom:4px}
+.lumark-admin .lumark-field input:not([type=checkbox]),.lumark-admin .lumark-field select,.lumark-admin .lumark-field textarea{width:100%;max-width:640px}
+.lumark-admin .lumark-check{display:block;margin:6px 0}
+.lumark-admin .lumark-check code{color:#646970}
+.lumark-admin .lumark-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:16px 0}
+.lumark-admin .lumark-stats>div{background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px;padding:12px}
+.lumark-admin .lumark-stats span{display:block;color:#646970;font-size:12px}
+.lumark-admin .lumark-stats strong{display:block;margin-top:4px;word-break:break-word}
+.lumark-admin .lumark-generator{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.lumark-admin .lumark-preview{border:1px dashed #8c8f94;padding:14px;margin-top:20px;background:#fafafa}
+.lumark-admin .lumark-error{color:#b32d2e}

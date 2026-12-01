@@ -248,6 +248,49 @@ async function getBusyIntervals(
     }));
 }
 
+/**
+ * Explica por qué `findSlot` rechazó un instante, sin tocar la BD.
+ *
+ * `findSlot` devuelve solo `null` por diseño (los mocks y los llamadores
+ * confían en esa forma), así que aquí se repeten las comprobaciones que no
+ * dependen de citas existentes para dar un mensaje accionable. Si devuelve
+ * `null`, el motivo es que el hueco está ocupado y lo dirá `findSlotClash`.
+ */
+export function slotRejectionMessage(input: {
+  settings: CalendarSettings;
+  whenISO: string;
+  durationMinutes: number;
+  now?: Date;
+}): string | null {
+  const target = Date.parse(input.whenISO);
+  if (Number.isNaN(target)) return "Instante inválido.";
+  const { settings } = input;
+  const now = input.now ?? new Date();
+  const day = dayIsoInTz(new Date(target), settings.timezone);
+  const maxDay = addDaysISO(todayInTz(now, settings.timezone), settings.maxDaysAhead);
+  if (day > maxDay) {
+    return `Solo se pueden agendar citas hasta ${settings.maxDaysAhead} días en adelante.`;
+  }
+  const minStart = now.getTime() + settings.minNoticeHours * 3_600_000;
+  if (target < minStart) {
+    return settings.minNoticeHours === 1
+      ? "Se necesita al menos 1 hora de anticipación."
+      : `Se necesitan al menos ${settings.minNoticeHours} horas de anticipación.`;
+  }
+  const weekday = weekdayKeyOf(day, settings.timezone);
+  const intervals = weekday ? settings.weeklyHours[weekday] ?? [] : [];
+  const minutes = minutesInTz(new Date(target), settings.timezone);
+  const inside = intervals.some((interval) => {
+    const [startHour, startMinute] = interval.start.split(":").map(Number);
+    const [endHour, endMinute] = interval.end.split(":").map(Number);
+    const from = (startHour ?? 0) * 60 + (startMinute ?? 0);
+    const to = (endHour ?? 0) * 60 + (endMinute ?? 0);
+    return minutes >= from && minutes + input.durationMinutes <= to;
+  });
+  if (!inside) return "Ese horario cae fuera del horario de atención configurado.";
+  return null;
+}
+
 type AgendaTx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
 /**

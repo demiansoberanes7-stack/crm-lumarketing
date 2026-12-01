@@ -255,6 +255,27 @@
     background: linear-gradient(135deg, var(--accent), var(--accent-hover));
   }
 
+  /* Relieve de superficie: 1px de luz arriba y sombra suave abajo. Es el
+     volumen de una chapa apoyada sobre el lienzo, no una sombra flotante. */
+  .relief {
+    box-shadow:
+      inset 0 1px 0 var(--relief-glint),
+      0 1px 2px var(--relief-shade),
+      0 8px 22px -12px var(--relief-shade);
+  }
+
+  /* Variante para controles y chips pequeños. */
+  .relief-sm {
+    box-shadow:
+      inset 0 1px 0 var(--relief-glint),
+      0 1px 2px var(--relief-shade);
+  }
+
+  /* Hueco: lo contrario al relieve, para campos deprimidos y separadores. */
+  .relief-inset {
+    box-shadow: inset 0 2px 5px var(--relief-shade);
+  }
+
   /* Panel de gráfica: tarjeta plana del starter (sin halo ni degradado). */
   .chart-card {
     border-color: var(--chart-card-border);
@@ -1036,6 +1057,11 @@ body {
   --shadow-md: 0 12px 32px rgba(17, 24, 39, 0.08), 0 4px 10px rgba(17, 24, 39, 0.04);
   --shadow-pop: 0 24px 48px rgba(17, 24, 39, 0.12), 0 8px 16px rgba(17, 24, 39, 0.06);
 
+  /* Relieve: brillo superior + sombra inferior. Dan volumen a las formas con
+     luz cenital, sin degradados vistosos ni sombras gruesas. */
+  --relief-glint: rgba(255, 255, 255, 0.95);
+  --relief-shade: rgba(17, 24, 39, 0.1);
+
   --bg-app: var(--color-surface);
   --bg: var(--color-surface-bright);
   --bg-subtle: var(--color-surface-container-low);
@@ -1129,6 +1155,11 @@ body {
   --accent-tint: var(--color-surface-container-high);
   --accent-text: var(--color-brand-text);
   --accent-fg: var(--color-on-primary);
+
+  /* Sobre fondo oscuro el brillo es tenue y la sombra más profunda para que
+     el relieve siga leyéndose sin aclarar toda la superficie. */
+  --relief-glint: rgba(255, 255, 255, 0.1);
+  --relief-shade: rgba(0, 0, 0, 0.45);
 }
 
 @layer base {

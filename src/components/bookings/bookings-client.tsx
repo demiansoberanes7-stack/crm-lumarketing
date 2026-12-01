@@ -22,6 +22,7 @@ import {
 import { BookingDetail } from "@/components/agenda/booking-detail";
 import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
+import { addDaysISO } from "@/lib/time/slots";
 
 /**
  * 015 · A3 — Citas como calendario, no como lista.
@@ -56,6 +57,7 @@ export function BookingsClient() {
   const [anchor, setAnchor] = useState(() => new Date().toISOString().slice(0, 10));
   const [timezone, setTimezone] = useState("America/Mexico_City");
   const [today, setToday] = useState("");
+  const [maxDaysAhead, setMaxDaysAhead] = useState(7);
   const [bookings, setBookings] = useState<BookingDto[] | null>(null);
   const [upcomingBookings, setUpcomingBookings] = useState<BookingDto[] | null>(null);
   const [upcomingFailed, setUpcomingFailed] = useState(false);
@@ -85,10 +87,12 @@ export function BookingsClient() {
         bookings?: BookingDto[];
         timezone?: string;
         today?: string;
+        maxDaysAhead?: number;
       } | null;
       setBookings(data?.bookings ?? []);
       setListFailed(false);
       if (data?.timezone) setTimezone(data.timezone);
+      if (typeof data?.maxDaysAhead === "number") setMaxDaysAhead(data.maxDaysAhead);
       if (data?.today) {
         setToday(data.today);
         if (!touched.current && data.today !== anchor) setAnchor(data.today);
@@ -288,6 +292,7 @@ export function BookingsClient() {
       {formOpen && (
         <AgendaForm
           timezone={timezone}
+          maxDate={today ? addDaysISO(today, maxDaysAhead) : undefined}
           preset={preset}
           slots={slots}
           busy={busy}

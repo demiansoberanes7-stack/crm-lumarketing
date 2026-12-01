@@ -1,0 +1,279 @@
+import { desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
+import { newId } from "@/lib/db/ids";
+import { parseBody, withOwner, apiError } from "@/lib/api";
+import { encryptSecret, decryptSecret } from "@/lib/crypto";
+import { CONNECT_PERMISSIONS, CONNECT_PUBLIC_FIELDS, CONNECT_EVENTS } from "@/lib/connect/contract";
+import {
+  createCredentials,
+  normalizePermissions,
+  normalizeEvents,
+  normalizeFields,
+  parseDomain,
+} from "@/server/connect/auth";
+import { validateWebhookUrl } from "@/server/webhooks/url";
+import { deliverConnectEvent } from "@/server/connect/webhooks";
+import { randomBytes } from "node:crypto";
+
+export const dynamic = "force-dynamic";
+
+const createSchema = z.object({
+  name: z.string().min(2).max(200),
+  siteUrl: z.string().min(3).max(1024),
+  environment: z.enum(["local", "pruebas", "produccion"]).default("produccion"),
+  description: z.string().max(1000).optional(),
+  permissions: z.array(z.enum(CONNECT_PERMISSIONS)).min(1),
+  fields: z.array(z.enum(CONNECT_PUBLIC_FIELDS)).min(1),
+});
+
+const updateSchema = z.object({
+  integrationId: z.string().min(1),
+  name: z.string().min(2).max(200).optional(),
+  siteUrl: z.string().min(3).max(1024).optional(),
+  description: z.string().max(1000).optional(),
+  status: z.enum(["activa", "desconectada", "revocada"]).optional(),
+  permissions: z.array(z.enum(CONNECT_PERMISSIONS)).optional(),
+  fields: z.array(z.enum(CONNECT_PUBLIC_FIELDS)).optional(),
+  publishRules: z.record(z.unknown()).optional(),
+  webhookUrl: z.string().max(1024).nullable().optional(),
+  webhookEvents: z.array(z.enum(CONNECT_EVENTS)).optional(),
+});
+
+function publicIntegration(row: typeof schema.connectIntegration.$inferSelect) {
+  return {
+    id: row.id,
+    publicId: row.publicId,
+    name: row.name,
+    siteUrl: row.siteUrl,
+    environment: row.environment,
+    description: row.description,
+    status: row.status,
+    permissions: row.permissions,
+    fields: row.publicFields,
+    publishRules: row.publishRules,
+    webhookUrl: row.webhookUrl,
+    webhookEvents: row.webhookEvents,
+    hasWebhookSecret: Boolean(row.webhookSecretCipher),
+    lastSyncAt: row.lastSyncAt,
+    createdAt: row.createdAt,
+  };
+}
+
+export const GET = withOwner(async (session) => {
+  const db = getDb();
+  const [integrations, keys, events, audit] = await Promise.all([
+    db.select().from(schema.connectIntegration)
+      .where(scoped(schema.connectIntegration.organizationId, session.organizationId))
+      .orderBy(desc(schema.connectIntegration.createdAt)),
+    db.select({
+      integrationId: schema.connectApiKey.integrationId,
+      keyPrefix: schema.connectApiKey.keyPrefix,
+      name: schema.connectApiKey.name,
+      lastUsedAt: schema.connectApiKey.lastUsedAt,
+      expiresAt: schema.connectApiKey.expiresAt,
+      revokedAt: schema.connectApiKey.revokedAt,
+      createdAt: schema.connectApiKey.createdAt,
+    }).from(schema.connectApiKey)
+      .where(scoped(schema.connectApiKey.organizationId, session.organizationId)),
+    db.select({
+      integrationId: schema.connectEvent.integrationId,
+      status: schema.connectEvent.status,
+      eventType: schema.connectEvent.eventType,
+      createdAt: schema.connectEvent.createdAt,
+    }).from(schema.connectEvent)
+      .where(scoped(schema.connectEvent.organizationId, session.organizationId))
+      .orderBy(desc(schema.connectEvent.createdAt))
+      .limit(200),
+    db.select().from(schema.connectAudit)
+      .where(scoped(schema.connectAudit.organizationId, session.organizationId))
+      .orderBy(desc(schema.connectAudit.createdAt))
+      .limit(200),
+  ]);
+  const dashboard = {
+    total: integrations.length,
+    activas: integrations.filter((i) => i.status === "activa").length,
+    desconectadas: integrations.filter((i) => i.status === "desconectada").length,
+    revocadas: integrations.filter((i) => i.status === "revocada").length,
+    solicitudes: audit.length,
+    errores: audit.filter((a) => a.statusCode >= 400).length,
+    webhooksEnviados: events.length,
+    webhooksPendientes: events.filter((e) => e.status === "pendiente").length,
+  };
+  return Response.json({
+    dashboard,
+    integrations: integrations.map(publicIntegration),
+    keys,
+    events,
+    audit,
+    catalog: { permissions: CONNECT_PERMISSIONS, fields: CONNECT_PUBLIC_FIELDS, events: CONNECT_EVENTS },
+  });
+});
+
+/** Crea la integración y devuelve las credenciales una sola vez. */
+export const POST = withOwner(async (session, req: Request) => {
+  const body = await parseBody(req, createSchema);
+  if (!body.ok) return body.response;
+  let site: URL;
+  try {
+    site = parseDomain(body.data.siteUrl);
+  } catch (err) {
+    return apiError(422, "invalid_site", err instanceof Error ? err.message : "Dominio inválido");
+  }
+  const creds = await createCredentials();
+  const id = newId("connectIntegration");
+  const publicId = `int_${randomBytes(12).toString("hex")}`;
+  await getDb().insert(schema.connectIntegration).values({
+    id,
+    organizationId: session.organizationId,
+    publicId,
+    name: body.data.name,
+    siteUrl: site.toString(),
+    environment: body.data.environment,
+    description: body.data.description ?? null,
+    permissions: normalizePermissions(body.data.permissions),
+    publicFields: normalizeFields(body.data.fields),
+    publishRules: { modo: "todas" },
+    webhookEvents: [],
+    status: "activa",
+  });
+  await getDb().insert(schema.connectApiKey).values({
+    id: newId("connectApiKey"),
+    organizationId: session.organizationId,
+    integrationId: id,
+    keyPrefix: creds.apiKey.slice(0, 16),
+    keyHash: creds.apiKeyHash,
+    secretHash: creds.apiSecretHash,
+    name: "Principal",
+    permissions: normalizePermissions(body.data.permissions),
+  });
+  return Response.json({
+    integration: publicIntegration({
+      ...(await getDb().select().from(schema.connectIntegration).where(eq(schema.connectIntegration.id, id)).limit(1))[0]!,
+    }),
+    credentials: {
+      apiKey: creds.apiKey,
+      apiSecret: creds.apiSecret,
+      integrationId: publicId,
+      apiBaseUrl: "/api/connect/v1",
+      webhookSecret: creds.webhookSecret,
+    },
+  }, { status: 201 });
+});
+
+export const PATCH = withOwner(async (session, req: Request) => {
+  const body = await parseBody(req, updateSchema);
+  if (!body.ok) return body.response;
+  const d = body.data;
+  const rows = await getDb().select().from(schema.connectIntegration)
+    .where(scoped(schema.connectIntegration.organizationId, session.organizationId, eq(schema.connectIntegration.id, d.integrationId)))
+    .limit(1);
+  const current = rows[0];
+  if (!current) return apiError(404, "not_found", "Integración no encontrada");
+  const set: Record<string, unknown> = { updatedAt: new Date() };
+  if (d.name) set.name = d.name;
+  if (d.siteUrl) {
+    try { set.siteUrl = parseDomain(d.siteUrl).toString(); }
+    catch (err) { return apiError(422, "invalid_site", err instanceof Error ? err.message : "Dominio inválido"); }
+  }
+  if (d.description !== undefined) set.description = d.description;
+  if (d.status) set.status = d.status;
+  if (d.permissions) set.permissions = normalizePermissions(d.permissions);
+  if (d.fields) set.publicFields = normalizeFields(d.fields);
+  if (d.publishRules) set.publishRules = d.publishRules;
+  if (d.webhookEvents) set.webhookEvents = normalizeEvents(d.webhookEvents);
+  if (d.webhookUrl !== undefined) {
+    if (d.webhookUrl === null) {
+      set.webhookUrl = null;
+      set.webhookSecretCipher = null;
+      set.webhookSecretIv = null;
+      set.webhookSecretTag = null;
+    } else {
+      try { await validateWebhookUrl(d.webhookUrl); }
+      catch (err) { return apiError(422, "invalid_webhook", err instanceof Error ? err.message : "URL no válida"); }
+      set.webhookUrl = d.webhookUrl;
+      const secret = `lmw_${randomBytes(32).toString("base64url")}`;
+      const enc = encryptSecret(secret);
+      set.webhookSecretCipher = enc.cipher;
+      set.webhookSecretIv = enc.iv;
+      set.webhookSecretTag = enc.tag;
+      await getDb().update(schema.connectApiKey).set({ permissions: [...new Set([...(current.permissions ?? []), "webhook.receive"])] })
+        .where(scoped(schema.connectApiKey.organizationId, session.organizationId, eq(schema.connectApiKey.integrationId, current.id)));
+    }
+  }
+  await getDb().update(schema.connectIntegration).set(set)
+    .where(scoped(schema.connectIntegration.organizationId, session.organizationId, eq(schema.connectIntegration.id, current.id)));
+  const updated = (await getDb().select().from(schema.connectIntegration).where(eq(schema.connectIntegration.id, current.id)).limit(1))[0]!;
+  return Response.json({ integration: publicIntegration(updated), webhookSecret: d.webhookUrl ? decryptSecret({ cipher: updated.webhookSecretCipher!, iv: updated.webhookSecretIv!, tag: updated.webhookSecretTag! }) : null });
+});
+
+const keySchema = z.object({
+  integrationId: z.string().min(1),
+  action: z.enum(["rotar", "revocar", "activar", "emitir"]),
+  name: z.string().max(120).optional(),
+  permissions: z.array(z.enum(CONNECT_PERMISSIONS)).optional(),
+  expiresInDays: z.number().int().min(1).max(365).optional(),
+});
+
+export const PUT = withOwner(async (session, req: Request) => {
+  const body = await parseBody(req, keySchema);
+  if (!body.ok) return body.response;
+  const d = body.data;
+  const integration = (await getDb().select().from(schema.connectIntegration)
+    .where(scoped(schema.connectIntegration.organizationId, session.organizationId, eq(schema.connectIntegration.id, d.integrationId)))
+    .limit(1))[0];
+  if (!integration) return apiError(404, "not_found", "Integración no encontrada");
+  const keys = await getDb().select().from(schema.connectApiKey)
+    .where(scoped(schema.connectApiKey.organizationId, session.organizationId, eq(schema.connectApiKey.integrationId, d.integrationId)))
+    .orderBy(desc(schema.connectApiKey.createdAt));
+  const key = keys[0];
+  if (d.action === "revocar") {
+    if (!key) return apiError(404, "not_found", "Credencial no encontrada");
+    await getDb().update(schema.connectApiKey).set({ revokedAt: new Date() }).where(eq(schema.connectApiKey.id, key.id));
+    await getDb().update(schema.connectIntegration).set({ status: "revocada", updatedAt: new Date() }).where(eq(schema.connectIntegration.id, integration.id));
+    return Response.json({ ok: true, revoked: true });
+  }
+  if (d.action === "activar") {
+    if (!key) return apiError(404, "not_found", "Credencial no encontrada");
+    await getDb().update(schema.connectApiKey).set({ revokedAt: null }).where(eq(schema.connectApiKey.id, key.id));
+    await getDb().update(schema.connectIntegration).set({ status: "activa", updatedAt: new Date() }).where(eq(schema.connectIntegration.id, integration.id));
+    return Response.json({ ok: true, active: true });
+  }
+  const creds = await createCredentials();
+  const perms = normalizePermissions(d.permissions ?? integration.permissions ?? []);
+  if (d.action === "rotar" && key) {
+    await getDb().update(schema.connectApiKey).set({ revokedAt: new Date() }).where(eq(schema.connectApiKey.id, key.id));
+  }
+  const id = newId("connectApiKey");
+  await getDb().insert(schema.connectApiKey).values({
+    id,
+    organizationId: session.organizationId,
+    integrationId: integration.id,
+    keyPrefix: creds.apiKey.slice(0, 16),
+    keyHash: creds.apiKeyHash,
+    secretHash: creds.apiSecretHash,
+    name: d.name ?? (d.action === "rotar" ? "Rotada" : "Principal"),
+    permissions: perms,
+    expiresAt: d.expiresInDays ? new Date(Date.now() + d.expiresInDays * 86_400_000) : null,
+  });
+  return Response.json({
+    ok: true,
+    credentials: { apiKey: creds.apiKey, apiSecret: creds.apiSecret, keyPrefix: creds.apiKey.slice(0, 16) },
+  }, { status: 201 });
+});
+
+const testSchema = z.object({ integrationId: z.string().min(1) });
+export const DELETE = withOwner(async (session, req: Request) => {
+  const body = await parseBody(req, testSchema);
+  if (!body.ok) return body.response;
+  const integration = (await getDb().select().from(schema.connectIntegration)
+    .where(scoped(schema.connectIntegration.organizationId, session.organizationId, eq(schema.connectIntegration.id, body.data.integrationId)))
+    .limit(1))[0];
+  if (!integration) return apiError(404, "not_found", "Integración no encontrada");
+  const secret = integration.webhookSecretCipher && integration.webhookSecretIv && integration.webhookSecretTag
+    ? decryptSecret({ cipher: integration.webhookSecretCipher, iv: integration.webhookSecretIv, tag: integration.webhookSecretTag })
+    : null;
+  const result = await deliverConnectEvent(integration, "webhook.prueba", { mensaje: "Prueba de Lumark Connect" }, { maxRetries: 0, secret: secret ?? undefined });
+  return Response.json(result, { status: result.ok ? 200 : 502 });
+});

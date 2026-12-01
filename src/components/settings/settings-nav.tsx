@@ -40,6 +40,7 @@ const CONNECTIONS_TAB: Tab = { href: "/settings/connections", label: "Conexiones
  */
 const CALENDAR_TAB: Tab = { href: "/settings/calendar", label: "Calendario" };
 
+const CONNECT_TAB: Tab = { href: "/settings/integrations", label: "Integraciones" };
 const WEBHOOKS_TAB: Tab = { href: "/settings/webhooks", label: "Webhooks" };
 const DIAGNOSTICS_TAB: Tab = { href: "/settings/diagnostics", label: "Diagnóstico" };
 const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza de Datos" };
@@ -70,7 +71,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false }: { 
         },
         {
           label: "Conexiones",
-          tabs: [CONNECTIONS_TAB],
+          tabs: [CONNECTIONS_TAB, CONNECT_TAB],
         },
         {
           label: "Operación",
