@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
-import { NAV_FOOTER, navItemsFor } from "@/config/nav";
+import { NAV_FOOTER, navItemsFor, type NavPreferences } from "@/config/nav";
 import { cn } from "@/lib/utils";
 
 /**
@@ -11,14 +11,17 @@ import { cn } from "@/lib/utils";
  * y navega con Enter o clic. `onOpenChange` deja que la cabecera pinte el
  * botón que la invoca.
  */
-export function CommandPalette({ open, agenda, onOpenChange }: { open: boolean; agenda: boolean; onOpenChange: (open: boolean) => void }) {
+export function CommandPalette({ open, agenda, navPreferences, onOpenChange }: { open: boolean; agenda: boolean; navPreferences: NavPreferences; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const items = useMemo(() => [...navItemsFor({ agenda }), ...NAV_FOOTER], [agenda]);
+  const items = useMemo(
+    () => [...navItemsFor({ agenda }, navPreferences), ...NAV_FOOTER.filter((item) => item.href === "/settings" || !navPreferences.hidden.includes(item.href)).map((item) => ({ ...item, label: navPreferences.labels[item.href]?.trim() || item.label }))],
+    [agenda, navPreferences]
+  );
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;

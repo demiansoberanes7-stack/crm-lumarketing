@@ -1,0 +1,163 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { EMPTY_NAV_PREFERENCES, navSectionsFor, type NavPreferences } from "@/config/nav";
+
+export function ModulesSettingsClient({ agenda }: { agenda: boolean }) {
+  const router = useRouter();
+  const [preferences, setPreferences] = useState<NavPreferences>(EMPTY_NAV_PREFERENCES);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/settings/modules")
+      .then((response) => response.ok ? response.json() : null)
+      .then((data: { preferences?: NavPreferences } | null) => {
+        if (!active) return;
+        if (data?.preferences) setPreferences(data.preferences);
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (active) setLoaded(true);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const sections = useMemo(() => navSectionsFor({ agenda: true }), []);
+
+  function setVisible(href: string, visible: boolean) {
+    setPreferences((current) => ({
+      ...current,
+      hidden: visible
+        ? current.hidden.filter((item) => item !== href)
+        : [...new Set([...current.hidden, href])],
+    }));
+    setSaved(false);
+  }
+
+  function setModuleLabel(href: string, label: string, defaultLabel: string) {
+    setPreferences((current) => {
+      const labels = { ...current.labels };
+      if (!label.trim() || label.trim() === defaultLabel) delete labels[href];
+      else labels[href] = label.slice(0, 60);
+      return { ...current, labels };
+    });
+    setSaved(false);
+  }
+
+  async function save(next = preferences) {
+    setSaving(true);
+    setError("");
+    setSaved(false);
+    const response = await fetch("/api/settings/modules", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(next),
+    }).catch(() => null);
+    setSaving(false);
+    if (!response?.ok) {
+      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setError(data?.error?.message ?? "No se pudieron guardar los módulos.");
+      return;
+    }
+    setSaved(true);
+    router.refresh();
+  }
+
+  function reset() {
+    setPreferences(EMPTY_NAV_PREFERENCES);
+    setSaved(false);
+    void save(EMPTY_NAV_PREFERENCES);
+  }
+
+  return (
+    <div className="max-w-4xl space-y-5">
+      <div>
+        <h2 className="text-lg font-semibold">Módulos del panel</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Elige qué módulos aparecen en el menú, personaliza sus nombres y oculta los encabezados de sección. Los módulos se pueden volver a activar aquí.
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Etiquetas del menú</CardTitle>
+          <CardDescription>Oculta los rótulos de grupo —por ejemplo, Comercial o Trabajo— para dejar solo los módulos.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={preferences.hideSectionLabels}
+              onChange={(event) => {
+                setPreferences((current) => ({ ...current, hideSectionLabels: event.target.checked }));
+                setSaved(false);
+              }}
+              className="h-4 w-4 accent-primary"
+            />
+            Ocultar etiquetas de sección
+          </label>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-4">
+        {sections.map((section) => (
+          <Card key={section.id}>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">{section.label ?? "Módulos generales"}</CardTitle>
+            </CardHeader>
+            <CardContent className="divide-y">
+              {section.items.map((item) => {
+                const locked = item.href === "/settings";
+                const unavailable = item.agendaOnly && !agenda;
+                const visible = locked || !preferences.hidden.includes(item.href);
+                return (
+                  <div key={item.href} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,260px)] sm:items-center">
+                    <label className="flex min-w-0 items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={visible}
+                        disabled={locked || unavailable || !loaded}
+                        onChange={(event) => setVisible(item.href, event.target.checked)}
+                        className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                        aria-label={`Mostrar ${item.label}`}
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{item.label}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {locked ? "Siempre visible para poder volver a esta configuración." : unavailable ? "No disponible en esta instancia." : item.href}
+                        </span>
+                      </span>
+                    </label>
+                    <Input
+                      aria-label={`Nombre del módulo ${item.label}`}
+                      value={preferences.labels[item.href] ?? item.label}
+                      maxLength={60}
+                      disabled={!loaded}
+                      onChange={(event) => setModuleLabel(item.href, event.target.value, item.label)}
+                      placeholder={item.label}
+                    />
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
+      {saved && <p role="status" className="text-sm text-success-text">Configuración guardada.</p>}
+      <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+        <Button variant="ghost" disabled={saving || !loaded} onClick={reset}>Restablecer menú</Button>
+        <Button disabled={saving || !loaded} onClick={() => void save()}>{saving ? "Guardando…" : "Guardar cambios"}</Button>
+      </div>
+    </div>
+  );
+}

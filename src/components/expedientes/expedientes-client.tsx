@@ -56,6 +56,7 @@ export function ExpedientesClient() {
   const [folderName, setFolderName] = useState("");
   const [docName, setDocName] = useState("");
   const [error, setError] = useState("");
+  const [createError, setCreateError] = useState("");
 
   const loadDocuments = useCallback(async (scope: string, ownerId: string) => {
     const res = await fetch(`/api/expedientes/documentos?scope=${scope}&ownerId=${encodeURIComponent(ownerId)}`).catch(() => null);
@@ -70,20 +71,24 @@ export function ExpedientesClient() {
   useEffect(() => {
     void (async () => {
       const [rentasRes, contactsRes, dossiersRes] = await Promise.all([
-        fetch("/api/rentas/contratos"),
-        fetch("/api/contacts"),
-        fetch("/api/expedientes"),
+        fetch("/api/rentas/contratos").catch(() => null),
+        fetch("/api/contacts").catch(() => null),
+        fetch("/api/expedientes").catch(() => null),
       ]);
-      if (!rentasRes.ok || !contactsRes.ok || !dossiersRes.ok) {
-        setError("No se pudo leer el historial de expedientes.");
-        return;
-      }
-      const rentas = (await rentasRes.json()) as { contracts: Contrato[] };
-      const contacts = (await contactsRes.json()) as { contacts: Contacto[] };
-      const dossiersData = (await dossiersRes.json()) as { dossiers: Dossier[] };
-      setContratos(rentas.contracts ?? []);
-      setContactos(contacts.contacts ?? []);
-      setDossiers(dossiersData.dossiers ?? []);
+      const failures: string[] = [];
+      if (rentasRes?.ok) {
+        const rentas = (await rentasRes.json()) as { contracts: Contrato[] };
+        setContratos(rentas.contracts ?? []);
+      } else failures.push("contratos");
+      if (contactsRes?.ok) {
+        const contacts = (await contactsRes.json()) as { contacts: Contacto[] };
+        setContactos(contacts.contacts ?? []);
+      } else failures.push("clientes");
+      if (dossiersRes?.ok) {
+        const dossiersData = (await dossiersRes.json()) as { dossiers: Dossier[] };
+        setDossiers(dossiersData.dossiers ?? []);
+      } else failures.push("expedientes");
+      setError(failures.length ? `No se pudieron leer: ${failures.join(", ")}. Puedes seguir creando expedientes.` : "");
     })();
   }, []);
 
@@ -131,20 +136,22 @@ export function ExpedientesClient() {
   async function crearExpediente() {
     const title = newTitle.trim();
     if (!title) return;
+    setCreateError("");
     const res = await fetch("/api/expedientes", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ title }),
     }).catch(() => null);
     if (!res?.ok) {
-      setUploadError("No se pudo crear el expediente.");
+      const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setCreateError(data?.error?.message ?? "No se pudo crear el expediente.");
       return;
     }
     const data = (await res.json()) as { id: string };
     setNewTitle("");
     setShowNew(false);
-    const dossiersRes = await fetch("/api/expedientes");
-    if (dossiersRes.ok) {
+    const dossiersRes = await fetch("/api/expedientes").catch(() => null);
+    if (dossiersRes?.ok) {
       const dossiersData = (await dossiersRes.json()) as { dossiers: Dossier[] };
       setDossiers(dossiersData.dossiers ?? []);
     }
@@ -267,6 +274,7 @@ export function ExpedientesClient() {
               </div>
               <Button onClick={() => void crearExpediente()} disabled={!newTitle.trim()}>Crear expediente</Button>
             </CardContent>
+            {createError && <p role="alert" className="px-4 pb-3 text-sm text-danger-text">{createError}</p>}
           </Card>
         )}
 

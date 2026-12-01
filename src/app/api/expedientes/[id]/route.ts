@@ -2,10 +2,12 @@ import { eq, inArray } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 
 export const dynamic = "force-dynamic";
 
 export const DELETE = withAuth(async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  await ensureExpedientesSchema();
   const { id } = await ctx.params;
   const db = getDb();
   const rows = await db

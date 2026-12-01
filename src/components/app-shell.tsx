@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
+import type { NavPreferences } from "@/config/nav";
 import { AppNav } from "@/components/app-nav";
 import { AppHeader } from "@/components/app-header";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
@@ -29,6 +30,7 @@ export function AppShell({
   theme,
   commit,
   agenda,
+  navPreferences,
   children,
 }: {
   branding: Branding;
@@ -43,6 +45,7 @@ export function AppShell({
   commit?: string;
   /** Decidido en el servidor con `agendaEnabled()`: gobierna el menú. */
   agenda: boolean;
+  navPreferences: NavPreferences;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -107,6 +110,7 @@ export function AppShell({
         logoUrl={logoUrl}
         commit={commit}
         agenda={agenda}
+        navPreferences={navPreferences}
         userName={userName}
         avatar={avatar}
         role={role}
@@ -122,12 +126,13 @@ export function AppShell({
           unread={unread}
           onOpenDrawer={() => setNavOpen(true)}
           onOpenSearch={() => setSearchOpen(true)}
+          navPreferences={navPreferences}
         />
 
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{children}</main>
       </div>
 
-      <CommandPalette open={searchOpen} agenda={agenda} onOpenChange={setSearchOpen} />
+      <CommandPalette open={searchOpen} agenda={agenda} navPreferences={navPreferences} onOpenChange={setSearchOpen} />
     </div>
   );
 }

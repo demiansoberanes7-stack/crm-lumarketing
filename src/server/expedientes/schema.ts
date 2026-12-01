@@ -1,0 +1,55 @@
+import { sql } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+
+/** Repara despliegues con las tablas de expedientes aún sin migrar (0095/0096). */
+let ready: Promise<void> | null = null;
+
+export function ensureExpedientesSchema(): Promise<void> {
+  if (!ready) {
+    ready = (async () => {
+      const db = getDb() as ReturnType<typeof getDb> & {
+        execute?: (query: ReturnType<typeof sql>) => Promise<unknown>;
+      };
+      if (typeof db.execute !== "function") return;
+
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS expediente (
+          id varchar(255) PRIMARY KEY NOT NULL,
+          organization_id varchar(255) NOT NULL,
+          title varchar(255) NOT NULL,
+          status varchar(20) NOT NULL DEFAULT 'abierto',
+          created_by varchar(255),
+          created_at timestamp NOT NULL DEFAULT now()
+        )
+      `);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS expediente_org_idx ON expediente (organization_id)
+      `);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS expediente_documento (
+          id varchar(255) PRIMARY KEY NOT NULL,
+          organization_id varchar(255) NOT NULL,
+          scope varchar(20) NOT NULL,
+          owner_id varchar(255) NOT NULL,
+          folder varchar(80) NOT NULL,
+          name varchar(255) NOT NULL,
+          storage_path varchar(512) NOT NULL,
+          bytes integer NOT NULL,
+          mime_type varchar(32) NOT NULL DEFAULT 'application/pdf',
+          uploaded_by varchar(255),
+          created_at timestamp NOT NULL DEFAULT now()
+        )
+      `);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS expediente_documento_org_idx ON expediente_documento (organization_id)
+      `);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS expediente_documento_owner_idx ON expediente_documento (organization_id, scope, owner_id)
+      `);
+    })().catch((error) => {
+      ready = null;
+      throw error;
+    });
+  }
+  return ready;
+}

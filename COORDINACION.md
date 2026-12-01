@@ -317,6 +317,30 @@ Reglas vigentes:
 - Archivos tocados: `src/components/tasks/new-task-dialog.tsx` (nuevo), `src/components/tasks/tasks-client.tsx`, `src/components/expedientes/expedientes-client.tsx`, `src/components/pipeline/pipeline-client.tsx`.
 - Verificación: `tsc --noEmit`, `eslint .`, `vitest run` (2049/2049) y `next build` OK.
 
+## Módulos configurables en el panel
+
+- Ajustes → Módulos del panel permite activar/desactivar las rutas registradas, renombrarlas y ocultar los encabezados de sección. Los cambios se guardan por organización dentro de `organization.metadata.navPreferences`.
+- La configuración se aplica al lateral, a los breadcrumbs y al buscador ⌘K. Se conserva Ajustes siempre visible para evitar que el propietario se bloquee fuera del panel; Citas se muestra deshabilitada si la agenda no existe en esa instancia.
+- Solo el propietario puede modificar preferencias. Se puede restablecer el menú predeterminado.
+- Archivos tocados: `src/config/nav.ts`, `src/server/nav-preferences.ts` (nuevo), `src/app/api/settings/modules/route.ts` (nuevo), `src/app/(app)/settings/modules/page.tsx` (nuevo), `src/components/settings/modules-settings-client.tsx` (nuevo), `src/components/settings/settings-nav.tsx`, `src/app/(app)/layout.tsx`, `src/components/app-shell.tsx`, `src/components/app-nav.tsx`, `src/components/app-header.tsx`, `src/components/command-palette.tsx`, `tests/unit/nav-preferences.test.ts` (nuevo).
+- Verificación: `tsc --noEmit`, `eslint .`, `vitest run` (2052/2052) y `next build` OK.
+
+## Inventario configurable: productos o propiedades
+
+- Ajustes → Inventario permite elegir Productos, Propiedades o Productos y propiedades; se guarda por organización en `organization.metadata.inventorySettings`.
+- El modo Productos oculta filtros y campos inmobiliarios (operación, tipo de propiedad, financiamiento, ubicación, recámaras, baños, autos y superficie), y muestra existencias y retorno de costos. El modo Propiedades muestra esos filtros/campos y no monta `ProductCosts`. El modo mixto conserva ambos flujos; el cotizador compacto sigue mostrando solo productos.
+- En modo Productos, las tarjetas muestran costo y retorno/margen solo cuando existe receta; la ficha de propiedad no monta ni muestra esos cálculos.
+- Los datos se conservan al cambiar el modo; solo cambia la vista. Al cambiar una ficha de propiedad a producto se limpian las claves inmobiliarias estandarizadas para que no queden conceptos ocultos.
+- Archivos tocados: `src/lib/inventory-settings.ts` (nuevo), `src/server/catalog/inventory-settings.ts` (nuevo), `src/app/api/settings/inventory/route.ts` (nuevo), `src/app/(app)/settings/inventory/page.tsx` (nuevo), `src/components/settings/inventory-settings-client.tsx` (nuevo), `src/components/settings/settings-nav.tsx`, `src/app/(app)/catalog/page.tsx`, `src/components/catalog/catalog-client.tsx`, `tests/unit/inventory-mode.test.ts` (nuevo), `tests/unit/catalog-costs-ui.test.ts`.
+
+## Expedientes y clasificación Cliente/Prospecto
+
+- Se añade `ensureExpedientesSchema()` antes de leer/crear/borrar expedientes y documentos; crea idempotentemente tablas e índices 0095/0096 si el despliegue no aplicó las migraciones.
+- El historial carga contratos, clientes y expedientes de forma independiente; un fallo de una fuente ya no bloquea las otras ni el alta de expedientes. Los errores del alta se muestran dentro de la tarjeta.
+- Cambiar la etiqueta Cliente/Prospecto mueve todas las oportunidades activas del contacto al pipeline correspondiente; así no quedan tarjetas del mismo contacto en ambos tableros.
+- Archivos tocados: `src/server/expedientes/schema.ts` (nuevo), rutas `/api/expedientes*`, `src/server/leads/contact-pipeline.ts`.
+- Verificación: `tsc --noEmit`, `eslint .`, `vitest run` (2055/2055) y `next build` OK.
+
 ## Conflictos
 
 (sin conflictos)

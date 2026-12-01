@@ -9,6 +9,7 @@ import { breadcrumbsFor } from "@/config/nav";
 import { BrandLogo } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
+import type { NavPreferences } from "@/config/nav";
 
 /**
  * Cabecera: a la izquierda la marca (móvil) o migas (escritorio); a la
@@ -21,6 +22,7 @@ export function AppHeader({
   unread,
   onOpenDrawer,
   onOpenSearch,
+  navPreferences,
 }: {
   branding: Branding;
   theme: ThemePreference;
@@ -28,9 +30,10 @@ export function AppHeader({
   /** Abre el cajón en móvil. */
   onOpenDrawer: () => void;
   onOpenSearch: () => void;
+  navPreferences: NavPreferences;
 }) {
   const pathname = usePathname();
-  const crumbs = breadcrumbsFor(pathname);
+  const crumbs = breadcrumbsFor(pathname, navPreferences);
 
   return (
     <header className="header-surface sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b px-2 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-3">

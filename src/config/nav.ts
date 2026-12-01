@@ -57,6 +57,26 @@ export type NavSection = {
   items: NavItem[];
 };
 
+/** Preferencias del negocio sobre qué módulos ve y cómo se llaman. */
+export type NavPreferences = {
+  hidden: string[];
+  labels: Record<string, string>;
+  hideSectionLabels: boolean;
+};
+
+export const EMPTY_NAV_PREFERENCES: NavPreferences = {
+  hidden: [],
+  labels: {},
+  hideSectionLabels: false,
+};
+
+function applyPreferences(items: NavItem[], prefs?: NavPreferences): NavItem[] {
+  if (!prefs) return items;
+  return items
+    .filter((item) => item.href === "/settings" || !prefs.hidden.includes(item.href))
+    .map((item) => ({ ...item, label: prefs.labels[item.href]?.trim() || item.label }));
+}
+
 const SECTION_LABELS: Record<NavSectionId, string | null> = {
   home: null,
   operacion: "Operación",
@@ -116,8 +136,12 @@ export const NAV_FOOTER: NavItem[] = [
  * donde la agenda está encendida. Se filtra aquí y no en cada componente para
  * que la barra, los breadcrumbs y el ⌘K no discrepen nunca.
  */
-export function navItemsFor(features: { agenda: boolean }): NavItem[] {
-  return NAV.filter((item) => !item.agendaOnly || features.agenda);
+export function navItemsFor(
+  features: { agenda: boolean },
+  prefs?: NavPreferences
+): NavItem[] {
+  const available = NAV.filter((item) => !item.agendaOnly || features.agenda);
+  return applyPreferences(available, prefs);
 }
 
 /**
@@ -125,11 +149,14 @@ export function navItemsFor(features: { agenda: boolean }): NavItem[] {
  * un enlace no está en `NAV`, no aparece; el filtro de `agendaOnly` se aplica
  * igual que en `navItemsFor` para que ambos caminos no discrepen.
  */
-export function navSectionsFor(features: { agenda: boolean }): NavSection[] {
-  const items = [...navItemsFor(features), ...NAV_FOOTER];
+export function navSectionsFor(
+  features: { agenda: boolean },
+  prefs?: NavPreferences
+): NavSection[] {
+  const items = [...navItemsFor(features, prefs), ...applyPreferences(NAV_FOOTER, prefs)];
   return SECTION_ORDER.map((id) => ({
     id,
-    label: SECTION_LABELS[id],
+    label: prefs?.hideSectionLabels ? null : SECTION_LABELS[id],
     items: items.filter((item) => item.section === id),
   })).filter((section) => section.items.length > 0);
 }
@@ -143,9 +170,16 @@ export function isNavActive(pathname: string, href: string): boolean {
  * Breadcrumbs a partir del pathname. La raíz usa la ruta coincidente del nav;
  * los segmentos hijos se capitalizan (`/settings/whatsapp` → Ajustes / Whatsapp).
  */
-export function breadcrumbsFor(pathname: string): { label: string; href?: string }[] {
+export function breadcrumbsFor(
+  pathname: string,
+  prefs?: NavPreferences
+): { label: string; href?: string }[] {
+  const catalog = [...NAV, ...NAV_FOOTER].map((item) => ({
+    ...item,
+    label: prefs?.labels[item.href]?.trim() || item.label,
+  }));
   const match =
-    [...NAV, ...NAV_FOOTER].filter((item) => isNavActive(pathname, item.href)).sort(
+    catalog.filter((item) => isNavActive(pathname, item.href)).sort(
       (a, b) => b.href.length - a.href.length
     )[0] ?? null;
   if (!match) return [{ label: "Inicio", href: "/dashboard" }];

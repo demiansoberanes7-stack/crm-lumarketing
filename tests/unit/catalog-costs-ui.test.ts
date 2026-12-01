@@ -49,8 +49,9 @@ describe("Inventario: la receta montada", () => {
   });
 
   it("sin receta no se pinta un costo $0", () => {
-    // El render va condicionado a que costSummary exista.
-    expect(cliente).toMatch(/\{p\.costSummary && /);
+    // El retorno solo pertenece al inventario de productos y solo cuando
+    // realmente existe una receta de costos.
+    expect(cliente).toMatch(/p\.tipo === "inmueble" \? \([\s\S]*?: \([\s\S]*?p\.costSummary \?/);
   });
 });
 

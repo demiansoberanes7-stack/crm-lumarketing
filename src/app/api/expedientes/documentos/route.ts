@@ -6,6 +6,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { resolveMediaFile } from "@/server/media-path";
+import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ function esPdf(bytes: Uint8Array): boolean {
 }
 
 export const GET = withAuth(async (session, req: Request) => {
+  await ensureExpedientesSchema();
   const url = new URL(req.url);
   const scope = url.searchParams.get("scope") ?? "";
   const ownerId = url.searchParams.get("ownerId") ?? "";
@@ -38,6 +40,7 @@ export const GET = withAuth(async (session, req: Request) => {
 });
 
 export const POST = withAuth(async (session, req: Request) => {
+  await ensureExpedientesSchema();
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("multipart/form-data")) {
     return apiError(422, "invalid_type", "Se esperaba multipart/form-data");

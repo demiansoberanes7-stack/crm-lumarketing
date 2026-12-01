@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { breadcrumbsFor, navSectionsFor, type NavPreferences } from "@/config/nav";
+import { normalizeNavPreferences } from "@/server/nav-preferences";
+
+describe("preferencias de módulos", () => {
+  it("oculta y renombra módulos en la navegación", () => {
+    const prefs: NavPreferences = {
+      hidden: ["/catalog"],
+      labels: { "/pipeline": "Seguimiento" },
+      hideSectionLabels: false,
+    };
+    const items = navSectionsFor({ agenda: true }, prefs).flatMap((section) => section.items);
+    expect(items.some((item) => item.href === "/catalog")).toBe(false);
+    expect(items.find((item) => item.href === "/pipeline")?.label).toBe("Seguimiento");
+  });
+
+  it("puede ocultar encabezados de grupo sin quitar sus módulos", () => {
+    const sections = navSectionsFor({ agenda: true }, {
+      hidden: [],
+      labels: {},
+      hideSectionLabels: true,
+    });
+    expect(sections.some((section) => section.items.some((item) => item.href === "/catalog"))).toBe(true);
+    expect(sections.every((section) => section.label === null)).toBe(true);
+  });
+
+  it("mantiene Ajustes visible aunque llegue como oculto y conserva breadcrumbs renombrados", () => {
+    const prefs = normalizeNavPreferences({
+      hidden: ["/settings", "/catalog", "/invalid"],
+      labels: { "/catalog": "Propiedades", "/invalid": "No existe" },
+      hideSectionLabels: false,
+    });
+    const items = navSectionsFor({ agenda: true }, prefs).flatMap((section) => section.items);
+    expect(items.some((item) => item.href === "/settings")).toBe(true);
+    expect(items.some((item) => item.href === "/catalog")).toBe(false);
+    expect(prefs.labels).toEqual({ "/catalog": "Propiedades" });
+    expect(breadcrumbsFor("/catalog", prefs)[0]?.label).toBe("Propiedades");
+  });
+});

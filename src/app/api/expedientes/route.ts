@@ -3,10 +3,12 @@ import { parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session) => {
+  await ensureExpedientesSchema();
   const dossiers = await getDb()
     .select()
     .from(schema.expediente)
@@ -19,6 +21,7 @@ const createSchema = z.object({
 });
 
 export const POST = withAuth(async (session, req: Request) => {
+  await ensureExpedientesSchema();
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
   const id = newId("expediente");

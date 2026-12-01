@@ -10,6 +10,7 @@ import { signOut } from "@/lib/auth/client";
 import {
   isNavActive,
   navSectionsFor,
+  type NavPreferences,
   type NavItem,
 } from "@/config/nav";
 import { BrandLogo } from "@/components/brand-mark";
@@ -76,6 +77,7 @@ export function AppNav({
   role,
   commit,
   agenda,
+  navPreferences,
   unread,
   open = false,
   onClose,
@@ -94,6 +96,7 @@ export function AppNav({
   commit?: string;
   /** Si `/bookings` existe en esta instancia. Sin bandera, el enlace daría 404. */
   agenda: boolean;
+  navPreferences: NavPreferences;
   /**
    * Mensajes sin leer del badge. Llega del cascarón, que es el único que se
    * suscribe a `/api/events`: cuando el rail abría su propia suscripción, cada
@@ -176,7 +179,10 @@ export function AppNav({
   const sha = commit || BUILD_COMMIT;
   // El menú de ESTA instancia, agrupado: «Citas» solo existe donde la agenda
   // está encendida; sin la bandera, /bookings responde 404.
-  const sections = useMemo(() => navSectionsFor({ agenda }), [agenda]);
+  const sections = useMemo(
+    () => navSectionsFor({ agenda }, navPreferences),
+    [agenda, navPreferences]
+  );
 
   return (
     <aside

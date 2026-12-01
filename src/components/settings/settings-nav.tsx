@@ -14,6 +14,9 @@ const GENERAL_TABS: Tab[] = [
   { href: "/settings/business", label: "Datos de Empresa" },
 ];
 
+const MODULES_TAB: Tab = { href: "/settings/modules", label: "Módulos del panel" };
+const INVENTORY_TAB: Tab = { href: "/settings/inventory", label: "Inventario" };
+
 const ROLES_TABS: Tab[] = [
   { href: "/settings/roles", label: "Roles y Permisos" },
 ];
@@ -59,7 +62,7 @@ export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean
     ? [
         {
           label: "General",
-          tabs: [...GENERAL_TABS, ...AI_TABS],
+          tabs: [...GENERAL_TABS, MODULES_TAB, INVENTORY_TAB, ...AI_TABS],
         },
         {
           label: "Roles y Permisos",

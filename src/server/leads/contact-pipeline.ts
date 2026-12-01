@@ -8,8 +8,8 @@ import { updateLead } from "./service";
 
 /**
  * Un contacto puede ser cliente o prospecto. Esta puerta mantiene su
- * oportunidad en el pipeline que corresponde: reutiliza la que ya tiene,
- * la mueve a la primera etapa del otro pipeline o la abre si aún no existe.
+ * oportunidades en el pipeline que corresponde: mueve todas las activas del
+ * otro pipeline y abre una si el contacto aún no tiene ninguna.
  */
 export async function ensureContactInPipeline(input: {
   organizationId: string;
@@ -23,7 +23,7 @@ export async function ensureContactInPipeline(input: {
     return { ok: false, message: "El pipeline destino no tiene etapas configuradas." };
   }
 
-  const [row] = await db
+  const rows = await db
     .select({ id: schema.lead.id })
     .from(schema.lead)
     .where(
@@ -33,10 +33,9 @@ export async function ensureContactInPipeline(input: {
         isNull(schema.lead.archivedAt)
       )
     )
-    .orderBy(desc(schema.lead.isPrimary), desc(schema.lead.lastActivityAt))
-    .limit(1);
+    .orderBy(desc(schema.lead.isPrimary), desc(schema.lead.lastActivityAt));
 
-  if (!row) {
+  if (rows.length === 0) {
     const created = await createLeadForContact({
       organizationId: input.organizationId,
       contactId: input.contactId,
@@ -49,17 +48,17 @@ export async function ensureContactInPipeline(input: {
       : { ok: false, message: "No se pudo abrir la oportunidad en el pipeline." };
   }
 
-  const current = await leadPipeline(input.organizationId, row.id);
-  if (current === input.pipeline) return { ok: true };
-
-  const moved = await updateLead({
-    organizationId: input.organizationId,
-    actorUserId: input.actorUserId,
-    leadId: row.id,
-    stageId: first.id,
-    position: 0,
-  });
-  return moved.ok
-    ? { ok: true }
-    : { ok: false, message: moved.message };
+  for (const [position, row] of rows.entries()) {
+    const current = await leadPipeline(input.organizationId, row.id);
+    if (current === input.pipeline) continue;
+    const moved = await updateLead({
+      organizationId: input.organizationId,
+      actorUserId: input.actorUserId,
+      leadId: row.id,
+      stageId: first.id,
+      position,
+    });
+    if (!moved.ok) return { ok: false, message: moved.message };
+  }
+  return { ok: true };
 }

@@ -3,10 +3,12 @@ import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { resolveMediaFile } from "@/server/media-path";
+import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  await ensureExpedientesSchema();
   const { id } = await ctx.params;
   const rows = await getDb()
     .select()

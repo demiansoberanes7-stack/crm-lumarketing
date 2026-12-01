@@ -5,6 +5,8 @@ import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { getNavPreferences } from "@/server/nav-preferences";
+import { EMPTY_NAV_PREFERENCES } from "@/config/nav";
 import { AppShell } from "@/components/app-shell";
 import { resolveBuildCommit } from "@/lib/version";
 
@@ -20,9 +22,10 @@ export default async function AppLayout({
   }
   // La marca (nombre/accento) y el logo subido viven en tablas distintas: se
   // piden juntas para que la barra lateral no haga un viaje por el logo.
-  const [branding, business] = await Promise.all([
+  const [branding, business, navPreferences] = await Promise.all([
     getBranding(session.organizationId),
     getBusinessSettings(session.organizationId),
+    getNavPreferences(session.organizationId).catch(() => EMPTY_NAV_PREFERENCES),
   ]);
   const viewer = await getViewer();
   const theme = normalizeThemePreference(
@@ -39,6 +42,7 @@ export default async function AppLayout({
       theme={theme}
       commit={resolveBuildCommit()}
       agenda={agendaEnabled()}
+      navPreferences={navPreferences}
     >
       {children}
     </AppShell>

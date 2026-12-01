@@ -1,0 +1,40 @@
+import { z } from "zod";
+import { apiError, withAuth } from "@/lib/api";
+import { NAV, NAV_FOOTER } from "@/config/nav";
+import {
+  getNavPreferences,
+  saveNavPreferences,
+} from "@/server/nav-preferences";
+
+export const dynamic = "force-dynamic";
+
+const VALID_HREFS = new Set([...NAV, ...NAV_FOOTER].map((item) => item.href));
+
+const preferencesSchema = z.object({
+  hidden: z.array(z.string()).max(50),
+  labels: z.record(z.string().max(60)).refine(
+    (labels) => Object.keys(labels).every((href) => VALID_HREFS.has(href)),
+    "Módulo desconocido"
+  ),
+  hideSectionLabels: z.boolean(),
+});
+
+export const GET = withAuth(async (session) => {
+  return Response.json({ preferences: await getNavPreferences(session.organizationId) });
+});
+
+export const PATCH = withAuth(async (session, req: Request) => {
+  if (session.role !== "owner") {
+    return apiError(403, "forbidden", "Solo el propietario puede configurar los módulos.");
+  }
+  const body = await preferencesSchema.safeParseAsync(await req.json().catch(() => null));
+  if (!body.success) {
+    return apiError(422, "invalid_preferences", "Configuración de módulos inválida.");
+  }
+  await saveNavPreferences(session.organizationId, {
+    hidden: body.data.hidden.filter((href) => VALID_HREFS.has(href)),
+    labels: body.data.labels,
+    hideSectionLabels: body.data.hideSectionLabels,
+  });
+  return Response.json({ ok: true });
+});

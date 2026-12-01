@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Bath,
   BedDouble,
@@ -33,6 +34,7 @@ import { ProductImages } from "@/components/catalog/product-images";
 import { SendProductDialog } from "@/components/catalog/send-product-dialog";
 import { marginOf } from "@/lib/catalog/cost";
 import { INVENTARIO_ESTADOS, INVENTARIO_TIPOS } from "@/lib/catalog-schema";
+import type { InventoryMode } from "@/lib/inventory-settings";
 import { PageHeader } from "@/components/page-header";
 
 interface Product {
@@ -211,6 +213,10 @@ const EMPTY_FORM = {
   stock: "",
 };
 
+function emptyFormForMode(mode: InventoryMode): FormState {
+  return { ...EMPTY_FORM, tipo: mode === "productos" ? "producto" : "inmueble" };
+}
+
 type FormState = typeof EMPTY_FORM;
 type FormStep = "esencial" | "detalles" | "multimedia" | "publicacion";
 const FORM_STEPS: Array<{ id: FormStep; label: string }> = [
@@ -314,7 +320,19 @@ function productAdvisorDefault(product: Product): string {
 
 function characteristicsFromForm(form: FormState): Record<string, string> {
   const base = parseCaracteristicas(form.caracteristicas) ?? {};
+  if (form.tipo === "producto") {
+    const propertyKeys = new Set([
+      "operación", "operacion", "subtipo", "tipo de propiedad", "financiamiento",
+      "ubicación", "ubicacion", "location", "ciudad", "calle", "colonia",
+      "recámaras", "recamaras", "recs", "baños", "banos", "autos",
+      "estacionamiento", "m²", "m2", "superficie", "asesor", "advisor", "agente",
+    ]);
+    for (const key of Object.keys(base)) {
+      if (propertyKeys.has(key.trim().toLowerCase())) delete base[key];
+    }
+  }
   for (const [key, value] of Object.entries(form)) {
+    if (form.tipo === "producto" && ["operacion", "subtipo", "financiamiento", "ubicacion", "recamaras", "banos", "autos", "superficie", "asesor"].includes(key)) continue;
     const label = FORM_CHAR_KEYS[key as keyof FormState];
     if (!label || !value.trim()) continue;
     base[label] = value.trim();
@@ -335,13 +353,23 @@ function priceCentsOf(value: string): number {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
 }
 
-export function CatalogClient({ compact = false, onClose }: { compact?: boolean; onClose?: () => void }) {
+export function CatalogClient({
+  compact = false,
+  onClose,
+  inventoryMode = "ambos",
+}: {
+  compact?: boolean;
+  onClose?: () => void;
+  inventoryMode?: InventoryMode;
+}) {
+  const mode = compact ? "productos" : inventoryMode;
+  const showProperties = mode !== "productos";
   const [products, setProducts] = useState<Product[]>([]);
   const [listFailed, setListFailed] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState<FormState>(() => emptyFormForMode(mode));
   const [formStep, setFormStep] = useState<FormStep>("esencial");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -384,7 +412,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
   function closeNew() {
     setShowNew(false);
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm(emptyFormForMode(mode));
     setFormStep("esencial");
     setFormError("");
   }
@@ -437,16 +465,24 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     void refetch();
   }
 
-  const filtered = products.filter((product) => {
+  const scopedProducts = products.filter((product) =>
+    mode === "productos" ? product.tipo === "producto" : mode === "propiedades" ? product.tipo === "inmueble" : true
+  );
+  const filtered = scopedProducts.filter((product) => {
     const text = `${product.name} ${product.description ?? ""} ${productCode(product)} ${productLocation(product)}`.toLowerCase();
     if (query.trim() && !text.includes(query.trim().toLowerCase())) return false;
-    if (operacion !== "todas" && productOperation(product).toLowerCase() !== operacion) return false;
-    if (tipoFilter !== "todos" && product.tipo !== tipoFilter) return false;
-    if (subtipoFilter !== "todos" && productSubtipo(product) !== subtipoFilter) return false;
-    if (financiamientoFilter !== "todos" && productFinanciamiento(product) !== financiamientoFilter) return false;
-    if (ubicacion.trim() && !productLocation(product).toLowerCase().includes(ubicacion.trim().toLowerCase())) return false;
+    const propertyFiltersActive = showProperties && (operacion !== "todas" || subtipoFilter !== "todos" || financiamientoFilter !== "todos" || ubicacion.trim().length > 0);
+    if (mode === "ambos" && tipoFilter !== "todos" && product.tipo !== tipoFilter) return false;
+    if (product.tipo === "inmueble") {
+      if (operacion !== "todas" && productOperation(product).toLowerCase() !== operacion) return false;
+      if (subtipoFilter !== "todos" && productSubtipo(product) !== subtipoFilter) return false;
+      if (financiamientoFilter !== "todos" && productFinanciamiento(product) !== financiamientoFilter) return false;
+      if (ubicacion.trim() && !productLocation(product).toLowerCase().includes(ubicacion.trim().toLowerCase())) return false;
+    } else if (propertyFiltersActive) {
+      return false;
+    }
     if (estatus !== "todos" && product.estado !== estatus) return false;
-    if (asesor !== "todos" && productAdvisor(product) !== asesor) return false;
+    if (showProperties && asesor !== "todos" && productAdvisor(product) !== asesor) return false;
     const min = precioMin ? Number(precioMin) * 100 : null;
     const max = precioMax ? Number(precioMax) * 100 : null;
     if (min !== null && product.price < min) return false;
@@ -454,19 +490,30 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     return true;
   });
 
-  const activas = products.filter((product) => product.estado === "disponible").length;
-  const enCierre = products.filter((product) =>
+  const propertyProducts = scopedProducts.filter((product) => product.tipo === "inmueble");
+  const productProducts = scopedProducts.filter((product) => product.tipo === "producto");
+  const activas = propertyProducts.filter((product) => product.estado === "disponible").length;
+  const enCierre = propertyProducts.filter((product) =>
     ["reservado", "vendido", "rentado"].includes(product.estado)
   ).length;
-  const valorPortafolio = products
+  const valorPortafolio = propertyProducts
     .filter((product) => ["disponible", "reservado"].includes(product.estado))
     .reduce((total, product) => total + product.price, 0);
-  const ventas = products.filter((product) => productOperation(product).toLowerCase() === "venta");
+  const ventas = propertyProducts.filter((product) => productOperation(product).toLowerCase() === "venta");
   const ticketPromedio = ventas.length
     ? Math.round(ventas.reduce((total, product) => total + product.price, 0) / ventas.length)
     : 0;
   const comisiones = Math.round(valorPortafolio * 0.05);
-  const asesores = Array.from(new Set(products.map(productAdvisor))).filter((name) => name !== "Sin asesor asignado");
+  const asesores = Array.from(new Set(propertyProducts.map(productAdvisor))).filter((name) => name !== "Sin asesor asignado");
+  const productsAvailable = productProducts.filter((product) => product.estado === "disponible").length;
+  const productMargins = productProducts
+    .filter((product) => product.costSummary)
+    .map((product) => marginOf(product.price, product.costSummary!.totalCostCents).marginPct)
+    .filter((value): value is number => value !== null);
+  const averageProductMargin = productMargins.length
+    ? Math.round(productMargins.reduce((sum, value) => sum + value, 0) / productMargins.length)
+    : null;
+  const configuredRecipes = productProducts.filter((product) => product.costSummary).length;
 
   function resetFilters() {
     setQuery("");
@@ -485,14 +532,23 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
     <div className={`flex h-full flex-col ${compact ? "min-h-[70dvh]" : ""}`}>
       <PageHeader
         module="Comercial · Inventario"
-        title={compact ? "Inventario" : "Inventario de Propiedades"}
+        title={compact ? "Inventario" : mode === "productos" ? "Inventario de Productos" : mode === "propiedades" ? "Inventario de Propiedades" : "Inventario"}
         description={
           compact
             ? undefined
-            : "Supervisión integral de activos residenciales, corporativos y macro lotes con analítica transaccional en tiempo real."
+            : mode === "productos"
+              ? "Productos, existencias y retorno de inversión en un solo lugar."
+              : mode === "propiedades"
+                ? "Propiedades, ubicación, operación y características inmobiliarias."
+                : "Administra productos y propiedades desde un inventario integrado."
         }
         actions={
           <>
+            {!compact && (
+              <Link href="/settings/inventory" className="inline-flex h-8 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:border-foreground">
+                Configurar inventario
+              </Link>
+            )}
             {!compact && (
               <div className="flex items-center gap-1" role="group" aria-label="Vista del inventario">
                 <Button size="sm" variant={view === "tarjetas" ? "default" : "outline"} onClick={() => setView("tarjetas")}>
@@ -513,15 +569,15 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 Importar
               </Button>
             )}
-            <Button size="sm" onClick={() => { setEditingId(null); setForm(EMPTY_FORM); setFormStep("esencial"); setFormError(""); setShowNew(true); }}>
+            <Button size="sm" onClick={() => { setEditingId(null); setForm(emptyFormForMode(mode)); setFormStep("esencial"); setFormError(""); setShowNew(true); }}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              {compact ? "Nuevo producto" : "Registrar nueva propiedad"}
+              {compact || mode === "productos" ? "Nuevo producto" : mode === "propiedades" ? "Registrar nueva propiedad" : "Nuevo elemento"}
             </Button>
             {onClose && <Button size="sm" variant="ghost" onClick={onClose}>Cerrar</Button>}
           </>
         }
       >
-        {!compact && (
+        {!compact && showProperties && (
           <div className="mt-3 flex flex-wrap gap-2">
             <Badge variant="success">{activas} Activas</Badge>
             <Badge variant="secondary">{enCierre} En cierre</Badge>
@@ -532,89 +588,75 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
         {!compact && (
           <>
-            <div data-inventario-kpis className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-xs font-medium text-muted-foreground">Valor portafolio</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-xl font-bold tabular-nums">{formatMXN(valorPortafolio)}</p>
-                  <p className="text-[11px] text-muted-foreground">Activos disponibles y en cierre</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-xs font-medium text-muted-foreground">Ticket promedio venta</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-xl font-bold tabular-nums">{formatMXN(ticketPromedio)}</p>
-                  <p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-xs font-medium text-muted-foreground">Prospectos activos</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-xl font-bold tabular-nums">{prospectos}</p>
-                  <p className="text-[11px] text-muted-foreground">En el pipeline comercial</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p>
-                  <p className="text-[11px] text-muted-foreground">5.0% sobre el portafolio</p>
-                </CardContent>
-              </Card>
-            </div>
+            {mode === "productos" ? (
+              <div data-inventario-kpis className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Productos disponibles</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{productsAvailable}</p><p className="text-[11px] text-muted-foreground">Listos para cotizar</p></CardContent></Card>
+                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Productos en catálogo</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{productProducts.length}</p><p className="text-[11px] text-muted-foreground">{productsAvailable} disponibles para cotizar</p></CardContent></Card>
+                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Margen promedio</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums text-success-text">{averageProductMargin === null ? "—" : `${averageProductMargin}%`}</p><p className="text-[11px] text-muted-foreground">Según recetas de costo configuradas</p></CardContent></Card>
+                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Retorno calculable</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{configuredRecipes}/{productProducts.length}</p><p className="text-[11px] text-muted-foreground">Productos con costos configurados</p></CardContent></Card>
+              </div>
+            ) : (
+              <div data-inventario-kpis className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Valor portafolio</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(valorPortafolio)}</p><p className="text-[11px] text-muted-foreground">Propiedades disponibles y en cierre</p></CardContent></Card>
+                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ticket promedio venta</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(ticketPromedio)}</p><p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p></CardContent></Card>
+                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Prospectos activos</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{prospectos}</p><p className="text-[11px] text-muted-foreground">En el pipeline comercial</p></CardContent></Card>
+                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p><p className="text-[11px] text-muted-foreground">5.0% sobre el portafolio</p></CardContent></Card>
+              </div>
+            )}
 
             <div data-inventario-filtros className="mb-4 space-y-3 rounded-xl border p-3">
               <div className="relative">
                 <Input
                   aria-label="Buscar en inventario"
-                  placeholder="Buscar por título, código, colonia, calle o características…"
+                  placeholder={mode === "productos" ? "Buscar producto por nombre, código o características…" : "Buscar por título, código, ubicación o características…"}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   className="w-full pl-3"
                 />
               </div>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-1">
-                  <Label htmlFor="inv-operacion">Operación</Label>
-                  <select id="inv-operacion" value={operacion} onChange={(e) => setOperacion(e.target.value)} className={SELECT_CLASS}>
-                    <option value="todas">Todas</option>
-                    <option value="venta">En Venta</option>
-                    <option value="renta">En Renta</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="inv-tipo">Inmueble</Label>
-                  <select id="inv-tipo" value={tipoFilter} onChange={(e) => setTipoFilter(e.target.value)} className={SELECT_CLASS}>
-                    <option value="todos">Todos los tipos</option>
-                    {INVENTARIO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="inv-subtipo">Tipo de propiedad</Label>
-                  <select id="inv-subtipo" value={subtipoFilter} onChange={(e) => setSubtipoFilter(e.target.value)} className={SELECT_CLASS}>
-                    <option value="todos">Todos</option>
-                    {PROPERTY_SUBTIPOS.map((subtipo) => <option key={subtipo} value={subtipo}>{subtipo}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="inv-financiamiento">Tipo de financiamiento</Label>
-                  <select id="inv-financiamiento" value={financiamientoFilter} onChange={(e) => setFinanciamientoFilter(e.target.value)} className={SELECT_CLASS}>
-                    <option value="todos">Todos</option>
-                    {PROPERTY_FINANCIAMIENTOS.map((financiamiento) => <option key={financiamiento} value={financiamiento}>{financiamiento}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="inv-ubicacion">Ubicación</Label>
-                  <Input id="inv-ubicacion" value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Tijuana, Rosarito…" />
-                </div>
+                {showProperties && (
+                  <div className="space-y-1">
+                    <Label htmlFor="inv-operacion">Operación</Label>
+                    <select id="inv-operacion" value={operacion} onChange={(e) => setOperacion(e.target.value)} className={SELECT_CLASS}>
+                      <option value="todas">Todas</option>
+                      <option value="venta">En Venta</option>
+                      <option value="renta">En Renta</option>
+                    </select>
+                  </div>
+                )}
+                {mode === "ambos" && (
+                  <div className="space-y-1">
+                    <Label htmlFor="inv-tipo">Inventario</Label>
+                    <select id="inv-tipo" value={tipoFilter} onChange={(e) => setTipoFilter(e.target.value)} className={SELECT_CLASS}>
+                      <option value="todos">Productos y propiedades</option>
+                      <option value="producto">Productos</option>
+                      <option value="inmueble">Propiedades</option>
+                    </select>
+                  </div>
+                )}
+                {showProperties && (
+                  <>
+                    <div className="space-y-1">
+                      <Label htmlFor="inv-subtipo">Tipo de propiedad</Label>
+                      <select id="inv-subtipo" value={subtipoFilter} onChange={(e) => setSubtipoFilter(e.target.value)} className={SELECT_CLASS}>
+                        <option value="todos">Todos</option>
+                        {PROPERTY_SUBTIPOS.map((subtipo) => <option key={subtipo} value={subtipo}>{subtipo}</option>)}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="inv-financiamiento">Tipo de financiamiento</Label>
+                      <select id="inv-financiamiento" value={financiamientoFilter} onChange={(e) => setFinanciamientoFilter(e.target.value)} className={SELECT_CLASS}>
+                        <option value="todos">Todos</option>
+                        {PROPERTY_FINANCIAMIENTOS.map((financiamiento) => <option key={financiamiento} value={financiamiento}>{financiamiento}</option>)}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="inv-ubicacion">Ubicación</Label>
+                      <Input id="inv-ubicacion" value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Tijuana, Rosarito…" />
+                    </div>
+                  </>
+                )}
                 <div className="space-y-1">
                   <Label htmlFor="inv-min">Precio mínimo</Label>
                   <Input id="inv-min" type="number" min="0" value={precioMin} onChange={(e) => setPrecioMin(e.target.value)} placeholder="0" />
@@ -630,13 +672,15 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                     {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
                   </select>
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="inv-asesor">Asesor asignado</Label>
-                  <select id="inv-asesor" value={asesor} onChange={(e) => setAsesor(e.target.value)} className={SELECT_CLASS}>
-                    <option value="todos">Todos</option>
-                    {asesores.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
-                  </select>
-                </div>
+                {showProperties && (
+                  <div className="space-y-1">
+                    <Label htmlFor="inv-asesor">Asesor asignado</Label>
+                    <select id="inv-asesor" value={asesor} onChange={(e) => setAsesor(e.target.value)} className={SELECT_CLASS}>
+                      <option value="todos">Todos</option>
+                      {asesores.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
+                    </select>
+                  </div>
+                )}
               </div>
               <div className="flex justify-end">
                 <button type="button" onClick={resetFilters} className="text-xs font-semibold underline">
@@ -652,13 +696,14 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
             detail="«Sin productos» sería otra cosa: la lista no llegó y el bot sí puede tener catálogo. Reintenta."
             onRetry={() => void refetch()}
           />
-        ) : products.length === 0 ? (
+        ) : scopedProducts.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             <Package className="h-10 w-10 text-muted-foreground/40" />
-            <p className="text-sm font-medium">Sin productos</p>
+            <p className="text-sm font-medium">{mode === "propiedades" ? "Sin propiedades" : "Sin productos"}</p>
             <p className="max-w-sm text-xs text-muted-foreground">
-              Agrega productos o servicios a tu inventario. El bot los usará para
-              armar cotizaciones y responder disponibilidad.
+              {mode === "propiedades"
+                ? "Registra propiedades para comenzar a filtrar y gestionar tu cartera inmobiliaria."
+                : "Agrega productos o servicios a tu inventario. El bot los usará para armar cotizaciones y responder disponibilidad."}
             </p>
           </div>
         ) : view === "tabla" ? (
@@ -668,12 +713,13 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 <tr>
                   <th className="px-3 py-2 font-medium">Código</th>
                   <th className="px-3 py-2 font-medium">Nombre</th>
-                  <th className="px-3 py-2 font-medium">Tipo</th>
+                  {mode === "ambos" && <th className="px-3 py-2 font-medium">Tipo</th>}
                   <th className="px-3 py-2 font-medium">Estatus</th>
-                  <th className="px-3 py-2 font-medium">Operación</th>
-                  <th className="px-3 py-2 font-medium">Ubicación</th>
+                  {showProperties && <th className="px-3 py-2 font-medium">Operación</th>}
+                  {showProperties && <th className="px-3 py-2 font-medium">Ubicación</th>}
                   <th className="px-3 py-2 font-medium">Precio</th>
-                  <th className="px-3 py-2 font-medium">Asesor</th>
+                  {showProperties && <th className="px-3 py-2 font-medium">Asesor</th>}
+                  {mode === "productos" && <th className="px-3 py-2 font-medium">Existencias</th>}
                   <th className="px-3 py-2 font-medium">Ficha</th>
                 </tr>
               </thead>
@@ -682,12 +728,13 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                   <tr key={p.id} className="border-t">
                     <td className="px-3 py-2 font-mono text-xs">{productCode(p)}</td>
                     <td className="px-3 py-2">{p.name}</td>
-                    <td className="px-3 py-2">{p.tipo}</td>
+                    {mode === "ambos" && <td className="px-3 py-2">{p.tipo === "inmueble" ? "Propiedad" : "Producto"}</td>}
                     <td className="px-3 py-2"><Badge variant={inventoryStatusVariant(p.estado)}>{p.estado}</Badge></td>
-                    <td className="px-3 py-2">{productOperation(p)}</td>
-                    <td className="px-3 py-2">{productLocation(p)}</td>
+                    {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productOperation(p) : "—"}</td>}
+                    {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productLocation(p) : "—"}</td>}
                     <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
-                    <td className="px-3 py-2">{productAdvisor(p)}</td>
+                    {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productAdvisor(p) : "—"}</td>}
+                    {mode === "productos" && <td className="px-3 py-2 tabular-nums">{p.stock ?? "Consultar"}</td>}
                     <td className="px-3 py-2">
                       <a href={`/api/catalog/${p.id}/ficha`} download className="underline">Descargar</a>
                     </td>
@@ -729,10 +776,10 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                      {p.tipo === "inmueble" && <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
                         <MapPin className="h-3 w-3 shrink-0" aria-hidden />
                         <span className="truncate">{productLocation(p)}</span>
-                      </p>
+                      </p>}
                       <h3 className="mt-1 truncate text-sm font-semibold">{p.name}</h3>
                     </div>
                     <div className="flex shrink-0 gap-0.5">
@@ -792,25 +839,34 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                     </a>
                   )}
 
-                  <dl data-inventario-caracteristicas className="grid grid-cols-4 gap-1 rounded-lg bg-secondary/60 p-2 text-center text-[11px]">
-                    {productSpecs(p).map((spec) => (
-                      <div key={spec.label}>
-                        <dt className="flex items-center justify-center gap-1 text-muted-foreground">
-                          <spec.icon className="h-3 w-3" aria-hidden />
-                          {spec.label}
-                        </dt>
-                        <dd className="font-semibold text-foreground">{spec.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-
-                  {p.costSummary && (
-                    <p className="text-[11px] text-muted-foreground">
-                      Costo: {formatMXN(p.costSummary.totalCostCents)} · Margen {marginOf(p.price, p.costSummary.totalCostCents).marginPct ?? "—"}%
-                    </p>
+                  {p.tipo === "inmueble" ? (
+                    <dl data-inventario-caracteristicas className="grid grid-cols-4 gap-1 rounded-lg bg-secondary/60 p-2 text-center text-[11px]">
+                      {productSpecs(p).map((spec) => (
+                        <div key={spec.label}>
+                          <dt className="flex items-center justify-center gap-1 text-muted-foreground">
+                            <spec.icon className="h-3 w-3" aria-hidden />
+                            {spec.label}
+                          </dt>
+                          <dd className="font-semibold text-foreground">{spec.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <div className="rounded-lg border border-success-soft bg-success-tint px-3 py-2 text-xs">
+                      {p.costSummary ? (
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                          <span>Costo: <strong>{formatMXN(p.costSummary.totalCostCents)}</strong></span>
+                          <span className="font-semibold text-success-text">
+                            Retorno: {formatMXN(marginOf(p.price, p.costSummary.totalCostCents).marginCents)} ({marginOf(p.price, p.costSummary.totalCostCents).marginPct ?? "—"}%)
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">Agrega costos para calcular retorno y margen.</span>
+                      )}
+                    </div>
                   )}
 
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2">
+                  {p.tipo === "inmueble" ? <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <ContactAvatar name={productAdvisor(p)} seed={p.id} size="sm" />
                       <div className="min-w-0">
@@ -825,7 +881,10 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                     >
                       Expediente
                     </Button>
-                  </div>
+                  </div> : <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
+                    <span>Existencias: {p.stock ?? "Consultar"}</span>
+                    <span>{p.costSummary ? `${p.costSummary.lineCount} costos` : "Sin receta de costos"}</span>
+                  </div>}
                 </div>
               </li>
             ))}
@@ -844,8 +903,8 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
           >
             <div className="flex items-center justify-between border-b px-6 py-4">
               <div>
-                <h3 className="text-lg font-semibold">{editingId ? "Editar propiedad" : "Agregar propiedad"}</h3>
-                <p className="text-xs text-muted-foreground">Completa la ficha por pasos. Puedes guardar en cualquier momento.</p>
+                <h3 className="text-lg font-semibold">{editingId ? `Editar ${form.tipo === "producto" ? "producto" : "propiedad"}` : `Agregar ${form.tipo === "producto" ? "producto" : "propiedad"}`}</h3>
+                <p className="text-xs text-muted-foreground">{form.tipo === "producto" ? "Registra el precio, las existencias y los costos para calcular el margen." : "Completa la ficha inmobiliaria por pasos."}</p>
               </div>
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeNew}>
                 <X className="h-4 w-4" />
@@ -886,59 +945,66 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                     <section className="space-y-4">
                       <h4 className="text-base font-semibold">Datos generales</h4>
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="prod-tipo">Tipo de ficha</Label>
-                          <select
-                            id="prod-tipo"
-                            aria-label="Tipo de ficha"
-                            className={SELECT_CLASS}
-                            value={form.tipo}
-                            onChange={(e) => setForm((f) => ({ ...f, tipo: e.target.value as typeof f.tipo }))}
-                          >
-                            {INVENTARIO_TIPOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
-                          </select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="prod-subtipo">Tipo de propiedad</Label>
-                          <select
-                            id="prod-subtipo"
-                            aria-label="Tipo de propiedad"
-                            className={SELECT_CLASS}
-                            value={form.subtipo}
-                            onChange={(e) => setForm((f) => ({ ...f, subtipo: e.target.value }))}
-                          >
-                            <option value="">Elige un tipo de propiedad</option>
-                            {PROPERTY_SUBTIPOS.map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="prod-financiamiento">Tipo de financiamiento</Label>
-                          <select
-                            id="prod-financiamiento"
-                            aria-label="Tipo de financiamiento"
-                            className={SELECT_CLASS}
-                            value={form.financiamiento}
-                            onChange={(e) => setForm((f) => ({ ...f, financiamiento: e.target.value }))}
-                          >
-                            <option value="">Sin financiamiento</option>
-                            {PROPERTY_FINANCIAMIENTOS.map((f) => <option key={f} value={f}>{f}</option>)}
-                          </select>
-                        </div>
+                        {mode === "ambos" ? (
+                          <div className="space-y-1.5">
+                            <Label htmlFor="prod-tipo">Tipo de inventario</Label>
+                            <select
+                              id="prod-tipo"
+                              aria-label="Tipo de inventario"
+                              className={SELECT_CLASS}
+                              value={form.tipo}
+                              onChange={(e) => setForm((f) => {
+                                const tipo = e.target.value as typeof f.tipo;
+                                return tipo === "producto"
+                                  ? { ...f, tipo, subtipo: "", financiamiento: "", ubicacion: "", recamaras: "", banos: "", autos: "", superficie: "", operacion: "Venta" }
+                                  : { ...f, tipo };
+                              })}
+                            >
+                              <option value="producto">Producto</option>
+                              <option value="inmueble">Propiedad</option>
+                            </select>
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <Label>Inventario</Label>
+                            <p className="flex h-10 items-center rounded-xl border bg-subtle px-3 text-sm font-medium">
+                              {form.tipo === "producto" ? "Producto" : "Propiedad"}
+                            </p>
+                          </div>
+                        )}
+                        {form.tipo === "inmueble" && (
+                          <>
+                            <div className="space-y-1.5">
+                              <Label htmlFor="prod-subtipo">Tipo de propiedad</Label>
+                              <select id="prod-subtipo" aria-label="Tipo de propiedad" className={SELECT_CLASS} value={form.subtipo} onChange={(e) => setForm((f) => ({ ...f, subtipo: e.target.value }))}>
+                                <option value="">Elige un tipo de propiedad</option>
+                                {PROPERTY_SUBTIPOS.map((s) => <option key={s} value={s}>{s}</option>)}
+                              </select>
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label htmlFor="prod-financiamiento">Tipo de financiamiento</Label>
+                              <select id="prod-financiamiento" aria-label="Tipo de financiamiento" className={SELECT_CLASS} value={form.financiamiento} onChange={(e) => setForm((f) => ({ ...f, financiamiento: e.target.value }))}>
+                                <option value="">Sin financiamiento</option>
+                                {PROPERTY_FINANCIAMIENTOS.map((f) => <option key={f} value={f}>{f}</option>)}
+                              </select>
+                            </div>
+                          </>
+                        )}
                         <div className="space-y-1.5 sm:col-span-2">
-                          <Label htmlFor="prod-name">Título del anuncio *</Label>
+                          <Label htmlFor="prod-name">{form.tipo === "producto" ? "Nombre del producto" : "Título del anuncio"} *</Label>
                           <Input
                             id="prod-name"
-                            placeholder="Ej. Casa de 3 recámaras en venta"
+                            placeholder={form.tipo === "producto" ? "Ej. Kit de cámaras de seguridad" : "Ej. Casa de 3 recámaras en venta"}
                             value={form.name}
                             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                           />
                         </div>
                         <div className="space-y-1.5 sm:col-span-2">
-                          <Label htmlFor="prod-description">Descripción del anuncio</Label>
+                          <Label htmlFor="prod-description">{form.tipo === "producto" ? "Descripción del producto" : "Descripción del anuncio"}</Label>
                           <Textarea
                             id="prod-description"
                             rows={5}
-                            placeholder="Describe la propiedad y lo que la hace destacar."
+                            placeholder={form.tipo === "producto" ? "Describe el producto y sus beneficios." : "Describe la propiedad y lo que la hace destacar."}
                             value={form.descripcion}
                             onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))}
                           />
@@ -947,9 +1013,9 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                     </section>
 
                     <section className="space-y-4">
-                      <h4 className="text-base font-semibold">Operación y precio</h4>
+                      <h4 className="text-base font-semibold">{form.tipo === "producto" ? "Precio y moneda" : "Operación y precio"}</h4>
                       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        <div className="space-y-1.5">
+                        {form.tipo === "inmueble" && <div className="space-y-1.5">
                           <Label htmlFor="prod-operacion">Operación</Label>
                           <select
                             id="prod-operacion"
@@ -960,7 +1026,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                           >
                             {PROPERTY_OPERACIONES.map((o) => <option key={o} value={o}>{o}</option>)}
                           </select>
-                        </div>
+                        </div>}
                         <div className="space-y-1.5">
                           <Label htmlFor="prod-precio">Precio *</Label>
                           <Input
@@ -993,7 +1059,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                       </div>
                     </section>
 
-                    <section className="space-y-4">
+                    {form.tipo === "inmueble" && <section className="space-y-4">
                       <h4 className="text-base font-semibold">Ubicación</h4>
                       <div className="space-y-1.5">
                         <Label htmlFor="prod-ubicacion">Ubicación</Label>
@@ -1005,35 +1071,37 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                         />
                         <p className="text-xs text-muted-foreground">Colonia, ciudad o zona. Se usa en la tarjeta y en los filtros.</p>
                       </div>
-                    </section>
+                    </section>}
                   </>
                 )}
 
                 {formStep === "detalles" && (
                   <>
+                    {form.tipo === "inmueble" && (
+                      <section className="space-y-4">
+                        <h4 className="text-base font-semibold">Características de la propiedad</h4>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                          <div className="space-y-1.5"><Label htmlFor="prod-recamaras">Recámaras</Label><Input id="prod-recamaras" value={form.recamaras} onChange={(e) => setForm((f) => ({ ...f, recamaras: e.target.value }))} placeholder="Ej. 3" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-banos">Baños</Label><Input id="prod-banos" value={form.banos} onChange={(e) => setForm((f) => ({ ...f, banos: e.target.value }))} placeholder="Ej. 2.5" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-autos">Autos</Label><Input id="prod-autos" value={form.autos} onChange={(e) => setForm((f) => ({ ...f, autos: e.target.value }))} placeholder="Ej. 2" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-superficie">Superficie (m²)</Label><Input id="prod-superficie" value={form.superficie} onChange={(e) => setForm((f) => ({ ...f, superficie: e.target.value }))} placeholder="Ej. 180" /></div>
+                        </div>
+                      </section>
+                    )}
                     <section className="space-y-4">
-                      <h4 className="text-base font-semibold">Características principales</h4>
-                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        <div className="space-y-1.5"><Label htmlFor="prod-recamaras">Recámaras</Label><Input id="prod-recamaras" value={form.recamaras} onChange={(e) => setForm((f) => ({ ...f, recamaras: e.target.value }))} placeholder="Ej. 3" /></div>
-                        <div className="space-y-1.5"><Label htmlFor="prod-banos">Baños</Label><Input id="prod-banos" value={form.banos} onChange={(e) => setForm((f) => ({ ...f, banos: e.target.value }))} placeholder="Ej. 2.5" /></div>
-                        <div className="space-y-1.5"><Label htmlFor="prod-autos">Autos</Label><Input id="prod-autos" value={form.autos} onChange={(e) => setForm((f) => ({ ...f, autos: e.target.value }))} placeholder="Ej. 2" /></div>
-                        <div className="space-y-1.5"><Label htmlFor="prod-superficie">Superficie (m²)</Label><Input id="prod-superficie" value={form.superficie} onChange={(e) => setForm((f) => ({ ...f, superficie: e.target.value }))} placeholder="Ej. 180" /></div>
-                      </div>
-                    </section>
-                    <section className="space-y-4">
-                      <h4 className="text-base font-semibold">Ficha técnica</h4>
+                      <h4 className="text-base font-semibold">{form.tipo === "producto" ? "Identificación del producto" : "Ficha técnica"}</h4>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5"><Label htmlFor="prod-code">Código</Label><Input id="prod-code" value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} placeholder="Ej. EB-123456" /></div>
-                        <div className="space-y-1.5"><Label htmlFor="prod-asesor">Asesor</Label><Input id="prod-asesor" value={form.asesor} onChange={(e) => setForm((f) => ({ ...f, asesor: e.target.value }))} /></div>
+                        {form.tipo === "inmueble" && <div className="space-y-1.5"><Label htmlFor="prod-asesor">Asesor</Label><Input id="prod-asesor" value={form.asesor} onChange={(e) => setForm((f) => ({ ...f, asesor: e.target.value }))} /></div>}
                       </div>
                     </section>
                     <section className="space-y-1.5">
-                      <Label htmlFor="prod-caracteristicas">Características adicionales</Label>
+                      <Label htmlFor="prod-caracteristicas">{form.tipo === "producto" ? "Especificaciones del producto" : "Características adicionales"}</Label>
                       <Textarea
                         id="prod-caracteristicas"
                         aria-label="Características adicionales"
                         rows={6}
-                        placeholder={"Una característica por línea: clave: valor\nEj. Piscina: Sí"}
+                        placeholder={form.tipo === "producto" ? "Una especificación por línea: clave: valor\nEj. Garantía: 2 años" : "Una característica por línea: clave: valor\nEj. Piscina: Sí"}
                         value={form.caracteristicas}
                         onChange={(e) => setForm((f) => ({ ...f, caracteristicas: e.target.value }))}
                       />
@@ -1045,9 +1113,9 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 {formStep === "multimedia" && (
                   <>
                     <section className="space-y-1.5">
-                      <Label>Fotos de la propiedad</Label>
+                      <Label>{form.tipo === "producto" ? "Fotos del producto" : "Fotos de la propiedad"}</Label>
                       <p className="text-xs text-muted-foreground">Las fotos se suben solas, sin esperar a guardar la ficha.</p>
-                      <ProductImages productId={editingId} productName={form.name.trim() || "propiedad"} />
+                      <ProductImages productId={editingId} productName={form.name.trim() || (form.tipo === "producto" ? "producto" : "propiedad")} />
                     </section>
                     <section className="space-y-1.5">
                       <Label htmlFor="prod-url">URL del sitio web</Label>
@@ -1073,7 +1141,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                       )}
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="prod-short">Descripción corta para WhatsApp</Label>
-                        <Input id="prod-short" maxLength={500} placeholder="Ej. Casa de 3 recámaras con jardín" value={form.shortDescription} onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))} />
+                        <Input id="prod-short" maxLength={500} placeholder={form.tipo === "producto" ? "Ej. Kit de seguridad con instalación" : "Ej. Casa de 3 recámaras con jardín"} value={form.shortDescription} onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))} />
                         <p className="text-right text-[10px] text-muted-foreground">{form.shortDescription.length}/500</p>
                       </div>
                     </section>
@@ -1094,12 +1162,12 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                 <h4 className="text-sm font-semibold">Resumen</h4>
                 <div className="space-y-2 text-xs">
                   <p className="truncate font-medium">{form.name || "Sin título"}</p>
-                  <p className="text-muted-foreground">{form.subtipo || form.tipo} · {form.operacion}</p>
-                  {form.financiamiento && <p className="text-muted-foreground">{form.financiamiento}</p>}
+                  <p className="text-muted-foreground">{form.tipo === "producto" ? "Producto" : `${form.subtipo || "Propiedad"} · ${form.operacion}`}</p>
+                  {form.tipo === "inmueble" && form.financiamiento && <p className="text-muted-foreground">{form.financiamiento}</p>}
                   <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(Number(form.precio) * 100)) : "—"} {form.moneda}</p>
-                  <p className="text-muted-foreground">{form.ubicacion || "Sin ubicación"}</p>
+                  {form.tipo === "inmueble" && <p className="text-muted-foreground">{form.ubicacion || "Sin ubicación"}</p>}
                 </div>
-                <div className="grid grid-cols-4 gap-1 border-t pt-3 text-center text-[11px]">
+                {form.tipo === "inmueble" && <div className="grid grid-cols-4 gap-1 border-t pt-3 text-center text-[11px]">
                   {[
                     ["Recs", form.recamaras],
                     ["Baños", form.banos],
@@ -1111,7 +1179,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                       <p className="font-semibold">{value || "—"}</p>
                     </div>
                   ))}
-                </div>
+                </div>}
               </aside>
             </div>
 
@@ -1133,7 +1201,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
                   }}>Siguiente</Button>
                 ) : (
                   <Button disabled={saving || !form.name.trim() || !form.precio} onClick={() => void saveProduct()}>
-                    {saving ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar propiedad"}
+                    {saving ? "Guardando…" : editingId ? "Guardar cambios" : `Guardar ${form.tipo === "producto" ? "producto" : "propiedad"}`}
                   </Button>
                 )}
               </div>
