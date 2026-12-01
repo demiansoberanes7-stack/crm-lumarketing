@@ -285,6 +285,13 @@ Reglas vigentes:
 - Archivos tocados: `src/app/globals.css`, `src/lib/chart-colors.ts` (nuevo), `src/components/dashboard/charts.tsx`, `src/components/dashboard/kpi-card.tsx`, `src/components/dashboard/chart-types-section.tsx` (nuevo), `src/components/dashboard/dashboard-client.tsx`, `tests/unit/dashboard-chart-colors.test.ts` (nuevo).
 - Verificación: `tsc --noEmit`, `eslint .`, `vitest run` (2049/2049) y `next build` OK.
 
+## Ajustes posteriores al despliegue local
+
+- El selector de pipelines no se veía porque el servidor de `next start` seguía sirviendo el build anterior en memoria. Se reconstruyó y se reinició el proceso en `localhost:3100`; el chunk servido ya contiene `data-pipeline-selector`.
+- La ficha del cliente usa la misma paleta semántica del dashboard: etapa, monto, prioridad, estado, fuente y consentimiento se colorean con verde, naranja, rojo o gris según su significado. El panel de consentimiento cambia de tono cuando hay autorización.
+- Archivos tocados: `src/components/contacts/contacts-client.tsx`.
+- Verificación: `tsc --noEmit`, `eslint`, `vitest run` (2049/2049), `next build` y `/api/health` 200 tras el reinicio.
+
 ## Conflictos
 
 (sin conflictos)

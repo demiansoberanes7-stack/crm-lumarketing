@@ -17,7 +17,8 @@ import {
   DollarSign,
 } from "lucide-react";
 import type { ContactDto } from "@/lib/types";
-import { formatPhone } from "@/lib/utils";
+import { cn, formatPhone } from "@/lib/utils";
+import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { ContactAvatar } from "@/components/avatar";
@@ -466,6 +467,21 @@ function ContactDetailDialog({
   const channelLabel = CHANNEL_LABEL[contact.channel as Channel] ?? contact.channel;
   const money = formatMoneyCents(contact.amountCents, "MXN");
 
+  const stageName = detail?.stage?.name ?? contact.stageName ?? "";
+  const stageTone: InsightTone = /perdid|cancel|archiv/i.test(stageName)
+    ? "critical"
+    : /ganad|cerrad|complet/i.test(stageName)
+      ? "positive"
+      : /negoci|visita|calificad|seguimient/i.test(stageName)
+        ? "attention"
+        : "neutral";
+  const priorityTone: InsightTone =
+    contact.priority === "alta" ? "critical" : contact.priority === "media" ? "attention" : "neutral";
+  const statusTone: InsightTone = contact.archivedAt ? "neutral" : "positive";
+  const sourceTone: InsightTone =
+    contact.source?.source === "capturada" ? "positive" : contact.source ? "attention" : "neutral";
+  const consentTone: InsightTone = optInAt ? "positive" : "attention";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
       <section
@@ -494,11 +510,11 @@ function ContactDetailDialog({
         <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
           <DetailField label="Teléfono" value={contact.phone ? formatPhone(contact.phone) : null} />
           <DetailField label="Correo" value={email} />
-          <DetailField label="Etapa" value={detail?.stage?.name ?? contact.stageName} />
+          <DetailField label="Etapa" value={stageName || null} tone={stageTone} />
           <DetailField label="Canal" value={channelLabel} />
           <DetailField label="Medio de contacto" value={medium} />
-          <DetailField label="Monto" value={money} />
-          <DetailField label="Fuente" value={contact.source ? `${SOURCE_LABELS[contact.source.value]} · ${contact.source.source === "capturada" ? "capturada" : "deducida"}` : null} />
+          <DetailField label="Monto" value={money} tone={contact.amountCents != null ? "positive" : "neutral"} />
+          <DetailField label="Fuente" value={contact.source ? `${SOURCE_LABELS[contact.source.value]} · ${contact.source.source === "capturada" ? "capturada" : "deducida"}` : null} tone={sourceTone} />
           {contact.source?.value === "compra" && (
             <>
               <DetailField label="Producto comprado" value={contact.purchaseProduct ?? null} />
@@ -516,17 +532,22 @@ function ContactDetailDialog({
               />
             </>
           )}
-          <DetailField label="Prioridad" value={contact.priority ?? null} />
-          <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : "Activo"} />
+          <DetailField label="Prioridad" value={contact.priority ?? null} tone={priorityTone} />
+          <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : "Activo"} tone={statusTone} />
         </dl>
 
-        <div className="mt-4 rounded-lg border p-3">
+        <div
+          className={cn(
+            "mt-4 rounded-lg border p-3",
+            optInAt ? "border-success-soft bg-success-tint" : "border-warning-soft bg-warning-tint"
+          )}
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-xs font-semibold uppercase text-muted-foreground">
                 Consentimiento de WhatsApp
               </h3>
-              <p className="mt-1 text-sm">
+              <p className={cn("mt-1 text-sm font-medium", INSIGHT_TONES[consentTone].text)}>
                 {optInAt
                   ? `Autorizó promociones por WhatsApp el ${new Date(optInAt).toLocaleDateString("es-MX")}${contact.waMarketingOptInSource ? ` · ${contact.waMarketingOptInSource}` : ""}.`
                   : "Sin autorización para promociones por WhatsApp."}
@@ -579,11 +600,13 @@ function ContactDetailDialog({
   );
 }
 
-function DetailField({ label, value }: { label: string; value: string | null }) {
+function DetailField({ label, value, tone }: { label: string; value: string | null; tone?: InsightTone }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="break-words text-sm">{value || "Sin capturar"}</dd>
+      <dd className={cn("break-words text-sm", tone && value ? INSIGHT_TONES[tone].text : "text-foreground")}>
+        {value || "Sin capturar"}
+      </dd>
     </div>
   );
 }
