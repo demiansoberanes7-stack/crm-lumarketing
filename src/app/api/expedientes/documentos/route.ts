@@ -7,6 +7,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { resolveMediaFile } from "@/server/media-path";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
+import { ensureExpedienteFolderPath, validateExpedienteOwner, type ExpedienteScope } from "@/server/expedientes/folders";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,9 @@ export const GET = withAuth(async (session, req: Request) => {
   const ownerId = url.searchParams.get("ownerId") ?? "";
   if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
     return apiError(422, "invalid_scope", "Scope u ownerId inválidos");
+  }
+  if (!(await validateExpedienteOwner({ organizationId: session.organizationId, scope: scope as ExpedienteScope, ownerId }))) {
+    return apiError(404, "owner_not_found", "No se encontró el cliente, contrato o expediente.");
   }
   const docs = await getDb()
     .select()
@@ -54,14 +58,23 @@ export const POST = withAuth(async (session, req: Request) => {
   const file = form.get("file");
   const scope = String(form.get("scope") ?? "");
   const ownerId = String(form.get("ownerId") ?? "");
-  const folder = String(form.get("folder") ?? "Otros");
+  const folder = String(form.get("folder") ?? "General");
   if (!(file instanceof File)) return apiError(422, "missing_file", "Falta el archivo");
   if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
     return apiError(422, "invalid_scope", "Scope u ownerId inválidos");
   }
-  const safeFolder = folder.trim().replace(/[^\w.\- ]/g, "_").slice(0, 80);
+  if (!(await validateExpedienteOwner({ organizationId: session.organizationId, scope: scope as ExpedienteScope, ownerId }))) {
+    return apiError(404, "owner_not_found", "No se encontró el cliente, contrato o expediente.");
+  }
+  const safeFolder = await ensureExpedienteFolderPath({
+    organizationId: session.organizationId,
+    scope: scope as ExpedienteScope,
+    ownerId,
+    path: folder,
+    createdBy: session.userId,
+  });
   if (!safeFolder) {
-    return apiError(422, "invalid_folder", "Escribe un nombre de carpeta");
+    return apiError(422, "invalid_folder", "La ruta de carpeta no es válida. Usa nombres separados por /.");
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) {

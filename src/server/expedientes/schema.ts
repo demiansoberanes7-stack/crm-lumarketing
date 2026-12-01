@@ -40,11 +40,31 @@ export function ensureExpedientesSchema(): Promise<void> {
           created_at timestamp NOT NULL DEFAULT now()
         )
       `);
+      await db.execute(sql`ALTER TABLE expediente_documento ALTER COLUMN folder TYPE varchar(500)`);
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS expediente_documento_org_idx ON expediente_documento (organization_id)
       `);
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS expediente_documento_owner_idx ON expediente_documento (organization_id, scope, owner_id)
+      `);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS expediente_folder (
+          id varchar(255) PRIMARY KEY NOT NULL,
+          organization_id varchar(255) NOT NULL,
+          scope varchar(20) NOT NULL,
+          owner_id varchar(255) NOT NULL,
+          name varchar(80) NOT NULL,
+          path varchar(500) NOT NULL,
+          parent_path varchar(500),
+          created_by varchar(255),
+          created_at timestamp NOT NULL DEFAULT now()
+        )
+      `);
+      await db.execute(sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS expediente_folder_path_uq ON expediente_folder (organization_id, scope, owner_id, path)
+      `);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS expediente_folder_owner_idx ON expediente_folder (organization_id, scope, owner_id)
       `);
     })().catch((error) => {
       ready = null;

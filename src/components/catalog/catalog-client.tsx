@@ -33,6 +33,7 @@ import { ProductCosts } from "@/components/catalog/product-costs";
 import { ProductImages } from "@/components/catalog/product-images";
 import { SendProductDialog } from "@/components/catalog/send-product-dialog";
 import { marginOf } from "@/lib/catalog/cost";
+import { inventoryCodeFromId } from "@/lib/catalog/code";
 import { INVENTARIO_ESTADOS, INVENTARIO_TIPOS } from "@/lib/catalog-schema";
 import type { InventoryMode } from "@/lib/inventory-settings";
 import { PageHeader } from "@/components/page-header";
@@ -95,7 +96,7 @@ function ProductGallery({ product }: { product: Product }) {
         />
         <div className="absolute left-2 top-2 flex flex-wrap gap-1">
           <Badge variant="default" className="text-[10px]">{productOperation(product)}</Badge>
-          <Badge variant={inventoryStatusVariant(product.estado)} className="text-[10px]">{product.estado}</Badge>
+          <Badge variant="outline" style={inventoryStatusStyle(product.estado)} className="text-[10px]">{product.estado}</Badge>
         </div>
         <div className="absolute bottom-2 left-2 text-white drop-shadow">
           <p className="text-[11px] uppercase tracking-wide">{productOperation(product)}</p>
@@ -147,7 +148,7 @@ function charValue(product: Product, keys: string[]): string | null {
 }
 
 function productCode(product: Product): string {
-  return charValue(product, ["código", "codigo", "code"]) ?? product.id.slice(-8).toUpperCase();
+  return charValue(product, ["código", "codigo", "code"]) ?? inventoryCodeFromId(product.id);
 }
 
 function productOperation(product: Product): string {
@@ -170,12 +171,21 @@ function productFinanciamiento(product: Product): string {
   return charValue(product, ["financiamiento", "financing"]) ?? "Sin financiamiento";
 }
 
-function inventoryStatusVariant(estado: string): "success" | "warning" | "secondary" | "destructive" {
+function inventoryStatusStyle(estado: string): { color: string; backgroundColor: string; borderColor: string } {
   const value = estado.toLowerCase();
-  if (value === "disponible") return "success";
-  if (value === "reservado") return "warning";
-  if (value === "retirado") return "destructive";
-  return "secondary";
+  if (value === "disponible") {
+    return { color: "var(--success-text)", backgroundColor: "var(--success-tint)", borderColor: "var(--success-soft)" };
+  }
+  if (value === "reservado") {
+    return { color: "var(--warning-text)", backgroundColor: "var(--warning-tint)", borderColor: "var(--warning-soft)" };
+  }
+  if (value === "vendido") {
+    return { color: "var(--chart-1)", backgroundColor: "color-mix(in srgb, var(--chart-1) 10%, var(--bg-panel))", borderColor: "color-mix(in srgb, var(--chart-1) 30%, transparent)" };
+  }
+  if (value === "rentado") {
+    return { color: "var(--chart-4)", backgroundColor: "color-mix(in srgb, var(--chart-4) 12%, var(--bg-panel))", borderColor: "color-mix(in srgb, var(--chart-4) 32%, transparent)" };
+  }
+  return { color: "var(--danger-text)", backgroundColor: "var(--danger-tint)", borderColor: "var(--danger-soft)" };
 }
 
 function productSpecs(product: Product): Array<{ label: string; value: string; icon: typeof BedDouble }> {
@@ -294,7 +304,7 @@ function formFromProduct(product: Product): FormState {
     name: product.name,
     tipo: product.tipo ?? "producto",
     estado: product.estado ?? "disponible",
-    code: get("código", "codigo", "code") || product.id.slice(-8).toUpperCase(),
+    code: get("código", "codigo", "code") || inventoryCodeFromId(product.id),
     operacion: get("operación", "operacion", "operation") || "Venta",
     subtipo: get("subtipo", "tipo de propiedad", "property type"),
     financiamiento: get("financiamiento", "financiamiento", "financing"),
@@ -370,6 +380,7 @@ export function CatalogClient({
   const [showImport, setShowImport] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(() => emptyFormForMode(mode));
+  const [pendingImages, setPendingImages] = useState<File[]>([]);
   const [formStep, setFormStep] = useState<FormStep>("esencial");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -401,6 +412,11 @@ export function CatalogClient({
   useEffect(() => { void refetch(); }, [refetch]);
 
   useEffect(() => {
+    const initialQuery = new URLSearchParams(window.location.search).get("q");
+    if (initialQuery) setQuery(initialQuery);
+  }, []);
+
+  useEffect(() => {
     void (async () => {
       const res = await fetch("/api/pipeline/stats").catch(() => null);
       if (!res?.ok) return;
@@ -413,6 +429,7 @@ export function CatalogClient({
     setShowNew(false);
     setEditingId(null);
     setForm(emptyFormForMode(mode));
+    setPendingImages([]);
     setFormStep("esencial");
     setFormError("");
   }
@@ -420,6 +437,7 @@ export function CatalogClient({
   function editProduct(product: Product) {
     setEditingId(product.id);
     setForm(formFromProduct(product));
+    setPendingImages([]);
     setFormStep("esencial");
     setFormError("");
     setShowNew(true);
@@ -450,6 +468,31 @@ export function CatalogClient({
         const data = await response.json().catch(() => null) as { error?: { message?: string } } | null;
         setFormError(data?.error?.message ?? "No se pudo guardar el producto.");
         return;
+      }
+      const result = await response.json().catch(() => null) as { product?: { id?: string } } | null;
+      const productId = editingId ?? result?.product?.id;
+      if (!productId) {
+        setFormError("La ficha se guardó, pero no se recibió su identificador para cargar las fotos.");
+        return;
+      }
+      if (pendingImages.length > 0) {
+        for (const file of pendingImages) {
+          const imageForm = new FormData();
+          imageForm.set("file", file);
+          const imageResponse = await fetch(`/api/catalog/${productId}/images`, {
+            method: "POST",
+            body: imageForm,
+          }).catch(() => null);
+          if (!imageResponse?.ok) {
+            const imageData = await imageResponse?.json().catch(() => null) as { error?: { message?: string } } | null;
+            setEditingId(productId);
+            setPendingImages([]);
+            setFormStep("multimedia");
+            await refetch();
+            setFormError(imageData?.error?.message ?? `La ficha se guardó, pero no se pudo subir «${file.name}».`);
+            return;
+          }
+        }
       }
       closeNew();
       await refetch();
@@ -569,7 +612,7 @@ export function CatalogClient({
                 Importar
               </Button>
             )}
-            <Button size="sm" onClick={() => { setEditingId(null); setForm(emptyFormForMode(mode)); setFormStep("esencial"); setFormError(""); setShowNew(true); }}>
+            <Button size="sm" onClick={() => { setEditingId(null); setForm(emptyFormForMode(mode)); setPendingImages([]); setFormStep("esencial"); setFormError(""); setShowNew(true); }}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               {compact || mode === "productos" ? "Nuevo producto" : mode === "propiedades" ? "Registrar nueva propiedad" : "Nuevo elemento"}
             </Button>
@@ -729,7 +772,7 @@ export function CatalogClient({
                     <td className="px-3 py-2 font-mono text-xs">{productCode(p)}</td>
                     <td className="px-3 py-2">{p.name}</td>
                     {mode === "ambos" && <td className="px-3 py-2">{p.tipo === "inmueble" ? "Propiedad" : "Producto"}</td>}
-                    <td className="px-3 py-2"><Badge variant={inventoryStatusVariant(p.estado)}>{p.estado}</Badge></td>
+                    <td className="px-3 py-2"><Badge variant="outline" style={inventoryStatusStyle(p.estado)}>{p.estado}</Badge></td>
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productOperation(p) : "—"}</td>}
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productLocation(p) : "—"}</td>}
                     <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
@@ -1091,7 +1134,10 @@ export function CatalogClient({
                     <section className="space-y-4">
                       <h4 className="text-base font-semibold">{form.tipo === "producto" ? "Identificación del producto" : "Ficha técnica"}</h4>
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5"><Label htmlFor="prod-code">Código</Label><Input id="prod-code" value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} placeholder="Ej. EB-123456" /></div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-code">Código automático</Label>
+                          <Input id="prod-code" value={form.code || "Se asigna al guardar"} readOnly aria-readonly="true" className="bg-subtle text-muted-foreground" />
+                        </div>
                         {form.tipo === "inmueble" && <div className="space-y-1.5"><Label htmlFor="prod-asesor">Asesor</Label><Input id="prod-asesor" value={form.asesor} onChange={(e) => setForm((f) => ({ ...f, asesor: e.target.value }))} /></div>}
                       </div>
                     </section>
@@ -1114,8 +1160,43 @@ export function CatalogClient({
                   <>
                     <section className="space-y-1.5">
                       <Label>{form.tipo === "producto" ? "Fotos del producto" : "Fotos de la propiedad"}</Label>
-                      <p className="text-xs text-muted-foreground">Las fotos se suben solas, sin esperar a guardar la ficha.</p>
-                      <ProductImages productId={editingId} productName={form.name.trim() || (form.tipo === "producto" ? "producto" : "propiedad")} />
+                      {editingId ? (
+                        <>
+                          <p className="text-xs text-muted-foreground">Las fotos se suben solas, sin esperar a guardar la ficha.</p>
+                          <ProductImages productId={editingId} productName={form.name.trim() || (form.tipo === "producto" ? "producto" : "propiedad")} />
+                        </>
+                      ) : (
+                        <div className="space-y-2">
+                          <p className="text-xs text-muted-foreground">Selecciona las fotos ahora; se subirán junto con la ficha al guardarla.</p>
+                          <label htmlFor={`prod-pending-images-${compact ? "compact" : "full"}`} className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-outline-variant bg-surface-bright px-3 text-sm font-medium hover:bg-accent">
+                            <Upload className="h-4 w-4" aria-hidden /> Añadir fotos
+                          </label>
+                          <input
+                            id={`prod-pending-images-${compact ? "compact" : "full"}`}
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
+                            multiple
+                            className="sr-only"
+                            onChange={(event) => {
+                              const files = Array.from(event.target.files ?? []);
+                              if (files.length) setPendingImages((current) => [...current, ...files].slice(0, 12));
+                              event.target.value = "";
+                            }}
+                          />
+                          {pendingImages.length > 0 && (
+                            <ul className="space-y-1 rounded-lg border p-2 text-xs">
+                              {pendingImages.map((file, index) => (
+                                <li key={`${file.name}-${file.size}-${index}`} className="flex items-center justify-between gap-2">
+                                  <span className="truncate">{file.name}</span>
+                                  <button type="button" className="shrink-0 text-muted-foreground hover:text-destructive" aria-label={`Quitar ${file.name}`} onClick={() => setPendingImages((current) => current.filter((_, i) => i !== index))}>
+                                    Quitar
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
                     </section>
                     <section className="space-y-1.5">
                       <Label htmlFor="prod-url">URL del sitio web</Label>

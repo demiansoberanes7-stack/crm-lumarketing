@@ -2,6 +2,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
+import { ensureRentasSchema } from "./schema";
 
 export type CreateRentalContractInput = {
   organizationId: string;
@@ -37,7 +39,30 @@ function monthsBetween(start: string, end: string): string[] {
 }
 
 export async function createRentalContract(input: CreateRentalContractInput) {
+  await ensureRentasSchema();
+  await ensureCatalogFichaSchema();
   const db = getDb();
+  if (!input.contactId) throw new Error("Selecciona un cliente o prospecto para vincular el crédito.");
+  const [contact] = await db
+    .select({ name: schema.contact.name })
+    .from(schema.contact)
+    .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, input.contactId)))
+    .limit(1);
+  if (!contact) throw new Error("El cliente o prospecto seleccionado no existe en esta organización.");
+  if (input.inventoryId) {
+    const [property] = await db
+      .select({ id: schema.catalogProduct.id })
+      .from(schema.catalogProduct)
+      .where(scoped(
+        schema.catalogProduct.organizationId,
+        input.organizationId,
+        eq(schema.catalogProduct.id, input.inventoryId),
+        eq(schema.catalogProduct.tipo, "inmueble")
+      ))
+      .limit(1);
+    if (!property) throw new Error("La propiedad seleccionada no existe en esta organización.");
+  }
+  const tenantName = contact.name || input.tenantName;
   const months = monthsBetween(input.startDate, input.endDate);
   const id = newId("rentalContract");
 
@@ -47,7 +72,7 @@ export async function createRentalContract(input: CreateRentalContractInput) {
       organizationId: input.organizationId,
       inventoryId: input.inventoryId ?? null,
       contactId: input.contactId ?? null,
-      tenantName: input.tenantName,
+      tenantName,
       monthlyRent: input.monthlyRent,
       deposit: input.deposit ?? 0,
       currency: input.currency ?? "MXN",
@@ -67,7 +92,7 @@ export async function createRentalContract(input: CreateRentalContractInput) {
         organizationId: input.organizationId,
         rentalContractId: id,
         contactId: input.contactId ?? null,
-        concept: `Renta ${input.tenantName} · ${month}`,
+        concept: `Renta ${tenantName} · ${month}`,
         totalAmount: input.monthlyRent,
         paidAmount: 0,
         dueDate,
@@ -82,15 +107,30 @@ export async function createRentalContract(input: CreateRentalContractInput) {
 }
 
 export async function listRentalContracts(organizationId: string) {
+  await ensureRentasSchema();
   const db = getDb();
-  return db
-    .select()
+  const rows = await db
+    .select({
+      contract: schema.rentalContract,
+      contactName: schema.contact.name,
+      propertyName: schema.catalogProduct.name,
+    })
     .from(schema.rentalContract)
+    .leftJoin(schema.contact, and(
+      eq(schema.contact.id, schema.rentalContract.contactId),
+      eq(schema.contact.organizationId, organizationId)
+    ))
+    .leftJoin(schema.catalogProduct, and(
+      eq(schema.catalogProduct.id, schema.rentalContract.inventoryId),
+      eq(schema.catalogProduct.organizationId, organizationId)
+    ))
     .where(scoped(schema.rentalContract.organizationId, organizationId))
     .orderBy(sql`${schema.rentalContract.createdAt} DESC`);
+  return rows.map(({ contract, contactName, propertyName }) => ({ ...contract, contactName, propertyName }));
 }
 
 export async function listRentalCharges(organizationId: string) {
+  await ensureRentasSchema();
   return getDb()
     .select()
     .from(schema.charge)
@@ -124,13 +164,16 @@ export async function rentalSummary(
 export async function createRentalCharge(input: {
   organizationId: string;
   contractId: string | null;
+  contactId?: string | null;
   concept: string;
   totalAmount: number;
   dueDate: Date;
 }) {
+  await ensureRentasSchema();
+  let contactId = input.contactId ?? null;
   if (input.contractId) {
     const rows = await getDb()
-      .select({ id: schema.rentalContract.id })
+      .select({ id: schema.rentalContract.id, contactId: schema.rentalContract.contactId })
       .from(schema.rentalContract)
       .where(
         scoped(
@@ -141,12 +184,21 @@ export async function createRentalCharge(input: {
       )
       .limit(1);
     if (!rows[0]) return { ok: false as const, code: "contract_not_found" };
+    contactId = rows[0].contactId;
+  } else if (contactId) {
+    const [contact] = await getDb()
+      .select({ id: schema.contact.id })
+      .from(schema.contact)
+      .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, contactId)))
+      .limit(1);
+    if (!contact) return { ok: false as const, code: "contact_not_found" };
   }
   const id = newId("charge");
   await getDb().insert(schema.charge).values({
     id,
     organizationId: input.organizationId,
     rentalContractId: input.contractId,
+    contactId,
     concept: input.concept,
     totalAmount: input.totalAmount,
     paidAmount: 0,
@@ -157,6 +209,7 @@ export async function createRentalCharge(input: {
 }
 
 export async function getRentalContract(organizationId: string, id: string) {
+  await ensureRentasSchema();
   const rows = await getDb()
     .select()
     .from(schema.rentalContract)

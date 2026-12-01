@@ -111,9 +111,10 @@ interface DashboardData {
   };
   inbox: { active: number; byChannel: { name: string; count: number }[] };
   contacts: {
-    total: number; active: number; newThisPeriod: number; activityRate: number | null;
+    total: number; active: number; newThisPeriod: number; prospectsNewThisPeriod: number; activityRate: number | null;
     bySource: { name: string; count: number }[];
   };
+  offers: { total: number; negotiating: number; accepted: number; rejected: number; currentValue: number };
   gantt: {
     projects: { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[];
     tasks: { id: string; title: string; status: string; priority: string | null; startDate: string; endDate: string | null }[];
@@ -221,7 +222,7 @@ export function DashboardClient({ userName }: { userName: string }) {
           period={period}
           userName={userName}
           kpis={{
-            newProspects: data.contacts.newThisPeriod,
+            newProspects: data.contacts.prospectsNewThisPeriod,
             quotesSent: data.quotes.sent,
             pipelineValue: data.quotes.pipelineValue,
             grossIncome: data.payments.grossIncome,
@@ -264,12 +265,14 @@ export function DashboardClient({ userName }: { userName: string }) {
 
         {/* ── COMERCIAL / VENTAS ───────────────── */}
         <Department id="com" title="Comercial · Ventas" icon={<ShoppingBag className="h-4 w-4" />} defaultOpen={false}>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <KpiCard title="Ticket promedio" value={formatCurrency(data.quotes.avgTicket)} subtitle="cotizaciones aprobadas" />
             <KpiCard title="Tasa de aprobación" value={formatPercent(data.quotes.approvalRate)} subtitle={`${data.quotes.approved}/${data.quotes.sent} enviadas`} />
             <KpiCard title="Pipeline vigente" value={formatCurrency(data.quotes.pipelineValue)} subtitle="borrador + enviadas" />
             <KpiCard title="Velocidad de cierre" value={data.velocity.avgDaysToClose > 0 ? `${data.velocity.avgDaysToClose.toFixed(0)} d` : "N/D"}
               subtitle={data.velocity.closedThisPeriod > 0 ? `${data.velocity.closedThisPeriod} cerrados · (${data.velocity.fastestCloseDays.toFixed(0)}–${data.velocity.slowestCloseDays.toFixed(0)} d)` : "Sin cierres en el período"} />
+            <KpiCard title="Ofertas en negociación" value={data.offers.negotiating} subtitle={`${data.offers.accepted} aceptadas · ${data.offers.rejected} rechazadas`} />
+            <KpiCard title="Monto en ofertas" value={formatCurrency(data.offers.currentValue)} subtitle={`${data.offers.total} ofertas registradas`} />
           </div>
           <FunnelSection title="Embudo comercial" stages={data.funnels.commercial}
             hint="De nuevos prospectos a cliente activo. Haz clic en una etapa para ver la caída." />

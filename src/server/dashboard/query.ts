@@ -3,6 +3,8 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { dashboardRange, type DashboardData } from "./metrics";
+import { ensurePropertyOffersSchema } from "@/server/offers/schema";
+import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 
 // Aggregate before transferring data to Node. No row caps: financial totals must
 // remain exact regardless of the number of contacts, events or transactions.
@@ -18,6 +20,8 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
   if (cached && cached.expiresAt > Date.now()) return cached.data;
 
   const range = dashboardRange(period, now);
+  await ensurePropertyOffersSchema();
+  await ensurePipelineSchema();
   const from = sql`${range.from.toISOString()}::timestamp`;
   const to = sql`${now.toISOString()}::timestamp`;
   const today = sql`date_trunc('day', ${to})`;
@@ -62,6 +66,15 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
         where ${scope(schema.quote)} and archived_at is null and created_at between ${from} and ${to}
       ),
       q as (select * from q_cohort where currency = 'MXN'),
+      q_open as (
+        select total from quote where ${scope(schema.quote)} and archived_at is null
+          and created_at <= ${to} and currency = 'MXN' and status in ('draft', 'sent')
+          and (valid_until is null or valid_until >= ${today})
+      ),
+      po as (
+        select status, current_amount_cents, created_at from property_offer
+        where organization_id = ${orgId} and created_at <= ${to}
+      ),
       c as (
         select charge.id, quote_id, total_amount, paid_amount, charge.created_at, status, due_date, concept
         from charge left join q_currency on q_currency.id = charge.quote_id
@@ -102,11 +115,6 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
         where ${scope(schema.attributionEvent)} and campaign_id is not null
           and conversation_id is not null and occurred_at between ${from} and ${to}
       ),
-      won as (
-        select p.id, p.contact_id, p.updated_at as closed_at, contact.created_at as contact_created
-        from p join contact on contact.id = p.contact_id and ${scope(schema.contact)}
-        where p.archived_at is null and p.estado = 'cerrado' and p.updated_at between ${from} and ${to}
-      ),
       svc as (
         select service, cost_cents from service_cost
         where ${scope(schema.serviceCost)} and (effective_to is null or effective_to >= ${from})
@@ -136,7 +144,7 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
           and is_test = false and last_message_at between ${from} and ${to}
       ),
       ct as (
-        select id, source, created_at from contact where ${scope(schema.contact)}
+        select id, source, created_at, customer_since from contact where ${scope(schema.contact)}
           and archived_at is null and created_at <= ${to}
       ),
       -- La tarjeta "Clientes" cuenta la cartera persistente, no a cada
@@ -147,6 +155,27 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
         where ${scope(schema.contact)} and contact.archived_at is null
           and contact.customer_since is not null
           and contact.customer_since <= ${to}
+      ),
+      pipeline_leads as (
+        select lead.id, lead.contact_id, lead.created_at, pipeline_stage.pipeline, pipeline_stage.kind
+        from lead
+        inner join pipeline_stage on pipeline_stage.id = lead.stage_id
+          and pipeline_stage.organization_id = ${orgId}
+        where ${scope(schema.lead)} and lead.archived_at is null and lead.created_at <= ${to}
+      ),
+      closed_leads as (
+        select lead_stage_event.lead_id, lead.contact_id, lead.created_at, min(lead_stage_event.occurred_at) as closed_at
+        from lead_stage_event
+        inner join lead on lead.id = lead_stage_event.lead_id and lead.organization_id = ${orgId}
+        where ${scope(schema.leadStageEvent)} and lead_stage_event.to_stage_kind = 'won'
+          and lead_stage_event.occurred_at between ${from} and ${to} and lead.archived_at is null
+        group by lead_stage_event.lead_id, lead.contact_id, lead.created_at
+      ),
+      new_prospects as (
+        select count(*) as n from pipeline_leads where pipeline = 'prospectos' and created_at between ${from} and ${to}
+      ),
+      active_pipeline_leads as (
+        select count(*) as n from pipeline_leads where kind in ('open', 'qualified')
       ),
       months as (select to_char(m, 'YYYY-MM') as month from generate_series(date_trunc('month', ${from}), ${to}, interval '1 month') m),
       weeks as (select to_char(w, 'YYYY-MM-DD') as week from generate_series(date_trunc('week', ${from}), ${to}, interval '1 week') w),
@@ -192,12 +221,19 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
           'approved', count(*) filter (where status = 'accepted'),
           'approvalRate', 100.0 * count(*) filter (where status = 'accepted') / nullif(count(*) filter (where status in ('sent', 'accepted', 'rejected', 'expired')), 0),
           'avgTicket', coalesce(avg(total) filter (where status = 'accepted'), 0),
-          'pipelineValue', coalesce(sum(total) filter (where status in ('draft', 'sent') and (valid_until is null or valid_until >= ${today})), 0),
+          'pipelineValue', (select coalesce(sum(total), 0) from q_open),
           'avgDiscount', coalesce(avg(discount_amount) filter (where status = 'accepted'), 0),
           'excludedCurrency', (select count(*) from q_cohort where currency <> 'MXN'),
           'byMonth', ${list(sql`select months.month, count(q.created_at) filter (where status in ('sent', 'accepted', 'rejected', 'expired')) as sent, count(q.created_at) filter (where status = 'accepted') as approved from months left join q on to_char(q.created_at, 'YYYY-MM') = months.month group by 1 order by month`)},
           'byChannel', ${list(sql`select coalesce(send_channel, 'Sin canal') as name, count(*) as count from q where status in ('sent', 'accepted', 'rejected', 'expired') group by 1 order by count desc, name`)}
         ) from q),
+        'offers', (select jsonb_build_object(
+          'total', count(*),
+          'negotiating', count(*) filter (where status = 'negociacion'),
+          'accepted', count(*) filter (where status = 'aceptada'),
+          'rejected', count(*) filter (where status = 'rechazada'),
+          'currentValue', coalesce(sum(current_amount_cents) filter (where status = 'negociacion'), 0)
+        ) from po),
         'receivables', (select jsonb_build_object(
           'totalPending', coalesce(sum(amount), 0), 'overdueCount', count(*) filter (where due_date < ${today}),
           'overdueAmount', coalesce(sum(amount) filter (where due_date < ${today}), 0),
@@ -230,6 +266,7 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
         'contacts', (select jsonb_build_object(
           'total', count(*), 'active', count(*) filter (where id in (select contact_id from active_p)),
            'newThisPeriod', count(*) filter (where customer_since >= ${from}),
+           'prospectsNewThisPeriod', (select count(*) from ct where customer_since is null and created_at between ${from} and ${to}),
           'activityRate', 100.0 * count(*) filter (where id in (select contact_id from active_p)) / nullif(count(*), 0),
           'bySource', ${list(sql`select coalesce(source, 'directo') as name, count(*) as count from clients group by 1 order by count desc, name`)}
         ) from clients),
@@ -253,7 +290,7 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
         'ads', jsonb_build_object(
           'attributedLeads', (select count(*) from attr),
           'attributedConversations', (select count(*) from attr_conv),
-          'convertedFromAds', (select count(*) from won where contact_id in (select contact_id from attr)),
+          'convertedFromAds', (select count(*) from closed_leads where contact_id in (select contact_id from attr)),
           'conversions', (select jsonb_build_object(
             'sent', count(*) filter (where status = 'sent'),
             'pending', count(*) filter (where status = 'pending'),
@@ -261,10 +298,10 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
           ) from conversion_event where ${scope(schema.conversionEvent)} and created_at between ${from} and ${to})
         ),
         'velocity', jsonb_build_object(
-          'closedThisPeriod', (select count(*) from won),
-          'avgDaysToClose', coalesce((select avg(extract(epoch from (closed_at - contact_created)) / 86400) from won where closed_at >= contact_created), 0),
-          'fastestCloseDays', coalesce((select min(extract(epoch from (closed_at - contact_created)) / 86400) from won where closed_at >= contact_created), 0),
-          'slowestCloseDays', coalesce((select max(extract(epoch from (closed_at - contact_created)) / 86400) from won where closed_at >= contact_created), 0)
+          'closedThisPeriod', (select count(*) from closed_leads),
+          'avgDaysToClose', coalesce((select avg(extract(epoch from (closed_at - created_at)) / 86400) from closed_leads where closed_at >= created_at), 0),
+          'fastestCloseDays', coalesce((select min(extract(epoch from (closed_at - created_at)) / 86400) from closed_leads where closed_at >= created_at), 0),
+          'slowestCloseDays', coalesce((select max(extract(epoch from (closed_at - created_at)) / 86400) from closed_leads where closed_at >= created_at), 0)
         ),
         'margin', jsonb_build_object(
           'serviceCostTotal', (select coalesce(sum(cost_cents), 0) from svc),
@@ -274,17 +311,17 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
         ),
         'funnels', jsonb_build_object(
           'commercial', jsonb_build_array(
-            jsonb_build_object('stage', 'Nuevos prospectos', 'value', (select count(*) from ct where created_at >= ${from})),
-            jsonb_build_object('stage', 'Leads activos', 'value', (select count(*) from active_p)),
+            jsonb_build_object('stage', 'Nuevos prospectos', 'value', (select n from new_prospects)),
+            jsonb_build_object('stage', 'Leads activos', 'value', (select n from active_pipeline_leads)),
             jsonb_build_object('stage', 'Cotización enviada', 'value', (select count(*) from q where status in ('sent', 'accepted', 'rejected', 'expired'))),
             jsonb_build_object('stage', 'Cotización aprobada', 'value', (select count(*) from q where status = 'accepted')),
-            jsonb_build_object('stage', 'Cliente activo', 'value', (select count(*) from active_p) + (select count(*) from won))
+            jsonb_build_object('stage', 'Cliente activo', 'value', (select count(*) from clients))
           ),
           'channel', jsonb_build_array(
             jsonb_build_object('stage', 'Mensajes entrantes', 'value', (select count(*) from msg_in)),
             jsonb_build_object('stage', 'Conversaciones activas', 'value', (select count(*) from conv)),
             jsonb_build_object('stage', 'Clientes con proyecto', 'value', (select count(*) from active_p where contact_id is not null)),
-            jsonb_build_object('stage', 'Cierre exitoso', 'value', (select count(*) from won))
+            jsonb_build_object('stage', 'Cierre exitoso', 'value', (select count(*) from closed_leads))
           ),
           'byChannel', ${list(sql`select channel as name, count(*) as count from msg_in group by 1 order by count desc, name`)}
         ),

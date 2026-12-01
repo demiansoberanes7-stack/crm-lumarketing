@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FileText, Plus, Package, Archive, Trash2, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { NewQuoteDialog } from "./new-quote-dialog";
 import { QuoteDetail } from "./quote-detail";
 import { CatalogClient } from "@/components/catalog/catalog-client";
@@ -38,6 +39,7 @@ export function QuotesClient() {
   const [showCatalog, setShowCatalog] = useState(false);
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("active");
+  const [query, setQuery] = useState("");
 
   const refetch = useCallback(async () => {
     const archived = activeTab === "archived" ? "&archived=1" : "";
@@ -54,6 +56,11 @@ export function QuotesClient() {
   useEffect(() => {
     void refetch();
   }, [refetch]);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setQuery(q);
+  }, []);
 
   async function archiveQuote(id: string) {
     await fetch(`/api/quotes/${id}`, {
@@ -82,6 +89,10 @@ export function QuotesClient() {
     }).catch(() => null);
     void refetch();
   }
+
+  const visibleQuotes = quotes.filter((quote) =>
+    !query.trim() || `${quote.quoteNumber} ${quote.contactName ?? ""} ${quote.status}`.toLowerCase().includes(query.trim().toLowerCase())
+  );
 
   return (
     <div className="flex h-full flex-col">
@@ -127,13 +138,14 @@ export function QuotesClient() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar folio o cliente…" aria-label="Buscar cotizaciones" className="mb-4 max-w-md" />
         {listFailed && quotes.length === 0 ? (
           <LoadError
             message="No se pudo leer la lista de cotizaciones."
             detail="No es que no existan: la lista no llegó. Reintenta y, si sigue, avisa."
             onRetry={() => void refetch()}
           />
-        ) : quotes.length === 0 ? (
+        ) : visibleQuotes.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             <p className="text-sm font-medium">Sin cotizaciones</p>
             <p className="max-w-sm text-xs text-muted-foreground">
@@ -143,7 +155,7 @@ export function QuotesClient() {
           </div>
         ) : (
           <ul className="space-y-2">
-            {quotes.map((q) => (
+            {visibleQuotes.map((q) => (
               <li key={q.id}>
                 {selectedQuoteId === q.id ? (
                   <QuoteDetail

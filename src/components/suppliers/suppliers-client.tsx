@@ -255,6 +255,11 @@ export function SuppliersClient() {
     return () => clearTimeout(t);
   }, [refetch]);
 
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setQuery(q);
+  }, []);
+
   async function patch(id: string, body: Record<string, unknown>) {
     await fetch(`/api/suppliers/${id}`, {
       method: "PATCH",

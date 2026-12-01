@@ -7,11 +7,12 @@ import {
 } from "@/lib/copilot-config";
 
 describe("configuración de fuentes del Copiloto", () => {
-  it("mantiene un alcance inicial de consulta que conserva las fuentes actuales", () => {
+  it("habilita por defecto todas las fuentes de negocio seguras", () => {
     expect(DEFAULT_COPILOT_SETTINGS).toMatchObject({
-      accessMode: "selected",
-      dataSources: ["metrics", "pipeline", "contacts", "agenda"],
+      accessMode: "all",
+      dataSources: COPILOT_DATA_SOURCES.map((source) => source.key),
     });
+    expect(COPILOT_DATA_SOURCES.some((source) => (source.key as string) === "credentials")).toBe(false);
   });
 
   it("el modo todo habilita solo las fuentes registradas por el CRM", () => {

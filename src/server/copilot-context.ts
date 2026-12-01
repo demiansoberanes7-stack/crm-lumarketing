@@ -3,6 +3,12 @@ import { enabledCopilotDataSources, COPILOT_DATA_SOURCES, type CopilotDataSource
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { queryDashboard } from "@/server/dashboard/query";
+import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
+import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
+import { ensureRentasSchema } from "@/server/rentas/schema";
+import { ensureExpedientesSchema } from "@/server/expedientes/schema";
+import { listRentalContracts } from "@/server/rentas/service";
+import { listPropertyOffers } from "@/server/offers/service";
 
 export type CopilotSourceStatus = {
   key: CopilotDataSource;
@@ -67,14 +73,23 @@ export async function buildCopilotContext(
       `Resultado neto: $${(d.profitability.netIncome / 100).toLocaleString("es-MX")} MXN`,
       `Cuentas por cobrar: $${(d.receivables.totalPending / 100).toLocaleString("es-MX")} MXN (${d.receivables.overdueCount} vencidas)`,
       `Cotizaciones: ${d.quotes.total} en el periodo, ${d.quotes.sent} enviadas, ${d.quotes.approved} aceptadas`,
+      `Ofertas inmobiliarias: ${d.offers.negotiating} en negociación por $${(d.offers.currentValue / 100).toLocaleString("es-MX")} MXN; ${d.offers.accepted} aceptadas`,
       `Proyectos: ${d.projects.active} activos, ${d.projects.completed} terminados; tareas: ${d.tasks.pending} pendientes, ${d.tasks.overdue} vencidas`,
       `Clientes: ${d.contacts.total}; nuevos en periodo: ${d.contacts.newThisPeriod}; conversaciones activas: ${d.inbox.active}`,
     ].join("\n");
   });
 
   await collect("pipeline", async () => {
+    await ensurePipelineSchema();
+    const weekStart = new Date(now);
+    weekStart.setDate(weekStart.getDate() - 7);
     const rows = await db
-      .select({ stage: schema.pipelineStage.name, count: sql<number>`count(${schema.lead.id})::int` })
+      .select({
+        pipeline: schema.pipelineStage.pipeline,
+        stage: schema.pipelineStage.name,
+        count: sql<number>`count(${schema.lead.id})::int`,
+        newThisWeek: sql<number>`count(${schema.lead.id}) filter (where ${schema.lead.createdAt} >= ${weekStart.toISOString()}::timestamp)::int`,
+      })
       .from(schema.pipelineStage)
       .leftJoin(schema.lead, and(
         eq(schema.lead.stageId, schema.pipelineStage.id),
@@ -82,9 +97,15 @@ export async function buildCopilotContext(
         isNull(schema.lead.archivedAt)
       ))
       .where(scoped(schema.pipelineStage.organizationId, organizationId))
-      .groupBy(schema.pipelineStage.id, schema.pipelineStage.name, schema.pipelineStage.position)
+      .groupBy(schema.pipelineStage.id, schema.pipelineStage.name, schema.pipelineStage.position, schema.pipelineStage.pipeline)
       .orderBy(asc(schema.pipelineStage.position));
-    return rows.map((row) => `${row.stage}: ${row.count} oportunidades`).join("\n");
+    const total = rows.reduce((sum, row) => sum + Number(row.count ?? 0), 0);
+    const weekly = rows.reduce((sum, row) => sum + Number(row.newThisWeek ?? 0), 0);
+    return [
+      `Total de oportunidades activas: ${total}`,
+      `Oportunidades creadas en los últimos 7 días: ${weekly}`,
+      ...rows.map((row) => `${row.pipeline === "clientes" ? "Clientes" : "Prospectos"} · ${row.stage}: ${row.count} activas, ${row.newThisWeek} nuevas esta semana`),
+    ].join("\n");
   });
 
   await collect("contacts", async () => {
@@ -217,28 +238,78 @@ export async function buildCopilotContext(
     return charges.map((row) => `- ${row.concept} · ${row.contactName ?? "sin contacto"} · pendiente $${((row.total - row.paid) / 100).toLocaleString("es-MX")} MXN · ${row.status} · vence ${row.dueDate?.toISOString().slice(0, 10) ?? "sin fecha"}`).join("\n");
   });
 
-  await collect("integrations", async () => {
-    const integrations = await db
-      .select({ provider: schema.integration.provider })
-      .from(schema.integration)
-      .where(scoped(schema.integration.organizationId, organizationId));
-    const configured = new Set(integrations.map((integration) => integration.provider));
-    const [calendar] = await db.select({ status: schema.googleCredentials.status }).from(schema.googleCredentials).where(scoped(schema.googleCredentials.organizationId, organizationId)).limit(1);
-    const [business] = await db.select({ status: schema.googleBusinessCredentials.status }).from(schema.googleBusinessCredentials).where(scoped(schema.googleBusinessCredentials.organizationId, organizationId)).limit(1);
-    const emailCount = await db.select({ count: sql<number>`count(*)::int` }).from(schema.emailAccount).where(scoped(schema.emailAccount.organizationId, organizationId, eq(schema.emailAccount.enabled, true)));
+  await collect("inventory", async () => {
+    await ensureCatalogFichaSchema();
+    const rows = await db
+      .select({ name: schema.catalogProduct.name, tipo: schema.catalogProduct.tipo, estado: schema.catalogProduct.estado, price: schema.catalogProduct.price, currency: schema.catalogProduct.currency, stock: schema.catalogProduct.stock, characteristics: schema.catalogProduct.caracteristicas })
+      .from(schema.catalogProduct)
+      .where(scoped(schema.catalogProduct.organizationId, organizationId))
+      .orderBy(desc(schema.catalogProduct.updatedAt))
+      .limit(30);
+    return rows.map((row) => {
+      const values = row.characteristics ?? {};
+      const known = ["Código", "Subtipo", "Tipo de propiedad", "Ubicación", "Ciudad", "Operación", "Recámaras", "Baños", "Autos", "Superficie", "Financiamiento"]
+        .map((key) => values[key] ? `${key}: ${values[key]}` : "")
+        .filter(Boolean)
+        .join("; ");
+      return `- ${row.name} · ${row.tipo === "inmueble" ? "Propiedad" : "Producto"} · ${row.estado} · $${(row.price / 100).toLocaleString("es-MX")} ${row.currency} · existencias ${row.stock ?? "consultar"}${known ? ` · ${known}` : ""}`;
+    }).join("\n");
+  });
+
+  await collect("offers", async () => {
+    const offers = await listPropertyOffers(organizationId);
+    return offers.slice(0, 30).map((offer) => `- ${offer.code} · ${offer.propertyName} · ${offer.contactName} (${offer.contactType}) · ${offer.status} · precio publicado $${(offer.askingPriceCents / 100).toLocaleString("es-MX")} ${offer.currency} · última oferta $${(offer.currentAmountCents / 100).toLocaleString("es-MX")} ${offer.currency} · asesor ${offer.advisorName ?? "sin asignar"}`).join("\n");
+  });
+
+  await collect("rentas", async () => {
+    await ensureRentasSchema();
+    const contracts = await listRentalContracts(organizationId);
+    return contracts.map((contract) => `- ${contract.contactName ?? contract.tenantName} · ${contract.propertyName ?? "sin propiedad vinculada"} · ${contract.status} · $${(contract.monthlyRent / 100).toLocaleString("es-MX")} ${contract.currency}/mes · ${contract.startDate} a ${contract.endDate}`).join("\n");
+  });
+
+  await collect("expedientes", async () => {
+    await ensureExpedientesSchema();
+    const dossiers = await db.select({ id: schema.expediente.id, title: schema.expediente.title, status: schema.expediente.status, createdAt: schema.expediente.createdAt })
+      .from(schema.expediente)
+      .where(scoped(schema.expediente.organizationId, organizationId))
+      .orderBy(desc(schema.expediente.createdAt))
+      .limit(20);
+    const documents = await db.select({ ownerId: schema.expedienteDocumento.ownerId, scope: schema.expedienteDocumento.scope, folder: schema.expedienteDocumento.folder, name: schema.expedienteDocumento.name })
+      .from(schema.expedienteDocumento)
+      .where(scoped(schema.expedienteDocumento.organizationId, organizationId))
+      .orderBy(desc(schema.expedienteDocumento.createdAt))
+      .limit(30);
     return [
-      ...["meta_ads", "google_ads", "ga4", "automation_rules"].map((provider) => `- ${provider}: ${configured.has(provider) ? "configuración guardada; no es prueba en vivo" : "sin configurar"}`),
-      `- Google Calendar: ${calendar?.status ?? "sin configurar"}`,
-      `- Google Business Profile: ${business?.status ?? "sin configurar"}`,
-      `- Cuentas de correo habilitadas: ${emailCount[0]?.count ?? 0}`,
+      "Expedientes:",
+      ...dossiers.map((row) => `- ${row.title} · ${row.status} · ${row.createdAt.toISOString().slice(0, 10)}`),
+      "Documentos (metadatos; contenido PDF no consultado):",
+      ...documents.map((row) => `- ${row.scope}:${row.ownerId} · ${row.folder}/${row.name}`),
     ].join("\n");
+  });
+
+  await collect("suppliers", async () => {
+    const rows = await db.select({ name: schema.supplier.name, tradeName: schema.supplier.tradeName, category: schema.supplier.category, paymentTerms: schema.supplier.paymentTerms, rating: schema.supplier.rating })
+      .from(schema.supplier)
+      .where(scoped(schema.supplier.organizationId, organizationId, isNull(schema.supplier.archivedAt)))
+      .orderBy(asc(schema.supplier.name))
+      .limit(30);
+    return rows.map((row) => `- ${row.tradeName || row.name} · ${row.category ?? "sin categoría"} · términos ${row.paymentTerms ?? "sin registrar"} · calificación ${row.rating ?? "sin calificar"}`).join("\n");
+  });
+
+  await collect("branches", async () => {
+    const rows = await db.select({ name: schema.branch.name, address: schema.branch.address, active: schema.branch.active })
+      .from(schema.branch)
+      .where(scoped(schema.branch.organizationId, organizationId))
+      .orderBy(asc(schema.branch.name))
+      .limit(30);
+    return rows.map((row) => `- ${row.name} · ${row.active ? "activa" : "inactiva"}${row.address ? ` · ${row.address}` : ""}`).join("\n");
   });
 
   await collect("system_docs", async () => [
     "El CRM es un monolito Next.js con API routes, servicios de negocio del servidor y PostgreSQL/Drizzle.",
     "La Bandeja unifica contactos/conversaciones; el Pipeline usa leads y etapas con historial transaccional.",
     "La IA de Bandeja es operativa; Copiloto es de consulta read-only y no envía mensajes ni cambia registros.",
-    "Integraciones con estado 'configurado/credenciales guardadas' requieren una prueba en su formulario para confirmar conectividad real.",
+    "Copiloto consulta datos de negocio dentro de la organización actual. No consulta contraseñas, tokens, claves API, secretos ni contenido de archivos PDF.",
   ].join("\n"));
 
   return {

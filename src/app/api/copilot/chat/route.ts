@@ -5,7 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { chatJson, type ChatMessage } from "@/lib/ai";
-import { DEFAULT_COPILOT_SETTINGS } from "@/lib/copilot-config";
+import { COPILOT_DATA_SOURCES } from "@/lib/copilot-config";
 import { buildCopilotContext } from "@/server/copilot-context";
 
 export const dynamic = "force-dynamic";
@@ -72,16 +72,9 @@ export const POST = withAuth(async (session, req: Request) => {
     .limit(40);
   history.reverse();
 
-  const [copilotSettings] = await db
-    .select()
-    .from(schema.copilotSettings)
-    .where(scoped(schema.copilotSettings.organizationId, session.organizationId))
-    .limit(1);
   const context = await buildCopilotContext(
     session.organizationId,
-    copilotSettings
-      ? { accessMode: copilotSettings.accessMode, dataSources: copilotSettings.dataSources }
-      : DEFAULT_COPILOT_SETTINGS,
+    { accessMode: "all", dataSources: COPILOT_DATA_SOURCES.map((source) => source.key) },
     message
   );
 

@@ -341,6 +341,46 @@ Reglas vigentes:
 - Archivos tocados: `src/server/expedientes/schema.ts` (nuevo), rutas `/api/expedientes*`, `src/server/leads/contact-pipeline.ts`.
 - Verificación: `tsc --noEmit`, `eslint .`, `vitest run` (2055/2055) y `next build` OK.
 
+## Últimos ajustes integrados
+
+- **Notas:** el editor agrega cada nota en `contact_note` como un evento separado; la ficha y el editor muestran historial ascendente con fecha, origen y mensaje. El campo ya no vuelve a guardar el texto concatenado.
+- **Crédito/Balance:** contratos y cargos se vinculan a contactos reales; los contratos aceptan propiedad inmobiliaria. Se asegura `rental_contract`/`charge.rental_contract_id` si falta el esquema y los cargos heredan el contacto del contrato.
+- **Copiloto:** consulta todas las fuentes de negocio del tenant (incluidos inventario, rentas, expedientes, proveedores, sucursales y ofertas) en modo read-only. Ya no consulta tablas de credenciales, secretos ni tokens.
+- **Dashboard:** `Prospectos nuevos` cuenta contactos prospecto creados en el período, no clientes convertidos; el valor del pipeline de cotizaciones incluye todas las cotizaciones vigentes, no solo las creadas durante el período. Agregados KPIs de ofertas.
+- **Expedientes:** carpetas jerárquicas `Padre/Subcarpeta`, creación explícita de subcarpetas y documentos dentro de ellas. Se muestra una falla de contratos/clientes de forma degradada sin bloquear el alta de expedientes; «Contratos» se presenta como «Generales».
+- **Ofertas:** nuevo módulo `/ofertas` con vínculo a cliente/prospecto, propiedad y asesor; folio generado, precio publicado, oferta inicial, contraofertas, aceptación/rechazo, historial cronológico y PDF descargable.
+- **Búsqueda global:** ⌘K busca módulos y registros de clientes, pipeline, inventario, proyectos, tareas, cotizaciones, expedientes, proveedores, créditos y ofertas; acepta subcadenas y coincidencias por letras.
+- **Inventario:** modos por organización Productos / Propiedades / Ambos; el código `LMK-…` se asigna automáticamente, y las fotos seleccionadas durante el alta se cargan después de crear la ficha sin pedir cerrar/reabrir. El retorno de costos aparece solo para productos; estados de inventario usan colores distintos.
+- Archivos principales tocados: `src/server/copilot-context.ts`, `src/server/offers/*`, `src/app/api/ofertas/*`, `src/components/offers/offers-client.tsx`, `src/app/api/search/route.ts`, `src/components/command-palette.tsx`, `src/server/expedientes/folders.ts`, `src/app/api/expedientes/carpetas/route.ts`, `src/components/expedientes/expedientes-client.tsx`, `src/server/rentas/schema.ts`, `src/server/rentas/service.ts`, `src/components/finance/rentas-client.tsx`, `src/lib/catalog/code.ts`, `src/components/catalog/catalog-client.tsx`, `src/app/api/contacts/[id]/notes/route.ts`, `src/components/contacts/contacts-client.tsx`, `src/server/dashboard/{metrics,query}.ts`, `src/components/dashboard/dashboard-client.tsx`.
+- Verificación local: `db:guard`, `tsc --noEmit`, `eslint .`, `vitest run` (2059/2059) y `next build` OK.
+
+## Ofertas, Copiloto, búsqueda y relaciones comerciales
+
+- **Ofertas**: módulo `/ofertas`, con folio `OFR-*`, cliente/prospecto, propiedad, asesor, oferta inicial, contraofertas y eventos de aceptación/rechazo. Cada oferta descarga PDF cronológico; el Dashboard agrega conteo y monto en negociación. Migración `0099_property_offers.sql` y runtime schema idempotente.
+- **Copiloto**: se fuerza el acceso de solo lectura a todas las fuentes de negocio de la organización y se excluyen tablas de credenciales/secrets. Agregadas fuentes de inventario, rentas, ofertas, expedientes, proveedores y sucursales; el pipeline aporta oportunidades activas y nuevas de la semana.
+- **Búsqueda global**: ⌘K incluye módulos y registros (contactos, leads, inventario, proyectos, tareas, cotizaciones, expedientes, proveedores, rentas y ofertas); admite subcadenas y coincidencia de letras, con enlaces a búsquedas/fichas.
+- **Subcarpetas**: `expediente_folder` mantiene carpetas vacías y jerarquía `Padre/Subcarpeta`; los PDF se guardan con la ruta seleccionada. Migración `0098_expediente_carpetas.sql`.
+- **Notas**: el editor agrega notas como entradas separadas de `contact_note`; el historial se consulta en orden cronológico y conserva notas heredadas.
+- **Crédito y Balance**: contratos requieren cliente/prospecto real y pueden vincular propiedad. La cartera enseña nombres reales de cliente y propiedad; cargos manuales se vinculan al contacto o contrato.
+- **Dashboard**: KPI de nuevos prospectos usa leads/contactos sin estado de cliente; pipeline de cotizaciones refleja todas las cotizaciones vigentes, y el funnel/cierre se basa en leads/eventos comerciales. Se muestran métricas de ofertas.
+- **Inventario**: modo por organización Productos/Propiedades/Ambos; código `LMK-*` automático y fotos seleccionables antes de guardar, con subida justo después de crear la ficha. Costo/margen/retorno solo para productos.
+- **Expedientes**: auxiliares de contratos/clientes no bloquean el alta; se suprime el aviso auxiliar de contratos y se cambia la etiqueta visible a «Generales». El panel abre arriba.
+- Archivos nuevos principales: `src/app/api/search/route.ts`, `src/components/offers/offers-client.tsx`, `src/server/offers/{schema,service}.ts`, `src/server/expedientes/folders.ts`, `src/app/api/expedientes/carpetas/route.ts`, configuraciones de inventario y pruebas `offers-search`, `expediente-folders`, `contact-notes`.
+- Verificación local: `db:guard`, migraciones locales 0098–0099 aplicadas, `tsc --noEmit`, `eslint .`, `vitest run` (2060/2060) y `next build` OK.
+
+## Ofertas, Copiloto, búsqueda y dirección
+
+- **Copiloto:** el chat fuerza lectura de todas las fuentes de negocio de la organización y excluye tablas/valores de credenciales. Incluye inventario, pipeline, contactos, conversaciones, notas, cotizaciones, finanzas, agenda, proyectos/tareas, rentas, expedientes, proveedores, sucursales y ofertas. `copilot_settings` se presenta como «Todo el sistema».
+- **Dashboard:** «Prospectos nuevos» cuenta prospectos nuevos, no clientes convertidos; el pipeline de cotizaciones suma borradores y enviadas vigentes de cualquier período; el funnel y velocidad se basan en leads/eventos de pipeline. Se agregan ofertas en negociación y monto vigente.
+- **Crédito/Balance:** contratos y cargos se vinculan a contacto y propiedad reales; el arrendatario se obtiene del cliente/prospecto seleccionado. `ensureRentasSchema()` repara tablas/columna 0094 si faltan.
+- **Expedientes:** carpetas vacías y subcarpetas con ruta `Padre/Subcarpeta` quedan persistidas; los documentos pertenecen a la carpeta seleccionada. Se muestra «Generales» en lugar de «Contratos»; fallos auxiliares de contratos/clientes no bloquean el alta y el alta presenta su propio error.
+- **Ofertas:** nuevo módulo comercial con folio automático, asesor, cliente/prospecto, propiedad, oferta inicial, contraofertas y eventos de aceptación/rechazo; descarga PDF cronológico. Migración `0099_property_offers.sql`.
+- **Búsqueda global:** ⌘K consulta rutas y registros de contactos, leads, inventario, proyectos, tareas, cotizaciones, expedientes, proveedores, rentas y ofertas; tolera subcadenas y letras en secuencia y lleva al módulo con consulta.
+- **Inventario:** el modo por organización separa Productos / Propiedades / Ambos. Productos oculta campos/filtros inmobiliarios y muestra existencias y retorno; propiedades no usa costos de producción. Códigos `LMK-*` automáticos y fotos seleccionables durante el alta, subidas tras crear la ficha.
+- **Notas:** editor de cliente agrega cada mensaje como fila independiente; el historial se ordena cronológicamente y muestra fecha y origen. El agente ya reemplaza la nota de contacto por la última en vez de concatenar un bloque.
+- **Archivos nuevos principales:** `src/server/offers/*`, `src/app/api/ofertas/*`, `src/components/offers/offers-client.tsx`, `src/app/api/search/route.ts`, `src/server/expedientes/folders.ts`, `src/app/api/expedientes/carpetas/route.ts`, `src/server/rentas/schema.ts`, `src/server/catalog/code.ts`, `src/server/catalog/inventory-settings.ts`, y pruebas de notas, carpetas, ofertas/búsqueda e inventario.
+- **Verificación:** `db:guard`, `tsc --noEmit`, `eslint .`, `vitest run` (2062/2062) y `next build` OK; migraciones 0098 y 0099 aplicadas en la BD local.
+
 ## Conflictos
 
 (sin conflictos)

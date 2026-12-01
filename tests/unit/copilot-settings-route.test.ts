@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PgDialect } from "drizzle-orm/pg-core";
 import { GET, PUT } from "@/app/api/copilot/settings/route";
+import { COPILOT_DATA_SOURCES } from "@/lib/copilot-config";
 
 const mocks = vi.hoisted(() => ({
   session: vi.fn(),
@@ -49,16 +49,14 @@ describe("configuración del alcance del Copiloto", () => {
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
-  it("aplica el organization_id y devuelve defaults al owner sin configuración guardada", async () => {
+  it("habilita todo el negocio por defecto y no consulta credenciales", async () => {
     const response = await GET();
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
-      settings: { accessMode: "selected", dataSources: ["metrics", "pipeline", "contacts", "agenda"] },
+      settings: { accessMode: "all", dataSources: COPILOT_DATA_SOURCES.map((source) => source.key) },
     });
-
-    const query = new PgDialect().sqlToQuery(mocks.select.mock.results[0]!.value.where.mock.calls[0]![0]);
-    expect(query.sql).toContain('"copilot_settings"."organization_id" = $1');
-    expect(query.params).toEqual(["org-a"]);
+    expect(mocks.select).not.toHaveBeenCalled();
+    expect(COPILOT_DATA_SOURCES.map((source) => source.key)).not.toContain("credentials");
   });
 
   it("guarda por organización y rechaza una selección vacía", async () => {
@@ -76,8 +74,8 @@ describe("configuración del alcance del Copiloto", () => {
     expect(response.status).toBe(200);
     expect(mocks.values).toHaveBeenCalledWith(expect.objectContaining({
       organizationId: "org-a",
-      accessMode: "selected",
-      dataSources: ["quotes"],
+      accessMode: "all",
+      dataSources: COPILOT_DATA_SOURCES.map((source) => source.key),
       updatedBy: "owner-a",
     }));
   });

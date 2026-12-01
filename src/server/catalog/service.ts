@@ -2,6 +2,7 @@ import { eq, ilike } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { hasInventoryCode, inventoryCodeFromId } from "@/lib/catalog/code";
 
 /**
  * Catálogo — única fuente de verdad, compartida por la API interna del CRM y
@@ -27,6 +28,8 @@ export async function createCatalogProduct(
   input: CreateCatalogProductInput
 ): Promise<{ id: string }> {
   const id = newId("catalogProduct");
+  const characteristics = { ...(input.caracteristicas ?? {}) };
+  if (!hasInventoryCode(characteristics)) characteristics["Código"] = inventoryCodeFromId(id);
   await getDb().insert(schema.catalogProduct).values({
     id,
     organizationId: input.organizationId,
@@ -34,7 +37,7 @@ export async function createCatalogProduct(
     tipo: input.tipo ?? "producto",
     estado: input.estado ?? "disponible",
     description: input.description ?? null,
-    caracteristicas: input.caracteristicas ?? null,
+    caracteristicas: Object.keys(characteristics).length ? characteristics : null,
     shortDescription: input.shortDescription ?? null,
     websiteUrl: input.websiteUrl ?? null,
     stock: input.stock ?? null,

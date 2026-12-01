@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { apiError, parseBody, withOwner } from "@/lib/api";
-import { COPILOT_DATA_SOURCES, normalizeCopilotDataSources } from "@/lib/copilot-config";
+import { COPILOT_DATA_SOURCES } from "@/lib/copilot-config";
 import { getDb, schema } from "@/lib/db";
-import { scoped } from "@/lib/db/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -16,18 +15,10 @@ const putSchema = z.object({
 );
 
 /** La configuración del alcance de datos es global al negocio y owner-only. */
-export const GET = withOwner(async (session) => {
-  const [stored] = await getDb()
-    .select()
-    .from(schema.copilotSettings)
-    .where(scoped(schema.copilotSettings.organizationId, session.organizationId))
-    .limit(1);
-
+export const GET = withOwner(async (_session) => {
+  const dataSources = COPILOT_DATA_SOURCES.map((source) => source.key);
   return Response.json({
-    settings: {
-      accessMode: stored?.accessMode === "all" ? "all" : "selected",
-      dataSources: normalizeCopilotDataSources(stored?.dataSources),
-    },
+    settings: { accessMode: "all", dataSources },
     sources: COPILOT_DATA_SOURCES,
   });
 });
@@ -36,11 +27,9 @@ export const PUT = withOwner(async (session, req: Request) => {
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
 
-  const dataSources = body.data.accessMode === "all"
-    ? COPILOT_DATA_SOURCES.map((source) => source.key)
-    : normalizeCopilotDataSources(body.data.dataSources);
+  const dataSources = COPILOT_DATA_SOURCES.map((source) => source.key);
   const values = {
-    accessMode: body.data.accessMode,
+    accessMode: "all",
     dataSources,
     updatedBy: session.userId,
     updatedAt: new Date(),
@@ -58,5 +47,5 @@ export const PUT = withOwner(async (session, req: Request) => {
     return apiError(500, "save_failed", "No se pudo guardar el alcance del Copiloto");
   }
 
-  return Response.json({ settings: { accessMode: body.data.accessMode, dataSources } });
+  return Response.json({ settings: { accessMode: "all", dataSources } });
 });

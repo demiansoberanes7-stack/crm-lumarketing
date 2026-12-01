@@ -1950,7 +1950,7 @@ export const expedienteDocumento = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     scope: varchar("scope", { length: 20 }).notNull(),
     ownerId: varchar("owner_id", { length: 255 }).notNull(),
-    folder: varchar("folder", { length: 80 }).notNull(),
+    folder: varchar("folder", { length: 500 }).notNull(),
     name: varchar("name", { length: 255 }).notNull(),
     storagePath: varchar("storage_path", { length: 512 }).notNull(),
     bytes: integer("bytes").notNull(),
@@ -1964,6 +1964,28 @@ export const expedienteDocumento = pgTable(
   (t) => [
     index("expediente_documento_org_idx").on(t.organizationId),
     index("expediente_documento_owner_idx").on(t.organizationId, t.scope, t.ownerId),
+  ]
+);
+
+/** Carpetas y subcarpetas vacías o con documentos dentro de un expediente. */
+export const expedienteFolder = pgTable(
+  "expediente_folder",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    scope: varchar("scope", { length: 20 }).notNull(),
+    ownerId: varchar("owner_id", { length: 255 }).notNull(),
+    name: varchar("name", { length: 80 }).notNull(),
+    path: varchar("path", { length: 500 }).notNull(),
+    parentPath: varchar("parent_path", { length: 500 }),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("expediente_folder_path_uq").on(t.organizationId, t.scope, t.ownerId, t.path),
+    index("expediente_folder_owner_idx").on(t.organizationId, t.scope, t.ownerId),
   ]
 );
 
@@ -2528,6 +2550,51 @@ export const offer = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [index("offer_org_idx").on(t.organizationId)]
+);
+
+/** Negociación de una oferta inmobiliaria vinculada a un cliente y propiedad. */
+export const propertyOffer = pgTable(
+  "property_offer",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    code: varchar("code", { length: 40 }).notNull(),
+    contactId: varchar("contact_id", { length: 255 }).notNull().references(() => contact.id, { onDelete: "cascade" }),
+    propertyId: varchar("property_id", { length: 255 }).notNull().references(() => catalogProduct.id, { onDelete: "restrict" }),
+    advisorUserId: varchar("advisor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    status: varchar("status", { length: 20 }).notNull().default("negociacion"),
+    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
+    askingPriceCents: integer("asking_price_cents").notNull(),
+    currentAmountCents: integer("current_amount_cents").notNull(),
+    notes: text("notes"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("property_offer_org_code_uq").on(t.organizationId, t.code),
+    index("property_offer_org_updated_idx").on(t.organizationId, t.updatedAt),
+    index("property_offer_contact_idx").on(t.organizationId, t.contactId),
+    index("property_offer_property_idx").on(t.organizationId, t.propertyId),
+  ]
+);
+
+/** Cada propuesta/contraoferta es una entrada inmutable del seguimiento. */
+export const propertyOfferEvent = pgTable(
+  "property_offer_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    offerId: varchar("offer_id", { length: 255 }).notNull().references(() => propertyOffer.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 24 }).notNull(),
+    amountCents: integer("amount_cents"),
+    message: text("message"),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("property_offer_event_org_offer_created_idx").on(t.organizationId, t.offerId, t.createdAt),
+  ]
 );
 
 /** Eventos de atribución first/last touch por contacto. */

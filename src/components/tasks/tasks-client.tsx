@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
 import { TASK_STATES } from "@/lib/project-contract";
 import { taskRequest } from "./api";
@@ -19,6 +20,7 @@ export function TasksClient() {
   const [estado, setEstado] = useState("");
   const [projectId, setProjectId] = useState("");
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
@@ -33,10 +35,11 @@ export function TasksClient() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); const refresh = () => void load(); window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh); }, [load]);
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get("q"); if (q) setQuery(q); }, []);
   const projects = projectsList.length
     ? projectsList.map((p) => [p.id, p.name] as const)
     : Array.from(new Map(tasks.map((t) => [t.projectId, t.projectName])).entries());
-  const visible = tasks.filter((t) => (!estado || t.estado === estado) && (!projectId || t.projectId === projectId) && (!assigneeId || t.assigneeId === assigneeId));
+  const visible = tasks.filter((t) => (!estado || t.estado === estado) && (!projectId || t.projectId === projectId) && (!assigneeId || t.assigneeId === assigneeId) && (!query.trim() || `${t.title} ${t.description ?? ""} ${t.projectName} ${t.assigneeName ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())));
   return <>
     {showNew && (
       <NewTaskDialog
@@ -61,7 +64,8 @@ export function TasksClient() {
       className="rounded-xl border px-4"
     />
     <div className="grid grid-cols-3 gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-lg border p-3"><p className="text-2xl font-bold">{tasks.filter((t) => t.estado === state).length}</p><p className="text-sm">{label}</p></div>)}</div>
-    <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
+    <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-4">
+      <label className="text-sm">Buscar tarea<Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Título o proyecto" className="mt-1" /></label>
       <label className="text-sm">Filtrar estado<select className="mt-1 w-full rounded border bg-background p-2" value={estado} onChange={(e) => setEstado(e.target.value)}><option value="">Todos</option>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label className="text-sm">Filtrar proyecto<select className="mt-1 w-full rounded border bg-background p-2" value={projectId} onChange={(e) => setProjectId(e.target.value)}><option value="">Todos</option>{projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <MemberPicker label="Filtrar responsable" emptyLabel="Todos" members={members} value={assigneeId} onChange={setAssigneeId} />

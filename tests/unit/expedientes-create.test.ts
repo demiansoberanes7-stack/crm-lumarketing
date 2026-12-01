@@ -17,7 +17,8 @@ describe("Expedientes: lectura y alta recuperables", () => {
   it("un error al cargar contratos o clientes no bloquea el alta ni el resto del historial", () => {
     const client = leer("src", "components", "expedientes", "expedientes-client.tsx");
     expect(client).toContain('setCreateError(data?.error?.message ?? "No se pudo crear el expediente.")');
-    expect(client).toContain("Puedes seguir creando expedientes.");
+    expect(client).toContain('setError("No se pudo leer la lista de expedientes.")');
+    expect(client).not.toContain("No se pudieron leer: contratos");
     expect(client).toContain("setDossiers(dossiersData.dossiers ?? [])");
   });
 });

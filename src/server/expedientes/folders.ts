@@ -1,0 +1,142 @@
+import { eq, asc } from "drizzle-orm";
+import { getDb, schema } from "@/lib/db";
+import { newId } from "@/lib/db/ids";
+import { scoped } from "@/lib/db/tenant";
+import { ensureRentasSchema } from "@/server/rentas/schema";
+import { ensureExpedientesSchema } from "./schema";
+
+export type ExpedienteScope = "contrato" | "cliente" | "expediente";
+
+export function normalizeFolderPath(value: string): string | null {
+  const parts = value.split(/[\\/]+/).map((part) => part.trim());
+  if (parts.length === 0 || parts.length > 8) return null;
+  const safe = parts.map((part) => part.replace(/[^\p{L}\p{N} ._-]/gu, "_").trim().slice(0, 80));
+  if (safe.some((part) => !part || part === "." || part === "..")) return null;
+  const path = safe.join("/");
+  return path.length <= 500 ? path : null;
+}
+
+export async function validateExpedienteOwner(input: {
+  organizationId: string;
+  scope: ExpedienteScope;
+  ownerId: string;
+}): Promise<boolean> {
+  await ensureExpedientesSchema();
+  const db = getDb();
+  if (input.scope === "expediente") {
+    const rows = await db.select({ id: schema.expediente.id }).from(schema.expediente)
+      .where(scoped(schema.expediente.organizationId, input.organizationId, eq(schema.expediente.id, input.ownerId))).limit(1);
+    return Boolean(rows[0]);
+  }
+  if (input.scope === "cliente") {
+    const rows = await db.select({ id: schema.contact.id }).from(schema.contact)
+      .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, input.ownerId))).limit(1);
+    return Boolean(rows[0]);
+  }
+  await ensureRentasSchema();
+  const rows = await db.select({ id: schema.rentalContract.id }).from(schema.rentalContract)
+    .where(scoped(schema.rentalContract.organizationId, input.organizationId, eq(schema.rentalContract.id, input.ownerId))).limit(1);
+  return Boolean(rows[0]);
+}
+
+export async function listExpedienteFolders(input: {
+  organizationId: string;
+  scope: ExpedienteScope;
+  ownerId: string;
+}) {
+  await ensureExpedientesSchema();
+  return getDb().select().from(schema.expedienteFolder)
+    .where(scoped(
+      schema.expedienteFolder.organizationId,
+      input.organizationId,
+      eq(schema.expedienteFolder.scope, input.scope),
+      eq(schema.expedienteFolder.ownerId, input.ownerId)
+    ))
+    .orderBy(asc(schema.expedienteFolder.path));
+}
+
+/** Crea los segmentos padre que falten y devuelve la ruta normalizada completa. */
+export async function ensureExpedienteFolderPath(input: {
+  organizationId: string;
+  scope: ExpedienteScope;
+  ownerId: string;
+  path: string;
+  createdBy?: string | null;
+}): Promise<string | null> {
+  await ensureExpedientesSchema();
+  const normalized = normalizeFolderPath(input.path);
+  if (!normalized) return null;
+  const db = getDb();
+  let parentPath: string | null = null;
+  const segments = normalized.split("/");
+  for (const [index, name] of segments.entries()) {
+    const path = segments.slice(0, index + 1).join("/");
+    const [existing] = await db.select({ id: schema.expedienteFolder.id }).from(schema.expedienteFolder)
+      .where(scoped(
+        schema.expedienteFolder.organizationId,
+        input.organizationId,
+        eq(schema.expedienteFolder.scope, input.scope),
+        eq(schema.expedienteFolder.ownerId, input.ownerId),
+        eq(schema.expedienteFolder.path, path)
+      )).limit(1);
+    if (!existing) {
+      await db.insert(schema.expedienteFolder).values({
+        id: newId("expedienteFolder"),
+        organizationId: input.organizationId,
+        scope: input.scope,
+        ownerId: input.ownerId,
+        name,
+        path,
+        parentPath,
+        createdBy: input.createdBy ?? null,
+      }).onConflictDoNothing();
+    }
+    parentPath = path;
+  }
+  return normalized;
+}
+
+export async function createExpedienteSubfolder(input: {
+  organizationId: string;
+  actorUserId: string;
+  scope: ExpedienteScope;
+  ownerId: string;
+  name: string;
+  parentPath?: string | null;
+}) {
+  if (!(await validateExpedienteOwner(input))) return null;
+  const name = input.name.trim().replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 80);
+  if (!name || name === "." || name === ".." || /[\\/]/.test(input.name)) return null;
+  const parent = input.parentPath ? normalizeFolderPath(input.parentPath) : null;
+  if (input.parentPath && !parent) return null;
+  if (parent) {
+    const [parentFolder] = await getDb().select({ id: schema.expedienteFolder.id }).from(schema.expedienteFolder)
+      .where(scoped(
+        schema.expedienteFolder.organizationId,
+        input.organizationId,
+        eq(schema.expedienteFolder.scope, input.scope),
+        eq(schema.expedienteFolder.ownerId, input.ownerId),
+        eq(schema.expedienteFolder.path, parent)
+      )).limit(1);
+    if (!parentFolder) return null;
+  }
+  const path = parent ? `${parent}/${name}` : name;
+  if (path.length > 500) return null;
+  const folderPath = await ensureExpedienteFolderPath({
+    organizationId: input.organizationId,
+    scope: input.scope,
+    ownerId: input.ownerId,
+    path,
+    createdBy: input.actorUserId,
+  });
+  if (!folderPath) return null;
+  const [folder] = await getDb().select().from(schema.expedienteFolder)
+    .where(scoped(
+      schema.expedienteFolder.organizationId,
+      input.organizationId,
+      eq(schema.expedienteFolder.scope, input.scope),
+      eq(schema.expedienteFolder.ownerId, input.ownerId),
+      eq(schema.expedienteFolder.path, folderPath)
+    )).limit(1);
+  return folder ?? null;
+}

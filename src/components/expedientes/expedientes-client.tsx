@@ -33,6 +33,7 @@ type Documento = {
   bytes: number;
   createdAt: string;
 };
+type ExpedienteFolder = { id: string; name: string; path: string; parentPath: string | null };
 
 type Dossier = { id: string; title: string; status: string; createdAt: string };
 
@@ -50,22 +51,33 @@ export function ExpedientesClient() {
   const [newTitle, setNewTitle] = useState("");
   const [selected, setSelected] = useState<Selected | null>(null);
   const [documents, setDocuments] = useState<Documento[]>([]);
+  const [folders, setFolders] = useState<ExpedienteFolder[]>([]);
   const [uploadError, setUploadError] = useState("");
+  const [folderError, setFolderError] = useState("");
   const [uploading, setUploading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [folderName, setFolderName] = useState("");
+  const [folderName, setFolderName] = useState("General");
+  const [folderParent, setFolderParent] = useState("");
+  const [subfolderName, setSubfolderName] = useState("");
   const [docName, setDocName] = useState("");
   const [error, setError] = useState("");
   const [createError, setCreateError] = useState("");
 
   const loadDocuments = useCallback(async (scope: string, ownerId: string) => {
-    const res = await fetch(`/api/expedientes/documentos?scope=${scope}&ownerId=${encodeURIComponent(ownerId)}`).catch(() => null);
+    const [res, folderRes] = await Promise.all([
+      fetch(`/api/expedientes/documentos?scope=${scope}&ownerId=${encodeURIComponent(ownerId)}`).catch(() => null),
+      fetch(`/api/expedientes/carpetas?scope=${scope}&ownerId=${encodeURIComponent(ownerId)}`).catch(() => null),
+    ]);
     if (!res?.ok) {
       setDocuments([]);
-      return;
+    } else {
+      const data = (await res.json()) as { documents: Documento[] };
+      setDocuments(data.documents ?? []);
     }
-    const data = (await res.json()) as { documents: Documento[] };
-    setDocuments(data.documents ?? []);
+    if (folderRes?.ok) {
+      const data = await folderRes.json() as { folders: ExpedienteFolder[] };
+      setFolders(data.folders ?? []);
+    } else setFolders([]);
   }, []);
 
   useEffect(() => {
@@ -75,28 +87,62 @@ export function ExpedientesClient() {
         fetch("/api/contacts").catch(() => null),
         fetch("/api/expedientes").catch(() => null),
       ]);
-      const failures: string[] = [];
       if (rentasRes?.ok) {
         const rentas = (await rentasRes.json()) as { contracts: Contrato[] };
         setContratos(rentas.contracts ?? []);
-      } else failures.push("contratos");
+      } else setContratos([]);
       if (contactsRes?.ok) {
         const contacts = (await contactsRes.json()) as { contacts: Contacto[] };
         setContactos(contacts.contacts ?? []);
-      } else failures.push("clientes");
+      } else setContactos([]);
       if (dossiersRes?.ok) {
         const dossiersData = (await dossiersRes.json()) as { dossiers: Dossier[] };
         setDossiers(dossiersData.dossiers ?? []);
-      } else failures.push("expedientes");
-      setError(failures.length ? `No se pudieron leer: ${failures.join(", ")}. Puedes seguir creando expedientes.` : "");
+        setError("");
+      } else {
+        setDossiers([]);
+        setError("No se pudo leer la lista de expedientes.");
+      }
     })();
+  }, []);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setQuery(q);
   }, []);
 
   async function openExpediente(next: Selected) {
     setSelected(next);
     setUploadError("");
+    setFolderError("");
+    setFolderParent("");
+    setFolderName("General");
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     await loadDocuments(next.scope, next.ownerId);
+  }
+
+  async function crearSubcarpeta() {
+    if (!selected || !subfolderName.trim()) return;
+    setFolderError("");
+    const response = await fetch("/api/expedientes/carpetas", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        scope: selected.scope,
+        ownerId: selected.ownerId,
+        name: subfolderName.trim(),
+        parentPath: folderParent || null,
+      }),
+    }).catch(() => null);
+    const data = await response?.json().catch(() => null) as { folder?: ExpedienteFolder; error?: { message?: string } } | null;
+    if (!response?.ok || !data?.folder) {
+      setFolderError(data?.error?.message ?? "No se pudo crear la subcarpeta.");
+      return;
+    }
+    setFolders((current) => current.some((folder) => folder.path === data.folder!.path) ? current : [...current, data.folder!].sort((a, b) => a.path.localeCompare(b.path)));
+    setFolderName(data.folder.path);
+    setFolderParent(data.folder.path);
+    setSubfolderName("");
   }
 
   async function upload(file: File | undefined, folder: string, name: string) {
@@ -179,7 +225,7 @@ export function ExpedientesClient() {
       <PageHeader
         module="Trabajo · Expedientes"
         title="Expedientes"
-        description="Historial documental de contratos y clientes del negocio."
+        description="Documentos generales y expedientes de clientes del negocio."
         actions={
           <>
           <Button size="sm" onClick={() => setShowNew((value) => !value)}>
@@ -188,7 +234,7 @@ export function ExpedientesClient() {
           <div className="flex gap-1" role="group" aria-label="Ámbito de expedientes">
             {(["todos", "contratos", "clientes"] as const).map((value) => (
               <Button key={value} size="sm" variant={tab === value ? "default" : "outline"} onClick={() => setTab(value)}>
-                {value === "todos" ? "Todos" : value === "contratos" ? "Contratos" : "Clientes"}
+                {value === "todos" ? "Todos" : value === "contratos" ? "Generales" : "Clientes"}
               </Button>
             ))}
           </div>
@@ -216,8 +262,11 @@ export function ExpedientesClient() {
               {uploadError && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{uploadError}</p>}
               <div data-expediente-alta className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground" htmlFor="expediente-carpeta">Nombre de la carpeta</label>
-                  <Input id="expediente-carpeta" value={folderName} onChange={(e) => setFolderName(e.target.value)} placeholder="Ej. Contratos 2026" />
+                  <label className="text-xs text-muted-foreground" htmlFor="expediente-carpeta">Carpeta destino</label>
+                  <select id="expediente-carpeta" value={folderName} onChange={(e) => setFolderName(e.target.value)} className="h-10 w-full rounded-xl border bg-background px-3 text-sm">
+                    <option value="General">General</option>
+                    {folders.filter((folder) => folder.path !== "General").map((folder) => <option key={folder.id} value={folder.path}>{folder.path}</option>)}
+                  </select>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs text-muted-foreground" htmlFor="expediente-archivo">Nombre del archivo</label>
@@ -239,25 +288,39 @@ export function ExpedientesClient() {
                   </label>
                 </div>
               </div>
-              {Array.from(new Set(documents.map((doc) => doc.folder))).sort().map((carpeta) => {
+              <div className="grid gap-2 rounded-lg border border-dashed p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" data-expediente-subcarpetas>
+                <div className="space-y-1">
+                  <label className="text-xs text-muted-foreground" htmlFor="expediente-parent-folder">Crear subcarpeta dentro de</label>
+                  <select id="expediente-parent-folder" value={folderParent} onChange={(e) => setFolderParent(e.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-sm">
+                    <option value="">Raíz del expediente</option>
+                    {folders.map((folder) => <option key={folder.id} value={folder.path}>{folder.path}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs text-muted-foreground" htmlFor="expediente-subfolder-name">Nombre de la subcarpeta</label>
+                  <Input id="expediente-subfolder-name" value={subfolderName} onChange={(e) => setSubfolderName(e.target.value)} placeholder="Ej. Identificaciones" />
+                </div>
+                <Button size="sm" variant="outline" disabled={!subfolderName.trim()} onClick={() => void crearSubcarpeta()}>Crear carpeta</Button>
+                {folderError && <p role="alert" className="text-xs text-danger-text sm:col-span-3">{folderError}</p>}
+              </div>
+              {Array.from(new Set(["General", ...folders.map((folder) => folder.path), ...documents.map((doc) => doc.folder)])).sort().map((carpeta) => {
                 const docs = documents.filter((doc) => doc.folder === carpeta);
                 return (
                   <section key={carpeta} data-expediente-carpeta={carpeta} className="rounded-lg border p-3">
                     <h4 className="text-sm font-medium">{carpeta}</h4>
-                    <ul className="mt-2 space-y-1">
-                      {docs.map((doc) => (
-                        <li key={doc.id} className="flex items-center justify-between gap-2 text-xs">
-                          <span className="truncate">{doc.name}</span>
-                          <a href={`/api/expedientes/documentos/${doc.id}`} className="shrink-0 font-semibold underline">Descargar</a>
-                        </li>
-                      ))}
-                    </ul>
+                    {docs.length ? (
+                      <ul className="mt-2 space-y-1">
+                        {docs.map((doc) => (
+                          <li key={doc.id} className="flex items-center justify-between gap-2 text-xs">
+                            <span className="truncate">{doc.name}</span>
+                            <a href={`/api/expedientes/documentos/${doc.id}`} className="shrink-0 font-semibold underline">Descargar</a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p className="mt-2 text-xs text-muted-foreground">Carpeta vacía</p>}
                   </section>
                 );
               })}
-              {documents.length === 0 && (
-                <p className="text-xs text-muted-foreground">Aún no hay carpetas ni documentos. Escribe un nombre y selecciona un PDF.</p>
-              )}
             </CardContent>
           </Card>
         )}
@@ -302,7 +365,7 @@ export function ExpedientesClient() {
 
         {showContratos && (
           <section data-expedientes-contratos>
-            <h2 className="mb-2 text-sm font-semibold">Contratos</h2>
+            <h2 className="mb-2 text-sm font-semibold">Generales</h2>
             {contratosVisibles.length === 0 ? (
               <p className="text-sm text-muted-foreground">Sin contratos registrados.</p>
             ) : (

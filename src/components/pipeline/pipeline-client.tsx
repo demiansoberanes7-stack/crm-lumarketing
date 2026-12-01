@@ -13,7 +13,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { MessageSquareText, Settings2, Trophy, XCircle, Calendar, Filter, Plus } from "lucide-react";
+import { Check, MessageSquareText, Settings2, Trophy, XCircle, Calendar, Filter, Plus, ChevronDown } from "lucide-react";
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import {
   PIPELINE_LABELS,
@@ -104,12 +104,14 @@ export function PipelineClient() {
 
   // Filtros del tablero
   const [channelFilter, setChannelFilter] = useState("all");
+  const [query, setQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [view, setView] = useState<"kanban" | "lista" | "forecast">("kanban");
   const [advisorFilter, setAdvisorFilter] = useState("todos");
   const [sourceFilter, setSourceFilter] = useState("todos");
   const [ticketFilter, setTicketFilter] = useState("todos");
+  const [pipelineMenuOpen, setPipelineMenuOpen] = useState(false);
 
   const pipelineLabel = PIPELINE_LABELS[pipeline];
   const pipelineNoun = PIPELINE_NOUNS[pipeline];
@@ -119,8 +121,17 @@ export function PipelineClient() {
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   );
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedPipeline = params.get("pipeline");
+    if (requestedPipeline === "prospectos" || requestedPipeline === "clientes") setPipeline(requestedPipeline);
+    const search = params.get("search");
+    if (search) setQuery(search);
+  }, []);
+
   // Leads filtrados por canal y fechas (client-side, preserva el DnD optimista)
   const filteredLeads = leads.filter((l) => {
+    if (query.trim() && !`${l.contact.name} ${l.contact.phone ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())) return false;
     if (channelFilter !== "all" && l.channel !== channelFilter) return false;
     if (dateFrom && l.createdAt.slice(0, 10) < dateFrom) return false;
     if (dateTo && l.createdAt.slice(0, 10) > dateTo) return false;
@@ -312,18 +323,40 @@ export function PipelineClient() {
         title={`Pipeline Comercial de ${pipelineLabel}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              id="pipeline-selector"
-              aria-label="Seleccionar pipeline"
-              value={pipeline}
-              onChange={(event) => seleccionarPipeline(event.target.value as PipelineKey)}
-              className="h-9 rounded-md border border-input bg-card px-2 text-sm font-medium"
-              data-pipeline-selector
-            >
-              {PIPELINES.map((key) => (
-                <option key={key} value={key}>{PIPELINE_LABELS[key]}</option>
-              ))}
-            </select>
+            <div className="relative" data-pipeline-selector>
+              <button
+                id="pipeline-selector"
+                type="button"
+                aria-label="Seleccionar pipeline"
+                aria-haspopup="menu"
+                aria-expanded={pipelineMenuOpen}
+                onClick={() => setPipelineMenuOpen((open) => !open)}
+                className="inline-flex h-8 min-w-[152px] items-center justify-between gap-3 rounded-full border border-border-strong bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft"
+              >
+                <span className="truncate">{pipelineLabel}</span>
+                <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", pipelineMenuOpen && "rotate-180")} aria-hidden />
+              </button>
+              {pipelineMenuOpen && (
+                <div role="menu" aria-label="Pipelines disponibles" className="absolute right-0 top-full z-50 mt-2 min-w-full overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
+                  {PIPELINES.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={pipeline === key}
+                      onClick={() => {
+                        seleccionarPipeline(key);
+                        setPipelineMenuOpen(false);
+                      }}
+                      className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-foreground hover:bg-accent"
+                    >
+                      <span>{PIPELINE_LABELS[key]}</span>
+                      {pipeline === key && <Check className="h-4 w-4 text-success-text" aria-hidden />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="flex items-center gap-1" role="group" aria-label="Vista del pipeline">
               <Button size="sm" variant={view === "kanban" ? "default" : "outline"} onClick={() => setView("kanban")}>
                 Kanban
@@ -396,6 +429,7 @@ export function PipelineClient() {
         {/* Barra de filtros: canal + fechas */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+          <Input aria-label="Buscar en el pipeline" placeholder="Buscar nombre o teléfono…" value={query} onChange={(event) => setQuery(event.target.value)} className="h-8 w-52 text-xs" />
           <div className="flex flex-wrap gap-1">
             {CHANNEL_FILTERS.map((cf) => (
               <button
@@ -417,9 +451,9 @@ export function PipelineClient() {
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="Desde" className="h-8 w-36 text-xs" />
             <span className="text-xs text-muted-foreground">—</span>
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label="Hasta" className="h-8 w-36 text-xs" />
-            {(channelFilter !== "all" || dateFrom || dateTo || advisorFilter !== "todos" || sourceFilter !== "todos" || ticketFilter !== "todos") && (
-              <button
-                onClick={() => { setChannelFilter("all"); setDateFrom(""); setDateTo(""); setAdvisorFilter("todos"); setSourceFilter("todos"); setTicketFilter("todos"); }}
+            {(query || channelFilter !== "all" || dateFrom || dateTo || advisorFilter !== "todos" || sourceFilter !== "todos" || ticketFilter !== "todos") && (
+               <button
+                onClick={() => { setQuery(""); setChannelFilter("all"); setDateFrom(""); setDateTo(""); setAdvisorFilter("todos"); setSourceFilter("todos"); setTicketFilter("todos"); }}
                 className="text-xs text-muted-foreground underline hover:text-foreground"
               >
                 Limpiar

@@ -13,7 +13,12 @@ export const COPILOT_DATA_SOURCES = [
   { key: "finances", label: "Finanzas y cobranza", description: "Cargos pendientes, vencimientos y pagos registrados." },
   { key: "agenda", label: "Agenda y citas", description: "Citas futuras y configuración de disponibilidad." },
   { key: "projects_tasks", label: "Proyectos y tareas", description: "Estado de proyectos, tareas abiertas y vencimientos." },
-  { key: "integrations", label: "Estado de conexiones", description: "Configuración guardada y diagnósticos conocidos; no garantiza acceso en vivo." },
+  { key: "inventory", label: "Inventario y propiedades", description: "Productos, propiedades, disponibilidad, precios y características registradas." },
+  { key: "offers", label: "Ofertas y negociaciones", description: "Ofertas inmobiliarias, contraofertas, estado y responsables." },
+  { key: "rentas", label: "Crédito, rentas y cobranza", description: "Contratos, cargos, saldos y pagos asociados a clientes." },
+  { key: "expedientes", label: "Expedientes", description: "Nombres de expedientes, carpetas y metadatos de documentos; no lee archivos PDF." },
+  { key: "suppliers", label: "Proveedores", description: "Proveedores, categorías y términos comerciales; no incluye credenciales." },
+  { key: "branches", label: "Sucursales", description: "Sucursales, ubicaciones y datos de contacto del negocio." },
   { key: "system_docs", label: "Guía del CRM", description: "Funcionamiento de módulos y relaciones documentadas del sistema." },
 ] as const;
 
@@ -22,8 +27,8 @@ export type CopilotAccessMode = "selected" | "all";
 
 /** Configuración inicial compatible con el contexto que ya tenía el copiloto. */
 export const DEFAULT_COPILOT_SETTINGS = {
-  accessMode: "selected" as const,
-  dataSources: ["metrics", "pipeline", "contacts", "agenda"] as CopilotDataSource[],
+  accessMode: "all" as const,
+  dataSources: COPILOT_DATA_SOURCES.map((source) => source.key) as CopilotDataSource[],
 };
 
 const knownSources = new Set<string>(COPILOT_DATA_SOURCES.map((source) => source.key));

@@ -67,8 +67,11 @@ export function ContactsClient() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const typed = inputRef.current?.value ?? "";
-    if (typed) setQuery(typed);
+    const typed = new URLSearchParams(window.location.search).get("q") ?? inputRef.current?.value ?? "";
+    if (typed) {
+      setQuery(typed);
+      if (inputRef.current) inputRef.current.value = typed;
+    }
   }, []);
 
   const refetch = useCallback(async () => {
@@ -358,6 +361,7 @@ export function ContactsClient() {
         <EditDialog
           contact={editing}
           onClose={() => setEditing(null)}
+          onNoteAdded={() => void refetch()}
           onSave={async (patchBody) => {
             await patch(editing.id, patchBody);
             setEditing(null);
@@ -411,6 +415,28 @@ type ContactDetailResponse = {
   lead: { id: string } | null;
 };
 
+type ContactNoteEntry = {
+  id: string;
+  body: string;
+  source: string;
+  createdBy: string | null;
+  createdAt: string | Date;
+};
+
+function noteSourceLabel(source: string): string {
+  if (source === "ai" || source === "bot") return "IA";
+  if (source === "sistema") return "Sistema";
+  if (source === "legacy") return "Anterior";
+  return "Manual";
+}
+
+function noteDate(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Fecha desconocida"
+    : date.toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+}
+
 function ContactDetailDialog({
   contact: initial,
   onClose,
@@ -423,6 +449,7 @@ function ContactDetailDialog({
   onSchedule: (contact: ContactDto) => void;
 }) {
   const [detail, setDetail] = useState<ContactDetailResponse | null>(null);
+  const [noteHistory, setNoteHistory] = useState<ContactNoteEntry[]>([]);
   const [error, setError] = useState("");
   const [optInAt, setOptInAt] = useState<string | null>(initial.waMarketingOptInAt ?? null);
   const [optInBusy, setOptInBusy] = useState(false);
@@ -441,6 +468,14 @@ function ContactDetailDialog({
   useEffect(() => {
     if (detail) setOptInAt(detail.contact.waMarketingOptInAt ?? null);
   }, [detail]);
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/contacts/${initial.id}/notes`)
+      .then((res) => res.ok ? res.json() as Promise<{ notes: ContactNoteEntry[] }> : null)
+      .then((data) => { if (active && data) setNoteHistory(data.notes ?? []); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [initial.id]);
 
   const contact = detail?.contact ?? initial;
 
@@ -569,10 +604,20 @@ function ContactDetailDialog({
           {optInError && <p role="alert" className="mt-2 text-xs text-destructive">{optInError}</p>}
         </div>
 
-        {contact.notes && (
+        {noteHistory.length > 0 && (
           <div className="mt-4 rounded-lg border p-3">
-            <h3 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Notas</h3>
-            <p className="whitespace-pre-wrap text-sm">{contact.notes}</p>
+            <h3 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h3>
+            <ol className="space-y-3">
+              {noteHistory.map((note) => (
+                <li key={note.id} className="border-l-2 border-brand-soft pl-3">
+                  <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                    <span className="rounded-full border border-info-soft bg-info-tint px-2 py-0.5 font-medium text-info-text">{noteSourceLabel(note.source)}</span>
+                    <time dateTime={new Date(note.createdAt).toISOString()}>{noteDate(note.createdAt)}</time>
+                  </div>
+                  <p className="whitespace-pre-wrap text-sm text-foreground">{note.body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         )}
         {fichaEntries.length > 0 && (
@@ -615,10 +660,12 @@ function EditDialog({
   contact,
   onClose,
   onSave,
+  onNoteAdded,
 }: {
   contact: ContactDto;
   onClose: () => void;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
+  onNoteAdded: () => void;
 }) {
   const [name, setName] = useState(contact.name);
   const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.estado ?? "prospecto");
@@ -627,7 +674,11 @@ function EditDialog({
   const [interests, setInterests] = useState(((contact.ficha as Record<string, unknown>)?.interests as string) ?? "");
   const originalEmail = ((contact.ficha as Record<string, unknown>)?.email as string) ?? "";
   const originalInterests = ((contact.ficha as Record<string, unknown>)?.interests as string) ?? "";
-  const [notes, setNotes] = useState(contact.notes ?? "");
+  const [newNote, setNewNote] = useState("");
+  const [noteHistory, setNoteHistory] = useState<ContactNoteEntry[]>([]);
+  const [notesLoading, setNotesLoading] = useState(true);
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [noteError, setNoteError] = useState("");
   const [medium, setMedium] = useState(contact.medium ?? "");
   const [mediumDetail, setMediumDetail] = useState(contact.mediumDetail ?? "");
   // La fuente deducida ("desconocida") no se puede elegir: o la captura el
@@ -644,6 +695,38 @@ function EditDialog({
   );
   const compraParse = purchaseAmount.trim() ? parseMoneyToCents(purchaseAmount) : null;
   const compraInvalida = purchaseAmount.trim().length > 0 && compraParse === null;
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/contacts/${contact.id}/notes`)
+      .then((res) => res.ok ? res.json() as Promise<{ notes: ContactNoteEntry[] }> : null)
+      .then((data) => { if (active && data) setNoteHistory(data.notes ?? []); })
+      .catch(() => undefined)
+      .finally(() => { if (active) setNotesLoading(false); });
+    return () => { active = false; };
+  }, [contact.id]);
+
+  async function agregarNota() {
+    const body = newNote.trim();
+    if (!body || noteSaving) return;
+    setNoteSaving(true);
+    setNoteError("");
+    const response = await fetch(`/api/contacts/${contact.id}/notes`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ body }),
+    }).catch(() => null);
+    setNoteSaving(false);
+    if (!response?.ok) {
+      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setNoteError(data?.error?.message ?? "No se pudo agregar la nota.");
+      return;
+    }
+    const data = await response.json() as { note: ContactNoteEntry };
+    setNoteHistory((current) => [...current, data.note].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
+    setNewNote("");
+    onNoteAdded();
+  }
 
   return (
     <div
@@ -795,15 +878,42 @@ function EditDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="edit-notes">
-              Notas
+            <label className="text-sm font-medium" htmlFor="edit-note">
+              Agregar nota
             </label>
             <Textarea
-              id="edit-notes"
+              id="edit-note"
               rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              value={newNote}
+              onChange={(e) => setNewNote(e.target.value)}
+              placeholder="Escribe una nota. Cada guardado se conserva como una entrada independiente."
             />
+            <div className="flex justify-end">
+              <Button type="button" variant="outline" size="sm" disabled={!newNote.trim() || noteSaving} onClick={() => void agregarNota()}>
+                {noteSaving ? "Guardando nota…" : "Agregar nota"}
+              </Button>
+            </div>
+            {noteError && <p role="alert" className="text-xs text-danger-text">{noteError}</p>}
+          </div>
+          <div className="space-y-2 rounded-lg border p-3" data-contact-note-history>
+            <h4 className="text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h4>
+            {notesLoading ? (
+              <p className="text-xs text-muted-foreground">Cargando historial…</p>
+            ) : noteHistory.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Aún no hay notas.</p>
+            ) : (
+              <ol className="space-y-3">
+                {noteHistory.map((note) => (
+                  <li key={note.id} className="border-l-2 border-brand-soft pl-3">
+                    <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                      <span className="rounded-full border border-info-soft bg-info-tint px-2 py-0.5 font-medium text-info-text">{noteSourceLabel(note.source)}</span>
+                      <time dateTime={new Date(note.createdAt).toISOString()}>{noteDate(note.createdAt)}</time>
+                    </div>
+                    <p className="whitespace-pre-wrap text-sm">{note.body}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         </div>
         <div className="mt-4 flex justify-end gap-2">
@@ -817,7 +927,7 @@ function EditDialog({
               compraInvalida
             }
             onClick={() => {
-              const patch: Record<string, unknown> = { name: name.trim(), notes, estado: tipo };
+              const patch: Record<string, unknown> = { name: name.trim(), estado: tipo };
               if (phone !== (contact.phone ?? "")) patch.phone = phone || null;
               patch.medium = medium || null;
               patch.mediumDetail = medium === "red_social" ? mediumDetail || null : null;

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { Channel } from "@/lib/channels";
 import { newId } from "@/lib/db/ids";
@@ -1025,15 +1025,11 @@ async function appendLeadNote(
   note: string
 ): Promise<void> {
   const db = getDb();
-  const stamped = `[IA] ${note}`;
   await db.transaction(async (tx) => {
     const updated = await tx
       .update(schema.contact)
       .set({
-        notes: sql`CASE
-          WHEN ${schema.contact.notes} IS NULL OR ${schema.contact.notes} = '' THEN ${stamped}
-          ELSE ${schema.contact.notes} || E'\\n' || ${stamped}
-        END`,
+        notes: note,
         updatedAt: new Date(),
       })
       .where(

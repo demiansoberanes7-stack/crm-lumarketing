@@ -12,6 +12,7 @@ export type DashboardInput = {
   expenses: (typeof schema.expense.$inferSelect)[];
   conversations: (typeof schema.conversation.$inferSelect)[];
   contacts: (typeof schema.contact.$inferSelect)[];
+  propertyOffers?: (typeof schema.propertyOffer.$inferSelect)[];
   members: { id: string; name: string }[];
 };
 const DAY = 86400000;
@@ -99,13 +100,17 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
   const submitted = (q: typeof schema.quote.$inferSelect) => ["sent", "accepted", "rejected", "expired"].includes(q.status);
   const sent = periodQuotes.filter(submitted);
   const approved = periodQuotes.filter((q) => q.status === "accepted");
+  const openQuotes = input.quotes.filter((q) =>
+    q.createdAt <= to && !q.archivedAt && q.currency === "MXN" &&
+    ["draft", "sent"].includes(q.status) && (!q.validUntil || !dueBeforeToday(q.validUntil))
+  );
   const months: string[] = [];
   for (const date = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), 1)); date <= to; date.setUTCMonth(date.getUTCMonth() + 1)) months.push(date.toISOString().slice(0, 7));
   const month = (date: Date) => date.toISOString().slice(0, 7);
   const quotes = {
     total: periodQuotes.length, sent: sent.length, approved: approved.length, approvalRate: percent(approved.length, sent.length),
     avgTicket: approved.length ? sum(approved, (q) => q.total) / approved.length : 0,
-    pipelineValue: sum(periodQuotes.filter((q) => ["draft", "sent"].includes(q.status) && (!q.validUntil || !dueBeforeToday(q.validUntil))), (q) => q.total),
+    pipelineValue: sum(openQuotes, (q) => q.total),
     avgDiscount: approved.length ? sum(approved, (q) => q.discountAmount) / approved.length : 0,
     byMonth: months.map((m) => ({ month: m, sent: sent.filter((q) => month(q.createdAt) === m).length, approved: approved.filter((q) => month(q.createdAt) === m).length })),
     byChannel: counts(sent, (q) => q.sendChannel ?? "Sin canal"), excludedCurrency: cohort.length - periodQuotes.length,
@@ -141,13 +146,26 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
   const contacts = input.contacts.filter(
     (c) => !c.archivedAt && c.customerSince != null && c.customerSince <= to
   );
+  const prospectsNewThisPeriod = input.contacts.filter(
+    (c) => !c.archivedAt && c.customerSince == null && within(c.createdAt)
+  ).length;
   const contactIds = new Set(contacts.map((c) => c.id));
   const activeContactIds = new Set(activeProjects.filter((p) => p.contactId && contactIds.has(p.contactId)).map((p) => p.contactId));
+  const offerRows = (input.propertyOffers ?? []).filter((offer) => offer.createdAt <= to);
+  const negotiatingOffers = offerRows.filter((offer) => offer.status === "negociacion");
+  const offers = {
+    total: offerRows.length,
+    negotiating: negotiatingOffers.length,
+    accepted: offerRows.filter((offer) => offer.status === "aceptada").length,
+    rejected: offerRows.filter((offer) => offer.status === "rechazada").length,
+    currentValue: sum(negotiatingOffers, (offer) => offer.currentAmountCents),
+  };
   return {
     period: label, range: { from: from.toISOString(), to: to.toISOString(), timezone: "UTC" }, currency: "MXN",
     projects, tasks, quotes, receivables, payments: paymentsData, expenses: expensesData, profitability,
     inbox: { active: conversations.length, byChannel: counts(conversations, (c) => c.channel) },
-     contacts: { total: contacts.length, active: activeContactIds.size, newThisPeriod: contacts.filter((c) => c.customerSince && within(c.customerSince)).length, activityRate: percent(activeContactIds.size, contacts.length), bySource: counts(contacts, (c) => c.source ?? "directo") },
+      contacts: { total: contacts.length, active: activeContactIds.size, newThisPeriod: contacts.filter((c) => c.customerSince && within(c.customerSince)).length, prospectsNewThisPeriod, activityRate: percent(activeContactIds.size, contacts.length), bySource: counts(contacts, (c) => c.source ?? "directo") },
+    offers,
     gantt: { projects: [] as { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[], tasks: [] as { id: string; title: string; status: string; priority: string | null; startDate: string; endDate: string | null }[] },
     ads: {
       attributedLeads: 0, attributedConversations: 0, convertedFromAds: 0,
