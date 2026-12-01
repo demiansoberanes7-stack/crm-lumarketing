@@ -7,6 +7,7 @@ import { scoped } from "@/lib/db/tenant";
 import { catalogImageUrl } from "@/lib/product-images";
 import { formatMoneyCents } from "@/lib/money";
 import { resolveMediaFile } from "@/server/media-path";
+import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { getCatalogProduct } from "@/server/catalog/service";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ const LINE = rgb(0.85, 0.87, 0.9);
 const WHITE = rgb(1, 1, 1);
 
 export const GET = withAuth(async (session, req: Request, ctx: Context) => {
+  await ensureCatalogFichaSchema();
   const { id } = await ctx.params;
   const product = await getCatalogProduct(session.organizationId, id);
   if (!product) return apiError(404, "not_found", "Ficha no encontrada");

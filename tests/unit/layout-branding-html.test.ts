@@ -155,44 +155,41 @@ describe("layout raíz: el color guardado llega al navegador", () => {
   });
 });
 
-describe("layout de acceso: la escenografía también es white-label", () => {
-  it("instancia de un solo negocio → su nombre y su acento en la puerta", async () => {
+describe("layout de acceso: una sola tarjeta centrada", () => {
+  it("instancia de un solo negocio → solo el acento, sin texto de marca", async () => {
     const markup = await authHtml([honeycat]);
-    expect(markup).toContain("Honeycat");
+    expect(markup).not.toContain("Honeycat");
     const dorado = resolveAccentSet("#b8963e", "light");
     expect(markup).toContain(`--zx-accent:${dorado.accent}`);
     expect(markup).toContain(`--zx-hover:${dorado.hover}`);
     expect(markup).toContain(`--zx-text:${dorado.text}`);
-    expect(markup).not.toContain(DEFAULT_BRANDING.name);
+    expect(markup).toContain("zx-form-panel");
   });
 
-  it("dos negocios → marca neutra de la plataforma, nunca el logo de un cliente", async () => {
+  it("dos negocios → acento neutro, sin logo de un cliente", async () => {
     const markup = await authHtml([honeycat, { id: "org_1", metadata: null }]);
     expect(markup).not.toContain("Honeycat");
-    expect(markup).toContain(DEFAULT_BRANDING.name);
-    // La puerta de la marca madre es naranja y lleva su cara de zorro; el acento
-    // neutro del catálogo solo se usa cuando el negocio no es Zorro Tech.
+    expect(markup).not.toContain(DEFAULT_BRANDING.name);
     expect(markup).toContain(
       `--zx-accent:${resolveAccentSet(DEFAULT_BRANDING.accent, "light").accent}`
     );
     expect(markup).toContain('class="zx-mark"');
   });
 
-  it("nombre de dos palabras: la segunda pinta en el color de la marca", async () => {
+  it("el nombre del negocio ya no se pinta en la puerta", async () => {
     const zen = {
       id: "org_9",
       metadata: JSON.stringify({ branding: { name: "Dental Zen", accent: "#3f6b66" } }),
     };
     const markup = await authHtml([zen]);
-    expect(markup).toMatch(/Dental <span class="zx-tech">Zen<\/span>/);
+    expect(markup).not.toContain("Dental Zen");
+    expect(markup).toContain("zx-form-panel");
   });
 
-  it("el sello de la puerta es la inicial de la marca, no una mascota fijada", async () => {
+  it("el sello de la puerta es el zorro", async () => {
     const markup = await authHtml([honeycat]);
-    expect(markup).toContain('<span class="zx-mark" aria-hidden="true">H</span>');
-    // El zorro era el activo de OTRO negocio y estaba público en /zorro-fox.png:
-    // si vuelve a esta pantalla, la puerta deja de ser white-label para todos.
-    expect(markup).not.toMatch(/zorro|fox|\.png/i);
+    expect(markup).toContain("/brand/zorro-tech.png");
+    expect(markup).toContain("zx-fox");
   });
 
   it("el acento se calcula para fondo claro aunque el negocio guarde uno oscuro", async () => {

@@ -5,6 +5,7 @@ import { scoped } from "@/lib/db/tenant";
 import type { LossReason, StageChangeSource, StageKind } from "@/lib/types";
 import { reportStageChange } from "@/server/attribution/conversions";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
+import { ensurePipelineSchema } from "./pipeline-schema";
 
 /**
  * La ÚNICA puerta que escribe `lead.stage_id`.
@@ -55,6 +56,7 @@ export type MoveInput = {
 };
 
 export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
+  await ensurePipelineSchema();
   const db = getDb();
   const occurredAt = input.occurredAt ?? new Date();
 
@@ -255,6 +257,7 @@ export async function recordLeadCreated(input: {
   actorUserId?: string | null;
   source?: StageChangeSource;
 }): Promise<void> {
+  await ensurePipelineSchema();
   const db = getDb();
   const stage = await db
     .select({
@@ -306,6 +309,7 @@ export async function relocateLeadsFromStage(input: {
   toStageId: string;
   actorUserId?: string | null;
 }): Promise<number> {
+  await ensurePipelineSchema();
   const db = getDb();
   const leads = await db
     .select({ id: schema.lead.id })

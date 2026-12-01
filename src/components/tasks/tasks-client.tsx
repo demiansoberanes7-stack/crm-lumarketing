@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -30,7 +31,12 @@ export function TasksClient() {
       module="Trabajo · Tareas"
       title="Tareas"
       description="Todas las tareas de los proyectos de tu organización"
-      actions={<Button variant="outline" onClick={() => void load()}>Actualizar</Button>}
+      actions={
+        <>
+          <Link href="/dashboard" className="inline-flex h-9 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-sm font-semibold text-foreground transition-colors hover:border-foreground">Ver en Dashboard</Link>
+          <Button variant="outline" onClick={() => void load()}>Actualizar</Button>
+        </>
+      }
       className="rounded-xl border px-4"
     />
     <div className="grid grid-cols-3 gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-lg border p-3"><p className="text-2xl font-bold">{tasks.filter((t) => t.estado === state).length}</p><p className="text-sm">{label}</p></div>)}</div>

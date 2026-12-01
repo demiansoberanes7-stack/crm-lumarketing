@@ -5,6 +5,7 @@ import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
 import { labelInTz } from "@/lib/time/slots";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
+import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 import { CONNECTOR_META, type ConnectorId } from "@/lib/agenda-connectors";
 import {
   computeAvailability,
@@ -1007,6 +1008,7 @@ async function advanceLeadStage(
   const lead = leads[0];
   if (!lead) return;
 
+  await ensurePipelineSchema();
   const stages = await db
     .select({
       id: schema.pipelineStage.id,

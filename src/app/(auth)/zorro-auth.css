@@ -17,13 +17,14 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(360px, 0.92fr) minmax(550px, 1.08fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: clamp(38px, 5vw, 84px);
+  justify-items: center;
+  gap: 0;
   width: 100%;
   min-height: 100vh;
   min-height: 100svh;
-  padding: clamp(42px, 5.4vw, 86px) clamp(52px, 7.8vw, 125px);
+  padding: clamp(28px, 5vw, 64px) 20px;
   overflow: hidden;
   border-radius: 0 0 34px 34px;
   background-color: #fffdfc;
@@ -99,9 +100,9 @@
   position: relative;
   min-width: 0;
   width: 100%;
-  max-width: 680px;
+  max-width: 620px;
   justify-self: center;
-  margin-top: 48px;
+  margin-top: 56px;
 }
 .zx-card {
   position: relative;

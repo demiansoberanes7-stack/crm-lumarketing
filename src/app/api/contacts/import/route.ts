@@ -7,6 +7,7 @@ import { scoped } from "@/lib/db/tenant";
 import { normalizeMx } from "@/lib/meta/client";
 import { parseCsv } from "@/lib/csv";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
+import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 
 export const dynamic = "force-dynamic";
@@ -62,6 +63,7 @@ export const POST = withAuth(async (session, req: Request) => {
     return apiError(422, "too_many_rows", "Máximo 2000 contactos por importación");
   }
 
+  await ensurePipelineSchema();
   const db = getDb();
 
   // Resolver etapas por nombre → id

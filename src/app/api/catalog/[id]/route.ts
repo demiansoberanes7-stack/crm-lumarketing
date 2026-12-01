@@ -11,6 +11,7 @@ import {
   productTipoSchema,
   productWebsiteUrlSchema,
 } from "@/lib/catalog-schema";
+import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { primaryImagesByProducts, removeProductImageFiles } from "@/server/catalog/images";
 import { getCatalogProduct, updateCatalogProduct } from "@/server/catalog/service";
 
@@ -20,6 +21,7 @@ type _Params = { params: Promise<{ id: string }> };
 
 /** GET — obtener producto */
 export const GET = withAuth(async (session, _req, { params }) => {
+  await ensureCatalogFichaSchema();
   const { id } = await params;
   const product = await getCatalogProduct(session.organizationId, id);
   if (!product) return apiError(404, "not_found", "Producto no encontrado");
@@ -41,6 +43,7 @@ const patchSchema = z.object({
 
 /** PATCH — actualizar producto */
 export const PATCH = withAuth(async (session, req: Request, { params }) => {
+  await ensureCatalogFichaSchema();
   const { id } = await params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;

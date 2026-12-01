@@ -7,6 +7,7 @@ import { recordLeadCreated } from "@/server/leads/stage-history";
 import { recordLeadFirstTouch } from "@/server/attribution/touch";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import type { StageChangeSource } from "@/lib/types";
+import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 
 /**
  * Lead con más derechos sobre el contacto: el principal y, de igual, el más
@@ -107,6 +108,7 @@ export async function createLeadForContact(input: {
   source?: StageChangeSource;
   actorUserId?: string | null;
 }): Promise<{ id: string; stageId: string; reused?: boolean } | null> {
+  await ensurePipelineSchema();
   const db = getDb();
 
   // Toda la decisión (¿hay oportunidad abierta? ¿quién es la principal? ¿cuál

@@ -8,6 +8,7 @@ import {
   productTipoSchema,
   productWebsiteUrlSchema,
 } from "@/lib/catalog-schema";
+import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import { costSummariesByProducts } from "@/server/catalog/costs";
 import {
@@ -19,6 +20,7 @@ export const dynamic = "force-dynamic";
 
 /** GET — listar catálogo de productos */
 export const GET = withAuth(async (session, req: Request) => {
+  await ensureCatalogFichaSchema();
   const url = new URL(req.url);
   const limit = intParam(url, "limit", { fallback: 100, min: 1, max: 500 });
 
@@ -66,6 +68,7 @@ const postSchema = z.object({
 
 /** POST — crear producto en catálogo */
 export const POST = withAuth(async (session, req: Request) => {
+  await ensureCatalogFichaSchema();
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
 

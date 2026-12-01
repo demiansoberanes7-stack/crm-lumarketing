@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 import { relocateLeadsFromStage } from "@/server/leads/stage-history";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
+  await ensurePipelineSchema();
   const db = getDb();
   await db
     .update(schema.pipelineStage)
@@ -57,6 +59,7 @@ export const DELETE = withAuth(async (session, req: Request, ctx: Params) => {
   const url = new URL(req.url);
   const moveTo = url.searchParams.get("moveTo");
 
+  await ensurePipelineSchema();
   const db = getDb();
   const rows = await db
     .select()

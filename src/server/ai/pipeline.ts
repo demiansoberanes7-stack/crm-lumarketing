@@ -5,6 +5,8 @@ import { newId } from "@/lib/db/ids";
 import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
 import { filterAgentFichaToConfiguredFields, normalizeAgentRules } from "@/lib/agent-config";
+import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
+import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { moveLeadToStage as moveLeadThroughHistory } from "@/server/leads/stage-history";
 import { getEnv, isAiConfigured } from "@/lib/env";
 import { chatJson, resolveAiConfig, type ChatMessage } from "@/lib/ai";
@@ -272,6 +274,8 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
     .from(schema.catalogProduct)
     .where(eq(schema.catalogProduct.organizationId, organizationId))
     .orderBy(asc(schema.catalogProduct.name));
+  await ensureCatalogFichaSchema();
+  await ensurePipelineSchema();
   const stages = await db
     .select({ id: schema.pipelineStage.id, name: schema.pipelineStage.name })
     .from(schema.pipelineStage)

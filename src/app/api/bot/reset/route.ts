@@ -2,6 +2,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { descNullsLast } from "@/lib/db/order";
+import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 import { apiError, parseBody } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
 import { publish } from "@/server/events/bus";
@@ -31,6 +32,7 @@ export async function POST(req: Request) {
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;
 
+  await ensurePipelineSchema();
   const db = getDb();
   const rows = await db
     .select({

@@ -4,6 +4,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import type { PipelineKey } from "@/lib/pipeline";
 import type { StageKind } from "@/lib/types";
+import { ensurePipelineSchema } from "./pipeline-schema";
 
 type StageTemplate = { name: string; kind: StageKind };
 
@@ -35,6 +36,7 @@ export async function ensurePipelineStages(
   organizationId: string,
   pipeline: PipelineKey
 ): Promise<void> {
+  await ensurePipelineSchema();
   const db = getDb();
   const existing = await db
     .select({ id: schema.pipelineStage.id })
@@ -92,6 +94,7 @@ export async function leadPipeline(
   organizationId: string,
   leadId: string
 ): Promise<PipelineKey | null> {
+  await ensurePipelineSchema();
   const db = getDb();
   const [row] = await db
     .select({ pipeline: schema.pipelineStage.pipeline })

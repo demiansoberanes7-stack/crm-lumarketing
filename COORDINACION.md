@@ -300,6 +300,15 @@ Reglas vigentes:
 - `db:guard`, `tsc --noEmit`, `eslint .`, `vitest run` (2049/2049) y `next build` OK.
 - Todo el trabajo del día quedó en `origin/main` en los commits `26c09f8`, `264ea3c` y `ea5a07f`.
 
+## Auditoría de producción y correcciones
+
+- El error del pipeline en producción se debía a que el despliegue servía el frontend nuevo contra una base sin la columna `pipeline_stage.pipeline`. Se añade una puerta idempotente (`pipeline-schema.ts`) que crea la columna y el índice antes de consultarlos; se usa en tablero, etapas, leads, historial, agente, laboratorio, importación y agenda.
+- El error `column "tipo" does not exist` del Laboratorio tenía la misma causa con `catalog_product.tipo/estado/caracteristicas`. Se añade `ficha-schema.ts` y se invoca desde la IA, el catálogo y la ficha PDF para autorreparar la ficha unificada.
+- Módulo **Tareas**: ya existía y ahora está en la navegación bajo Trabajo, con enlace al Dashboard desde ambas pantallas. Se quitó el encabezado «Detalle por área» del Dashboard.
+- Login: queda una sola tarjeta centrada, sin el panel de texto de marca, y el sello superior es el zorro de Zorro Tech.
+- Verificación local: `db:guard`, `tsc --noEmit`, `eslint .`, `vitest run` (2049/2049), `next build`, `/api/health` 200, `/tareas` y `/login` servidos por el build nuevo.
+- Estas correcciones requieren redespliegue en `crm.lumarketing.digital` para que el bundle y las puertas de esquema estén activas en producción.
+
 ## Conflictos
 
 (sin conflictos)

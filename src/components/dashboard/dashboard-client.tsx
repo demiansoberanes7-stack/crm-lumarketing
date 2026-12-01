@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   Building2,
@@ -229,11 +230,10 @@ export function DashboardClient({ userName }: { userName: string }) {
           }}
         />
 
-        <div className="mt-2 px-1">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Detalle por área</h2>
-          <p className="mt-0.5 text-[12px] text-text-2">
-            Cada bloque declara de dónde sale su dato antes de mostrar una cifra.
-          </p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <Link href="/tareas" className="inline-flex h-8 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:border-foreground">
+            Ver todas las tareas
+          </Link>
         </div>
         <OriginLegend />
 
