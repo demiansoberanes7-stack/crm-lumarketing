@@ -183,16 +183,32 @@ export function IntegrationsClient() {
                         <span>Sync: {fmt(integration.lastSyncAt)}</span>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
-                        <button
-                          disabled={busy}
-                          onClick={() => void request("PUT", { integrationId: integration.id, action: "rotar" }, "Clave rotada. Copia la nueva clave de conexión.")}
-                          className="rounded-sm border px-3 py-1.5 text-sm"
-                        >Rotar clave</button>
-                        <button
-                          disabled={busy}
-                          onClick={() => void request("PUT", { integrationId: integration.id, action: "revocar" }, "Sitio revocado.")}
-                          className="rounded-sm border border-red-300 px-3 py-1.5 text-sm text-red-700"
-                        >Revocar</button>
+                        {integration.status !== "revocada" ? (
+                          <>
+                            <button
+                              disabled={busy}
+                              onClick={() => void request("PUT", { integrationId: integration.id, action: "rotar" }, "Clave rotada. Copia la nueva clave de conexión.")}
+                              className="rounded-sm border px-3 py-1.5 text-sm"
+                            >Rotar clave</button>
+                            <button
+                              disabled={busy}
+                              onClick={() => void request("PUT", { integrationId: integration.id, action: "revocar" }, "Sitio revocado.")}
+                              className="rounded-sm border border-red-300 px-3 py-1.5 text-sm text-red-700"
+                            >Revocar</button>
+                          </>
+                        ) : null}
+                        {integration.status === "revocada" ? (
+                          <button
+                            disabled={busy}
+                            onClick={() => {
+                              const confirmed = window.confirm(
+                                `¿Eliminar permanentemente ${integration.name}? Se borrarán también sus claves e historial de eventos.`
+                              );
+                              if (confirmed) void request("PUT", { integrationId: integration.id, action: "eliminar" }, "Acceso e historial eliminados.");
+                            }}
+                            className="rounded-sm border border-red-300 px-3 py-1.5 text-sm text-red-700"
+                          >Eliminar</button>
+                        ) : null}
                       </div>
                     </div>
                   );

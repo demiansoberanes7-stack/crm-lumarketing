@@ -35,6 +35,16 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(admin).not.toContain('name="crm_url" required');
   });
 
+  it("solo permite eliminar integraciones revocadas y la UI pide confirmación", () => {
+    const integrationsClient = read("src", "components", "settings", "integrations-client.tsx");
+    expect(integrationApi).toContain('d.action === "eliminar"');
+    expect(integrationApi).toContain('integration.status !== "revocada"');
+    expect(integrationApi).toContain('return Response.json({ ok: true, deleted: true })');
+    expect(integrationsClient).toContain('integration.status === "revocada"');
+    expect(integrationsClient).toContain("window.confirm(");
+    expect(integrationsClient).toContain('action: "eliminar"');
+  });
+
   it("conecta solo con URL y API Key y descubre el protocolo", () => {
     const handshake = read("src", "app", "api", "connect", "v1", "integrations", "route.ts");
     expect(handshake).toContain('protocol: "lumark-connect"');

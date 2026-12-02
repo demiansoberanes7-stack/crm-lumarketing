@@ -251,7 +251,7 @@ export const PATCH = withOwner(async (session, req: Request) => {
 
 const keySchema = z.object({
   integrationId: z.string().min(1),
-  action: z.enum(["rotar", "revocar", "activar", "emitir"]),
+  action: z.enum(["rotar", "revocar", "activar", "emitir", "eliminar"]),
   name: z.string().max(120).optional(),
   permissions: z.array(z.enum(CONNECT_PERMISSIONS)).optional(),
   expiresInDays: z.number().int().min(1).max(365).optional(),
@@ -265,13 +265,22 @@ export const PUT = withOwner(async (session, req: Request) => {
     .where(scoped(schema.connectIntegration.organizationId, session.organizationId, eq(schema.connectIntegration.id, d.integrationId)))
     .limit(1))[0];
   if (!integration) return apiError(404, "not_found", "Integración no encontrada");
+  if (d.action === "eliminar") {
+    if (integration.status !== "revocada") {
+      return apiError(409, "integration_must_be_revoked", "Revoca la integración antes de eliminarla.");
+    }
+    await getDb().delete(schema.connectIntegration)
+      .where(scoped(schema.connectIntegration.organizationId, session.organizationId, eq(schema.connectIntegration.id, integration.id)));
+    return Response.json({ ok: true, deleted: true });
+  }
   const keys = await getDb().select().from(schema.connectApiKey)
     .where(scoped(schema.connectApiKey.organizationId, session.organizationId, eq(schema.connectApiKey.integrationId, d.integrationId)))
     .orderBy(desc(schema.connectApiKey.createdAt));
   const key = keys[0];
   if (d.action === "revocar") {
     if (!key) return apiError(404, "not_found", "Credencial no encontrada");
-    await getDb().update(schema.connectApiKey).set({ revokedAt: new Date() }).where(eq(schema.connectApiKey.id, key.id));
+    await getDb().update(schema.connectApiKey).set({ revokedAt: new Date() })
+      .where(scoped(schema.connectApiKey.organizationId, session.organizationId, eq(schema.connectApiKey.integrationId, integration.id)));
     await getDb().update(schema.connectIntegration).set({ status: "revocada", updatedAt: new Date() }).where(eq(schema.connectIntegration.id, integration.id));
     const secret = integration.webhookSecretCipher && integration.webhookSecretIv && integration.webhookSecretTag
       ? decryptSecret({ cipher: integration.webhookSecretCipher, iv: integration.webhookSecretIv, tag: integration.webhookSecretTag })
