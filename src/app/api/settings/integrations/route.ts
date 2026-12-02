@@ -31,6 +31,7 @@ import { CONNECT_INVENTORY_TYPES, connectCatalogCategory } from "@/lib/connect/c
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 
 export const dynamic = "force-dynamic";
+const LUMARK_CONNECT_PLUGIN_VERSION = "2.2.0";
 
 const createSchema = z.object({
   siteUrl: z.string().min(3).max(1024),
@@ -169,14 +170,14 @@ export const GET = withOwner(async (session) => {
   const zipBytes = existsSync(zipPath) ? readFileSync(zipPath) : null;
   const plugin = {
     name: "Lumark Connect",
-    version: "2.2.0",
+    version: LUMARK_CONNECT_PLUGIN_VERSION,
     description: "Publica el inventario de Lumark CRM en WordPress mediante URL y API Key.",
     requiresWordPress: "6.4+",
     requiresPHP: "8.1+",
     updatedAt: "2026-12-02",
     sizeBytes: zipBytes?.length ?? 0,
     sha256: zipBytes ? createHash("sha256").update(zipBytes).digest("hex") : null,
-    downloadUrl: "/plugin/lumark-connect.zip",
+    downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`,
     changelog: [
       "Conexión con URL y API Key y descubrimiento automático",
       "Webhooks autorregistrados y sincronización WP-Cron",
