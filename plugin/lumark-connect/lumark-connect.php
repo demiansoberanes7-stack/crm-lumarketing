@@ -3,7 +3,7 @@
  * Plugin Name: Lumark Connect
  * Plugin URI: https://lumarkpropiedades.com/
  * Description: Vincula WordPress con Lumark CRM usando solo URL y API Key. Sincroniza productos o propiedades autorizados, webhooks firmados y diseño configurable.
- * Version: 2.2.2
+ * Version: 2.4.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * License: MIT
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('LUMARK_CONNECT_VERSION', '2.2.2');
+define('LUMARK_CONNECT_VERSION', '2.4.0');
 define('LUMARK_CONNECT_FILE', __FILE__);
 define('LUMARK_CONNECT_PATH', plugin_dir_path(__FILE__));
 define('LUMARK_CONNECT_URL', plugin_dir_url(__FILE__));
@@ -38,7 +38,7 @@ function lumark_connect_upgrade_settings(): void {
     $settings = get_option('lumark_connect_settings', null);
     if (!is_array($settings)) return;
     $version = (string) ($settings['lumark_connect_settings_version'] ?? '');
-    if (version_compare($version, '2.2.1', '>=')) return;
+    if (version_compare($version, '2.3.0', '>=')) return;
 
     $legacyDefault = ['name', 'precio', 'descripcion'];
     $cardFields = array_values(array_filter((array) ($settings['card_fields'] ?? []), 'is_string'));
@@ -47,7 +47,12 @@ function lumark_connect_upgrade_settings(): void {
         $cardFields[] = 'fotoPrincipal';
         $settings['card_fields'] = $cardFields;
     }
-    $settings['lumark_connect_settings_version'] = '2.2.1';
+    $remoteFields = array_values(array_filter((array) ($settings['remote_fields'] ?? []), 'is_string'));
+    if (!in_array('tipo', $remoteFields, true)) $remoteFields[] = 'tipo';
+    if (!in_array('tipo', $visibleFields, true)) $visibleFields[] = 'tipo';
+    $settings['remote_fields'] = $remoteFields;
+    $settings['visible_fields'] = $visibleFields;
+    $settings['lumark_connect_settings_version'] = '2.3.0';
     update_option('lumark_connect_settings', $settings);
 }
 
@@ -76,7 +81,7 @@ function lumark_connect_activate(): void {
         'granted_permissions' => [],
         'enabled_permissions' => [],
         'remote_fields' => [],
-        'visible_fields' => ['id', 'name', 'descripcion', 'precio', 'fotoPrincipal', 'caracteristicas'],
+        'visible_fields' => ['id', 'name', 'descripcion', 'tipo', 'estado', 'precio', 'moneda', 'fotoPrincipal', 'galeria', 'disponibilidad', 'destacada', 'caracteristicas'],
         'field_labels' => [],
         'field_formats' => [],
         'field_order' => [],
@@ -103,7 +108,7 @@ function lumark_connect_activate(): void {
         'box_shadow' => '0 2px 12px rgba(0,0,0,.08)',
         'spacing' => '16px',
         'custom_css' => '',
-        'lumark_connect_settings_version' => '2.2.1',
+        'lumark_connect_settings_version' => '2.3.0',
     ]);
     add_option('lumark_connect_inventory', ['items' => [], 'total' => 0, 'synced_at' => 0]);
     add_option('lumark_connect_presets', []);

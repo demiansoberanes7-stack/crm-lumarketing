@@ -55,6 +55,9 @@ export async function GET(req: Request): Promise<Response> {
   const declared = req.headers.get("x-lumark-site-url");
   const sameSite = siteMatches(declared, auth.siteUrl);
   const base = getEnv().APP_BASE_URL.replace(/\/$/, "");
+  const publicFields = new Set(integration.publicFields ?? []);
+  // WordPress needs this public discriminator to render the selected item type.
+  publicFields.add("tipo");
 
   return Response.json({
     protocol: "lumark-connect",
@@ -74,7 +77,7 @@ export async function GET(req: Request): Promise<Response> {
       environment: integration.environment,
       domainVerified: sameSite,
       permissions: [...auth.permissions],
-      fields: (integration.publicFields ?? []).filter((f) =>
+      fields: [...publicFields].filter((f) =>
         (CONNECT_PUBLIC_FIELDS as readonly string[]).includes(f)
       ),
       events: integration.webhookEvents ?? [],

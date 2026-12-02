@@ -31,6 +31,8 @@ function allowedFields(integration: typeof schema.connectIntegration.$inferSelec
     (integration.publicFields ?? []).filter((f) => ALLOWED.has(f))
   );
   const base = configured.size ? configured : new Set(ALLOWED);
+  // `tipo` is required by WordPress to distinguish products from properties.
+  base.add("tipo");
   if (!auth.permissions.has("price.read")) base.delete("precio");
   if (!auth.permissions.has("photo.read")) {
     base.delete("fotoPrincipal");

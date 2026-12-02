@@ -64,12 +64,15 @@ export const CONNECT_DEFAULT_FIELDS = [
   "id",
   "name",
   "descripcion",
+  "tipo",
+  "estado",
   "precio",
   "moneda",
   "caracteristicas",
   "fotoPrincipal",
   "galeria",
   "disponibilidad",
+  "destacada",
 ] as const;
 
 export const CONNECT_EVENTS = [

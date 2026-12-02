@@ -22,7 +22,11 @@ final class Lumark_Connect_Shortcodes {
         if (!wp_style_is('lumark-connect', 'registered')) {
             wp_register_style('lumark-connect', LUMARK_CONNECT_URL . 'assets/lumark-connect.css', [], LUMARK_CONNECT_VERSION);
         }
+        if (!wp_script_is('lumark-connect-frontend', 'registered')) {
+            wp_register_script('lumark-connect-frontend', LUMARK_CONNECT_URL . 'assets/lumark-connect.js', [], LUMARK_CONNECT_VERSION, true);
+        }
         wp_enqueue_style('lumark-connect');
+        wp_enqueue_script('lumark-connect-frontend');
     }
 
     public static function build_shortcode(array $atts): string {

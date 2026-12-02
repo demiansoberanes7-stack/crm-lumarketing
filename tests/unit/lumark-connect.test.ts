@@ -69,6 +69,15 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationsClient).toContain("Organización de origen");
   });
 
+  it("mantiene el tipo de inventario como campo estructural y público", () => {
+    const handshake = read("src", "app", "api", "connect", "v1", "integrations", "route.ts");
+    const boot = read("plugin", "lumark-connect", "lumark-connect.php");
+    expect(contract).toContain('"tipo",\n  "estado"');
+    expect(handshake).toContain('publicFields.add("tipo")');
+    expect(inventory).toContain('base.add("tipo")');
+    expect(boot).toContain("if (!in_array('tipo', $visibleFields, true)) $visibleFields[] = 'tipo';");
+  });
+
   it("diagnostica el inventario de origen antes de emitir credenciales", () => {
     expect(integrationApi).toContain("propertiesCount");
     expect(integrationApi).toContain("otherProductsCount");
@@ -76,7 +85,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.2.2"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.4.0"');
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
   });
 
@@ -176,7 +185,20 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(boot).toContain("function lumark_connect_upgrade_settings");
     expect(boot).toContain("$cardFields[] = 'fotoPrincipal'");
     expect(boot).toContain("'card_fields' => ['fotoPrincipal', 'name', 'precio', 'descripcion']");
-    expect(render).toContain("in_array('fotoPrincipal', $fields, true)");
+    expect(render).toContain("private static function images(array $item, array $allowedFields)");
+    expect(render).toContain("in_array('fotoPrincipal', $allowedFields, true)");
+  });
+
+  it("renderiza carrusel de detalle accesible y carga su controlador frontend", () => {
+    const render = read("plugin", "lumark-connect", "includes", "class-lumark-render.php");
+    const shortcodes = read("plugin", "lumark-connect", "public", "class-lumark-shortcodes.php");
+    const script = read("plugin", "lumark-connect", "assets", "lumark-connect.js");
+    expect(render).toContain("data-lumark-carousel");
+    expect(render).toContain("data-lumark-step");
+    expect(render).toContain("lumark-card__placeholder");
+    expect(shortcodes).toContain("lumark-connect-frontend");
+    expect(script).toContain("ArrowLeft");
+    expect(script).toContain("aria-pressed");
   });
 
   it("el shortcode puede filtrar por tipo de inventario y categoría", () => {
