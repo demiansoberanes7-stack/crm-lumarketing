@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { absoluteConnectAssetUrl } from "@/lib/connect/catalog";
 import { connectInventoryTypesForRules, matchesConnectPublicationRules } from "@/lib/connect/publication-rules";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -75,7 +76,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.2.0"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.2.1"');
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
   });
 
@@ -159,6 +160,23 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(matchesConnectPublicationRules(product, {
       modo: "seleccionados", tipos: ["producto"], categorias: [], seleccionados: ["cat_producto_1"],
     })).toBe(true);
+  });
+
+  it("convierte las fotos del CRM en URLs absolutas para WordPress", () => {
+    expect(absoluteConnectAssetUrl("/api/media/public/org_1/catalog/photo.jpg", "https://crm.example.test/"))
+      .toBe("https://crm.example.test/api/media/public/org_1/catalog/photo.jpg");
+    expect(absoluteConnectAssetUrl("javascript:alert(1)", "https://crm.example.test")).toBeNull();
+    expect(inventory).toContain("absoluteConnectAssetUrl(primary[p.id]!.url, crmBaseUrl)");
+    expect(inventory).toContain("absoluteConnectAssetUrl(img.url, crmBaseUrl)");
+  });
+
+  it("activa la portada en tarjetas existentes que tenían los campos predeterminados", () => {
+    const boot = read("plugin", "lumark-connect", "lumark-connect.php");
+    const render = read("plugin", "lumark-connect", "includes", "class-lumark-render.php");
+    expect(boot).toContain("function lumark_connect_upgrade_settings");
+    expect(boot).toContain("$cardFields[] = 'fotoPrincipal'");
+    expect(boot).toContain("'card_fields' => ['fotoPrincipal', 'name', 'precio', 'descripcion']");
+    expect(render).toContain("in_array('fotoPrincipal', $fields, true)");
   });
 
   it("el shortcode puede filtrar por tipo de inventario y categoría", () => {

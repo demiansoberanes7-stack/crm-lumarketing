@@ -1,4 +1,4 @@
-# Lumark Connect 2.2.0
+# Lumark Connect 2.2.1
 
 Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
 La conexión requiere únicamente **una clave de conexión** que incluye la URL del CRM.
@@ -52,6 +52,10 @@ configurar endpoints, headers ni secretos de firma.
 ```
 
 ## Registro de cambios
+
+### 2.2.1
+- Muestra la fotografía principal en las tarjetas por defecto y actualiza instalaciones existentes.
+- Convierte las URLs de fotos del CRM a URLs absolutas utilizables desde WordPress.
 
 ### 2.2.0
 - Publicación configurable por tipo de inventario, categoría y productos seleccionados desde el CRM.

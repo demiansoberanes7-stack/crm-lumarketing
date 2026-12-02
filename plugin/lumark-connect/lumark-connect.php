@@ -3,7 +3,7 @@
  * Plugin Name: Lumark Connect
  * Plugin URI: https://lumarkpropiedades.com/
  * Description: Vincula WordPress con Lumark CRM usando solo URL y API Key. Sincroniza productos o propiedades autorizados, webhooks firmados y diseño configurable.
- * Version: 2.2.0
+ * Version: 2.2.1
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * License: MIT
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('LUMARK_CONNECT_VERSION', '2.2.0');
+define('LUMARK_CONNECT_VERSION', '2.2.1');
 define('LUMARK_CONNECT_FILE', __FILE__);
 define('LUMARK_CONNECT_PATH', plugin_dir_path(__FILE__));
 define('LUMARK_CONNECT_URL', plugin_dir_url(__FILE__));
@@ -26,11 +26,30 @@ require_once LUMARK_CONNECT_PATH . 'admin/class-lumark-admin.php';
 require_once LUMARK_CONNECT_PATH . 'public/class-lumark-shortcodes.php';
 
 function lumark_connect_boot(): void {
+    lumark_connect_upgrade_settings();
     Lumark_Connect_Admin::instance();
     Lumark_Connect_Shortcodes::instance();
     Lumark_Connect_Webhooks::instance();
 }
 add_action('plugins_loaded', 'lumark_connect_boot');
+
+/** Adds the primary image to legacy default cards without replacing custom choices. */
+function lumark_connect_upgrade_settings(): void {
+    $settings = get_option('lumark_connect_settings', null);
+    if (!is_array($settings)) return;
+    $version = (string) ($settings['lumark_connect_settings_version'] ?? '');
+    if (version_compare($version, '2.2.1', '>=')) return;
+
+    $legacyDefault = ['name', 'precio', 'descripcion'];
+    $cardFields = array_values(array_filter((array) ($settings['card_fields'] ?? []), 'is_string'));
+    $visibleFields = array_values(array_filter((array) ($settings['visible_fields'] ?? []), 'is_string'));
+    if ($cardFields === $legacyDefault && in_array('fotoPrincipal', $visibleFields, true)) {
+        $cardFields[] = 'fotoPrincipal';
+        $settings['card_fields'] = $cardFields;
+    }
+    $settings['lumark_connect_settings_version'] = '2.2.1';
+    update_option('lumark_connect_settings', $settings);
+}
 
 function lumark_connect_intervals(array $schedules): array {
     $seconds = max(60, (int) (Lumark_Connect_Permissions::settings()['sync_interval'] ?? 300));
@@ -61,7 +80,7 @@ function lumark_connect_activate(): void {
         'field_labels' => [],
         'field_formats' => [],
         'field_order' => [],
-        'card_fields' => ['name', 'precio', 'descripcion'],
+        'card_fields' => ['fotoPrincipal', 'name', 'precio', 'descripcion'],
         'detail_fields' => ['name', 'descripcion', 'precio', 'caracteristicas', 'galeria'],
         'alternate_text' => [],
         'timeout' => 15,
@@ -84,6 +103,7 @@ function lumark_connect_activate(): void {
         'box_shadow' => '0 2px 12px rgba(0,0,0,.08)',
         'spacing' => '16px',
         'custom_css' => '',
+        'lumark_connect_settings_version' => '2.2.1',
     ]);
     add_option('lumark_connect_inventory', ['items' => [], 'total' => 0, 'synced_at' => 0]);
     add_option('lumark_connect_presets', []);

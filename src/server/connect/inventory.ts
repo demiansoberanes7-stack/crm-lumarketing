@@ -1,7 +1,9 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { getEnv } from "@/lib/env";
 import { CONNECT_PRIVATE_FIELDS } from "@/lib/connect/contract";
+import { absoluteConnectAssetUrl } from "@/lib/connect/catalog";
 import { connectInventoryTypesForRules, matchesConnectPublicationRules } from "@/lib/connect/publication-rules";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import type { ConnectAuth } from "./auth";
@@ -61,6 +63,7 @@ async function toPublic(
     primaryImagesByProducts(organizationId, ids),
     galleryByProducts(organizationId, ids),
   ]);
+  const crmBaseUrl = getEnv().APP_BASE_URL;
   return products.map((p) => {
     const row: Record<string, unknown> = {
       id: p.id,
@@ -73,8 +76,10 @@ async function toPublic(
       caracteristicas: p.caracteristicas ?? {},
       disponibilidad: p.estado === "disponible",
       destacada: p.caracteristicas?.Destacada === "true",
-      fotoPrincipal: primary[p.id]?.url ?? null,
-      galeria: (galleries[p.id] ?? []).map((img) => img.url),
+      fotoPrincipal: primary[p.id]?.url ? absoluteConnectAssetUrl(primary[p.id]!.url, crmBaseUrl) : null,
+      galeria: (galleries[p.id] ?? [])
+        .map((img) => absoluteConnectAssetUrl(img.url, crmBaseUrl))
+        .filter((url): url is string => url !== null),
     };
     return pick(row, fields) as PublicProperty;
   });

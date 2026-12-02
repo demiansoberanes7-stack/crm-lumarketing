@@ -1,6 +1,16 @@
 export const CONNECT_INVENTORY_TYPES = ["producto", "inmueble"] as const;
 export type ConnectInventoryType = (typeof CONNECT_INVENTORY_TYPES)[number];
 
+/** El plugin se ejecuta en otro dominio: toda URL de media debe ser absoluta. */
+export function absoluteConnectAssetUrl(value: string, crmBaseUrl: string): string | null {
+  try {
+    const url = new URL(value, `${crmBaseUrl.replace(/\/+$/, "")}/`);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function normalizedKey(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
