@@ -114,10 +114,8 @@ final class Lumark_Connect_Client {
             array_keys(Lumark_Connect_Permissions::CATALOG)
         ));
         $fields = Lumark_Connect_Permissions::clean_fields((array) ($integration['fields'] ?? []));
-        $enabled = array_values(array_intersect(
-            (array) (Lumark_Connect_Permissions::settings()['enabled_permissions'] ?? $granted),
-            $granted
-        ));
+        $storedEnabled = (array) (Lumark_Connect_Permissions::settings()['enabled_permissions'] ?? []);
+        $enabled = array_values(array_intersect($storedEnabled ?: $granted, $granted));
         self::update([
             'crm_base_url' => $base,
             'api_key' => $key,

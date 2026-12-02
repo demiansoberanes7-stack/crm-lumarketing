@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { decryptSecret } from "@/lib/crypto";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { eq } from "drizzle-orm";
@@ -48,8 +49,6 @@ export async function POST(req: Request): Promise<Response> {
     return apiError(422, "invalid_webhook_url", err instanceof Error ? err.message : "URL no válida");
   }
 
-  const secret = `lmw_${randomBytes(32).toString("base64url")}`;
-  const enc = encryptSecret(secret);
   const events = normalizeEvents(body.data.events ?? []);
   const target = await getDb()
     .select()
@@ -67,13 +66,31 @@ export async function POST(req: Request): Promise<Response> {
     return apiError(403, "site_mismatch", "La URL del sitio no coincide con la integración registrada.");
   }
 
+  // Si el sitio ya registró esta misma URL, conserva su secreto: la prueba se
+  // envía con el secreto que WordPress ya tiene guardado. Generar uno nuevo aquí
+  // hacía que la verificación fallara siempre por carrera.
+  const sameUrl = target[0].webhookUrl === body.data.url;
+  const hasSecret = Boolean(
+    target[0].webhookSecretCipher && target[0].webhookSecretIv && target[0].webhookSecretTag
+  );
+  const secret = sameUrl && hasSecret
+    ? decryptSecret({
+        cipher: target[0].webhookSecretCipher!,
+        iv: target[0].webhookSecretIv!,
+        tag: target[0].webhookSecretTag!,
+      })
+    : `lmw_${randomBytes(32).toString("base64url")}`;
+  const enc = sameUrl && hasSecret ? null : encryptSecret(secret);
+
   await getDb()
     .update(schema.connectIntegration)
     .set({
       webhookUrl: body.data.url,
-      webhookSecretCipher: enc.cipher,
-      webhookSecretIv: enc.iv,
-      webhookSecretTag: enc.tag,
+      ...(enc ? {
+        webhookSecretCipher: enc.cipher,
+        webhookSecretIv: enc.iv,
+        webhookSecretTag: enc.tag,
+      } : {}),
       webhookEvents: events,
       updatedAt: new Date(),
     })
