@@ -189,7 +189,13 @@ final class Lumark_Connect_Admin {
         echo '<section class="lumark-panel">';
         $method = 'tab_' . $tab;
         $this->$method();
-        echo '</section></form></div>';
+        echo '</section>';
+        if ($tab === 'permisos') {
+            echo '<p class="submit"><button type="submit" class="button button-primary">'
+                . esc_html__('Guardar permisos y campos', 'lumark-connect')
+                . '</button></p>';
+        }
+        echo '</form></div>';
     }
 
     private function status_label(): string {

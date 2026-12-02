@@ -76,7 +76,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.2.1"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.2.2"');
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
   });
 
@@ -190,6 +190,12 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     const catalogUi = read("src", "components", "catalog", "catalog-client.tsx");
     expect(catalogUi).toContain('categoria: "Categoría"');
     expect(catalogUi).toContain('id="prod-categoria"');
+  });
+
+  it("muestra un botón de guardado en la pestaña de permisos y campos", () => {
+    expect(admin).toContain("if ($tab === 'permisos')");
+    expect(admin).toContain("Guardar permisos y campos");
+    expect(admin).toContain('name="lc_action" value="save"');
   });
 
   it("acepta la clave de conexión lmk1 como credencial del plugin anterior", () => {
