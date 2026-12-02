@@ -46,8 +46,8 @@ final class Lumark_Connect_Admin {
 
         if ($action === 'connect') {
             $result = Lumark_Connect_Client::connect(
-                esc_url_raw(wp_unslash($_POST['crm_url'] ?? '')),
-                sanitize_text_field(wp_unslash($_POST['api_key'] ?? ''))
+                sanitize_text_field(wp_unslash($_POST['connection_key'] ?? $_POST['api_key'] ?? '')),
+                esc_url_raw(wp_unslash($_POST['crm_url'] ?? ''))
             );
             if ($result['ok']) {
                 $webhook = Lumark_Connect_Client::register_webhook();
@@ -210,7 +210,7 @@ final class Lumark_Connect_Admin {
     private function welcome(): void {
         echo '<header class="lumark-header"><div><p class="lumark-eyebrow">LUMARK CONNECT</p>'
             . '<h1>Conecta tu sitio con Lumark CRM</h1>'
-            . '<p class="lumark-lead">Solo necesitas dos datos: la URL de tu CRM y tu API Key. Todo lo demás se descubre automáticamente.</p></div></header>';
+            . '<p class="lumark-lead">Pega una sola clave de conexión. La URL del CRM y los permisos se descubren automáticamente.</p></div></header>';
         if (isset($_GET['lc_notice'])) {
             printf('<div class="notice notice-%s is-dismissible"><p>%s</p></div>',
                 $_GET['lc_notice'] === 'ok' ? 'success' : 'error',
@@ -221,16 +221,15 @@ final class Lumark_Connect_Admin {
         wp_nonce_field('lumark_connect', 'lc_nonce');
         echo '<input type="hidden" name="lc_action" value="connect"><input type="hidden" name="lc_tab" value="inicio">';
         echo '<h2>Conectar con Lumark CRM</h2>';
-        echo '<label>URL del CRM<input type="url" name="crm_url" required placeholder="https://tu-crm.com" value="' . esc_attr((string) (Lumark_Connect_Permissions::settings()['crm_base_url'] ?? '')) . '"></label>';
-        echo '<label>API Key<input type="text" name="api_key" required autocomplete="off" placeholder="lmk_live_..."></label>';
+        echo '<label>Clave de conexión<input type="text" name="connection_key" required autocomplete="off" placeholder="lmk1...." value=""></label>';
         echo '<button type="submit" class="button button-primary button-hero">' . esc_html__('Conectar con Lumark CRM', 'lumark-connect') . '</button>';
-        echo '<p class="lumark-hint">' . esc_html__('Obtén ambos datos en Lumark CRM → Configuración → Integraciones → Lumark Connect.', 'lumark-connect') . '</p>';
+        echo '<p class="lumark-hint">' . esc_html__('Obtén la clave en Lumark CRM → Configuración → Integraciones → Lumark Connect.', 'lumark-connect') . '</p>';
         echo '</form>';
         echo '<aside class="lumark-guide"><h2>Cómo empezar</h2><ol>'
             . '<li>Descarga el plugin desde el CRM e instálalo aquí.</li>'
-            . '<li>En el CRM crea una integración con el dominio de este sitio.</li>'
-            . '<li>Copia la URL del CRM y la API Key.</li>'
-            . '<li>Pega ambos valores y pulsa Conectar.</li>'
+            . '<li>En el CRM escribe la URL de este sitio y genera la clave.</li>'
+            . '<li>Copia la clave de conexión.</li>'
+            . '<li>Pega la clave aquí y pulsa Conectar.</li>'
             . '<li>El plugin descubre permisos, registra el webhook y sincroniza el inventario.</li>'
             . '</ol></aside></div>';
         echo '</div>';
@@ -262,7 +261,7 @@ final class Lumark_Connect_Admin {
         $s = Lumark_Connect_Permissions::settings();
         echo '<h2>Conexión</h2>';
         echo '<p><strong>URL del CRM:</strong> <code>' . esc_url((string) $s['crm_base_url']) . '</code></p>';
-        echo '<p><strong>API Key:</strong> <code>' . esc_html(substr((string) $s['api_key'], 0, 12)) . '••••••••</code></p>';
+        echo '<p><strong>Clave de conexión:</strong> <code>' . esc_html(substr((string) $s['api_key'], 0, 12)) . '••••••••</code></p>';
         echo '<p><strong>Última comunicación:</strong> ' . esc_html(!empty($s['last_success']) ? date_i18n('d/m/Y H:i', (int) $s['last_success']) : __('nunca', 'lumark-connect')) . '</p>';
         echo '<h3>' . esc_html__('Opciones avanzadas', 'lumark-connect') . '</h3>';
         $this->number('timeout', __('Tiempo de espera (s)', 'lumark-connect'), (int) ($s['timeout'] ?? 15));

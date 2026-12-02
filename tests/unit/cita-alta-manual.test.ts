@@ -56,6 +56,13 @@ describe("buildDraft", () => {
     expect(draft.ok && draft.draft.assignedUserId).toBe("user_1");
   });
 
+  it("rechaza localmente fechas posteriores a la ventana permitida", () => {
+    expect(buildDraft({ ...base, day: "2026-12-17", maxDate: "2026-12-08" })).toEqual({
+      ok: false,
+      error: "Solo se pueden agendar citas hasta 2026-12-08.",
+    });
+  });
+
   it("un bloqueo no es una reunión con nadie: sin contacto ni motivo", () => {
     const draft = buildDraft({
       ...base,

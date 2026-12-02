@@ -49,6 +49,29 @@ export const CONNECT_PUBLIC_FIELDS = [
   "destacada",
 ] as const;
 
+/** Permisos y campos con los que se crea una integración desde el formulario simple. */
+export const CONNECT_DEFAULT_PERMISSIONS = [
+  "inventory.read",
+  "property.read",
+  "photo.read",
+  "price.read",
+  "features.read",
+  "availability.read",
+  "webhook.receive",
+] as const;
+
+export const CONNECT_DEFAULT_FIELDS = [
+  "id",
+  "name",
+  "descripcion",
+  "precio",
+  "moneda",
+  "caracteristicas",
+  "fotoPrincipal",
+  "galeria",
+  "disponibilidad",
+] as const;
+
 export const CONNECT_EVENTS = [
   "propiedad.creada",
   "propiedad.actualizada",

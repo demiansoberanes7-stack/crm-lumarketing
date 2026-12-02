@@ -24,7 +24,7 @@ describe("responsables de clientes y registros relacionados", () => {
     const offers = read("src", "server", "offers", "service.ts");
     const rentals = read("src", "server", "rentas", "service.ts");
     const bookings = read("src", "app", "api", "bookings", "route.ts");
-    expect(projects).toContain("linkedContact?.assignedUserId");
+    expect(projects).toContain("inheritedAssignee = contact.assignedUserId");
     expect(offers).toContain("contact.assignedUserId");
     expect(rentals).toContain("contact.assignedUserId");
     expect(bookings).toContain("contact?.assignedUserId");

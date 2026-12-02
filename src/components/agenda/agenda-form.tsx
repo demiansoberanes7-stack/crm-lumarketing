@@ -69,6 +69,7 @@ export type DraftInput = {
   notes: string;
   timezone: string;
   assignedUserId?: string | null;
+  maxDate?: string;
 };
 
 export function buildDraft(
@@ -76,6 +77,9 @@ export function buildDraft(
 ): { ok: true; draft: NewBookingDraft } | { ok: false; error: string } {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.day))
     return { ok: false, error: "Falta la fecha." };
+  if (input.maxDate && input.day > input.maxDate) {
+    return { ok: false, error: `Solo se pueden agendar citas hasta ${input.maxDate}.` };
+  }
   if (minutesOfHHMM(input.start) === null)
     return { ok: false, error: "Falta una hora de inicio válida (HH:MM)." };
   if (input.durationMinutes < 5 || input.durationMinutes > 600)
@@ -176,6 +180,7 @@ export function AgendaForm({
       kind,
       contactId,
       assignedUserId,
+      maxDate,
       day,
       start,
       durationMinutes: effectiveDuration,
@@ -266,7 +271,7 @@ export function AgendaForm({
             step={300}
             value={start}
             onChange={(e) => setStart(e.target.value)}
-            className="w-36"
+            className="w-40 pr-10"
           />
         </div>
       </div>

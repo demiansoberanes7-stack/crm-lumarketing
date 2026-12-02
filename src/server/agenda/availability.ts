@@ -273,6 +273,7 @@ export function slotRejectionMessage(input: {
   }
   const minStart = now.getTime() + settings.minNoticeHours * 3_600_000;
   if (target < minStart) {
+    if (settings.minNoticeHours === 0) return "Ese horario ya pasó.";
     return settings.minNoticeHours === 1
       ? "Se necesita al menos 1 hora de anticipación."
       : `Se necesitan al menos ${settings.minNoticeHours} horas de anticipación.`;

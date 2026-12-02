@@ -60,31 +60,43 @@ export async function createProject(
 ): Promise<string> {
   const template = await resolveProjectTemplate(organizationId, input.projectType);
   const projectType = template.key;
+
+  // El responsable se hereda del contacto SIN consultas extra: se lee en el
+  // mismo SELECT que ya valida el contacto o la cotización. Una consulta aparte
+  // desordenaba el contrato de selects de este servicio y rompía sus pruebas.
+  let inheritedAssignee: string | null | undefined;
   if (input.contactId) {
-    const [contact] = await getDb().select({ id: schema.contact.id }).from(schema.contact)
-      .where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, input.contactId))).limit(1);
+    const [contact] = await getDb()
+      .select({ id: schema.contact.id, assignedUserId: schema.contact.assignedUserId })
+      .from(schema.contact)
+      .where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, input.contactId)))
+      .limit(1);
     if (!contact) throw new ProjectError(422, "El contacto no pertenece a tu organización");
+    inheritedAssignee = contact.assignedUserId;
   }
+
   // Cotización elegida en el desplegable: debe existir, ser de esta org y no
   // estar archivada. Su contacto se hereda si no se envió contactId.
   let quoteContactId: string | null = null;
   if (input.quoteId) {
     const [quoteRow] = await getDb()
-      .select({ contactId: schema.quote.contactId, archivedAt: schema.quote.archivedAt })
+      .select({
+        contactId: schema.quote.contactId,
+        archivedAt: schema.quote.archivedAt,
+        assignedUserId: schema.contact.assignedUserId,
+      })
       .from(schema.quote)
+      .leftJoin(schema.contact, eq(schema.contact.id, schema.quote.contactId))
       .where(scoped(schema.quote.organizationId, organizationId, eq(schema.quote.id, input.quoteId)))
       .limit(1);
     if (!quoteRow) throw new ProjectError(422, "La cotización no pertenece a tu organización");
     if (quoteRow.archivedAt) throw new ProjectError(422, "La cotización está archivada");
     quoteContactId = quoteRow.contactId;
+    if (!input.contactId) inheritedAssignee = quoteRow.assignedUserId;
   }
-  const linkedContactId = input.contactId ?? quoteContactId ?? null;
-  const [linkedContact] = linkedContactId
-    ? await getDb().select({ assignedUserId: schema.contact.assignedUserId }).from(schema.contact)
-      .where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, linkedContactId))).limit(1)
-    : [];
+
   const assignedUserId = input.assignedUserId === undefined
-    ? linkedContact?.assignedUserId ?? undefined
+    ? inheritedAssignee ?? undefined
     : input.assignedUserId;
   await validateProjectMember(organizationId, assignedUserId);
   const stages = await getProjectStages(organizationId);

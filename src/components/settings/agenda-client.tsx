@@ -228,7 +228,7 @@ export function AgendaClient() {
                           setIntervalAt(day.key, i, { start: e.target.value })
                         }
                         aria-label={`${day.label}: hora de inicio`}
-                        className="w-full min-w-0 sm:w-28"
+                        className="w-full min-w-0 pr-10 sm:w-40"
                       />
                       <span className="hidden text-text-3 sm:inline">a</span>
                       <Input
@@ -238,7 +238,7 @@ export function AgendaClient() {
                           setIntervalAt(day.key, i, { end: e.target.value })
                         }
                         aria-label={`${day.label}: hora de cierre`}
-                        className="w-full min-w-0 sm:w-28"
+                        className="w-full min-w-0 pr-10 sm:w-40"
                       />
                       <button
                         type="button"

@@ -1,7 +1,7 @@
-# Lumark Connect 2.0.0
+# Lumark Connect 2.1.0
 
 Plugin de WordPress que publica el inventario inmobiliario de Lumark CRM.
-La conexión estándar requiere únicamente **URL del CRM + API Key**.
+La conexión requiere únicamente **una clave de conexión** que incluye la URL del CRM.
 
 ## Requisitos
 
@@ -13,7 +13,7 @@ La conexión estándar requiere únicamente **URL del CRM + API Key**.
 
 1. En el CRM: Configuración → Integraciones → WordPress → Lumark Connect → Conectar sitio web.
 2. Descargar el ZIP e instalarlo en WordPress.
-3. En WordPress: Lumark Connect → pegar URL del CRM y API Key → Conectar.
+3. En WordPress: Lumark Connect → pegar la clave de conexión → Conectar.
 4. El plugin descubre permisos, campos y endpoints; registra el webhook y sincroniza.
 5. Diseñar el inventario, generar el shortcode y publicarlo.
 
@@ -51,8 +51,11 @@ configurar endpoints, headers ni secretos de firma.
 
 ## Registro de cambios
 
+### 2.1.0
+- Conexión con una sola clave que incluye la URL del CRM.
+
 ### 2.0.0
-- Conexión solo con URL + API Key y handshake con descubrimiento automático.
+- Conexión con una sola clave y handshake con descubrimiento automático.
 - Registro automático y verificado de webhooks.
 - Sincronización con WP-Cron, paginación completa y almacenamiento local.
 - Panel progresivo: bienvenida, 8 secciones, vista previa y generador visual.

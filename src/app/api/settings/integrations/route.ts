@@ -5,7 +5,14 @@ import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
 import { parseBody, withOwner, apiError } from "@/lib/api";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
-import { CONNECT_PERMISSIONS, CONNECT_PUBLIC_FIELDS, CONNECT_EVENTS } from "@/lib/connect/contract";
+import {
+  CONNECT_PERMISSIONS,
+  CONNECT_PUBLIC_FIELDS,
+  CONNECT_EVENTS,
+  CONNECT_DEFAULT_PERMISSIONS,
+  CONNECT_DEFAULT_FIELDS,
+} from "@/lib/connect/contract";
+import { buildConnectionKey } from "@/lib/connect/connection-key";
 import {
   createCredentials,
   normalizePermissions,
@@ -23,12 +30,8 @@ import { getEnv } from "@/lib/env";
 export const dynamic = "force-dynamic";
 
 const createSchema = z.object({
-  name: z.string().min(2).max(200),
   siteUrl: z.string().min(3).max(1024),
   environment: z.enum(["local", "pruebas", "produccion"]).default("produccion"),
-  description: z.string().max(1000).optional(),
-  permissions: z.array(z.enum(CONNECT_PERMISSIONS)).min(1),
-  fields: z.array(z.enum(CONNECT_PUBLIC_FIELDS)).min(1),
 });
 
 const updateSchema = z.object({
@@ -119,7 +122,7 @@ export const GET = withOwner(async (session) => {
   const zipBytes = existsSync(zipPath) ? readFileSync(zipPath) : null;
   const plugin = {
     name: "Lumark Connect",
-    version: "2.0.0",
+    version: "2.1.0",
     description: "Publica el inventario de Lumark CRM en WordPress mediante URL y API Key.",
     requiresWordPress: "6.4+",
     requiresPHP: "8.1+",
@@ -158,16 +161,19 @@ export const POST = withOwner(async (session, req: Request) => {
   const creds = await createCredentials();
   const id = newId("connectIntegration");
   const publicId = `int_${randomBytes(12).toString("hex")}`;
+  const permissions = [...CONNECT_DEFAULT_PERMISSIONS];
+  const fields = [...CONNECT_DEFAULT_FIELDS];
+  const name = site.hostname.replace(/^www\./, "");
   await getDb().insert(schema.connectIntegration).values({
     id,
     organizationId: session.organizationId,
     publicId,
-    name: body.data.name,
+    name,
     siteUrl: site.toString(),
     environment: body.data.environment,
-    description: body.data.description ?? null,
-    permissions: normalizePermissions(body.data.permissions),
-    publicFields: normalizeFields(body.data.fields),
+    description: null,
+    permissions: normalizePermissions(permissions),
+    publicFields: normalizeFields(fields),
     publishRules: { modo: "todas" },
     webhookEvents: [],
     status: "activa",
@@ -180,16 +186,19 @@ export const POST = withOwner(async (session, req: Request) => {
     keyHash: creds.apiKeyHash,
     secretHash: creds.apiSecretHash,
     name: "Principal",
-    permissions: normalizePermissions(body.data.permissions),
+    permissions: normalizePermissions(permissions),
   });
+  const crmUrl = getEnv().APP_BASE_URL.replace(/\/$/, "");
   return Response.json({
     integration: publicIntegration({
       ...(await getDb().select().from(schema.connectIntegration).where(eq(schema.connectIntegration.id, id)).limit(1))[0]!,
     }),
     credentials: {
+      connectionKey: buildConnectionKey(crmUrl, creds.apiKey),
       apiKey: creds.apiKey,
       integrationId: publicId,
       apiBaseUrl: "/api/connect/v1",
+      crmUrl,
     },
   }, { status: 201 });
 });
@@ -293,9 +302,14 @@ export const PUT = withOwner(async (session, req: Request) => {
     permissions: perms,
     expiresAt: d.expiresInDays ? new Date(Date.now() + d.expiresInDays * 86_400_000) : null,
   });
+  const crmUrl = getEnv().APP_BASE_URL.replace(/\/$/, "");
   return Response.json({
     ok: true,
-    credentials: { apiKey: creds.apiKey, apiSecret: creds.apiSecret, keyPrefix: creds.apiKey.slice(0, 16) },
+    credentials: {
+      connectionKey: buildConnectionKey(crmUrl, creds.apiKey),
+      apiKey: creds.apiKey,
+      keyPrefix: creds.apiKey.slice(0, 16),
+    },
   }, { status: 201 });
 });
 

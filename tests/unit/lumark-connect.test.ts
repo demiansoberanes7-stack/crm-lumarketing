@@ -12,6 +12,7 @@ const integrationApi = read("src", "app", "api", "settings", "integrations", "ro
 const publicApi = read("src", "app", "api", "connect", "v1", "inventory", "route.ts");
 const plugin = read("plugin", "lumark-connect", "includes", "class-lumark-permissions.php");
 const client = read("plugin", "lumark-connect", "includes", "class-lumark-client.php");
+const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
 
 describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
   it("define permisos granulares y bloquea escritura en WordPress", () => {
@@ -23,6 +24,15 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(client).toContain("wp_remote_post");
     expect(client).toContain("register_webhook");
     expect(client).not.toContain('api_secret');
+  });
+
+  it("conecta con una sola clave de conexión que incluye la URL del CRM", () => {
+    expect(integrationApi).toContain("buildConnectionKey");
+    expect(integrationApi).toContain("connectionKey: buildConnectionKey");
+    expect(client).toContain("parse_connection_key");
+    expect(client).toContain("str_starts_with($value, 'lmk1.')");
+    expect(admin).toContain('name="connection_key"');
+    expect(admin).not.toContain('name="crm_url" required');
   });
 
   it("conecta solo con URL y API Key y descubre el protocolo", () => {

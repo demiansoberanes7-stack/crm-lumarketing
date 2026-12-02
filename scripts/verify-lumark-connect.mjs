@@ -41,6 +41,7 @@ for (const symbol of [
   "hash_hmac", "hash_equals", "wp_verify_nonce", "register_activation_hook",
   "X-Lumark-Signature", "X-API-Key", "lumark_inventory", "lumark_property",
   "api/connect/v1/integrations", "webhooks/register",
+  "lmk1.", "parse_connection_key", "connection_key",
 ]) {
   if (!all.includes(symbol)) failures.push(`falta símbolo ${symbol}`);
 }

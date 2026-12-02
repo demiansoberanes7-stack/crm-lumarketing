@@ -55,11 +55,48 @@ final class Lumark_Connect_Client {
         return $parts['scheme'] === 'http' && in_array($host, ['localhost', '127.0.0.1', '::1'], true);
     }
 
-    /** Handshake: URL + API Key descubren toda la configuración. */
-    public static function connect(string $base, string $key): array {
-        if ($base === '') return self::error(__('Introduce la URL del CRM.', 'lumark-connect'));
-        if ($key === '') return self::error(__('Introduce la API Key.', 'lumark-connect'));
-        $base = rtrim($base, '/');
+    /**
+     * Clave de conexión de un solo campo: contiene la URL del CRM y la API Key.
+     * Acepta también la pareja URL + API Key de versiones anteriores.
+     */
+    public static function parse_connection_key(string $value): array {
+        $value = trim($value);
+        if (str_starts_with($value, 'lmk1.')) {
+            $encoded = substr($value, 5);
+            $encoded = strtr($encoded, '-_', '+/');
+            $encoded .= str_repeat('=', (4 - strlen($encoded) % 4) % 4);
+            $json = base64_decode($encoded, true);
+            if ($json === false) return self::error(__('La clave de conexión no es válida.', 'lumark-connect'));
+            $data = json_decode($json, true);
+            if (!is_array($data) || ($data['v'] ?? 0) !== 1) {
+                return self::error(__('La clave de conexión no es válida.', 'lumark-connect'));
+            }
+            $url = rtrim((string) ($data['u'] ?? ''), '/');
+            $key = (string) ($data['k'] ?? '');
+            if ($url === '' || $key === '' || !self::valid_url($url)) {
+                return self::error(__('La clave de conexión no es válida.', 'lumark-connect'));
+            }
+            return ['ok' => true, 'base' => $url, 'key' => $key, 'message' => ''];
+        }
+        return ['ok' => false, 'base' => '', 'key' => '', 'message' => ''];
+    }
+
+    /** Handshake: una clave de conexión (o URL + API Key) descubre toda la configuración. */
+    public static function connect(string $baseOrKey, string $keyOrBase = ''): array {
+        $parsed = self::parse_connection_key($baseOrKey);
+        if ($parsed['ok']) {
+            $base = (string) $parsed['base'];
+            $key = (string) $parsed['key'];
+        } elseif (self::valid_url(rtrim($keyOrBase, '/'))) {
+            // Compatibilidad: el formulario anterior enviaba URL y API Key por separado.
+            $base = rtrim($keyOrBase, '/');
+            $key = $baseOrKey;
+        } else {
+            $base = rtrim($baseOrKey, '/');
+            $key = $keyOrBase;
+        }
+        if ($base === '') return self::error(__('Introduce la clave de conexión.', 'lumark-connect'));
+        if ($key === '') return self::error(__('Introduce la clave de conexión.', 'lumark-connect'));
         $result = self::request('api/connect/v1/integrations', [], true, $base, $key);
         if (!$result['ok']) return $result;
         $body = $result['body'];

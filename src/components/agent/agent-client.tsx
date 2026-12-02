@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Package, Plus, Trash2, Clock, Globe, Building2 } from "lucide-react";
+import { Package, Plus, Trash2, Clock, Globe, Building2, GripVertical, ArrowUp, ArrowDown } from "lucide-react";
 import { AiProviderCard } from "@/components/settings/ai-provider-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,27 @@ import { AgentActivity } from "./agent-activity";
 
 function sameChannels(a: readonly Channel[], b: readonly Channel[]): boolean {
   return a.length === b.length && a.every((channel) => b.includes(channel));
+}
+
+type PipelineKeywordBlock = { keyword: string; stage: string };
+
+function parseRuleBlocks(value: string | null): string[] {
+  return (value ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+function parsePipelineBlocks(value: string | null): PipelineKeywordBlock[] {
+  return (value ?? "").split(/\r?\n/).map((line) => {
+    const [keyword = "", stage = ""] = line.split("→");
+    return { keyword: keyword.trim(), stage: stage.trim() };
+  }).filter((block) => block.keyword || block.stage);
+}
+
+function moveBlock<T>(items: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items;
+  const next = [...items];
+  const [item] = next.splice(from, 1);
+  if (item !== undefined) next.splice(to, 0, item);
+  return next;
 }
 
 const AGENT_TABS = [
@@ -368,7 +389,24 @@ function ProfileSection({
   onSave: (patch: Partial<Profile>) => Promise<void>;
 }) {
   const [form, setForm] = useState(profile);
-  useEffect(() => setForm(profile), [profile]);
+  const [escalationBlocks, setEscalationBlocks] = useState(() => parseRuleBlocks(profile.escalationRules));
+  const [pipelineBlocks, setPipelineBlocks] = useState(() => parsePipelineBlocks(profile.pipelineKeywords));
+  const [draggingRule, setDraggingRule] = useState<number | null>(null);
+  const [draggingKeyword, setDraggingKeyword] = useState<number | null>(null);
+  useEffect(() => {
+    setForm(profile);
+    setEscalationBlocks(parseRuleBlocks(profile.escalationRules));
+    setPipelineBlocks(parsePipelineBlocks(profile.pipelineKeywords));
+  }, [profile]);
+
+  function save() {
+    const escalationRules = escalationBlocks.map((rule) => rule.trim()).filter(Boolean).join("\n") || null;
+    const pipelineKeywords = pipelineBlocks
+      .filter(({ keyword, stage }) => keyword.trim() && stage.trim())
+      .map(({ keyword, stage }) => `${keyword.trim()} → ${stage.trim()}`)
+      .join("\n") || null;
+    void onSave({ ...form, escalationRules, pipelineKeywords });
+  }
 
   return (
     <Card>
@@ -406,28 +444,131 @@ function ProfileSection({
             onChange={(e) => setForm({ ...form, instructions: e.target.value })}
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="agent-escalation">Reglas de escalado</Label>
-          <Textarea
-            id="agent-escalation"
-            rows={3}
-            placeholder="Cuándo pasar la conversación a un humano…"
-            value={form.escalationRules ?? ""}
-            onChange={(e) => setForm({ ...form, escalationRules: e.target.value })}
-          />
+        <div className="space-y-2" data-agent-escalation-blocks>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Label>Reglas de escalado</Label>
+              <p className="text-xs text-muted-foreground">Arrastra los bloques para ordenar cuándo pasar a un asesor.</p>
+            </div>
+            <Button type="button" size="sm" variant="outline" onClick={() => setEscalationBlocks((items) => [...items, ""])}>
+              <Plus className="h-4 w-4" /> Agregar regla
+            </Button>
+          </div>
+          {escalationBlocks.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Sin reglas. Agrega una para definir cuándo debe intervenir una persona.</p>
+          ) : (
+            <ol className="space-y-2">
+              {escalationBlocks.map((rule, index) => (
+                <li
+                  key={`rule-${index}`}
+                  data-agent-rule-block
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const from = Number(event.dataTransfer.getData("text/plain"));
+                    setEscalationBlocks((items) => moveBlock(items, from, index));
+                    setDraggingRule(null);
+                  }}
+                  className={cn("flex items-start gap-2 rounded-lg border bg-card p-2 shadow-sm transition-opacity", draggingRule === index && "opacity-50")}
+                >
+                  <button
+                    type="button"
+                    draggable
+                    aria-label={`Arrastrar regla ${index + 1}`}
+                    title="Arrastrar para ordenar"
+                    onDragStart={(event) => {
+                      setDraggingRule(index);
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", String(index));
+                    }}
+                    onDragEnd={() => setDraggingRule(null)}
+                    className="mt-1 cursor-grab rounded p-1 text-muted-foreground active:cursor-grabbing"
+                  >
+                    <GripVertical className="h-4 w-4" />
+                  </button>
+                  <Input
+                    aria-label={`Regla de escalado ${index + 1}`}
+                    value={rule}
+                    onChange={(event) => setEscalationBlocks((items) => items.map((item, itemIndex) => itemIndex === index ? event.target.value : item))}
+                    placeholder="Ej. Si hay una queja, transferir a un asesor"
+                    className="min-w-0 flex-1"
+                  />
+                  <div className="flex shrink-0">
+                    <Button type="button" size="icon" variant="ghost" disabled={index === 0} aria-label="Mover regla arriba" onClick={() => setEscalationBlocks((items) => moveBlock(items, index, index - 1))}><ArrowUp className="h-4 w-4" /></Button>
+                    <Button type="button" size="icon" variant="ghost" disabled={index === escalationBlocks.length - 1} aria-label="Mover regla abajo" onClick={() => setEscalationBlocks((items) => moveBlock(items, index, index + 1))}><ArrowDown className="h-4 w-4" /></Button>
+                    <Button type="button" size="icon" variant="ghost" aria-label={`Eliminar regla ${index + 1}`} onClick={() => setEscalationBlocks((items) => items.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="agent-pipeline-keywords">Palabras clave del pipeline</Label>
-          <Textarea
-            id="agent-pipeline-keywords"
-            rows={3}
-            placeholder={"cotización → Cotización\nperdido → Perdido\nganado → Cerrado"}
-            value={form.pipelineKeywords ?? ""}
-            onChange={(e) => setForm({ ...form, pipelineKeywords: e.target.value })}
-          />
-          <p className="text-xs text-muted-foreground">
-            Cuando un cliente envíe estas palabras, el agente moverá el lead a la etapa indicada automáticamente. Una keyword por línea: <code>palabra → nombre de etapa</code>
-          </p>
+        <div className="space-y-2" data-agent-pipeline-blocks>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Label>Estados y palabras clave del pipeline</Label>
+              <p className="text-xs text-muted-foreground">Cada bloque relaciona una palabra con el estado destino. Arrástralos para ordenar.</p>
+            </div>
+            <Button type="button" size="sm" variant="outline" onClick={() => setPipelineBlocks((items) => [...items, { keyword: "", stage: "" }])}>
+              <Plus className="h-4 w-4" /> Agregar estado
+            </Button>
+          </div>
+          {pipelineBlocks.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Sin reglas de estado. Agrega una palabra y el estado al que moverá el lead.</p>
+          ) : (
+            <ol className="space-y-2">
+              {pipelineBlocks.map((block, index) => (
+                <li
+                  key={`pipeline-${index}`}
+                  data-agent-pipeline-block
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const from = Number(event.dataTransfer.getData("text/plain"));
+                    setPipelineBlocks((items) => moveBlock(items, from, index));
+                    setDraggingKeyword(null);
+                  }}
+                  className={cn("flex items-start gap-2 rounded-lg border bg-card p-2 shadow-sm transition-opacity", draggingKeyword === index && "opacity-50")}
+                >
+                  <button
+                    type="button"
+                    draggable
+                    aria-label={`Arrastrar estado ${index + 1}`}
+                    title="Arrastrar para ordenar"
+                    onDragStart={(event) => {
+                      setDraggingKeyword(index);
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", String(index));
+                    }}
+                    onDragEnd={() => setDraggingKeyword(null)}
+                    className="mt-1 cursor-grab rounded p-1 text-muted-foreground active:cursor-grabbing"
+                  >
+                    <GripVertical className="h-4 w-4" />
+                  </button>
+                  <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+                    <Input
+                      aria-label={`Palabra clave ${index + 1}`}
+                      value={block.keyword}
+                      onChange={(event) => setPipelineBlocks((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, keyword: event.target.value } : item))}
+                      placeholder="Palabra clave"
+                    />
+                    <span className="hidden text-center text-muted-foreground sm:inline">→</span>
+                    <Input
+                      aria-label={`Estado destino ${index + 1}`}
+                      value={block.stage}
+                      onChange={(event) => setPipelineBlocks((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, stage: event.target.value } : item))}
+                      placeholder="Nombre del estado"
+                    />
+                  </div>
+                  <div className="flex shrink-0">
+                    <Button type="button" size="icon" variant="ghost" disabled={index === 0} aria-label="Mover estado arriba" onClick={() => setPipelineBlocks((items) => moveBlock(items, index, index - 1))}><ArrowUp className="h-4 w-4" /></Button>
+                    <Button type="button" size="icon" variant="ghost" disabled={index === pipelineBlocks.length - 1} aria-label="Mover estado abajo" onClick={() => setPipelineBlocks((items) => moveBlock(items, index, index + 1))}><ArrowDown className="h-4 w-4" /></Button>
+                    <Button type="button" size="icon" variant="ghost" aria-label={`Eliminar estado ${index + 1}`} onClick={() => setPipelineBlocks((items) => items.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="agent-greeting">Saludo</Label>
@@ -438,7 +579,7 @@ function ProfileSection({
             onChange={(e) => setForm({ ...form, greeting: e.target.value })}
           />
         </div>
-        <Button className="min-h-11" onClick={() => void onSave(form)}>Guardar comportamiento</Button>
+        <Button className="min-h-11" onClick={save}>Guardar comportamiento</Button>
       </CardContent>
     </Card>
   );
