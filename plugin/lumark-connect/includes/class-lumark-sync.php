@@ -55,7 +55,7 @@ final class Lumark_Connect_Sync {
             'synced_at' => time(),
             'api_version' => (string) (Lumark_Connect_Permissions::settings()['api_version'] ?? ''),
         ]);
-        self::report($count, time());
+        self::report(count($items), time());
         Lumark_Connect_Client::update([
             'connection_status' => 'connected',
             'last_sync' => time(),

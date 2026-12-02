@@ -74,6 +74,12 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(sync).toContain("self::report");
   });
 
+  it("reporta el total sincronizado sin variables indefinidas", () => {
+    const sync = read("plugin", "lumark-connect", "includes", "class-lumark-sync.php");
+    expect(sync).toContain("self::report(count($items), time());");
+    expect(sync).not.toContain("self::report($count, time());");
+  });
+
   it("nunca expone campos privados del CRM", () => {
     for (const field of ["cost", "commission", "owner", "documents", "organizationId"]) {
       expect(contract).toContain(`"${field}"`);

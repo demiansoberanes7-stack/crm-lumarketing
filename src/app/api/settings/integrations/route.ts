@@ -122,7 +122,7 @@ export const GET = withOwner(async (session) => {
   const zipBytes = existsSync(zipPath) ? readFileSync(zipPath) : null;
   const plugin = {
     name: "Lumark Connect",
-    version: "2.1.0",
+    version: "2.1.1",
     description: "Publica el inventario de Lumark CRM en WordPress mediante URL y API Key.",
     requiresWordPress: "6.4+",
     requiresPHP: "8.1+",
