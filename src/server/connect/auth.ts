@@ -10,6 +10,7 @@ import {
   type ConnectEvent,
 } from "@/lib/connect/contract";
 import { validateWebhookUrl } from "@/server/webhooks/url";
+import { parseConnectionKey } from "@/lib/connect/connection-key";
 
 export type ConnectAuth = {
   organizationId: string;
@@ -67,14 +68,19 @@ export async function authenticateApiKey(
   apiKey: string | null,
   apiSecret: string | null
 ): Promise<ConnectAuth | null> {
-  if (!apiKey || !apiKey.startsWith("lmk_")) return null;
+  if (!apiKey) return null;
+  // El plugin anterior guarda la clave de conexión completa en el campo de API
+  // Key. Se acepta para no exigirle al sitio una actualización del plugin.
+  const parsedKey = apiKey.startsWith("lmk1.") ? parseConnectionKey(apiKey) : null;
+  const rawKey = parsedKey?.k ?? apiKey;
+  if (!rawKey.startsWith("lmk_")) return null;
   const db = getDb();
   const keys = await db
     .select()
     .from(schema.connectApiKey)
     .where(
       and(
-        eq(schema.connectApiKey.keyHash, hashSecret(apiKey)),
+        eq(schema.connectApiKey.keyHash, hashSecret(rawKey)),
         isNull(schema.connectApiKey.revokedAt),
         or(
           isNull(schema.connectApiKey.expiresAt),

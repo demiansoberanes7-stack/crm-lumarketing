@@ -72,6 +72,13 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(inventory).toContain("if (!ALLOWED.has(key)) continue;");
   });
 
+  it("acepta la clave de conexión lmk1 como credencial del plugin anterior", () => {
+    expect(auth).toContain('apiKey.startsWith("lmk1.")');
+    expect(auth).toContain("parseConnectionKey(apiKey)");
+    expect(auth).toContain("const rawKey = parsedKey?.k ?? apiKey");
+    expect(auth).toContain("hashSecret(rawKey)");
+  });
+
   it("intersecta permisos concedidos con los de la clave y exige key vigente", () => {
     expect(auth).toContain("granted as Set<string>");
     expect(auth).toContain("isNull(schema.connectApiKey.revokedAt)");
