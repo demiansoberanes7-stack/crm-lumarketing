@@ -50,6 +50,7 @@ export function NewContactDialog({
   const [duplicado, setDuplicado] = useState<{ id: string; name: string } | null>(
     null
   );
+  const [activeTab, setActiveTab] = useState<"basicos" | "seguimiento">("basicos");
 
   const loadStages = useCallback(async () => {
     const pipeline = tipo === "cliente" ? "clientes" : "prospectos";
@@ -130,19 +131,32 @@ export function NewContactDialog({
     >
       <div
         role="dialog"
-        aria-label={tipo === "cliente" ? "Nuevo cliente" : "Nuevo prospecto"}
-        className="my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
+        aria-modal="true"
+        aria-labelledby="nc-dialog-title"
+        className="form-dialog-shell my-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-1 font-semibold">Nuevo {tipo === "cliente" ? "cliente" : "prospecto"}</h3>
-        <p className="mb-4 text-xs text-text-3">
-          Registra su ficha y abre una oportunidad en el Pipeline para futuras
-          ventas. También puedes añadir referidos, clientes de otras redes o conocidos.
-        </p>
+        <header id="nc-dialog-title" className="form-dialog-header">
+          <div>
+            <h3 className="form-dialog-title">Nuevo {tipo === "cliente" ? "cliente" : "prospecto"}</h3>
+            <p className="mt-1 text-sm text-text-2">Registra su ficha y abre una oportunidad en el Pipeline.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-2 text-text-2 transition hover:bg-bg-hover hover:text-text">
+            <span aria-hidden="true" className="text-3xl leading-none">×</span>
+          </button>
+        </header>
 
-        <div className="space-y-3">
+        <div className="form-dialog-tabs" role="tablist" aria-label="Secciones del cliente">
+          <button type="button" role="tab" aria-controls="nc-panel" aria-selected={activeTab === "basicos"} className="form-dialog-tab" onClick={() => setActiveTab("basicos")}>Datos básicos</button>
+          <button type="button" role="tab" aria-controls="nc-panel" aria-selected={activeTab === "seguimiento"} className="form-dialog-tab" onClick={() => setActiveTab("seguimiento")}>Seguimiento</button>
+        </div>
+
+        <div id="nc-panel" className="form-dialog-scroll space-y-4" role="tabpanel">
+        {activeTab === "basicos" ? <section className="form-dialog-section space-y-5">
+          <h4 className="form-dialog-section-title">Información del cliente</h4>
+          <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="nc-name">
+            <label className="form-dialog-label block" htmlFor="nc-name">
               Nombre
             </label>
             <Input
@@ -154,7 +168,7 @@ export function NewContactDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="nc-phone">
+            <label className="form-dialog-label block" htmlFor="nc-phone">
               Teléfono con código de país
             </label>
             <Input
@@ -172,34 +186,38 @@ export function NewContactDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="nc-tipo">
+            <label className="form-dialog-label block" htmlFor="nc-tipo">
               Tipo de contacto
             </label>
             <select
               id="nc-tipo"
               value={tipo}
               onChange={(e) => setTipo(e.target.value as "cliente" | "prospecto")}
-              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+              className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
               data-contact-tipo
             >
               <option value="cliente">Cliente</option>
               <option value="prospecto">Prospecto</option>
             </select>
-            <p className="text-[11px] text-text-3">
-              Su oportunidad se abrirá en el pipeline de {tipo === "cliente" ? "clientes" : "prospectos"}.
-            </p>
           </div>
+          </div>
+          <p className="form-status--info rounded-xl border px-4 py-3 text-sm">
+            La oportunidad se abrirá en el pipeline de {tipo === "cliente" ? "clientes" : "prospectos"}.
+          </p>
+        </section> : <div className="space-y-5">
+          <section className="form-dialog-section space-y-5">
+          <h4 className="form-dialog-section-title">Origen y etapa</h4>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium" htmlFor="nc-source">
+              <label className="form-dialog-label block" htmlFor="nc-source">
                 ¿De dónde salió?
               </label>
               <select
                 id="nc-source"
                 value={source}
                 onChange={(e) => setSource(e.target.value as SourceValue)}
-                className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+                className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
               >
                 {SOURCES.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -209,14 +227,14 @@ export function NewContactDialog({
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium" htmlFor="nc-stage">
+              <label className="form-dialog-label block" htmlFor="nc-stage">
                 Etapa inicial
               </label>
               <select
                 id="nc-stage"
                 value={stageId}
                 onChange={(e) => setStageId(e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+                className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
               >
                 {stages.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -245,7 +263,7 @@ export function NewContactDialog({
           />
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="nc-notes">
+            <label className="form-dialog-label block" htmlFor="nc-notes">
               Notas (opcional)
             </label>
             <Textarea
@@ -256,10 +274,11 @@ export function NewContactDialog({
               placeholder="Me lo pasó Juan; tiene taller de motos…"
             />
           </div>
-        </div>
+          </section>
+        </div>}
 
         {duplicado && (
-          <div className="mt-3 rounded-md border border-warning-soft bg-warning-tint px-3 py-2.5">
+          <div className="form-status--warning mx-5 mb-3 rounded-xl border px-4 py-3">
             <p className="text-[13px] text-warning-text">
               Ese teléfono ya es de <strong>{duplicado.name}</strong>. No se creó
               un duplicado.
@@ -274,10 +293,10 @@ export function NewContactDialog({
             </Button>
           </div>
         )}
-        {error && <p className="mt-3 text-xs text-danger-text">{error}</p>}
+        {error && <p role="alert" className="form-status--danger mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">{error}</p>}
         {stages.length === 0 &&
           (stagesFailed ? (
-            <p className="mt-3 text-xs text-destructive">
+            <p className="form-status--danger mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">
               No se pudieron leer las etapas del embudo: «sin etapas abiertas» todavía no
               es concluyente.{" "}
               <button
@@ -289,14 +308,15 @@ export function NewContactDialog({
               </button>
             </p>
           ) : (
-            <p className="mt-3 text-xs text-warning-text">
+            <p className="form-status--warning mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">
               Tu embudo no tiene etapas abiertas. Crea una en el Pipeline antes de
               registrar clientes.
             </p>
           ))}
+        </div>
 
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
+        <div className="form-dialog-footer">
+          <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
           <Button

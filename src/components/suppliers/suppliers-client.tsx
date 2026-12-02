@@ -134,14 +134,22 @@ function SupplierDialog({
   return (
       <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/40 p-4 sm:items-center" onClick={onClose}>
       <div
-        className="my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-lg"
+        role="dialog"
+        aria-modal="true"
+        aria-label={initial ? "Editar proveedor" : "Nuevo proveedor"}
+        className="form-dialog-shell my-auto max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold">{initial ? "Editar proveedor" : "Nuevo proveedor"}</h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
-        </div>
-        <div className="space-y-3">
+        <header className="form-dialog-header">
+          <div>
+            <h3 className="form-dialog-title">{initial ? "Editar proveedor" : "Nuevo proveedor"}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Datos de contacto, facturación y operación.</p>
+          </div>
+          <button type="button" aria-label="Cerrar" onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+        </header>
+        <div className="form-dialog-scroll">
+        <section className="form-dialog-section space-y-4">
+        <h4 className="form-dialog-section-title">Información del proveedor</h4>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">Nombre *</label>
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nombre de la empresa" />
@@ -207,13 +215,14 @@ function SupplierDialog({
             <label className="mb-1 block text-xs font-medium text-muted-foreground">Notas</label>
             <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Notas sobre el proveedor..." rows={3} />
           </div>
-        </div>
+        </section>
         {saveError && (
-          <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <div className="form-status--danger mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">
             {saveError}
           </div>
         )}
-        <div className="mt-5 flex justify-end gap-2">
+        </div>
+        <div className="form-dialog-footer">
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button onClick={save} disabled={saving || !form.name.trim()}>
             {saving ? "Guardando..." : initial ? "Guardar cambios" : "Crear proveedor"}

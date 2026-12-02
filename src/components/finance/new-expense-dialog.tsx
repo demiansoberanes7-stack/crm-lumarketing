@@ -53,12 +53,18 @@ export function NewExpenseDialog({ onClose, onSaved }: NewExpenseDialogProps) {
       onClick={onClose}
     >
       <div
-        className="my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Registrar gasto"
+        className="form-dialog-shell my-auto max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-4 font-semibold">Registrar Gasto</h3>
-        <div className="space-y-3">
-          {error && <p role="alert" className="text-destructive">{error}</p>}
+        <header className="form-dialog-header"><h3 className="form-dialog-title">Registrar gasto</h3></header>
+        <div className="form-dialog-scroll">
+        <section className="form-dialog-section space-y-4">
+          <h4 className="form-dialog-section-title">Información del gasto</h4>
+          <div className="grid gap-4 sm:grid-cols-2">
+          {error && <p role="alert" className="form-status--danger rounded-xl border px-4 py-3 sm:col-span-2">{error}</p>}
           <label className="block">Fecha<Input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
           <label className="block">Referencia<Input value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>
           <div className="space-y-1.5">
@@ -130,9 +136,11 @@ export function NewExpenseDialog({ onClose, onSaved }: NewExpenseDialogProps) {
               onChange={(e) => setNotas(e.target.value)}
             />
           </div>
+          </div>
+        </section>
         </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
+        <div className="form-dialog-footer">
+          <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
           <Button disabled={!descripcion.trim() || !monto || Number(monto) <= 0 || saving} onClick={() => void handleSave()}>

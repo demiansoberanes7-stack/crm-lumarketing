@@ -173,19 +173,16 @@ function productFinanciamiento(product: Product): string {
 
 function inventoryStatusStyle(estado: string): { color: string; backgroundColor: string; borderColor: string } {
   const value = estado.toLowerCase();
-  if (value === "disponible") {
+  if (["disponible", "activo", "vendido", "rentado"].includes(value)) {
     return { color: "var(--success-text)", backgroundColor: "var(--success-tint)", borderColor: "var(--success-soft)" };
   }
-  if (value === "reservado") {
+  if (["reservado", "borrador", "pendiente", "en proceso"].includes(value)) {
     return { color: "var(--warning-text)", backgroundColor: "var(--warning-tint)", borderColor: "var(--warning-soft)" };
   }
-  if (value === "vendido") {
-    return { color: "var(--chart-1)", backgroundColor: "color-mix(in srgb, var(--chart-1) 10%, var(--bg-panel))", borderColor: "color-mix(in srgb, var(--chart-1) 30%, transparent)" };
+  if (["agotado", "pausado", "retirado", "cancelado", "perdido", "inactivo", "rechazado"].includes(value)) {
+    return { color: "var(--danger-text)", backgroundColor: "var(--danger-tint)", borderColor: "var(--danger-soft)" };
   }
-  if (value === "rentado") {
-    return { color: "var(--chart-4)", backgroundColor: "color-mix(in srgb, var(--chart-4) 12%, var(--bg-panel))", borderColor: "color-mix(in srgb, var(--chart-4) 32%, transparent)" };
-  }
-  return { color: "var(--danger-text)", backgroundColor: "var(--danger-tint)", borderColor: "var(--danger-soft)" };
+  return { color: "var(--warning-text)", backgroundColor: "var(--warning-tint)", borderColor: "var(--warning-soft)" };
 }
 
 function productSpecs(product: Product): Array<{ label: string; value: string; icon: typeof BedDouble }> {
@@ -945,12 +942,15 @@ export function CatalogClient({
           onClick={closeNew}
         >
           <div
-            className="w-full max-w-6xl rounded-2xl border bg-card shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingId ? `Editar ${form.tipo === "producto" ? "producto" : "propiedad"}` : `Agregar ${form.tipo === "producto" ? "producto" : "propiedad"}`}
+            className="form-dialog-shell w-full max-w-6xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b px-6 py-4">
+            <div className="form-dialog-header">
               <div>
-                <h3 className="text-lg font-semibold">{editingId ? `Editar ${form.tipo === "producto" ? "producto" : "propiedad"}` : `Agregar ${form.tipo === "producto" ? "producto" : "propiedad"}`}</h3>
+                <h3 className="form-dialog-title">{editingId ? `Editar ${form.tipo === "producto" ? "producto" : "propiedad"}` : `Agregar ${form.tipo === "producto" ? "producto" : "propiedad"}`}</h3>
                 <p className="text-xs text-muted-foreground">{form.tipo === "producto" ? "Registra el precio, las existencias y los costos para calcular el margen." : "Completa la ficha inmobiliaria por pasos."}</p>
               </div>
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeNew}>
@@ -958,7 +958,7 @@ export function CatalogClient({
               </Button>
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto border-b px-6 py-4" role="tablist" aria-label="Secciones de la ficha">
+            <div className="form-dialog-tabs" role="tablist" aria-label="Secciones de la ficha">
               {FORM_STEPS.map((step, index) => {
                 const active = formStep === step.id;
                 return (
@@ -968,7 +968,7 @@ export function CatalogClient({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFormStep(step.id)}
-                    className="flex shrink-0 items-center gap-2"
+                    className="form-dialog-tab"
                   >
                     <span
                       className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
@@ -977,7 +977,7 @@ export function CatalogClient({
                     >
                       {index + 1}
                     </span>
-                    <span className={`text-sm ${active ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                    <span className={`text-sm ${active ? "font-semibold" : ""}`}>
                       {step.label}
                     </span>
                   </button>
@@ -985,12 +985,13 @@ export function CatalogClient({
               })}
             </div>
 
-            <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="form-dialog-scroll">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-6">
                 {formStep === "esencial" && (
                   <>
-                    <section className="space-y-4">
-                      <h4 className="text-base font-semibold">Datos generales</h4>
+                    <section className="form-dialog-section space-y-4">
+                      <h4 className="form-dialog-section-title">Datos generales</h4>
                       <div className="grid gap-4 sm:grid-cols-2">
                         {mode === "ambos" ? (
                           <div className="space-y-1.5">
@@ -1070,8 +1071,8 @@ export function CatalogClient({
                       </div>
                     </section>
 
-                    <section className="space-y-4">
-                      <h4 className="text-base font-semibold">{form.tipo === "producto" ? "Precio y moneda" : "Operación y precio"}</h4>
+                    <section className="form-dialog-section space-y-4">
+                      <h4 className="form-dialog-section-title">{form.tipo === "producto" ? "Precio y moneda" : "Operación y precio"}</h4>
                       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {form.tipo === "inmueble" && <div className="space-y-1.5">
                           <Label htmlFor="prod-operacion">Operación</Label>
@@ -1117,8 +1118,8 @@ export function CatalogClient({
                       </div>
                     </section>
 
-                    {form.tipo === "inmueble" && <section className="space-y-4">
-                      <h4 className="text-base font-semibold">Ubicación</h4>
+                    {form.tipo === "inmueble" && <section className="form-dialog-section space-y-4">
+                      <h4 className="form-dialog-section-title">Ubicación</h4>
                       <div className="space-y-1.5">
                         <Label htmlFor="prod-ubicacion">Ubicación</Label>
                         <Input
@@ -1136,8 +1137,8 @@ export function CatalogClient({
                 {formStep === "detalles" && (
                   <>
                     {form.tipo === "inmueble" && (
-                      <section className="space-y-4">
-                        <h4 className="text-base font-semibold">Características de la propiedad</h4>
+                      <section className="form-dialog-section space-y-4">
+                        <h4 className="form-dialog-section-title">Características de la propiedad</h4>
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                           <div className="space-y-1.5"><Label htmlFor="prod-recamaras">Recámaras</Label><Input id="prod-recamaras" value={form.recamaras} onChange={(e) => setForm((f) => ({ ...f, recamaras: e.target.value }))} placeholder="Ej. 3" /></div>
                           <div className="space-y-1.5"><Label htmlFor="prod-banos">Baños</Label><Input id="prod-banos" value={form.banos} onChange={(e) => setForm((f) => ({ ...f, banos: e.target.value }))} placeholder="Ej. 2.5" /></div>
@@ -1146,8 +1147,8 @@ export function CatalogClient({
                         </div>
                       </section>
                     )}
-                    <section className="space-y-4">
-                      <h4 className="text-base font-semibold">{form.tipo === "producto" ? "Identificación del producto" : "Ficha técnica"}</h4>
+                    <section className="form-dialog-section space-y-4">
+                      <h4 className="form-dialog-section-title">{form.tipo === "producto" ? "Identificación del producto" : "Ficha técnica"}</h4>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
                           <Label htmlFor="prod-code">Código automático</Label>
@@ -1156,7 +1157,7 @@ export function CatalogClient({
                         {form.tipo === "inmueble" && <div className="space-y-1.5"><Label htmlFor="prod-asesor">Asesor</Label><Input id="prod-asesor" value={form.asesor} onChange={(e) => setForm((f) => ({ ...f, asesor: e.target.value }))} /></div>}
                       </div>
                     </section>
-                    <section className="space-y-1.5">
+                    <section className="form-dialog-section space-y-1.5">
                       <Label htmlFor="prod-caracteristicas">{form.tipo === "producto" ? "Especificaciones del producto" : "Características adicionales"}</Label>
                       <Textarea
                         id="prod-caracteristicas"
@@ -1173,7 +1174,7 @@ export function CatalogClient({
 
                 {formStep === "multimedia" && (
                   <>
-                    <section className="space-y-1.5">
+                    <section className="form-dialog-section space-y-1.5">
                       <Label>{form.tipo === "producto" ? "Fotos del producto" : "Fotos de la propiedad"}</Label>
                       {editingId ? (
                         <>
@@ -1222,7 +1223,7 @@ export function CatalogClient({
 
                 {formStep === "publicacion" && (
                   <>
-                    <section className="grid gap-4 sm:grid-cols-2">
+                    <section className="form-dialog-section grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
                         <Label htmlFor="prod-estado">Estado</Label>
                         <select id="prod-estado" aria-label="Estado de la ficha" className={SELECT_CLASS} value={form.estado} onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as typeof f.estado }))}>
@@ -1242,7 +1243,7 @@ export function CatalogClient({
                       </div>
                     </section>
                     {form.tipo === "producto" && (
-                      <section className="space-y-1.5">
+                      <section className="form-dialog-section space-y-1.5">
                         <Label>Costos de producción</Label>
                         <p className="text-xs text-muted-foreground">Los insumos de una unidad; el costo y margen se calculan solos.</p>
                         <ProductCosts productId={editingId} productName={form.name.trim() || "producto"} priceCents={priceCentsOf(form.precio)} />
@@ -1251,7 +1252,7 @@ export function CatalogClient({
                   </>
                 )}
 
-                {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
+                {formError && <p role="alert" className="form-status--danger rounded-xl border px-4 py-3 text-sm">{formError}</p>}
               </div>
 
               <aside className="space-y-4 rounded-xl bg-subtle p-4">
@@ -1259,6 +1260,7 @@ export function CatalogClient({
                 <div className="space-y-2 text-xs">
                   <p className="truncate font-medium">{form.name || "Sin título"}</p>
                   <p className="text-muted-foreground">{form.tipo === "producto" ? "Producto" : `${form.subtipo || "Propiedad"} · ${form.operacion}`}</p>
+                  <Badge variant="outline" style={inventoryStatusStyle(form.estado)} className="w-fit">{form.estado}</Badge>
                   {form.tipo === "inmueble" && form.financiamiento && <p className="text-muted-foreground">{form.financiamiento}</p>}
                   <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(Number(form.precio) * 100)) : "—"} {form.moneda}</p>
                   {form.tipo === "inmueble" && <p className="text-muted-foreground">{form.ubicacion || "Sin ubicación"}</p>}
@@ -1278,8 +1280,9 @@ export function CatalogClient({
                 </div>}
               </aside>
             </div>
+            </div>
 
-            <div className="flex items-center justify-between gap-2 border-t px-6 py-4">
+            <div className="form-dialog-footer items-center justify-between">
               <div className="flex gap-2">
                 <Button variant="ghost" onClick={closeNew}>Cancelar</Button>
                 {formStep !== "esencial" && (

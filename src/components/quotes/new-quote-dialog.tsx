@@ -164,18 +164,24 @@ export function NewQuoteDialog({
       onClick={onClose}
     >
       <div
-        className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label={initial ? "Editar cotización" : "Nueva cotización"}
+        className="form-dialog-shell my-auto max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-semibold">{initial ? "Editar cotización" : "Nueva Cotización"}</h3>
+        <header className="form-dialog-header">
+          <h3 className="form-dialog-title">{initial ? "Editar cotización" : "Nueva cotización"}</h3>
           <Button variant="ghost" size="sm" onClick={onClose} aria-label="Cerrar">
             <X className="h-4 w-4" />
           </Button>
-        </div>
+        </header>
 
+        <div className="form-dialog-scroll">
+        <section className="form-dialog-section space-y-4">
+        <h4 className="form-dialog-section-title">Cliente y conceptos</h4>
         <div className="space-y-4">
-          {error && <p role="alert" className="text-destructive">{error}</p>}
+          {error && <p role="alert" className="form-status--danger rounded-xl border px-4 py-3">{error}</p>}
           <ContactPicker value={contactId} onChange={setContactId} />
           <div className="space-y-1.5">
             <Label htmlFor="quote-client-phone">Teléfono del cliente</Label>
@@ -238,7 +244,7 @@ export function NewQuoteDialog({
                             onChange={(e) => updateItem(i, "quantity", Math.max(Number(e.target.value) || 1, 1))}
                           />
                           {itemStock(item) !== null && (
-                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            <p className={`mt-1 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${itemStock(item)! <= 0 ? "form-status--danger" : "form-status--success"}`}>
                               {itemStock(item)! <= 0
                                 ? "Agotado en inventario"
                                 : `Inventario: ${itemStock(item)} pieza${itemStock(item) === 1 ? "" : "s"}`}
@@ -376,8 +382,11 @@ export function NewQuoteDialog({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={onClose}>
+        </div>
+        </section>
+        </div>
+          <div className="form-dialog-footer">
+            <Button variant="outline" onClick={onClose}>
               Cancelar
             </Button>
             <Button
@@ -387,7 +396,6 @@ export function NewQuoteDialog({
               {saving ? "Guardando…" : "Crear cotización"}
             </Button>
           </div>
-        </div>
       </div>
     </div>
   );

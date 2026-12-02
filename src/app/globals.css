@@ -250,6 +250,113 @@
 }
 
 @layer components {
+  /* Marco compartido para altas/ediciones: cabecera y acciones fijas, lienzo
+     gris suave y secciones blancas como la referencia de captura. */
+  .form-dialog-shell {
+    display: flex;
+    width: min(100%, 980px);
+    max-height: min(92dvh, 960px);
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    border-radius: 22px;
+    background: var(--bg-panel);
+    color: var(--text);
+    box-shadow: var(--shadow-pop);
+  }
+  .form-dialog-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border-bottom: 1px solid var(--border-strong);
+    background: var(--bg);
+    padding: 22px clamp(20px, 4vw, 42px);
+  }
+  .form-dialog-title {
+    color: var(--text);
+    font-size: clamp(1.35rem, 2.3vw, 1.8rem);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+  }
+  .form-dialog-tabs {
+    display: flex;
+    flex: none;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border-strong);
+    background: var(--bg);
+  }
+  .form-dialog-tab {
+    position: relative;
+    display: inline-flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    padding: 15px 18px 12px;
+    color: var(--text-2);
+    font-size: .95rem;
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .form-dialog-tab[aria-selected="true"] {
+    border-bottom-color: var(--accent);
+    color: var(--info-text);
+  }
+  .form-dialog-scroll {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    padding: clamp(18px, 3.5vw, 38px);
+  }
+  .form-dialog-section {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--bg);
+    padding: clamp(18px, 3vw, 30px);
+    box-shadow: var(--shadow-sm);
+  }
+  .form-dialog-section-title {
+    margin: 0;
+    color: var(--info-text);
+    font-size: 1.08rem;
+    font-weight: 700;
+    letter-spacing: -.015em;
+  }
+  .form-dialog-label {
+    color: var(--text);
+    font-size: .93rem;
+    font-weight: 550;
+  }
+  .form-dialog-footer {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    gap: 10px;
+    border-top: 1px solid var(--border-strong);
+    background: var(--bg);
+    padding: 14px clamp(18px, 3vw, 32px) calc(14px + env(safe-area-inset-bottom));
+  }
+  .form-dialog-shell input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .form-dialog-shell select {
+    min-height: 44px;
+    border-radius: 12px;
+    padding-inline: 14px;
+  }
+  .form-dialog-shell textarea { min-height: 104px; border-radius: 12px; padding: 12px 14px; }
+  .form-dialog-section label:not(.flex) { display: block; color: var(--text); font-size: .9rem; font-weight: 550; }
+  .form-status--success { border-color: var(--success-soft); background: var(--success-tint); color: var(--success-text); }
+  .form-status--warning { border-color: var(--warning-soft); background: var(--warning-tint); color: var(--warning-text); }
+  .form-status--danger { border-color: var(--danger-soft); background: var(--danger-tint); color: var(--danger-text); }
+  .form-status--info { border-color: var(--info-soft); background: var(--info-tint); color: var(--info-text); }
+
   /* Mosaico de marca: degradado del acento, como el favicon */
   .brand-tile {
     background: linear-gradient(135deg, var(--accent), var(--accent-hover));

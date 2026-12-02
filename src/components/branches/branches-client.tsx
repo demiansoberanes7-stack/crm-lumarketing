@@ -137,24 +137,26 @@ function BranchDialog({
         role="dialog"
         aria-modal="true"
         aria-label={initial ? "Editar sucursal" : "Nueva sucursal"}
-        className="my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-lg"
+        className="form-dialog-shell my-auto max-w-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold">
+        <header className="form-dialog-header">
+          <h3 className="form-dialog-title">
             {initial ? "Editar sucursal" : "Nueva sucursal"}
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="text-muted-foreground hover:text-foreground"
+            className="rounded-full p-2 text-muted-foreground hover:bg-bg-hover hover:text-foreground"
           >
             <X className="h-5 w-5" />
           </button>
-        </div>
+        </header>
 
-        <div className="space-y-3">
+        <div className="form-dialog-scroll">
+        <section className="form-dialog-section space-y-4">
+          <h4 className="form-dialog-section-title">Datos de la sucursal</h4>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
               Nombre *
@@ -206,15 +208,19 @@ function BranchDialog({
             />
             Sucursal activa
           </label>
-        </div>
+          <p className={`inline-flex w-fit rounded-full border px-3 py-1 text-xs font-semibold ${form.active ? "form-status--success" : "form-status--warning"}`}>
+            {form.active ? "Disponible para operar" : "Pausada · no recibirá actividad"}
+          </p>
+        </section>
 
         {error && (
-          <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <div className="form-status--danger mt-4 rounded-xl border px-4 py-3 text-sm">
             {error}
           </div>
         )}
+        </div>
 
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="form-dialog-footer">
           <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
