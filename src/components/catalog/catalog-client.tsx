@@ -205,6 +205,7 @@ const EMPTY_FORM = {
   tipo: "inmueble" as (typeof INVENTARIO_TIPOS)[number],
   estado: "disponible" as (typeof INVENTARIO_ESTADOS)[number],
   code: "",
+  categoria: "",
   operacion: "Venta",
   subtipo: "",
   financiamiento: "",
@@ -280,6 +281,7 @@ const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   tipo: null,
   estado: null,
   code: "Código",
+  categoria: "Categoría",
   operacion: "Operación",
   subtipo: "Subtipo",
   financiamiento: "Financiamiento",
@@ -305,6 +307,7 @@ function formFromProduct(product: Product): FormState {
     tipo: product.tipo ?? "producto",
     estado: product.estado ?? "disponible",
     code: get("código", "codigo", "code") || inventoryCodeFromId(product.id),
+    categoria: get("categoría", "categoria", "category"),
     operacion: get("operación", "operacion", "operation") || "Venta",
     subtipo: get("subtipo", "tipo de propiedad", "property type"),
     financiamiento: get("financiamiento", "financiamiento", "financing"),
@@ -331,14 +334,15 @@ function productAdvisorDefault(product: Product): string {
 function characteristicsFromForm(form: FormState): Record<string, string> {
   const base = parseCaracteristicas(form.caracteristicas) ?? {};
   if (form.tipo === "producto") {
-    const propertyKeys = new Set([
+    const productFormKeys = new Set([
       "operación", "operacion", "subtipo", "tipo de propiedad", "financiamiento",
       "ubicación", "ubicacion", "location", "ciudad", "calle", "colonia",
       "recámaras", "recamaras", "recs", "baños", "banos", "autos",
       "estacionamiento", "m²", "m2", "superficie", "asesor", "advisor", "agente",
+      "categoría", "categoria", "category",
     ]);
     for (const key of Object.keys(base)) {
-      if (propertyKeys.has(key.trim().toLowerCase())) delete base[key];
+      if (productFormKeys.has(key.trim().toLowerCase())) delete base[key];
     }
   }
   for (const [key, value] of Object.entries(form)) {
@@ -1000,7 +1004,7 @@ export function CatalogClient({
                                 const tipo = e.target.value as typeof f.tipo;
                                 return tipo === "producto"
                                   ? { ...f, tipo, subtipo: "", financiamiento: "", ubicacion: "", recamaras: "", banos: "", autos: "", superficie: "", operacion: "Venta" }
-                                  : { ...f, tipo };
+                                  : { ...f, tipo, categoria: "" };
                               })}
                             >
                               <option value="producto">Producto</option>
@@ -1032,6 +1036,17 @@ export function CatalogClient({
                               </select>
                             </div>
                           </>
+                        )}
+                        {form.tipo === "producto" && (
+                          <div className="space-y-1.5">
+                            <Label htmlFor="prod-categoria">Categoría del producto</Label>
+                            <Input
+                              id="prod-categoria"
+                              value={form.categoria}
+                              onChange={(e) => setForm((f) => ({ ...f, categoria: e.target.value }))}
+                              placeholder="Ej. Servicios profesionales"
+                            />
+                          </div>
                         )}
                         <div className="space-y-1.5 sm:col-span-2">
                           <Label htmlFor="prod-name">{form.tipo === "producto" ? "Nombre del producto" : "Título del anuncio"} *</Label>

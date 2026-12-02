@@ -11,8 +11,19 @@ type Integration = {
   hasWebhookSecret: boolean; lastSyncAt: string | null; createdAt: string;
 };
 
+type CatalogProduct = { id: string; name: string; tipo: "producto" | "inmueble"; estado: string; categoria: string };
+type PublishRules = { modo?: string; tipos?: string[]; categorias?: string[]; seleccionados?: string[] } & Record<string, unknown>;
+
 type State = {
   crmUrl: string;
+  source: {
+    organizationName: string;
+    businessName: string;
+    propertiesCount: number;
+    otherProductsCount: number;
+    sampleProperties: string[];
+  };
+  catalog: { products: CatalogProduct[] };
   plugin: { name: string; version: string; description: string; requiresWordPress: string; requiresPHP: string; updatedAt: string; sizeBytes: number; sha256: string | null; downloadUrl: string };
   dashboard: { total: number; activas: number; revocadas: number; solicitudes: number; errores: number; webhooksEnviados: number };
   integrations: Integration[];
@@ -25,6 +36,111 @@ type Credentials = { connectionKey: string; apiKey: string; crmUrl: string };
 function fmt(value: string | null | undefined): string {
   if (!value) return "—";
   return new Date(value).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function PublicationRulesEditor({
+  integration,
+  products,
+  busy,
+  onSave,
+}: {
+  integration: Integration;
+  products: CatalogProduct[];
+  busy: boolean;
+  onSave: (rules: PublishRules) => void;
+}) {
+  const current = integration.publishRules as PublishRules;
+  const [types, setTypes] = useState<string[]>(Array.isArray(current.tipos) ? current.tipos : ["inmueble"]);
+  const [categories, setCategories] = useState<string[]>(Array.isArray(current.categorias) ? current.categorias : []);
+  const [mode, setMode] = useState<"todas" | "seleccionados">(current.modo === "seleccionados" ? "seleccionados" : "todas");
+  const [selected, setSelected] = useState<string[]>(Array.isArray(current.seleccionados) ? current.seleccionados : []);
+  const rulesKey = JSON.stringify(current);
+
+  useEffect(() => {
+    const rules = integration.publishRules as PublishRules;
+    setTypes(Array.isArray(rules.tipos) ? rules.tipos : ["inmueble"]);
+    setCategories(Array.isArray(rules.categorias) ? rules.categorias : []);
+    setMode(rules.modo === "seleccionados" ? "seleccionados" : "todas");
+    setSelected(Array.isArray(rules.seleccionados) ? rules.seleccionados : []);
+    // rulesKey captures updates after a successful API save/reload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [integration.id, rulesKey]);
+
+  const candidates = products.filter((product) => types.includes(product.tipo));
+  const availableCategories = [...new Set(candidates.map((product) => product.categoria))].sort((a, b) => a.localeCompare(b, "es"));
+  const categoryFiltered = categories.length
+    ? candidates.filter((product) => categories.includes(product.categoria))
+    : candidates;
+  const selectedCandidates = selected.filter((id) => categoryFiltered.some((product) => product.id === id));
+
+  function toggle(values: string[], value: string, setValues: (next: string[]) => void) {
+    setValues(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]);
+  }
+
+  return (
+    <details className="mt-3 rounded-sm border border-line bg-background p-3">
+      <summary className="cursor-pointer text-sm font-semibold">Configurar productos y categorías visibles</summary>
+      <div className="mt-3 space-y-4">
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-semibold text-text-2">Tipos de inventario</legend>
+          {[{ id: "inmueble", label: "Propiedades e inmuebles" }, { id: "producto", label: "Productos y servicios" }].map((item) => (
+            <label key={item.id} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={types.includes(item.id)} onChange={() => toggle(types, item.id, setTypes)} />
+              {item.label}
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-semibold text-text-2">Categorías (vacío = todas)</legend>
+          {availableCategories.length ? availableCategories.map((category) => (
+            <label key={category} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={categories.includes(category)} onChange={() => toggle(categories, category, setCategories)} />
+              {category}
+            </label>
+          )) : <p className="text-xs text-text-3">No hay categorías para los tipos seleccionados. En el catálogo, añade “Categoría” a productos o “Subtipo” a inmuebles.</p>}
+        </fieldset>
+
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-semibold text-text-2">Selección de productos</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" name={`publish-mode-${integration.id}`} checked={mode === "todas"} onChange={() => setMode("todas")} />
+            Todos los productos que coincidan con los filtros
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" name={`publish-mode-${integration.id}`} checked={mode === "seleccionados"} onChange={() => setMode("seleccionados")} />
+            Solo registros elegidos
+          </label>
+          {mode === "seleccionados" ? (
+            <div className="max-h-48 space-y-1 overflow-y-auto rounded-sm border border-line p-2">
+              {categoryFiltered.map((product) => (
+                <label key={product.id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={selected.includes(product.id)} onChange={() => toggle(selected, product.id, setSelected)} />
+                  <span>{product.name}</span>
+                  <span className="ml-auto text-xs text-text-3">{product.categoria}</span>
+                </label>
+              ))}
+              {!categoryFiltered.length ? <p className="text-xs text-text-3">No hay productos que coincidan con los filtros seleccionados.</p> : null}
+            </div>
+          ) : null}
+        </fieldset>
+
+        <p className="text-xs text-text-3">La selección se aplica a todos los shortcodes de este sitio. El inventario del CRM no se modifica.</p>
+        <button
+          type="button"
+          disabled={busy || types.length === 0 || (mode === "seleccionados" && selectedCandidates.length === 0)}
+          onClick={() => onSave({
+            ...current,
+            modo: mode,
+            tipos: types,
+            categorias: categories,
+            seleccionados: mode === "seleccionados" ? selectedCandidates : [],
+          })}
+          className="rounded-sm bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+        >Guardar publicación</button>
+      </div>
+    </details>
+  );
 }
 
 export function IntegrationsClient() {
@@ -64,7 +180,7 @@ export function IntegrationsClient() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function request(method: "POST" | "PUT" | "DELETE", body: unknown, message: string) {
+  async function request(method: "POST" | "PUT" | "PATCH" | "DELETE", body: unknown, message: string) {
     setBusy(true); setError(null); setNotice(null);
     try {
       const res = await fetch("/api/settings/integrations", {
@@ -118,6 +234,30 @@ export function IntegrationsClient() {
           <section className="rounded-md border border-line bg-surface p-5">
             <h2 className="text-lg font-semibold">Conectar un sitio</h2>
             <p className="mt-1 text-sm text-text-2">Solo necesitamos la dirección de tu web. El nombre, permisos y campos se aplican automáticamente.</p>
+            <div className="mt-4 grid gap-3 rounded-sm border border-line bg-background p-4 sm:grid-cols-3">
+              <div>
+                <p className="text-xs text-text-3">Organización de origen</p>
+                <p className="font-semibold">{state.source.businessName || state.source.organizationName || "Sin nombre"}</p>
+                {state.source.businessName && state.source.organizationName ? <p className="text-xs text-text-3">{state.source.organizationName}</p> : null}
+              </div>
+              <div>
+                <p className="text-xs text-text-3">Inmuebles en esta organización</p>
+                <p className="font-semibold">{state.source.propertiesCount}</p>
+              </div>
+              <div>
+                <p className="text-xs text-text-3">Otros productos/servicios disponibles</p>
+                <p className="font-semibold">{state.source.otherProductsCount}</p>
+              </div>
+              {state.source.sampleProperties.length ? (
+                <p className="text-xs text-text-2 sm:col-span-3">
+                  Ejemplos que recibirá WordPress: {state.source.sampleProperties.join(" · ")}. Confirma que pertenezcan a la web antes de generar la clave; esta queda vinculada a esta organización.
+                </p>
+              ) : (
+                <p className="text-xs font-medium text-amber-700 sm:col-span-3">
+                  Esta organización no tiene inmuebles. Después de conectar podrás elegir productos o servicios desde las reglas de publicación.
+                </p>
+              )}
+            </div>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row">
               <label className="flex-1 text-sm font-medium">
                 <span className="mb-1 block">URL del sitio WordPress</span>
@@ -210,6 +350,18 @@ export function IntegrationsClient() {
                           >Eliminar</button>
                         ) : null}
                       </div>
+                      {integration.status !== "revocada" ? (
+                        <PublicationRulesEditor
+                          integration={integration}
+                          products={state.catalog.products}
+                          busy={busy}
+                          onSave={(publishRules) => void request(
+                            "PATCH",
+                            { integrationId: integration.id, publishRules },
+                            "Publicación del sitio guardada."
+                          )}
+                        />
+                      ) : null}
                     </div>
                   );
                 })}

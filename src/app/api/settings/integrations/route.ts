@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -26,6 +26,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { getEnv } from "@/lib/env";
+import { getBusinessSettings } from "@/server/business-settings";
+import { CONNECT_INVENTORY_TYPES, connectCatalogCategory } from "@/lib/connect/catalog";
+import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +36,17 @@ const createSchema = z.object({
   siteUrl: z.string().min(3).max(1024),
   environment: z.enum(["local", "pruebas", "produccion"]).default("produccion"),
 });
+
+const publishRulesSchema = z.object({
+  modo: z.enum(["todas", "seleccionados"]).optional(),
+  tipos: z.array(z.enum(CONNECT_INVENTORY_TYPES)).max(2).optional(),
+  categorias: z.array(z.string().trim().min(1).max(120)).max(100).optional(),
+  seleccionados: z.array(z.string().min(1).max(255)).max(500).optional(),
+  estados: z.array(z.enum(INVENTARIO_ESTADOS)).optional(),
+  operaciones: z.array(z.enum(["Venta", "Renta"])).optional(),
+  excluidos: z.array(z.string().min(1).max(255)).max(500).optional(),
+  soloDestacadas: z.boolean().optional(),
+}).passthrough();
 
 const updateSchema = z.object({
   integrationId: z.string().min(1),
@@ -42,7 +56,7 @@ const updateSchema = z.object({
   status: z.enum(["activa", "desconectada", "revocada"]).optional(),
   permissions: z.array(z.enum(CONNECT_PERMISSIONS)).optional(),
   fields: z.array(z.enum(CONNECT_PUBLIC_FIELDS)).optional(),
-  publishRules: z.record(z.unknown()).optional(),
+  publishRules: publishRulesSchema.optional(),
   webhookUrl: z.string().max(1024).nullable().optional(),
   webhookEvents: z.array(z.enum(CONNECT_EVENTS)).optional(),
 });
@@ -108,6 +122,39 @@ export const GET = withOwner(async (session) => {
   });
   if (result instanceof Response) return result;
   const [integrations, keys, events, audit] = result;
+  const [organizationRows, businessSettings, catalogGroups, sampleProperties, catalogProducts] = await Promise.all([
+    db.select({ name: schema.organization.name }).from(schema.organization)
+      .where(eq(schema.organization.id, session.organizationId)).limit(1),
+    getBusinessSettings(session.organizationId),
+    db.select({ tipo: schema.catalogProduct.tipo, total: count() }).from(schema.catalogProduct)
+      .where(scoped(schema.catalogProduct.organizationId, session.organizationId))
+      .groupBy(schema.catalogProduct.tipo),
+    db.select({ name: schema.catalogProduct.name }).from(schema.catalogProduct)
+      .where(scoped(
+        schema.catalogProduct.organizationId,
+        session.organizationId,
+        and(eq(schema.catalogProduct.tipo, "inmueble"), ne(schema.catalogProduct.estado, "retirado"))
+      ))
+      .orderBy(desc(schema.catalogProduct.createdAt)).limit(3),
+    db.select({
+      id: schema.catalogProduct.id,
+      name: schema.catalogProduct.name,
+      tipo: schema.catalogProduct.tipo,
+      estado: schema.catalogProduct.estado,
+      caracteristicas: schema.catalogProduct.caracteristicas,
+    }).from(schema.catalogProduct)
+      .where(scoped(schema.catalogProduct.organizationId, session.organizationId))
+      .orderBy(desc(schema.catalogProduct.createdAt)).limit(500),
+  ]);
+  const source = {
+    organizationName: organizationRows[0]?.name ?? "",
+    businessName: businessSettings.companyName || "",
+    propertiesCount: Number(catalogGroups.find((row) => row.tipo === "inmueble")?.total ?? 0),
+    otherProductsCount: catalogGroups
+      .filter((row) => row.tipo !== "inmueble")
+      .reduce((sum, row) => sum + Number(row.total), 0),
+    sampleProperties: sampleProperties.map((row) => row.name),
+  };
   const dashboard = {
     total: integrations.length,
     activas: integrations.filter((i) => i.status === "activa").length,
@@ -122,11 +169,11 @@ export const GET = withOwner(async (session) => {
   const zipBytes = existsSync(zipPath) ? readFileSync(zipPath) : null;
   const plugin = {
     name: "Lumark Connect",
-    version: "2.1.1",
+    version: "2.2.0",
     description: "Publica el inventario de Lumark CRM en WordPress mediante URL y API Key.",
     requiresWordPress: "6.4+",
     requiresPHP: "8.1+",
-    updatedAt: "2026-12-01",
+    updatedAt: "2026-12-02",
     sizeBytes: zipBytes?.length ?? 0,
     sha256: zipBytes ? createHash("sha256").update(zipBytes).digest("hex") : null,
     downloadUrl: "/plugin/lumark-connect.zip",
@@ -138,13 +185,25 @@ export const GET = withOwner(async (session) => {
   };
   return Response.json({
     crmUrl: getEnv().APP_BASE_URL.replace(/\/$/, ""),
+    source,
     plugin,
     dashboard,
     integrations: integrations.map(publicIntegration),
     keys,
     events,
     audit,
-    catalog: { permissions: CONNECT_PERMISSIONS, fields: CONNECT_PUBLIC_FIELDS, events: CONNECT_EVENTS },
+    catalog: {
+      permissions: CONNECT_PERMISSIONS,
+      fields: CONNECT_PUBLIC_FIELDS,
+      events: CONNECT_EVENTS,
+      products: catalogProducts.map((product) => ({
+        id: product.id,
+        name: product.name,
+        tipo: product.tipo,
+        estado: product.estado,
+        categoria: connectCatalogCategory(product.tipo, product.caracteristicas),
+      })),
+    },
   });
 });
 
@@ -174,7 +233,7 @@ export const POST = withOwner(async (session, req: Request) => {
     description: null,
     permissions: normalizePermissions(permissions),
     publicFields: normalizeFields(fields),
-    publishRules: { modo: "todas" },
+    publishRules: { modo: "todas", tipos: ["inmueble"], categorias: [], seleccionados: [] },
     webhookEvents: [],
     status: "activa",
   });
@@ -246,6 +305,22 @@ export const PATCH = withOwner(async (session, req: Request) => {
   await getDb().update(schema.connectIntegration).set(set)
     .where(scoped(schema.connectIntegration.organizationId, session.organizationId, eq(schema.connectIntegration.id, current.id)));
   const updated = (await getDb().select().from(schema.connectIntegration).where(eq(schema.connectIntegration.id, current.id)).limit(1))[0]!;
+  if ((d.publishRules !== undefined || d.permissions !== undefined || d.fields !== undefined)
+    && updated.webhookUrl
+    && updated.webhookSecretCipher
+    && updated.webhookSecretIv
+    && updated.webhookSecretTag) {
+    await deliverConnectEvent(updated, "permisos.cambiados", {
+      motivo: "configuracion_de_publicacion_actualizada",
+    }, {
+      maxRetries: 0,
+      secret: decryptSecret({
+        cipher: updated.webhookSecretCipher,
+        iv: updated.webhookSecretIv,
+        tag: updated.webhookSecretTag,
+      }),
+    });
+  }
   return Response.json({ integration: publicIntegration(updated), webhookSecret: d.webhookUrl ? decryptSecret({ cipher: updated.webhookSecretCipher!, iv: updated.webhookSecretIv!, tag: updated.webhookSecretTag! }) : null });
 });
 

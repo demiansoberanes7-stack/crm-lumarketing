@@ -1,6 +1,6 @@
-# Lumark Connect 2.1.1
+# Lumark Connect 2.2.0
 
-Plugin de WordPress que publica el inventario inmobiliario de Lumark CRM.
+Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
 La conexión requiere únicamente **una clave de conexión** que incluye la URL del CRM.
 
 ## Requisitos
@@ -46,10 +46,21 @@ configurar endpoints, headers ni secretos de firma.
 [lumark_inventory operation="venta"]
 [lumark_inventory featured="true" limit="6"]
 [lumark_inventory columns="3" filters="true"]
+[lumark_inventory tipo="producto" categoria="Servicios profesionales"]
+[lumark_inventory tipo="inmueble" categoria="Casa"]
 [lumark_property id="cat_..."]
 ```
 
 ## Registro de cambios
+
+### 2.2.0
+- Publicación configurable por tipo de inventario, categoría y productos seleccionados desde el CRM.
+- Shortcodes con filtros adicionales por inventario y categoría.
+- El catálogo CRM permite asignar categorías a productos.
+- Los cambios de publicación notifican al sitio para aplicar las reglas nuevas.
+
+### 2.1.2
+- Muestra la organización CRM de origen para detectar conexiones al negocio equivocado.
 
 ### 2.1.1
 - Corrige un error fatal al cerrar una sincronización exitosa.

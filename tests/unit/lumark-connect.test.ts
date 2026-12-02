@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { connectInventoryTypesForRules, matchesConnectPublicationRules } from "@/lib/connect/publication-rules";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "utf8");
 const auth = read("src", "server", "connect", "auth.ts");
 const inventory = read("src", "server", "connect", "inventory.ts");
 const contract = read("src", "lib", "connect", "contract.ts");
+const publicationRules = read("src", "lib", "connect", "publication-rules.ts");
 const webhooks = read("src", "server", "connect", "webhooks.ts");
 const integrationApi = read("src", "app", "api", "settings", "integrations", "route.ts");
 const publicApi = read("src", "app", "api", "connect", "v1", "inventory", "route.ts");
@@ -56,12 +58,47 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(client).toContain("api/connect/v1/integrations");
   });
 
+  it("muestra la organización CRM propietaria de la conexión", () => {
+    const handshake = read("src", "app", "api", "connect", "v1", "integrations", "route.ts");
+    const integrationsClient = read("src", "components", "settings", "integrations-client.tsx");
+    expect(handshake).toContain("organizationName: organizationRows[0]?.name");
+    expect(handshake).toContain("businessName: businessSettings.companyName");
+    expect(client).toContain("crm_organization_name");
+    expect(admin).toContain("Organización de origen");
+    expect(integrationsClient).toContain("Organización de origen");
+  });
+
+  it("diagnostica el inventario de origen antes de emitir credenciales", () => {
+    expect(integrationApi).toContain("propertiesCount");
+    expect(integrationApi).toContain("otherProductsCount");
+    expect(integrationApi).toContain("sampleProperties");
+    expect(integrationApi).toContain("catalogProducts.map");
+    expect(integrationApi).toContain("publishRulesSchema");
+    expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
+  });
+
+  it("permite elegir tipos, categorías y productos por integración", () => {
+    const integrationsClient = read("src", "components", "settings", "integrations-client.tsx");
+    expect(integrationsClient).toContain("PublicationRulesEditor");
+    expect(integrationsClient).toContain("Configurar productos y categorías visibles");
+    expect(integrationsClient).toContain('modo: mode');
+    expect(integrationApi).toContain('categorias: z.array');
+    expect(integrationApi).toContain('seleccionados: z.array');
+    expect(integrationApi).toContain('deliverConnectEvent(updated, "permisos.cambiados"');
+    expect(inventory).toContain("inArray(schema.catalogProduct.tipo, inventoryTypes)");
+    expect(publicationRules).toContain("connectCatalogCategory(product.tipo, product.caracteristicas)");
+    expect(publicationRules).toContain('rules.modo === "seleccionados"');
+  });
+
   it("registra webhooks automáticamente con prueba firmada y anti-SSRF", () => {
     const register = read("src", "app", "api", "connect", "v1", "webhooks", "register", "route.ts");
+    const pluginWebhooks = read("plugin", "lumark-connect", "includes", "class-lumark-webhooks.php");
     expect(register).toContain("validateWebhookUrl");
     expect(register).toContain("webhook.prueba");
     expect(register).toContain("webhookSecret");
     expect(register).toContain("authenticateApiKey");
+    expect(pluginWebhooks).toContain("'permisos.cambiados'");
+    expect(pluginWebhooks).toContain("wp_schedule_single_event");
   });
 
   it("sincroniza con WP-Cron y almacena localmente sin consultas públicas", () => {
@@ -86,6 +123,53 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     }
     expect(inventory).toContain("CONNECT_PRIVATE_FIELDS");
     expect(inventory).toContain("if (!ALLOWED.has(key)) continue;");
+  });
+
+  it("el endpoint publica solo los tipos permitidos por la integración", () => {
+    expect(inventory).toContain("connectInventoryTypesForRules(rules)");
+    expect(inventory).toContain("matchesConnectPublicationRules(p, rules)");
+    expect(inventory).toContain("auth.organizationId");
+  });
+
+  it("aplica tipo, categoría y productos elegidos a la publicación", () => {
+    const product = {
+      id: "cat_producto_1",
+      tipo: "producto",
+      estado: "disponible",
+      caracteristicas: { Categoría: "Servicios profesionales" },
+    };
+    const property = {
+      id: "cat_inmueble_1",
+      tipo: "inmueble",
+      estado: "disponible",
+      caracteristicas: { Subtipo: "Casa" },
+    };
+    expect(connectInventoryTypesForRules({ modo: "todas" })).toEqual(["inmueble"]);
+    expect(matchesConnectPublicationRules(product, {
+      modo: "todas", tipos: ["producto"], categorias: ["Servicios profesionales"], seleccionados: [],
+    })).toBe(true);
+    expect(matchesConnectPublicationRules(property, {
+      modo: "todas", tipos: ["inmueble"], categorias: ["Departamento"], seleccionados: [],
+    })).toBe(false);
+    expect(matchesConnectPublicationRules(product, {
+      modo: "seleccionados", tipos: ["producto"], categorias: [], seleccionados: [],
+    })).toBe(false);
+    expect(matchesConnectPublicationRules(product, {
+      modo: "seleccionados", tipos: ["producto"], categorias: [], seleccionados: ["cat_producto_1"],
+    })).toBe(true);
+  });
+
+  it("el shortcode puede filtrar por tipo de inventario y categoría", () => {
+    const shortcodes = read("plugin", "lumark-connect", "public", "class-lumark-shortcodes.php");
+    expect(shortcodes).toContain("'categoria' => sanitize_text_field");
+    expect(shortcodes).toContain("$_GET['lm_categoria']");
+    expect(shortcodes).toContain("$_GET['lm_tipo']");
+  });
+
+  it("permite asignar categorías a productos desde el CRM", () => {
+    const catalogUi = read("src", "components", "catalog", "catalog-client.tsx");
+    expect(catalogUi).toContain('categoria: "Categoría"');
+    expect(catalogUi).toContain('id="prod-categoria"');
   });
 
   it("acepta la clave de conexión lmk1 como credencial del plugin anterior", () => {

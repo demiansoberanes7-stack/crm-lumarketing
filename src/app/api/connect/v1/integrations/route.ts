@@ -14,6 +14,7 @@ import {
   CONNECT_EVENTS,
   CONNECT_PUBLIC_FIELDS,
 } from "@/lib/connect/contract";
+import { getBusinessSettings } from "@/server/business-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,12 @@ export async function GET(req: Request): Promise<Response> {
   const integration = rows[0];
   if (!integration) return apiError(404, "not_found", "Integración no encontrada");
 
+  const [organizationRows, businessSettings] = await Promise.all([
+    getDb().select({ name: schema.organization.name }).from(schema.organization)
+      .where(eq(schema.organization.id, auth.organizationId)).limit(1),
+    getBusinessSettings(auth.organizationId),
+  ]);
+
   const declared = req.headers.get("x-lumark-site-url");
   const sameSite = siteMatches(declared, auth.siteUrl);
   const base = getEnv().APP_BASE_URL.replace(/\/$/, "");
@@ -56,6 +63,8 @@ export async function GET(req: Request): Promise<Response> {
       name: "Lumark CRM",
       url: base,
       publicId: integration.publicId,
+      organizationName: organizationRows[0]?.name ?? "",
+      businessName: businessSettings.companyName,
     },
     integration: {
       publicId: integration.publicId,

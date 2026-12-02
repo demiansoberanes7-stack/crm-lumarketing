@@ -7,7 +7,7 @@ final class Lumark_Connect_Webhooks {
     const SYNC_EVENTS = [
         'propiedad.creada', 'propiedad.actualizada', 'propiedad.eliminada',
         'precio.cambiado', 'disponibilidad.cambiada', 'fotos.cambiadas',
-        'propiedad.publicada', 'propiedad.despublicada',
+        'propiedad.publicada', 'propiedad.despublicada', 'permisos.cambiados',
     ];
 
     public static function instance(): self {

@@ -29,7 +29,8 @@ final class Lumark_Connect_Render {
         $alternate = (array) ($settings['alternate_text'] ?? []);
         $id = (string) ($property['id'] ?? '');
 
-        $html = '<article class="lumark-card" itemscope itemtype="https://schema.org/Residence">';
+        $schemaType = ($property['tipo'] ?? '') === 'producto' ? 'Product' : 'Residence';
+        $html = '<article class="lumark-card" itemscope itemtype="https://schema.org/' . esc_attr($schemaType) . '">';
         $photo = $property['fotoPrincipal'] ?? ($property['galeria'][0] ?? null);
         if ($photo && in_array('fotoPrincipal', $fields, true)) {
             $alt = (string) ($alternate[$id] ?? ($property['name'] ?? ''));
@@ -54,8 +55,12 @@ final class Lumark_Connect_Render {
         }
         $url = self::property_url($id);
         if ($url) {
+            $isProduct = ($property['tipo'] ?? '') === 'producto';
+            $defaultButtonText = $isProduct ? __('Ver producto', 'lumark-connect') : __('Ver propiedad', 'lumark-connect');
+            $buttonText = (string) ($settings['button_text'] ?? '');
+            if ($buttonText === '' || ($isProduct && $buttonText === 'Ver propiedad')) $buttonText = $defaultButtonText;
             $html .= '<a class="lumark-card__link" href="' . esc_url($url) . '">'
-                . esc_html((string) ($settings['button_text'] ?? 'Ver propiedad')) . '</a>';
+                . esc_html($buttonText) . '</a>';
         }
         return $html . '</div></article>';
     }
@@ -82,7 +87,8 @@ final class Lumark_Connect_Render {
             Lumark_Connect_Permissions::visible_fields()
         ));
         $labels = (array) ($settings['field_labels'] ?? []);
-        $html = '<article class="lumark-property" itemscope itemtype="https://schema.org/Residence">';
+        $schemaType = ($property['tipo'] ?? '') === 'producto' ? 'Product' : 'Residence';
+        $html = '<article class="lumark-property" itemscope itemtype="https://schema.org/' . esc_attr($schemaType) . '">';
         $html .= self::gallery($property);
         foreach ($fields as $field) {
             if (!isset($property[$field]) || $field === 'galeria') continue;

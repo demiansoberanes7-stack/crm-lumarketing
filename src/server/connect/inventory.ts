@@ -1,7 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { CONNECT_PRIVATE_FIELDS } from "@/lib/connect/contract";
+import { connectInventoryTypesForRules, matchesConnectPublicationRules } from "@/lib/connect/publication-rules";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import type { ConnectAuth } from "./auth";
 
@@ -36,39 +37,6 @@ function allowedFields(integration: typeof schema.connectIntegration.$inferSelec
   if (!auth.permissions.has("features.read")) base.delete("caracteristicas");
   if (!auth.permissions.has("availability.read")) base.delete("disponibilidad");
   return base;
-}
-
-function isPublishable(
-  product: typeof schema.catalogProduct.$inferSelect,
-  rules: Record<string, unknown>
-): boolean {
-  if (product.tipo !== "inmueble") return false;
-  if ((product.estado ?? "disponible") === "retirado") return false;
-  if ("estados" in rules) {
-    const estados = rules.estados;
-    if (Array.isArray(estados) && estados.length && !estados.includes(product.estado)) return false;
-  }
-  if ("tipos" in rules) {
-    const tipos = rules.tipos;
-    if (Array.isArray(tipos) && tipos.length && !tipos.includes(product.tipo)) return false;
-  }
-  if ("operaciones" in rules) {
-    const operaciones = rules.operaciones;
-    if (Array.isArray(operaciones) && operaciones.length) {
-      const operations = String(product.caracteristicas?.Operacion ?? "").toLowerCase();
-      if (!operaciones.some((o) => typeof o === "string" && operations.includes(o.toLowerCase()))) return false;
-    }
-  }
-  if ("excluidos" in rules) {
-    const excluidos = rules.excluidos;
-    if (Array.isArray(excluidos) && excluidos.includes(product.id)) return false;
-  }
-  if ("seleccionados" in rules) {
-    const seleccionados = rules.seleccionados;
-    if (Array.isArray(seleccionados) && seleccionados.length && !seleccionados.includes(product.id)) return false;
-  }
-  if (rules.soloDestacadas === true && product.caracteristicas?.Destacada !== "true") return false;
-  return true;
 }
 
 export type InventoryQuery = {
@@ -118,6 +86,9 @@ export async function getPublicInventory(
   query: InventoryQuery
 ): Promise<{ items: PublicProperty[]; total: number; hasMore: boolean }> {
   const fields = allowedFields(integration, auth);
+  const rules = integration.publishRules ?? {};
+  const inventoryTypes = connectInventoryTypesForRules(rules);
+  if (inventoryTypes.length === 0) return { items: [], total: 0, hasMore: false };
   const rows = await getDb()
     .select()
     .from(schema.catalogProduct)
@@ -125,13 +96,13 @@ export async function getPublicInventory(
       scoped(
         schema.catalogProduct.organizationId,
         auth.organizationId,
-        eq(schema.catalogProduct.tipo, "inmueble")
+        inArray(schema.catalogProduct.tipo, inventoryTypes)
       )
     )
     .orderBy(desc(schema.catalogProduct.createdAt))
     .limit(1000);
 
-  let filtered = rows.filter((p) => isPublishable(p, integration.publishRules ?? {}));
+  let filtered = rows.filter((p) => matchesConnectPublicationRules(p, rules));
   if (query.id) filtered = filtered.filter((p) => p.id === query.id);
   if (query.operation) {
     filtered = filtered.filter((p) =>

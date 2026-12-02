@@ -68,7 +68,7 @@ final class Lumark_Connect_Sync {
             'ok' => true,
             'count' => count($items),
             'total' => $total,
-            'message' => sprintf(__('Sincronización completada: %d propiedades.', 'lumark-connect'), count($items)),
+            'message' => sprintf(__('Sincronización completada: %d elementos.', 'lumark-connect'), count($items)),
         ];
     }
 

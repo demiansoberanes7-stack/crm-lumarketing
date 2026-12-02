@@ -82,6 +82,7 @@ final class Lumark_Connect_Admin {
                 $presets[$name] = [
                     'operation' => sanitize_text_field(wp_unslash($_POST['preset_operation'] ?? '')),
                     'tipo' => sanitize_text_field(wp_unslash($_POST['preset_tipo'] ?? '')),
+                    'categoria' => sanitize_text_field(wp_unslash($_POST['preset_categoria'] ?? '')),
                     'featured' => !empty($_POST['preset_featured']) ? 'true' : '',
                     'limit' => (int) ($_POST['preset_limit'] ?? 24),
                     'columns' => (int) ($_POST['preset_columns'] ?? 3),
@@ -168,7 +169,7 @@ final class Lumark_Connect_Admin {
         }
         echo '<header class="lumark-header">';
         echo '<div><p class="lumark-eyebrow">INTEGRACIÓN OFICIAL · LUMARK CRM</p><h1>Lumark Connect</h1>'
-            . '<p class="lumark-lead">Tu inventario inmobiliario, sincronizado de forma segura.</p></div>';
+            . '<p class="lumark-lead">El inventario seleccionado en Lumark CRM, sincronizado de forma segura.</p></div>';
         echo '<span class="lumark-pill">' . esc_html($this->status_label()) . '</span></header>';
         echo '<nav class="lumark-tabs">';
         foreach (self::TABS as $key => $label) {
@@ -242,8 +243,9 @@ final class Lumark_Connect_Admin {
         foreach ([
             __('Integración', 'lumark-connect') => (string) ($s['integration_public_id'] ?? '—'),
             __('CRM', 'lumark-connect') => (string) ($s['crm_name'] ?? 'Lumark CRM'),
+            __('Origen del inventario', 'lumark-connect') => (string) ($s['crm_business_name'] ?: ($s['crm_organization_name'] ?? '—')),
             __('API', 'lumark-connect') => (string) ($s['api_version'] ?? '—'),
-            __('Propiedades', 'lumark-connect') => (string) $meta['total'],
+            __('Elementos', 'lumark-connect') => (string) $meta['total'],
             __('Última sincronización', 'lumark-connect') => $meta['synced_at'] ? date_i18n('d/m/Y H:i', $meta['synced_at']) : __('nunca', 'lumark-connect'),
             __('Webhooks', 'lumark-connect') => (string) ($s['webhook_status'] ?? 'pending'),
         ] as $label => $value) {
@@ -261,6 +263,7 @@ final class Lumark_Connect_Admin {
         $s = Lumark_Connect_Permissions::settings();
         echo '<h2>Conexión</h2>';
         echo '<p><strong>URL del CRM:</strong> <code>' . esc_url((string) $s['crm_base_url']) . '</code></p>';
+        echo '<p><strong>Organización de origen:</strong> ' . esc_html((string) ($s['crm_business_name'] ?: ($s['crm_organization_name'] ?? '—'))) . '</p>';
         echo '<p><strong>Clave de conexión:</strong> <code>' . esc_html(substr((string) $s['api_key'], 0, 12)) . '••••••••</code></p>';
         echo '<p><strong>Última comunicación:</strong> ' . esc_html(!empty($s['last_success']) ? date_i18n('d/m/Y H:i', (int) $s['last_success']) : __('nunca', 'lumark-connect')) . '</p>';
         echo '<h3>' . esc_html__('Opciones avanzadas', 'lumark-connect') . '</h3>';
@@ -306,10 +309,10 @@ final class Lumark_Connect_Admin {
     private function tab_inventario(): void {
         $items = Lumark_Connect_Sync::items();
         $meta = Lumark_Connect_Sync::meta();
-        echo '<h2>Inventario sincronizado</h2><p>' . sprintf(esc_html__('%d propiedades · actualizado %s', 'lumark-connect'),
+        echo '<h2>Inventario sincronizado</h2><p>' . sprintf(esc_html__('%d elementos · actualizado %s', 'lumark-connect'),
             (int) $meta['total'], $meta['synced_at'] ? esc_html(date_i18n('d/m/Y H:i', $meta['synced_at'])) : esc_html__('nunca', 'lumark-connect')) . '</p>';
         if (!$items) {
-            echo '<div class="lumark-empty">' . esc_html__('Todavía no hay propiedades sincronizadas.', 'lumark-connect') . '</div>';
+            echo '<div class="lumark-empty">' . esc_html__('Todavía no hay elementos sincronizados.', 'lumark-connect') . '</div>';
             $this->action('sync', __('Sincronizar ahora', 'lumark-connect'), 'button button-primary');
             return;
         }
@@ -364,7 +367,8 @@ final class Lumark_Connect_Admin {
         echo '<h2>Generador de shortcodes</h2>';
         echo '<div class="lumark-generator">';
         echo '<label>Operación<input name="preset_operation" value=""></label>';
-        echo '<label>Tipo<input name="preset_tipo" value=""></label>';
+        echo '<label>Inventario<select name="preset_tipo"><option value="">Todos</option><option value="inmueble">Propiedades</option><option value="producto">Productos</option></select></label>';
+        echo '<label>Categoría<input name="preset_categoria" value="" placeholder="Casa, Departamento…"></label>';
         echo '<label>Cantidad<input type="number" name="preset_limit" value="24"></label>';
         echo '<label>Columnas<input type="number" name="preset_columns" value="3"></label>';
         echo '<label>Orden<select name="preset_order"><option value="recientes">Recientes</option><option value="precio_asc">Precio ascendente</option><option value="precio_desc">Precio descendente</option></select></label>';
@@ -388,7 +392,7 @@ final class Lumark_Connect_Admin {
         $meta = Lumark_Connect_Sync::meta();
         echo '<h2>Sincronización</h2>';
         $this->number('sync_interval', __('Intervalo automático (segundos)', 'lumark-connect'), (int) ($s['sync_interval'] ?? 300));
-        echo '<p>' . sprintf(esc_html__('Última sincronización: %s · %d propiedades locales', 'lumark-connect'),
+        echo '<p>' . sprintf(esc_html__('Última sincronización: %s · %d elementos locales', 'lumark-connect'),
             $meta['synced_at'] ? esc_html(date_i18n('d/m/Y H:i', $meta['synced_at'])) : esc_html__('nunca', 'lumark-connect'),
             (int) $meta['total']) . '</p>';
         echo '<p>' . esc_html__('La sincronización usa WP-Cron. Si el sitio tiene poco tráfico, puedes configurar un cron real del servidor hacia /wp-cron.php.', 'lumark-connect') . '</p>';

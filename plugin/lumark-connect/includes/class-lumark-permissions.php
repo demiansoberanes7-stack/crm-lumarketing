@@ -17,11 +17,11 @@ final class Lumark_Connect_Permissions {
     ];
 
     public const DESCRIPTIONS = [
-        'inventory.read' => 'Permite mostrar el listado de propiedades autorizadas.',
+        'inventory.read' => 'Permite mostrar los productos o propiedades autorizados en la integración.',
         'price.read' => 'Muestra precio y moneda en tarjetas y fichas.',
         'photo.read' => 'Muestra fotografías y galerías.',
         'features.read' => 'Muestra recámaras, baños, superficie y amenidades.',
-        'availability.read' => 'Muestra disponibilidad de cada propiedad.',
+        'availability.read' => 'Muestra la disponibilidad de cada elemento del inventario.',
         'webhook.receive' => 'Permite al CRM notificar cambios al sitio.',
     ];
 
@@ -35,7 +35,7 @@ final class Lumark_Connect_Permissions {
         'id' => 'Identificador',
         'name' => 'Título',
         'descripcion' => 'Descripción',
-        'tipo' => 'Tipo de propiedad',
+        'tipo' => 'Tipo de inventario',
         'estado' => 'Estado',
         'precio' => 'Precio',
         'moneda' => 'Moneda',

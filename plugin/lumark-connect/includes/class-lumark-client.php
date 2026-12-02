@@ -120,6 +120,8 @@ final class Lumark_Connect_Client {
             'crm_base_url' => $base,
             'api_key' => $key,
             'crm_name' => (string) ($body['crm']['name'] ?? 'Lumark CRM'),
+            'crm_organization_name' => sanitize_text_field((string) ($body['crm']['organizationName'] ?? '')),
+            'crm_business_name' => sanitize_text_field((string) ($body['crm']['businessName'] ?? '')),
             'integration_public_id' => (string) $integration['publicId'],
             'api_version' => (string) $body['apiVersion'],
             'endpoints' => (array) ($body['endpoints'] ?? []),

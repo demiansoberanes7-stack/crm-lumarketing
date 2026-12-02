@@ -29,6 +29,7 @@ final class Lumark_Connect_Shortcodes {
         $attrs = [
             'operation' => sanitize_text_field($atts['operation'] ?? ''),
             'tipo' => sanitize_text_field($atts['tipo'] ?? ''),
+            'categoria' => sanitize_text_field($atts['categoria'] ?? ''),
             'featured' => !empty($atts['featured']) ? 'true' : '',
             'limit' => (int) ($atts['limit'] ?? 24),
             'columns' => (int) ($atts['columns'] ?? 3),
@@ -44,7 +45,7 @@ final class Lumark_Connect_Shortcodes {
     /** El frontend nunca llama al CRM: renderiza solo datos sincronizados. */
     public function inventory($atts): string {
         $atts = shortcode_atts([
-            'operation' => '', 'tipo' => '', 'featured' => '', 'limit' => 24,
+            'operation' => '', 'tipo' => '', 'categoria' => '', 'featured' => '', 'limit' => 24,
             'columns' => 3, 'filters' => '', 'order' => 'recientes', 'preset' => '',
         ], $atts, 'lumark_inventory');
         if ($atts['preset'] !== '') {
@@ -59,12 +60,14 @@ final class Lumark_Connect_Shortcodes {
         }
         $operation = sanitize_text_field((string) ($_GET['lm_operacion'] ?? $atts['operation']));
         $tipo = sanitize_text_field((string) ($_GET['lm_tipo'] ?? $atts['tipo']));
+        $category = sanitize_text_field((string) ($_GET['lm_categoria'] ?? $atts['categoria']));
         $filtered = [];
         foreach ($items as $item) {
             $features = (array) ($item['caracteristicas'] ?? []);
             $op = strtolower((string) ($features['Operacion'] ?? ''));
             if ($operation !== '' && strpos($op, strtolower($operation)) === false) continue;
             if ($tipo !== '' && strtolower((string) ($item['tipo'] ?? '')) !== strtolower($tipo)) continue;
+            if ($category !== '' && stripos(self::category($item), $category) === false) continue;
             if (!empty($atts['featured']) && ($item['destacada'] ?? false) !== true && ($item['destacada'] ?? '') !== 'true') continue;
             $filtered[] = $item;
         }
@@ -81,7 +84,8 @@ final class Lumark_Connect_Shortcodes {
         if ($atts['filters'] === 'true') {
             $html .= '<form class="lumark-filters" method="get">'
                 . '<label>' . esc_html__('Operación', 'lumark-connect') . ' <input name="lm_operacion" value="' . esc_attr($operation) . '"></label>'
-                . '<label>' . esc_html__('Tipo', 'lumark-connect') . ' <input name="lm_tipo" value="' . esc_attr($tipo) . '"></label>'
+                . '<label>' . esc_html__('Inventario', 'lumark-connect') . ' <select name="lm_tipo"><option value="">' . esc_html__('Todos', 'lumark-connect') . '</option><option value="inmueble" ' . selected($tipo, 'inmueble', false) . '>' . esc_html__('Propiedades', 'lumark-connect') . '</option><option value="producto" ' . selected($tipo, 'producto', false) . '>' . esc_html__('Productos', 'lumark-connect') . '</option></select></label>'
+                . '<label>' . esc_html__('Categoría', 'lumark-connect') . ' <input name="lm_categoria" value="' . esc_attr($category) . '"></label>'
                 . '<button type="submit">' . esc_html__('Buscar', 'lumark-connect') . '</button></form>';
         }
         $html .= '<div class="' . esc_attr(Lumark_Connect_Render::wrapper_class((int) $atts['columns'])) . '" style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">';
@@ -97,13 +101,27 @@ final class Lumark_Connect_Shortcodes {
         return $html;
     }
 
+    private static function category(array $item): string {
+        $features = (array) ($item['caracteristicas'] ?? []);
+        $wanted = ($item['tipo'] ?? '') === 'inmueble'
+            ? ['subtipo', 'tipo de propiedad']
+            : ['categoria', 'category'];
+        foreach ($features as $key => $value) {
+            $normalized = strtolower(remove_accents((string) $key));
+            if (in_array($normalized, $wanted, true) && is_scalar($value) && trim((string) $value) !== '') {
+                return trim((string) $value);
+            }
+        }
+        return __('Sin categoría', 'lumark-connect');
+    }
+
     public function property($atts): string {
         $atts = shortcode_atts(['id' => ''], $atts, 'lumark_property');
         $id = sanitize_text_field((string) $atts['id']);
         if ($id === '') return '';
         $property = Lumark_Connect_Sync::find($id);
         if (!$property) {
-            return '<p class="lumark-error">' . esc_html__('Esta propiedad no está disponible.', 'lumark-connect') . '</p>';
+            return '<p class="lumark-error">' . esc_html__('Este elemento no está disponible.', 'lumark-connect') . '</p>';
         }
         self::$current = $property;
         self::assets();
