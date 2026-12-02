@@ -200,6 +200,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(shortcodes).toContain("lumark-connect-frontend");
     expect(script).toContain("ArrowLeft");
     expect(script).toContain("aria-pressed");
+    expect(script).toContain("}, 3000)");
   });
 
   it("renderiza carrusel de tarjeta y CTA de WhatsApp configurable", () => {
@@ -208,6 +209,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(render).toContain("private static function cardCarousel(array $images, string $url, string $alt)");
     expect(render).toContain("https://wa.me/");
     expect(render).toContain("Financiamiento");
+    expect(render).toContain("__availability");
     expect(admin).toContain("private function tab_whatsapp(): void");
     expect(admin).toContain("data-design-color");
     expect(admin).toContain("data-design-range");

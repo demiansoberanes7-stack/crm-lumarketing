@@ -54,7 +54,7 @@ configurar endpoints, headers ni secretos de firma.
 ## Registro de cambios
 
 ### 2.5.0
-- Carrusel de fotografías directamente en las tarjetas de inventario.
+- Carrusel de fotografías directamente en las tarjetas de inventario, con avance cada 3 segundos, flechas y gesto táctil.
 - Tarjetas de propiedades con ubicación, precio, operación, tipo, financiamiento y características.
 - El botón de contacto abre WhatsApp con un mensaje del inmueble; número configurable en la pestaña WhatsApp.
 - Rediseño de controles de colores, tipografías y medidas con vista previa inmediata.

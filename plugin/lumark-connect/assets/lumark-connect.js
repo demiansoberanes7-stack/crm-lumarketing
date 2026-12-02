@@ -2,6 +2,7 @@
   "use strict";
   var touchStart = new WeakMap();
   var suppressTap = new WeakSet();
+  var autoPlayTimers = new WeakMap();
 
   function setSlide(carousel, index) {
     var thumbs = Array.prototype.slice.call(carousel.querySelectorAll("[data-lumark-index]"));
@@ -18,6 +19,29 @@
     });
     if (counter) counter.textContent = (safeIndex + 1) + " / " + thumbs.length;
   }
+
+  function startAutoPlay(carousel) {
+    if (autoPlayTimers.has(carousel)) return;
+    var thumbs = carousel.querySelectorAll("[data-lumark-index]");
+    if (thumbs.length < 2) return;
+    var timer = window.setInterval(function () {
+      if (carousel.matches(":hover") || carousel.contains(document.activeElement)) return;
+      var currentThumbs = Array.prototype.slice.call(carousel.querySelectorAll("[data-lumark-index]"));
+      var current = currentThumbs.findIndex(function (thumb) {
+        return thumb.getAttribute("aria-pressed") === "true";
+      });
+      setSlide(carousel, current + 1);
+    }, 3000);
+    autoPlayTimers.set(carousel, timer);
+  }
+
+  function startCarousels() {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-lumark-carousel]"), startAutoPlay);
+  }
+
+  startCarousels();
+  document.addEventListener("DOMContentLoaded", startCarousels);
 
   document.addEventListener("click", function (event) {
     var target = event.target instanceof Element ? event.target : null;

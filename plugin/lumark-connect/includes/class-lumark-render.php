@@ -64,22 +64,12 @@ final class Lumark_Connect_Render {
                     . '<span itemprop="priceCurrency">' . esc_html((string) ($property['moneda'] ?? 'MXN')) . '</span></p>';
             }
             if ($featuresAllowed) $html .= self::cardHighlights((array) ($property['caracteristicas'] ?? []));
-            $status = '';
-            if (in_array('disponibilidad', $fields, true) && !empty($property['disponibilidad'])) {
-                $status = (string) $property['disponibilidad'];
-            } elseif (in_array('estado', $fields, true) && !empty($property['estado'])) {
-                $status = (string) $property['estado'];
-            }
+            $status = self::availabilityText($property, $fields);
             if ($status !== '') {
                 $html .= '<p class="lumark-card__availability ' . esc_attr(self::statusClass($status)) . '"><span aria-hidden="true">●</span> ' . esc_html($status) . '</p>';
             }
         } else {
-            $status = '';
-            if (in_array('disponibilidad', $fields, true) && !empty($property['disponibilidad'])) {
-                $status = (string) $property['disponibilidad'];
-            } elseif (in_array('estado', $fields, true) && !empty($property['estado'])) {
-                $status = (string) $property['estado'];
-            }
+            $status = self::availabilityText($property, $fields);
             if ($status !== '') {
                 $html .= '<p class="lumark-card__availability ' . esc_attr(self::statusClass($status)) . '"><span aria-hidden="true">●</span> ' . esc_html($status) . '</p>';
             }
@@ -212,6 +202,22 @@ final class Lumark_Connect_Render {
         return 'is-pending';
     }
 
+    private static function availabilityText(array $item, array $fields): string {
+        if (in_array('disponibilidad', $fields, true) && array_key_exists('disponibilidad', $item)) {
+            $availability = $item['disponibilidad'];
+            if (is_bool($availability) || is_numeric($availability)) {
+                return (float) $availability > 0
+                    ? __('Disponible', 'lumark-connect')
+                    : __('No disponible', 'lumark-connect');
+            }
+            if (is_scalar($availability) && trim((string) $availability) !== '') return trim((string) $availability);
+        }
+        if (in_array('estado', $fields, true) && is_scalar($item['estado'] ?? null)) {
+            return trim((string) $item['estado']);
+        }
+        return '';
+    }
+
     private static function whatsappUrl(array $item): string {
         $phone = preg_replace('/\D+/', '', (string) (Lumark_Connect_Permissions::settings()['whatsapp'] ?? ''));
         if ($phone === '') return '';
@@ -294,7 +300,10 @@ final class Lumark_Connect_Render {
             } elseif ($field === 'descripcion') {
                 $html .= '<section class="lumark-property__description"><h2>' . esc_html($label) . '</h2><p>' . nl2br(esc_html((string) $value)) . '</p></section>';
             } elseif (in_array($field, ['estado', 'disponibilidad'], true)) {
-                $html .= '<p class="lumark-card__availability ' . esc_attr(self::statusClass((string) $value)) . '"><span aria-hidden="true">●</span> ' . esc_html((string) $value) . '</p>';
+                $status = $field === 'disponibilidad' && (is_bool($value) || is_numeric($value))
+                    ? ((float) $value > 0 ? __('Disponible', 'lumark-connect') : __('No disponible', 'lumark-connect'))
+                    : (string) $value;
+                $html .= '<p class="lumark-card__availability ' . esc_attr(self::statusClass($status)) . '"><span aria-hidden="true">●</span> ' . esc_html($status) . '</p>';
             } else {
                 $html .= '<p class="lumark-property__field"><strong>' . esc_html($label) . ':</strong> ' . esc_html((string) $value) . '</p>';
             }
