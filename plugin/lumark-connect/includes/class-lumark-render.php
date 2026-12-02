@@ -10,7 +10,7 @@ final class Lumark_Connect_Render {
         $s = Lumark_Connect_Permissions::settings();
         return '--lm-primary:' . esc_attr($s['primary_color'] ?? '#0f3d3e') . ';'
             . '--lm-secondary:' . esc_attr($s['secondary_color'] ?? '#b98a4b') . ';'
-            . '--lm-price:' . esc_attr($s['price_color'] ?? '#0f3d3e') . ';'
+            . '--lm-price:' . esc_attr($s['price_color'] ?? '#9a7134') . ';'
             . '--lm-font:' . esc_attr($s['font_family'] ?? 'inherit') . ';'
             . '--lm-size:' . esc_attr($s['font_size'] ?? '15px') . ';'
             . '--lm-gap:' . esc_attr($s['spacing'] ?? '16px') . ';'
@@ -29,33 +29,65 @@ final class Lumark_Connect_Render {
         $alternate = (array) ($settings['alternate_text'] ?? []);
         $id = (string) ($property['id'] ?? '');
         $isProduct = ($property['tipo'] ?? '') === 'producto';
+        $isProperty = !$isProduct;
         $schemaType = $isProduct ? 'Product' : 'Residence';
         $images = self::images($property, $fields);
-        $photo = $images[0] ?? null;
         $url = self::property_url($id);
         $html = '<article class="lumark-card lumark-card--' . ($isProduct ? 'product' : 'property') . '" itemscope itemtype="https://schema.org/' . esc_attr($schemaType) . '">';
         $html .= '<div class="lumark-card__media">';
-        if ($photo && $url) {
-            $alt = (string) ($alternate[$id] ?? ($property['name'] ?? ''));
-            $html .= '<a class="lumark-card__media-link" href="' . esc_url($url) . '"><img class="lumark-card__image" src="' . esc_url($photo) . '" alt="' . esc_attr($alt) . '" loading="lazy" itemprop="image"></a>';
-        } elseif ($photo) {
-            $alt = (string) ($alternate[$id] ?? ($property['name'] ?? ''));
-            $html .= '<img class="lumark-card__image" src="' . esc_url($photo) . '" alt="' . esc_attr($alt) . '" loading="lazy" itemprop="image">';
-        } else {
-            $html .= '<div class="lumark-card__placeholder" aria-label="' . esc_attr__('Foto no disponible', 'lumark-connect') . '"><span aria-hidden="true">▧</span><span>' . esc_html__('Foto no disponible', 'lumark-connect') . '</span></div>';
-        }
+        $alt = (string) ($alternate[$id] ?? ($property['name'] ?? ''));
+        $html .= self::cardCarousel($images, $url, $alt);
         $html .= '<div class="lumark-card__badges"><span class="lumark-badge">' . esc_html($isProduct ? __('Producto', 'lumark-connect') : __('Propiedad', 'lumark-connect')) . '</span>';
-        if (Lumark_Connect_Permissions::can('features.read')
-            && in_array('caracteristicas', Lumark_Connect_Permissions::visible_fields(), true)) {
+        $featuresAllowed = Lumark_Connect_Permissions::can('features.read')
+            && in_array('caracteristicas', $fields, true);
+        if ($featuresAllowed) {
             $category = self::itemCategory($property);
             if ($category !== '') $html .= '<span class="lumark-badge lumark-badge--soft">' . esc_html($category) . '</span>';
         }
-        if (in_array('estado', $fields, true) && !empty($property['estado'])) {
-            $html .= '<span class="lumark-badge lumark-badge--status">' . esc_html((string) $property['estado']) . '</span>';
-        }
         $html .= '</div></div><div class="lumark-card__body">';
+
+        if ($isProperty) {
+            if (in_array('name', $fields, true) && !empty($property['name'])) {
+                $title = '<h3 class="lumark-card__title" itemprop="name">' . esc_html((string) $property['name']) . '</h3>';
+                $html .= $url ? '<a class="lumark-card__title-link" href="' . esc_url($url) . '">' . $title . '</a>' : $title;
+            }
+            if (in_array('descripcion', $fields, true) && !empty($property['descripcion'])) {
+                $html .= '<p class="lumark-card__description">' . esc_html((string) $property['descripcion']) . '</p>';
+            }
+            if ($featuresAllowed) {
+                $location = self::featureValue($property, ['ubicacion', 'location', 'localidad']);
+                if ($location !== '') $html .= '<p class="lumark-card__location"><span aria-hidden="true">⌖</span> ' . esc_html($location) . '</p>';
+            }
+            if (in_array('precio', $fields, true) && isset($property['precio'])) {
+                $html .= '<p class="lumark-card__price" itemprop="offers" itemscope itemtype="https://schema.org/Offer">'
+                    . '$<span itemprop="price">' . esc_html(number_format((float) $property['precio'], 0, '.', ',')) . '</span> '
+                    . '<span itemprop="priceCurrency">' . esc_html((string) ($property['moneda'] ?? 'MXN')) . '</span></p>';
+            }
+            if ($featuresAllowed) $html .= self::cardHighlights((array) ($property['caracteristicas'] ?? []));
+            $status = '';
+            if (in_array('disponibilidad', $fields, true) && !empty($property['disponibilidad'])) {
+                $status = (string) $property['disponibilidad'];
+            } elseif (in_array('estado', $fields, true) && !empty($property['estado'])) {
+                $status = (string) $property['estado'];
+            }
+            if ($status !== '') {
+                $html .= '<p class="lumark-card__availability ' . esc_attr(self::statusClass($status)) . '"><span aria-hidden="true">●</span> ' . esc_html($status) . '</p>';
+            }
+        } else {
+            $status = '';
+            if (in_array('disponibilidad', $fields, true) && !empty($property['disponibilidad'])) {
+                $status = (string) $property['disponibilidad'];
+            } elseif (in_array('estado', $fields, true) && !empty($property['estado'])) {
+                $status = (string) $property['estado'];
+            }
+            if ($status !== '') {
+                $html .= '<p class="lumark-card__availability ' . esc_attr(self::statusClass($status)) . '"><span aria-hidden="true">●</span> ' . esc_html($status) . '</p>';
+            }
+        }
+
         foreach ($fields as $field) {
-            if (in_array($field, ['fotoPrincipal', 'galeria', 'tipo', 'estado', 'destacada'], true)) continue;
+            if (in_array($field, ['fotoPrincipal', 'galeria', 'tipo', 'estado', 'disponibilidad', 'destacada'], true)) continue;
+            if ($isProperty && in_array($field, ['name', 'descripcion', 'precio', 'caracteristicas'], true)) continue;
             if (!array_key_exists($field, $property)) continue;
             $value = $property[$field];
             if ($field === 'caracteristicas' && is_array($value)) {
@@ -68,7 +100,7 @@ final class Lumark_Connect_Render {
             $label = (string) ($labels[$field] ?? (Lumark_Connect_Permissions::FIELD_LABELS[$field] ?? ucfirst($field)));
             if ($field === 'precio') {
                 $html .= '<p class="lumark-card__price" itemprop="offers" itemscope itemtype="https://schema.org/Offer">'
-                    . '<span itemprop="price">' . esc_html(number_format((float) $value, 0, '.', ',')) . '</span> '
+                    . '$<span itemprop="price">' . esc_html(number_format((float) $value, 0, '.', ',')) . '</span> '
                     . '<span itemprop="priceCurrency">' . esc_html((string) ($property['moneda'] ?? 'MXN')) . '</span></p>';
             } elseif ($field === 'name') {
                 $html .= '<h3 class="lumark-card__title" itemprop="name">' . esc_html((string) $value) . '</h3>';
@@ -78,14 +110,35 @@ final class Lumark_Connect_Render {
                 $html .= '<p class="lumark-card__field"><span class="lumark-card__label">' . esc_html($label) . ':</span> ' . esc_html((string) $value) . '</p>';
             }
         }
-        if ($url) {
-            $defaultButtonText = $isProduct ? __('Ver producto', 'lumark-connect') : __('Ver propiedad', 'lumark-connect');
-            $buttonText = (string) ($settings['button_text'] ?? '');
-            if ($buttonText === '' || ($isProduct && $buttonText === 'Ver propiedad')) $buttonText = $defaultButtonText;
-            $html .= '<a class="lumark-card__link" href="' . esc_url($url) . '" aria-label="' . esc_attr(sprintf(__('Ver detalles de %s', 'lumark-connect'), (string) ($property['name'] ?? ''))) . '">'
+        $whatsapp = self::whatsappUrl($property);
+        if ($whatsapp !== '') {
+            $buttonText = trim((string) ($settings['button_text'] ?? ''));
+            if ($buttonText === '') $buttonText = __('Consultar por WhatsApp', 'lumark-connect');
+            $html .= '<a class="lumark-card__link" target="_blank" rel="noopener" href="' . esc_url($whatsapp) . '" aria-label="' . esc_attr(sprintf(__('Consultar por WhatsApp: %s', 'lumark-connect'), (string) ($property['name'] ?? ''))) . '">'
                 . esc_html($buttonText) . '</a>';
+        } elseif ($url) {
+            $html .= '<a class="lumark-card__link" href="' . esc_url($url) . '">' . esc_html($isProduct ? __('Ver producto', 'lumark-connect') : __('Ver propiedad', 'lumark-connect')) . '</a>';
         }
         return $html . '</div></article>';
+    }
+
+    private static function cardCarousel(array $images, string $url, string $alt): string {
+        if (!$images) {
+            return '<div class="lumark-card__placeholder" role="img" aria-label="' . esc_attr__('Foto no disponible', 'lumark-connect') . '"><span aria-hidden="true">▧</span><span>' . esc_html__('Foto no disponible', 'lumark-connect') . '</span></div>';
+        }
+        $html = '<div class="lumark-card__carousel" data-lumark-carousel role="group" aria-label="' . esc_attr(sprintf(__('Fotos de %s', 'lumark-connect'), $alt)) . '">';
+        $image = '<img class="lumark-card__image" data-lumark-main src="' . esc_url($images[0]) . '" alt="' . esc_attr($alt) . '" loading="lazy" itemprop="image">';
+        $html .= $url !== '' ? '<a class="lumark-card__media-link" href="' . esc_url($url) . '">' . $image . '</a>' : $image;
+        if (count($images) > 1) {
+            $html .= '<button type="button" class="lumark-carousel__arrow lumark-carousel__arrow--prev" data-lumark-step="-1" aria-label="' . esc_attr__('Foto anterior', 'lumark-connect') . '">‹</button>';
+            $html .= '<button type="button" class="lumark-carousel__arrow lumark-carousel__arrow--next" data-lumark-step="1" aria-label="' . esc_attr__('Foto siguiente', 'lumark-connect') . '">›</button>';
+            $html .= '<span class="lumark-carousel__counter" data-lumark-counter aria-live="polite">1 / ' . count($images) . '</span><div class="lumark-card__slides" aria-hidden="true">';
+            foreach ($images as $index => $image) {
+                $html .= '<button type="button" tabindex="-1" data-lumark-index="' . (int) $index . '" data-lumark-src="' . esc_url($image) . '" data-lumark-alt="' . esc_attr($alt . ' · ' . ($index + 1)) . '" aria-pressed="' . ($index === 0 ? 'true' : 'false') . '"></button>';
+            }
+            $html .= '</div>';
+        }
+        return $html . '</div>';
     }
 
     public static function property_url(string $id): string {
@@ -106,12 +159,17 @@ final class Lumark_Connect_Render {
     }
 
     private static function itemCategory(array $item): string {
-        $features = (array) ($item['caracteristicas'] ?? []);
         $wanted = ($item['tipo'] ?? '') === 'producto'
             ? ['categoria', 'category']
             : ['subtipo', 'tipo de propiedad'];
+        return self::featureValue($item, $wanted);
+    }
+
+    private static function featureValue(array $item, array $aliases): string {
+        $features = (array) ($item['caracteristicas'] ?? []);
+        $normalizedAliases = array_map(static fn($value) => strtolower(remove_accents((string) $value)), $aliases);
         foreach ($features as $key => $value) {
-            if (in_array(strtolower(remove_accents((string) $key)), $wanted, true) && is_scalar($value)) {
+            if (in_array(strtolower(remove_accents((string) $key)), $normalizedAliases, true) && is_scalar($value)) {
                 return trim((string) $value);
             }
         }
@@ -119,15 +177,24 @@ final class Lumark_Connect_Render {
     }
 
     private static function cardHighlights(array $features): string {
-        $wanted = ['Operación', 'Subtipo', 'Recámaras', 'Baños', 'Superficie', 'Ubicación', 'Categoría'];
+        $wanted = [
+            ['label' => 'Operación', 'keys' => ['operacion', 'operation']],
+            ['label' => 'Subtipo', 'keys' => ['subtipo', 'tipo de propiedad']],
+            ['label' => 'Recámaras', 'keys' => ['recamaras', 'recámara', 'bedrooms']],
+            ['label' => 'Baños', 'keys' => ['banos', 'baños', 'bathrooms']],
+            ['label' => 'Financiamiento', 'keys' => ['financiamiento', 'tipo de financiamiento']],
+            ['label' => 'Superficie', 'keys' => ['superficie', 'm2', 'm²', 'area']],
+        ];
         $values = [];
-        foreach ($wanted as $label) {
+        foreach ($wanted as $field) {
             foreach ($features as $key => $value) {
-                if (strtolower(remove_accents((string) $key)) !== strtolower(remove_accents($label))) continue;
-                if (is_scalar($value) && trim((string) $value) !== '') $values[] = ['label' => $label, 'value' => (string) $value];
+                $normalized = strtolower(remove_accents((string) $key));
+                $aliases = array_map(static fn($entry) => strtolower(remove_accents((string) $entry)), $field['keys']);
+                if (!in_array($normalized, $aliases, true)) continue;
+                if (is_scalar($value) && trim((string) $value) !== '') $values[] = ['label' => $field['label'], 'value' => (string) $value];
                 break;
             }
-            if (count($values) >= 4) break;
+            if (count($values) >= 5) break;
         }
         if (!$values) return '';
         $html = '<ul class="lumark-card__highlights">';
@@ -135,6 +202,21 @@ final class Lumark_Connect_Render {
             $html .= '<li><span>' . esc_html($entry['label']) . '</span><strong>' . esc_html($entry['value']) . '</strong></li>';
         }
         return $html . '</ul>';
+    }
+
+    private static function statusClass(string $status): string {
+        $status = strtolower(remove_accents($status));
+        if (in_array($status, ['disponible', 'active', 'activo', 'vendido', 'rentado', 'si', 'true'], true)) return 'is-available';
+        if (in_array($status, ['reservado', 'pendiente', 'en proceso', 'consultar'], true)) return 'is-pending';
+        if (in_array($status, ['agotado', 'retirado', 'cancelado', 'no disponible', 'no', 'false'], true)) return 'is-unavailable';
+        return 'is-pending';
+    }
+
+    private static function whatsappUrl(array $item): string {
+        $phone = preg_replace('/\D+/', '', (string) (Lumark_Connect_Permissions::settings()['whatsapp'] ?? ''));
+        if ($phone === '') return '';
+        $name = (string) ($item['name'] ?? '');
+        return 'https://wa.me/' . $phone . '?text=' . rawurlencode(sprintf(__('Hola, me interesa %s', 'lumark-connect'), $name));
     }
 
     public static function gallery(array $property, array $fields = []): string {
@@ -149,7 +231,7 @@ final class Lumark_Connect_Render {
             $html .= '<button type="button" class="lumark-carousel__arrow lumark-carousel__arrow--prev" data-lumark-step="-1" aria-label="' . esc_attr__('Foto anterior', 'lumark-connect') . '">‹</button>';
             $html .= '<button type="button" class="lumark-carousel__arrow lumark-carousel__arrow--next" data-lumark-step="1" aria-label="' . esc_attr__('Foto siguiente', 'lumark-connect') . '">›</button>';
         }
-        $html .= '<span class="lumark-carousel__counter" data-lumark-counter>1 / ' . count($images) . '</span></div>';
+        $html .= '<span class="lumark-carousel__counter" data-lumark-counter aria-live="polite">1 / ' . count($images) . '</span></div>';
         if (count($images) > 1) {
             $html .= '<div class="lumark-carousel__thumbs" aria-label="' . esc_attr__('Seleccionar foto', 'lumark-connect') . '">';
             foreach ($images as $index => $image) {
@@ -172,6 +254,13 @@ final class Lumark_Connect_Render {
         $html = '<article class="lumark-property lumark-property--' . (($property['tipo'] ?? '') === 'producto' ? 'product' : 'property') . '" itemscope itemtype="https://schema.org/' . esc_attr($schemaType) . '">';
         $html .= self::gallery($property, $fields);
         $html .= '<div class="lumark-property__content">';
+        $featuresAllowed = in_array('caracteristicas', $fields, true);
+        if (($property['tipo'] ?? '') !== 'producto') {
+            $html .= '<div class="lumark-property__badges"><span class="lumark-badge">' . esc_html__('Propiedad', 'lumark-connect') . '</span>';
+            $subtype = $featuresAllowed ? self::featureValue($property, ['subtipo', 'tipo de propiedad']) : '';
+            if ($subtype !== '') $html .= '<span class="lumark-badge lumark-badge--soft">' . esc_html($subtype) . '</span>';
+            $html .= '</div>';
+        }
         foreach ($fields as $field) {
             if (!isset($property[$field]) || in_array($field, ['fotoPrincipal', 'galeria'], true)) continue;
             $value = $property[$field];
@@ -191,20 +280,30 @@ final class Lumark_Connect_Render {
             $label = (string) ($labels[$field] ?? (Lumark_Connect_Permissions::FIELD_LABELS[$field] ?? ucfirst($field)));
             if ($field === 'name') {
                 $html .= '<h1 class="lumark-property__title" itemprop="name">' . esc_html((string) $value) . '</h1>';
+                if (($property['tipo'] ?? '') !== 'producto' && $featuresAllowed) {
+                    $location = self::featureValue($property, ['ubicacion', 'location', 'localidad']);
+                    if ($location !== '') $html .= '<p class="lumark-card__location"><span aria-hidden="true">⌖</span> ' . esc_html($location) . '</p>';
+                }
             } elseif ($field === 'precio') {
-                $html .= '<p class="lumark-property__price">' . esc_html($label) . ': '
+                $html .= '<p class="lumark-property__price">$'
                     . esc_html(number_format((float) $value, 0, '.', ',')) . ' '
                     . esc_html((string) ($property['moneda'] ?? 'MXN')) . '</p>';
+                if (($property['tipo'] ?? '') !== 'producto' && $featuresAllowed) {
+                    $html .= self::cardHighlights((array) ($property['caracteristicas'] ?? []));
+                }
             } elseif ($field === 'descripcion') {
                 $html .= '<section class="lumark-property__description"><h2>' . esc_html($label) . '</h2><p>' . nl2br(esc_html((string) $value)) . '</p></section>';
+            } elseif (in_array($field, ['estado', 'disponibilidad'], true)) {
+                $html .= '<p class="lumark-card__availability ' . esc_attr(self::statusClass((string) $value)) . '"><span aria-hidden="true">●</span> ' . esc_html((string) $value) . '</p>';
             } else {
                 $html .= '<p class="lumark-property__field"><strong>' . esc_html($label) . ':</strong> ' . esc_html((string) $value) . '</p>';
             }
         }
-        $phone = preg_replace('/\D+/', '', (string) ($settings['whatsapp'] ?? ''));
-        if ($phone !== '') {
-            $text = rawurlencode(sprintf(__('Me interesa %s', 'lumark-connect'), (string) ($property['name'] ?? '')));
-            $html .= '<a class="lumark-card__link" target="_blank" rel="noopener" href="https://wa.me/' . esc_attr($phone) . '?text=' . $text . '">WhatsApp</a>';
+        $whatsapp = self::whatsappUrl($property);
+        if ($whatsapp !== '') {
+            $buttonText = trim((string) ($settings['button_text'] ?? ''));
+            if ($buttonText === '') $buttonText = __('Consultar por WhatsApp', 'lumark-connect');
+            $html .= '<a class="lumark-card__link" target="_blank" rel="noopener" href="' . esc_url($whatsapp) . '">' . esc_html($buttonText) . '</a>';
         }
         return $html . '</div></article>';
     }

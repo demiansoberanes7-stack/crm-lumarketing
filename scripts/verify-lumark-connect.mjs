@@ -36,13 +36,19 @@ for (const file of files.filter((f) => f.endsWith(".php"))) {
 }
 const all = files.filter((f) => f.endsWith(".php"))
   .map((f) => readFileSync(path.join(pluginDir, f), "utf8")).join("\n");
+const pluginSource = readFileSync(path.join(pluginDir, "lumark-connect.php"), "utf8");
+const apiSource = readFileSync(path.join(root, "src", "app", "api", "settings", "integrations", "route.ts"), "utf8");
+const pluginVersion = pluginSource.match(/define\('LUMARK_CONNECT_VERSION',\s*'([^']+)'\)/)?.[1];
+const apiVersion = apiSource.match(/const LUMARK_CONNECT_PLUGIN_VERSION = "([^"]+)"/)?.[1];
+if (!pluginVersion || pluginVersion !== apiVersion) failures.push("la versión del plugin no coincide con la versión del CRM");
 for (const symbol of [
   "add_menu_page", "register_rest_route", "add_shortcode", "wp_remote_get",
   "wp_remote_post", "wp_schedule_event", "wp_schedule_single_event",
   "hash_hmac", "hash_equals", "wp_verify_nonce", "register_activation_hook",
   "X-Lumark-Signature", "X-API-Key", "lumark_inventory", "lumark_property",
   "api/connect/v1/integrations", "webhooks/register",
-  "lmk1.", "parse_connection_key", "connection_key",
+  "lmk1.", "parse_connection_key", "connection_key", "cardCarousel",
+  "tab_whatsapp", "data-design-range", "data-design-color",
 ]) {
   if (!all.includes(symbol)) failures.push(`falta símbolo ${symbol}`);
 }
@@ -58,6 +64,11 @@ if (!existsSync(zip)) {
   const listing = execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" });
   for (const file of files) {
     if (!listing.split("\n").includes(`lumark-connect/${file}`)) failures.push(`ZIP: falta ${file}`);
+    else {
+      const archived = execFileSync("unzip", ["-p", zip, `lumark-connect/${file}`]);
+      const source = readFileSync(path.join(pluginDir, file));
+      if (!archived.equals(source)) failures.push(`ZIP desactualizado: ${file}`);
+    }
   }
   if (listing.includes(".env") || listing.includes(".git")) failures.push("ZIP contiene archivos privados");
   const hash = createHash("sha256").update(readFileSync(zip)).digest("hex");

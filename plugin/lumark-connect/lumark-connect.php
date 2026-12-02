@@ -3,7 +3,7 @@
  * Plugin Name: Lumark Connect
  * Plugin URI: https://lumarkpropiedades.com/
  * Description: Vincula WordPress con Lumark CRM usando solo URL y API Key. Sincroniza productos o propiedades autorizados, webhooks firmados y diseño configurable.
- * Version: 2.4.0
+ * Version: 2.5.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * License: MIT
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('LUMARK_CONNECT_VERSION', '2.4.0');
+define('LUMARK_CONNECT_VERSION', '2.5.0');
 define('LUMARK_CONNECT_FILE', __FILE__);
 define('LUMARK_CONNECT_PATH', plugin_dir_path(__FILE__));
 define('LUMARK_CONNECT_URL', plugin_dir_url(__FILE__));
@@ -33,26 +33,36 @@ function lumark_connect_boot(): void {
 }
 add_action('plugins_loaded', 'lumark_connect_boot');
 
-/** Adds the primary image to legacy default cards without replacing custom choices. */
+/** Add new public card fields while retaining each site's styling and field labels. */
 function lumark_connect_upgrade_settings(): void {
     $settings = get_option('lumark_connect_settings', null);
     if (!is_array($settings)) return;
     $version = (string) ($settings['lumark_connect_settings_version'] ?? '');
-    if (version_compare($version, '2.3.0', '>=')) return;
+    if (version_compare($version, '2.5.0', '>=')) return;
+    if (($settings['price_color'] ?? '') === '#0f3d3e') $settings['price_color'] = '#9a7134';
 
-    $legacyDefault = ['name', 'precio', 'descripcion'];
     $cardFields = array_values(array_filter((array) ($settings['card_fields'] ?? []), 'is_string'));
-    $visibleFields = array_values(array_filter((array) ($settings['visible_fields'] ?? []), 'is_string'));
-    if ($cardFields === $legacyDefault && in_array('fotoPrincipal', $visibleFields, true)) {
-        $cardFields[] = 'fotoPrincipal';
-        $settings['card_fields'] = $cardFields;
+    foreach (['fotoPrincipal', 'galeria', 'caracteristicas', 'estado'] as $field) {
+        if (!in_array($field, $cardFields, true)) $cardFields[] = $field;
+    }
+    $detailFields = array_values(array_filter((array) ($settings['detail_fields'] ?? []), 'is_string'));
+    foreach (['caracteristicas', 'galeria', 'estado'] as $field) {
+        if (!in_array($field, $detailFields, true)) $detailFields[] = $field;
     }
     $remoteFields = array_values(array_filter((array) ($settings['remote_fields'] ?? []), 'is_string'));
     if (!in_array('tipo', $remoteFields, true)) $remoteFields[] = 'tipo';
-    if (!in_array('tipo', $visibleFields, true)) $visibleFields[] = 'tipo';
+    $visibleFields = array_values(array_filter((array) ($settings['visible_fields'] ?? []), 'is_string'));
+    foreach (['tipo', 'galeria', 'caracteristicas', 'estado', 'disponibilidad'] as $field) {
+        if (!in_array($field, $visibleFields, true)) $visibleFields[] = $field;
+    }
+    if (in_array((string) ($settings['button_text'] ?? ''), ['', 'Ver propiedad', 'Ver producto'], true)) {
+        $settings['button_text'] = __('Consultar por WhatsApp', 'lumark-connect');
+    }
+    $settings['card_fields'] = $cardFields;
+    $settings['detail_fields'] = $detailFields;
     $settings['remote_fields'] = $remoteFields;
     $settings['visible_fields'] = $visibleFields;
-    $settings['lumark_connect_settings_version'] = '2.3.0';
+    $settings['lumark_connect_settings_version'] = '2.5.0';
     update_option('lumark_connect_settings', $settings);
 }
 
@@ -85,8 +95,8 @@ function lumark_connect_activate(): void {
         'field_labels' => [],
         'field_formats' => [],
         'field_order' => [],
-        'card_fields' => ['fotoPrincipal', 'name', 'precio', 'descripcion'],
-        'detail_fields' => ['name', 'descripcion', 'precio', 'caracteristicas', 'galeria'],
+        'card_fields' => ['fotoPrincipal', 'galeria', 'name', 'descripcion', 'precio', 'caracteristicas', 'estado'],
+        'detail_fields' => ['name', 'descripcion', 'precio', 'caracteristicas', 'galeria', 'estado'],
         'alternate_text' => [],
         'timeout' => 15,
         'sync_interval' => 300,
@@ -96,10 +106,10 @@ function lumark_connect_activate(): void {
         'webhook_status' => 'pending',
         'webhook_secret' => '',
         'whatsapp' => '',
-        'button_text' => 'Ver propiedad',
+        'button_text' => 'Consultar por WhatsApp',
         'primary_color' => '#0f3d3e',
         'secondary_color' => '#b98a4b',
-        'price_color' => '#0f3d3e',
+        'price_color' => '#9a7134',
         'font_family' => 'inherit',
         'font_size' => '15px',
         'columns' => 3,
@@ -108,7 +118,7 @@ function lumark_connect_activate(): void {
         'box_shadow' => '0 2px 12px rgba(0,0,0,.08)',
         'spacing' => '16px',
         'custom_css' => '',
-        'lumark_connect_settings_version' => '2.3.0',
+        'lumark_connect_settings_version' => '2.5.0',
     ]);
     add_option('lumark_connect_inventory', ['items' => [], 'total' => 0, 'synced_at' => 0]);
     add_option('lumark_connect_presets', []);

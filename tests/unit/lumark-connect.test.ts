@@ -75,7 +75,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(contract).toContain('"tipo",\n  "estado"');
     expect(handshake).toContain('publicFields.add("tipo")');
     expect(inventory).toContain('base.add("tipo")');
-    expect(boot).toContain("if (!in_array('tipo', $visibleFields, true)) $visibleFields[] = 'tipo';");
+    expect(boot).toContain("foreach (['tipo', 'galeria', 'caracteristicas', 'estado', 'disponibilidad'] as $field)");
   });
 
   it("diagnostica el inventario de origen antes de emitir credenciales", () => {
@@ -85,7 +85,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.4.0"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.0"');
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
   });
 
@@ -179,12 +179,13 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(inventory).toContain("absoluteConnectAssetUrl(img.url, crmBaseUrl)");
   });
 
-  it("activa la portada en tarjetas existentes que tenían los campos predeterminados", () => {
+  it("migra galerías y características a tarjetas sin reemplazar la configuración visual", () => {
     const boot = read("plugin", "lumark-connect", "lumark-connect.php");
     const render = read("plugin", "lumark-connect", "includes", "class-lumark-render.php");
     expect(boot).toContain("function lumark_connect_upgrade_settings");
-    expect(boot).toContain("$cardFields[] = 'fotoPrincipal'");
-    expect(boot).toContain("'card_fields' => ['fotoPrincipal', 'name', 'precio', 'descripcion']");
+    expect(boot).toContain("foreach (['fotoPrincipal', 'galeria', 'caracteristicas', 'estado'] as $field)");
+    expect(boot).toContain("foreach (['tipo', 'galeria', 'caracteristicas', 'estado', 'disponibilidad'] as $field)");
+    expect(boot).toContain("'card_fields' => ['fotoPrincipal', 'galeria', 'name', 'descripcion', 'precio', 'caracteristicas', 'estado']");
     expect(render).toContain("private static function images(array $item, array $allowedFields)");
     expect(render).toContain("in_array('fotoPrincipal', $allowedFields, true)");
   });
@@ -199,6 +200,17 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(shortcodes).toContain("lumark-connect-frontend");
     expect(script).toContain("ArrowLeft");
     expect(script).toContain("aria-pressed");
+  });
+
+  it("renderiza carrusel de tarjeta y CTA de WhatsApp configurable", () => {
+    const render = read("plugin", "lumark-connect", "includes", "class-lumark-render.php");
+    const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
+    expect(render).toContain("private static function cardCarousel(array $images, string $url, string $alt)");
+    expect(render).toContain("https://wa.me/");
+    expect(render).toContain("Financiamiento");
+    expect(admin).toContain("private function tab_whatsapp(): void");
+    expect(admin).toContain("data-design-color");
+    expect(admin).toContain("data-design-range");
   });
 
   it("el shortcode puede filtrar por tipo de inventario y categoría", () => {
@@ -216,7 +228,8 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
 
   it("muestra un botón de guardado en la pestaña de permisos y campos", () => {
     expect(admin).toContain("if ($tab === 'permisos')");
-    expect(admin).toContain("Guardar permisos y campos");
+    expect(admin).toContain("$saveLabel = $tab === 'permisos'");
+    expect(admin).toContain("'permisos' => 'Permisos y campos'");
     expect(admin).toContain('name="lc_action" value="save"');
   });
 

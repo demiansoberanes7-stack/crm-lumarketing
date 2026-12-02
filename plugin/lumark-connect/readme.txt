@@ -1,4 +1,4 @@
-# Lumark Connect 2.4.0
+# Lumark Connect 2.5.0
 
 Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
 La conexión requiere únicamente **una clave de conexión** que incluye la URL del CRM.
@@ -52,6 +52,12 @@ configurar endpoints, headers ni secretos de firma.
 ```
 
 ## Registro de cambios
+
+### 2.5.0
+- Carrusel de fotografías directamente en las tarjetas de inventario.
+- Tarjetas de propiedades con ubicación, precio, operación, tipo, financiamiento y características.
+- El botón de contacto abre WhatsApp con un mensaje del inmueble; número configurable en la pestaña WhatsApp.
+- Rediseño de controles de colores, tipografías y medidas con vista previa inmediata.
 
 ### 2.4.0
 - Tarjetas de producto y propiedad con imagen, categoría, precio y contenido ordenado.

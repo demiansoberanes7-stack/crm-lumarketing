@@ -10,6 +10,7 @@ final class Lumark_Connect_Admin {
         'permisos' => 'Permisos y campos',
         'inventario' => 'Inventario',
         'diseno' => 'Diseño',
+        'whatsapp' => 'WhatsApp',
         'shortcodes' => 'Shortcodes',
         'sincronizacion' => 'Sincronización',
         'diagnostico' => 'Diagnóstico',
@@ -104,44 +105,67 @@ final class Lumark_Connect_Admin {
         foreach (['timeout' => 15, 'sync_interval' => 300, 'columns' => 3] as $key => $default) {
             if (isset($_POST[$key])) $changes[$key] = max(1, min(86400, (int) wp_unslash($_POST[$key])));
         }
-        foreach (['whatsapp', 'button_text', 'primary_color', 'secondary_color', 'price_color',
-            'font_family', 'font_size', 'image_ratio', 'border_radius', 'box_shadow', 'spacing'] as $key) {
+        foreach (['button_text', 'font_family', 'font_size', 'image_ratio', 'border_radius', 'box_shadow', 'spacing'] as $key) {
             if (isset($_POST[$key])) $changes[$key] = sanitize_text_field(wp_unslash($_POST[$key]));
         }
+        foreach (['primary_color', 'secondary_color', 'price_color'] as $key) {
+            if (!isset($_POST[$key])) continue;
+            $color = sanitize_hex_color(wp_unslash($_POST[$key]));
+            if ($color) $changes[$key] = $color;
+        }
+        foreach (['font_size' => [12, 22], 'border_radius' => [0, 32], 'spacing' => [8, 48]] as $key => [$min, $max]) {
+            if (isset($_POST[$key])) $changes[$key] = max($min, min($max, (int) wp_unslash($_POST[$key]))) . 'px';
+        }
+        $fontFamilies = ['inherit', 'Arial, Helvetica, sans-serif', 'Inter, Arial, sans-serif', 'Georgia, serif', 'Verdana, sans-serif', 'system-ui, sans-serif'];
+        if (isset($changes['font_family']) && !in_array($changes['font_family'], $fontFamilies, true)) unset($changes['font_family']);
+        $ratios = ['4 / 3', '1 / 1', '3 / 2', '16 / 9'];
+        if (isset($changes['image_ratio']) && !in_array($changes['image_ratio'], $ratios, true)) unset($changes['image_ratio']);
+        $shadows = [
+            'none',
+            '0 2px 12px rgba(0,0,0,.08)',
+            '0 8px 28px rgba(18,30,48,.12)',
+            '0 14px 38px rgba(18,30,48,.16)',
+        ];
+        if (isset($changes['box_shadow']) && !in_array($changes['box_shadow'], $shadows, true)) unset($changes['box_shadow']);
+        if (isset($_POST['whatsapp'])) {
+            $changes['whatsapp'] = substr((string) preg_replace('/\D+/', '', sanitize_text_field(wp_unslash($_POST['whatsapp']))), 0, 15);
+        }
         if (isset($_POST['custom_css'])) $changes['custom_css'] = wp_strip_all_tags(wp_unslash($_POST['custom_css']));
-        if (isset($_POST['enabled_permissions'])) {
-            $changes['enabled_permissions'] = array_values(array_intersect(
-                array_map('strval', (array) wp_unslash($_POST['enabled_permissions'])),
-                Lumark_Connect_Permissions::granted()
-            ));
-        } else {
-            $changes['enabled_permissions'] = [];
-        }
-        foreach (['visible_fields', 'card_fields', 'detail_fields'] as $group) {
-            $changes[$group] = isset($_POST[$group])
-                ? Lumark_Connect_Permissions::clean_fields((array) wp_unslash($_POST[$group]))
-                : [];
-        }
-        if (isset($_POST['field_labels'])) {
-            $labels = [];
-            foreach ((array) wp_unslash($_POST['field_labels']) as $field => $label) {
-                if (in_array((string) $field, Lumark_Connect_Permissions::FIELDS, true)) {
-                    $labels[(string) $field] = sanitize_text_field($label);
+        if ($tab === 'permisos') {
+            if (isset($_POST['enabled_permissions'])) {
+                $changes['enabled_permissions'] = array_values(array_intersect(
+                    array_map('strval', (array) wp_unslash($_POST['enabled_permissions'])),
+                    Lumark_Connect_Permissions::granted()
+                ));
+            } else {
+                $changes['enabled_permissions'] = [];
+            }
+            foreach (['visible_fields', 'card_fields', 'detail_fields'] as $group) {
+                $changes[$group] = isset($_POST[$group])
+                    ? Lumark_Connect_Permissions::clean_fields((array) wp_unslash($_POST[$group]))
+                    : [];
+            }
+            if (isset($_POST['field_labels'])) {
+                $labels = [];
+                foreach ((array) wp_unslash($_POST['field_labels']) as $field => $label) {
+                    if (in_array((string) $field, Lumark_Connect_Permissions::FIELDS, true)) {
+                        $labels[(string) $field] = sanitize_text_field($label);
+                    }
                 }
+                $changes['field_labels'] = $labels;
             }
-            $changes['field_labels'] = $labels;
-        }
-        if (isset($_POST['alternate_text'])) {
-            $alt = [];
-            foreach ((array) wp_unslash($_POST['alternate_text']) as $id => $text) {
-                $alt[sanitize_text_field((string) $id)] = sanitize_text_field($text);
+            if (isset($_POST['alternate_text'])) {
+                $alt = [];
+                foreach ((array) wp_unslash($_POST['alternate_text']) as $id => $text) {
+                    $alt[sanitize_text_field((string) $id)] = sanitize_text_field($text);
+                }
+                $changes['alternate_text'] = $alt;
             }
-            $changes['alternate_text'] = $alt;
-        }
-        if (isset($_POST['field_order'])) {
-            $changes['field_order'] = Lumark_Connect_Permissions::clean_fields(
-                explode(',', (string) wp_unslash($_POST['field_order']))
-            );
+            if (isset($_POST['field_order'])) {
+                $changes['field_order'] = Lumark_Connect_Permissions::clean_fields(
+                    explode(',', (string) wp_unslash($_POST['field_order']))
+                );
+            }
         }
         Lumark_Connect_Client::update($changes);
         $this->redirect($tab, __('Cambios guardados.', 'lumark-connect'));
@@ -190,9 +214,12 @@ final class Lumark_Connect_Admin {
         $method = 'tab_' . $tab;
         $this->$method();
         echo '</section>';
-        if ($tab === 'permisos') {
+        if (in_array($tab, ['conexion', 'permisos', 'diseno', 'whatsapp', 'sincronizacion'], true)) {
+            $saveLabel = $tab === 'permisos' ? __('Guardar permisos y campos', 'lumark-connect')
+                : ($tab === 'diseno' ? __('Guardar diseño', 'lumark-connect')
+                    : ($tab === 'whatsapp' ? __('Guardar WhatsApp', 'lumark-connect') : __('Guardar cambios', 'lumark-connect')));
             echo '<p class="submit"><button type="submit" class="button button-primary">'
-                . esc_html__('Guardar permisos y campos', 'lumark-connect')
+                . esc_html($saveLabel)
                 . '</button></p>';
         }
         echo '</form></div>';
@@ -335,23 +362,38 @@ final class Lumark_Connect_Admin {
 
     private function tab_diseno(): void {
         $s = Lumark_Connect_Permissions::settings();
-        echo '<h2>Diseño</h2><div class="lumark-design">';
+        echo '<h2>Diseño</h2><p class="lumark-hint">Ajusta colores, tipografía y medidas con controles visuales; la vista previa se actualiza al instante.</p><div class="lumark-design">';
         echo '<div class="lumark-design-form">';
         foreach ([
             'primary_color' => __('Color primario', 'lumark-connect'),
             'secondary_color' => __('Color secundario', 'lumark-connect'),
             'price_color' => __('Color de precios', 'lumark-connect'),
         ] as $key => $label) {
-            printf('<label class="lumark-field"><span>%s</span><input type="text" name="%s" value="%s"></label>', esc_html($label), esc_attr($key), esc_attr((string) ($s[$key] ?? '')));
+            $color = sanitize_hex_color((string) ($s[$key] ?? '')) ?: '#0f3d3e';
+            printf('<label class="lumark-field"><span>%s</span><span class="lumark-color-control"><input type="color" name="%s" data-design-color="%s" value="%s"><input type="text" data-color-text="%s" value="%s" maxlength="7" aria-label="%s HEX"></span></label>',
+                esc_html($label), esc_attr($key), esc_attr($key), esc_attr($color), esc_attr($key), esc_attr($color), esc_attr($label));
         }
-        foreach ([
-            'font_family' => __('Tipografía', 'lumark-connect'), 'font_size' => __('Tamaño de texto', 'lumark-connect'),
-            'button_text' => __('Texto del botón', 'lumark-connect'), 'image_ratio' => __('Proporción de imagen', 'lumark-connect'),
-            'border_radius' => __('Bordes', 'lumark-connect'), 'spacing' => __('Espaciado', 'lumark-connect'),
-            'whatsapp' => __('WhatsApp', 'lumark-connect'),
-        ] as $key => $label) {
-            printf('<label class="lumark-field"><span>%s</span><input name="%s" value="%s"></label>', esc_html($label), esc_attr($key), esc_attr((string) ($s[$key] ?? '')));
-        }
+        $fonts = [
+            'inherit' => __('Tema del sitio', 'lumark-connect'),
+            'Arial, Helvetica, sans-serif' => 'Arial',
+            'Inter, Arial, sans-serif' => 'Inter',
+            'Georgia, serif' => 'Georgia',
+            'Verdana, sans-serif' => 'Verdana',
+            'system-ui, sans-serif' => __('Sistema', 'lumark-connect'),
+        ];
+        echo '<label class="lumark-field"><span>' . esc_html__('Tipografía', 'lumark-connect') . '</span><select name="font_family" data-design-setting="font_family">';
+        foreach ($fonts as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['font_family'] ?? 'inherit'), $value, false), esc_html($label));
+        echo '</select></label>';
+        $this->range('font_size', __('Tamaño de texto', 'lumark-connect'), (int) ($s['font_size'] ?? 15), 12, 22, 'px');
+        $this->range('spacing', __('Espacio entre tarjetas y secciones', 'lumark-connect'), (int) ($s['spacing'] ?? 16), 8, 48, 'px');
+        $this->range('border_radius', __('Redondeo de tarjetas y botones', 'lumark-connect'), (int) ($s['border_radius'] ?? 12), 0, 32, 'px');
+        echo '<label class="lumark-field"><span>' . esc_html__('Proporción de fotografías', 'lumark-connect') . '</span><select name="image_ratio" data-design-setting="image_ratio">';
+        foreach (['4 / 3' => 'Horizontal 4:3', '1 / 1' => 'Cuadrada 1:1', '3 / 2' => 'Horizontal 3:2', '16 / 9' => 'Panorámica 16:9'] as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['image_ratio'] ?? '4 / 3'), $value, false), esc_html($label));
+        echo '</select></label>';
+        echo '<label class="lumark-field"><span>' . esc_html__('Sombra', 'lumark-connect') . '</span><select name="box_shadow" data-design-setting="box_shadow">';
+        foreach (['none' => 'Sin sombra', '0 2px 12px rgba(0,0,0,.08)' => 'Suave', '0 8px 28px rgba(18,30,48,.12)' => 'Media', '0 14px 38px rgba(18,30,48,.16)' => 'Pronunciada'] as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['box_shadow'] ?? '0 2px 12px rgba(0,0,0,.08)'), $value, false), esc_html($label));
+        echo '</select></label>';
+        printf('<label class="lumark-field"><span>%s</span><input name="button_text" data-design-setting="button_text" value="%s" maxlength="40"></label>', esc_html__('Texto del botón de contacto', 'lumark-connect'), esc_attr((string) ($s['button_text'] ?? __('Consultar por WhatsApp', 'lumark-connect'))));
         $this->number('columns', __('Columnas', 'lumark-connect'), (int) ($s['columns'] ?? 3));
         echo '<label class="lumark-field"><span>' . esc_html__('CSS personalizado', 'lumark-connect') . '</span><textarea name="custom_css" rows="5">' . esc_textarea((string) ($s['custom_css'] ?? '')) . '</textarea></label>';
         echo '</div><div class="lumark-preview-wrap">';
@@ -359,14 +401,31 @@ final class Lumark_Connect_Admin {
         $items = Lumark_Connect_Sync::items();
         $demo = $items ? array_slice($items, 0, 3) : [[
             'id' => 'demo', 'name' => __('Propiedad de ejemplo', 'lumark-connect'),
-            'descripcion' => __('Datos de demostración', 'lumark-connect'),
-            'precio' => 1500000, 'moneda' => 'MXN', 'caracteristicas' => ['Recámaras' => '2'],
+            'descripcion' => __('Departamento con espacios amplios y excelente ubicación.', 'lumark-connect'),
+            'precio' => 1540000, 'moneda' => 'MXN', 'estado' => 'Disponible',
+            'caracteristicas' => [
+                'Ubicación' => 'Pacífico, Tijuana', 'Operación' => 'Venta', 'Subtipo' => 'Departamento',
+                'Recámaras' => '2', 'Baños' => '1', 'Financiamiento' => 'Crédito hipotecario',
+            ],
         ]];
         if (!$items) echo '<p class="lumark-hint">' . esc_html__('Vista previa con datos de demostración.', 'lumark-connect') . '</p>';
         echo '<div class="lumark-preview" id="lumark-preview">';
         echo '<div class="lumark-inventory lumark-cols-' . (int) ($s['columns'] ?? 3) . '" style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">';
         foreach ($demo as $item) echo Lumark_Connect_Render::card((array) $item);
         echo '</div></div></div></div>';
+    }
+
+    private function tab_whatsapp(): void {
+        $s = Lumark_Connect_Permissions::settings();
+        $phone = (string) ($s['whatsapp'] ?? '');
+        echo '<h2>' . esc_html__('Contacto por WhatsApp', 'lumark-connect') . '</h2>';
+        echo '<p>' . esc_html__('Configura el teléfono que recibirán las consultas desde las tarjetas y fichas del inventario. Incluye el código de país, sin espacios ni signos; por ejemplo 52 seguido del número.', 'lumark-connect') . '</p>';
+        printf('<label class="lumark-field lumark-whatsapp-field"><span>%s</span><input type="tel" inputmode="tel" name="whatsapp" data-whatsapp-number value="%s" placeholder="525512345678" maxlength="20" autocomplete="tel"></label>',
+            esc_html__('Número de WhatsApp', 'lumark-connect'), esc_attr($phone));
+        $preview = preg_replace('/\D+/', '', $phone);
+        $href = $preview !== '' ? 'https://wa.me/' . $preview : '#';
+        echo '<p class="lumark-hint">' . esc_html__('Se usará el mensaje «Hola, me interesa [nombre del inmueble]». El botón se abrirá en WhatsApp.', 'lumark-connect') . '</p>';
+        echo '<a class="button button-secondary" data-whatsapp-preview target="_blank" rel="noopener" href="' . esc_url($href) . '">' . esc_html__('Probar enlace de WhatsApp', 'lumark-connect') . '</a>';
     }
 
     private function tab_shortcodes(): void {
@@ -425,6 +484,11 @@ final class Lumark_Connect_Admin {
 
     private function number(string $key, string $label, int $value): void {
         printf('<label class="lumark-field"><span>%s</span><input type="number" name="%s" value="%d"></label>', esc_html($label), esc_attr($key), $value);
+    }
+
+    private function range(string $key, string $label, int $value, int $min, int $max, string $unit): void {
+        printf('<label class="lumark-field lumark-range"><span>%s <output data-range-output="%s">%s%s</output></span><input type="range" name="%s" data-design-range="%s" data-unit="%s" min="%d" max="%d" value="%d"></label>',
+            esc_html($label), esc_attr($key), esc_html((string) $value), esc_html($unit), esc_attr($key), esc_attr($key), esc_attr($unit), $min, $max, max($min, min($max, $value)));
     }
 
     private function field_checks(string $group, array $fields, array $selected): void {

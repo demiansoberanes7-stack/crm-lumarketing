@@ -1,5 +1,7 @@
 (function () {
   "use strict";
+  var touchStart = new WeakMap();
+  var suppressTap = new WeakSet();
 
   function setSlide(carousel, index) {
     var thumbs = Array.prototype.slice.call(carousel.querySelectorAll("[data-lumark-index]"));
@@ -20,9 +22,16 @@
   document.addEventListener("click", function (event) {
     var target = event.target instanceof Element ? event.target : null;
     if (!target) return;
+    var carousel = target.closest("[data-lumark-carousel]");
+    if (carousel && suppressTap.has(carousel)) {
+      suppressTap.delete(carousel);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     var control = target.closest("[data-lumark-step], [data-lumark-index]");
     if (!control) return;
-    var carousel = control.closest("[data-lumark-carousel]");
+    carousel = control.closest("[data-lumark-carousel]");
     if (!carousel) return;
 
     var thumbs = Array.prototype.slice.call(carousel.querySelectorAll("[data-lumark-index]"));
@@ -48,4 +57,27 @@
       control.click();
     }
   });
+
+  document.addEventListener("touchstart", function (event) {
+    var target = event.target instanceof Element ? event.target : null;
+    var carousel = target ? target.closest("[data-lumark-carousel]") : null;
+    var touch = event.changedTouches && event.changedTouches[0];
+    if (carousel && touch) touchStart.set(carousel, touch.clientX);
+  }, { passive: true });
+
+  document.addEventListener("touchend", function (event) {
+    var target = event.target instanceof Element ? event.target : null;
+    var carousel = target ? target.closest("[data-lumark-carousel]") : null;
+    var touch = event.changedTouches && event.changedTouches[0];
+    if (!carousel || !touch || !touchStart.has(carousel)) return;
+    var delta = touch.clientX - touchStart.get(carousel);
+    touchStart.delete(carousel);
+    if (Math.abs(delta) < 45) return;
+    var thumbs = Array.prototype.slice.call(carousel.querySelectorAll("[data-lumark-index]"));
+    var current = thumbs.findIndex(function (thumb) {
+      return thumb.getAttribute("aria-pressed") === "true";
+    });
+    setSlide(carousel, current + (delta < 0 ? 1 : -1));
+    suppressTap.add(carousel);
+  }, { passive: true });
 })();
