@@ -1,0 +1,34 @@
+import { z } from "zod";
+import { parseBody, withAuth } from "@/lib/api";
+import { createModuloInsumo, listModuloInsumos } from "@/server/modulo-insumos/service";
+import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
+
+export const dynamic = "force-dynamic";
+
+export const GET = withAuth(async (session, request: Request) => {
+  const query = new URL(request.url).searchParams.get("q") ?? "";
+  return Response.json({ insumos: await listModuloInsumos(session.organizationId, query) });
+});
+
+const createSchema = z.object({
+  name: z.string().trim().min(1).max(255),
+  unit: z.string().trim().min(1).max(16),
+  unitPriceCents: z.number().int().min(0).max(100_000_000).nullable(),
+  minimumQuantity: z.number().finite().min(0).max(1_000_000).nullable(),
+  openingQuantity: z.number().finite().min(0).max(1_000_000).nullable(),
+});
+
+export const POST = withAuth(async (session, request: Request) => {
+  const body = await parseBody(request, createSchema);
+  if (!body.ok) return body.response;
+  try {
+    const insumo = await createModuloInsumo({
+      organizationId: session.organizationId,
+      userId: session.userId,
+      ...body.data,
+    });
+    return Response.json({ ok: true, insumo }, { status: 201 });
+  } catch (error) {
+    return moduloInsumosErrorResponse(error);
+  }
+});

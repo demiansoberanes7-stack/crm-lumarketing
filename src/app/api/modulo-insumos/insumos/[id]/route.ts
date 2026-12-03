@@ -1,0 +1,29 @@
+import { z } from "zod";
+import { parseBody, withAuth } from "@/lib/api";
+import { updateModuloInsumo } from "@/server/modulo-insumos/service";
+import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
+
+export const dynamic = "force-dynamic";
+type Params = { params: Promise<{ id: string }> };
+
+const patchSchema = z.object({
+  name: z.string().trim().min(1).max(255).optional(),
+  unitPriceCents: z.number().int().min(0).max(100_000_000).nullable().optional(),
+  minimumQuantity: z.number().finite().min(0).max(1_000_000).nullable().optional(),
+  targetQuantity: z.number().finite().min(0).max(1_000_000).optional(),
+  active: z.boolean().optional(),
+});
+
+export const PATCH = withAuth(async (session, request: Request, { params }: Params) => {
+  const { id } = await params;
+  const body = await parseBody(request, patchSchema);
+  if (!body.ok) return body.response;
+  try {
+    const insumo = await updateModuloInsumo({
+      organizationId: session.organizationId, materialId: id, userId: session.userId, ...body.data,
+    });
+    return Response.json({ ok: true, insumo });
+  } catch (error) {
+    return moduloInsumosErrorResponse(error);
+  }
+});

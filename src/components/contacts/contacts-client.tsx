@@ -557,14 +557,14 @@ function ContactDetailDialog({
         role="dialog"
         aria-modal="true"
         aria-label={`Ficha de ${contact.name}`}
-        className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border bg-card p-5 shadow-xl"
+        className="form-dialog-shell my-auto max-w-5xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="mb-5 flex items-start justify-between gap-3">
+        <header className="form-dialog-header">
           <div className="flex min-w-0 items-center gap-3">
             <ContactAvatar name={contact.name} seed={contact.id} size="lg" />
             <div className="min-w-0">
-              <h2 className="truncate text-lg font-semibold">{contact.name}</h2>
+              <h2 className="form-dialog-title truncate">{contact.name}</h2>
               <p className="text-sm text-muted-foreground">Ficha del cliente</p>
             </div>
           </div>
@@ -573,9 +573,11 @@ function ContactDetailDialog({
           </button>
         </header>
 
+        <div className="form-dialog-scroll space-y-4">
         {error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
         {!detail && !error && <p className="mb-3 text-sm text-muted-foreground">Cargando datos completos…</p>}
 
+        <section className="form-dialog-section">
         <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
           <DetailField label="Teléfono" value={contact.phone ? formatPhone(contact.phone) : null} />
           <DetailField label="Correo" value={email} />
@@ -605,10 +607,11 @@ function ContactDetailDialog({
           <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : "Activo"} tone={statusTone} />
           <DetailField label="Responsable" value={contact.assignedUserName ?? "Sin asignar"} />
         </dl>
+        </section>
 
         <div
           className={cn(
-            "mt-4 rounded-lg border p-3",
+            "form-dialog-section mt-4",
             optInAt ? "border-success-soft bg-success-tint" : "border-warning-soft bg-warning-tint"
           )}
         >
@@ -639,7 +642,7 @@ function ContactDetailDialog({
           {optInError && <p role="alert" className="mt-2 text-xs text-destructive">{optInError}</p>}
         </div>
 
-        <div className="mt-4 space-y-3 rounded-lg border p-3" data-contact-note-history>
+        <div className="form-dialog-section mt-4 space-y-3" data-contact-note-history>
           <h3 className="text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h3>
           <div className="space-y-2">
             <label className="sr-only" htmlFor="contact-detail-new-note">Registrar nota en el historial</label>
@@ -675,7 +678,7 @@ function ContactDetailDialog({
           )}
         </div>
         {fichaEntries.length > 0 && (
-          <div className="mt-4 rounded-lg border p-3">
+          <div className="form-dialog-section mt-4">
             <h3 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Información adicional</h3>
             <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
               {fichaEntries.map(([key, value]) => (
@@ -684,8 +687,9 @@ function ContactDetailDialog({
             </dl>
           </div>
         )}
+        </div>
 
-        <footer className="mt-5 flex flex-wrap justify-end gap-2">
+        <footer className="form-dialog-footer flex-wrap">
           <Button variant="outline" onClick={() => onSchedule(contact)}>
             <CalendarClock className="mr-2 h-4 w-4" />Programar mensaje
           </Button>

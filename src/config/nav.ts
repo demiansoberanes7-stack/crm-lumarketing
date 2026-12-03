@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Beaker,
   Bot,
   CalendarDays,
   DollarSign,
@@ -110,6 +111,7 @@ export const NAV: NavItem[] = [
   { href: "/contacts", label: "Clientes", icon: Users, section: "operacion" },
   { href: "/quotes", label: "Cotizador", icon: FileText, section: "comercial" },
   { href: "/catalog", label: "Inventario", icon: Package, section: "comercial" },
+  { href: "/modulo-insumos", label: "Insumos", icon: Beaker, section: "comercial" },
   { href: "/ofertas", label: "Ofertas", icon: Handshake, section: "comercial" },
   { href: "/branches", label: "Sucursales", icon: Store, section: "comercial" },
   { href: "/balance", label: "Crédito y Balance", icon: DollarSign, section: "comercial" },
