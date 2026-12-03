@@ -252,7 +252,7 @@ export function serializeConversation(
   return {
     id: c.id,
     channel: c.channel as Channel,
-    contact: { id: contact.id, name: contact.name, phone: contact.phone },
+    contact: { id: contact.id, name: contact.name, phone: contact.phone, assignedUserId: contact.assignedUserId },
     stageName,
     aiEnabled: c.aiEnabled,
     channelAiEnabled,

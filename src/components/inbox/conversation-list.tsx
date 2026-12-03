@@ -5,6 +5,7 @@ import { Info, Search, Sparkles, UserRound, X, Mail } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { ConversationDto } from "@/lib/types";
+import type { CrmMember } from "@/components/member-picker";
 import { CHANNEL_ACTIVATION, CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { ChannelBadge } from "@/components/channel-badge";
 import { matchesQuery } from "@/lib/search";
@@ -87,6 +88,8 @@ export function ConversationList({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [stage, setStage] = useState<string>("all");
+  const [advisor, setAdvisor] = useState("all");
+  const [advisors, setAdvisors] = useState<CrmMember[]>([]);
   const channelParam = useSearchParams().get("channel");
   // Un enlace a un canal apagado no debe dejar la lista vacía sin explicación:
   // se abre en "Todas" y el aviso sale al pulsar el chip.
@@ -99,6 +102,17 @@ export function ConversationList({
   const [notice, setNotice] = useState<Channel | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [emailUnread, setEmailUnread] = useState(0);
+
+  // Los asesores son los miembros del negocio, no nombres sueltos tecleados
+  // en una ficha: cualquier cuenta creada puede filtrar y recibir seguimiento.
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/members")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (alive) setAdvisors(data?.members ?? []); })
+      .catch(() => null);
+    return () => { alive = false; };
+  }, []);
 
   /**
    * Rescate de lo tecleado ANTES de que hidratara el JS. La caja se pinta en
@@ -146,6 +160,7 @@ export function ConversationList({
         text: [c.contact.name],
         phone: c.contact.phone,
       }) && (stage === "all" || c.stageName === stage)
+      && (advisor === "all" || c.contact.assignedUserId === advisor)
   );
   // La bandeja elegida es el filtro de AFUERA: "Todas" y "No leídas" cuentan
   // dentro de ella, no sobre la suma de los dos canales.
@@ -313,6 +328,23 @@ export function ConversationList({
             </span>
           </button>
         ))}
+
+        <select
+          value={advisor}
+          onChange={(e) => setAdvisor(e.target.value)}
+          aria-label="Filtrar por asesor"
+          className={cn(
+            "min-h-11 min-w-[110px] max-w-[42%] truncate rounded-full border px-2 text-[12.5px] font-semibold transition-colors",
+            advisor === "all"
+              ? "border-border-strong bg-background text-text-2 hover:border-text-3"
+              : "border-brand bg-brand text-brand-fg"
+          )}
+        >
+          <option value="all">Todo el equipo</option>
+          {advisors.map((member) => (
+            <option key={member.userId} value={member.userId}>{member.name || member.email}</option>
+          ))}
+        </select>
 
         {stages.length > 0 && (
           <select

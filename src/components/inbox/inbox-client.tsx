@@ -447,6 +447,7 @@ export function InboxClient({
               conversation={selected}
               refreshKey={detailRev}
               onPatchConversation={patchConversation}
+              onAssignmentChanged={() => void refetchConversations()}
               onClose={() => togglePanel(false)}
             />
           </div>

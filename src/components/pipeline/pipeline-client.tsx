@@ -41,6 +41,7 @@ import { PriorityBadge } from "./priority-picker";
 import { LeadDrawer } from "./lead-drawer";
 import { NewLeadDialog } from "./new-lead-dialog";
 import { PageHeader } from "@/components/page-header";
+import type { CrmMember } from "@/components/member-picker";
 
 export type BoardLead = {
   id: string;
@@ -111,6 +112,7 @@ export function PipelineClient() {
   const [dateTo, setDateTo] = useState("");
   const [view, setView] = useState<"kanban" | "lista" | "forecast">("kanban");
   const [advisorFilter, setAdvisorFilter] = useState("todos");
+  const [advisors, setAdvisors] = useState<CrmMember[]>([]);
   const [sourceFilter, setSourceFilter] = useState("todos");
   const [ticketFilter, setTicketFilter] = useState("todos");
   const [pipelineMenuOpen, setPipelineMenuOpen] = useState(false);
@@ -122,6 +124,15 @@ export function PipelineClient() {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   );
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/members")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (alive) setAdvisors(data?.members ?? []); })
+      .catch(() => null);
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -137,7 +148,7 @@ export function PipelineClient() {
     if (channelFilter !== "all" && l.channel !== channelFilter) return false;
     if (dateFrom && l.createdAt.slice(0, 10) < dateFrom) return false;
     if (dateTo && l.createdAt.slice(0, 10) > dateTo) return false;
-    if (advisorFilter !== "todos" && advisorOf(l) !== advisorFilter) return false;
+    if (advisorFilter !== "todos" && advisorOf(l, advisors) !== advisorFilter) return false;
     if (sourceFilter !== "todos" && sourceText(l) !== sourceFilter) return false;
     if (ticketFilter === "sin" && l.amountCents !== null) return false;
     if (ticketFilter === "con" && l.amountCents === null) return false;
@@ -156,7 +167,10 @@ export function PipelineClient() {
   const ganados = leads.filter((lead) => stages.find((s) => s.id === lead.stageId)?.kind === "won").length;
   const comisiones = Math.round(pipelineTotal * 0.04);
   const conversion = leads.length ? Math.round((ganados / leads.length) * 1000) / 10 : 0;
-  const asesores = Array.from(new Set(leads.map(advisorOf))).filter((name) => name !== "Sin asesor");
+  const asesores = Array.from(new Set([
+    ...advisors.map((member) => member.name || member.email),
+    ...leads.map((lead) => advisorOf(lead, advisors)),
+  ])).filter((name) => name !== "Sin asesor");
   const origenes = Array.from(new Set(leads.map(sourceText)));
 
   const refetch = useCallback(async () => {
@@ -528,7 +542,7 @@ export function PipelineClient() {
                   </td>
                   <td className="px-3 py-2">{stages.find((s) => s.id === lead.stageId)?.name ?? "—"}</td>
                   <td className="px-3 py-2">{sourceText(lead)}</td>
-                  <td className="px-3 py-2">{advisorOf(lead)}</td>
+                  <td className="px-3 py-2">{advisorOf(lead, advisors)}</td>
                   <td className="px-3 py-2 tabular-nums">{formatMoneyCents(lead.amountCents ?? 0, lead.currency ?? currency)}</td>
                   <td className="px-3 py-2"><Badge variant="outline" className={INSIGHT_TONES[followUpTone(followUpState(lead))].chip}>{followUpState(lead)}</Badge></td>
                 </tr>
@@ -576,6 +590,7 @@ export function PipelineClient() {
         <LeadDrawer
           lead={abierto}
           stages={stages}
+          members={advisors}
           currency={currency}
           onClose={() => setAbiertoId(null)}
           onMoveStage={(stageId) => moverDesdeCajon(abierto.id, stageId)}
@@ -781,7 +796,10 @@ function DraggableLead({
   );
 }
 
-function advisorOf(lead: BoardLead): string {
+function advisorOf(lead: BoardLead, members: readonly CrmMember[] = []): string {
+  const assigned = members.find((member) => member.userId === lead.contact.assignedUserId);
+  if (assigned) return assigned.name || assigned.email;
+  if (lead.contact.assignedUserName) return lead.contact.assignedUserName;
   const ficha = lead.contact.ficha;
   if (!ficha) return "Sin asesor";
   for (const key of ["asesor", "advisor", "agente"]) {

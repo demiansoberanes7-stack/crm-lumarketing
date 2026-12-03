@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import type { CrmMember } from "@/components/member-picker";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import type { ProductImageDto } from "@/lib/catalog/dto";
@@ -37,6 +38,7 @@ import { inventoryCodeFromId } from "@/lib/catalog/code";
 import { INVENTARIO_ESTADOS, INVENTARIO_TIPOS } from "@/lib/catalog-schema";
 import type { InventoryMode } from "@/lib/inventory-settings";
 import { PageHeader } from "@/components/page-header";
+import { teamRoleLabel } from "@/lib/auth/team-roles";
 
 interface Product {
   id: string;
@@ -215,6 +217,7 @@ const EMPTY_FORM = {
   precio: "",
   moneda: "MXN",
   asesor: "",
+  asesorId: "",
   websiteUrl: "",
   shortDescription: "",
   caracteristicas: "",
@@ -291,6 +294,7 @@ const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   precio: null,
   moneda: "Moneda",
   asesor: "Asesor",
+  asesorId: "asesorId",
   websiteUrl: null,
   shortDescription: null,
   caracteristicas: null,
@@ -317,6 +321,7 @@ function formFromProduct(product: Product): FormState {
     precio: (product.price / 100).toFixed(2),
     moneda: get("moneda", "currency") || product.currency || "MXN",
     asesor: get("asesor", "advisor", "agente") || productAdvisorDefault(product),
+    asesorId: get("asesorId"),
     websiteUrl: product.websiteUrl ?? "",
     shortDescription: product.shortDescription ?? "",
     caracteristicas: caracteristicasText(product.caracteristicas ?? null),
@@ -335,7 +340,7 @@ function characteristicsFromForm(form: FormState): Record<string, string> {
       "operación", "operacion", "subtipo", "tipo de propiedad", "financiamiento",
       "ubicación", "ubicacion", "location", "ciudad", "calle", "colonia",
       "recámaras", "recamaras", "recs", "baños", "banos", "autos",
-      "estacionamiento", "m²", "m2", "superficie", "asesor", "advisor", "agente",
+      "estacionamiento", "m²", "m2", "superficie", "asesor", "asesorid", "advisor", "agente",
       "categoría", "categoria", "category",
     ]);
     for (const key of Object.keys(base)) {
@@ -343,7 +348,7 @@ function characteristicsFromForm(form: FormState): Record<string, string> {
     }
   }
   for (const [key, value] of Object.entries(form)) {
-    if (form.tipo === "producto" && ["operacion", "subtipo", "financiamiento", "ubicacion", "recamaras", "banos", "autos", "superficie", "asesor"].includes(key)) continue;
+    if (form.tipo === "producto" && ["operacion", "subtipo", "financiamiento", "ubicacion", "recamaras", "banos", "autos", "superficie", "asesor", "asesorId"].includes(key)) continue;
     const label = FORM_CHAR_KEYS[key as keyof FormState];
     if (!label || !value.trim()) continue;
     base[label] = value.trim();
@@ -396,6 +401,7 @@ export function CatalogClient({
   const [precioMax, setPrecioMax] = useState("");
   const [estatus, setEstatus] = useState("todos");
   const [asesor, setAsesor] = useState("todos");
+  const [members, setMembers] = useState<CrmMember[]>([]);
   const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
   const [prospectos, setProspectos] = useState(0);
 
@@ -411,6 +417,17 @@ export function CatalogClient({
   }, []);
 
   useEffect(() => { void refetch(); }, [refetch]);
+
+  // Un solo origen para "asesor": los miembros del equipo. Los nombres que ya
+  // estaban en fichas antiguas se conservan como opciones adicionales.
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/members")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (alive) setMembers(data?.members ?? []); })
+      .catch(() => null);
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     const initialQuery = new URLSearchParams(window.location.search).get("q");
@@ -548,7 +565,10 @@ export function CatalogClient({
     ? Math.round(ventas.reduce((total, product) => total + product.price, 0) / ventas.length)
     : 0;
   const comisiones = Math.round(valorPortafolio * 0.05);
-  const asesores = Array.from(new Set(propertyProducts.map(productAdvisor))).filter((name) => name !== "Sin asesor asignado");
+  const asesores = Array.from(new Set([
+    ...members.map((member) => member.name || member.email),
+    ...propertyProducts.map(productAdvisor),
+  ])).filter((name) => name !== "Sin asesor asignado");
   const productsAvailable = productProducts.filter((product) => product.estado === "disponible").length;
   const productMargins = productProducts
     .filter((product) => product.costSummary)
@@ -1154,7 +1174,23 @@ export function CatalogClient({
                           <Label htmlFor="prod-code">Código automático</Label>
                           <Input id="prod-code" value={form.code || "Se asigna al guardar"} readOnly aria-readonly="true" className="bg-subtle text-muted-foreground" />
                         </div>
-                        {form.tipo === "inmueble" && <div className="space-y-1.5"><Label htmlFor="prod-asesor">Asesor</Label><Input id="prod-asesor" value={form.asesor} onChange={(e) => setForm((f) => ({ ...f, asesor: e.target.value }))} /></div>}
+                        {form.tipo === "inmueble" && <div className="space-y-1.5"><Label htmlFor="prod-asesor">Asesor</Label>
+                          <select
+                            id="prod-asesor"
+                            aria-label="Asesor asignado"
+                            className={SELECT_CLASS}
+                            value={!form.asesor ? "__none" : members.some((m) => (m.name || m.email) === form.asesor) ? form.asesor : "__legacy"}
+                            onChange={(e) => {
+                              const value = e.target.value === "__legacy" ? form.asesor : e.target.value;
+                              const member = members.find((m) => (m.name || m.email) === value);
+                              setForm((f) => ({ ...f, asesor: value === "__none" ? "" : value, asesorId: member?.userId ?? "" }));
+                            }}
+                          >
+                            <option value="__none">Sin asesor</option>
+                            {members.map((member) => <option key={member.userId} value={member.name || member.email}>{member.name || member.email} · {teamRoleLabel(member.role ?? "member")}</option>)}
+                            {form.asesor && !members.some((m) => (m.name || m.email) === form.asesor) && <option value="__legacy">{form.asesor} (ficha anterior)</option>}
+                          </select>
+                        </div>}
                       </div>
                     </section>
                     <section className="form-dialog-section space-y-1.5">

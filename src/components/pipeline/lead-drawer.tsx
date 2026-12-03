@@ -9,6 +9,7 @@ import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { cn, formatPhone } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
 import { FichaPanel } from "@/components/ficha-panel";
+import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PriorityPicker } from "./priority-picker";
@@ -25,6 +26,7 @@ import type { BoardLead } from "./pipeline-client";
 export function LeadDrawer({
   lead,
   stages,
+  members,
   currency,
   onClose,
   onMoveStage,
@@ -35,6 +37,8 @@ export function LeadDrawer({
 }: {
   lead: BoardLead;
   stages: StageDto[];
+  /** Miembros del equipo, única fuente de asesores asignables. */
+  members: readonly CrmMember[];
   /** Moneda del negocio, para el lead que aún no tiene la suya. */
   currency: string;
   onClose: () => void;
@@ -50,6 +54,11 @@ export function LeadDrawer({
   const [monto, setMonto] = useState("");
   const [editandoMonto, setEditandoMonto] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const [assignedUserId, setAssignedUserId] = useState<string | null>(
+    lead.contact.assignedUserId ?? null
+  );
+  const [savingAssignee, setSavingAssignee] = useState(false);
+  const [assigneeError, setAssigneeError] = useState<string | null>(null);
 
   const contactId = lead.contact.id;
   const moneda = lead.currency ?? currency;
@@ -76,6 +85,23 @@ export function LeadDrawer({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  async function asignarResponsable(next: string | null) {
+    const previous = assignedUserId;
+    setAssignedUserId(next);
+    setSavingAssignee(true);
+    setAssigneeError(null);
+    const res = await fetch(`/api/contacts/${contactId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ assignedUserId: next }),
+    }).catch(() => null);
+    setSavingAssignee(false);
+    if (!res?.ok) {
+      setAssignedUserId(previous);
+      setAssigneeError("No se pudo asignar el responsable.");
+    }
+  }
 
   async function guardarFicha(patch: Record<string, FichaValue | null>) {
     setFicha((prev) => {
@@ -149,10 +175,18 @@ export function LeadDrawer({
                 <p className="text-xs text-text-3">
                   {formatPhone(lead.contact.phone)}
                 </p>
-                <p className="mt-1 truncate text-xs font-medium text-brand-text">
-                  Responsable: {lead.contact.assignedUserName ?? "Sin asignar"}
-                </p>
               </div>
+            </div>
+            <div className="mt-3">
+              <MemberPicker
+                members={[...members]}
+                disabled={savingAssignee}
+                label="Asesor responsable del trato"
+                emptyLabel="Sin asignar"
+                value={assignedUserId}
+                onChange={(value) => void asignarResponsable(value)}
+              />
+              {assigneeError && <p role="alert" className="mt-1 text-xs text-destructive">{assigneeError}</p>}
             </div>
 
             {lead.conversationId ? (

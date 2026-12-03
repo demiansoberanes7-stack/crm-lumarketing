@@ -15,6 +15,7 @@ import { ContactAvatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FichaPanel } from "@/components/ficha-panel";
+import { MemberPicker, type CrmMember } from "@/components/member-picker";
 
 const HANDOFF_LABELS: Record<string, string> = {
   cliente: "El cliente pidió un humano",
@@ -40,6 +41,7 @@ export function ContactPanel({
   conversation,
   refreshKey = 0,
   onPatchConversation,
+  onAssignmentChanged,
   onClose,
 }: {
   conversation: ConversationDto;
@@ -49,6 +51,8 @@ export function ContactPanel({
     aiEnabled?: boolean;
     reactivate?: boolean;
   }) => Promise<void>;
+  /** Avisa a la bandeja para que el filtro por asesor vea el cambio. */
+  onAssignmentChanged?: () => void;
   onClose: () => void;
 }) {
   type NoteHistoryItem = {
@@ -74,6 +78,12 @@ export function ContactPanel({
   const [disabledChannels, setDisabledChannels] = useState<Channel[] | null>(null);
   const [savingChannel, setSavingChannel] = useState(false);
   const [channelSaveError, setChannelSaveError] = useState<string | null>(null);
+  const [members, setMembers] = useState<CrmMember[]>([]);
+  const [assignedUserId, setAssignedUserId] = useState<string | null>(
+    conversation.contact.assignedUserId ?? null
+  );
+  const [savingAssignment, setSavingAssignment] = useState(false);
+  const [assignmentError, setAssignmentError] = useState<string | null>(null);
 
   const contactId = conversation.contact.id;
 
@@ -91,15 +101,18 @@ export function ContactPanel({
 
   // Carga inicial (incluye notas e historial): se re-ejecuta al cambiar de contacto.
   const refetch = useCallback(async () => {
-    const [detail, stagesRes, agentRes, historyRes] = await Promise.all([
+    const [detail, stagesRes, agentRes, historyRes, membersRes] = await Promise.all([
       fetch(`/api/contacts/${contactId}`).then((r) => (r.ok ? r.json() : null)),
       fetch("/api/pipeline/stages").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/agent/profile").then((r) => (r.ok ? r.json() : null)),
       fetch(`/api/contacts/${contactId}/notes`).then((r) => (r.ok ? r.json() : null)),
-    ]).catch(() => [null, null, null, null]);
+      fetch("/api/members").then((r) => (r.ok ? r.json() : null)),
+    ]).catch(() => [null, null, null, null, null]);
     if (detail) {
       setNotes(detail.contact?.notes ?? "");
       setFicha(detail.contact?.ficha ?? {});
+      setAssignedUserId(detail.contact?.assignedUserId ?? null);
+      setMembers(membersRes?.members ?? []);
       setCurrentStageId(detail.stage?.id ?? null);
       setLeadId(detail.lead?.id ?? null);
     }
@@ -146,6 +159,25 @@ export function ContactPanel({
     if (!notesLoaded) return; // la carga inicial ya trae el estado fresco
     void refreshLive();
   }, [refreshKey, notesLoaded, refreshLive]);
+
+  async function asignarResponsable(next: string | null) {
+    const previous = assignedUserId;
+    setAssignedUserId(next);
+    setSavingAssignment(true);
+    setAssignmentError(null);
+    const res = await fetch(`/api/contacts/${contactId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ assignedUserId: next }),
+    }).catch(() => null);
+    setSavingAssignment(false);
+    if (!res?.ok) {
+      setAssignedUserId(previous);
+      setAssignmentError("No se pudo asignar el responsable.");
+      return;
+    }
+    onAssignmentChanged?.();
+  }
 
   async function moveToStage(stageId: string) {
     if (!leadId || stageId === currentStageId) return;
@@ -245,6 +277,18 @@ export function ContactPanel({
                 {formatPhone(conversation.contact.phone)}
               </p>
             </div>
+          </div>
+
+          <div className="mt-3">
+            <MemberPicker
+              members={members}
+              disabled={savingAssignment}
+              label="Asesor responsable de la conversación"
+              emptyLabel="Sin asignar"
+              value={assignedUserId}
+              onChange={(value) => void asignarResponsable(value)}
+            />
+            {assignmentError && <p role="alert" className="mt-1 text-xs text-destructive">{assignmentError}</p>}
           </div>
 
           {conversation.handoffAt && (
