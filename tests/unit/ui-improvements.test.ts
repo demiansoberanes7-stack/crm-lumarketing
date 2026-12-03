@@ -85,4 +85,18 @@ describe("Mejoras de UI y auditoría", () => {
     expect(panel).toContain('entry.source === "manual"\n                            ? "bg-warning-tint text-warning-text"');
     expect(expedientes).toContain("Contacto: {contacto.phone");
   });
+
+  it("permite previsualizar y eliminar todo el historial, incluidas notas de clientes", () => {
+    const client = read("src", "components", "settings", "data-cleanup-client.tsx");
+    const cleanup = read("src", "server", "data-cleanup.ts");
+    const preview = read("src", "app", "api", "admin", "data-cleanup", "preview", "route.ts");
+    const remove = read("src", "app", "api", "admin", "data-cleanup", "route.ts");
+    expect(client).toContain("Todo el historial");
+    expect(client).toContain("allDates");
+    expect(client).toContain('key: "contactNotes"');
+    expect(cleanup).toContain("contactNotes: {");
+    expect(preview).toContain("allDates: z.boolean().optional().default(false)");
+    expect(remove).toContain("allDates");
+    expect(remove).toContain("DELETE_ORDER");
+  });
 });

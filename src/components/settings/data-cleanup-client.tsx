@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const TABLES = [
   { key: "contacts", label: "Clientes", count: 0 },
+  { key: "contactNotes", label: "Notas de Clientes", count: 0 },
   { key: "messages", label: "Mensajes", count: 0 },
   { key: "conversations", label: "Conversaciones", count: 0 },
   { key: "leads", label: "Leads", count: 0 },
@@ -41,6 +42,7 @@ const TABLES = [
 export function DataCleanupClient() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [allDates, setAllDates] = useState(false);
   const [selectedTables, setSelectedTables] = useState<Set<string>>(new Set(TABLES.map((t) => t.key)));
   const [preview, setPreview] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(false);
@@ -68,8 +70,8 @@ export function DataCleanupClient() {
   const deselectAll = () => { setSelectedTables(new Set()); invalidatePreview(); };
 
   const handlePreview = async () => {
-    if (!startDate || !endDate || selectedTables.size === 0) return;
-    if (startDate > endDate) {
+    if ((!allDates && (!startDate || !endDate)) || selectedTables.size === 0) return;
+    if (!allDates && startDate > endDate) {
       setError("La fecha de inicio debe ser anterior a la fecha fin");
       return;
     }
@@ -81,8 +83,8 @@ export function DataCleanupClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          startDate,
-          endDate,
+          allDates,
+          ...(allDates ? {} : { startDate, endDate }),
           tables: Array.from(selectedTables),
         }),
       });
@@ -100,7 +102,7 @@ export function DataCleanupClient() {
   };
 
   const handleDelete = async () => {
-    if (!startDate || !endDate || !preview || selectedTables.size === 0) return;
+    if ((!allDates && (!startDate || !endDate)) || !preview || selectedTables.size === 0) return;
     const hasContacts = selectedTables.has("contacts");
     const msg = hasContacts
       ? "Vas a eliminar CONTACTOS y todos sus datos relacionados (conversaciones, leads, mensajes, cotizaciones, proyectos). Esta accion es PERMANENTE e IRREVERSIBLE. Continuar?"
@@ -114,8 +116,8 @@ export function DataCleanupClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          startDate,
-          endDate,
+          allDates,
+          ...(allDates ? {} : { startDate, endDate }),
           tables: Array.from(selectedTables),
         }),
       });
@@ -134,15 +136,16 @@ export function DataCleanupClient() {
   };
 
   const totalRecords = preview ? Object.values(preview).reduce((a, b) => a + b, 0) : 0;
-  const canPreview = !loading && startDate && endDate && selectedTables.size > 0;
-  const canDelete = !deleting && startDate && endDate && selectedTables.size > 0 && preview && !loading;
+  const hasDateRange = allDates || Boolean(startDate && endDate);
+  const canPreview = !loading && hasDateRange && selectedTables.size > 0;
+  const canDelete = !deleting && hasDateRange && selectedTables.size > 0 && preview && !loading;
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-bold">Limpieza de Datos</h2>
         <p className="text-sm text-muted-foreground">
-          Elimina datos historicos por rango de fecha para mantener la base de datos optimizada.
+          Elimina los datos seleccionados por rango de fechas o limpia todo su historial.
         </p>
       </div>
 
@@ -154,12 +157,31 @@ export function DataCleanupClient() {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          <label className="mb-4 flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm">
+            <input
+              type="checkbox"
+              checked={allDates}
+              onChange={(event) => {
+                setAllDates(event.target.checked);
+                setStartDate("");
+                setEndDate("");
+                invalidatePreview();
+              }}
+              className="mt-0.5 h-4 w-4"
+            />
+            <span>
+              <span className="block font-medium">Todo el historial</span>
+              <span className="block text-xs text-muted-foreground">Incluye todos los registros de las tablas seleccionadas, sin límite de fechas.</span>
+            </span>
+          </label>
           <div className="flex flex-wrap gap-3">
             <div className="flex-1 min-w-[200px]">
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Desde</label>
               <Input
                 type="date"
                 value={startDate}
+                disabled={allDates}
+                aria-label="Fecha inicial de limpieza"
                 onChange={(e) => { setStartDate(e.target.value); invalidatePreview(); }}
               />
             </div>
@@ -168,6 +190,8 @@ export function DataCleanupClient() {
               <Input
                 type="date"
                 value={endDate}
+                disabled={allDates}
+                aria-label="Fecha final de limpieza"
                 onChange={(e) => { setEndDate(e.target.value); invalidatePreview(); }}
               />
             </div>
@@ -179,6 +203,7 @@ export function DataCleanupClient() {
               onClick={() => {
                 const now = new Date();
                 const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+                setAllDates(false);
                 setStartDate(firstDay.toISOString().split("T")[0]!);
                 setEndDate(now.toISOString().split("T")[0]!);
                 invalidatePreview();
@@ -193,6 +218,7 @@ export function DataCleanupClient() {
                 const now = new Date();
                 const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
                 const lastDay = new Date(now.getFullYear(), now.getMonth(), 0);
+                setAllDates(false);
                 setStartDate(lastMonth.toISOString().split("T")[0]!);
                 setEndDate(lastDay.toISOString().split("T")[0]!);
                 invalidatePreview();
@@ -206,6 +232,7 @@ export function DataCleanupClient() {
               onClick={() => {
                 const now = new Date();
                 const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+                setAllDates(false);
                 setStartDate(threeMonthsAgo.toISOString().split("T")[0]!);
                 setEndDate(now.toISOString().split("T")[0]!);
                 invalidatePreview();
@@ -265,7 +292,7 @@ export function DataCleanupClient() {
             {deleting ? "Eliminando..." : "Eliminar Datos"}
           </Button>
         </div>
-        {!preview && !loading && selectedTables.size > 0 && startDate && endDate && (
+        {!preview && !loading && selectedTables.size > 0 && hasDateRange && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Info className="h-3 w-3" />
             Ejecuta una vista previa antes de eliminar
@@ -281,7 +308,7 @@ export function DataCleanupClient() {
           <CardContent>
             {totalRecords === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No se encontraron registros en el rango seleccionado.
+                {allDates ? "No hay registros en las tablas seleccionadas." : "No se encontraron registros en el rango seleccionado."}
               </p>
             ) : (
               <div className="space-y-2">

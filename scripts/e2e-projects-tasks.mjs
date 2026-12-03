@@ -88,6 +88,12 @@ try {
     const filtered = await api(`/api/contacts?estado=${customerStatus}`);
     check(`guardar y filtrar estado ${customerStatus}`, changed.status === 200 && filtered.data.contacts.some((contact) => contact.id === customerId));
   }
+  const contactsList = await api("/api/contacts");
+  check("la cartera carga contactos", contactsList.status === 200 && Array.isArray(contactsList.data.contacts));
+  const pipelineBoard = await api("/api/pipeline/board?pipeline=prospectos");
+  check("el tablero del pipeline carga sus etapas y leads", pipelineBoard.status === 200 && Array.isArray(pipelineBoard.data.stages) && Array.isArray(pipelineBoard.data.leads));
+  const inbox = await api("/api/conversations");
+  check("la bandeja carga conversaciones", inbox.status === 200 && Array.isArray(inbox.data.conversations));
   await sql`INSERT INTO organization (id, name, slug, created_at) VALUES (${otherOrg}, 'Organización externa de prueba', ${otherOrg}, now())`;
   await sql`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at) VALUES
     (${teamUser}, 'Responsable de prueba', ${teamUser + '@zorro.test'}, false, now(), now()),
@@ -444,6 +450,23 @@ try {
   }
   check("eliminar tarea", (await api(`${taskBase}/${taskId}`, "DELETE")).status === 200);
   check("tarea eliminada ya no aparece", !(await api(taskBase)).data.tasks.some((t) => t.id === taskId));
+  const noteCreated = await api(`/api/contacts/${customerId}/notes`, "POST", { body: `Nota de limpieza ${suffix}` });
+  check("crear nota para prueba de limpieza", noteCreated.status === 201);
+  const cleanupTables = [
+    "contacts", "contactNotes", "messages", "conversations", "leads", "leadStageEvents",
+    "projects", "projectStageEvents", "projectTasks", "quotes", "quoteEvents", "charges",
+    "payments", "expenses", "bookings", "offeredSlots", "caltodoTasks", "outboundDeliveries",
+    "mediaAssets", "agentTestRuns", "agentTestCases", "emailMessages",
+  ];
+  const fullHistoryPreview = await api("/api/admin/data-cleanup/preview", "POST", {
+    allDates: true, tables: cleanupTables,
+  });
+  check("vista previa de limpieza acepta todo el historial", fullHistoryPreview.status === 200 && fullHistoryPreview.data.counts.contacts >= 1);
+  const fullHistoryDelete = await api("/api/admin/data-cleanup", "POST", {
+    allDates: true, tables: cleanupTables,
+  });
+  check("limpieza elimina todos los clientes sin fecha límite", fullHistoryDelete.status === 200 && fullHistoryDelete.data.deleted >= 1);
+  check("los clientes eliminados desaparecen de la cartera", !(await api("/api/contacts")).data.contacts.some((contact) => contact.id === customerId));
   console.log(`Proyectos y tareas: ${checks}/${checks} comprobaciones correctas`);
 } finally {
   await browser?.close();
