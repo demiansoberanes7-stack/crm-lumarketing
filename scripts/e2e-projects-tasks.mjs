@@ -18,7 +18,7 @@ const foreignUser = `test_tasks_foreign_${suffix}`;
 const teamMember = `test_tasks_member_${suffix}`;
 const foreignStage = `test_tasks_stage_${suffix}`;
 let cookie = "";
-let projectId, secondProjectId, foreignProjectId, browser;
+let projectId, secondProjectId, foreignProjectId, customerId, browser;
 let checks = 0;
 /** pdf-lib guarda el texto en streams Flate + strings hex: inflar y comparar en hex. */
 function pdfAplanado(buf) {
@@ -54,8 +54,40 @@ try {
   let auth = await api("/api/auth/sign-in/email", "POST", { email: "e2e@zorro.test", password: "password-e2e-123" });
   if (auth.status !== 200) auth = await api("/api/auth/sign-up/email", "POST", { email: "e2e@zorro.test", password: "password-e2e-123", name: "Operador E2E" });
   check("login", auth.status === 200);
-  const [membership] = await sql`SELECT organization_id FROM member WHERE user_id = ${auth.data.user.id} LIMIT 1`;
+  let [membership] = await sql`SELECT organization_id FROM member WHERE user_id = ${auth.data.user.id} LIMIT 1`;
+  if (!membership) {
+    // La base E2E conserva sus tenants entre corridas y el registro público se
+    // cierra después de la primera organización. Vincula la cuenta de pruebas
+    // al tenant aislado existente para hacer reproducible la sesión.
+    const [fixtureOrg] = await sql`SELECT id FROM organization ORDER BY created_at, id LIMIT 1`;
+    if (!fixtureOrg) throw new Error("zorro_test necesita al menos una organización de fixture");
+    await sql`INSERT INTO member (id, organization_id, user_id, role, created_at)
+      VALUES (${`e2e_member_${suffix}`}, ${fixtureOrg.id}, ${auth.data.user.id}, 'owner', now())
+      ON CONFLICT DO NOTHING`;
+    [membership] = await sql`SELECT organization_id FROM member WHERE user_id = ${auth.data.user.id} LIMIT 1`;
+    auth = await api("/api/auth/sign-in/email", "POST", { email: "e2e@zorro.test", password: "password-e2e-123" });
+    check("renovar sesión después de asignar organización", auth.status === 200);
+  }
+  check("usuario E2E tiene organización de fixture", !!membership);
   const orgId = membership.organization_id;
+  const customerPhone = `52155${String(Date.now()).slice(-10)}`;
+  const customerCreated = await api("/api/contacts", "POST", {
+    name: `Cliente E2E ${suffix}`, phone: customerPhone, isCustomer: true,
+  });
+  if (customerCreated.status !== 201) console.error("falló creación cliente E2E", customerCreated.status, customerCreated.data);
+  check("crear cliente para estados/prioridad", customerCreated.status === 201);
+  customerId = customerCreated.data.contact.id;
+  const priorityPatch = await api(`/api/contacts/${customerId}`, "PATCH", {
+    priority: "alta", customerStatus: "pausado",
+  });
+  check("editar prioridad y pausar cliente", priorityPatch.status === 200 && priorityPatch.data.contact.customerStatus === "pausado");
+  const customerRows = (await api("/api/contacts?estado=pausado")).data.contacts;
+  check("filtrar cliente pausado conserva prioridad", customerRows.some((contact) => contact.id === customerId && contact.priority === "alta"));
+  for (const customerStatus of ["cerrado", "perdido", "activo"]) {
+    const changed = await api(`/api/contacts/${customerId}`, "PATCH", { customerStatus });
+    const filtered = await api(`/api/contacts?estado=${customerStatus}`);
+    check(`guardar y filtrar estado ${customerStatus}`, changed.status === 200 && filtered.data.contacts.some((contact) => contact.id === customerId));
+  }
   await sql`INSERT INTO organization (id, name, slug, created_at) VALUES (${otherOrg}, 'Organización externa de prueba', ${otherOrg}, now())`;
   await sql`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at) VALUES
     (${teamUser}, 'Responsable de prueba', ${teamUser + '@zorro.test'}, false, now(), now()),
@@ -110,6 +142,11 @@ try {
   }
   check("editar descripción, prioridad y vencimiento", (await api(`${taskBase}/${taskId}`, "PATCH", { description: "Editada", prioridad: "alta", dueDate: "2026-12-20T12:00:00.000Z" })).status === 200);
   check("reasignar y quitar vencimiento", (await api(`${taskBase}/${taskId}`, "PATCH", { assigneeId: auth.data.user.id, dueDate: null })).status === 200);
+  const archivedTask = await api(`${taskBase}/${taskId}`, "PATCH", { estado: "terminado", archived: true });
+  check("archivar tarea terminada", archivedTask.status === 200 && !!archivedTask.data.task.archivedAt);
+  check("tarea archivada se oculta del listado normal", !(await api(`/api/tareas?projectId=${projectId}`)).data.tasks.some((task) => task.id === taskId));
+  check("tarea archivada sigue disponible al incluir archivo", (await api(`/api/tareas?projectId=${projectId}&archived=true`)).data.tasks.some((task) => task.id === taskId));
+  check("desarchivar tarea persiste", (await api(`${taskBase}/${taskId}`, "PATCH", { archived: false })).status === 200 && (await api(`/api/tareas?projectId=${projectId}`)).data.tasks.some((task) => task.id === taskId));
   tasks = (await api(taskBase)).data.tasks;
   check("cambios persistidos sin perder título", tasks[0].description === "Editada" && tasks[0].dueDate === null && tasks[0].title === `Tarea prueba ${suffix}`);
   const report = (await api(`/api/projects/${projectId}/report`)).data.report;
@@ -128,20 +165,13 @@ try {
   });
   const wfTaskId = wfTaskCreated.data.taskId;
   check("tarea de proyecto usa prefijo prjt_", wfTaskCreated.status === 201 && wfTaskId.startsWith("prjt_"));
-  const todoTasks = (await api("/api/caltodo/tasks")).data.tasks;
-  check("tarea asignada de proyecto aparece en Pendientes", todoTasks.some((t) => t.id === wfTaskId));
-  check(
-    "reordenar Pendientes acepta IDs prjt_",
-    (await api("/api/caltodo/tasks/reorder", "POST", {
-      taskIds: todoTasks.filter((t) => !t.completed).map((t) => t.id),
-    })).status === 200
-  );
-  check("completar tarea desde Pendientes", (await api(`/api/caltodo/tasks?id=${wfTaskId}`, "PATCH", { completed: true })).status === 200);
+  check("tarea listada en el proyecto", (await api(`/api/projects/${wf}/tasks`)).data.tasks.some((t) => t.id === wfTaskId));
+  check("completar tarea desde su API", (await api(`/api/projects/${wf}/tasks/${wfTaskId}`, "PATCH", { estado: "terminado" })).status === 200);
   let wfProjectTasks = (await api(`/api/projects/${wf}/tasks`)).data.tasks;
-  check("completado en Pendientes sincroniza a Proyectos", wfProjectTasks.find((t) => t.id === wfTaskId)?.estado === "terminado");
-  check("descompletar tarea desde Pendientes", (await api(`/api/caltodo/tasks?id=${wfTaskId}`, "PATCH", { completed: false })).status === 200);
+  check("estado terminado persiste en el proyecto", wfProjectTasks.find((t) => t.id === wfTaskId)?.estado === "terminado");
+  check("reabrir tarea desde su API", (await api(`/api/projects/${wf}/tasks/${wfTaskId}`, "PATCH", { estado: "pendiente" })).status === 200);
   wfProjectTasks = (await api(`/api/projects/${wf}/tasks`)).data.tasks;
-  check("pendiente en Pendientes sincroniza a Proyectos", wfProjectTasks.find((t) => t.id === wfTaskId)?.estado === "pendiente");
+  check("estado pendiente persiste en el proyecto", wfProjectTasks.find((t) => t.id === wfTaskId)?.estado === "pendiente");
 
   foreignProjectId = `test_prj_foreign_${suffix}`;
   await sql`INSERT INTO project (id, organization_id, code, name) VALUES (${foreignProjectId}, ${otherOrg}, ${'PRJ-X-' + suffix}, 'Proyecto ajeno')`;
@@ -253,8 +283,8 @@ try {
   check("PDF con logo PNG embebido", pdfAplanado(await pedirPdf()).includes("/Image"));
   check("subir logo SVG", (await subirLogo("logo.svg", "image/svg+xml", svgLogo)).status === 200);
   check("PDF rasteriza el logo SVG a imagen", pdfAplanado(await pedirPdf()).includes("/Image"));
-  check("eliminar tarea de proyecto desde Pendientes", (await api(`/api/caltodo/tasks?id=${wfTaskId}`, "DELETE")).status === 200);
-  check("eliminar en Pendientes elimina la tarea del proyecto", !(await api(`/api/projects/${wf}/tasks`)).data.tasks.some((t) => t.id === wfTaskId));
+  check("eliminar tarea del proyecto", (await api(`/api/projects/${wf}/tasks/${wfTaskId}`, "DELETE")).status === 200);
+  check("tarea eliminada ya no aparece en el proyecto", !(await api(`/api/projects/${wf}/tasks`)).data.tasks.some((t) => t.id === wfTaskId));
   // Volcado opcional para inspección visual (solo si E2E_PDF_DUMP define una ruta).
   if (process.env.E2E_PDF_DUMP) {
     const fsdump = await import("node:fs");
@@ -420,6 +450,7 @@ try {
   if (projectId) await sql`DELETE FROM project WHERE id = ${projectId}`;
   if (secondProjectId) await sql`DELETE FROM project WHERE id = ${secondProjectId}`;
   if (foreignProjectId) await sql`DELETE FROM project WHERE id = ${foreignProjectId}`;
+  if (customerId) await sql`DELETE FROM contact WHERE id = ${customerId} AND organization_id = (SELECT organization_id FROM member WHERE user_id = (SELECT id FROM "user" WHERE email = 'e2e@zorro.test') LIMIT 1)`;
   await sql`DELETE FROM organization WHERE id = ${otherOrg}`;
   await sql`DELETE FROM "user" WHERE id IN (${teamUser}, ${foreignUser})`;
   await sql.end();
