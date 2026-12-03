@@ -65,6 +65,7 @@ export async function deliverConnectEvent(
   const secret = opts?.secret ?? null;
   const deliveryId = newId("connectEvent");
   const body = JSON.stringify({
+    integrationId: integration.publicId,
     event,
     timestamp: new Date().toISOString(),
     deliveryId,

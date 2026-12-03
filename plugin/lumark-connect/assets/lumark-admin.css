@@ -18,6 +18,9 @@
 .lumark-admin .lumark-hint{color:#646970;font-size:12px}
 .lumark-admin .lumark-error{color:#b32d2e;background:#fff4f2;border-left:3px solid #b32d2e;padding:10px}
 .lumark-admin .lumark-empty{padding:28px;text-align:center;background:#f6f7f7;border:1px dashed #8c8f94;border-radius:6px;color:#646970}
+.lumark-admin .lumark-connection{margin:14px 0;padding:16px;border:1px solid #dcdcde;border-radius:7px;background:#f8f9f9}
+.lumark-admin fieldset.lumark-connection{max-width:860px}
+.lumark-admin .lumark-connection .button{margin-right:6px}
 .lumark-admin .lumark-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0 20px}
 .lumark-admin .lumark-summary>div{background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px;padding:12px}
 .lumark-admin .lumark-summary span{display:block;color:#646970;font-size:11px;text-transform:uppercase}

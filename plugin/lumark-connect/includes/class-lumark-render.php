@@ -25,24 +25,27 @@ final class Lumark_Connect_Render {
 
     public static function card(array $property, array $atts = []): string {
         $settings = Lumark_Connect_Permissions::settings();
+        $connectionId = sanitize_key((string) ($property['__lumark_connection_id'] ?? ''));
         $fields = Lumark_Connect_Permissions::clean_fields(
             (array) ($atts['fields'] ?? ($settings['card_fields'] ?? []))
         );
-        $fields = array_values(array_intersect($fields, Lumark_Connect_Permissions::visible_fields()));
+        $fields = array_values(array_intersect($fields, Lumark_Connect_Permissions::visible_fields($connectionId ?: null)));
         $labels = (array) ($settings['field_labels'] ?? []);
         $alternate = (array) ($settings['alternate_text'] ?? []);
         $id = (string) ($property['id'] ?? '');
         $isProduct = ($property['tipo'] ?? '') === 'producto';
         $isProperty = !$isProduct;
         $schemaType = $isProduct ? 'Product' : 'Residence';
-        $images = self::images($property, $fields);
-        $url = self::property_url($id);
+        $images = self::images($property, $fields, $connectionId);
+        $url = Lumark_Connect_Permissions::can('property.read', $connectionId ?: null)
+            ? self::property_url($id, $connectionId)
+            : '';
         $html = '<article class="lumark-card lumark-card--' . ($isProduct ? 'product' : 'property') . '" itemscope itemtype="https://schema.org/' . esc_attr($schemaType) . '">';
         $html .= '<div class="lumark-card__media">';
         $alt = (string) ($alternate[$id] ?? ($property['name'] ?? ''));
         $html .= self::cardCarousel($images, $url, $alt);
         $html .= '<div class="lumark-card__badges"><span class="lumark-badge">' . esc_html($isProduct ? __('Producto', 'lumark-connect') : __('Propiedad', 'lumark-connect')) . '</span>';
-        $featuresAllowed = Lumark_Connect_Permissions::can('features.read')
+        $featuresAllowed = Lumark_Connect_Permissions::can('features.read', $connectionId ?: null)
             && in_array('caracteristicas', $fields, true);
         if ($featuresAllowed) {
             $category = self::itemCategory($property);
@@ -139,13 +142,15 @@ final class Lumark_Connect_Render {
         return $html . '</div>';
     }
 
-    public static function property_url(string $id): string {
+    public static function property_url(string $id, string $connectionId = ''): string {
         if ($id === '') return '';
-        return home_url('/propiedad-lumark/' . rawurlencode($id) . '/');
+        $slug = rawurlencode($id);
+        if ($connectionId !== '') $slug .= '--' . rawurlencode($connectionId);
+        return home_url('/propiedad-lumark/' . $slug . '/');
     }
 
-    private static function images(array $item, array $allowedFields): array {
-        if (!Lumark_Connect_Permissions::can('photo.read')) return [];
+    private static function images(array $item, array $allowedFields, string $connectionId = ''): array {
+        if (!Lumark_Connect_Permissions::can('photo.read', $connectionId ?: null)) return [];
         $urls = [];
         if (in_array('fotoPrincipal', $allowedFields, true) && !empty($item['fotoPrincipal'])) {
             $urls[] = (string) $item['fotoPrincipal'];
@@ -255,8 +260,8 @@ final class Lumark_Connect_Render {
         return 'https://wa.me/' . $phone . '?text=' . rawurlencode(sprintf(__('Hola, me interesa %s', 'lumark-connect'), $name));
     }
 
-    public static function gallery(array $property, array $fields = []): string {
-        $images = self::images($property, $fields);
+    public static function gallery(array $property, array $fields = [], string $connectionId = ''): string {
+        $images = self::images($property, $fields, $connectionId);
         if (!$images) {
             return '<div class="lumark-gallery lumark-gallery--empty"><div class="lumark-gallery__placeholder"><span aria-hidden="true">▧</span><span>' . esc_html__('Fotos no disponibles', 'lumark-connect') . '</span></div></div>';
         }
@@ -281,16 +286,18 @@ final class Lumark_Connect_Render {
 
     public static function detail(array $property): string {
         $settings = Lumark_Connect_Permissions::settings();
+        $connectionId = sanitize_key((string) ($property['__lumark_connection_id'] ?? ''));
         $fields = array_values(array_intersect(
             Lumark_Connect_Permissions::clean_fields((array) ($settings['detail_fields'] ?? [])),
-            Lumark_Connect_Permissions::visible_fields()
+            Lumark_Connect_Permissions::visible_fields($connectionId ?: null)
         ));
         $labels = (array) ($settings['field_labels'] ?? []);
         $schemaType = ($property['tipo'] ?? '') === 'producto' ? 'Product' : 'Residence';
         $html = '<article class="lumark-property lumark-property--' . (($property['tipo'] ?? '') === 'producto' ? 'product' : 'property') . '" itemscope itemtype="https://schema.org/' . esc_attr($schemaType) . '">';
-        $html .= self::gallery($property, $fields);
+        $html .= self::gallery($property, $fields, $connectionId);
         $html .= '<div class="lumark-property__content">';
-        $featuresAllowed = in_array('caracteristicas', $fields, true);
+        $featuresAllowed = Lumark_Connect_Permissions::can('features.read', $connectionId ?: null)
+            && in_array('caracteristicas', $fields, true);
         if (($property['tipo'] ?? '') !== 'producto') {
             $html .= '<div class="lumark-property__badges"><span class="lumark-badge">' . esc_html__('Propiedad', 'lumark-connect') . '</span>';
             $subtype = $featuresAllowed ? self::featureValue($property, ['subtipo', 'tipo de propiedad']) : '';

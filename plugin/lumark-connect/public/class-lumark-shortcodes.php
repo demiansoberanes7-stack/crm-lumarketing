@@ -123,10 +123,11 @@ final class Lumark_Connect_Shortcodes {
     }
 
     public function property($atts): string {
-        $atts = shortcode_atts(['id' => ''], $atts, 'lumark_property');
+        $atts = shortcode_atts(['id' => '', 'source' => ''], $atts, 'lumark_property');
         $id = sanitize_text_field((string) $atts['id']);
+        $source = sanitize_key((string) $atts['source']);
         if ($id === '') return '';
-        $property = Lumark_Connect_Sync::find($id);
+        $property = Lumark_Connect_Sync::find($id, $source !== '' ? $source : null);
         if (!$property) {
             return '<p class="lumark-error">' . esc_html__('Este elemento no está disponible.', 'lumark-connect') . '</p>';
         }
@@ -137,13 +138,21 @@ final class Lumark_Connect_Shortcodes {
     }
 
     public function property_from_rewrite(string $content): string {
-        $id = (string) get_query_var('lumark_property');
-        if ($id === '') return $content;
-        return $this->property(['id' => $id]) . $content;
+        $slug = (string) get_query_var('lumark_property');
+        if ($slug === '') return $content;
+        $source = '';
+        if (preg_match('/^(.*)--([a-f0-9]{24})$/', $slug, $matches)) {
+            $slug = (string) $matches[1];
+            $source = (string) $matches[2];
+        }
+        return $this->property(['id' => rawurldecode($slug), 'source' => $source]) . $content;
     }
 
     private function related(array $property): string {
-        $items = array_filter(Lumark_Connect_Sync::items(), fn($i) => (string) ($i['id'] ?? '') !== (string) ($property['id'] ?? ''));
+        $items = array_filter(Lumark_Connect_Sync::items(), fn($i) =>
+            (string) ($i['id'] ?? '') !== (string) ($property['id'] ?? '')
+            || (string) ($i['__lumark_connection_id'] ?? '') !== (string) ($property['__lumark_connection_id'] ?? '')
+        );
         $items = array_slice($items, 0, 3);
         if (!$items) return '';
         $html = '<h3 class="lumark-related-title">' . esc_html__('Propiedades relacionadas', 'lumark-connect') . '</h3>';
@@ -160,7 +169,7 @@ final class Lumark_Connect_Shortcodes {
         if (function_exists('wp_get_document_title')) {
             echo '<title>' . esc_html($title . ' | ' . get_bloginfo('name')) . '</title>';
         }
-        echo '<link rel="canonical" href="' . esc_url(Lumark_Connect_Render::property_url((string) ($p['id'] ?? ''))) . '">';
+        echo '<link rel="canonical" href="' . esc_url(Lumark_Connect_Render::property_url((string) ($p['id'] ?? ''), (string) ($p['__lumark_connection_id'] ?? ''))) . '">';
         echo '<meta property="og:type" content="website">';
         echo '<meta property="og:title" content="' . esc_attr($title) . '">';
         echo '<meta property="og:description" content="' . esc_attr(mb_substr($desc, 0, 155)) . '">';

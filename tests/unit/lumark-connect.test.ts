@@ -65,7 +65,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(handshake).toContain("organizationName: organizationRows[0]?.name");
     expect(handshake).toContain("businessName: businessSettings.companyName");
     expect(client).toContain("crm_organization_name");
-    expect(admin).toContain("Organización de origen");
+    expect(admin).toContain("crm_organization_name");
     expect(integrationsClient).toContain("Organización de origen");
   });
 
@@ -85,7 +85,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.4"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.6.0"');
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
   });
 
@@ -143,6 +143,34 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(boot).toContain("'button_text_color' => '#b98a4b'");
   });
 
+  it("administra varios catálogos autorizados en una instalación WordPress", () => {
+    const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
+    const permissions = read("plugin", "lumark-connect", "includes", "class-lumark-permissions.php");
+    const client = read("plugin", "lumark-connect", "includes", "class-lumark-client.php");
+    const sync = read("plugin", "lumark-connect", "includes", "class-lumark-sync.php");
+    const shortcodes = read("plugin", "lumark-connect", "public", "class-lumark-shortcodes.php");
+    const webhooks = read("plugin", "lumark-connect", "includes", "class-lumark-webhooks.php");
+    const crmWebhooks = read("src", "server", "connect", "webhooks.ts");
+    expect(permissions).toContain("lumark_connect_connections");
+    expect(permissions).toContain("connection_status");
+    expect(permissions).toContain("Lumark_Connect_Client::protect((string) $legacy['api_key'])");
+    expect(permissions).toContain("delete_option('lumark_connect_inventory')");
+    expect(admin).toContain("connection_selected[");
+    expect(admin).toContain("Conectar inventario");
+    expect(client).toContain("api_key_cipher");
+    expect(client).toContain("CONNECTIONS_OPTION");
+    expect(client).toContain("if (!$verified && $secret !== '')");
+    expect(sync).toContain("function run(bool $manual = false, ?string $connectionId = null)");
+    expect(sync).toContain("function items(bool $selectedOnly = true)");
+    expect(sync).toContain("__lumark_connection_id");
+    expect(sync).toContain("credentials_or_permission_revoked");
+    expect(sync).toContain("can('property.read', $connectionId)");
+    expect(shortcodes).toContain("Lumark_Connect_Sync::items()");
+    expect(shortcodes).toContain("--([a-f0-9]{24})$");
+    expect(webhooks).toContain("$decoded['integrationId']");
+    expect(crmWebhooks).toContain("integrationId: integration.publicId");
+  });
+
   it("permite elegir tipos, categorías y productos por integración", () => {
     const integrationsClient = read("src", "components", "settings", "integrations-client.tsx");
     expect(integrationsClient).toContain("PublicationRulesEditor");
@@ -179,7 +207,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
 
   it("reporta el total sincronizado sin variables indefinidas", () => {
     const sync = read("plugin", "lumark-connect", "includes", "class-lumark-sync.php");
-    expect(sync).toContain("self::report(count($items), time());");
+    expect(sync).toContain("self::report($settings, count($items), $now);");
     expect(sync).not.toContain("self::report($count, time());");
   });
 
@@ -240,7 +268,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(boot).toContain("foreach (['fotoPrincipal', 'galeria', 'caracteristicas', 'estado'] as $field)");
     expect(boot).toContain("foreach (['tipo', 'galeria', 'caracteristicas', 'estado', 'disponibilidad'] as $field)");
     expect(boot).toContain("'card_fields' => ['fotoPrincipal', 'galeria', 'name', 'descripcion', 'precio', 'caracteristicas', 'estado']");
-    expect(render).toContain("private static function images(array $item, array $allowedFields)");
+    expect(render).toContain("private static function images(array $item, array $allowedFields, string $connectionId = '')");
     expect(render).toContain("in_array('fotoPrincipal', $allowedFields, true)");
   });
 

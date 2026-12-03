@@ -30,6 +30,8 @@
     var button = event.target.closest(".lumark-action");
     if (!button) return;
     var action = button.getAttribute("data-action");
+    var connectionId = document.querySelector('input[name="lc_connection_id"]');
+    if (connectionId) connectionId.value = button.getAttribute("data-connection-id") || "";
     if (action === "build_shortcode") { shortcode(); return; }
     if (action === "copy_shortcode") {
       var code = document.getElementById("lumark-shortcode-output");
@@ -38,8 +40,11 @@
     }
     var confirmations = {
       disconnect: "¿Desconectar la integración? El inventario local se conservará.",
+      disconnect_connection: "¿Desconectar este inventario de WordPress? Dejará de publicarse en el sitio.",
       sync: "¿Sincronizar el inventario ahora?",
+      sync_connection: "¿Sincronizar este inventario ahora?",
       register_webhook: "¿Registrar y verificar el webhook?",
+      register_connection_webhook: "¿Registrar y verificar el webhook de este inventario?",
     };
     if (confirmations[action] && !window.confirm(confirmations[action])) return;
     setAction(action);

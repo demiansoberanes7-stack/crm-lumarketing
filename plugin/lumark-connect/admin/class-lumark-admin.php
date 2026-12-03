@@ -51,14 +51,30 @@ final class Lumark_Connect_Admin {
                 esc_url_raw(wp_unslash($_POST['crm_url'] ?? ''))
             );
             if ($result['ok']) {
-                $webhook = Lumark_Connect_Client::register_webhook();
-                $sync = Lumark_Connect_Sync::run();
+                $connectionId = (string) ($result['connection_id'] ?? '');
+                $webhook = Lumark_Connect_Client::register_webhook($connectionId);
+                $sync = Lumark_Connect_Sync::run(true, $connectionId);
                 $msg = $result['message'] . ' · '
                     . ($webhook['ok'] ? __('Webhook verificado.', 'lumark-connect') : __('Webhook pendiente.', 'lumark-connect')) . ' · '
                     . ($sync['ok'] ? $sync['message'] : __('Sincronización pendiente.', 'lumark-connect'));
                 $this->redirect($tab, $msg, $result['ok']);
             }
             $this->redirect($tab, $result['message'], false);
+        }
+        if ($action === 'disconnect_connection') {
+            $connectionId = sanitize_key(wp_unslash($_POST['lc_connection_id'] ?? ''));
+            Lumark_Connect_Client::disconnect_connection($connectionId);
+            $this->redirect('conexion', __('Inventario desconectado de este sitio.', 'lumark-connect'));
+        }
+        if ($action === 'sync_connection') {
+            $connectionId = sanitize_key(wp_unslash($_POST['lc_connection_id'] ?? ''));
+            $result = Lumark_Connect_Sync::run(true, $connectionId);
+            $this->redirect('conexion', $result['message'], (bool) $result['ok']);
+        }
+        if ($action === 'register_connection_webhook') {
+            $connectionId = sanitize_key(wp_unslash($_POST['lc_connection_id'] ?? ''));
+            $result = Lumark_Connect_Client::register_webhook($connectionId);
+            $this->redirect('conexion', $result['message'], (bool) $result['ok']);
         }
         if ($action === 'disconnect') {
             Lumark_Connect_Client::disconnect();
@@ -69,8 +85,15 @@ final class Lumark_Connect_Admin {
             $this->redirect($tab, $result['message'], $result['ok']);
         }
         if ($action === 'register_webhook') {
-            $result = Lumark_Connect_Client::register_webhook();
-            $this->redirect($tab, $result['message'], $result['ok']);
+            $results = [];
+            foreach (Lumark_Connect_Permissions::connections() as $connectionId => $_connection) {
+                $results[] = Lumark_Connect_Client::register_webhook((string) $connectionId);
+            }
+            $failed = array_values(array_filter($results, static fn($result) => empty($result['ok'])));
+            $this->redirect($tab,
+                $failed ? sprintf(__('%d webhooks pendientes o fallidos de %d inventarios.', 'lumark-connect'), count($failed), count($results))
+                    : sprintf(__('Webhooks verificados para %d inventarios.', 'lumark-connect'), count($results)),
+                !$failed && count($results) > 0);
         }
         if ($action === 'clear_logs') {
             update_option('lumark_connect_seen_deliveries', []);
@@ -133,15 +156,21 @@ final class Lumark_Connect_Admin {
         }
         if (isset($_POST['custom_css'])) $changes['custom_css'] = wp_strip_all_tags(wp_unslash($_POST['custom_css']));
         if ($tab === 'permisos') {
-            if (isset($_POST['enabled_permissions'])) {
-                $changes['enabled_permissions'] = array_values(array_intersect(
-                    array_map('strval', (array) wp_unslash($_POST['enabled_permissions'])),
-                    Lumark_Connect_Permissions::granted()
+            foreach (Lumark_Connect_Permissions::connections() as $connectionId => $connection) {
+                $connectionId = (string) $connectionId;
+                $enabled = array_values(array_intersect(
+                    array_map('strval', (array) wp_unslash($_POST['connection_enabled_permissions'][$connectionId] ?? [])),
+                    Lumark_Connect_Permissions::granted($connectionId)
                 ));
-            } else {
-                $changes['enabled_permissions'] = [];
+                $visible = Lumark_Connect_Permissions::clean_fields(
+                    (array) wp_unslash($_POST['connection_visible_fields'][$connectionId] ?? [])
+                );
+                Lumark_Connect_Permissions::update_connection($connectionId, [
+                    'enabled_permissions' => $enabled,
+                    'visible_fields' => array_values(array_intersect($visible, (array) ($connection['remote_fields'] ?? []))),
+                ]);
             }
-            foreach (['visible_fields', 'card_fields', 'detail_fields'] as $group) {
+            foreach (['card_fields', 'detail_fields'] as $group) {
                 $changes[$group] = isset($_POST[$group])
                     ? Lumark_Connect_Permissions::clean_fields((array) wp_unslash($_POST[$group]))
                     : [];
@@ -169,6 +198,13 @@ final class Lumark_Connect_Admin {
             }
         }
         Lumark_Connect_Client::update($changes);
+        if ($tab === 'conexion') {
+            foreach (Lumark_Connect_Permissions::connections() as $connectionId => $connection) {
+                Lumark_Connect_Permissions::update_connection((string) $connectionId, [
+                    'selected' => isset($_POST['connection_selected'][$connectionId]),
+                ]);
+            }
+        }
         $this->redirect($tab, __('Cambios guardados.', 'lumark-connect'));
     }
 
@@ -194,7 +230,7 @@ final class Lumark_Connect_Admin {
         }
         echo '<header class="lumark-header">';
         echo '<div><p class="lumark-eyebrow">INTEGRACIÓN OFICIAL · LUMARK CRM</p><h1>Lumark Connect</h1>'
-            . '<p class="lumark-lead">El inventario seleccionado en Lumark CRM, sincronizado de forma segura.</p></div>';
+            . '<p class="lumark-lead">Los catálogos seleccionados de cada instancia Lumark CRM, sincronizados de forma segura.</p></div>';
         echo '<span class="lumark-pill">' . esc_html($this->status_label()) . '</span></header>';
         echo '<nav class="lumark-tabs">';
         foreach (self::TABS as $key => $label) {
@@ -211,6 +247,7 @@ final class Lumark_Connect_Admin {
         wp_nonce_field('lumark_connect', 'lc_nonce');
         echo '<input type="hidden" name="lc_tab" value="' . esc_attr($tab) . '">';
         echo '<input type="hidden" name="lc_action" value="save">';
+        echo '<input type="hidden" name="lc_connection_id" value="">';
         echo '<section class="lumark-panel">';
         $method = 'tab_' . $tab;
         $this->$method();
@@ -227,25 +264,24 @@ final class Lumark_Connect_Admin {
     }
 
     private function status_label(): string {
-        $s = Lumark_Connect_Permissions::settings();
-        $map = [
-            'connected' => __('Conectado', 'lumark-connect'),
-            'syncing' => __('Sincronizando', 'lumark-connect'),
-            'disconnected' => __('Desconectado', 'lumark-connect'),
-        ];
-        $label = $map[$s['connection_status'] ?? 'disconnected'] ?? __('Sin configurar', 'lumark-connect');
-        if (!empty($s['status_reason'])) $label .= ' · ' . (string) $s['status_reason'];
-        return $label;
+        $connections = Lumark_Connect_Permissions::connections();
+        $selected = count(array_filter($connections, static fn($connection) => !empty($connection['selected'])));
+        return sprintf(_n('%d catálogo conectado', '%d catálogos conectados', $selected, 'lumark-connect'), $selected);
     }
 
     private function action(string $action, string $label, string $class = 'button'): void {
         printf('<button type="button" class="%s lumark-action" data-action="%s">%s</button>', esc_attr($class), esc_attr($action), esc_html($label));
     }
 
+    private function connection_action(string $action, string $connectionId, string $label): void {
+        printf('<button type="button" class="button lumark-action" data-action="%s" data-connection-id="%s">%s</button> ',
+            esc_attr($action), esc_attr($connectionId), esc_html($label));
+    }
+
     private function welcome(): void {
         echo '<header class="lumark-header"><div><p class="lumark-eyebrow">LUMARK CONNECT</p>'
             . '<h1>Conecta tu sitio con Lumark CRM</h1>'
-            . '<p class="lumark-lead">Pega una sola clave de conexión. La URL del CRM y los permisos se descubren automáticamente.</p></div></header>';
+            . '<p class="lumark-lead">Conecta los inventarios que cada dueño haya autorizado para publicar en tu sitio.</p></div></header>';
         if (isset($_GET['lc_notice'])) {
             printf('<div class="notice notice-%s is-dismissible"><p>%s</p></div>',
                 $_GET['lc_notice'] === 'ok' ? 'success' : 'error',
@@ -265,68 +301,101 @@ final class Lumark_Connect_Admin {
             . '<li>En el CRM escribe la URL de este sitio y genera la clave.</li>'
             . '<li>Copia la clave de conexión.</li>'
             . '<li>Pega la clave aquí y pulsa Conectar.</li>'
-            . '<li>El plugin descubre permisos, registra el webhook y sincroniza el inventario.</li>'
+            . '<li>El plugin valida la clave, registra el webhook y sincroniza el inventario autorizado.</li>'
+            . '<li>Repite el proceso con cada instancia que el dueño te autorice a publicar.</li>'
             . '</ol></aside></div>';
         echo '</div>';
     }
 
     private function tab_inicio(): void {
-        $s = Lumark_Connect_Permissions::settings();
+        $connections = Lumark_Connect_Permissions::connections();
         $meta = Lumark_Connect_Sync::meta();
         echo '<h2>Inicio</h2><div class="lumark-summary">';
+        $selected = array_filter($connections, static fn($connection) => !empty($connection['selected']));
         foreach ([
-            __('Integración', 'lumark-connect') => (string) ($s['integration_public_id'] ?? '—'),
-            __('CRM', 'lumark-connect') => (string) ($s['crm_name'] ?? 'Lumark CRM'),
-            __('Origen del inventario', 'lumark-connect') => (string) ($s['crm_business_name'] ?: ($s['crm_organization_name'] ?? '—')),
-            __('API', 'lumark-connect') => (string) ($s['api_version'] ?? '—'),
+            __('Catálogos conectados', 'lumark-connect') => (string) count($connections),
+            __('Catálogos publicados', 'lumark-connect') => (string) count($selected),
             __('Elementos', 'lumark-connect') => (string) $meta['total'],
             __('Última sincronización', 'lumark-connect') => $meta['synced_at'] ? date_i18n('d/m/Y H:i', $meta['synced_at']) : __('nunca', 'lumark-connect'),
-            __('Webhooks', 'lumark-connect') => (string) ($s['webhook_status'] ?? 'pending'),
+            __('Webhooks', 'lumark-connect') => (string) count(array_filter($selected, static fn($connection) => ($connection['webhook_status'] ?? '') === 'verified')) . ' / ' . count($selected) . ' ' . __('verificados', 'lumark-connect'),
         ] as $label => $value) {
             printf('<div><span>%s</span><strong>%s</strong></div>', esc_html($label), esc_html($value));
         }
         echo '</div>';
         $this->action('sync', __('Sincronizar ahora', 'lumark-connect'), 'button button-primary');
         $this->action('register_webhook', __('Verificar webhooks', 'lumark-connect'));
-        if (!empty($s['last_error'])) {
-            echo '<p class="lumark-error">' . esc_html((string) $s['last_error']) . '</p>';
+        foreach ($connections as $connection) {
+            if (!empty($connection['last_error'])) {
+                echo '<p class="lumark-error">' . esc_html((string) (($connection['crm_business_name'] ?? '') ?: ($connection['crm_organization_name'] ?? ''))) . ': ' . esc_html((string) $connection['last_error']) . '</p>';
+            }
         }
     }
 
     private function tab_conexion(): void {
         $s = Lumark_Connect_Permissions::settings();
-        echo '<h2>Conexión</h2>';
-        echo '<p><strong>URL del CRM:</strong> <code>' . esc_url((string) $s['crm_base_url']) . '</code></p>';
-        echo '<p><strong>Organización de origen:</strong> ' . esc_html((string) ($s['crm_business_name'] ?: ($s['crm_organization_name'] ?? '—'))) . '</p>';
-        echo '<p><strong>Clave de conexión:</strong> <code>' . esc_html(substr((string) $s['api_key'], 0, 12)) . '••••••••</code></p>';
+        $connections = Lumark_Connect_Permissions::connections();
+        echo '<h2>Conexiones e inventarios</h2>';
+        echo '<p>' . esc_html__('Cada dueño autoriza su inventario con una clave de su propia instancia. Marca cuáles catálogos quieres publicar en el shortcode [lumark_inventory].', 'lumark-connect') . '</p>';
+        if (!$connections) echo '<div class="lumark-empty">' . esc_html__('Aún no hay inventarios conectados.', 'lumark-connect') . '</div>';
+        foreach ($connections as $id => $connection) {
+            $id = (string) $id;
+            $meta = Lumark_Connect_Sync::meta($id);
+            $origin = (string) (($connection['crm_business_name'] ?? '') ?: ($connection['crm_organization_name'] ?? __('Sin nombre de origen', 'lumark-connect')));
+            echo '<div class="lumark-connection">';
+            echo '<label class="lumark-check"><input type="checkbox" name="connection_selected[' . esc_attr($id) . ']" value="1" ' . checked(!empty($connection['selected']), true, false) . '><span><strong>' . esc_html($origin) . '</strong><br><small>' . esc_html((string) ($connection['crm_name'] ?? 'Lumark CRM')) . ' · ' . esc_html((string) ($connection['crm_base_url'] ?? '')) . '</small><br><small>' . esc_html__('Mostrar este catálogo en WordPress', 'lumark-connect') . '</small></span></label>';
+            printf('<p class="lumark-hint">%s · %s: %s · %s · %s: %s · %s: %s</p>',
+                esc_html((string) ($connection['public_id'] ?? '')),
+                esc_html__('Estado', 'lumark-connect'), esc_html((string) ($connection['connection_status'] ?? 'disconnected')),
+                esc_html(sprintf(__('%d elementos sincronizados', 'lumark-connect'), $meta['total'])),
+                esc_html__('Webhook', 'lumark-connect'), esc_html((string) ($connection['webhook_status'] ?? 'pending')),
+                esc_html__('Última sincronización', 'lumark-connect'), esc_html($meta['synced_at'] ? date_i18n('d/m/Y H:i', $meta['synced_at']) : __('nunca', 'lumark-connect')));
+            $this->connection_action('sync_connection', $id, __('Sincronizar', 'lumark-connect'));
+            $this->connection_action('register_connection_webhook', $id, __('Verificar webhook', 'lumark-connect'));
+            $this->connection_action('disconnect_connection', $id, __('Desconectar', 'lumark-connect'));
+            if (!empty($connection['last_error'])) echo '<p class="lumark-error">' . esc_html((string) $connection['last_error']) . '</p>';
+            echo '</div>';
+        }
+        echo '<h3>' . esc_html__('Agregar inventario de otra instancia', 'lumark-connect') . '</h3>';
+        echo '<p>' . esc_html__('Pide al dueño que genere una clave de conexión para este sitio desde su propia instancia de Lumark CRM.', 'lumark-connect') . '</p>';
+        echo '<label class="lumark-field"><span>' . esc_html__('Clave de conexión', 'lumark-connect') . '</span><input type="text" name="connection_key" autocomplete="off" placeholder="lmk1...."></label>';
+        $this->action('connect', __('Conectar inventario', 'lumark-connect'), 'button button-primary');
         echo '<p><strong>Última comunicación:</strong> ' . esc_html(!empty($s['last_success']) ? date_i18n('d/m/Y H:i', (int) $s['last_success']) : __('nunca', 'lumark-connect')) . '</p>';
         echo '<h3>' . esc_html__('Opciones avanzadas', 'lumark-connect') . '</h3>';
         $this->number('timeout', __('Tiempo de espera (s)', 'lumark-connect'), (int) ($s['timeout'] ?? 15));
         $this->number('sync_interval', __('Intervalo de sincronización (s)', 'lumark-connect'), (int) ($s['sync_interval'] ?? 300));
-        $this->action('disconnect', __('Desconectar integración', 'lumark-connect'));
     }
 
     private function tab_permisos(): void {
-        $s = Lumark_Connect_Permissions::settings();
-        $granted = Lumark_Connect_Permissions::granted();
-        $enabled = Lumark_Connect_Permissions::enabled();
         echo '<h2>Permisos y campos</h2>';
-        echo '<p>' . esc_html__('Puedes reducir los permisos concedidos por el CRM, nunca ampliarlos.', 'lumark-connect') . '</p>';
-        foreach (Lumark_Connect_Permissions::CATALOG as $permission => $label) {
-            $isGranted = in_array($permission, $granted, true);
-            printf('<label class="lumark-check %s"><input type="checkbox" name="enabled_permissions[]" value="%s" %s %s><span><strong>%s</strong><br><small>%s</small></span></label>',
-                $isGranted ? '' : 'is-disabled', esc_attr($permission),
-                checked(in_array($permission, $enabled, true), true, false), disabled(!$isGranted, true, false),
-                esc_html($label), esc_html(Lumark_Connect_Permissions::DESCRIPTIONS[$permission] ?? ($isGranted ? __('Concedido por el CRM', 'lumark-connect') : __('No concedido', 'lumark-connect'))));
+        echo '<p>' . esc_html__('En cada catálogo puedes reducir los permisos y campos concedidos por su dueño; no se pueden ampliar.', 'lumark-connect') . '</p>';
+        $connections = Lumark_Connect_Permissions::connections();
+        foreach ($connections as $id => $connection) {
+            $id = (string) $id;
+            $granted = Lumark_Connect_Permissions::granted($id);
+            $enabled = Lumark_Connect_Permissions::enabled($id);
+            $origin = (string) (($connection['crm_business_name'] ?? '') ?: ($connection['crm_organization_name'] ?? ''));
+            echo '<fieldset class="lumark-connection"><legend>' . esc_html($origin) . '</legend>';
+            foreach (Lumark_Connect_Permissions::CATALOG as $permission => $label) {
+                $isGranted = in_array($permission, $granted, true);
+                printf('<label class="lumark-check %s"><input type="checkbox" name="connection_enabled_permissions[%s][]" value="%s" %s %s><span><strong>%s</strong><br><small>%s</small></span></label>',
+                    $isGranted ? '' : 'is-disabled', esc_attr($id), esc_attr($permission),
+                    checked(in_array($permission, $enabled, true), true, false), disabled(!$isGranted, true, false),
+                    esc_html($label), esc_html(Lumark_Connect_Permissions::DESCRIPTIONS[$permission] ?? ($isGranted ? __('Concedido por el CRM', 'lumark-connect') : __('No concedido', 'lumark-connect'))));
+            }
+            echo '<h4>' . esc_html__('Campos visibles', 'lumark-connect') . '</h4>';
+            $fields = Lumark_Connect_Permissions::clean_fields((array) ($connection['remote_fields'] ?? []));
+            $visible = Lumark_Connect_Permissions::visible_fields($id);
+            foreach ($fields as $field) {
+                printf('<label class="lumark-check"><input type="checkbox" name="connection_visible_fields[%s][]" value="%s" %s><span>%s <code>%s</code></span></label>',
+                    esc_attr($id), esc_attr($field), checked(in_array($field, $visible, true), true, false),
+                    esc_html(Lumark_Connect_Permissions::FIELD_LABELS[$field] ?? $field), esc_html($field));
+            }
+            echo '</fieldset>';
         }
-        echo '<h3>' . esc_html__('Campos visibles', 'lumark-connect') . '</h3>';
-        $fields = Lumark_Connect_Permissions::clean_fields((array) ($s['remote_fields'] ?? []));
-        $visible = Lumark_Connect_Permissions::visible_fields();
-        foreach ($fields as $field) {
-            printf('<label class="lumark-check"><input type="checkbox" name="visible_fields[]" value="%s" %s><span>%s <code>%s</code></span></label>',
-                esc_attr($field), checked(in_array($field, $visible, true), true, false),
-                esc_html(Lumark_Connect_Permissions::FIELD_LABELS[$field] ?? $field), esc_html($field));
-        }
+        $s = Lumark_Connect_Permissions::settings();
+        $availableFields = [];
+        foreach ($connections as $connection) $availableFields = array_merge($availableFields, (array) ($connection['remote_fields'] ?? []));
+        $fields = Lumark_Connect_Permissions::clean_fields($availableFields ?: (array) ($s['remote_fields'] ?? []));
         echo '<h3>' . esc_html__('Etiquetas y orden', 'lumark-connect') . '</h3>';
         $labels = (array) ($s['field_labels'] ?? []);
         foreach ($fields as $field) {
@@ -341,8 +410,8 @@ final class Lumark_Connect_Admin {
     }
 
     private function tab_inventario(): void {
-        $items = Lumark_Connect_Sync::items();
-        $meta = Lumark_Connect_Sync::meta();
+        $items = Lumark_Connect_Sync::items(false);
+        $meta = Lumark_Connect_Sync::meta(null, false);
         echo '<h2>Inventario sincronizado</h2><p>' . sprintf(esc_html__('%d elementos · actualizado %s', 'lumark-connect'),
             (int) $meta['total'], $meta['synced_at'] ? esc_html(date_i18n('d/m/Y H:i', $meta['synced_at'])) : esc_html__('nunca', 'lumark-connect')) . '</p>';
         if (!$items) {
@@ -350,12 +419,16 @@ final class Lumark_Connect_Admin {
             $this->action('sync', __('Sincronizar ahora', 'lumark-connect'), 'button button-primary');
             return;
         }
-        echo '<table class="widefat striped"><thead><tr><th>Título</th><th>ID</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody>';
+        $connections = Lumark_Connect_Permissions::connections();
+        echo '<table class="widefat striped"><thead><tr><th>Inventario</th><th>Título</th><th>ID</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody>';
         foreach ($items as $item) {
-            printf('<tr><td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td><td><a href="%s">%s</a></td></tr>',
-                esc_html((string) ($item['name'] ?? '')), esc_html((string) ($item['id'] ?? '')),
+            $connectionId = (string) ($item['__lumark_connection_id'] ?? '');
+            $connection = $connections[$connectionId] ?? [];
+            $origin = (string) (($connection['crm_business_name'] ?? '') ?: ($connection['crm_organization_name'] ?? '—'));
+            printf('<tr><td>%s</td><td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td><td><a href="%s">%s</a></td></tr>',
+                esc_html($origin), esc_html((string) ($item['name'] ?? '')), esc_html((string) ($item['id'] ?? '')),
                 esc_html(number_format((float) ($item['precio'] ?? 0), 0, '.', ',') . ' ' . (string) ($item['moneda'] ?? 'MXN')),
-                esc_html((string) ($item['estado'] ?? '')), esc_url(Lumark_Connect_Render::property_url((string) ($item['id'] ?? ''))),
+                esc_html((string) ($item['estado'] ?? '')), esc_url(Lumark_Connect_Render::property_url((string) ($item['id'] ?? ''), $connectionId)),
                 esc_html__('Ver', 'lumark-connect'));
         }
         echo '</tbody></table>';

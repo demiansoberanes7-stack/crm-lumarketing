@@ -1,7 +1,7 @@
-# Lumark Connect 2.5.4
+# Lumark Connect 2.6.0
 
 Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
-La conexión requiere únicamente **una clave de conexión** que incluye la URL del CRM.
+Cada instancia se conecta con la **clave de conexión de su dueño**, que incluye la URL del CRM y limita el inventario a lo autorizado por ese dueño.
 
 ## Requisitos
 
@@ -13,9 +13,11 @@ La conexión requiere únicamente **una clave de conexión** que incluye la URL 
 
 1. En el CRM: Configuración → Integraciones → WordPress → Lumark Connect → Conectar sitio web.
 2. Descargar el ZIP e instalarlo en WordPress.
-3. En WordPress: Lumark Connect → pegar la clave de conexión → Conectar.
-4. El plugin descubre permisos, campos y endpoints; registra el webhook y sincroniza.
-5. Diseñar el inventario, generar el shortcode y publicarlo.
+3. En WordPress: Lumark Connect → Conexión → pegar la clave → Conectar inventario.
+4. Repite con cada instancia cuyo dueño te haya autorizado.
+5. Marca en el panel qué catálogos quieres mostrar en tu sitio.
+6. El plugin descubre permisos y campos de cada instancia, registra sus webhooks y sincroniza cada catálogo por separado.
+7. Usa el mismo shortcode `[lumark_inventory]` para mostrar en conjunto los catálogos seleccionados.
 
 ## Handshake
 
@@ -27,13 +29,14 @@ configurar endpoints, headers ni secretos de firma.
 ## Sincronización
 
 - WP-Cron periódico con intervalo configurable.
-- Sincronización manual y por webhook (vía `wp_schedule_single_event`).
+- Sincronización manual y por webhook, aislada por instancia (vía `wp_schedule_single_event`).
 - Paginación completa (100 por página) y sustitución atómica del inventario.
 - El frontend renderiza desde datos locales: ninguna visita pública consulta al CRM.
+- Desmarcar un catálogo lo oculta del frontend sin desconectarlo; revocar una clave en su CRM elimina solo esa instancia.
 
 ## Seguridad
 
-- API Key hasheada en el CRM; verificada en cada solicitud.
+- Las API Keys se almacenan cifradas en WordPress y cada instancia las verifica en el CRM.
 - Webhooks con HMAC-SHA256, timestamp (segundos o ms), deduplicación y anti-replay.
 - Registro automático de webhook con evento de prueba firmado.
 - Permisos efectivos = concedidos por CRM ∩ habilitados en WordPress.
@@ -52,6 +55,10 @@ configurar endpoints, headers ni secretos de firma.
 ```
 
 ## Registro de cambios
+
+### 2.6.0
+- Permite conectar varias instancias con la clave autorizada de cada dueño y elegir qué catálogos publicar desde el panel.
+- Combina los catálogos seleccionados en el shortcode existente y mantiene sincronización, permisos y webhooks aislados por instancia.
 
 ### 2.5.4
 - Simplifica la pestaña Diseño: conserva sus controles y elimina la vista previa de tarjetas.

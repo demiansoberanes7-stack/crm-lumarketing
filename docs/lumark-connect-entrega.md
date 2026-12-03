@@ -102,7 +102,7 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 ## 8. Ubicaciones
 
 - Código del plugin: `plugin/lumark-connect/`
-- ZIP instalable: `public/plugin/lumark-connect.zip` · SHA-256 `996765e70576a8240a7884557e926b5e075164c059fac5cafd450aad2470c474` · 16 archivos · sin secretos ni dependencias.
+- Lumark Connect 2.6.0 · ZIP instalable: `public/plugin/lumark-connect.zip` · SHA-256 `fcf9d4442a4a66e3c75677911ce9551beb2e2dd3f1254b8bfd99d35df602de19` · 16 archivos · sin secretos ni dependencias.
 - Descarga del CRM: `/plugin/lumark-connect.zip` (archivo real servido desde `public/`).
 
 ## 9. Resultado de pruebas
@@ -110,14 +110,15 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 | Prueba | Resultado |
 |---|---|
 | `node scripts/verify-lumark-connect.mjs` | Aprobada — ZIP íntegro, símbolos presentes, sin escritura |
-| `vitest tests/unit/lumark-connect.test.ts` | Aprobada — 8/8 |
+| `vitest tests/unit/lumark-connect.test.ts` | Aprobada — 33/33 |
 | `tsc --noEmit` | Aprobada |
 | ESLint (archivos del módulo) | Aprobada — 0 errores |
+| `php -l` (PHP 8.3 CLI en Docker) | Aprobada — 8 archivos |
 | `next build` | Aprobada — 4 rutas `connect` compiladas |
 | `check-migrations` | Aprobada |
-| E2E en vivo (12 checks) | Aprobada — 12/12 |
-| Suite completa `vitest run` | 2078/2079 en la corrida original; se corrigió el SELECT extra en `createProject` que desordenaba el mock de `project-quote-link.test.ts` (sin re-ejecución: este entorno no tiene Node/`pnpm`) |
-| Instalación del ZIP en WordPress | **Pendiente** — sin PHP/WordPress local |
+| Suite completa `npm test` | Aprobada — 2140/2140 |
+| `npm run build` | Aprobada |
+| Prueba multiinstancia en WordPress | **Pendiente** — no hay una instalación WordPress local conectada a dos instancias CRM |
 
 ## 10. Vulnerabilidades encontradas y corregidas
 

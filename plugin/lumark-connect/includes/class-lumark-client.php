@@ -5,6 +5,17 @@ final class Lumark_Connect_Client {
     /** @return array{ok:bool,status:int,body:array,message:string} */
     public static function request(string $path, array $query = [], bool $useKey = true, ?string $base = null, ?string $key = null): array {
         $settings = Lumark_Connect_Permissions::settings();
+        if ($base === null || ($useKey && $key === null)) {
+            $primaryId = (string) ($settings['integration_public_id'] ?? '');
+            foreach (Lumark_Connect_Permissions::connections() as $connectionId => $connection) {
+                if ($primaryId !== '' && ($connection['public_id'] ?? '') === $primaryId) {
+                    $primary = self::connection_settings((string) $connectionId);
+                    $base = $base ?? (string) ($primary['crm_base_url'] ?? '');
+                    if ($useKey && $key === null) $key = (string) ($primary['api_key'] ?? '');
+                    break;
+                }
+            }
+        }
         $base = rtrim((string) ($base ?? ($settings['crm_base_url'] ?? '')), '/');
         $key = (string) ($key ?? ($settings['api_key'] ?? ''));
         if ($base === '' || ($useKey && $key === '')) {
@@ -81,7 +92,7 @@ final class Lumark_Connect_Client {
         return ['ok' => false, 'base' => '', 'key' => '', 'message' => ''];
     }
 
-    /** Handshake: una clave de conexión (o URL + API Key) descubre toda la configuración. */
+    /** Handshake: cada clave crea o actualiza una instancia aislada en este sitio. */
     public static function connect(string $baseOrKey, string $keyOrBase = ''): array {
         $parsed = self::parse_connection_key($baseOrKey);
         if ($parsed['ok']) {
@@ -114,42 +125,109 @@ final class Lumark_Connect_Client {
             array_keys(Lumark_Connect_Permissions::CATALOG)
         ));
         $fields = Lumark_Connect_Permissions::clean_fields((array) ($integration['fields'] ?? []));
-        $storedEnabled = (array) (Lumark_Connect_Permissions::settings()['enabled_permissions'] ?? []);
-        $enabled = array_values(array_intersect($storedEnabled ?: $granted, $granted));
-        self::update([
+        $publicId = (string) $integration['publicId'];
+        $id = substr(hash('sha256', strtolower($base) . '|' . $publicId), 0, 24);
+        $connections = Lumark_Connect_Permissions::connections();
+        $existing = $connections[$id] ?? [];
+        $enabled = array_values(array_intersect((array) ($existing['enabled_permissions'] ?? $granted), $granted));
+        $visible = Lumark_Connect_Permissions::clean_fields((array) ($existing['visible_fields'] ?? ($fields ?: Lumark_Connect_Permissions::FIELDS)));
+        $connection = array_merge($existing, [
+            'id' => $id,
+            'public_id' => $publicId,
             'crm_base_url' => $base,
-            'api_key' => $key,
-            'crm_name' => (string) ($body['crm']['name'] ?? 'Lumark CRM'),
+            'api_key_cipher' => self::protect($key),
+            'crm_name' => sanitize_text_field((string) ($body['crm']['name'] ?? 'Lumark CRM')),
             'crm_organization_name' => sanitize_text_field((string) ($body['crm']['organizationName'] ?? '')),
             'crm_business_name' => sanitize_text_field((string) ($body['crm']['businessName'] ?? '')),
-            'integration_public_id' => (string) $integration['publicId'],
             'api_version' => (string) $body['apiVersion'],
             'endpoints' => (array) ($body['endpoints'] ?? []),
             'granted_permissions' => $granted,
-            'remote_fields' => $fields,
             'enabled_permissions' => $enabled,
-            'visible_fields' => Lumark_Connect_Permissions::clean_fields($fields ?: Lumark_Connect_Permissions::FIELDS),
+            'remote_fields' => $fields,
+            'visible_fields' => array_values(array_intersect($visible, $fields ?: Lumark_Connect_Permissions::FIELDS)),
+            'selected' => array_key_exists('selected', $existing) ? (bool) $existing['selected'] : true,
             'connection_status' => 'connected',
             'status_reason' => '',
             'last_success' => time(),
             'last_error' => '',
+            'webhook_status' => (string) ($existing['webhook_status'] ?? 'pending'),
+            'webhook_secret' => (string) ($existing['webhook_secret'] ?? ''),
+            'webhook_events' => (array) ($existing['webhook_events'] ?? Lumark_Connect_Permissions::EVENTS),
+            'added_at' => (int) ($existing['added_at'] ?? time()),
         ]);
+        $connections[$id] = $connection;
+        update_option(Lumark_Connect_Permissions::CONNECTIONS_OPTION, $connections, false);
+
+        // The legacy settings record remains as the display/design profile and
+        // as a compatibility path for existing sites and their saved styling.
+        $legacy = Lumark_Connect_Permissions::settings();
+        $legacyPublicId = (string) ($legacy['integration_public_id'] ?? '');
+        if ($legacyPublicId === '' || $legacyPublicId === $publicId || !self::has_primary_connection($connections, $legacy)) {
+            self::update([
+                'crm_base_url' => $base,
+                'api_key' => '',
+                'crm_name' => $connection['crm_name'],
+                'crm_organization_name' => $connection['crm_organization_name'],
+                'crm_business_name' => $connection['crm_business_name'],
+                'integration_public_id' => $publicId,
+                'api_version' => (string) $body['apiVersion'],
+                'endpoints' => (array) ($body['endpoints'] ?? []),
+                'granted_permissions' => $granted,
+                'remote_fields' => $fields,
+                'enabled_permissions' => $enabled,
+                'visible_fields' => $connection['visible_fields'],
+                'connection_status' => 'connected',
+                'status_reason' => '',
+                'last_success' => time(),
+                'last_error' => '',
+            ]);
+        }
         $result['message'] = sprintf(__('Conectado con %s · API %s', 'lumark-connect'),
             (string) ($body['crm']['name'] ?? 'Lumark CRM'), (string) $body['apiVersion']);
+        $result['connection_id'] = $id;
         return $result;
     }
 
+    private static function has_primary_connection(array $connections, array $legacy): bool {
+        $publicId = (string) ($legacy['integration_public_id'] ?? '');
+        foreach ($connections as $connection) {
+            if (($connection['public_id'] ?? '') === $publicId && $publicId !== '') return true;
+        }
+        return !empty($legacy['connection_status']) && $legacy['connection_status'] === 'connected';
+    }
+
+    public static function connection_settings(string $connectionId): array {
+        $connection = Lumark_Connect_Permissions::connection($connectionId) ?? [];
+        if (!empty($connection['api_key_cipher'])) {
+            $connection['api_key'] = self::unprotect((string) $connection['api_key_cipher']);
+        } else {
+            $connection['api_key'] = '';
+        }
+        return $connection;
+    }
+
     public static function disconnect(): void {
-        self::update([
-            'connection_status' => 'disconnected',
-            'status_reason' => 'disconnected',
-            'api_key' => '',
-            'granted_permissions' => [],
-            'enabled_permissions' => [],
-            'webhook_status' => 'pending',
-            'webhook_secret' => '',
-        ]);
-        Lumark_Connect_Sync::clear();
+        foreach (array_keys(Lumark_Connect_Permissions::connections()) as $connectionId) {
+            self::disconnect_connection((string) $connectionId);
+        }
+    }
+
+    public static function disconnect_connection(string $connectionId): void {
+        $connection = Lumark_Connect_Permissions::connection($connectionId);
+        if (!$connection) return;
+        Lumark_Connect_Permissions::remove_connection($connectionId);
+        $legacy = Lumark_Connect_Permissions::settings();
+        if (($legacy['integration_public_id'] ?? '') === ($connection['public_id'] ?? '')) {
+            self::update([
+                'connection_status' => 'disconnected',
+                'status_reason' => 'disconnected',
+                'api_key' => '',
+                'granted_permissions' => [],
+                'enabled_permissions' => [],
+                'webhook_status' => 'pending',
+                'webhook_secret' => '',
+            ]);
+        }
     }
 
     public static function update(array $changes): void {
@@ -157,16 +235,29 @@ final class Lumark_Connect_Client {
     }
 
     /** Registro automático del receptor: el CRM envía un evento de prueba firmado. */
-    public static function register_webhook(): array {
-        if (!Lumark_Connect_Permissions::is_connected()) return self::error(__('Conecta primero con el CRM.', 'lumark-connect'));
-        $settings = Lumark_Connect_Permissions::settings();
+    public static function register_webhook(?string $connectionId = null): array {
+        if ($connectionId === null) {
+            $legacy = Lumark_Connect_Permissions::settings();
+            $primaryId = (string) ($legacy['integration_public_id'] ?? '');
+            foreach (Lumark_Connect_Permissions::connections() as $id => $connection) {
+                if ($primaryId !== '' && ($connection['public_id'] ?? '') === $primaryId) {
+                    $connectionId = (string) $id;
+                    break;
+                }
+            }
+        }
+        $settings = $connectionId ? self::connection_settings($connectionId) : Lumark_Connect_Permissions::settings();
+        if (!$settings || ($connectionId && ($settings['connection_status'] ?? '') !== 'connected')) {
+            return self::error(__('Conecta primero con el CRM.', 'lumark-connect'));
+        }
         $endpoint = (string) ($settings['endpoints']['webhookRegister'] ?? '/api/connect/v1/webhooks/register');
         $events = array_values(array_intersect(
             Lumark_Connect_Permissions::EVENTS,
             (array) ($settings['webhook_events'] ?? Lumark_Connect_Permissions::EVENTS)
         ));
         $url = rest_url('lumark-connect/v1/receive');
-        $response = wp_remote_post(rtrim((string) $settings['crm_base_url'], '/') . '/' . ltrim($endpoint, '/'), [
+        $requestUrl = rtrim((string) $settings['crm_base_url'], '/') . '/' . ltrim($endpoint, '/');
+        $requestArgs = [
             'headers' => [
                 'Accept' => 'application/json',
                 'Content-Type' => 'application/json',
@@ -181,18 +272,44 @@ final class Lumark_Connect_Client {
             ]),
             'timeout' => max(5, min(60, (int) ($settings['timeout'] ?? 15))),
             'redirection' => 0,
-        ]);
+        ];
+        $response = wp_remote_post($requestUrl, $requestArgs);
         if (is_wp_error($response)) return self::error($response->get_error_message());
         $status = (int) wp_remote_retrieve_response_code($response);
         $body = json_decode(wp_remote_retrieve_body($response), true);
         if (!is_array($body)) return self::error(__('Respuesta inválida al registrar el webhook.', 'lumark-connect'));
         $verified = !empty($body['verified']);
-        self::update([
+        $secret = (string) ($body['webhookSecret'] ?? '');
+
+        // The CRM's first signed test arrives before WordPress has received its
+        // new secret. Save that secret, then repeat registration once; the CRM
+        // reuses it for the same callback URL and the verification can succeed.
+        if (!$verified && $secret !== '') {
+            $pendingChanges = [
+                'webhook_status' => 'pending',
+                'webhook_secret' => self::encrypt($secret),
+                'webhook_events' => $events,
+            ];
+            if ($connectionId) Lumark_Connect_Permissions::update_connection($connectionId, $pendingChanges);
+            else self::update($pendingChanges);
+
+            $retry = wp_remote_post($requestUrl, $requestArgs);
+            if (is_wp_error($retry)) return self::error($retry->get_error_message());
+            $status = (int) wp_remote_retrieve_response_code($retry);
+            $retryBody = json_decode(wp_remote_retrieve_body($retry), true);
+            if (!is_array($retryBody)) return self::error(__('Respuesta inválida al verificar el webhook.', 'lumark-connect'));
+            $body = $retryBody;
+            $verified = !empty($body['verified']);
+            $secret = (string) ($body['webhookSecret'] ?? $secret);
+        }
+        $changes = [
             'webhook_status' => $verified ? 'verified' : 'failed',
-            'webhook_secret' => !empty($body['webhookSecret']) ? self::encrypt((string) $body['webhookSecret']) : '',
+            'webhook_secret' => $secret !== '' ? self::encrypt($secret) : '',
             'webhook_events' => $events,
             'last_error' => $verified ? '' : (string) ($body['error'] ?? 'webhook no verificado'),
-        ]);
+        ];
+        if ($connectionId) Lumark_Connect_Permissions::update_connection($connectionId, $changes);
+        else self::update($changes);
         return [
             'ok' => $verified,
             'status' => $status,
@@ -201,9 +318,23 @@ final class Lumark_Connect_Client {
         ];
     }
 
-    public static function webhook_secret(): string {
-        return self::decrypt((string) (Lumark_Connect_Permissions::settings()['webhook_secret'] ?? ''));
+    public static function webhook_secret(?string $connectionId = null): string {
+        if ($connectionId === null) {
+            $legacy = Lumark_Connect_Permissions::settings();
+            $primaryId = (string) ($legacy['integration_public_id'] ?? '');
+            foreach (Lumark_Connect_Permissions::connections() as $id => $connection) {
+                if ($primaryId !== '' && ($connection['public_id'] ?? '') === $primaryId) {
+                    $connectionId = (string) $id;
+                    break;
+                }
+            }
+        }
+        $settings = $connectionId ? (Lumark_Connect_Permissions::connection($connectionId) ?? []) : Lumark_Connect_Permissions::settings();
+        return self::decrypt((string) ($settings['webhook_secret'] ?? ''));
     }
+
+    public static function protect(string $value): string { return self::encrypt($value); }
+    public static function unprotect(string $value): string { return self::decrypt($value); }
 
     private static function encrypt(string $value): string {
         if ($value === '') return '';

@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Lumark Connect
  * Plugin URI: https://lumarkpropiedades.com/
- * Description: Vincula WordPress con Lumark CRM usando solo URL y API Key. Sincroniza productos o propiedades autorizados, webhooks firmados y diseño configurable.
- * Version: 2.5.4
+ * Description: Conecta varios inventarios Lumark CRM autorizados por sus dueños, con sincronización, webhooks firmados y diseño configurable.
+ * Version: 2.6.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * License: MIT
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('LUMARK_CONNECT_VERSION', '2.5.4');
+define('LUMARK_CONNECT_VERSION', '2.6.0');
 define('LUMARK_CONNECT_FILE', __FILE__);
 define('LUMARK_CONNECT_PATH', plugin_dir_path(__FILE__));
 define('LUMARK_CONNECT_URL', plugin_dir_url(__FILE__));
@@ -124,6 +124,7 @@ function lumark_connect_activate(): void {
         'custom_css' => '',
         'lumark_connect_settings_version' => '2.5.0',
     ]);
+    add_option(Lumark_Connect_Permissions::CONNECTIONS_OPTION, []);
     add_option('lumark_connect_inventory', ['items' => [], 'total' => 0, 'synced_at' => 0]);
     add_option('lumark_connect_presets', []);
     add_option('lumark_connect_webhook_events', []);
@@ -138,6 +139,8 @@ register_activation_hook(__FILE__, 'lumark_connect_activate');
 
 function lumark_connect_deactivate(): void {
     wp_clear_scheduled_hook('lumark_connect_sync');
+    wp_clear_scheduled_hook('lumark_connect_webhook_sync');
+    wp_clear_scheduled_hook('lumark_connect_webhook_refresh');
     flush_rewrite_rules();
 }
 register_deactivation_hook(__FILE__, 'lumark_connect_deactivate');

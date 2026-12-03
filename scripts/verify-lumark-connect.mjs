@@ -49,6 +49,8 @@ for (const symbol of [
   "api/connect/v1/integrations", "webhooks/register",
   "lmk1.", "parse_connection_key", "connection_key", "cardCarousel",
   "tab_whatsapp", "data-design-range", "data-design-color",
+  "lumark_connect_connections", "api_key_cipher", "connection_selected[",
+  "__lumark_connection_id", "integrationId",
 ]) {
   if (!all.includes(symbol)) failures.push(`falta símbolo ${symbol}`);
 }
