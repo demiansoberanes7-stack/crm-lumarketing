@@ -2,11 +2,13 @@ import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import { listModuloInstructives, setModuloInstructionActive, updateModuloInstruction } from "@/server/modulo-insumos/service";
 import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
+import { ensureModuloInsumosSchema } from "@/server/modulo-insumos/schema";
 
 export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export const GET = withAuth(async (session, _request: Request, { params }: Params) => {
+  await ensureModuloInsumosSchema();
   const { id } = await params;
   const instructivo = (await listModuloInstructives(session.organizationId)).find((item) => item.id === id);
   return instructivo ? Response.json({ instructivo }) : Response.json({ error: { code: "instruction_not_found", message: "Instructivo no encontrado." } }, { status: 404 });
@@ -26,6 +28,7 @@ const updateSchema = z.object({
 });
 
 export const PUT = withAuth(async (session, request: Request, { params }: Params) => {
+  await ensureModuloInsumosSchema();
   const { id } = await params;
   const body = await parseBody(request, updateSchema);
   if (!body.ok) return body.response;
@@ -42,6 +45,7 @@ export const PUT = withAuth(async (session, request: Request, { params }: Params
 
 const activeSchema = z.object({ active: z.boolean() });
 export const PATCH = withAuth(async (session, request: Request, { params }: Params) => {
+  await ensureModuloInsumosSchema();
   const { id } = await params;
   const body = await parseBody(request, activeSchema);
   if (!body.ok) return body.response;

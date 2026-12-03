@@ -121,6 +121,26 @@ describe("Módulo Insumos + Instructivos", () => {
     expect(migration).not.toMatch(/DROP TABLE|DROP COLUMN/);
   });
 
+  it("auto-inicializa sus tablas sin depender de reiniciar el contenedor", () => {
+    const guard = read("src", "server", "modulo-insumos", "schema.ts");
+    for (const table of [
+      "modulo_insumos_material", "modulo_insumos_instructive",
+      "modulo_insumos_instruction_version", "modulo_insumos_production", "modulo_insumos_movement",
+    ]) {
+      expect(guard).toContain(`CREATE TABLE IF NOT EXISTS ${table}`);
+    }
+    expect(guard).toContain("CREATE UNIQUE INDEX IF NOT EXISTS modulo_insumos_production_org_idempotency_uq");
+    expect(guard).not.toMatch(/ALTER TABLE "(catalog_product|product_cost_line|branch_inventory)"/);
+    for (const route of [
+      ["api", "modulo-insumos", "route.ts"],
+      ["api", "modulo-insumos", "instructivos", "route.ts"],
+      ["api", "modulo-insumos", "proyeccion", "route.ts"],
+      ["api", "modulo-insumos", "elaboraciones", "route.ts"],
+    ]) {
+      expect(read("src", "app", ...route)).toContain("ensureModuloInsumosSchema()");
+    }
+  });
+
   it("protege contra la repetición de lote + insumo y no escribe en inventarios existentes", () => {
     const service = read("src", "server", "modulo-insumos", "service.ts");
     const schema = read("src", "lib", "modulo-insumos", "schema.ts");

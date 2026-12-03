@@ -2,6 +2,7 @@ import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import { projectModuloInstructive } from "@/server/modulo-insumos/service";
 import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
+import { ensureModuloInsumosSchema } from "@/server/modulo-insumos/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ const projectionSchema = z.object({
 });
 
 export const POST = withAuth(async (session, request: Request) => {
+  await ensureModuloInsumosSchema();
   const body = await parseBody(request, projectionSchema);
   if (!body.ok) return body.response;
   try {

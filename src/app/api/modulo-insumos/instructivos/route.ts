@@ -7,10 +7,12 @@ import {
   listModuloMaterialsForEditor,
 } from "@/server/modulo-insumos/service";
 import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
+import { ensureModuloInsumosSchema } from "@/server/modulo-insumos/schema";
 
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session) => {
+  await ensureModuloInsumosSchema();
   const [instructivos, productos, materiales] = await Promise.all([
     listModuloInstructives(session.organizationId),
     availableModuloProducts(session.organizationId),
@@ -23,6 +25,7 @@ const createSchema = z.object({ productId: z.string().min(1).max(255) });
 
 /** Importa una copia versionada de la receta, sin hacer PUT sobre product_cost_line. */
 export const POST = withAuth(async (session, request: Request) => {
+  await ensureModuloInsumosSchema();
   const body = await parseBody(request, createSchema);
   if (!body.ok) return body.response;
   try {

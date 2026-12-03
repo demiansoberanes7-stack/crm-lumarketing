@@ -2,10 +2,12 @@ import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import { createModuloInsumo, listModuloInsumos } from "@/server/modulo-insumos/service";
 import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
+import { ensureModuloInsumosSchema } from "@/server/modulo-insumos/schema";
 
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session, request: Request) => {
+  await ensureModuloInsumosSchema();
   const query = new URL(request.url).searchParams.get("q") ?? "";
   return Response.json({ insumos: await listModuloInsumos(session.organizationId, query) });
 });
@@ -19,6 +21,7 @@ const createSchema = z.object({
 });
 
 export const POST = withAuth(async (session, request: Request) => {
+  await ensureModuloInsumosSchema();
   const body = await parseBody(request, createSchema);
   if (!body.ok) return body.response;
   try {
