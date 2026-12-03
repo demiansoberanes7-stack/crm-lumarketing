@@ -232,7 +232,7 @@ export function ModuloInsumosClient() {
       }
     }, 180);
     return () => window.clearTimeout(timer);
-  }, [selectedInstructionId, piecesText]);
+  }, [selectedInstructionId, piecesText, materials]);
 
   async function crearInstructivo() {
     if (!newProductId) return;
@@ -579,6 +579,11 @@ export function ModuloInsumosClient() {
               {!selectedInstructionId ? <p className="rounded-xl bg-subtle p-4 text-sm text-muted-foreground">Selecciona un instructivo para proyectar el consumo.</p> : !piecesText.trim() ? <p className="rounded-xl bg-warning-tint p-4 text-sm text-warning-text">Captura una cantidad entera de piezas para calcular la proyección.</p> : !projection ? <p className="rounded-xl bg-subtle p-4 text-sm text-muted-foreground">Calculando…</p> : (
                 <>
                   {projection.incompletos.length > 0 && <p className="form-status--warning mb-3 rounded-xl border px-4 py-3 text-sm">Instructivo incompleto. Completa cantidad, precio y merma de: {projection.incompletos.join(", ")}.</p>}
+                  {projection.lineas.some((line) => line.existenciaAntes === null) && (
+                    <p className="form-status--warning mb-3 rounded-xl border px-4 py-3 text-sm">
+                      Para registrar el consumo, captura la existencia inicial de: {projection.lineas.filter((line) => line.existenciaAntes === null).map((line) => line.nombre).join(", ")}. Usa el botón «Capturar» en cada fila; después de guardar, la proyección se actualizará.
+                    </p>
+                  )}
                   <div className="overflow-x-auto rounded-xl border">
                     <table className="w-full min-w-[1000px] text-left text-xs">
                       <thead className="bg-subtle text-[10px] uppercase tracking-wide text-muted-foreground"><tr>
@@ -592,7 +597,7 @@ export function ModuloInsumosClient() {
                         <td className={`px-3 py-2 text-right font-semibold tabular-nums ${line.estado === "insuficiente" ? "text-danger-text" : ""}`}>{numberText(line.existenciaRestante)} {line.existenciaRestante === null ? "" : line.unidad}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{line.porcentajeRestante === null ? "—" : `${numberText(line.porcentajeRestante, 2)}%`}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{numberText(line.piezasAdicionales, 0)}</td>
-                        <td className="px-3 py-2">{line.estado === "insuficiente" ? <Badge variant="destructive">Insuficiente</Badge> : line.estado === "bajo_minimo" ? <Badge variant="warning">Por debajo del mínimo</Badge> : line.estado === "sin_existencia" ? <Badge variant="secondary">Existencia sin capturar</Badge> : <Badge variant="success">OK</Badge>}</td>
+                         <td className="px-3 py-2"><div className="flex flex-wrap items-center gap-2">{line.estado === "insuficiente" ? <Badge variant="destructive">Insuficiente</Badge> : line.estado === "bajo_minimo" ? <Badge variant="warning">Por debajo del mínimo</Badge> : line.estado === "sin_existencia" ? <Badge variant="secondary">Existencia sin capturar</Badge> : <Badge variant="success">OK</Badge>}{line.existenciaAntes === null && line.materialId && <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => { const material = materials.find((item) => item.id === line.materialId); if (material) abrirMaterial(material); }}>Capturar</Button>}</div></td>
                       </tr>)}</tbody>
                     </table>
                   </div>

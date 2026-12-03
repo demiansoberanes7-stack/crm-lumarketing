@@ -112,4 +112,9 @@ describe("Mejoras de UI y auditoría", () => {
     expect(catalogRoute).toContain("linkedContactsForProperties");
     expect(offers).toContain("export async function linkedContactsForProperties");
   });
+
+  it("conserva las etiquetas en cuadrícula de los formularios del CRM", () => {
+    const styles = read("src", "app", "globals.css");
+    expect(styles).toContain(".form-dialog-section label:not(.flex):not(.grid)");
+  });
 });

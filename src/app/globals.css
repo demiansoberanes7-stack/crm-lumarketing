@@ -351,7 +351,7 @@
     padding-inline: 14px;
   }
   .form-dialog-shell textarea { min-height: 104px; border-radius: 12px; padding: 12px 14px; }
-  .form-dialog-section label:not(.flex) { display: block; color: var(--text); font-size: .9rem; font-weight: 550; }
+  .form-dialog-section label:not(.flex):not(.grid) { display: block; color: var(--text); font-size: .9rem; font-weight: 550; }
   .form-status--success { border-color: var(--success-soft); background: var(--success-tint); color: var(--success-text); }
   .form-status--warning { border-color: var(--warning-soft); background: var(--warning-tint); color: var(--warning-text); }
   .form-status--danger { border-color: var(--danger-soft); background: var(--danger-tint); color: var(--danger-text); }

@@ -152,6 +152,27 @@ describe("Módulo Insumos + Instructivos", () => {
     expect(service).not.toContain("schema.branchInventory");
   });
 
+  it("permite ajustar existencia y conserva un historial filtrable/archivable de elaboraciones", () => {
+    const client = read("src", "components", "modulo-insumos", "modulo-insumos-client.tsx");
+    const materialRoute = read("src", "app", "api", "modulo-insumos", "insumos", "[id]", "route.ts");
+    const historyRoute = read("src", "app", "api", "modulo-insumos", "elaboraciones", "route.ts");
+    const archiveRoute = read("src", "app", "api", "modulo-insumos", "elaboraciones", "[id]", "route.ts");
+    const service = read("src", "server", "modulo-insumos", "service.ts");
+    const migration = read("drizzle", "0104_modulo_insumos_production_archive.sql");
+    expect(client).toContain("Editar cantidad de inventario de");
+    expect(client).toContain("captura la existencia inicial de:");
+    expect(client).toContain("[selectedInstructionId, piecesText, materials]");
+    expect(client).toContain("Historial de elaboraciones");
+    expect(client).toContain("Filtrar elaboraciones por producto");
+    expect(client).toContain("Incluir archivadas");
+    expect(materialRoute).toContain("targetQuantity");
+    expect(historyRoute).toContain("listModuloProductions");
+    expect(archiveRoute).toContain("archiveModuloProduction");
+    expect(service).toContain('kind: initialized ? "adjustment" : "opening"');
+    expect(service).toContain("export async function archiveModuloProduction");
+    expect(migration).toContain('ADD COLUMN IF NOT EXISTS "archived_at"');
+  });
+
   it("importa recetas como versión nueva y avisa, sin modificar la receta original", () => {
     const service = read("src", "server", "modulo-insumos", "service.ts");
     const client = read("src", "components", "modulo-insumos", "modulo-insumos-client.tsx");
