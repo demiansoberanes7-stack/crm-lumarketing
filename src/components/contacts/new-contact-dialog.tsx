@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { SourceValue, StageDto } from "@/lib/types";
-import { normalizeMedium } from "@/lib/contact-medium";
+import { contactCreationBlockers, normalizeContactPhone, type ContactStageStatus } from "@/lib/contact-creation-validation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,7 +43,7 @@ export function NewContactDialog({
   const [notes, setNotes] = useState("");
   const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
   const [stages, setStages] = useState<StageDto[]>([]);
-  const [stagesFailed, setStagesFailed] = useState(false);
+  const [stageStatus, setStageStatus] = useState<ContactStageStatus>("loading");
   const [stageId, setStageId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +54,9 @@ export function NewContactDialog({
 
   const loadStages = useCallback(async () => {
     const pipeline = tipo === "cliente" ? "clientes" : "prospectos";
+    setStages([]);
     setStageId("");
+    setStageStatus("loading");
     const res = await fetch(`/api/pipeline/stages?pipeline=${pipeline}`).catch(() => null);
     const data = res?.ok
       ? ((await res.json().catch(() => null)) as { stages?: StageDto[] } | null)
@@ -62,13 +64,13 @@ export function NewContactDialog({
     if (!data || !Array.isArray(data.stages)) {
       // El 500 se leía como «tu embudo no tiene etapas abiertas» y el alta
       // quedaba bloqueada por un pipeline que sí estaba intacto.
-      setStagesFailed(true);
+      setStageStatus("failed");
       return;
     }
     const abiertas = data.stages.filter((s) => s.kind === "open");
     setStages(abiertas);
     setStageId(abiertas[0]?.id ?? "");
-    setStagesFailed(false);
+    setStageStatus(abiertas.length > 0 ? "ready" : "empty");
   }, [tipo]);
 
   useEffect(() => {
@@ -84,7 +86,7 @@ export function NewContactDialog({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         name: name.trim(),
-        phone: phone.trim(),
+        phone: normalizeContactPhone(phone),
         source,
         medium: medium || undefined,
         mediumDetail: mediumDetail || undefined,
@@ -116,13 +118,8 @@ export function NewContactDialog({
     onCreated();
   }
 
-  // 11 dígitos = código de país + número. Ver la nota del endpoint sobre por
-  // qué el código de país no puede faltar ni asumirse.
-  const mediumListo = normalizeMedium({ medium, mediumDetail }).ok;
-  const listo =
-    name.trim().length > 0 &&
-    phone.replace(/\D/g, "").length >= 11 &&
-    mediumListo;
+  const blockers = contactCreationBlockers({ name, phone, medium, mediumDetail, stageStatus });
+  const listo = blockers.length === 0;
 
   return (
     <div
@@ -294,25 +291,37 @@ export function NewContactDialog({
           </div>
         )}
         {error && <p role="alert" className="form-status--danger mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">{error}</p>}
-        {stages.length === 0 &&
-          (stagesFailed ? (
-            <p className="form-status--danger mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">
-              No se pudieron leer las etapas del embudo: «sin etapas abiertas» todavía no
-              es concluyente.{" "}
-              <button
-                type="button"
-                className="font-medium underline"
-                onClick={() => void loadStages()}
-              >
-                Reintentar
+        {stageStatus === "loading" && (
+          <p role="status" className="form-status--info mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">
+            Cargando etapas del Pipeline…
+          </p>
+        )}
+        {stageStatus === "failed" && (
+          <p role="alert" className="form-status--danger mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">
+            No se pudieron cargar las etapas del Pipeline. Verifica tu conexión y{" "}
+            <button type="button" className="font-medium underline" onClick={() => void loadStages()}>
+              reintenta
+            </button>.
+          </p>
+        )}
+        {stageStatus === "empty" && (
+          <p className="form-status--warning mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">
+            No hay etapas abiertas para este tipo de contacto. Crea una etapa en el Pipeline antes de registrar.
+          </p>
+        )}
+        {blockers.length > 0 && !saving && (
+          <div role="status" className="form-status--info mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">
+            <p className="font-medium">Para habilitar el alta:</p>
+            <ul className="mt-1 list-inside list-disc">
+              {blockers.map((blocker) => <li key={blocker}>{blocker}</li>)}
+            </ul>
+            {(name.trim().length === 0 || phone.replace(/\D/g, "").length < 11) && activeTab === "seguimiento" && (
+              <button type="button" className="mt-2 font-medium underline" onClick={() => setActiveTab("basicos")}>
+                Ir a Datos básicos
               </button>
-            </p>
-          ) : (
-            <p className="form-status--warning mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">
-              Tu embudo no tiene etapas abiertas. Crea una en el Pipeline antes de
-              registrar clientes.
-            </p>
-          ))}
+            )}
+          </div>
+        )}
         </div>
 
         <div className="form-dialog-footer">
@@ -320,10 +329,10 @@ export function NewContactDialog({
             Cancelar
           </Button>
           <Button
-            disabled={!listo || saving || stages.length === 0}
+            disabled={!listo || saving}
             onClick={() => void guardar()}
           >
-            {saving ? "Guardando…" : "Crear cliente"}
+            {saving ? "Guardando…" : `Crear ${tipo === "cliente" ? "cliente" : "prospecto"}`}
           </Button>
         </div>
       </div>

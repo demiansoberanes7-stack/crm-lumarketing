@@ -160,14 +160,25 @@ ok(
   sinLada.res.status === 201 || sinLada.res.status === 409,
   `status ${sinLada.res.status}`
 );
-const basura = await api("/api/contacts", {
+const formateado = await api("/api/contacts", {
   method: "POST",
-  body: JSON.stringify({ name: "Basura", phone: "55-1234-5678" }),
+  body: JSON.stringify({
+    name: `Formateado${S}`,
+    phone: "52 5512 345 678",
+    source: "otro",
+  }),
 });
 ok(
-  "teléfono con guiones → 422 con la explicación del código de país",
-  basura.res.status === 422,
-  JSON.stringify(basura.json)
+  "teléfono con espacios se normaliza a dígitos y se guarda",
+  formateado.res.status === 201 || formateado.res.status === 409,
+  JSON.stringify(formateado.json)
+);
+const listaFormateado =
+  (await api(`/api/contacts?q=Formateado${S}`)).json?.contacts ?? [];
+ok(
+  "se guarda como una sola ficha, sin duplicar por el formato",
+  listaFormateado.length === 1,
+  `n=${listaFormateado.length}`
 );
 
 console.log(

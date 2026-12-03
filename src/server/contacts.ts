@@ -4,6 +4,7 @@ import { newId } from "@/lib/db/ids";
 import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
 import { isMediumValue, isSocialNetwork, normalizeMedium } from "@/lib/contact-medium";
+import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 import { normalizeMx } from "@/lib/meta/client";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
@@ -140,7 +141,12 @@ export type CreateContactResult =
       contact: ReturnType<typeof serializeContact>;
       lead: { id: string };
     }
-  | { ok: false; code: "medium" | "duplicate" | "no_stage" | "member"; message: string };
+  | {
+      ok: false;
+      code: "medium" | "duplicate" | "no_stage" | "member";
+      message: string;
+      contact?: { id: string; name: string } | null;
+    };
 
 export async function createContact(
   input: CreateContactInput
@@ -160,8 +166,9 @@ export async function createContact(
   }
 
   const db = getDb();
-  // 003: la identidad WhatsApp se deriva del teléfono normalizado.
-  const phone = normalizeMx(input.phone);
+  // 003: la identidad WhatsApp se deriva del teléfono normalizado. El formulario
+  // permite espacios y signos, pero la identidad siempre viaja en dígitos.
+  const phone = normalizeMx(normalizeContactPhone(input.phone));
   const contactId = newId("contact");
   await db
     .insert(schema.contact)
@@ -196,10 +203,22 @@ export async function createContact(
     .where(eq(schema.contact.id, contactId))
     .limit(1);
   if (!existingContact) {
+    const [previo] = await db
+      .select({ id: schema.contact.id, name: schema.contact.name })
+      .from(schema.contact)
+      .where(
+        scoped(
+          schema.contact.organizationId,
+          input.organizationId,
+          eq(schema.contact.waIdentity, phone)
+        )
+      )
+      .limit(1);
     return {
       ok: false,
       code: "duplicate",
       message: "Ya existe un contacto con ese teléfono",
+      contact: previo ?? null,
     };
   }
 
@@ -223,6 +242,16 @@ export async function createContact(
     actorUserId: input.actorUserId,
   });
   if (!lead) {
+    // Sin etapa abierta no hay oportunidad: dejar el contacto creado sería una
+    // ficha huérfana que el usuario no ve y que al reintentar se reporta como
+    // duplicado. Se deshace para que el alta pueda repetirse tras crear etapas.
+    await db.delete(schema.contact).where(
+      scoped(
+        schema.contact.organizationId,
+        input.organizationId,
+        eq(schema.contact.id, existingContact.id)
+      )
+    );
     return {
       ok: false,
       code: "no_stage",

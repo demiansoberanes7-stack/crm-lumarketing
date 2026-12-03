@@ -9,6 +9,7 @@ import {
   updateContact,
 } from "@/server/contacts";
 import { defineAction } from "@/server/mcp/registry";
+import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 
 const sourceEnum = z.enum([
   "anuncio",
@@ -25,7 +26,8 @@ export const contactsCreateShape = {
   phone: z
     .string()
     .trim()
-    .regex(/^\d{7,15}$/, "Teléfono solo dígitos con código de país (ej. 5215512345678)"),
+    .transform(normalizeContactPhone)
+    .pipe(z.string().regex(/^\d{7,15}$/, "Teléfono solo dígitos con código de país (ej. 5215512345678)")),
   notes: z.string().max(4000).optional(),
   source: sourceEnum.optional(),
   medium: z.unknown().optional(),

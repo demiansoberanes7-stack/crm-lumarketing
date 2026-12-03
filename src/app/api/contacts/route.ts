@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray, isNull, isNotNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 import { digitsOnly, normalizeText } from "@/lib/search";
 import { createContact, serializeContact } from "@/server/contacts";
 import { ensureReadSchema } from "@/server/read-schema";
@@ -151,7 +152,8 @@ const createSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^\d{7,15}$/, "Teléfono en dígitos, con código de país (ej. 5215512345678)"),
+    .transform(normalizeContactPhone)
+    .pipe(z.string().regex(/^\d{7,15}$/, "Teléfono en dígitos, con código de país (ej. 5215512345678)")),
   notes: z.string().max(4000).optional(),
   source: z
     .enum(["anuncio", "organico", "referido", "conocido", "compra", "otro"])
@@ -179,7 +181,13 @@ export const POST = withAuth(async (session, req: Request) => {
   });
   if (!result.ok) {
     const status = result.code === "duplicate" ? 409 : 422;
-    return apiError(status, result.code, result.message);
+    return Response.json(
+      {
+        error: { code: result.code, message: result.message },
+        ...(result.contact ? { contact: result.contact } : {}),
+      },
+      { status }
+    );
   }
   return Response.json(
     { contact: result.contact, lead: result.lead },
