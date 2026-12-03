@@ -105,10 +105,10 @@ final class Lumark_Connect_Admin {
         foreach (['timeout' => 15, 'sync_interval' => 300, 'columns' => 3] as $key => $default) {
             if (isset($_POST[$key])) $changes[$key] = max(1, min(86400, (int) wp_unslash($_POST[$key])));
         }
-        foreach (['button_text', 'font_family', 'font_size', 'image_ratio', 'border_radius', 'box_shadow', 'spacing'] as $key) {
+        foreach (['button_text', 'font_family', 'title_font_family', 'font_size', 'image_ratio', 'border_radius', 'box_shadow', 'spacing'] as $key) {
             if (isset($_POST[$key])) $changes[$key] = sanitize_text_field(wp_unslash($_POST[$key]));
         }
-        foreach (['primary_color', 'secondary_color', 'price_color'] as $key) {
+        foreach (['primary_color', 'secondary_color', 'price_color', 'title_color', 'text_color'] as $key) {
             if (!isset($_POST[$key])) continue;
             $color = sanitize_hex_color(wp_unslash($_POST[$key]));
             if ($color) $changes[$key] = $color;
@@ -116,8 +116,9 @@ final class Lumark_Connect_Admin {
         foreach (['font_size' => [12, 22], 'border_radius' => [0, 32], 'spacing' => [8, 48]] as $key => [$min, $max]) {
             if (isset($_POST[$key])) $changes[$key] = max($min, min($max, (int) wp_unslash($_POST[$key]))) . 'px';
         }
-        $fontFamilies = ['inherit', 'Arial, Helvetica, sans-serif', 'Inter, Arial, sans-serif', 'Georgia, serif', 'Verdana, sans-serif', 'system-ui, sans-serif'];
+        $fontFamilies = ['Poppins, sans-serif', 'inherit', 'Arial, Helvetica, sans-serif', 'Inter, Arial, sans-serif', 'Georgia, serif', 'Verdana, sans-serif', 'system-ui, sans-serif'];
         if (isset($changes['font_family']) && !in_array($changes['font_family'], $fontFamilies, true)) unset($changes['font_family']);
+        if (isset($changes['title_font_family']) && !in_array($changes['title_font_family'], $fontFamilies, true)) unset($changes['title_font_family']);
         $ratios = ['4 / 3', '1 / 1', '3 / 2', '16 / 9'];
         if (isset($changes['image_ratio']) && !in_array($changes['image_ratio'], $ratios, true)) unset($changes['image_ratio']);
         $shadows = [
@@ -365,16 +366,19 @@ final class Lumark_Connect_Admin {
         echo '<h2>Diseño</h2><p class="lumark-hint">Ajusta colores, tipografía y medidas con controles visuales; la vista previa se actualiza al instante.</p><div class="lumark-design">';
         echo '<div class="lumark-design-form">';
         foreach ([
-            'primary_color' => __('Color primario', 'lumark-connect'),
-            'secondary_color' => __('Color secundario', 'lumark-connect'),
-            'price_color' => __('Color de precios', 'lumark-connect'),
-        ] as $key => $label) {
-            $color = sanitize_hex_color((string) ($s[$key] ?? '')) ?: '#0f3d3e';
+            'primary_color' => ['label' => __('Color primario', 'lumark-connect'), 'default' => '#0f3d3e'],
+            'secondary_color' => ['label' => __('Color secundario', 'lumark-connect'), 'default' => '#b98a4b'],
+            'price_color' => ['label' => __('Color de precios', 'lumark-connect'), 'default' => '#9a7134'],
+            'title_color' => ['label' => __('Color de títulos', 'lumark-connect'), 'default' => '#0f3d3e'],
+            'text_color' => ['label' => __('Color del texto', 'lumark-connect'), 'default' => '#5b6670'],
+        ] as $key => $setting) {
+            $color = sanitize_hex_color((string) ($s[$key] ?? $setting['default'])) ?: $setting['default'];
             printf('<label class="lumark-field"><span>%s</span><span class="lumark-color-control"><input type="color" name="%s" data-design-color="%s" value="%s"><input type="text" data-color-text="%s" value="%s" maxlength="7" aria-label="%s HEX"></span></label>',
-                esc_html($label), esc_attr($key), esc_attr($key), esc_attr($color), esc_attr($key), esc_attr($color), esc_attr($label));
+                esc_html($setting['label']), esc_attr($key), esc_attr($key), esc_attr($color), esc_attr($key), esc_attr($color), esc_attr($setting['label']));
         }
         $fonts = [
             'inherit' => __('Tema del sitio', 'lumark-connect'),
+            'Poppins, sans-serif' => 'Poppins',
             'Arial, Helvetica, sans-serif' => 'Arial',
             'Inter, Arial, sans-serif' => 'Inter',
             'Georgia, serif' => 'Georgia',
@@ -383,6 +387,9 @@ final class Lumark_Connect_Admin {
         ];
         echo '<label class="lumark-field"><span>' . esc_html__('Tipografía', 'lumark-connect') . '</span><select name="font_family" data-design-setting="font_family">';
         foreach ($fonts as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['font_family'] ?? 'inherit'), $value, false), esc_html($label));
+        echo '</select></label>';
+        echo '<label class="lumark-field"><span>' . esc_html__('Tipografía de títulos', 'lumark-connect') . '</span><select name="title_font_family" data-design-setting="title_font_family">';
+        foreach ($fonts as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['title_font_family'] ?? 'Poppins, sans-serif'), $value, false), esc_html($label));
         echo '</select></label>';
         $this->range('font_size', __('Tamaño de texto', 'lumark-connect'), (int) ($s['font_size'] ?? 15), 12, 22, 'px');
         $this->range('spacing', __('Espacio entre tarjetas y secciones', 'lumark-connect'), (int) ($s['spacing'] ?? 16), 8, 48, 'px');

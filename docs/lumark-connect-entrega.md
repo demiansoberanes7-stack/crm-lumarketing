@@ -102,7 +102,7 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 ## 8. Ubicaciones
 
 - Código del plugin: `plugin/lumark-connect/`
-- ZIP instalable: `public/plugin/lumark-connect.zip` · SHA-256 `c759fb45f64a6cde9996623c8dea964ace373f63bc8738d203a22e37eaddca67` · 16 archivos · sin secretos ni dependencias.
+- ZIP instalable: `public/plugin/lumark-connect.zip` · SHA-256 `fc6382dcea91af01e85bcdf0844c3bfc12407396b2506beafc0af6546025d7db` · 16 archivos · sin secretos ni dependencias.
 - Descarga del CRM: `/plugin/lumark-connect.zip` (archivo real servido desde `public/`).
 
 ## 9. Resultado de pruebas

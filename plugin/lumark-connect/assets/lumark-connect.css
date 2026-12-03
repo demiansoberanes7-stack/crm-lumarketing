@@ -1,5 +1,5 @@
 .lumark-inventory{display:grid;align-items:stretch;gap:var(--lm-gap,24px);font-family:var(--lm-font,inherit);font-size:var(--lm-size,16px)}
-.lumark-inventory .lumark-card__title,.lumark-property .lumark-property__title,.lumark-property .lumark-property__description h2,.lumark-property .lumark-property__specs h2,.lumark-inventory .lumark-related-title{font-family:"Poppins",sans-serif}
+.lumark-inventory .lumark-card__title,.lumark-property .lumark-property__title,.lumark-property .lumark-property__description h2,.lumark-property .lumark-property__specs h2,.lumark-inventory .lumark-related-title{font-family:var(--lm-title-font,"Poppins",sans-serif)!important;color:var(--lm-title-color,var(--lm-primary,#0f3d3e))}
 .lumark-inventory.lumark-cols-1{grid-template-columns:1fr}.lumark-inventory.lumark-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.lumark-inventory.lumark-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.lumark-inventory.lumark-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.lumark-inventory.lumark-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}.lumark-inventory.lumark-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .lumark-card{display:flex;min-width:0;min-height:100%;flex-direction:column;overflow:hidden;border:1px solid #e7e9ed;border-radius:var(--lm-radius,16px);background:#fff;color:#17202b;box-shadow:var(--lm-shadow,0 8px 28px rgba(18,30,48,.09));transition:transform .2s ease,box-shadow .2s ease}
 .lumark-card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(18,30,48,.14)}
@@ -20,19 +20,19 @@
 .lumark-badge--soft{background:rgba(255,255,255,.94);color:#26343e;backdrop-filter:blur(8px)}
 .lumark-badge--status{margin-left:auto;background:rgba(255,255,255,.94);color:#26343e;backdrop-filter:blur(8px)}
 .lumark-card__body{display:flex;flex:1;flex-direction:column;gap:10px;padding:clamp(16px,2vw,22px)}
-.lumark-card__title{display:-webkit-box;overflow:hidden;margin:0;color:var(--lm-primary,#0f3d3e);font-size:clamp(1.1em,1.5vw,1.35em);font-weight:700;line-height:1.3;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.lumark-card__title{display:-webkit-box;overflow:hidden;margin:0;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:clamp(1.1em,1.5vw,1.35em);font-weight:700;line-height:1.3;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .lumark-card__title-link{color:inherit;text-decoration:none}
 .lumark-card__title-link:hover{color:var(--lm-primary,#0f3d3e);text-decoration:underline;text-underline-offset:3px}
-.lumark-card__description{display:-webkit-box;overflow:hidden;margin:0;color:#66717d;line-height:1.6;-webkit-box-orient:vertical;-webkit-line-clamp:3}
-.lumark-card__location{display:flex;align-items:center;gap:6px;margin:0;color:#687584;font-size:.92em}
+.lumark-card__description{display:-webkit-box;overflow:hidden;margin:0;color:var(--lm-text,#5b6670);line-height:1.6;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.lumark-card__location{display:flex;align-items:center;gap:6px;margin:0;color:var(--lm-text,#5b6670);font-size:.92em}
 .lumark-card__location span{color:var(--lm-secondary,#b98a4b);font-size:1.2em}
 .lumark-card__price{margin:0;color:var(--lm-price,#9a7134);font-size:1.55em;font-weight:800;letter-spacing:-.025em}
 .lumark-card__highlights{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}
-.lumark-card__highlights li{display:flex;align-items:baseline;gap:4px;border-radius:999px;background:#f4f6f7;padding:7px 11px;color:#5e6872;font-size:.84em}
-.lumark-card__highlights strong{color:#25323c;font-weight:700}
-.lumark-card__availability{display:flex;align-items:center;gap:7px;margin:0;color:#687584;font-size:.95em}
+.lumark-card__highlights li{display:flex;align-items:baseline;gap:4px;border-radius:999px;background:#f4f6f7;padding:7px 11px;color:var(--lm-text,#5b6670);font-size:.84em}
+.lumark-card__highlights strong{color:var(--lm-text,#26313b);font-weight:700}
+.lumark-card__availability{display:flex;align-items:center;gap:7px;margin:0;color:var(--lm-text,#5b6670);font-size:.95em}
 .lumark-card__availability.is-available span{color:#258451}.lumark-card__availability.is-pending span{color:#c68b25}.lumark-card__availability.is-unavailable span{color:#c44545}
-.lumark-card__field{margin:0;color:#5b6670;font-size:.9em;line-height:1.45}
+.lumark-card__field{margin:0;color:var(--lm-text,#5b6670);font-size:.9em;line-height:1.45}
 .lumark-card__label{color:var(--lm-secondary,#b98a4b);font-weight:700}
 .lumark-card__link{display:inline-flex;min-height:52px;align-items:center;justify-content:center;align-self:stretch;margin-top:auto;border:0;border-radius:var(--lm-radius,12px);background:var(--lm-primary,#0f3d3e);padding:12px 16px;color:var(--lm-secondary,#b98a4b);text-align:center;text-decoration:underline;text-underline-offset:3px;font-size:1.05em;font-weight:750;transition:filter .2s ease,transform .2s ease}
 .lumark-card__link:hover{filter:brightness(1.12);color:var(--lm-secondary,#b98a4b);transform:translateY(-1px)}
@@ -45,16 +45,16 @@
 .lumark-property{display:grid;max-width:1240px;grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr);align-items:start;gap:clamp(24px,4vw,56px);margin:clamp(24px,5vw,64px) auto;border:1px solid #e7e9ed;border-radius:20px;background:#fff;padding:clamp(18px,3vw,36px);color:#26313b;box-shadow:0 12px 38px rgba(18,30,48,.1)}
 .lumark-property__content{display:flex;min-width:0;flex-direction:column;gap:18px}
 .lumark-property__badges{display:flex;flex-wrap:wrap;gap:8px}
-.lumark-property__title{margin:0;color:var(--lm-primary,#0f3d3e);font-size:clamp(1.8em,3.2vw,2.7em);font-weight:800;line-height:1.12;letter-spacing:-.035em}
+.lumark-property__title{margin:0;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:clamp(1.8em,3.2vw,2.7em);font-weight:800;line-height:1.12;letter-spacing:-.035em}
 .lumark-property__price{margin:0;color:var(--lm-price,#9a7134);font-size:clamp(1.4em,2.3vw,2em);font-weight:800}
-.lumark-property__description h2,.lumark-property__specs h2{margin:0 0 10px;color:#26313b;font-size:1.1em;font-weight:750}
-.lumark-property__description p{margin:0;color:#596673;line-height:1.75;white-space:normal}
-.lumark-property__field{margin:0;color:#596673;line-height:1.5}
-.lumark-property__field strong{color:#293742}
+.lumark-property__description h2,.lumark-property__specs h2{margin:0 0 10px;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:1.1em;font-weight:750}
+.lumark-property__description p{margin:0;color:var(--lm-text,#596673);line-height:1.75;white-space:normal}
+.lumark-property__field{margin:0;color:var(--lm-text,#596673);line-height:1.5}
+.lumark-property__field strong{color:var(--lm-text,#293742)}
 .lumark-property__specs dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
 .lumark-property__specs dl>div{display:flex;min-width:0;flex-direction:column;gap:4px;border-radius:10px;background:#f5f7f8;padding:12px}
 .lumark-property__specs dt{color:#73808a;font-size:.78em;font-weight:600}
-.lumark-property__specs dd{overflow-wrap:anywhere;margin:0;color:#26343e;font-weight:700}
+.lumark-property__specs dd{overflow-wrap:anywhere;margin:0;color:var(--lm-text,#26343e);font-weight:700}
 .lumark-carousel{min-width:0}
 .lumark-carousel__stage{position:relative;overflow:hidden;aspect-ratio:var(--lm-ratio,4/3);border-radius:16px;background:#eef1f4}
 .lumark-carousel__main{display:block;width:100%;height:100%;object-fit:cover}
@@ -69,7 +69,7 @@
 .lumark-gallery--empty{aspect-ratio:4/3;overflow:hidden;border-radius:16px}
 .lumark-property .lumark-card__highlights{gap:9px}
 .lumark-property .lumark-card__highlights li{font-size:.92em;padding:9px 13px}
-.lumark-related-title{grid-column:1/-1;margin:18px 0 0;color:var(--lm-primary,#0f3d3e);font-size:1.4em}
+.lumark-related-title{grid-column:1/-1;margin:18px 0 0;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:1.4em}
 .lumark-error{border:1px solid #edc2bd;border-radius:10px;background:#fff6f5;padding:14px;color:#8a2b23}
 @media(max-width:900px){.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:repeat(2,minmax(0,1fr))}.lumark-property{grid-template-columns:1fr}}
 @media(max-width:600px){.lumark-inventory.lumark-cols-2,.lumark-inventory.lumark-cols-3,.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:1fr}.lumark-property{margin:20px auto;padding:14px}.lumark-property__specs dl{grid-template-columns:1fr 1fr}.lumark-card__body{padding:16px}}

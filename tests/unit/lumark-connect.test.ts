@@ -85,8 +85,24 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.1"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.2"');
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
+  });
+
+  it("configura tipografía Poppins para títulos y colores editables para títulos/texto", () => {
+    const admin = read("plugin/lumark-connect/admin/class-lumark-admin.php");
+    const render = read("plugin/lumark-connect/includes/class-lumark-render.php");
+    const css = read("plugin/lumark-connect/assets/lumark-connect.css");
+    const shortcodes = read("plugin/lumark-connect/public/class-lumark-shortcodes.php");
+    expect(admin).toContain("Tipografía de títulos");
+    expect(admin).toContain("Color de títulos");
+    expect(admin).toContain("Color del texto");
+    expect(render).toContain("--lm-title-font:");
+    expect(render).toContain("--lm-title-color:");
+    expect(render).toContain("--lm-text:");
+    expect(css).toContain("var(--lm-title-font");
+    expect(css).toContain("var(--lm-text");
+    expect(shortcodes).toContain("fonts.googleapis.com/css2?family=Poppins");
   });
 
   it("permite elegir tipos, categorías y productos por integración", () => {
