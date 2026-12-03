@@ -19,8 +19,11 @@ final class Lumark_Connect_Shortcodes {
     }
 
     private static function assets(): void {
+        if (!wp_style_is('lumark-poppins', 'registered')) {
+            wp_register_style('lumark-poppins', 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap', [], null);
+        }
         if (!wp_style_is('lumark-connect', 'registered')) {
-            wp_register_style('lumark-connect', LUMARK_CONNECT_URL . 'assets/lumark-connect.css', [], LUMARK_CONNECT_VERSION);
+            wp_register_style('lumark-connect', LUMARK_CONNECT_URL . 'assets/lumark-connect.css', ['lumark-poppins'], LUMARK_CONNECT_VERSION);
         }
         if (!wp_script_is('lumark-connect-frontend', 'registered')) {
             wp_register_script('lumark-connect-frontend', LUMARK_CONNECT_URL . 'assets/lumark-connect.js', [], LUMARK_CONNECT_VERSION, true);

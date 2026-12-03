@@ -1,4 +1,4 @@
-# Lumark Connect 2.5.0
+# Lumark Connect 2.5.1
 
 Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
 La conexión requiere únicamente **una clave de conexión** que incluye la URL del CRM.
@@ -52,6 +52,9 @@ configurar endpoints, headers ni secretos de firma.
 ```
 
 ## Registro de cambios
+
+### 2.5.1
+- Usa Poppins en los títulos del inventario y las fichas de propiedades.
 
 ### 2.5.0
 - Carrusel de fotografías directamente en las tarjetas de inventario, con avance cada 3 segundos, flechas y gesto táctil.
