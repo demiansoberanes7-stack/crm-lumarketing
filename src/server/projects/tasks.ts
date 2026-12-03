@@ -6,8 +6,10 @@ import { updateTaskSchema } from "@/lib/project-contract";
 import { validateProjectMember } from "./members";
 import { ProjectError } from "./errors";
 import { syncTaskById, taskEventRefFor, removeTaskEvent } from "@/server/agenda/tasks-sync";
+import { ensureReadSchema } from "@/server/read-schema";
 
 export async function listAllTasks(organizationId: string, filters: { projectId?: string; assigneeId?: string; estado?: string; includeArchived?: boolean } = {}) {
+  await ensureReadSchema();
   const conditions = [scoped(schema.projectTask.organizationId, organizationId), scoped(schema.project.organizationId, organizationId)];
   if (filters.projectId) conditions.push(eq(schema.projectTask.projectId, filters.projectId));
   if (filters.assigneeId) conditions.push(eq(schema.projectTask.assigneeId, filters.assigneeId));
@@ -20,6 +22,7 @@ export async function listAllTasks(organizationId: string, filters: { projectId?
 }
 
 export async function updateTask(organizationId: string, projectId: string, taskId: string, input: z.infer<typeof updateTaskSchema>) {
+  await ensureReadSchema();
   await validateProjectMember(organizationId, input.assigneeId);
   const { prioridad, dueDate, archived, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({

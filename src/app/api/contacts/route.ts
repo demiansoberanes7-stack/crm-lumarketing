@@ -5,6 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { digitsOnly, normalizeText } from "@/lib/search";
 import { createContact, serializeContact } from "@/server/contacts";
+import { ensureReadSchema } from "@/server/read-schema";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,12 @@ const UNACCENT_FROM = "áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂ�
 const UNACCENT_TO = "aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC";
 
 export const GET = withAuth(async (session, req: Request) => {
+  await ensureReadSchema();
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
   const stage = url.searchParams.get("stage")?.trim();
   const assignedUserId = url.searchParams.get("assignedUserId")?.trim();
+  const contactId = url.searchParams.get("contactId")?.trim();
   // `won=1` conserva su contrato histórico, pero ahora lee la marca sticky del
   // contacto: archivar o quitar una oportunidad del Pipeline no elimina al cliente.
   const estadoParam = url.searchParams.get("estado");
@@ -102,6 +105,7 @@ export const GET = withAuth(async (session, req: Request) => {
         session.organizationId,
         search,
         stageContactIds ? inArray(schema.contact.id, stageContactIds) : undefined,
+        contactId ? eq(schema.contact.id, contactId) : undefined,
         assignedUserId ? eq(schema.contact.assignedUserId, assignedUserId) : undefined,
         soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
         soloProspectos ? isNull(schema.contact.customerSince) : undefined,
@@ -111,7 +115,7 @@ export const GET = withAuth(async (session, req: Request) => {
     .orderBy(desc(schema.contact.updatedAt))
     .limit(200);
 
-  const contacts = rows.filter((c) => includeArchived || !c.archivedAt);
+  const contacts = rows.filter((c) => includeArchived || Boolean(contactId) || !c.archivedAt);
   const assignedIds = [...new Set(contacts.flatMap((c) => c.assignedUserId ? [c.assignedUserId] : []))];
   const assignedRows = assignedIds.length
     ? await db.select({ userId: schema.member.userId, name: schema.user.name })

@@ -57,6 +57,7 @@ export function ContactsClient() {
    * sigue aquí aunque su oportunidad se quite del Pipeline.
    */
   const [query, setQuery] = useState("");
+  const [openContactId, setOpenContactId] = useState<string | null>(null);
   const [estado, setEstado] = useState<"todos" | "prospecto" | "cliente" | "activo" | "pausado" | "cerrado" | "perdido">("todos");
   const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -70,15 +71,18 @@ export function ContactsClient() {
 
   useEffect(() => {
     const typed = new URLSearchParams(window.location.search).get("q") ?? inputRef.current?.value ?? "";
+    const contactId = new URLSearchParams(window.location.search).get("contact");
     if (typed) {
       setQuery(typed);
       if (inputRef.current) inputRef.current.value = typed;
     }
+    if (contactId) setOpenContactId(contactId);
   }, []);
 
   const refetch = useCallback(async () => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
+    if (openContactId) params.set("contactId", openContactId);
     if (estado !== "todos") params.set("estado", estado);
     if (assignedUserId) params.set("assignedUserId", assignedUserId);
     if (showArchived) params.set("archived", "true");
@@ -94,12 +98,20 @@ export function ContactsClient() {
         (a, b) => priorityRank(a.priority ?? null) - priorityRank(b.priority ?? null)
       )
     );
-  }, [query, estado, assignedUserId, showArchived]);
+  }, [query, estado, assignedUserId, showArchived, openContactId]);
 
   useEffect(() => {
     const t = setTimeout(() => void refetch(), 250);
     return () => clearTimeout(t);
   }, [refetch]);
+
+  useEffect(() => {
+    if (!openContactId) return;
+    const linkedContact = contacts.find((contact) => contact.id === openContactId);
+    if (!linkedContact) return;
+    setViewing(linkedContact);
+    setOpenContactId(null);
+  }, [contacts, openContactId]);
 
   async function patch(id: string, body: Record<string, unknown>): Promise<boolean> {
     const response = await fetch(`/api/contacts/${id}`, {

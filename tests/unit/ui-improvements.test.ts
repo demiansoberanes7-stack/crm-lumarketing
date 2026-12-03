@@ -99,4 +99,17 @@ describe("Mejoras de UI y auditoría", () => {
     expect(remove).toContain("allDates");
     expect(remove).toContain("DELETE_ORDER");
   });
+
+  it("Expediente navega sólo al contacto vinculado con la propiedad", () => {
+    const catalog = read("src", "components", "catalog", "catalog-client.tsx");
+    const contacts = read("src", "components", "contacts", "contacts-client.tsx");
+    const catalogRoute = read("src", "app", "api", "catalog", "route.ts");
+    const offers = read("src", "server", "offers", "service.ts");
+    expect(catalog).toContain("disabled={!p.linkedContactId}");
+    expect(catalog).toContain("/contacts?contact=${encodeURIComponent(p.linkedContactId)}");
+    expect(contacts).toContain('params.set("contactId", openContactId)');
+    expect(contacts).toContain("setViewing(linkedContact)");
+    expect(catalogRoute).toContain("linkedContactsForProperties");
+    expect(offers).toContain("export async function linkedContactsForProperties");
+  });
 });

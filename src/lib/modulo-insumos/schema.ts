@@ -111,6 +111,7 @@ export const moduloInsumosProduction = pgTable(
     idempotencyKey: varchar("idempotency_key", { length: 255 }).notNull(),
     createdBy: varchar("created_by", { length: 255 }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    archivedAt: timestamp("archived_at"),
   },
   (t) => [
     uniqueIndex("modulo_insumos_production_org_idempotency_uq").on(t.organizationId, t.idempotencyKey),

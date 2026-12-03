@@ -7,6 +7,7 @@ import { disabledChannelsFor } from "@/server/ai/channel-policy";
 import { commentGroupKey, foldCommentThreads, parseCommentIdentity } from "@/lib/comment-thread";
 import type { Channel } from "@/lib/channels";
 import type { ConversationDto } from "@/lib/types";
+import { ensureReadSchema } from "@/server/read-schema";
 
 function effectiveLastInboundAtSql() {
   const latestInbound = sql<Date | null>`(
@@ -27,6 +28,7 @@ export async function listConversations(
   /** 053: filtra por canal (el selector de envío de cotizaciones). */
   channel?: Channel
 ): Promise<ConversationDto[]> {
+  await ensureReadSchema();
   const db = getDb();
   const previewSql = sql<string | null>`(
     select coalesce(m.text, m.type)

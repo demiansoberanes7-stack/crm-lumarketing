@@ -59,6 +59,8 @@ interface Product {
   images: ProductImageDto[];
   /** null = sin receta de costos; NO es «cuesta 0». */
   costSummary: { totalCostCents: number; lineCount: number } | null;
+  linkedContactId?: string | null;
+  linkedContactName?: string | null;
 }
 
 function ProductGallery({ product }: { product: Product }) {
@@ -941,7 +943,12 @@ export function CatalogClient({
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => { window.location.href = `/contacts?q=${encodeURIComponent(p.name)}`; }}
+                      disabled={!p.linkedContactId}
+                      title={p.linkedContactId ? `Abrir expediente de ${p.linkedContactName ?? "cliente vinculado"}` : "Vincula un cliente a esta propiedad mediante una oferta."}
+                      onClick={() => {
+                        if (!p.linkedContactId) return;
+                        window.location.href = `/contacts?contact=${encodeURIComponent(p.linkedContactId)}`;
+                      }}
                     >
                       Expediente
                     </Button>

@@ -99,9 +99,13 @@ export function ensureModuloInsumosSchema(): Promise<void> {
           idempotency_key varchar(255) NOT NULL,
           created_by varchar(255),
           created_at timestamp NOT NULL DEFAULT now(),
+          archived_at timestamp,
           CONSTRAINT modulo_insumos_production_pieces_check CHECK (pieces >= 0),
           CONSTRAINT modulo_insumos_production_cost_check CHECK (cost_cents >= 0 AND waste_cost_cents >= 0)
         )
+      `);
+      await db.execute(sql`
+        ALTER TABLE modulo_insumos_production ADD COLUMN IF NOT EXISTS archived_at timestamp
       `);
       await db.execute(sql`
         CREATE UNIQUE INDEX IF NOT EXISTS modulo_insumos_production_org_idempotency_uq
@@ -110,6 +114,10 @@ export function ensureModuloInsumosSchema(): Promise<void> {
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS modulo_insumos_production_org_date_idx
           ON modulo_insumos_production (organization_id, created_at)
+      `);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS modulo_insumos_production_org_archived_date_idx
+          ON modulo_insumos_production (organization_id, archived_at, created_at)
       `);
 
       await db.execute(sql`

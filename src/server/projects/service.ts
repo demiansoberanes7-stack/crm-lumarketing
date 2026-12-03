@@ -13,6 +13,7 @@ import { DEFAULT_PROJECT_STAGES } from "@/lib/project-contract";
 import { frozenStepDefinition } from "@/lib/project-templates";
 import { ProjectError } from "./errors";
 import { validateProjectMember } from "./members";
+import { ensureReadSchema } from "@/server/read-schema";
 import { resolveProjectTemplate, templateStepDefs } from "./templates";
 import { syncTaskById } from "@/server/agenda/tasks-sync";
 
@@ -352,6 +353,7 @@ export async function createTask(
 
 /** Listar tareas de un proyecto */
 export async function listTasks(organizationId: string, projectId: string) {
+  await ensureReadSchema();
   const db = getDb();
   return db
     .select()

@@ -648,3 +648,76 @@ export async function registerModuloProduction(input: {
   }
   return outcome;
 }
+
+export type ModuloProductionDto = {
+  id: string;
+  instructionId: string;
+  instructionName: string;
+  productId: string | null;
+  productName: string;
+  pieces: number;
+  costCents: number;
+  wasteCostCents: number;
+  createdAt: string;
+  archivedAt: string | null;
+};
+
+export async function listModuloProductions(input: {
+  organizationId: string;
+  from?: Date;
+  to?: Date;
+  productId?: string;
+  includeArchived?: boolean;
+  offset?: number;
+  limit?: number;
+}): Promise<{ elaboraciones: ModuloProductionDto[]; hasMore: boolean }> {
+  const offset = Math.max(0, Math.floor(input.offset ?? 0));
+  const limit = Math.min(200, Math.max(1, Math.floor(input.limit ?? 50)));
+  const rows = await getDb().execute(sql`
+    SELECT p.id, p.instruction_id AS "instructionId", i.name AS "instructionName",
+      p.product_id AS "productId", COALESCE(cp.name, i.name) AS "productName",
+      p.pieces, p.cost_cents AS "costCents", p.waste_cost_cents AS "wasteCostCents",
+      p.created_at AS "createdAt", p.archived_at AS "archivedAt"
+    FROM modulo_insumos_production p
+    JOIN modulo_insumos_instructive i
+      ON i.id = p.instruction_id AND i.organization_id = p.organization_id
+    LEFT JOIN catalog_product cp
+      ON cp.id = p.product_id AND cp.organization_id = p.organization_id
+    WHERE p.organization_id = ${input.organizationId}
+      ${input.from ? sql`AND p.created_at >= ${input.from.toISOString()}::timestamp` : sql``}
+      ${input.to ? sql`AND p.created_at <= ${input.to.toISOString()}::timestamp` : sql``}
+      ${input.productId ? sql`AND p.product_id = ${input.productId}` : sql``}
+      ${input.includeArchived ? sql`` : sql`AND p.archived_at IS NULL`}
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT ${limit + 1} OFFSET ${offset}
+  `);
+  const hasMore = rows.length > limit;
+  const elaboraciones = (rows.slice(0, limit) as Array<Record<string, unknown>>).map((row) => ({
+    id: String(row.id),
+    instructionId: String(row.instructionId),
+    instructionName: String(row.instructionName),
+    productId: row.productId === null ? null : String(row.productId),
+    productName: String(row.productName),
+    pieces: Number(row.pieces),
+    costCents: Number(row.costCents),
+    wasteCostCents: Number(row.wasteCostCents),
+    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : new Date(String(row.createdAt)).toISOString(),
+    archivedAt: row.archivedAt === null ? null : row.archivedAt instanceof Date ? row.archivedAt.toISOString() : new Date(String(row.archivedAt)).toISOString(),
+  }));
+  return { elaboraciones, hasMore };
+}
+
+export async function archiveModuloProduction(
+  organizationId: string,
+  productionId: string,
+  archived: boolean
+): Promise<void> {
+  const rows = await getDb().update(moduloInsumosProduction)
+    .set({ archivedAt: archived ? new Date() : null })
+    .where(and(
+      eq(moduloInsumosProduction.organizationId, organizationId),
+      eq(moduloInsumosProduction.id, productionId),
+    ))
+    .returning({ id: moduloInsumosProduction.id });
+  if (!rows[0]) throw new ModuloInsumosError("production_not_found", "Elaboración no encontrada.");
+}

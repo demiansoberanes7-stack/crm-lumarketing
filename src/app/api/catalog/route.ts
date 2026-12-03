@@ -11,6 +11,7 @@ import {
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import { costSummariesByProducts } from "@/server/catalog/costs";
+import { linkedContactsForProperties } from "@/server/offers/service";
 import {
   createCatalogProduct,
   listCatalogProducts,
@@ -42,6 +43,10 @@ export const GET = withAuth(async (session, req: Request) => {
     session.organizationId,
     products.map((p) => p.id)
   );
+  const linkedContacts = await linkedContactsForProperties(
+    session.organizationId,
+    products.filter((product) => product.tipo === "inmueble").map((product) => product.id)
+  );
 
   return Response.json({
     products: products.map((p) => ({
@@ -49,6 +54,8 @@ export const GET = withAuth(async (session, req: Request) => {
       primaryImage: images[p.id] ?? null,
       images: imagesByProduct[p.id] ?? [],
       costSummary: costs[p.id] ?? null,
+      linkedContactId: linkedContacts.get(p.id)?.contactId ?? null,
+      linkedContactName: linkedContacts.get(p.id)?.contactName ?? null,
     })),
   });
 });

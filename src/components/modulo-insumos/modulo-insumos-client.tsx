@@ -42,6 +42,18 @@ type Instruction = {
   updatedAt: string;
 };
 type ProductOption = { id: string; name: string; recipeLines: number };
+type Production = {
+  id: string;
+  instructionId: string;
+  instructionName: string;
+  productId: string | null;
+  productName: string;
+  pieces: number;
+  costCents: number;
+  wasteCostCents: number;
+  createdAt: string;
+  archivedAt: string | null;
+};
 type ProjectedLine = Omit<InstructionLine, "name" | "unit"> & {
   nombre: string;
   unidad: string;
@@ -125,7 +137,16 @@ export function ModuloInsumosClient() {
   const [materialPrice, setMaterialPrice] = useState("");
   const [materialMinimum, setMaterialMinimum] = useState("");
   const [materialQuantity, setMaterialQuantity] = useState("");
+  const [productions, setProductions] = useState<Production[]>([]);
+  const [productionFrom, setProductionFrom] = useState("");
+  const [productionTo, setProductionTo] = useState("");
+  const [productionProductId, setProductionProductId] = useState("");
+  const [includeArchivedProductions, setIncludeArchivedProductions] = useState(false);
+  const [productionOffset, setProductionOffset] = useState(0);
+  const [productionsHaveMore, setProductionsHaveMore] = useState(false);
+  const [loadingProductions, setLoadingProductions] = useState(false);
   const projectionRequest = useRef(0);
+  const productionRequest = useRef(0);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -153,6 +174,30 @@ export function ModuloInsumosClient() {
   }, [selectedInstructionId]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  const loadProductions = useCallback(async (offset = 0, append = false) => {
+    const requestId = ++productionRequest.current;
+    setLoadingProductions(true);
+    const params = new URLSearchParams({ offset: String(offset) });
+    if (productionFrom) params.set("from", productionFrom);
+    if (productionTo) params.set("to", productionTo);
+    if (productionProductId) params.set("productId", productionProductId);
+    if (includeArchivedProductions) params.set("archived", "true");
+    try {
+      const response = await fetch(`/api/modulo-insumos/elaboraciones?${params}`, { cache: "no-store" });
+      const data = await responseData<{ elaboraciones: Production[]; hasMore: boolean; nextOffset: number | null }>(response);
+      if (requestId !== productionRequest.current) return;
+      setProductions((current) => append ? [...current, ...data.elaboraciones] : data.elaboraciones);
+      setProductionOffset(data.nextOffset ?? offset + data.elaboraciones.length);
+      setProductionsHaveMore(data.hasMore);
+    } catch (caught) {
+      if (requestId === productionRequest.current) setError(caught instanceof Error ? caught.message : "No se pudo cargar el historial.");
+    } finally {
+      if (requestId === productionRequest.current) setLoadingProductions(false);
+    }
+  }, [includeArchivedProductions, productionFrom, productionProductId, productionTo]);
+
+  useEffect(() => { void loadProductions(0); }, [loadProductions]);
 
   const filteredMaterials = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("es-MX");
@@ -375,12 +420,35 @@ export function ModuloInsumosClient() {
       const data = await responseData<{ duplicate: boolean; productionId: string }>(response);
       setNotice(data.duplicate ? "Esta operación ya estaba registrada; no se volvió a descontar." : "Elaboración registrada en el módulo de Insumos.");
       await refresh();
+      await loadProductions(0);
       setProjection(await responseData<{ projection: Projection }>(await fetch("/api/modulo-insumos/proyeccion", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ instructionId: selectedInstruction.id, pieces }),
       })).then((result) => result.projection));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "No se pudo registrar la elaboración.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function archiveProduction(production: Production) {
+    const archived = !production.archivedAt;
+    const action = archived ? "archivar" : "restaurar";
+    if (!window.confirm(`¿${archived ? "Archivar" : "Restaurar"} el registro de ${production.pieces} piezas de «${production.productName}»? El historial y el consumo de inventario se conservarán.`)) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/modulo-insumos/elaboraciones/${production.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ archived }),
+      });
+      await responseData(response);
+      setNotice(archived ? "Elaboración archivada; el consumo de insumos se conserva." : "Elaboración restaurada al historial activo.");
+      await loadProductions(0);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : `No se pudo ${action} la elaboración.`);
     } finally {
       setSaving(false);
     }
@@ -436,7 +504,19 @@ export function ModuloInsumosClient() {
                           </div>
                         </td>
                         <td className={`py-3 text-right font-semibold tabular-nums ${low ? "text-danger-text" : "text-info-text"}`}>
-                          {material.currentQuantity === null ? "Sin capturar" : `${numberText(material.currentQuantity)} ${material.unit}`}
+                          <div className="flex items-center justify-end gap-2">
+                            <span>{material.currentQuantity === null ? "Sin capturar" : `${numberText(material.currentQuantity)} ${material.unit}`}</span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={saving}
+                              aria-label={`Editar cantidad de inventario de ${material.name}`}
+                              onClick={() => abrirMaterial(material)}
+                            >
+                              <Pencil className="mr-1 h-3.5 w-3.5" />Editar
+                            </Button>
+                          </div>
                         </td>
                       </tr>;
                     })}
@@ -523,6 +603,42 @@ export function ModuloInsumosClient() {
                   </div>
                   <p className="mt-3 rounded-xl bg-subtle px-4 py-3 text-xs text-muted-foreground">Proyección de solo lectura. Registrar añade una elaboración y sus movimientos al módulo; no modifica el stock de productos terminados.</p>
                 </>
+              )}
+            </section>
+
+            <section className="form-dialog-section" data-elaboration-history>
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="form-dialog-section-title">Historial de elaboraciones</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">Consulta consumos registrados; archivar sólo oculta el registro, no revierte el inventario.</p>
+                </div>
+                <Badge variant="outline">{productions.length}{productionsHaveMore ? "+" : ""} registros</Badge>
+              </div>
+              <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(220px,1.3fr)_auto]">
+                <label className="grid gap-1 text-xs font-medium text-muted-foreground">Desde<Input aria-label="Filtrar elaboraciones desde" type="date" value={productionFrom} onChange={(event) => setProductionFrom(event.target.value)} /></label>
+                <label className="grid gap-1 text-xs font-medium text-muted-foreground">Hasta<Input aria-label="Filtrar elaboraciones hasta" type="date" value={productionTo} onChange={(event) => setProductionTo(event.target.value)} /></label>
+                <label className="grid gap-1 text-xs font-medium text-muted-foreground">Producto<select aria-label="Filtrar elaboraciones por producto" className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground" value={productionProductId} onChange={(event) => setProductionProductId(event.target.value)}><option value="">Todos los productos</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
+                <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={includeArchivedProductions} onChange={(event) => setIncludeArchivedProductions(event.target.checked)} className="h-4 w-4 accent-primary" />Incluir archivadas</label>
+              </div>
+              {loadingProductions && productions.length === 0 ? <p role="status" className="text-sm text-muted-foreground">Cargando historial…</p> : productions.length === 0 ? (
+                <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">No hay elaboraciones con estos filtros.</p>
+              ) : (
+                <div className="space-y-2">
+                  {productions.map((production) => <article key={production.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${production.archivedAt ? "bg-subtle opacity-75" : "bg-card"}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-semibold">{production.productName}</h3>
+                        {production.archivedAt && <Badge variant="secondary">Archivada</Badge>}
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{production.instructionName} · {production.pieces} pieza{production.pieces === 1 ? "" : "s"} · {new Date(production.createdAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}</p>
+                      <p className="mt-1 text-xs tabular-nums text-muted-foreground">Costo: {money(production.costCents)} · Merma: {money(production.wasteCostCents)}</p>
+                    </div>
+                    <Button type="button" size="sm" variant={production.archivedAt ? "outline" : "ghost"} disabled={saving} onClick={() => void archiveProduction(production)}>
+                      {production.archivedAt ? "Restaurar" : "Archivar"}
+                    </Button>
+                  </article>)}
+                  {productionsHaveMore && <div className="flex justify-center pt-2"><Button type="button" variant="outline" disabled={loadingProductions} onClick={() => void loadProductions(productionOffset, true)}>{loadingProductions ? "Cargando…" : "Cargar más"}</Button></div>}
+                </div>
               )}
             </section>
           </div>

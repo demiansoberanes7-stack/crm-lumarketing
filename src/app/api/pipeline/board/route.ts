@@ -5,11 +5,13 @@ import { scoped } from "@/lib/db/tenant";
 import { isPipeline } from "@/lib/pipeline";
 import { getBranding } from "@/server/branding";
 import { listPipelineStages } from "@/server/leads/pipeline";
+import { ensureReadSchema } from "@/server/read-schema";
 
 export const dynamic = "force-dynamic";
 
 /** Datos completos del kanban: etapas ordenadas + tarjetas con su contacto. */
 export const GET = withAuth(async (session, req: Request) => {
+  await ensureReadSchema();
   const db = getDb();
   const requested = new URL(req.url).searchParams.get("pipeline");
   const pipeline = isPipeline(requested) ? requested : "prospectos";

@@ -10,6 +10,7 @@ import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { upsertFicha } from "@/server/bot/ficha";
 import { effectiveSource } from "@/server/contact-source";
 import { validateProjectMember } from "@/server/projects/members";
+import { ensureReadSchema } from "@/server/read-schema";
 import type { FichaDto, PriorityValue } from "@/lib/types";
 
 export function serializeContact(
@@ -57,6 +58,7 @@ export async function getContactById(
   organizationId: string,
   contactId: string
 ) {
+  await ensureReadSchema();
   const db = getDb();
   const rows = await db
     .select()
@@ -143,6 +145,7 @@ export type CreateContactResult =
 export async function createContact(
   input: CreateContactInput
 ): Promise<CreateContactResult> {
+  await ensureReadSchema();
   const medium = normalizeMedium({
     medium: input.medium ?? null,
     mediumDetail: input.mediumDetail ?? null,
@@ -275,6 +278,7 @@ export type UpdateContactResult =
 export async function updateContact(
   input: UpdateContactInput
 ): Promise<UpdateContactResult> {
+  await ensureReadSchema();
   const current = await getContactById(input.organizationId, input.contactId);
   if (!current) {
     return { ok: false, code: "not_found", message: "Contacto no encontrado" };

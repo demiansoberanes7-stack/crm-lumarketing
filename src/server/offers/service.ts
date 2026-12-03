@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -7,6 +7,28 @@ import { validateProjectMember } from "@/server/projects/members";
 import { ensurePropertyOffersSchema } from "./schema";
 
 export type PropertyOfferEventKind = "oferta_inicial" | "contraoferta" | "aceptada" | "rechazada" | "nota";
+
+/** Último contacto que quedó vinculado a cada propiedad mediante una oferta. */
+export async function linkedContactsForProperties(organizationId: string, propertyIds: string[]) {
+  if (!propertyIds.length) return new Map<string, { contactId: string; contactName: string }>();
+  await ensurePropertyOffersSchema();
+  const rows = await getDb().select({
+    propertyId: schema.propertyOffer.propertyId,
+    contactId: schema.propertyOffer.contactId,
+    contactName: schema.contact.name,
+  }).from(schema.propertyOffer)
+    .innerJoin(schema.contact, and(
+      eq(schema.contact.id, schema.propertyOffer.contactId),
+      eq(schema.contact.organizationId, organizationId)
+    ))
+    .where(scoped(schema.propertyOffer.organizationId, organizationId, inArray(schema.propertyOffer.propertyId, propertyIds)))
+    .orderBy(desc(schema.propertyOffer.updatedAt), desc(schema.propertyOffer.createdAt));
+  const linked = new Map<string, { contactId: string; contactName: string }>();
+  for (const row of rows) {
+    if (!linked.has(row.propertyId)) linked.set(row.propertyId, { contactId: row.contactId, contactName: row.contactName });
+  }
+  return linked;
+}
 
 export async function listPropertyOffers(organizationId: string) {
   await ensurePropertyOffersSchema();

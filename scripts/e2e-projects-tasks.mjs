@@ -70,6 +70,14 @@ try {
   }
   check("usuario E2E tiene organización de fixture", !!membership);
   const orgId = membership.organization_id;
+  // Simula una instancia que conserva esquema anterior pese a ejecutar la nueva
+  // aplicación; los readers críticos deben reparar esas columnas aditivas.
+  await sql`ALTER TABLE contact DROP COLUMN IF EXISTS customer_status`;
+  await sql`ALTER TABLE contact DROP COLUMN IF EXISTS customer_since`;
+  await sql`ALTER TABLE lead DROP COLUMN IF EXISTS is_primary`;
+  await sql`ALTER TABLE lead DROP COLUMN IF EXISTS archived_at`;
+  await sql`ALTER TABLE project_task DROP COLUMN IF EXISTS archived_at`;
+  check("fixture simula columnas de lectura/migración ausentes", true);
   const customerPhone = `52155${String(Date.now()).slice(-10)}`;
   const customerCreated = await api("/api/contacts", "POST", {
     name: `Cliente E2E ${suffix}`, phone: customerPhone, isCustomer: true,
@@ -94,6 +102,58 @@ try {
   check("el tablero del pipeline carga sus etapas y leads", pipelineBoard.status === 200 && Array.isArray(pipelineBoard.data.stages) && Array.isArray(pipelineBoard.data.leads));
   const inbox = await api("/api/conversations");
   check("la bandeja carga conversaciones", inbox.status === 200 && Array.isArray(inbox.data.conversations));
+  const linkedProperty = await api("/api/catalog", "POST", {
+    name: `Propiedad vinculada ${suffix}`, tipo: "inmueble", price: 25_000_000,
+  });
+  check("crear propiedad para vínculo de expediente", linkedProperty.status === 201);
+  const linkedOffer = await api("/api/ofertas", "POST", {
+    contactId: customerId, propertyId: linkedProperty.data.product.id,
+  });
+  check("vincular cliente y propiedad mediante oferta", linkedOffer.status === 201);
+  const catalogWithLinkedContact = await api("/api/catalog");
+  const linkedCatalogProperty = catalogWithLinkedContact.data.products.find((product) => product.id === linkedProperty.data.product.id);
+  check("catálogo expone el cliente vinculado a la propiedad", linkedCatalogProperty?.linkedContactId === customerId);
+  const unlinkedProperty = await api("/api/catalog", "POST", {
+    name: `Propiedad sin cliente ${suffix}`, tipo: "inmueble", price: 10_000_000,
+  });
+  const catalogWithoutOffer = await api("/api/catalog");
+  check("propiedad sin oferta no inventa cliente vinculado", catalogWithoutOffer.data.products.find((product) => product.id === unlinkedProperty.data.product.id)?.linkedContactId == null);
+  const moduleProduct = await api("/api/catalog", "POST", { name: `Producto Insumos ${suffix}`, price: 100 });
+  check("crear producto para historial de elaboraciones", moduleProduct.status === 201);
+  const moduleMaterial = await api("/api/modulo-insumos", "POST", {
+    name: `Material E2E ${suffix}`, unit: "kg", unitPriceCents: 100,
+    minimumQuantity: 1, openingQuantity: 100,
+  });
+  check("crear insumo con existencia inicial", moduleMaterial.status === 201);
+  const materialId = moduleMaterial.data.insumo.id;
+  const adjustedMaterial = await api(`/api/modulo-insumos/insumos/${materialId}`, "PATCH", { targetQuantity: 120 });
+  check("editar cantidad de inventario registra ajuste", adjustedMaterial.status === 200 && adjustedMaterial.data.insumo.currentQuantity === 120);
+  const instructionId = `e2e_instruction_${suffix}`;
+  const instructionVersionId = `e2e_instruction_version_${suffix}`;
+  await sql`INSERT INTO modulo_insumos_instructive (id, organization_id, product_id, name, active)
+    VALUES (${instructionId}, ${orgId}, ${moduleProduct.data.product.id}, ${`Instructivo ${suffix}`}, true)`;
+  await sql`INSERT INTO modulo_insumos_instruction_version (id, organization_id, instruction_id, version, instructions_text, lines)
+    VALUES (${instructionVersionId}, ${orgId}, ${instructionId}, 1, '', ${JSON.stringify([{
+      id: `e2e_line_${suffix}`, materialId, sourceCostLineId: null,
+      name: `Material E2E ${suffix}`, quantity: "1", unit: "kg", unitPriceCents: 100, wastePercent: "0",
+    }])}::jsonb)`;
+  const production = await api("/api/modulo-insumos/elaboraciones", "POST", {
+    instructionId, pieces: 2, idempotencyKey: `e2e_production_${suffix}`,
+  });
+  check("registrar elaboración con descuento de inventario", production.status === 201);
+  const productionDate = new Date().toISOString().slice(0, 10);
+  const productionHistory = await api(`/api/modulo-insumos/elaboraciones?from=${productionDate}&to=${productionDate}&productId=${moduleProduct.data.product.id}`);
+  if (!productionHistory.data.elaboraciones?.some((row) => row.id === production.data.productionId)) console.error("historial producción E2E", productionHistory.status, productionHistory.data, { productionId: production.data.productionId, productId: moduleProduct.data.product.id, productionDate });
+  check("filtrar historial por fecha y producto", productionHistory.status === 200 && productionHistory.data.elaboraciones.some((row) => row.id === production.data.productionId));
+  const archivedProduction = await api(`/api/modulo-insumos/elaboraciones/${production.data.productionId}`, "PATCH", { archived: true });
+  check("archivar elaboración conserva registro", archivedProduction.status === 200);
+  const activeHistory = await api("/api/modulo-insumos/elaboraciones");
+  check("registro archivado se oculta del historial activo", !activeHistory.data.elaboraciones.some((row) => row.id === production.data.productionId));
+  const archivedHistory = await api("/api/modulo-insumos/elaboraciones?archived=true");
+  check("registros archivados se pueden consultar", archivedHistory.status === 200 && archivedHistory.data.elaboraciones.some((row) => row.id === production.data.productionId));
+  await api(`/api/modulo-insumos/elaboraciones/${production.data.productionId}`, "PATCH", { archived: false });
+  const materialAfterArchive = (await api(`/api/modulo-insumos?q=${encodeURIComponent(`Material E2E ${suffix}`)}`)).data.insumos[0];
+  check("archivar y restaurar no revierte el consumo de inventario", materialAfterArchive?.currentQuantity === 118);
   await sql`INSERT INTO organization (id, name, slug, created_at) VALUES (${otherOrg}, 'Organización externa de prueba', ${otherOrg}, now())`;
   await sql`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at) VALUES
     (${teamUser}, 'Responsable de prueba', ${teamUser + '@zorro.test'}, false, now(), now()),
