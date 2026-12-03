@@ -3,7 +3,7 @@
  * Plugin Name: Lumark Connect
  * Plugin URI: https://lumarkpropiedades.com/
  * Description: Vincula WordPress con Lumark CRM usando solo URL y API Key. Sincroniza productos o propiedades autorizados, webhooks firmados y diseño configurable.
- * Version: 2.5.3
+ * Version: 2.5.4
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * License: MIT
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('LUMARK_CONNECT_VERSION', '2.5.3');
+define('LUMARK_CONNECT_VERSION', '2.5.4');
 define('LUMARK_CONNECT_FILE', __FILE__);
 define('LUMARK_CONNECT_PATH', plugin_dir_path(__FILE__));
 define('LUMARK_CONNECT_URL', plugin_dir_url(__FILE__));
@@ -112,6 +112,7 @@ function lumark_connect_activate(): void {
         'price_color' => '#9a7134',
         'title_color' => '#0f3d3e',
         'text_color' => '#5b6670',
+        'button_text_color' => '#b98a4b',
         'font_family' => 'inherit',
         'title_font_family' => 'Poppins, sans-serif',
         'font_size' => '15px',

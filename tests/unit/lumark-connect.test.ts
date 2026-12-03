@@ -85,7 +85,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.3"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.4"');
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
   });
 
@@ -115,6 +115,32 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(render).toContain("'bedrooms', 'bedroom'");
     expect(render).toContain("'bathrooms', 'bathroom'");
     expect(css).toContain(".lumark-card__property-stats svg");
+  });
+
+  it("deja los controles en Diseño y elimina la vista previa de tarjetas", () => {
+    const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
+    const script = read("plugin", "lumark-connect", "assets", "lumark-admin.js");
+    const css = read("plugin", "lumark-connect", "assets", "lumark-admin.css");
+    expect(admin).toContain("data-design-color");
+    expect(admin).toContain('name="font_family"');
+    expect(admin).not.toContain('id="lumark-preview"');
+    expect(admin).not.toContain('data-device="');
+    expect(script).not.toContain("setPreviewSetting");
+    expect(script).not.toContain("data-device");
+    expect(css).not.toContain(".lumark-preview");
+    expect(css).not.toContain(".lumark-devices");
+  });
+
+  it("permite configurar el color del texto del botón de contacto", () => {
+    const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
+    const render = read("plugin", "lumark-connect", "includes", "class-lumark-render.php");
+    const css = read("plugin", "lumark-connect", "assets", "lumark-connect.css");
+    const boot = read("plugin", "lumark-connect", "lumark-connect.php");
+    expect(admin).toContain("Color del texto del botón de contacto");
+    expect(admin).toContain("'button_text_color'");
+    expect(render).toContain("--lm-button-text:");
+    expect(css).toContain("color:var(--lm-button-text,var(--lm-secondary,#b98a4b))");
+    expect(boot).toContain("'button_text_color' => '#b98a4b'");
   });
 
   it("permite elegir tipos, categorías y productos por integración", () => {

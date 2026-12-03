@@ -13,6 +13,7 @@ final class Lumark_Connect_Render {
             . '--lm-price:' . esc_attr($s['price_color'] ?? '#9a7134') . ';'
             . '--lm-title-color:' . esc_attr($s['title_color'] ?? ($s['primary_color'] ?? '#0f3d3e')) . ';'
             . '--lm-text:' . esc_attr($s['text_color'] ?? '#5b6670') . ';'
+            . '--lm-button-text:' . esc_attr($s['button_text_color'] ?? ($s['secondary_color'] ?? '#b98a4b')) . ';'
             . '--lm-font:' . esc_attr($s['font_family'] ?? 'inherit') . ';'
             . '--lm-title-font:' . esc_attr($s['title_font_family'] ?? 'Poppins, sans-serif') . ';'
             . '--lm-size:' . esc_attr($s['font_size'] ?? '15px') . ';'

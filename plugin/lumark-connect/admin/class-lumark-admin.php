@@ -108,7 +108,7 @@ final class Lumark_Connect_Admin {
         foreach (['button_text', 'font_family', 'title_font_family', 'font_size', 'image_ratio', 'border_radius', 'box_shadow', 'spacing'] as $key) {
             if (isset($_POST[$key])) $changes[$key] = sanitize_text_field(wp_unslash($_POST[$key]));
         }
-        foreach (['primary_color', 'secondary_color', 'price_color', 'title_color', 'text_color'] as $key) {
+        foreach (['primary_color', 'secondary_color', 'price_color', 'title_color', 'text_color', 'button_text_color'] as $key) {
             if (!isset($_POST[$key])) continue;
             $color = sanitize_hex_color(wp_unslash($_POST[$key]));
             if ($color) $changes[$key] = $color;
@@ -363,7 +363,7 @@ final class Lumark_Connect_Admin {
 
     private function tab_diseno(): void {
         $s = Lumark_Connect_Permissions::settings();
-        echo '<h2>Diseño</h2><p class="lumark-hint">Ajusta colores, tipografía y medidas con controles visuales; la vista previa se actualiza al instante.</p><div class="lumark-design">';
+        echo '<h2>Diseño</h2><p class="lumark-hint">Ajusta colores, tipografía y medidas del inventario.</p><div class="lumark-design">';
         echo '<div class="lumark-design-form">';
         foreach ([
             'primary_color' => ['label' => __('Color primario', 'lumark-connect'), 'default' => '#0f3d3e'],
@@ -371,6 +371,7 @@ final class Lumark_Connect_Admin {
             'price_color' => ['label' => __('Color de precios', 'lumark-connect'), 'default' => '#9a7134'],
             'title_color' => ['label' => __('Color de títulos', 'lumark-connect'), 'default' => '#0f3d3e'],
             'text_color' => ['label' => __('Color del texto', 'lumark-connect'), 'default' => '#5b6670'],
+            'button_text_color' => ['label' => __('Color del texto del botón de contacto', 'lumark-connect'), 'default' => '#b98a4b'],
         ] as $key => $setting) {
             $color = sanitize_hex_color((string) ($s[$key] ?? $setting['default'])) ?: $setting['default'];
             printf('<label class="lumark-field"><span>%s</span><span class="lumark-color-control"><input type="color" name="%s" data-design-color="%s" value="%s"><input type="text" data-color-text="%s" value="%s" maxlength="7" aria-label="%s HEX"></span></label>',
@@ -403,23 +404,7 @@ final class Lumark_Connect_Admin {
         printf('<label class="lumark-field"><span>%s</span><input name="button_text" data-design-setting="button_text" value="%s" maxlength="40"></label>', esc_html__('Texto del botón de contacto', 'lumark-connect'), esc_attr((string) ($s['button_text'] ?? __('Consultar por WhatsApp', 'lumark-connect'))));
         $this->number('columns', __('Columnas', 'lumark-connect'), (int) ($s['columns'] ?? 3));
         echo '<label class="lumark-field"><span>' . esc_html__('CSS personalizado', 'lumark-connect') . '</span><textarea name="custom_css" rows="5">' . esc_textarea((string) ($s['custom_css'] ?? '')) . '</textarea></label>';
-        echo '</div><div class="lumark-preview-wrap">';
-        echo '<div class="lumark-devices"><button type="button" data-device="desktop">Escritorio</button><button type="button" data-device="tablet">Tablet</button><button type="button" data-device="mobile">Móvil</button></div>';
-        $items = Lumark_Connect_Sync::items();
-        $demo = $items ? array_slice($items, 0, 3) : [[
-            'id' => 'demo', 'name' => __('Propiedad de ejemplo', 'lumark-connect'),
-            'descripcion' => __('Departamento con espacios amplios y excelente ubicación.', 'lumark-connect'),
-            'precio' => 1540000, 'moneda' => 'MXN', 'estado' => 'Disponible',
-            'caracteristicas' => [
-                'Ubicación' => 'Pacífico, Tijuana', 'Operación' => 'Venta', 'Subtipo' => 'Departamento',
-                'Recámaras' => '2', 'Baños' => '1', 'Financiamiento' => 'Crédito hipotecario',
-            ],
-        ]];
-        if (!$items) echo '<p class="lumark-hint">' . esc_html__('Vista previa con datos de demostración.', 'lumark-connect') . '</p>';
-        echo '<div class="lumark-preview" id="lumark-preview">';
-        echo '<div class="lumark-inventory lumark-cols-' . (int) ($s['columns'] ?? 3) . '" style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">';
-        foreach ($demo as $item) echo Lumark_Connect_Render::card((array) $item);
-        echo '</div></div></div></div>';
+        echo '</div></div>';
     }
 
     private function tab_whatsapp(): void {
