@@ -1,4 +1,4 @@
-# Lumark Connect 2.5.2
+# Lumark Connect 2.5.3
 
 Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
 La conexión requiere únicamente **una clave de conexión** que incluye la URL del CRM.
@@ -52,6 +52,9 @@ configurar endpoints, headers ni secretos de firma.
 ```
 
 ## Registro de cambios
+
+### 2.5.3
+- Muestra recámaras y baños con iconos en las tarjetas de propiedades.
 
 ### 2.5.2
 - Permite elegir el color del texto, el color de los títulos y la tipografía de los títulos.

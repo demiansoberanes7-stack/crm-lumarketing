@@ -66,7 +66,11 @@ final class Lumark_Connect_Render {
                     . '$<span itemprop="price">' . esc_html(number_format((float) $property['precio'], 0, '.', ',')) . '</span> '
                     . '<span itemprop="priceCurrency">' . esc_html((string) ($property['moneda'] ?? 'MXN')) . '</span></p>';
             }
-            if ($featuresAllowed) $html .= self::cardHighlights((array) ($property['caracteristicas'] ?? []));
+            if ($featuresAllowed) {
+                $features = (array) ($property['caracteristicas'] ?? []);
+                $html .= self::propertyStats($features);
+                $html .= self::cardHighlights($features, false);
+            }
             $status = self::availabilityText($property, $fields);
             if ($status !== '') {
                 $html .= '<p class="lumark-card__availability ' . esc_attr(self::statusClass($status)) . '"><span aria-hidden="true">●</span> ' . esc_html($status) . '</p>';
@@ -169,7 +173,28 @@ final class Lumark_Connect_Render {
         return '';
     }
 
-    private static function cardHighlights(array $features): string {
+    private static function propertyStats(array $features): string {
+        $item = ['caracteristicas' => $features];
+        $bedrooms = self::featureValue($item, ['recamaras', 'recámara', 'bedrooms', 'bedroom']);
+        $bathrooms = self::featureValue($item, ['banos', 'baño', 'bathrooms', 'bathroom']);
+        if ($bedrooms === '' && $bathrooms === '') return '';
+
+        $html = '<ul class="lumark-card__property-stats" aria-label="' . esc_attr__('Características principales', 'lumark-connect') . '">';
+        if ($bedrooms !== '') {
+            $html .= '<li aria-label="' . esc_attr(sprintf(__('%s recámaras', 'lumark-connect'), $bedrooms)) . '">'
+                . '<svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M3 18v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M3 14h18M5 9V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3M3 18v2m18-2v2"/></svg>'
+                . '<strong>' . esc_html($bedrooms) . '</strong><span>' . esc_html__('rec.', 'lumark-connect') . '</span></li>';
+        }
+        if ($bathrooms !== '') {
+            $bathroomLabel = (float) $bathrooms === 1.0 ? __('baño', 'lumark-connect') : __('baños', 'lumark-connect');
+            $html .= '<li aria-label="' . esc_attr(sprintf(__('%s %s', 'lumark-connect'), $bathrooms, $bathroomLabel)) . '">'
+                . '<svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M4 12V5a2 2 0 0 1 4 0v2m-4 5h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-2Zm3 7v2m10-2v2M8 7h4"/></svg>'
+                . '<strong>' . esc_html($bathrooms) . '</strong><span>' . esc_html($bathroomLabel) . '</span></li>';
+        }
+        return $html . '</ul>';
+    }
+
+    private static function cardHighlights(array $features, bool $includeRoomStats = true): string {
         $wanted = [
             ['label' => 'Operación', 'keys' => ['operacion', 'operation']],
             ['label' => 'Subtipo', 'keys' => ['subtipo', 'tipo de propiedad']],
@@ -180,6 +205,7 @@ final class Lumark_Connect_Render {
         ];
         $values = [];
         foreach ($wanted as $field) {
+            if (!$includeRoomStats && in_array($field['label'], ['Recámaras', 'Baños'], true)) continue;
             foreach ($features as $key => $value) {
                 $normalized = strtolower(remove_accents((string) $key));
                 $aliases = array_map(static fn($entry) => strtolower(remove_accents((string) $entry)), $field['keys']);

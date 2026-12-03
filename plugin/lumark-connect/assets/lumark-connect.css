@@ -30,6 +30,10 @@
 .lumark-card__highlights{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}
 .lumark-card__highlights li{display:flex;align-items:baseline;gap:4px;border-radius:999px;background:#f4f6f7;padding:7px 11px;color:var(--lm-text,#5b6670);font-size:.84em}
 .lumark-card__highlights strong{color:var(--lm-text,#26313b);font-weight:700}
+.lumark-card__property-stats{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin:2px 0 0;padding:0;list-style:none;color:#46566e}
+.lumark-card__property-stats li{display:inline-flex;align-items:center;gap:7px;font-size:1.05em;line-height:1.35}
+.lumark-card__property-stats svg{width:24px;height:24px;flex:none;fill:none;stroke:var(--lm-secondary,#b98a4b);stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+.lumark-card__property-stats strong{font-weight:500}
 .lumark-card__availability{display:flex;align-items:center;gap:7px;margin:0;color:var(--lm-text,#5b6670);font-size:.95em}
 .lumark-card__availability.is-available span{color:#258451}.lumark-card__availability.is-pending span{color:#c68b25}.lumark-card__availability.is-unavailable span{color:#c44545}
 .lumark-card__field{margin:0;color:var(--lm-text,#5b6670);font-size:.9em;line-height:1.45}

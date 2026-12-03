@@ -85,7 +85,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.2"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.3"');
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
   });
 
@@ -103,6 +103,18 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(css).toContain("var(--lm-title-font");
     expect(css).toContain("var(--lm-text");
     expect(shortcodes).toContain("fonts.googleapis.com/css2?family=Poppins");
+  });
+
+  it("muestra recámaras y baños con iconos en las tarjetas de propiedades", () => {
+    const render = read("plugin", "lumark-connect", "includes", "class-lumark-render.php");
+    const css = read("plugin", "lumark-connect", "assets", "lumark-connect.css");
+    expect(render).toContain("private static function propertyStats(array $features): string");
+    expect(render).toContain("self::propertyStats($features)");
+    expect(render).toContain("__('rec.', 'lumark-connect')");
+    expect(render).toContain("__('baños', 'lumark-connect')");
+    expect(render).toContain("'bedrooms', 'bedroom'");
+    expect(render).toContain("'bathrooms', 'bathroom'");
+    expect(css).toContain(".lumark-card__property-stats svg");
   });
 
   it("permite elegir tipos, categorías y productos por integración", () => {

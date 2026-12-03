@@ -31,7 +31,7 @@ import { CONNECT_INVENTORY_TYPES, connectCatalogCategory } from "@/lib/connect/c
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 
 export const dynamic = "force-dynamic";
-const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.2";
+const LUMARK_CONNECT_PLUGIN_VERSION = "2.5.3";
 
 const createSchema = z.object({
   siteUrl: z.string().min(3).max(1024),
