@@ -119,8 +119,10 @@ export type ContactDto = {
   notes: string | null;
   /** Canal de transporte: whatsapp, instagram, messenger, tiktok, etc. */
   channel: string;
-  /** Estado comercial del contacto dentro de Clientes: prospecto o cliente activo. */
+  /** Tipo comercial: prospecto o cliente. */
   estado?: "prospecto" | "cliente";
+  /** Estado operativo del cliente, independiente de su oportunidad en pipeline. */
+  customerStatus?: "activo" | "pausado" | "cerrado" | "perdido" | null;
   /** Etapa del embudo del lead asociado; null si el contacto no tiene lead. */
   stageName: string | null;
   /** Monto del lead asociado (centavos); null si no se ha calificado. */

@@ -479,7 +479,7 @@ export function ExpedientesClient() {
                       <CardTitle className="text-sm">{contacto.name}</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-1 text-xs text-muted-foreground">
-                      <p>{contacto.phone ?? "Sin teléfono"}</p>
+                      <p>Contacto: {contacto.phone ?? "Sin teléfono"}</p>
                       {contacto.stageName && <Badge variant="outline">{contacto.stageName}</Badge>}
                       <p>Responsable: {contacto.assignedUserName ?? "Sin asignar"}</p>
                       {contacto.notes && <p className="line-clamp-2">{contacto.notes}</p>}

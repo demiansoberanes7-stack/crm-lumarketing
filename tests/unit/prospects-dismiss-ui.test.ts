@@ -16,13 +16,14 @@ describe("Clientes: estado comercial y descarte interno", () => {
   it("ofrece un filtro por estado dentro de Clientes", () => {
     expect(clientes).toContain('aria-label="Filtrar por estado"');
     expect(clientes).toContain('<option value="prospecto">Prospecto</option>');
-    expect(clientes).toContain('<option value="cliente">Cliente activo</option>');
+    expect(clientes).toContain('<option value="cliente">Todos los clientes</option>');
+    expect(clientes).toContain('<option value="activo">Cliente activo</option>');
     expect(clientes).toContain("params.set(\"estado\", estado)");
   });
 
   it("muestra el estado derivado en cada ficha", () => {
     expect(clientes).toContain('data-estado={c.estado ?? "prospecto"}');
-    expect(clientes).toContain('c.estado === "cliente" ? "Cliente activo" : "Prospecto"');
+    expect(clientes).toContain('c.estado === "cliente" ? `Cliente ${c.customerStatus ?? "activo"}` : "Prospecto"');
   });
 });
 

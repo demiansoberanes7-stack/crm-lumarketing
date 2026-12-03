@@ -26,6 +26,7 @@ export type ModuloInsumoDto = {
   minimumQuantity: number | null;
   currentQuantity: number | null;
   active: boolean;
+  updatedAt: string;
 };
 
 export type ModuloInstructiveDto = {
@@ -40,6 +41,7 @@ export type ModuloInstructiveDto = {
   lines: ModuloInsumosLine[];
   sourceRecipeHash: string | null;
   sourceChanged: boolean;
+  updatedAt: string;
 };
 
 export type ModuloProductOption = { id: string; name: string; recipeLines: number };
@@ -80,8 +82,8 @@ async function getModuleMaterials(organizationId: string, includeInactive = fals
   const rows = await db.execute(sql`
     SELECT m.id, m.name, m.unit, m.unit_price_cents AS "unitPriceCents",
            m.minimum_quantity AS "minimumQuantity", m.active,
-           m.inventory_initialized_at AS "inventoryInitializedAt",
-           CASE WHEN m.inventory_initialized_at IS NULL THEN NULL
+            m.inventory_initialized_at AS "inventoryInitializedAt", m.updated_at AS "updatedAt",
+            CASE WHEN m.inventory_initialized_at IS NULL THEN NULL
              ELSE COALESCE(SUM(mv.quantity_delta), 0)::numeric(14,4)::text END AS "currentQuantity"
     FROM modulo_insumos_material m
     LEFT JOIN modulo_insumos_movement mv
@@ -101,6 +103,9 @@ async function getModuleMaterials(organizationId: string, includeInactive = fals
       minimumQuantity: amount(r.minimumQuantity as string | number | null),
       currentQuantity: r.currentQuantity === null ? null : amount(r.currentQuantity as string | number),
       active: Boolean(r.active),
+      updatedAt: r.updatedAt instanceof Date
+        ? r.updatedAt.toISOString()
+        : String(r.updatedAt ?? new Date().toISOString()),
     };
   });
 }
@@ -216,6 +221,33 @@ export async function updateModuloInsumo(input: {
   return updated;
 }
 
+export async function deleteModuloInsumo(
+  organizationId: string,
+  materialId: string
+): Promise<{ deleted: boolean; archived: boolean }> {
+  return getDb().transaction(async (tx) => {
+    const rows = await tx.select({ id: moduloInsumosMaterial.id }).from(moduloInsumosMaterial)
+      .where(and(eq(moduloInsumosMaterial.organizationId, organizationId), eq(moduloInsumosMaterial.id, materialId)))
+      .limit(1)
+      .for("update");
+    if (!rows[0]) throw new ModuloInsumosError("material_not_found", "Insumo no encontrado.");
+    const movements = await tx.execute(sql`
+      SELECT count(*)::int AS count FROM modulo_insumos_movement
+      WHERE organization_id = ${organizationId} AND material_id = ${materialId}
+    `);
+    const count = Number((movements[0] as { count: number } | undefined)?.count ?? 0);
+    if (count > 0) {
+      await tx.update(moduloInsumosMaterial)
+        .set({ active: false, updatedAt: new Date() })
+        .where(and(eq(moduloInsumosMaterial.organizationId, organizationId), eq(moduloInsumosMaterial.id, materialId)));
+      return { deleted: false, archived: true };
+    }
+    await tx.delete(moduloInsumosMaterial)
+      .where(and(eq(moduloInsumosMaterial.organizationId, organizationId), eq(moduloInsumosMaterial.id, materialId)));
+    return { deleted: true, archived: false };
+  });
+}
+
 async function currentRecipe(organizationId: string, productId: string) {
   const db = getDb();
   const products = await db.execute(sql`
@@ -260,7 +292,7 @@ export async function availableModuloProducts(organizationId: string): Promise<M
 
 export async function listModuloInstructives(organizationId: string): Promise<ModuloInstructiveDto[]> {
   const rows = await getDb().execute(sql`
-    SELECT i.id, i.product_id AS "productId", p.name AS "productName", i.name, i.active,
+    SELECT i.id, i.product_id AS "productId", p.name AS "productName", i.name, i.active, i.updated_at AS "updatedAt",
       v.id AS "versionId", v.version, v.instructions_text AS "instructionsText", v.lines,
       v.source_recipe_hash AS "sourceRecipeHash"
     FROM modulo_insumos_instructive i
@@ -293,6 +325,9 @@ export async function listModuloInstructives(organizationId: string): Promise<Mo
       lines: Array.isArray(row.lines) ? row.lines as ModuloInsumosLine[] : [],
       sourceRecipeHash: row.sourceRecipeHash === null ? null : String(row.sourceRecipeHash),
       sourceChanged,
+      updatedAt: row.updatedAt instanceof Date
+        ? row.updatedAt.toISOString()
+        : String(row.updatedAt ?? new Date().toISOString()),
     };
   }));
 }

@@ -57,7 +57,7 @@ export function ContactsClient() {
    * sigue aquí aunque su oportunidad se quite del Pipeline.
    */
   const [query, setQuery] = useState("");
-  const [estado, setEstado] = useState<"todos" | "prospecto" | "cliente">("todos");
+  const [estado, setEstado] = useState<"todos" | "prospecto" | "cliente" | "activo" | "pausado" | "cerrado" | "perdido">("todos");
   const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<ContactDto | null>(null);
@@ -101,13 +101,15 @@ export function ContactsClient() {
     return () => clearTimeout(t);
   }, [refetch]);
 
-  async function patch(id: string, body: Record<string, unknown>) {
-    await fetch(`/api/contacts/${id}`, {
+  async function patch(id: string, body: Record<string, unknown>): Promise<boolean> {
+    const response = await fetch(`/api/contacts/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() => null);
+    if (!response?.ok) return false;
     void refetch();
+    return true;
   }
 
   async function deleteContact(id: string, name: string) {
@@ -166,7 +168,11 @@ export function ContactsClient() {
             >
               <option value="todos">Todos</option>
               <option value="prospecto">Prospecto</option>
-              <option value="cliente">Cliente activo</option>
+              <option value="cliente">Todos los clientes</option>
+              <option value="activo">Cliente activo</option>
+              <option value="pausado">Cliente pausado</option>
+              <option value="cerrado">Cliente cerrado</option>
+              <option value="perdido">Cliente perdido</option>
             </select>
           </label>
           <label className="flex items-center gap-2 text-xs text-text-2">
@@ -229,7 +235,7 @@ export function ContactsClient() {
               return (
                 <li
                   key={c.id}
-                  className="group relative flex flex-col rounded-xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+                  className="group relative flex h-full min-h-[330px] flex-col rounded-xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
                 >
                   {/* Menú de acciones */}
                   <div className="absolute right-2 top-2" onClick={(e) => e.stopPropagation()}>
@@ -289,7 +295,7 @@ export function ContactsClient() {
                         setViewing(c);
                       }
                     }}
-                    className="flex cursor-pointer flex-col items-center gap-2 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-[130px] cursor-pointer flex-col items-center gap-2 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <ContactAvatar name={c.name} seed={c.id} size="lg" />
                     <h3 className="w-full truncate text-center text-sm font-semibold" title={c.name}>
@@ -304,7 +310,7 @@ export function ContactsClient() {
                   </div>
 
                   {/* Datos de contacto */}
-                  <div className="space-y-1.5 border-t pt-3 text-xs text-muted-foreground">
+                  <div className="min-h-[76px] space-y-1.5 border-t pt-3 text-xs text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <Phone className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{c.phone ? formatPhone(c.phone) : "—"}</span>
@@ -322,7 +328,7 @@ export function ContactsClient() {
                   </div>
 
                   {/* Footer: canal + medio + fuente + acciones rápidas */}
-                  <div className="mt-3 flex items-center justify-between border-t pt-3">
+                  <div className="mt-auto flex min-h-[68px] items-center justify-between border-t pt-3">
                     <div className="flex flex-wrap gap-1">
                       <Badge variant="secondary" className="text-[10px]">{channelLabel}</Badge>
                       {med && <Badge variant="outline" className="text-[10px]">{med}</Badge>}
@@ -333,7 +339,7 @@ export function ContactsClient() {
                       )}
                       <Badge variant={c.assignedUserName ? "warning" : "secondary"} className="text-[10px]">Responsable: {c.assignedUserName ?? "Sin asignar"}</Badge>
                       <Badge variant="outline" data-estado={c.estado ?? "prospecto"} className="text-[10px]">
-                        {c.estado === "cliente" ? "Cliente activo" : "Prospecto"}
+                        {c.estado === "cliente" ? `Cliente ${c.customerStatus ?? "activo"}` : "Prospecto"}
                       </Badge>
                       {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
                     </div>
@@ -367,7 +373,7 @@ export function ContactsClient() {
           contact={editing}
           onClose={() => setEditing(null)}
           onSave={async (patchBody) => {
-            await patch(editing.id, patchBody);
+            if (!await patch(editing.id, patchBody)) throw new Error("No se pudo guardar el cliente.");
             setEditing(null);
           }}
         />
@@ -546,7 +552,13 @@ function ContactDetailDialog({
         : "neutral";
   const priorityTone: InsightTone =
     contact.priority === "alta" ? "critical" : contact.priority === "media" ? "attention" : "neutral";
-  const statusTone: InsightTone = contact.archivedAt ? "neutral" : "positive";
+  const statusTone: InsightTone = contact.archivedAt || contact.customerStatus === "perdido"
+    ? "critical"
+    : contact.customerStatus === "cerrado"
+      ? "neutral"
+      : contact.customerStatus === "pausado"
+        ? "attention"
+        : "positive";
   const sourceTone: InsightTone =
     contact.source?.source === "capturada" ? "positive" : contact.source ? "attention" : "neutral";
   const consentTone: InsightTone = optInAt ? "positive" : "attention";
@@ -604,7 +616,7 @@ function ContactDetailDialog({
             </>
           )}
           <DetailField label="Prioridad" value={contact.priority ?? null} tone={priorityTone} />
-          <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : "Activo"} tone={statusTone} />
+          <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : contact.estado === "cliente" ? contact.customerStatus ?? "Activo" : "Prospecto"} tone={statusTone} />
           <DetailField label="Responsable" value={contact.assignedUserName ?? "Sin asignar"} />
         </dl>
         </section>
@@ -725,6 +737,10 @@ function EditDialog({
 }) {
   const [name, setName] = useState(contact.name);
   const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.estado ?? "prospecto");
+  const [priority, setPriority] = useState(contact.priority ?? "");
+  const [customerStatus, setCustomerStatus] = useState(contact.customerStatus ?? "activo");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [phone, setPhone] = useState(contact.phone ?? "");
   const [assignedUserId, setAssignedUserId] = useState<string | null>(contact.assignedUserId ?? null);
   const [email, setEmail] = useState(((contact.ficha as Record<string, unknown>)?.email as string) ?? "");
@@ -797,6 +813,20 @@ function EditDialog({
             <p className="text-xs text-muted-foreground">
               Al guardar, su oportunidad se coloca en el pipeline de {tipo === "cliente" ? "clientes" : "prospectos"}.
             </p>
+          </div>
+          {tipo === "cliente" && (
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium" htmlFor="edit-customer-status">Estado del cliente</label>
+              <select id="edit-customer-status" value={customerStatus} onChange={(e) => setCustomerStatus(e.target.value as typeof customerStatus)} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
+                <option value="activo">Activo</option><option value="pausado">Pausado</option><option value="cerrado">Cerrado</option><option value="perdido">Perdido</option>
+              </select>
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="edit-priority">Prioridad</label>
+            <select id="edit-priority" value={priority} onChange={(e) => setPriority(e.target.value)} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
+              <option value="">Sin prioridad</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option>
+            </select>
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-email">
@@ -909,13 +939,12 @@ function EditDialog({
             Cancelar
           </Button>
           <Button
-            disabled={
-              !name.trim() ||
-              !normalizeMedium({ medium, mediumDetail }).ok ||
-              compraInvalida
-            }
-            onClick={() => {
-              const patch: Record<string, unknown> = { name: name.trim(), estado: tipo };
+            disabled={saving || !name.trim() || !normalizeMedium({ medium, mediumDetail }).ok || compraInvalida}
+            onClick={async () => {
+              setSaving(true);
+              setSaveError("");
+              const patch: Record<string, unknown> = { name: name.trim(), estado: tipo, priority: priority || null };
+              if (tipo === "cliente") patch.customerStatus = customerStatus;
               if (phone !== (contact.phone ?? "")) patch.phone = phone || null;
               if (assignedUserId !== (contact.assignedUserId ?? null)) patch.assignedUserId = assignedUserId;
               patch.medium = medium || null;
@@ -930,12 +959,19 @@ function EditDialog({
               if (email !== originalEmail) ficha.email = email || null;
               if (interests !== originalInterests) ficha.interests = interests || null;
               if (Object.keys(ficha).length > 0) patch.ficha = ficha;
-              void onSave(patch);
+              try {
+                await onSave(patch);
+              } catch (cause) {
+                setSaveError(cause instanceof Error ? cause.message : "No se pudo guardar el cliente.");
+              } finally {
+                setSaving(false);
+              }
             }}
           >
-            Guardar
+            {saving ? "Guardando…" : "Guardar"}
           </Button>
         </div>
+        {saveError && <p role="alert" className="mt-2 text-sm text-destructive">{saveError}</p>}
       </div>
     </div>
   );

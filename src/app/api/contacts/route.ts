@@ -28,6 +28,7 @@ export const GET = withAuth(async (session, req: Request) => {
   const soloClientes =
     estadoParam === "cliente" || url.searchParams.get("won") === "1";
   const soloProspectos = estadoParam === "prospecto";
+  const customerStatus = ["activo", "pausado", "cerrado", "perdido"].includes(estadoParam ?? "") ? estadoParam : null;
   const includeArchived = url.searchParams.get("archived") === "true";
 
   const db = getDb();
@@ -37,7 +38,8 @@ export const GET = withAuth(async (session, req: Request) => {
   // ambiguous"), y un join duplicaría contactos con más de un lead.
   const leadStages = await db
     .select({
-      contactId: schema.lead.contactId,
+        contactId: schema.lead.contactId,
+        isPrimary: schema.lead.isPrimary,
       stageName: schema.pipelineStage.name,
       stageKind: schema.pipelineStage.kind,
       priority: schema.lead.priority,
@@ -52,7 +54,8 @@ export const GET = withAuth(async (session, req: Request) => {
       scoped(
         schema.lead.organizationId,
         session.organizationId,
-        isNull(schema.lead.archivedAt)
+        isNull(schema.lead.archivedAt),
+        eq(schema.lead.isPrimary, true)
       )
     );
   const stageByContact = new Map(
@@ -101,7 +104,8 @@ export const GET = withAuth(async (session, req: Request) => {
         stageContactIds ? inArray(schema.contact.id, stageContactIds) : undefined,
         assignedUserId ? eq(schema.contact.assignedUserId, assignedUserId) : undefined,
         soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
-        soloProspectos ? isNull(schema.contact.customerSince) : undefined
+        soloProspectos ? isNull(schema.contact.customerSince) : undefined,
+        customerStatus ? eq(schema.contact.customerStatus, customerStatus) : undefined
       )
     )
     .orderBy(desc(schema.contact.updatedAt))

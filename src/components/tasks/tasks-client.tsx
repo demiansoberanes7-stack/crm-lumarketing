@@ -21,12 +21,13 @@ export function TasksClient() {
   const [projectId, setProjectId] = useState("");
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
     try {
       const [data, team, projectData] = await Promise.all([
-        taskRequest<{ tasks: Task[] }>("/api/tareas"),
+        taskRequest<{ tasks: Task[] }>("/api/tareas?archived=true"),
         taskRequest<{ members: CrmMember[] }>("/api/members"),
         taskRequest<{ projects: ProjectOption[] }>("/api/projects"),
       ]);
@@ -39,7 +40,13 @@ export function TasksClient() {
   const projects = projectsList.length
     ? projectsList.map((p) => [p.id, p.name] as const)
     : Array.from(new Map(tasks.map((t) => [t.projectId, t.projectName])).entries());
-  const visible = tasks.filter((t) => (!estado || t.estado === estado) && (!projectId || t.projectId === projectId) && (!assigneeId || t.assigneeId === assigneeId) && (!query.trim() || `${t.title} ${t.description ?? ""} ${t.projectName} ${t.assigneeName ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())));
+  const visible = tasks.filter((t) =>
+    (showArchived || !t.archivedAt)
+    && (!estado || t.estado === estado)
+    && (!projectId || t.projectId === projectId)
+    && (!assigneeId || t.assigneeId === assigneeId)
+    && (!query.trim() || `${t.title} ${t.description ?? ""} ${t.projectName} ${t.assigneeName ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()))
+  );
   return <>
     {showNew && (
       <NewTaskDialog
@@ -69,9 +76,13 @@ export function TasksClient() {
       <label className="text-sm">Filtrar estado<select className="mt-1 w-full rounded border bg-background p-2" value={estado} onChange={(e) => setEstado(e.target.value)}><option value="">Todos</option>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label className="text-sm">Filtrar proyecto<select className="mt-1 w-full rounded border bg-background p-2" value={projectId} onChange={(e) => setProjectId(e.target.value)}><option value="">Todos</option>{projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <MemberPicker label="Filtrar responsable" emptyLabel="Todos" members={members} value={assigneeId} onChange={setAssigneeId} />
+      <label className="flex items-end gap-2 pb-2 text-sm">
+        <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="h-4 w-4 accent-primary" />
+        Mostrar archivadas ({tasks.filter((task) => task.archivedAt).length})
+      </label>
     </div>
     {error && <p role="alert" className="text-destructive">{error}</p>}
-    {loading ? <p role="status">Cargando tareas…</p> : visible.length ? <ul className="space-y-3">{visible.map((task) => <TaskRow key={task.id} task={task} members={members} showProject onUpdated={() => void load()} />)}</ul> : <p>No hay tareas con estos filtros. Usa «Nueva tarea» para crear una.</p>}
+    {loading ? <p role="status">Cargando tareas…</p> : visible.length ? <ul className="space-y-3">{visible.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul> : <p>No hay tareas con estos filtros. Usa «Nueva tarea» para crear una.</p>}
     </div>
   </>;
 }

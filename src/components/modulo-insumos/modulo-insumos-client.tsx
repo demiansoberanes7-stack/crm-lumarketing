@@ -15,6 +15,7 @@ type Material = {
   minimumQuantity: number | null;
   currentQuantity: number | null;
   active: boolean;
+  updatedAt: string;
 };
 type InstructionLine = {
   id: string;
@@ -38,6 +39,7 @@ type Instruction = {
   lines: InstructionLine[];
   sourceRecipeHash: string | null;
   sourceChanged: boolean;
+  updatedAt: string;
 };
 type ProductOption = { id: string; name: string; recipeLines: number };
 type ProjectedLine = Omit<InstructionLine, "name" | "unit"> & {
@@ -72,6 +74,13 @@ function numberText(value: number | null | undefined, digits = 4): string {
   return value == null || !Number.isFinite(value)
     ? "—"
     : new Intl.NumberFormat("es-MX", { maximumFractionDigits: digits }).format(value);
+}
+
+function lastUpdated(iso: string | undefined): string {
+  if (!iso) return "Sin registro de cambios";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Sin registro de cambios";
+  return `Actualizado: ${date.toLocaleString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`;
 }
 
 function money(cents: number | null | undefined): string {
@@ -321,6 +330,27 @@ export function ModuloInsumosClient() {
     }
   }
 
+  async function eliminarInsumo(material: Material) {
+    const accepted = window.confirm(
+      `¿Eliminar «${material.name}»?\n\nSi ya tiene movimientos registrados no se borrará: quedará desactivado para conservar el historial.`
+    );
+    if (!accepted) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/modulo-insumos/insumos/${material.id}`, { method: "DELETE" });
+      const result = await responseData<{ ok: boolean; deleted: boolean; archived: boolean }>(response);
+      setNotice(result.deleted
+        ? `«${material.name}» se eliminó del catálogo.`
+        : `«${material.name}» tiene historial: se desactivó en lugar de borrarse.`);
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se pudo eliminar el insumo.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const projectionCanRegister = Boolean(
     projection && piecesText.trim() && Number.isInteger(Number(piecesText))
     && projection.lineas.length > 0 && projection.incompletos.length === 0
@@ -401,6 +431,8 @@ export function ModuloInsumosClient() {
                             {material.minimumQuantity === null ? <span>Mínimo sin capturar</span> : <span>Mínimo: {numberText(material.minimumQuantity)} {material.unit}</span>}
                             {low && <Badge variant="destructive">REABASTECER</Badge>}
                             {material.currentQuantity === null && <Badge variant="warning">Sin existencia inicial</Badge>}
+                            <span className="w-full text-[10px] text-muted-foreground">{lastUpdated(material.updatedAt)}</span>
+                            <button type="button" disabled={saving} className="text-[11px] font-semibold text-danger-text underline" onClick={() => void eliminarInsumo(material)}>Eliminar</button>
                           </div>
                         </td>
                         <td className={`py-3 text-right font-semibold tabular-nums ${low ? "text-danger-text" : "text-info-text"}`}>
@@ -432,6 +464,7 @@ export function ModuloInsumosClient() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{instruction.name}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">{instruction.productName ?? "Sin producto vinculado"} · v{instruction.version} · {instruction.lines.length} insumos</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">{lastUpdated(instruction.updatedAt)}</p>
                       {instruction.sourceChanged && <p className="mt-1 text-xs text-warning-text">La receta del catálogo cambió; esta versión del módulo conserva su propia copia.</p>}
                       {(!instruction.lines.length || instruction.lines.some((line) => line.quantity === null || line.wastePercent === null)) && <Badge className="mt-1" variant="warning">Incompleto</Badge>}
                     </div>
@@ -553,12 +586,34 @@ function InstructionEditor({
         <section className="form-dialog-section"><div className="flex items-center justify-between gap-2"><h3 className="form-dialog-section-title">Lista de insumos</h3><Button size="sm" variant="outline" onClick={onAddLine}><Plus className="mr-1 h-4 w-4" />Agregar insumo</Button></div>
           {!lines.length ? <p className="mt-3 text-sm text-muted-foreground">Instructivo incompleto: agrega al menos un insumo.</p> : <div className="mt-3 space-y-3">{lines.map((line, index) => {
             const material = materials.find((item) => item.id === line.materialId);
-            return <div key={line.id ?? `new-${index}`} className="grid gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(170px,1.5fr)_minmax(90px,.7fr)_minmax(90px,.7fr)_minmax(120px,.8fr)_auto]">
-              <label className="grid gap-1 text-xs font-semibold text-info-text">Insumo<select className="h-10 rounded-lg border border-info-soft bg-info-tint px-2 text-sm text-foreground" value={line.materialId} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, materialId: event.target.value } : row))}><option value="">Selecciona…</option>{materials.map((option) => <option key={option.id} value={option.id}>{option.name} · {option.unit}</option>)}</select></label>
-              <label className="grid gap-1 text-xs font-semibold text-warning-text">q por pieza<input className="h-10 rounded-lg border border-warning-soft bg-warning-tint px-2 text-right text-sm tabular-nums" type="number" min="0" step="0.0001" value={line.quantity} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, quantity: event.target.value } : row))} placeholder="q" /></label>
-              <label className="grid gap-1 text-xs font-semibold text-warning-text">Merma %<input className="h-10 rounded-lg border border-warning-soft bg-warning-tint px-2 text-right text-sm tabular-nums" type="number" min="0" max="100" step="0.0001" value={line.wastePercent} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, wastePercent: event.target.value } : row))} placeholder="Capturar" /></label>
-              <div className="grid content-start gap-1 text-xs font-semibold text-info-text">Precio maestro<span className="flex h-10 items-center rounded-lg bg-info-tint px-2 text-sm text-foreground">{material ? money(material.unitPriceCents) : "—"}</span></div>
-              <Button type="button" size="icon" variant="ghost" aria-label={`Quitar ${material?.name ?? "insumo"}`} className="self-end text-danger-text" onClick={() => onLines(lines.filter((_, at) => at !== index))}><X className="h-4 w-4" /></Button>
+            return <div key={line.id ?? `new-${index}`} className="space-y-3 rounded-xl border bg-subtle/40 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-info-text">
+                  Insumo
+                  <select className="h-11 w-full rounded-lg border border-info-soft bg-info-tint px-3 text-sm text-foreground" value={line.materialId} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, materialId: event.target.value } : row))}>
+                    <option value="">Selecciona un insumo…</option>
+                    {materials.map((option) => <option key={option.id} value={option.id}>{option.name} · {option.unit}</option>)}
+                  </select>
+                </label>
+                <Button type="button" size="icon" variant="ghost" aria-label={`Quitar ${material?.name ?? "insumo"}`} className="mt-5 shrink-0 text-danger-text" onClick={() => onLines(lines.filter((_, at) => at !== index))}><X className="h-4 w-4" /></Button>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <label className="grid gap-1 text-xs font-semibold text-warning-text">
+                  Cantidad por pieza (q) {material ? `· ${material.unit}` : ""}
+                  <input className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" type="number" min="0" step="0.0001" value={line.quantity} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, quantity: event.target.value } : row))} placeholder="0.000" />
+                  <span className="text-[10px] font-normal text-muted-foreground">Lo que se usa para fabricar 1 pieza.</span>
+                </label>
+                <label className="grid gap-1 text-xs font-semibold text-warning-text">
+                  Merma (%)
+                  <input className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" type="number" min="0" max="100" step="0.01" value={line.wastePercent} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, wastePercent: event.target.value } : row))} placeholder="Ej. 4" />
+                  <span className="text-[10px] font-normal text-muted-foreground">Escribe 4 para 4 %; vacío = incompleto.</span>
+                </label>
+                <div className="grid content-start gap-1 text-xs font-semibold text-info-text">
+                  Precio maestro
+                  <span className="flex h-11 w-full items-center justify-end rounded-lg bg-info-tint px-3 text-sm font-bold tabular-nums text-foreground">{material ? money(material.unitPriceCents) : "—"}</span>
+                  <span className="text-[10px] font-normal text-muted-foreground">Se toma del catálogo de insumos.</span>
+                </div>
+              </div>
             </div>;
           })}</div>}
         </section>

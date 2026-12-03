@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { TASK_STATES } from "@/lib/project-contract";
@@ -11,6 +12,7 @@ export type Task = {
   id: string; projectId: string; projectName: string; title: string; description: string | null;
   estado: keyof typeof TASK_STATES; assigneeId: string | null; assigneeName: string | null;
   priority: string | null; dueDate: string | null;
+  createdAt: string; updatedAt: string; archivedAt?: string | null;
 };
 
 export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
@@ -52,28 +54,68 @@ export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
   </form>;
 }
 
-export function TaskRow({ task, members, onUpdated, showProject }: { task: Task; members: CrmMember[]; onUpdated: () => void; showProject?: boolean }) {
+export function TaskRow({ task, members, onUpdated, showProject, archived = false }: {
+  task: Task;
+  members: CrmMember[];
+  onUpdated: () => void;
+  showProject?: boolean;
+  archived?: boolean;
+}) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function save(changes?: object) {
+  const date = (value: string) => new Date(value).toLocaleString("es-MX", {
+    day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+  async function save(changes?: object): Promise<boolean> {
     setBusy(true); setError("");
     try {
-      await taskRequest(`/api/projects/${task.projectId}/tasks/${task.id}`, { method: changes ? "PATCH" : "DELETE", headers: { "content-type": "application/json" }, body: changes ? JSON.stringify(changes) : undefined });
-      setDeleting(false); onUpdated();
+       await taskRequest(`/api/projects/${task.projectId}/tasks/${task.id}`, { method: changes ? "PATCH" : "DELETE", headers: { "content-type": "application/json" }, body: changes ? JSON.stringify(changes) : undefined });
+      setDeleting(false); onUpdated(); return true;
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo actualizar la tarea"); }
     finally { setBusy(false); }
+    return false;
   }
-  return <li className="space-y-3 rounded-md border p-3" aria-label={`Tarea: ${task.title}`}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className={`font-medium ${task.estado === "terminado" ? "text-muted-foreground line-through" : ""}`}>{task.title}</h3><div className="flex gap-2"><Button size="sm" variant="outline" disabled={busy} onClick={() => setEditing(!editing)}>Editar</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => setDeleting(true)}>Eliminar</Button></div></div>
-    {showProject && <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}`} className="text-sm underline">{task.projectName}</Link>}
-    {task.description && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{task.description}</p>}
-    <p className="text-xs text-muted-foreground">{task.priority ? `Prioridad ${task.priority}` : "Sin prioridad"}{task.dueDate ? ` · Vence ${task.dueDate.slice(0, 10)}` : ""}</p>
-    <div className="grid gap-3 sm:grid-cols-2">
-      <MemberPicker members={members} disabled={busy} value={task.assigneeId} onChange={(assigneeId) => void save({ assigneeId })} />
-      <label className="block text-sm">Estado<select className="mt-1 w-full rounded border bg-background p-2" disabled={busy} value={task.estado} onChange={(e) => void save({ estado: e.target.value })}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+  async function finish() {
+    if (archived) await save({ archived: false });
+    else await save({ ...(task.estado !== "terminado" ? { estado: "terminado" } : {}), archived: true });
+    setExpanded(false);
+  }
+  return <li className={`space-y-3 rounded-md border p-3 ${archived ? "bg-subtle opacity-80" : ""}`} aria-label={`Tarea: ${task.title}`}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${expanded ? "bg-brand text-brand-fg" : "bg-secondary text-muted-foreground"}`}>{expanded ? "−" : "+"}</span>
+        <span className={`min-w-0 truncate font-medium ${task.estado === "terminado" ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
+      </button>
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => setEditing(!editing)}>Editar</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDeleting(true)}>Eliminar</Button>
+      </div>
     </div>
+    {archived && <Badge variant="secondary">Archivada</Badge>}
+    {expanded && <div className="space-y-3 rounded-lg border bg-subtle/50 p-4">
+      {showProject && <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}`} className="text-sm underline">{task.projectName}</Link>}
+      <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Descripción</p><p className="whitespace-pre-wrap text-sm">{task.description || "Sin descripción capturada."}</p></div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado</p><p className="text-sm">{TASK_STATES[task.estado] ?? task.estado}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Responsable</p><p className="text-sm">{task.assigneeName ?? "Sin asignar"}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prioridad</p><p className="text-sm">{task.priority ?? "Sin prioridad"}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fecha límite</p><p className="text-sm tabular-nums">{task.dueDate ? date(task.dueDate) : "Sin fecha"}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Creada</p><p className="text-sm tabular-nums">{date(task.createdAt)}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Última actualización</p><p className="text-sm tabular-nums">{date(task.updatedAt)}</p></div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy} onClick={() => void finish()}>
+          {archived ? "Desarchivar tarea" : task.estado === "terminado" ? "Archivar tarea" : "Marcar finalizada y archivar"}
+        </Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <MemberPicker members={members} disabled={busy} value={task.assigneeId} onChange={(assigneeId) => void save({ assigneeId })} />
+        <label className="block text-sm">Estado<select className="mt-1 w-full rounded border bg-background p-2" disabled={busy} value={task.estado} onChange={(e) => void save({ estado: e.target.value })}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      </div>
+    </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {deleting && <div className="flex flex-wrap items-center gap-2"><span>¿Eliminar esta tarea?</span><Button size="sm" variant="destructive" disabled={busy} onClick={() => void save()}>Confirmar eliminación</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setDeleting(false)}>Cancelar</Button></div>}
     {editing && <TaskForm task={task} projectId={task.projectId} members={members} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onUpdated(); }} />}

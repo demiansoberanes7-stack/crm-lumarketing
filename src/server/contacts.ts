@@ -28,6 +28,7 @@ export function serializeContact(
     notes: c.notes,
     channel: c.channel,
     estado: c.customerSince ? ("cliente" as const) : ("prospecto" as const),
+    customerStatus: c.customerStatus as "activo" | "pausado" | "cerrado" | "perdido" | null,
     stageName,
     amountCents,
     archivedAt: c.archivedAt?.toISOString() ?? null,
@@ -173,6 +174,7 @@ export async function createContact(
       medium: medium.medium,
       mediumDetail: medium.mediumDetail,
       customerSince: input.isCustomer ? new Date() : null,
+      customerStatus: input.isCustomer ? "activo" : null,
     })
     // El canal entra en el target porque entra en el índice único desde 014
     // (`contact_org_channel_identity_uq`). Postgres exige que el ON CONFLICT
@@ -262,6 +264,8 @@ export type UpdateContactInput = {
   /** true = cliente activo; false = prospecto. Ausente = no se toca. */
   isCustomer?: boolean;
   assignedUserId?: string | null;
+  priority?: PriorityValue | null;
+  customerStatus?: "activo" | "pausado" | "cerrado" | "perdido" | null;
 };
 
 export type UpdateContactResult =
@@ -355,7 +359,10 @@ export async function updateContact(
   if (input.isCustomer !== undefined) {
     const next = input.isCustomer ? (current.customerSince ?? new Date()) : null;
     if (next !== current.customerSince) set.customerSince = next;
+    if (input.isCustomer && !current.customerStatus) set.customerStatus = "activo";
+    if (!input.isCustomer) set.customerStatus = null;
   }
+  if (input.customerStatus !== undefined) set.customerStatus = input.customerStatus;
 
   const db = getDb();
   await db.transaction(async (tx) => {
@@ -378,6 +385,10 @@ export async function updateContact(
         source: "manual",
         createdBy: input.actorUserId,
       });
+    }
+    if (input.priority !== undefined) {
+      await tx.update(schema.lead).set({ priority: input.priority, priorityUpdatedAt: new Date(), updatedAt: new Date() })
+        .where(scoped(schema.lead.organizationId, input.organizationId, eq(schema.lead.contactId, input.contactId), eq(schema.lead.isPrimary, true)));
     }
   });
   const contact = await getContactById(input.organizationId, input.contactId);

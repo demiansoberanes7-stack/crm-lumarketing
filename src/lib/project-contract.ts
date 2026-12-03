@@ -11,7 +11,7 @@ export const taskFields = {
   estado: taskStateSchema.optional(),
 };
 export const createTaskSchema = z.object(taskFields).strict();
-export const updateTaskSchema = createTaskSchema.partial().refine((v) => Object.keys(v).length > 0, "Indica al menos un cambio");
+export const updateTaskSchema = createTaskSchema.partial().extend({ archived: z.boolean().optional() }).refine((v) => Object.keys(v).length > 0, "Indica al menos un cambio");
 
 /** Productos / servicios del expediente (los que imprime el PDF). */
 export const itemFields = {

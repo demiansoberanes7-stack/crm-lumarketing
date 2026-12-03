@@ -34,7 +34,7 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
     contact: serializeContact(
       contact,
       stageRow?.stage.name ?? null,
-      null,
+      (stageRow?.lead.priority ?? null) as "alta" | "media" | "baja" | null,
       stageRow?.lead.amountCents ?? null,
       assigned?.name ?? null
     ),
@@ -78,6 +78,8 @@ const patchSchema = z.object({
   /** Cliente activo o prospecto; define en qué pipeline cae su oportunidad. */
   estado: z.enum(["cliente", "prospecto"]).optional(),
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
+  priority: z.enum(["alta", "media", "baja"]).nullable().optional(),
+  customerStatus: z.enum(["activo", "pausado", "cerrado", "perdido"]).nullable().optional(),
 });
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {

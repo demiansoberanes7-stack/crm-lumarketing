@@ -4,7 +4,7 @@
  * Avance por etapas completadas; 100% solo al terminar la última etapa,
  * reporte integral por proyecto, relación con contactos/conversaciones/cotizaciones.
  */
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -359,7 +359,8 @@ export async function listTasks(organizationId: string, projectId: string) {
     .where(
       and(
         scoped(schema.projectTask.organizationId, organizationId),
-        eq(schema.projectTask.projectId, projectId)
+        eq(schema.projectTask.projectId, projectId),
+        isNull(schema.projectTask.archivedAt)
       )
     )
     .orderBy(schema.projectTask.createdAt);

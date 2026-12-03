@@ -260,6 +260,8 @@ export const contact = pgTable(
     mediumDetail: varchar("medium_detail", { length: 60 }),
     /** Se fija al ganar una oportunidad y sobrevive a su archivo o eliminación. */
     customerSince: timestamp("customer_since"),
+    /** Estado operativo del cliente, independiente de la etapa del pipeline. */
+    customerStatus: varchar("customer_status", { length: 20 }),
     /** Canal de adquisición normalizado (catálogo `acquisition_channel`). */
     acquisitionChannelId: varchar("acquisition_channel_id", { length: 255 }).references(
       () => acquisitionChannel.id,
@@ -1416,6 +1418,7 @@ export const projectTask = pgTable(
     googleEventId: varchar("google_event_id", { length: 255 }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    archivedAt: timestamp("archived_at"),
   },
   (t) => [
     index("project_task_org_idx").on(t.organizationId),

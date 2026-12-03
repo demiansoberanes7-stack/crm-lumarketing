@@ -151,6 +151,7 @@ export function OffersClient() {
                     <p><span className="text-muted-foreground">Asesor:</span> {offer.advisorName ?? "Sin asignar"}</p>
                     <p><span className="text-muted-foreground">Precio publicado:</span> {formatMoneyCents(offer.askingPriceCents, offer.currency)}</p>
                     <p className="font-semibold"><span className="text-muted-foreground">Última oferta:</span> {formatMoneyCents(offer.currentAmountCents, offer.currency)}</p>
+                    <p className="text-xs text-muted-foreground sm:col-span-2">Actualizado: {new Date(offer.updatedAt).toLocaleString("es-MX", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
                   </div>
                   <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
                     <a href={`/api/ofertas/${offer.id}/pdf`} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong px-3 text-sm font-semibold hover:bg-accent"><Download className="h-4 w-4" />Seguimiento PDF</a>

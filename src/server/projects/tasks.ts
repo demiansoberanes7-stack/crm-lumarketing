@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -7,11 +7,12 @@ import { validateProjectMember } from "./members";
 import { ProjectError } from "./errors";
 import { syncTaskById, taskEventRefFor, removeTaskEvent } from "@/server/agenda/tasks-sync";
 
-export async function listAllTasks(organizationId: string, filters: { projectId?: string; assigneeId?: string; estado?: string } = {}) {
+export async function listAllTasks(organizationId: string, filters: { projectId?: string; assigneeId?: string; estado?: string; includeArchived?: boolean } = {}) {
   const conditions = [scoped(schema.projectTask.organizationId, organizationId), scoped(schema.project.organizationId, organizationId)];
   if (filters.projectId) conditions.push(eq(schema.projectTask.projectId, filters.projectId));
   if (filters.assigneeId) conditions.push(eq(schema.projectTask.assigneeId, filters.assigneeId));
   if (filters.estado) conditions.push(eq(schema.projectTask.estado, filters.estado));
+  if (!filters.includeArchived) conditions.push(isNull(schema.projectTask.archivedAt));
   return getDb().select({ ...getTableColumns(schema.projectTask), projectName: schema.project.name, assigneeName: schema.user.name })
     .from(schema.projectTask).innerJoin(schema.project, eq(schema.project.id, schema.projectTask.projectId))
     .leftJoin(schema.user, eq(schema.user.id, schema.projectTask.assigneeId))
@@ -20,9 +21,9 @@ export async function listAllTasks(organizationId: string, filters: { projectId?
 
 export async function updateTask(organizationId: string, projectId: string, taskId: string, input: z.infer<typeof updateTaskSchema>) {
   await validateProjectMember(organizationId, input.assigneeId);
-  const { prioridad, dueDate, ...fields } = input;
+  const { prioridad, dueDate, archived, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({
-    ...fields, priority: prioridad, dueDate: dueDate === undefined ? undefined : dueDate === null ? null : new Date(dueDate), updatedAt: new Date(),
+    ...fields, priority: prioridad, archivedAt: archived === undefined ? undefined : archived ? new Date() : null, dueDate: dueDate === undefined ? undefined : dueDate === null ? null : new Date(dueDate), updatedAt: new Date(),
   }).where(scoped(schema.projectTask.organizationId, organizationId, eq(schema.projectTask.projectId, projectId), eq(schema.projectTask.id, taskId))).returning();
   if (!task) throw new ProjectError(404, "Tarea no encontrada en este proyecto");
   await syncTaskById(organizationId, taskId);

@@ -391,6 +391,7 @@ function ProfileSection({
   const [form, setForm] = useState(profile);
   const [escalationBlocks, setEscalationBlocks] = useState(() => parseRuleBlocks(profile.escalationRules));
   const [pipelineBlocks, setPipelineBlocks] = useState(() => parsePipelineBlocks(profile.pipelineKeywords));
+  const [stageOptions, setStageOptions] = useState<string[]>([]);
   const [draggingRule, setDraggingRule] = useState<number | null>(null);
   const [draggingKeyword, setDraggingKeyword] = useState<number | null>(null);
   useEffect(() => {
@@ -398,6 +399,24 @@ function ProfileSection({
     setEscalationBlocks(parseRuleBlocks(profile.escalationRules));
     setPipelineBlocks(parsePipelineBlocks(profile.pipelineKeywords));
   }, [profile]);
+
+  // Las etapas destino son las que ya existen en el pipeline; aquí solo se
+  // configura la palabra que dice el cliente para mover la conversación.
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([
+      fetch("/api/pipeline/stages?pipeline=prospectos").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/pipeline/stages?pipeline=clientes").then((r) => (r.ok ? r.json() : null)),
+    ]).then(([prospectos, clientes]) => {
+      if (!alive) return;
+      const names = new Set<string>();
+      for (const data of [prospectos, clientes]) {
+        for (const stage of data?.stages ?? []) if (stage?.name) names.add(String(stage.name));
+      }
+      setStageOptions([...names].sort((a, b) => a.localeCompare(b, "es-MX")));
+    }).catch(() => null);
+    return () => { alive = false; };
+  }, []);
 
   function save() {
     const escalationRules = escalationBlocks.map((rule) => rule.trim()).filter(Boolean).join("\n") || null;
@@ -507,7 +526,7 @@ function ProfileSection({
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label>Estados y palabras clave del pipeline</Label>
-              <p className="text-xs text-muted-foreground">Cada bloque relaciona una palabra con el estado destino. Arrástralos para ordenar.</p>
+              <p className="text-xs text-muted-foreground">Escribe la palabra que dirá el cliente y elige la etapa a la que debe moverse el lead. Arrástralos para dar prioridad.</p>
             </div>
             <Button type="button" size="sm" variant="outline" onClick={() => setPipelineBlocks((items) => [...items, { keyword: "", stage: "" }])}>
               <Plus className="h-4 w-4" /> Agregar estado
@@ -550,15 +569,19 @@ function ProfileSection({
                       aria-label={`Palabra clave ${index + 1}`}
                       value={block.keyword}
                       onChange={(event) => setPipelineBlocks((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, keyword: event.target.value } : item))}
-                      placeholder="Palabra clave"
+                      placeholder="Ej. presupuesto, me interesa, no me interesa"
                     />
                     <span className="hidden text-center text-muted-foreground sm:inline">→</span>
-                    <Input
+                    <select
                       aria-label={`Estado destino ${index + 1}`}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                       value={block.stage}
                       onChange={(event) => setPipelineBlocks((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, stage: event.target.value } : item))}
-                      placeholder="Nombre del estado"
-                    />
+                    >
+                      <option value="">Elige la etapa…</option>
+                      {block.stage && !stageOptions.includes(block.stage) && <option value={block.stage}>{block.stage} (anterior)</option>}
+                      {stageOptions.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+                    </select>
                   </div>
                   <div className="flex shrink-0">
                     <Button type="button" size="icon" variant="ghost" disabled={index === 0} aria-label="Mover estado arriba" onClick={() => setPipelineBlocks((items) => moveBlock(items, index, index - 1))}><ArrowUp className="h-4 w-4" /></Button>

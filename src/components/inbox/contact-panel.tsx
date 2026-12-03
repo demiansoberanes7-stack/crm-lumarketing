@@ -521,13 +521,22 @@ export function ContactPanel({
               </p>
               <ul className="space-y-1.5">
                 {noteHistory.slice(0, 8).map((entry) => (
-                  <li key={entry.id} className="rounded bg-subtle px-2 py-1.5 text-xs">
+                  <li key={entry.id} className={cn(
+                    "rounded border-l-2 bg-subtle px-2 py-1.5 text-xs",
+                    entry.source === "ai"
+                      ? "border-info-soft"
+                      : entry.source === "manual"
+                        ? "border-warning-soft"
+                        : "border-border-strong"
+                  )}>
                     <span
                       className={cn(
                         "mr-1.5 rounded px-1 py-0.5 text-[10px] font-semibold",
                         entry.source === "ai"
-                          ? "bg-brand-tint text-brand-text"
-                          : "bg-accent text-text-3"
+                          ? "bg-info-tint text-info-text"
+                          : entry.source === "manual"
+                            ? "bg-warning-tint text-warning-text"
+                            : "bg-secondary text-muted-foreground"
                       )}
                     >
                       {entry.source === "ai" ? "IA" : entry.source === "legacy" ? "Antes" : "Manual"}
