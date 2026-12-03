@@ -54,4 +54,14 @@ describe("Canales unificados", () => {
       expect(ejemplo).toContain(nombre);
     }
   });
+
+  it("habilita por defecto los canales en despliegues Compose nuevos", () => {
+    const compose = leer("docker-compose.yml");
+    const production = leer(".env.production.example");
+    const channels = "whatsapp,instagram,messenger,tiktok,comments,mercado_libre,webchat";
+    expect(compose).toContain(`CHANNELS: \${CHANNELS:-${channels}}`);
+    expect(compose).toContain("GOOGLE_BUSINESS: ${GOOGLE_BUSINESS:-on}");
+    expect(production).toContain(`CHANNELS=${channels}`);
+    expect(production).toContain("GOOGLE_BUSINESS=on");
+  });
 });

@@ -29,7 +29,7 @@ services:
       META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v25.0}
       WAHA_BASE_URL: ${WAHA_BASE_URL:-}
       WAHA_API_KEY: ${WAHA_API_KEY:-}
-      CHANNELS: ${CHANNELS:-whatsapp,instagram,messenger}
+      CHANNELS: ${CHANNELS:-whatsapp,instagram,messenger,tiktok,comments,mercado_libre,webchat}
       WHATSAPP_ZERNIO_ENABLED: ${WHATSAPP_ZERNIO_ENABLED:-}
       ZERNIO_BASE_URL: ${ZERNIO_BASE_URL:-https://zernio.com/api/v1}
       OPENROUTER_API_TOKEN: ${OPENROUTER_API_TOKEN:-}
@@ -39,7 +39,7 @@ services:
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-}
       AGENT_COALESCE_MS: ${AGENT_COALESCE_MS:-6000}
       AGENDA: ${AGENDA:-}
-      GOOGLE_BUSINESS: ${GOOGLE_BUSINESS:-}
+      GOOGLE_BUSINESS: ${GOOGLE_BUSINESS:-on}
       ATRIBUCION: ${ATRIBUCION:-}
       # El compose es una lista nominal: una variable que no aparece aquí no
       # llega al proceso aunque exista en .env. INTEL solo estaba en el compose

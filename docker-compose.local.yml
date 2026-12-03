@@ -16,7 +16,8 @@ services:
       WA_MOCK_ENABLED: "true"
       META_GRAPH_BASE_URL: http://localhost:3000/api/dev/wa-mock
       OPENROUTER_BASE_URL: http://localhost:3000/api/dev/ai-mock
-      CHANNELS: whatsapp,instagram,messenger
+      CHANNELS: whatsapp,instagram,messenger,tiktok,comments,mercado_libre,webchat
+      GOOGLE_BUSINESS: "on"
       MEDIA_DIR: /data/media
       MCP_AUTH_BASE_URL: http://localhost:3100
       MCP_RESOURCE_URL: http://localhost:3100/mcp
