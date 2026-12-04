@@ -117,4 +117,25 @@ describe("Mejoras de UI y auditoría", () => {
     const styles = read("src", "app", "globals.css");
     expect(styles).toContain(".form-dialog-section label:not(.flex):not(.grid)");
   });
+
+  it("la bandeja puede recuperar las columnas nuevas aunque la base esté desalineada", () => {
+    const guard = read("src", "server", "read-schema.ts");
+    expect(guard).toContain("contact ADD COLUMN IF NOT EXISTS is_draft boolean NOT NULL DEFAULT false");
+    expect(guard).toContain("contact ADD COLUMN IF NOT EXISTS commission_rate_bps integer");
+    expect(guard).toContain("contact_org_draft_idx ON contact (organization_id, is_draft)");
+  });
+
+  it("el composer cambia ubicación por envío de ficha con estado y confirmación", () => {
+    const composer = read("src", "components", "inbox", "composer.tsx");
+    const sendRoute = read("src", "app", "api", "catalog", "[id]", "send", "route.ts");
+    expect(composer).not.toContain("Enviar ubicación");
+    expect(composer).not.toContain('setPanel("location")');
+    expect(composer).toContain('aria-label="Enviar ficha de producto"');
+    expect(composer).toContain('fetch("/api/catalog?limit=500")');
+    expect(composer).toContain("productStockLabel(product)");
+    expect(composer).toContain("archivedProduct(product)");
+    expect(composer).toContain("Enviar de todas formas");
+    expect(composer).toContain('/api/catalog/${product.id}/send');
+    expect(sendRoute).toContain("conversationId: z.string().min(1).max(64)");
+  });
 });

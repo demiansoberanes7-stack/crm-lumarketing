@@ -3,31 +3,53 @@
 import { useEffect, useRef, useState } from "react";
 import {
   FileText,
-  MapPin,
+  Package,
   Paperclip,
   Plus,
+  Search,
   Send,
   UserRound,
   X,
 } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { formatMoneyCents } from "@/lib/money";
 import { formatBytes, formatRemaining } from "./helpers";
 
-/** 008 — Panel secundario del clip: formulario de ubicación o contacto. */
-type AttachPanel = "location" | "contact" | null;
+type AttachPanel = "product" | "contact" | null;
+type ShareProduct = {
+  id: string;
+  name: string;
+  tipo: string;
+  estado: string;
+  price: number;
+  currency: string | null;
+  stock: number | null;
+  available: boolean;
+  primaryImage: { url: string } | null;
+};
 
-/** Extrae lat,long de "21.019, -101.257" o de un enlace de Google Maps. */
-function parseCoords(raw: string): { latitude: number; longitude: number } | null {
-  const m =
-    raw.match(/(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/) ??
-    raw.match(/@(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/);
-  if (!m) return null;
-  const latitude = Number(m[1]);
-  const longitude = Number(m[2]);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-  return { latitude, longitude };
+const SEND_PRODUCT_CHANNELS = ["whatsapp", "instagram", "messenger"];
+const ARCHIVED_STATES = ["vendido", "rentado", "retirado", "borrador"];
+
+function archivedProduct(product: ShareProduct): boolean {
+  return ARCHIVED_STATES.includes(product.estado) || !product.available;
+}
+
+function productStockLabel(product: ShareProduct): string {
+  if (product.stock === 0) return "Agotado";
+  if (product.stock === null) return "Consultar";
+  return `${product.stock} pieza${product.stock === 1 ? "" : "s"}`;
+}
+
+function productStatusClass(product: ShareProduct): string {
+  if (archivedProduct(product) || product.stock === 0) {
+    return "border-danger-soft bg-danger-tint text-danger-text";
+  }
+  if (product.estado === "reservado") {
+    return "border-warning-soft bg-warning-tint text-warning-text";
+  }
+  return "border-success-soft bg-success-tint text-success-text";
 }
 
 export function Composer({
@@ -45,8 +67,12 @@ export function Composer({
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [panel, setPanel] = useState<AttachPanel>(null);
-  const [coordsRaw, setCoordsRaw] = useState("");
-  const [placeName, setPlaceName] = useState("");
+  const [products, setProducts] = useState<ShareProduct[]>([]);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [productsFailed, setProductsFailed] = useState(false);
+  const [productQuery, setProductQuery] = useState("");
+  const [selectedProductId, setSelectedProductId] = useState("");
+  const [confirmProduct, setConfirmProduct] = useState(false);
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   /** Hoja inferior de adjuntos (solo celular): el patrón «+» de las apps de mensajería. */
@@ -81,6 +107,45 @@ export function Composer({
     if (res.ok) return null;
     const data = (await res.json().catch(() => null)) as { message?: string; error?: { message?: string } } | null;
     return data?.error?.message ?? data?.message ?? `Error ${res.status}`;
+  }
+
+  async function loadProducts() {
+    setProductsLoading(true);
+    setProductsFailed(false);
+    const res = await fetch("/api/catalog?limit=500").catch(() => null);
+    setProductsLoading(false);
+    if (!res?.ok) {
+      setProductsFailed(true);
+      return;
+    }
+    const data = (await res.json().catch(() => null)) as { products?: ShareProduct[] } | null;
+    setProducts(Array.isArray(data?.products) ? data.products : []);
+  }
+
+  async function submitProduct() {
+    const product = products.find((item) => item.id === selectedProductId);
+    if (!product) return;
+    if ((archivedProduct(product) || product.stock === 0) && !confirmProduct) {
+      setConfirmProduct(true);
+      return;
+    }
+    setSending(true);
+    setError(null);
+    const err = await apiSend(`/api/catalog/${product.id}/send`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId: conversation.id }),
+    });
+    setSending(false);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setPanel(null);
+    setSelectedProductId("");
+    setProductQuery("");
+    setConfirmProduct(false);
+    onSent();
   }
 
   async function submit() {
@@ -130,33 +195,6 @@ export function Composer({
     }
   }
 
-  async function submitLocation() {
-    const coords = parseCoords(coordsRaw);
-    if (!coords) {
-      setError("Coordenadas inválidas — pega «lat, long» o un enlace de Google Maps");
-      return;
-    }
-    setSending(true);
-    setError(null);
-    const err = await apiSend(`/api/conversations/${conversation.id}/messages`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        type: "location",
-        location: { ...coords, ...(placeName.trim() ? { name: placeName.trim() } : {}) },
-      }),
-    });
-    setSending(false);
-    if (err) {
-      setError(err);
-      return;
-    }
-    setPanel(null);
-    setCoordsRaw("");
-    setPlaceName("");
-    onSent();
-  }
-
   async function submitContact() {
     if (!contactName.trim() || contactPhone.trim().length < 5) {
       setError("El contacto necesita nombre y teléfono");
@@ -185,13 +223,17 @@ export function Composer({
 
   const canSubmit = file !== null || text.trim().length > 0;
   const canAttach = conversation.channel === "whatsapp" || conversation.channel === "messenger";
-  // Reseñas de Google Business: solo texto (el reply público), sin adjuntos
-  // ni mensajes estructurados.
+  const canSendProduct = SEND_PRODUCT_CHANNELS.includes(conversation.channel);
   const isReview = conversation.channel === "google_business";
-  // Chat del sitio: el visitante ve el hilo en su panel, que solo pinta texto;
-  // una ubicación o una ficha de contacto llegarían como un hueco vacío.
   const isWebchat = conversation.channel === "webchat";
   const canStructured = !isReview && !isWebchat;
+  const selectedProduct = products.find((item) => item.id === selectedProductId) ?? null;
+  const needsProductConfirmation = selectedProduct
+    ? archivedProduct(selectedProduct) || selectedProduct.stock === 0
+    : false;
+  const filteredProducts = products.filter((item) =>
+    `${item.name} ${item.estado}`.toLowerCase().includes(productQuery.trim().toLowerCase())
+  );
 
   return (
     <div className="border-t bg-background px-[18px] pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-3">
@@ -223,40 +265,107 @@ export function Composer({
         </div>
       )}
 
-      {panel === "location" && (
-        <div className="mb-2.5 flex flex-wrap items-end gap-2 rounded-md border bg-subtle p-2.5">
-          <label className="min-w-0 flex-1 text-xs text-text-2">
-            Coordenadas o enlace de Google Maps
+      {panel === "product" && (
+        <div className="mb-2.5 rounded-md border bg-subtle p-2.5">
+          <div className="flex items-center gap-2">
+            <Search className="h-4 w-4 shrink-0 text-text-3" />
             <input
-              value={coordsRaw}
-              onChange={(e) => setCoordsRaw(e.target.value)}
-              placeholder="21.019, -101.257"
-              className="mt-1 w-full rounded-md border border-border-strong bg-background px-2.5 py-1.5 text-sm outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-[3px] focus:ring-brand-soft"
+              aria-label="Buscar producto o propiedad"
+              value={productQuery}
+              onChange={(e) => setProductQuery(e.target.value)}
+              placeholder="Buscar producto o propiedad…"
+              className="min-w-0 flex-1 rounded-md border border-border-strong bg-background px-2.5 py-1.5 text-sm outline-none focus:border-brand focus:ring-[3px] focus:ring-brand-soft"
             />
-          </label>
-          <label className="min-w-0 flex-1 text-xs text-text-2">
-            Nombre del lugar (opcional)
-            <input
-              value={placeName}
-              onChange={(e) => setPlaceName(e.target.value)}
-              placeholder="Oficina AISHIA"
-              className="mt-1 w-full rounded-md border border-border-strong bg-background px-2.5 py-1.5 text-sm outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-[3px] focus:ring-brand-soft"
-            />
-          </label>
-          <button
-            onClick={() => void submitLocation()}
-            disabled={sending}
-            className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-semibold text-brand-fg shadow-sm hover:bg-brand-hover disabled:opacity-40"
-          >
-            Enviar ubicación
-          </button>
-          <button
-            onClick={() => setPanel(null)}
-            aria-label="Cancelar"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded text-text-3 hover:bg-secondary"
-          >
-            <X className="h-4 w-4" strokeWidth={1.7} />
-          </button>
+            <button
+              onClick={() => { setPanel(null); setConfirmProduct(false); }}
+              aria-label="Cerrar selector de productos"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded text-text-3 hover:bg-secondary"
+            >
+              <X className="h-4 w-4" strokeWidth={1.7} />
+            </button>
+          </div>
+          {productsLoading && (
+            <p className="py-3 text-center text-xs text-text-3">Cargando inventario…</p>
+          )}
+          {productsFailed && (
+            <p className="py-3 text-xs text-destructive">
+              No se pudo leer el inventario.{" "}
+              <button type="button" className="font-semibold underline" onClick={() => void loadProducts()}>
+                Reintentar
+              </button>
+            </p>
+          )}
+          {!productsLoading && !productsFailed && filteredProducts.length === 0 && (
+            <p className="py-3 text-center text-xs text-text-3">No hay productos con ese nombre.</p>
+          )}
+          <div className="mt-2 max-h-60 space-y-1.5 overflow-y-auto">
+            {filteredProducts.map((product) => (
+              <button
+                key={product.id}
+                type="button"
+                onClick={() => { setSelectedProductId(product.id); setConfirmProduct(false); }}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-lg border p-2 text-left transition-colors hover:bg-background",
+                  selectedProductId === product.id ? "border-brand bg-background" : "border-border"
+                )}
+              >
+                <span
+                  className="h-10 w-10 shrink-0 rounded bg-secondary bg-cover bg-center"
+                  style={product.primaryImage ? { backgroundImage: `url(${encodeURI(product.primaryImage.url)})` } : undefined}
+                >
+                  {!product.primaryImage && <Package className="h-full w-full p-2 text-text-3" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{product.name}</span>
+                  <span className="block text-xs text-text-3">
+                    {formatMoneyCents(product.price, product.currency ?? "MXN")} · {product.tipo === "inmueble" ? "Propiedad" : "Producto"}
+                  </span>
+                </span>
+                <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold", productStatusClass(product))}>
+                  {product.estado}
+                </span>
+                <span className="shrink-0 text-[11px] text-text-2">{productStockLabel(product)}</span>
+                {archivedProduct(product) && (
+                  <span className="shrink-0 text-[10px] font-semibold text-danger-text">Archivado</span>
+                )}
+              </button>
+            ))}
+          </div>
+          {selectedProduct && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 border-t pt-2">
+              {needsProductConfirmation && (
+                <p role="status" className="min-w-0 flex-1 text-xs text-text-2">
+                  {archivedProduct(selectedProduct)
+                    ? "Esta ficha está archivada. Confirma si aún quieres compartirla."
+                    : "Este producto está agotado. Confirma si aún quieres compartirlo."}
+                </p>
+              )}
+              {needsProductConfirmation && !confirmProduct ? (
+                <button
+                  onClick={() => setConfirmProduct(true)}
+                  className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-semibold text-brand-fg hover:bg-brand-hover"
+                >
+                  Revisar envío
+                </button>
+              ) : (
+                <button
+                  onClick={() => void submitProduct()}
+                  disabled={sending}
+                  className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-semibold text-brand-fg hover:bg-brand-hover disabled:opacity-40"
+                >
+                  {sending ? "Enviando…" : confirmProduct ? "Enviar de todas formas" : "Enviar ficha"}
+                </button>
+              )}
+              {confirmProduct && (
+                <button
+                  onClick={() => setConfirmProduct(false)}
+                  className="min-h-11 rounded px-3 text-sm font-medium text-text-2 hover:bg-secondary"
+                >
+                  Volver
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -323,16 +432,17 @@ export function Composer({
                 Archivo (imagen, video, audio, documento)
               </button>
             )}
-            {canStructured && (
+            {canSendProduct && (
               <button
                 onClick={() => {
                   setSheetOpen(false);
-                  setPanel("location");
+                  setPanel("product");
+                  void loadProducts();
                 }}
                 className="flex w-full min-h-12 items-center gap-3 px-4 text-left text-sm hover:bg-secondary"
               >
-                <MapPin className="h-[18px] w-[18px] text-text-3" strokeWidth={1.7} />
-                Ubicación
+                <Package className="h-[18px] w-[18px] text-text-3" strokeWidth={1.7} />
+                Enviar ficha
               </button>
             )}
             {canStructured && (
@@ -395,17 +505,24 @@ export function Composer({
               <Paperclip className="h-[18px] w-[18px]" strokeWidth={1.7} />
             </button>
           )}
-          {canStructured && (
+          {canSendProduct && (
             <button
-              onClick={() => setPanel(panel === "location" ? null : "location")}
-              aria-label="Enviar ubicación"
-              title="Enviar ubicación"
+              onClick={() => {
+                if (panel === "product") {
+                  setPanel(null);
+                  return;
+                }
+                setPanel("product");
+                void loadProducts();
+              }}
+              aria-label="Enviar ficha de producto"
+              title="Enviar ficha de producto"
               className={cn(
                 "flex min-h-11 min-w-11 items-center justify-center rounded text-text-3 transition-colors hover:bg-secondary hover:text-foreground",
-                panel === "location" && "bg-secondary text-brand"
+                panel === "product" && "bg-secondary text-brand"
               )}
             >
-              <MapPin className="h-[18px] w-[18px]" strokeWidth={1.7} />
+              <Package className="h-[18px] w-[18px]" strokeWidth={1.7} />
             </button>
           )}
           {canStructured && (
