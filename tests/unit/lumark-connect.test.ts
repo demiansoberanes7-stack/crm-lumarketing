@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { absoluteConnectAssetUrl } from "@/lib/connect/catalog";
 import { connectInventoryTypesForRules, matchesConnectPublicationRules } from "@/lib/connect/publication-rules";
+import { availableForEstado } from "@/server/catalog/service";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "utf8");
@@ -16,6 +17,8 @@ const publicApi = read("src", "app", "api", "connect", "v1", "inventory", "route
 const plugin = read("plugin", "lumark-connect", "includes", "class-lumark-permissions.php");
 const client = read("plugin", "lumark-connect", "includes", "class-lumark-client.php");
 const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
+const adminJs = read("plugin", "lumark-connect", "assets", "lumark-admin.js");
+const adminCss = read("plugin", "lumark-connect", "assets", "lumark-admin.css");
 
 describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
   it("define permisos granulares y bloquea escritura en WordPress", () => {
@@ -251,6 +254,30 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(matchesConnectPublicationRules(product, {
       modo: "seleccionados", tipos: ["producto"], categorias: [], seleccionados: ["cat_producto_1"],
     })).toBe(true);
+  });
+
+  it("no deja disponible para publicación un inventario vendido, rentado, retirado o en borrador", () => {
+    for (const estado of ["vendido", "rentado", "retirado", "borrador"] as const) {
+      expect(availableForEstado(estado)).toBe(false);
+      expect(matchesConnectPublicationRules({
+        id: `cat_${estado}`,
+        tipo: "inmueble",
+        estado,
+        available: false,
+        caracteristicas: {},
+      }, { modo: "todas", tipos: ["inmueble"] })).toBe(false);
+    }
+    expect(availableForEstado("reservado")).toBe(true);
+    expect(availableForEstado("disponible")).toBe(true);
+  });
+
+  it("ofrece paletas rápidas y mantiene sincronizados los selectores del panel Diseño", () => {
+    expect(admin).toContain("Paletas rápidas");
+    expect(admin).toContain("data-design-palette");
+    expect(adminJs).toContain("function applyPalette(name)");
+    expect(adminJs).toContain("data-color-text");
+    expect(adminCss).toContain(".lumark-palette-swatches i");
+    expect(adminCss).not.toContain(".lumark-tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:");
   });
 
   it("convierte las fotos del CRM en URLs absolutas para WordPress", () => {

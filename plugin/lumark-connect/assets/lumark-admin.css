@@ -3,7 +3,7 @@
 .lumark-admin h1{margin:2px 0 4px;font-size:27px}
 .lumark-admin .lumark-lead{margin:0;color:#5b6166;font-size:14px}
 .lumark-admin .lumark-pill{background:#e8f1ea;color:#2e6b46;border-radius:99px;padding:6px 14px;font-size:12px;font-weight:700}
-.lumark-admin .lumark-tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #dcdcde;margin:0 0 16px;padding-bottom:8px}
+.lumark-admin .lumark-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0}
 .lumark-admin .lumark-tabs a{padding:7px 12px;border-radius:4px;text-decoration:none;color:#2271b1;font-size:13px}
 .lumark-admin .lumark-tabs a.active{background:#2271b1;color:#fff}
 .lumark-admin .lumark-panel,.lumark-admin .lumark-connect-card,.lumark-admin .lumark-guide{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:22px;max-width:1100px;box-shadow:0 2px 12px rgba(0,0,0,.04)}
@@ -33,6 +33,13 @@
 .lumark-admin .lumark-color-control{display:grid!important;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:8px;margin-top:5px}
 .lumark-admin .lumark-color-control input[type=color]{width:56px;height:42px;margin:0;padding:3px;border:1px solid #c3c4c7;border-radius:8px;background:#fff;cursor:pointer}
 .lumark-admin .lumark-color-control input[type=text]{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase}
+.lumark-admin .lumark-palettes{margin:4px 0 10px;padding:14px;border:1px solid #dcdcde;border-radius:8px}
+.lumark-admin .lumark-palettes legend{padding:0 6px;font-size:13px;font-weight:700}
+.lumark-admin .lumark-palette-list{display:flex;flex-wrap:wrap;gap:8px}
+.lumark-admin .lumark-palette{display:flex;min-height:44px;align-items:center;gap:9px;border:1px solid #dcdcde;border-radius:8px;background:#fff;padding:7px 10px;color:#1d2327;font:inherit;font-size:12px;cursor:pointer}
+.lumark-admin .lumark-palette:hover,.lumark-admin .lumark-palette:focus-visible{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:0}
+.lumark-admin .lumark-palette-swatches{display:flex}
+.lumark-admin .lumark-palette-swatches i{width:18px;height:18px;margin-left:-4px;border:2px solid #fff;border-radius:50%;background:var(--swatch);box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 .lumark-admin .lumark-range{margin-bottom:4px}
 .lumark-admin .lumark-range>span:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .lumark-admin .lumark-range output{border-radius:999px;background:#eef5f1;padding:3px 9px;color:#0f3d3e;font-size:12px;font-weight:700}

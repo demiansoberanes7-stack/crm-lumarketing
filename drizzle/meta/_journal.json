@@ -729,6 +729,20 @@
       "when": 1796261000000,
       "tag": "0104_modulo_insumos_production_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796262000000,
+      "tag": "0105_contact_commission_rate",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796263000000,
+      "tag": "0106_contact_drafts",
+      "breakpoints": true
     }
   ]
 }

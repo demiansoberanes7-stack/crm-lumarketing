@@ -44,7 +44,7 @@ interface Product {
   id: string;
   name: string;
   tipo: "producto" | "inmueble";
-  estado: "disponible" | "reservado" | "vendido" | "rentado" | "retirado";
+  estado: (typeof INVENTARIO_ESTADOS)[number];
   description: string | null;
   caracteristicas: Record<string, string> | null;
   price: number;
@@ -406,6 +406,18 @@ export function CatalogClient({
   const [members, setMembers] = useState<CrmMember[]>([]);
   const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
   const [prospectos, setProspectos] = useState(0);
+  const [commissionRateBps, setCommissionRateBps] = useState(400);
+
+  useEffect(() => {
+    fetch("/api/settings/business")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { settings?: { commissionRateBps?: number } } | null) => {
+        if (typeof data?.settings?.commissionRateBps === "number") {
+          setCommissionRateBps(data.settings.commissionRateBps);
+        }
+      })
+      .catch(() => null);
+  }, []);
 
   const refetch = useCallback(async () => {
     const res = await fetch("/api/catalog").catch(() => null);
@@ -463,8 +475,9 @@ export function CatalogClient({
     setShowNew(true);
   }
 
-  async function saveProduct() {
-    if (!form.name.trim() || !form.precio) return;
+  async function saveProduct(draft = false) {
+    if (!draft && (!form.name.trim() || !form.precio)) return;
+    const estado = draft ? "borrador" as const : form.estado;
     setSaving(true);
     setFormError("");
     const characteristics = characteristicsFromForm(form);
@@ -473,9 +486,10 @@ export function CatalogClient({
         method: editingId ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          name: form.name.trim(),
+          name: form.name.trim() || `Borrador ${new Date().toLocaleDateString("es-MX")}`,
           tipo: form.tipo,
-          estado: form.estado,
+          estado,
+          available: !["vendido", "rentado", "retirado", "borrador"].includes(estado),
           description: form.descripcion.trim() || null,
           caracteristicas: Object.keys(characteristics).length > 0 ? characteristics : null,
           price: Math.round(Number(form.precio) * 100),
@@ -528,6 +542,20 @@ export function CatalogClient({
     void refetch();
   }
 
+  async function cambiarEstado(product: Product, estado: (typeof INVENTARIO_ESTADOS)[number]) {
+    const archivado = ["vendido", "rentado", "retirado", "borrador"].includes(estado);
+    setProducts((current) => current.map((item) =>
+      item.id === product.id ? { ...item, estado, available: !archivado } : item
+    ));
+    const res = await fetch(`/api/catalog/${product.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ estado, available: !archivado }),
+    }).catch(() => null);
+    if (!res?.ok) setFormError("No se pudo cambiar el estado. Intenta de nuevo.");
+    await refetch();
+  }
+
   const scopedProducts = products.filter((product) =>
     mode === "productos" ? product.tipo === "producto" : mode === "propiedades" ? product.tipo === "inmueble" : true
   );
@@ -566,7 +594,7 @@ export function CatalogClient({
   const ticketPromedio = ventas.length
     ? Math.round(ventas.reduce((total, product) => total + product.price, 0) / ventas.length)
     : 0;
-  const comisiones = Math.round(valorPortafolio * 0.05);
+  const comisiones = Math.round(valorPortafolio * commissionRateBps / 10000);
   const asesores = Array.from(new Set([
     ...members.map((member) => member.name || member.email),
     ...propertyProducts.map(productAdvisor),
@@ -666,7 +694,7 @@ export function CatalogClient({
                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Valor portafolio</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(valorPortafolio)}</p><p className="text-[11px] text-muted-foreground">Propiedades disponibles y en cierre</p></CardContent></Card>
                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ticket promedio venta</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(ticketPromedio)}</p><p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p></CardContent></Card>
                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Prospectos activos</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{prospectos}</p><p className="text-[11px] text-muted-foreground">En el pipeline comercial</p></CardContent></Card>
-                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p><p className="text-[11px] text-muted-foreground">5.0% sobre el portafolio</p></CardContent></Card>
+                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p><p className="text-[11px] text-muted-foreground">{commissionRateBps / 100}% sobre el portafolio</p></CardContent></Card>
               </div>
             )}
 
@@ -849,6 +877,16 @@ export function CatalogClient({
                       <h3 className="mt-1 truncate text-sm font-semibold">{p.name}</h3>
                     </div>
                     <div className="flex shrink-0 gap-0.5">
+                      <select
+                        aria-label={`Cambiar estado de ${p.name}`}
+                        title="Cambiar estado"
+                        className="h-7 max-w-24 rounded-md border border-input bg-card px-1.5 text-[11px]"
+                        value={p.estado}
+                        onChange={(event) => void cambiarEstado(p, event.target.value as (typeof INVENTARIO_ESTADOS)[number])}
+                      >
+                        {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                      </select>
+                      {!p.available && <span className="rounded-md bg-secondary px-1.5 py-1 text-[10px] text-muted-foreground" title="Archivado: no se publica">Archivado</span>}
                       <a
                         href={`/api/catalog/${p.id}/ficha`}
                         download
@@ -1258,7 +1296,7 @@ export function CatalogClient({
                       )}
                     </section>
                     <section className="space-y-1.5">
-                      <Label htmlFor="prod-url">URL del sitio web</Label>
+                      <Label htmlFor="prod-url">Agregar URL de info adicional</Label>
                       <Input id="prod-url" type="url" placeholder="https://…" value={form.websiteUrl} onChange={(e) => setForm((f) => ({ ...f, websiteUrl: e.target.value }))} />
                     </section>
                   </>
@@ -1342,9 +1380,14 @@ export function CatalogClient({
                     setFormStep(FORM_STEPS[index + 1]!.id);
                   }}>Siguiente</Button>
                 ) : (
-                  <Button disabled={saving || !form.name.trim() || !form.precio} onClick={() => void saveProduct()}>
-                    {saving ? "Guardando…" : editingId ? "Guardar cambios" : `Guardar ${form.tipo === "producto" ? "producto" : "propiedad"}`}
-                  </Button>
+                  <>
+                    <Button variant="ghost" disabled={saving} onClick={() => void saveProduct(true)}>
+                      Guardar como borrador
+                    </Button>
+                    <Button disabled={saving || !form.name.trim() || !form.precio} onClick={() => void saveProduct()}>
+                      {saving ? "Guardando…" : editingId ? "Guardar cambios" : `Guardar ${form.tipo === "producto" ? "producto" : "propiedad"}`}
+                    </Button>
+                  </>
                 )}
               </div>
             </div>

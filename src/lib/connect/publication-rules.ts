@@ -6,7 +6,11 @@ export type ConnectPublishCandidate = {
   tipo: string;
   estado: string | null;
   caracteristicas: Record<string, string> | null;
+  available?: boolean | null;
 };
+
+/** Estados que se consideran archivados: no se publican aunque el rules los pida. */
+export const CONNECT_ARCHIVED_STATES = ["vendido", "rentado", "retirado", "borrador"] as const;
 
 export function connectInventoryTypesForRules(rules: ConnectPublishRules): ConnectInventoryType[] {
   if (!Array.isArray(rules.tipos)) return ["inmueble"];
@@ -20,9 +24,11 @@ export function matchesConnectPublicationRules(
   rules: ConnectPublishRules
 ): boolean {
   if (!connectInventoryTypesForRules(rules).includes(product.tipo as ConnectInventoryType)) return false;
-  if ((product.estado ?? "disponible") === "retirado") return false;
+  if (product.available === false) return false;
+  const estado = product.estado ?? "disponible";
+  if ((CONNECT_ARCHIVED_STATES as readonly string[]).includes(estado)) return false;
 
-  if (Array.isArray(rules.estados) && rules.estados.length && !rules.estados.includes(product.estado)) return false;
+  if (Array.isArray(rules.estados) && rules.estados.length && !rules.estados.includes(estado)) return false;
   if (Array.isArray(rules.categorias) && rules.categorias.length) {
     const category = connectCatalogCategory(product.tipo, product.caracteristicas).toLocaleLowerCase();
     if (!rules.categorias.some((value) => typeof value === "string" && value.toLocaleLowerCase() === category)) return false;

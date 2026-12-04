@@ -22,6 +22,7 @@ export type WebhookEvent =
   | "lead.created"
   | "lead.stage_changed"
   | "lead.amount_changed"
+  | "lead.commission_changed"
   | "lead.priority_changed"
   | "conversation.created"
   | "conversation.updated"

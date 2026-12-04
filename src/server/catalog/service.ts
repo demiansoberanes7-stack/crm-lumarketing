@@ -3,6 +3,14 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { hasInventoryCode, inventoryCodeFromId } from "@/lib/catalog/code";
+import type { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
+
+type CatalogEstado = (typeof INVENTARIO_ESTADOS)[number];
+
+/** Vender, rentar, retirar o dejar en borrador archiva la ficha del inventario público. */
+export function availableForEstado(estado: CatalogEstado): boolean {
+  return !(["vendido", "rentado", "retirado", "borrador"] as readonly string[]).includes(estado);
+}
 
 /**
  * Catálogo — única fuente de verdad, compartida por la API interna del CRM y
@@ -14,7 +22,8 @@ export type CreateCatalogProductInput = {
   organizationId: string;
   name: string;
   tipo?: "producto" | "inmueble";
-  estado?: "disponible" | "reservado" | "vendido" | "rentado" | "retirado";
+  estado?: CatalogEstado;
+  available?: boolean;
   description?: string | null;
   caracteristicas?: Record<string, string> | null;
   shortDescription?: string | null;
@@ -30,12 +39,14 @@ export async function createCatalogProduct(
   const id = newId("catalogProduct");
   const characteristics = { ...(input.caracteristicas ?? {}) };
   if (!hasInventoryCode(characteristics)) characteristics["Código"] = inventoryCodeFromId(id);
+  const estado = input.estado ?? "disponible";
   await getDb().insert(schema.catalogProduct).values({
     id,
     organizationId: input.organizationId,
     name: input.name,
     tipo: input.tipo ?? "producto",
-    estado: input.estado ?? "disponible",
+    estado,
+    available: availableForEstado(estado) && (input.available ?? true),
     description: input.description ?? null,
     caracteristicas: Object.keys(characteristics).length ? characteristics : null,
     shortDescription: input.shortDescription ?? null,
@@ -52,7 +63,8 @@ export type UpdateCatalogProductInput = {
   productId: string;
   name?: string;
   tipo?: "producto" | "inmueble";
-  estado?: "disponible" | "reservado" | "vendido" | "rentado" | "retirado";
+  estado?: CatalogEstado;
+  available?: boolean;
   description?: string | null;
   caracteristicas?: Record<string, string> | null;
   shortDescription?: string | null;
@@ -71,7 +83,20 @@ export async function updateCatalogProduct(
   const set: Record<string, unknown> = { updatedAt: new Date() };
   if (input.name !== undefined) set.name = input.name;
   if (input.tipo !== undefined) set.tipo = input.tipo;
-  if (input.estado !== undefined) set.estado = input.estado;
+  if (input.estado !== undefined) {
+    set.estado = input.estado;
+    set.available = availableForEstado(input.estado) && (input.available ?? true);
+  } else if (input.available !== undefined) {
+    const [current] = await getDb().select({ estado: schema.catalogProduct.estado })
+      .from(schema.catalogProduct)
+      .where(scoped(
+        schema.catalogProduct.organizationId,
+        input.organizationId,
+        eq(schema.catalogProduct.id, input.productId)
+      ))
+      .limit(1);
+    set.available = current ? availableForEstado(current.estado as CatalogEstado) && input.available : input.available;
+  }
   if (input.description !== undefined) set.description = input.description;
   if (input.caracteristicas !== undefined) set.caracteristicas = input.caracteristicas;
   if (input.shortDescription !== undefined) set.shortDescription = input.shortDescription;

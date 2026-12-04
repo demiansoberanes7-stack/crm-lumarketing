@@ -262,6 +262,10 @@ export const contact = pgTable(
     customerSince: timestamp("customer_since"),
     /** Estado operativo del cliente, independiente de la etapa del pipeline. */
     customerStatus: varchar("customer_status", { length: 20 }),
+    /** Ficha incompleta guardada para continuarla más tarde. */
+    isDraft: boolean("is_draft").notNull().default(false),
+    /** Honorario comercial individual en puntos base; null = usar el general. */
+    commissionRateBps: integer("commission_rate_bps"),
     /** Canal de adquisición normalizado (catálogo `acquisition_channel`). */
     acquisitionChannelId: varchar("acquisition_channel_id", { length: 255 }).references(
       () => acquisitionChannel.id,
@@ -291,6 +295,9 @@ export const contact = pgTable(
     index("contact_org_customer_since_idx")
       .on(t.organizationId, t.customerSince)
       .where(sql`${t.customerSince} IS NOT NULL`),
+    index("contact_org_draft_idx")
+      .on(t.organizationId, t.isDraft)
+      .where(sql`${t.isDraft} = true`),
   ]
 );
 

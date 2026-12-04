@@ -10,7 +10,7 @@ import type { ConnectAuth } from "./auth";
 
 const ALLOWED = new Set([
   "id", "name", "descripcion", "tipo", "estado", "precio", "moneda",
-  "caracteristicas", "fotoPrincipal", "galeria", "disponibilidad", "destacada",
+  "caracteristicas", "fotoPrincipal", "galeria", "disponibilidad", "destacada", "available",
 ]);
 
 export type PublicProperty = Record<string, unknown> & { id: string };
@@ -73,6 +73,7 @@ async function toPublic(
       descripcion: p.description ?? p.shortDescription ?? p.longDescription ?? null,
       tipo: p.tipo,
       estado: p.estado,
+      available: p.available,
       precio: p.price,
       moneda: p.currency,
       caracteristicas: p.caracteristicas ?? {},

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { descNullsLast } from "@/lib/db/order";
@@ -12,6 +12,7 @@ import { upsertFicha } from "@/server/bot/ficha";
 import { effectiveSource } from "@/server/contact-source";
 import { validateProjectMember } from "@/server/projects/members";
 import { ensureReadSchema } from "@/server/read-schema";
+import { firstPipelineStage } from "@/server/leads/pipeline";
 import type { FichaDto, PriorityValue } from "@/lib/types";
 
 export function serializeContact(
@@ -31,6 +32,8 @@ export function serializeContact(
     channel: c.channel,
     estado: c.customerSince ? ("cliente" as const) : ("prospecto" as const),
     customerStatus: c.customerStatus as "activo" | "pausado" | "cerrado" | "perdido" | null,
+    commissionRateBps: c.commissionRateBps,
+    isDraft: c.isDraft,
     stageName,
     amountCents,
     archivedAt: c.archivedAt?.toISOString() ?? null,
@@ -123,8 +126,8 @@ export type ContactSourceValue =
 export type CreateContactInput = {
   organizationId: string;
   actorUserId: string;
-  name: string;
-  phone: string;
+  name?: string;
+  phone?: string;
   notes?: string;
   source?: ContactSourceValue;
   medium?: unknown;
@@ -132,6 +135,8 @@ export type CreateContactInput = {
   stageId?: string;
   /** Se crea desde la cartera Clientes, no desde una captura de prospecto. */
   isCustomer?: boolean;
+  /** Ficha incompleta que se completa después; no abre oportunidad todavía. */
+  isDraft?: boolean;
   assignedUserId?: string | null;
 };
 
@@ -139,11 +144,12 @@ export type CreateContactResult =
   | {
       ok: true;
       contact: ReturnType<typeof serializeContact>;
-      lead: { id: string };
+      lead: { id: string } | null;
+      draft?: boolean;
     }
   | {
       ok: false;
-      code: "medium" | "duplicate" | "no_stage" | "member";
+      code: "medium" | "duplicate" | "no_stage" | "member" | "phone" | "name";
       message: string;
       contact?: { id: string; name: string } | null;
     };
@@ -152,11 +158,14 @@ export async function createContact(
   input: CreateContactInput
 ): Promise<CreateContactResult> {
   await ensureReadSchema();
+  const draft = Boolean(input.isDraft);
+  const name = input.name?.trim() ?? "";
+  if (!draft && !name) return { ok: false, code: "name", message: "Captura el nombre del cliente." };
   const medium = normalizeMedium({
     medium: input.medium ?? null,
     mediumDetail: input.mediumDetail ?? null,
   });
-  if (!medium.ok) {
+  if (!medium.ok && !draft) {
     return { ok: false, code: "medium", message: medium.error };
   }
   try {
@@ -168,23 +177,29 @@ export async function createContact(
   const db = getDb();
   // 003: la identidad WhatsApp se deriva del teléfono normalizado. El formulario
   // permite espacios y signos, pero la identidad siempre viaja en dígitos.
-  const phone = normalizeMx(normalizeContactPhone(input.phone));
+  const phoneDigits = normalizeContactPhone(input.phone ?? "");
+  if (!draft && !/^\d{7,15}$/.test(phoneDigits)) {
+    return { ok: false, code: "phone", message: "Captura el teléfono en dígitos con código de país." };
+  }
+  const phone = phoneDigits ? normalizeMx(phoneDigits) : null;
   const contactId = newId("contact");
+  const storedName = name || `Borrador ${new Date().toLocaleDateString("es-MX")}`;
   await db
     .insert(schema.contact)
     .values({
       id: contactId,
       organizationId: input.organizationId,
-      name: input.name,
+      name: storedName,
       assignedUserId: input.assignedUserId ?? null,
       phone,
-      waIdentity: phone,
+      waIdentity: phone ?? `draft:${contactId}`,
       notes: input.notes ?? null,
       source: input.source ?? null,
-      medium: medium.medium,
-      mediumDetail: medium.mediumDetail,
+      medium: medium.ok ? medium.medium : null,
+      mediumDetail: medium.ok ? medium.mediumDetail : null,
       customerSince: input.isCustomer ? new Date() : null,
       customerStatus: input.isCustomer ? "activo" : null,
+      isDraft: draft,
     })
     // El canal entra en el target porque entra en el índice único desde 014
     // (`contact_org_channel_identity_uq`). Postgres exige que el ON CONFLICT
@@ -203,17 +218,11 @@ export async function createContact(
     .where(eq(schema.contact.id, contactId))
     .limit(1);
   if (!existingContact) {
-    const [previo] = await db
+    const [previo] = phone ? await db
       .select({ id: schema.contact.id, name: schema.contact.name })
       .from(schema.contact)
-      .where(
-        scoped(
-          schema.contact.organizationId,
-          input.organizationId,
-          eq(schema.contact.waIdentity, phone)
-        )
-      )
-      .limit(1);
+      .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.waIdentity, phone)))
+      .limit(1) : [];
     return {
       ok: false,
       code: "duplicate",
@@ -222,22 +231,37 @@ export async function createContact(
     };
   }
 
-  if (input.notes?.trim()) {
-    await db.insert(schema.contactNote).values({
-      id: newId("contactNote"),
-      organizationId: input.organizationId,
-      contactId: existingContact.id,
-      body: input.notes,
-      source: "manual",
-      createdBy: input.actorUserId,
-    });
+  if (draft) {
+    if (input.notes?.trim()) {
+      await db.insert(schema.contactNote).values({
+        id: newId("contactNote"),
+        organizationId: input.organizationId,
+        contactId: existingContact.id,
+        body: input.notes,
+        source: "manual",
+        createdBy: input.actorUserId,
+      });
+    }
+    return { ok: true, contact: serializeContact(existingContact), lead: null, draft: true };
+  }
+
+  // Si el formulario no envió etapa (p. ej. llamada MCP), toma la primera etapa
+  // abierta del pipeline correcto para que el contacto no quede huérfano.
+  const pipeline = input.isCustomer ? "clientes" : "prospectos";
+  const stage = input.stageId ? null : await firstPipelineStage(input.organizationId, pipeline);
+  const stageId = input.stageId ?? stage?.id;
+  if (!stageId) {
+    await db.delete(schema.contact).where(
+      scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, existingContact.id))
+    );
+    return { ok: false, code: "no_stage", message: "El tablero no tiene etapas abiertas donde colocar al cliente" };
   }
 
   // Y su lead: un contacto sin lead es invisible en el Pipeline.
   const lead = await createLeadForContact({
     organizationId: input.organizationId,
     contactId: existingContact.id,
-    stageId: input.stageId,
+    stageId,
     source: "dueno",
     actorUserId: input.actorUserId,
   });
@@ -256,8 +280,19 @@ export async function createContact(
       ok: false,
       code: "no_stage",
       message:
-        "El tablero no tiene etapas abiertas donde colocar al prospecto",
+        "El tablero no tiene etapas abiertas donde colocar al cliente",
     };
+  }
+
+  if (input.notes?.trim()) {
+    await db.insert(schema.contactNote).values({
+      id: newId("contactNote"),
+      organizationId: input.organizationId,
+      contactId: existingContact.id,
+      body: input.notes,
+      source: "manual",
+      createdBy: input.actorUserId,
+    });
   }
 
   publishWebhook(input.organizationId, "contact.created", {
@@ -295,14 +330,17 @@ export type UpdateContactInput = {
   waMarketingOptIn?: boolean;
   /** true = cliente activo; false = prospecto. Ausente = no se toca. */
   isCustomer?: boolean;
+  /** Permite guardar incompleta o convertir un borrador en ficha operativa. */
+  isDraft?: boolean;
   assignedUserId?: string | null;
   priority?: PriorityValue | null;
   customerStatus?: "activo" | "pausado" | "cerrado" | "perdido" | null;
+  commissionRateBps?: number | null;
 };
 
 export type UpdateContactResult =
   | { ok: true; contact: ReturnType<typeof serializeContact> }
-  | { ok: false; code: "not_found" | "medium" | "member"; message: string };
+  | { ok: false; code: "not_found" | "medium" | "member" | "phone" | "no_stage" | "duplicate"; message: string };
 
 export async function updateContact(
   input: UpdateContactInput
@@ -318,6 +356,35 @@ export async function updateContact(
     } catch {
       return { ok: false, code: "member", message: "El responsable debe pertenecer a este equipo." };
     }
+  }
+
+  let draftStageId: string | null = null;
+  if (current.isDraft && input.isDraft === false) {
+    const phoneDigits = normalizeContactPhone(input.phone ?? current.phone ?? "");
+    if (!/^\d{7,15}$/.test(phoneDigits)) {
+      return { ok: false, code: "phone", message: "Captura un teléfono con código de país para completar el borrador." };
+    }
+    const pipeline = (input.isCustomer ?? Boolean(current.customerSince)) ? "clientes" : "prospectos";
+    const stage = await firstPipelineStage(input.organizationId, pipeline);
+    if (!stage) {
+      return { ok: false, code: "no_stage", message: "El tablero no tiene una etapa inicial disponible." };
+    }
+    const phone = normalizeMx(phoneDigits);
+    const [duplicate] = await getDb().select({ id: schema.contact.id })
+      .from(schema.contact)
+      .where(scoped(
+        schema.contact.organizationId,
+        input.organizationId,
+        eq(schema.contact.channel, current.channel),
+        eq(schema.contact.waIdentity, phone),
+        ne(schema.contact.id, current.id),
+      ))
+      .limit(1);
+    if (duplicate) {
+      return { ok: false, code: "duplicate", message: "Ya existe un contacto con ese teléfono." };
+    }
+    const existingStage = await getContactStage(input.organizationId, input.contactId);
+    if (!existingStage) draftStageId = stage.id;
   }
 
   if (input.ficha !== undefined) {
@@ -340,11 +407,11 @@ export async function updateContact(
       medium: input.medium ?? null,
       mediumDetail: input.mediumDetail ?? null,
     });
-    if (!medium.ok) {
+    if (!medium.ok && input.isDraft !== true) {
       return { ok: false, code: "medium", message: medium.error };
     }
-    set.medium = medium.medium;
-    set.mediumDetail = medium.mediumDetail;
+    set.medium = medium.ok ? medium.medium : null;
+    set.mediumDetail = medium.ok ? medium.mediumDetail : null;
   }
   if (input.name !== undefined) {
     set.name = input.name;
@@ -356,7 +423,7 @@ export async function updateContact(
     // formato con el que la ingesta guarda `phone`/`wa_identity`.
     const phone = input.phone ? normalizeMx(input.phone.replace(/\D/g, "")) : null;
     set.phone = phone;
-    if (phone && current.channel === "whatsapp" && !current.waIdentity.includes(":")) {
+    if (phone && current.channel === "whatsapp" && (current.isDraft || !current.waIdentity.includes(":"))) {
       set.waIdentity = phone;
     }
   }
@@ -396,6 +463,8 @@ export async function updateContact(
     if (!input.isCustomer) set.customerStatus = null;
   }
   if (input.customerStatus !== undefined) set.customerStatus = input.customerStatus;
+  if (input.commissionRateBps !== undefined) set.commissionRateBps = input.commissionRateBps;
+  if (input.isDraft !== undefined) set.isDraft = input.isDraft;
 
   const db = getDb();
   await db.transaction(async (tx) => {
@@ -424,6 +493,20 @@ export async function updateContact(
         .where(scoped(schema.lead.organizationId, input.organizationId, eq(schema.lead.contactId, input.contactId), eq(schema.lead.isPrimary, true)));
     }
   });
+  if (draftStageId) {
+    const lead = await createLeadForContact({
+      organizationId: input.organizationId,
+      contactId: input.contactId,
+      stageId: draftStageId,
+      source: "dueno",
+      actorUserId: input.actorUserId,
+    });
+    if (!lead) {
+      await db.update(schema.contact).set({ isDraft: true, updatedAt: new Date() })
+        .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, input.contactId)));
+      return { ok: false, code: "no_stage", message: "No se pudo abrir la oportunidad; el borrador se conservó." };
+    }
+  }
   const contact = await getContactById(input.organizationId, input.contactId);
   if (!contact) {
     return { ok: false, code: "not_found", message: "Contacto no encontrado" };

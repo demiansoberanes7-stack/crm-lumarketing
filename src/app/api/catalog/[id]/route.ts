@@ -33,6 +33,7 @@ const patchSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   tipo: productTipoSchema.optional(),
   estado: productEstadoSchema.optional(),
+  available: z.boolean().optional(),
   description: productDescriptionSchema.nullable().optional(),
   caracteristicas: productCaracteristicasSchema.nullable().optional(),
   shortDescription: z.string().max(500).nullable().optional(),

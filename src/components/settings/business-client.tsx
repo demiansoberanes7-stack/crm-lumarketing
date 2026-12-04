@@ -19,6 +19,7 @@ export function BusinessSettingsClient() {
     email: "",
     logoUrl: "",
     website: "",
+    commissionRateBps: 400,
   });
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -213,6 +214,24 @@ export function BusinessSettingsClient() {
               placeholder="www.miempresa.com"
               className="max-w-md"
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="bs-commission">Honorario comercial general (%)</Label>
+            <Input
+              id="bs-commission"
+              type="number"
+              min={0}
+              max={100}
+              step={0.1}
+              value={(settings.commissionRateBps / 100).toFixed(1).replace(/\.0$/, "")}
+              onChange={(e) => {
+                const percent = Number(e.target.value);
+                update("commissionRateBps", Number.isFinite(percent) ? Math.round(Math.max(0, Math.min(100, percent)) * 100) : 0);
+              }}
+              placeholder="4"
+              className="max-w-32"
+            />
+            <p className="text-xs text-muted-foreground">Se usa en las comisiones estimadas de cada cliente que no tenga un honorario propio.</p>
           </div>
         </div>
         <div className="space-y-1.5">

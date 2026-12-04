@@ -58,7 +58,7 @@ export function ContactsClient() {
    */
   const [query, setQuery] = useState("");
   const [openContactId, setOpenContactId] = useState<string | null>(null);
-  const [estado, setEstado] = useState<"todos" | "prospecto" | "cliente" | "activo" | "pausado" | "cerrado" | "perdido">("todos");
+  const [estado, setEstado] = useState<"todos" | "prospecto" | "cliente" | "activo" | "pausado" | "cerrado" | "perdido" | "borrador">("todos");
   const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<ContactDto | null>(null);
@@ -83,7 +83,8 @@ export function ContactsClient() {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (openContactId) params.set("contactId", openContactId);
-    if (estado !== "todos") params.set("estado", estado);
+    if (estado === "borrador") params.set("draft", "true");
+    else if (estado !== "todos") params.set("estado", estado);
     if (assignedUserId) params.set("assignedUserId", assignedUserId);
     if (showArchived) params.set("archived", "true");
     const res = await fetch(`/api/contacts?${params}`).catch(() => null);
@@ -159,7 +160,8 @@ export function ContactsClient() {
               onClick={() => {
                 const params = new URLSearchParams();
                 if (query.trim()) params.set("q", query.trim());
-                if (estado !== "todos") params.set("estado", estado);
+                if (estado === "borrador") params.set("draft", "true");
+                else if (estado !== "todos") params.set("estado", estado);
                 if (showArchived) params.set("archived", "true");
                 window.open(`/api/contacts/export?${params}`, "_blank");
               }}
@@ -185,6 +187,7 @@ export function ContactsClient() {
               <option value="pausado">Cliente pausado</option>
               <option value="cerrado">Cliente cerrado</option>
               <option value="perdido">Cliente perdido</option>
+              <option value="borrador">Borradores</option>
             </select>
           </label>
           <label className="flex items-center gap-2 text-xs text-text-2">
@@ -353,6 +356,7 @@ export function ContactsClient() {
                       <Badge variant="outline" data-estado={c.estado ?? "prospecto"} className="text-[10px]">
                         {c.estado === "cliente" ? `Cliente ${c.customerStatus ?? "activo"}` : "Prospecto"}
                       </Badge>
+                      {c.isDraft && <Badge variant="warning" className="text-[10px]">Borrador</Badge>}
                       {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
                     </div>
                     <div className="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
@@ -750,7 +754,11 @@ function EditDialog({
   const [name, setName] = useState(contact.name);
   const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.estado ?? "prospecto");
   const [priority, setPriority] = useState(contact.priority ?? "");
-  const [customerStatus, setCustomerStatus] = useState(contact.customerStatus ?? "activo");
+  const [customerStatus, setCustomerStatus] = useState<"activo" | "pausado" | "cerrado" | "perdido">(contact.customerStatus ?? "activo");
+  const [commissionPercent, setCommissionPercent] = useState(
+    contact.commissionRateBps == null ? "" : String(contact.commissionRateBps / 100)
+  );
+  const [tab, setTab] = useState<"datos" | "seguimiento" | "detalle">("datos");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [phone, setPhone] = useState(contact.phone ?? "");
@@ -775,6 +783,50 @@ function EditDialog({
   );
   const compraParse = purchaseAmount.trim() ? parseMoneyToCents(purchaseAmount) : null;
   const compraInvalida = purchaseAmount.trim().length > 0 && compraParse === null;
+  const listo = Boolean(name.trim()) && normalizeMedium({ medium, mediumDetail }).ok && !compraInvalida;
+
+  async function guardar(borrador = false) {
+    if (!listo && !borrador) return;
+    setSaving(true);
+    setSaveError("");
+    const patch: Record<string, unknown> = {
+      name: borrador ? name.trim() || `Borrador ${new Date().toLocaleDateString("es-MX")}` : name.trim(),
+      estado: tipo,
+      priority: priority || null,
+      isDraft: borrador,
+    };
+    if (tipo === "cliente") patch.customerStatus = customerStatus;
+    patch.commissionRateBps = commissionPercent.trim()
+      ? Math.round(Math.max(0, Math.min(100, Number(commissionPercent))) * 100)
+      : null;
+    if (phone !== (contact.phone ?? "")) patch.phone = phone || null;
+    if (assignedUserId !== (contact.assignedUserId ?? null)) patch.assignedUserId = assignedUserId;
+    patch.medium = medium || null;
+    patch.mediumDetail = medium === "red_social" ? mediumDetail || null : null;
+    patch.source = source || null;
+    if (source === "compra") {
+      patch.purchaseProduct = purchaseProduct.trim() || null;
+      patch.purchaseDate = purchaseDate || null;
+      patch.purchaseAmountCents = compraParse;
+    }
+    const ficha: Record<string, unknown> = {};
+    if (email !== originalEmail) ficha.email = email || null;
+    if (interests !== originalInterests) ficha.interests = interests || null;
+    if (Object.keys(ficha).length > 0) patch.ficha = ficha;
+    try {
+      await onSave(patch);
+    } catch (cause) {
+      setSaveError(cause instanceof Error ? cause.message : "No se pudo guardar el cliente.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const tabs = [
+    { id: "datos" as const, label: "Datos básicos" },
+    { id: "seguimiento" as const, label: "Seguimiento" },
+    { id: "detalle" as const, label: "Detalle" },
+  ];
 
   return (
     <div
@@ -782,11 +834,34 @@ function EditDialog({
       onClick={onClose}
     >
       <div
-        className="my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
+        className="form-dialog-shell my-auto max-w-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-4 font-semibold">Editar cliente</h3>
-        <div className="space-y-3">
+        <header className="form-dialog-header">
+          <div>
+            <h3 className="form-dialog-title">Editar cliente</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{contact.name} · {contact.stageName || "Sin etapa"}</p>
+          </div>
+          <button type="button" aria-label="Cerrar" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground">
+            <X className="h-5 w-5" />
+          </button>
+        </header>
+        <div className="form-dialog-tabs" role="tablist" aria-label="Secciones del cliente">
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              className="form-dialog-tab"
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="form-dialog-scroll space-y-4">
+        <div className={tab === "datos" ? "space-y-3" : "hidden"}>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-name">
               Nombre
@@ -841,6 +916,20 @@ function EditDialog({
             </select>
           </div>
           <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="edit-commission">Comisión honoraria del cliente (%)</label>
+            <Input
+              id="edit-commission"
+              type="number"
+              min={0}
+              max={100}
+              step={0.1}
+              value={commissionPercent}
+              onChange={(event) => setCommissionPercent(event.target.value)}
+              placeholder="Usar comisión general"
+            />
+            <p className="text-xs text-muted-foreground">Déjalo vacío para usar la comisión general configurada en Ajustes.</p>
+          </div>
+          <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-email">
               Correo electrónico
             </label>
@@ -852,6 +941,8 @@ function EditDialog({
               placeholder="correo@ejemplo.com"
             />
           </div>
+        </div>
+        <div className={tab === "seguimiento" ? "space-y-3" : "hidden"}>
           <MemberPicker
             value={assignedUserId}
             onChange={setAssignedUserId}
@@ -933,6 +1024,8 @@ function EditDialog({
               )}
             </div>
           )}
+        </div>
+        <div className={tab === "detalle" ? "space-y-3" : "hidden"}>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-interests">
               Intereses / Servicios de interés
@@ -946,44 +1039,24 @@ function EditDialog({
             />
           </div>
         </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            disabled={saving || !name.trim() || !normalizeMedium({ medium, mediumDetail }).ok || compraInvalida}
-            onClick={async () => {
-              setSaving(true);
-              setSaveError("");
-              const patch: Record<string, unknown> = { name: name.trim(), estado: tipo, priority: priority || null };
-              if (tipo === "cliente") patch.customerStatus = customerStatus;
-              if (phone !== (contact.phone ?? "")) patch.phone = phone || null;
-              if (assignedUserId !== (contact.assignedUserId ?? null)) patch.assignedUserId = assignedUserId;
-              patch.medium = medium || null;
-              patch.mediumDetail = medium === "red_social" ? mediumDetail || null : null;
-              patch.source = source || null;
-              if (source === "compra") {
-                patch.purchaseProduct = purchaseProduct.trim() || null;
-                patch.purchaseDate = purchaseDate || null;
-                patch.purchaseAmountCents = compraParse;
-              }
-              const ficha: Record<string, unknown> = {};
-              if (email !== originalEmail) ficha.email = email || null;
-              if (interests !== originalInterests) ficha.interests = interests || null;
-              if (Object.keys(ficha).length > 0) patch.ficha = ficha;
-              try {
-                await onSave(patch);
-              } catch (cause) {
-                setSaveError(cause instanceof Error ? cause.message : "No se pudo guardar el cliente.");
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            {saving ? "Guardando…" : "Guardar"}
-          </Button>
         </div>
-        {saveError && <p role="alert" className="mt-2 text-sm text-destructive">{saveError}</p>}
+        {saveError && <p role="alert" className="form-status--danger mx-5 mb-3 rounded-xl border px-4 py-3 text-sm">{saveError}</p>}
+        <div className="form-dialog-footer">
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+            {tab !== "datos" && <Button variant="outline" onClick={() => setTab(tabs[tabs.findIndex((item) => item.id === tab) - 1]!.id)}>Anterior</Button>}
+          </div>
+          <div className="flex gap-2">
+            <Button variant="ghost" disabled={saving} onClick={() => void guardar(true)}>Guardar como borrador</Button>
+            {tab !== "detalle" ? (
+              <Button onClick={() => setTab(tabs[tabs.findIndex((item) => item.id === tab) + 1]!.id)}>Siguiente</Button>
+            ) : (
+              <Button disabled={saving || !listo} onClick={() => void guardar()}>
+                {saving ? "Guardando…" : "Guardar cambios"}
+              </Button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

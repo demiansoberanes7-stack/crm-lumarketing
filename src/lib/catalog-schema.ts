@@ -26,6 +26,7 @@ export const INVENTARIO_ESTADOS = [
   "vendido",
   "rentado",
   "retirado",
+  "borrador",
 ] as const;
 
 export const productTipoSchema = z.enum(INVENTARIO_TIPOS);

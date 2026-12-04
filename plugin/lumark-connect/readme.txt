@@ -1,4 +1,4 @@
-# Lumark Connect 2.6.0
+# Lumark Connect 2.6.1
 
 Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
 Cada instancia se conecta con la **clave de conexión de su dueño**, que incluye la URL del CRM y limita el inventario a lo autorizado por ese dueño.
@@ -55,6 +55,10 @@ configurar endpoints, headers ni secretos de firma.
 ```
 
 ## Registro de cambios
+
+### 2.6.1
+- Añade paletas rápidas (Lumark clásico, Océano y Olivo) que rellenan los colores configurables del inventario.
+- Sincroniza cada paleta con los selectores HEX y elimina el separador bajo las pestañas del panel.
 
 ### 2.6.0
 - Permite conectar varias instancias con la clave autorizada de cada dueño y elegir qué catálogos publicar desde el panel.

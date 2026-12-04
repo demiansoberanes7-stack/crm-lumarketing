@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     if (input.error instanceof Error) console.error(input.error);
   }),
   getDb: vi.fn(),
+  createContact: vi.fn(),
 }));
 
 const state = {
@@ -49,8 +50,12 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   getDb: mocks.getDb,
 }));
+vi.mock("@/server/contacts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/server/contacts")>()),
+  createContact: mocks.createContact,
+}));
 
-import { GET } from "@/app/api/contacts/route";
+import { GET, POST } from "@/app/api/contacts/route";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -96,5 +101,37 @@ describe("Clientes: cartera persistente", () => {
     const contactFilter = state.filters.find((filter) => filter.table === "contact");
     expect(contactFilter?.sql).toContain('"contact"."customer_since" is not null');
     expect(state.rowsByTable.lead).toEqual([]);
+  });
+
+  it("permite filtrar las fichas guardadas como borrador", async () => {
+    const response = await GET(new Request("http://local/api/contacts?draft=true"));
+
+    expect(response.status).toBe(200);
+    const contactFilter = state.filters.find((filter) => filter.table === "contact");
+    expect(contactFilter?.sql).toContain('"contact"."is_draft" =');
+    expect(contactFilter?.params).toContain(true);
+  });
+
+  it("acepta el alta parcial y la conserva explícitamente como borrador", async () => {
+    mocks.createContact.mockResolvedValue({
+      ok: true,
+      contact: { id: "contact_draft", name: "Borrador" },
+      lead: null,
+      draft: true,
+    });
+    const response = await POST(new Request("http://local/api/contacts", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ draft: true, name: "", phone: "", isCustomer: true }),
+    }));
+
+    expect(response.status).toBe(201);
+    expect(mocks.createContact).toHaveBeenCalledWith(expect.objectContaining({
+      name: "",
+      phone: "",
+      isCustomer: true,
+      isDraft: true,
+    }));
+    expect(await response.json()).toMatchObject({ draft: true, lead: null });
   });
 });

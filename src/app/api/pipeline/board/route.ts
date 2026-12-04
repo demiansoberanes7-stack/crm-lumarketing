@@ -4,6 +4,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { isPipeline } from "@/lib/pipeline";
 import { getBranding } from "@/server/branding";
+import { getBusinessSettings } from "@/server/business-settings";
 import { listPipelineStages } from "@/server/leads/pipeline";
 import { ensureReadSchema } from "@/server/read-schema";
 
@@ -49,7 +50,8 @@ export const GET = withAuth(async (session, req: Request) => {
         scoped(
           schema.lead.organizationId,
           session.organizationId,
-          isNull(schema.lead.archivedAt)
+          isNull(schema.lead.archivedAt),
+          eq(schema.contact.isDraft, false)
         ),
         eq(schema.pipelineStage.pipeline, pipeline)
       )
@@ -58,10 +60,14 @@ export const GET = withAuth(async (session, req: Request) => {
 
   // La moneda del negocio viaja con el tablero: el cliente suma sus columnas y
   // necesita saber cuál es la única sumable, sin adivinarla ni pedirla aparte.
-  const { currency } = await getBranding(session.organizationId);
+  const [{ currency }, business] = await Promise.all([
+    getBranding(session.organizationId),
+    getBusinessSettings(session.organizationId),
+  ]);
 
   return Response.json({
     currency,
+    commissionRateBps: business.commissionRateBps,
     stages: stages.map((s) => ({
       id: s.id,
       name: s.name,
@@ -94,6 +100,7 @@ export const GET = withAuth(async (session, req: Request) => {
         ficha: (r.contact.ficha as Record<string, unknown> | null) ?? null,
         assignedUserId: r.contact.assignedUserId,
         assignedUserName: r.assignedUserName,
+        commissionRateBps: r.contact.commissionRateBps,
       },
       conversationId: r.conversationId,
       lastMessageAt: r.conversationLastMessageAt?.toISOString() ?? null,

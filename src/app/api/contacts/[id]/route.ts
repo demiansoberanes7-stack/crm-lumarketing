@@ -80,6 +80,8 @@ const patchSchema = z.object({
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
   priority: z.enum(["alta", "media", "baja"]).nullable().optional(),
   customerStatus: z.enum(["activo", "pausado", "cerrado", "perdido"]).nullable().optional(),
+  commissionRateBps: z.number().int().min(0).max(10000).nullable().optional(),
+  isDraft: z.boolean().optional(),
 });
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
@@ -99,11 +101,11 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
     isCustomer: estado === undefined ? undefined : estado === "cliente",
   });
   if (!result.ok) {
-    const status = result.code === "not_found" ? 404 : 422;
+    const status = result.code === "not_found" ? 404 : result.code === "duplicate" ? 409 : 422;
     return apiError(status, result.code, result.message);
   }
 
-  if (estado) {
+  if (estado && !result.contact.isDraft) {
     const pipeline = await ensureContactInPipeline({
       organizationId: session.organizationId,
       actorUserId: session.userId,

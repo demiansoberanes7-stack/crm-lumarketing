@@ -123,6 +123,9 @@ export type ContactDto = {
   estado?: "prospecto" | "cliente";
   /** Estado operativo del cliente, independiente de su oportunidad en pipeline. */
   customerStatus?: "activo" | "pausado" | "cerrado" | "perdido" | null;
+  isDraft?: boolean;
+  /** Honorario comercial individual en puntos base; null = usar el general. */
+  commissionRateBps?: number | null;
   /** Etapa del embudo del lead asociado; null si el contacto no tiene lead. */
   stageName: string | null;
   /** Monto del lead asociado (centavos); null si no se ha calificado. */

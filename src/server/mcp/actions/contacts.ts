@@ -22,20 +22,23 @@ const sourceEnum = z.enum([
 
 /** Forma cruda reutilizada por la herramienta nativa `create_contact`. */
 export const contactsCreateShape = {
-  name: z.string().trim().min(1).max(120),
-  phone: z
-    .string()
-    .trim()
-    .transform(normalizeContactPhone)
-    .pipe(z.string().regex(/^\d{7,15}$/, "Teléfono solo dígitos con código de país (ej. 5215512345678)")),
+  name: z.string().trim().max(120).optional(),
+  phone: z.string().trim().transform(normalizeContactPhone).optional(),
   notes: z.string().max(4000).optional(),
   source: sourceEnum.optional(),
   medium: z.unknown().optional(),
   mediumDetail: z.unknown().optional(),
   stageId: z.string().min(1).max(255).optional(),
+  draft: z.boolean().optional(),
 };
 
-const contactsCreate = z.object(contactsCreateShape);
+const contactsCreate = z.object(contactsCreateShape).superRefine((value, ctx) => {
+  if (value.draft) return;
+  if (!value.name) ctx.addIssue({ code: "custom", path: ["name"], message: "El nombre es obligatorio." });
+  if (!value.phone || !/^\d{7,15}$/.test(value.phone)) {
+    ctx.addIssue({ code: "custom", path: ["phone"], message: "Teléfono solo dígitos con código de país (ej. 5215512345678)" });
+  }
+});
 
 const contactsUpdate = z
   .object({
@@ -48,6 +51,7 @@ const contactsUpdate = z
       .optional(),
     notes: z.string().max(4000).nullable().optional(),
     archived: z.boolean().optional(),
+    isDraft: z.boolean().optional(),
     medium: z.unknown().optional(),
     mediumDetail: z.unknown().optional(),
     source: sourceEnum.nullable().optional(),
@@ -62,6 +66,7 @@ const contactsUpdate = z
       value.phone !== undefined ||
       value.notes !== undefined ||
       value.archived !== undefined ||
+      value.isDraft !== undefined ||
       value.medium !== undefined ||
       value.mediumDetail !== undefined ||
       value.source !== undefined ||
@@ -96,14 +101,19 @@ export const contactsActions = [
       "Captura un contacto nuevo con teléfono; crea su lead en el tablero para que aparezca en el Pipeline.",
     input: contactsCreate,
     handler: async (principal, input) => {
+      const { draft, ...contactInput } = input;
       const result = await createContact({
         organizationId: principal.organizationId,
         actorUserId: principal.userId,
-        ...input,
+        ...contactInput,
+        phone: contactInput.phone ?? "",
+        isDraft: draft,
       });
       if (!result.ok) throw new Error(result.message);
       return {
-        text: `Contacto ${result.contact.name} creado (lead ${result.lead.id}).`,
+        text: result.draft
+          ? `Borrador de contacto ${result.contact.name} guardado.`
+          : `Contacto ${result.contact.name} creado (lead ${result.lead?.id ?? "sin etapa"}).`,
         structuredContent: { contact: result.contact, lead: result.lead },
       };
     },

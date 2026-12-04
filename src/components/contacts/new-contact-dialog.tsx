@@ -77,7 +77,7 @@ export function NewContactDialog({
     void loadStages();
   }, [loadStages]);
 
-  async function guardar() {
+  async function guardar(borrador = false) {
     setSaving(true);
     setError(null);
     setDuplicado(null);
@@ -85,15 +85,16 @@ export function NewContactDialog({
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        name: name.trim(),
+        name: name.trim() || undefined,
         phone: normalizeContactPhone(phone),
         source,
         medium: medium || undefined,
         mediumDetail: mediumDetail || undefined,
         notes: notes.trim() || undefined,
-        stageId: stageId || undefined,
+        stageId: borrador ? undefined : stageId || undefined,
         isCustomer: tipo === "cliente",
         assignedUserId,
+        draft: borrador,
       }),
     }).catch(() => null);
     setSaving(false);
@@ -136,7 +137,7 @@ export function NewContactDialog({
         <header id="nc-dialog-title" className="form-dialog-header">
           <div>
             <h3 className="form-dialog-title">Nuevo {tipo === "cliente" ? "cliente" : "prospecto"}</h3>
-            <p className="mt-1 text-sm text-text-2">Registra su ficha y abre una oportunidad en el Pipeline.</p>
+            <p className="mt-1 text-sm text-text-2">Registra su ficha o guárdala para completar después.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-2 text-text-2 transition hover:bg-bg-hover hover:text-text">
             <span aria-hidden="true" className="text-3xl leading-none">×</span>
@@ -327,6 +328,9 @@ export function NewContactDialog({
         <div className="form-dialog-footer">
           <Button variant="outline" onClick={onClose}>
             Cancelar
+          </Button>
+          <Button variant="ghost" disabled={saving} onClick={() => void guardar(true)}>
+            {saving ? "Guardando…" : "Guardar como borrador"}
           </Button>
           <Button
             disabled={!listo || saving}

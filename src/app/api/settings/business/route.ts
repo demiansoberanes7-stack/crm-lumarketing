@@ -17,6 +17,7 @@ const putSchema = z.object({
   email: z.string().max(254).optional(),
   logoUrl: z.string().max(1024).optional(),
   website: z.string().max(254).optional(),
+  commissionRateBps: z.number().int().min(0).max(10000).optional(),
 });
 
 export const PUT = withAuth(async (session, req: Request) => {

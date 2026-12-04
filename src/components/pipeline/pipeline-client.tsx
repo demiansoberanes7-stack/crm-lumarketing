@@ -63,6 +63,7 @@ export type BoardLead = {
     ficha: Record<string, unknown> | null;
     assignedUserId?: string | null;
     assignedUserName?: string | null;
+    commissionRateBps: number | null;
   };
   conversationId: string | null;
   lastMessageAt: string | null;
@@ -85,6 +86,7 @@ export function PipelineClient() {
   const [stages, setStages] = useState<StageDto[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [currency, setCurrency] = useState("MXN");
+  const [commissionRateBps, setCommissionRateBps] = useState(400);
   const [leads, setLeads] = useState<BoardLead[]>([]);
   const [activeLead, setActiveLead] = useState<BoardLead | null>(null);
   const [managing, setManaging] = useState(false);
@@ -165,7 +167,10 @@ export function PipelineClient() {
     return stage?.name.toLowerCase().includes("negoci") || stage?.name.toLowerCase().includes("oferta");
   }).length;
   const ganados = leads.filter((lead) => stages.find((s) => s.id === lead.stageId)?.kind === "won").length;
-  const comisiones = Math.round(pipelineTotal * 0.04);
+  const comisiones = leads.reduce((total, lead) => {
+    const rate = lead.contact.commissionRateBps ?? commissionRateBps;
+    return total + Math.round((lead.amountCents ?? 0) * rate / 10000);
+  }, 0);
   const conversion = leads.length ? Math.round((ganados / leads.length) * 1000) / 10 : 0;
   const asesores = Array.from(new Set([
     ...advisors.map((member) => member.name || member.email),
@@ -184,8 +189,10 @@ export function PipelineClient() {
       stages: StageDto[];
       leads: BoardLead[];
       currency?: string;
+      commissionRateBps?: number;
     };
     if (data.currency) setCurrency(data.currency);
+    if (typeof data.commissionRateBps === "number") setCommissionRateBps(data.commissionRateBps);
     setStages(data.stages);
     setLeads(data.leads);
     setLoadFailed(false);
@@ -235,6 +242,16 @@ export function PipelineClient() {
       body: JSON.stringify({ amountCents: cents }),
     }).catch(() => null);
     void refetch();
+  }
+
+  async function guardarComisionGeneral(percent: number) {
+    const bps = Math.round(Math.max(0, Math.min(100, percent)) * 100);
+    setCommissionRateBps(bps);
+    await fetch("/api/settings/business", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ commissionRateBps: bps }),
+    }).catch(() => null);
   }
 
   async function guardarPrioridad(leadId: string, priority: PriorityValue | null) {
@@ -436,7 +453,26 @@ export function PipelineClient() {
           </Card>
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones estimadas</CardTitle></CardHeader>
-            <CardContent><p className="text-xl font-bold tabular-nums">{formatMoneyCents(comisiones, currency)}</p><p className="text-[11px] text-muted-foreground">4% honorario comercial promedio</p></CardContent>
+            <CardContent>
+              <p className="text-xl font-bold tabular-nums">{formatMoneyCents(comisiones, currency)}</p>
+              <label className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                Honorario general
+                <input
+                  aria-label="Honorario comercial general en porcentaje"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.1}
+                  className="w-16 rounded-md border border-input bg-background px-1.5 py-0.5 text-[11px]"
+                  value={(commissionRateBps / 100).toFixed(1).replace(/\.0$/, "")}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    if (Number.isFinite(value)) void guardarComisionGeneral(value);
+                  }}
+                />
+                % · cada cliente puede tener el suyo
+              </label>
+            </CardContent>
           </Card>
         </div>
         <div className="mt-3 text-xs text-muted-foreground">

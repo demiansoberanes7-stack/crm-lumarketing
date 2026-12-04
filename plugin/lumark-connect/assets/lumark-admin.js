@@ -1,6 +1,36 @@
 (function () {
   "use strict";
 
+  var designPalettes = {
+    lumark: {
+      primary_color: "#0f3d3e", secondary_color: "#b98a4b", price_color: "#9a7134",
+      title_color: "#0f3d3e", text_color: "#5b6670", button_text_color: "#b98a4b"
+    },
+    oceano: {
+      primary_color: "#174a7e", secondary_color: "#d29b3d", price_color: "#a65e28",
+      title_color: "#16324f", text_color: "#56697a", button_text_color: "#ffffff"
+    },
+    olivo: {
+      primary_color: "#405a34", secondary_color: "#c87d3a", price_color: "#a95032",
+      title_color: "#30442a", text_color: "#576354", button_text_color: "#ffffff"
+    }
+  };
+
+  function applyPalette(name) {
+    var palette = designPalettes[name];
+    if (!palette) return;
+    Object.keys(palette).forEach(function (key) {
+      var color = palette[key];
+      var picker = document.querySelector('[data-design-color="' + key + '"]');
+      var text = document.querySelector('[data-color-text="' + key + '"]');
+      if (picker) picker.value = color;
+      if (text) text.value = color.toUpperCase();
+    });
+    document.querySelectorAll("[data-design-palette]").forEach(function (button) {
+      button.setAttribute("aria-pressed", button.getAttribute("data-design-palette") === name ? "true" : "false");
+    });
+  }
+
   function setAction(value) {
     var input = document.querySelector('input[name="lc_action"]');
     if (input) input.value = value;
@@ -27,6 +57,8 @@
   }
 
   document.addEventListener("click", function (event) {
+    var palette = event.target.closest("[data-design-palette]");
+    if (palette) { applyPalette(palette.getAttribute("data-design-palette")); return; }
     var button = event.target.closest(".lumark-action");
     if (!button) return;
     var action = button.getAttribute("data-action");

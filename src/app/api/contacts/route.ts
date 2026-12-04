@@ -34,6 +34,7 @@ export const GET = withAuth(async (session, req: Request) => {
   const soloProspectos = estadoParam === "prospecto";
   const customerStatus = ["activo", "pausado", "cerrado", "perdido"].includes(estadoParam ?? "") ? estadoParam : null;
   const includeArchived = url.searchParams.get("archived") === "true";
+  const onlyDrafts = url.searchParams.get("draft") === "true";
 
   const db = getDb();
 
@@ -110,6 +111,7 @@ export const GET = withAuth(async (session, req: Request) => {
         assignedUserId ? eq(schema.contact.assignedUserId, assignedUserId) : undefined,
         soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
         soloProspectos ? isNull(schema.contact.customerSince) : undefined,
+        onlyDrafts ? eq(schema.contact.isDraft, true) : undefined,
         customerStatus ? eq(schema.contact.customerStatus, customerStatus) : undefined
       )
     )
@@ -141,7 +143,7 @@ export const GET = withAuth(async (session, req: Request) => {
 });
 
 const createSchema = z.object({
-  name: z.string().trim().min(1).max(120),
+  name: z.string().trim().max(120).optional(),
   /**
    * EXIGE código de país. Un número local crearía un contacto que jamás casaría
    * con los mensajes entrantes —Meta siempre manda la identidad completa— y el
@@ -149,23 +151,25 @@ const createSchema = z.object({
    * diez dígitos son válidos en varios, y asumir mal produce un número
    * silenciosamente equivocado.
    */
-  phone: z
-    .string()
-    .trim()
-    .transform(normalizeContactPhone)
-    .pipe(z.string().regex(/^\d{7,15}$/, "Teléfono en dígitos, con código de país (ej. 5215512345678)")),
+  phone: z.string().trim().transform(normalizeContactPhone).optional(),
   notes: z.string().max(4000).optional(),
   source: z
     .enum(["anuncio", "organico", "referido", "conocido", "compra", "otro"])
     .optional(),
   /** Alta desde la cartera Clientes: se conserva aunque su lead se archive. */
   isCustomer: z.boolean().optional(),
+  /** Guarda una ficha incompleta sin teléfono ni lead; se completa desde Clientes. */
+  draft: z.boolean().optional(),
   /** Cómo se contactó; el detalle (la red) lo resuelve `normalizeMedium`. */
   medium: z.unknown().optional(),
   mediumDetail: z.unknown().optional(),
   /** Etapa inicial del lead; si no viene, la primera abierta del tablero. */
   stageId: z.string().min(1).optional(),
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
+}).superRefine((body, ctx) => {
+  if (!body.draft && !body.name) {
+    ctx.addIssue({ code: "custom", path: ["name"], message: "Captura el nombre del cliente." });
+  }
 });
 
 export const POST = withAuth(async (session, req: Request) => {
@@ -174,10 +178,13 @@ export const POST = withAuth(async (session, req: Request) => {
 
   // Toda la alta (lead + webhook + normalización) vive en el servicio para que
   // la UI y el MCP creen contactos idénticos; aquí solo se traduce a HTTP.
+  const { draft, ...contactInput } = body.data;
   const result = await createContact({
     organizationId: session.organizationId,
     actorUserId: session.userId,
-    ...body.data,
+    ...contactInput,
+    phone: contactInput.phone ?? "",
+    isDraft: draft,
   });
   if (!result.ok) {
     const status = result.code === "duplicate" ? 409 : 422;
@@ -190,7 +197,7 @@ export const POST = withAuth(async (session, req: Request) => {
     );
   }
   return Response.json(
-    { contact: result.contact, lead: result.lead },
+      { contact: result.contact, lead: result.lead, draft: Boolean(result.draft) },
     { status: 201 }
   );
 });

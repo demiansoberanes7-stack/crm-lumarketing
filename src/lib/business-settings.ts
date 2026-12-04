@@ -11,6 +11,8 @@ export type BusinessSettings = {
   email: string;
   logoUrl: string;
   website: string;
+  /** Honorario comercial general, en puntos base (400 = 4%). */
+  commissionRateBps: number;
 };
 
 export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = {
@@ -21,6 +23,7 @@ export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = {
   email: "",
   logoUrl: "",
   website: "",
+  commissionRateBps: 400,
 };
 
 export function normalizeBusinessSettings(
@@ -34,5 +37,8 @@ export function normalizeBusinessSettings(
     email: input?.email?.trim().slice(0, 254) ?? DEFAULT_BUSINESS_SETTINGS.email,
     logoUrl: input?.logoUrl?.trim().slice(0, 1024) ?? DEFAULT_BUSINESS_SETTINGS.logoUrl,
     website: input?.website?.trim().slice(0, 254) ?? DEFAULT_BUSINESS_SETTINGS.website,
+    commissionRateBps: Number.isFinite(input?.commissionRateBps)
+      ? Math.max(0, Math.min(10000, Math.round(Number(input?.commissionRateBps))))
+      : DEFAULT_BUSINESS_SETTINGS.commissionRateBps,
   };
 }

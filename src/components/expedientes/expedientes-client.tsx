@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Clock, Download, FileText, Folder, FolderOpen, Grid2X2, HardDrive, Home, List, Plus, Star, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { PageHeader } from "@/components/page-header";
 import { formatMoneyCents } from "@/lib/money";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 
@@ -46,8 +46,32 @@ type Selected = { scope: "contrato" | "cliente" | "expediente"; ownerId: string;
 
 type Tab = "todos" | "contratos" | "clientes";
 
+function DriveFileCard({ doc, list }: { doc: Documento; list: boolean }) {
+  return (
+    <a
+      href={`/api/expedientes/documentos/${doc.id}`}
+      download
+      className={list
+        ? "flex items-center gap-3 rounded-lg border bg-card p-2 text-sm hover:bg-accent"
+        : "group rounded-xl border bg-card p-3 transition-colors hover:bg-accent"}
+    >
+      <div className={list ? "rounded-md bg-secondary p-2" : "flex h-24 items-center justify-center rounded-lg bg-secondary"}>
+        <FileText className={list ? "h-4 w-4 text-muted-foreground" : "h-8 w-8 text-muted-foreground"} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-medium">{doc.name}</p>
+        <p className="text-[11px] text-muted-foreground">PDF · {Math.max(1, Math.round(doc.bytes / 1024))} KB</p>
+      </div>
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-text">
+        <Download className="h-3 w-3" /> Descargar
+      </span>
+    </a>
+  );
+}
+
 export function ExpedientesClient() {
   const [tab, setTab] = useState<Tab>("todos");
+  const [driveView, setDriveView] = useState<"grid" | "list">("grid");
   const [query, setQuery] = useState("");
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [contactos, setContactos] = useState<Contacto[]>([]);
@@ -59,6 +83,7 @@ export function ExpedientesClient() {
   const [selected, setSelected] = useState<Selected | null>(null);
   const [documents, setDocuments] = useState<Documento[]>([]);
   const [folders, setFolders] = useState<ExpedienteFolder[]>([]);
+  const [activeFolder, setActiveFolder] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState("");
   const [folderError, setFolderError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -131,6 +156,7 @@ export function ExpedientesClient() {
     setFolderError("");
     setFolderParent("");
     setFolderName("");
+    setActiveFolder(null);
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     await loadDocuments(next.scope, next.ownerId);
   }
@@ -185,6 +211,7 @@ export function ExpedientesClient() {
     setFolders((current) => current.some((folder) => folder.path === data.folder!.path) ? current : [...current, data.folder!].sort((a, b) => a.path.localeCompare(b.path)));
     setFolderName(data.folder.path);
     setFolderParent(data.folder.path);
+    setActiveFolder(data.folder.path);
     setSubfolderName("");
   }
 
@@ -259,51 +286,102 @@ export function ExpedientesClient() {
   const contactosVisibles = contactos.filter((c) => !query.trim() || `${c.name} ${c.phone ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
   const showContratos = tab === "todos" || tab === "contratos";
   const showClientes = tab === "todos" || tab === "clientes";
-  const rootDocs = documents.filter((doc) => !doc.folder || doc.folder === "General");
   const folderPaths = Array.from(new Set([
     ...folders.map((folder) => folder.path),
     ...documents.map((doc) => doc.folder).filter((folder) => Boolean(folder) && folder !== "General"),
   ])).sort();
+  const childFolders = folderPaths.filter((path) => {
+    const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    return parent === (activeFolder ?? "");
+  });
+  const currentDocuments = documents.filter((doc) => activeFolder
+    ? doc.folder === activeFolder
+    : !doc.folder || doc.folder === "General");
+
+  const navItems = [
+    { id: "todos" as const, label: "Página principal", icon: Home },
+    { id: "contratos" as const, label: "Mis expedientes", icon: FolderOpen },
+    { id: "clientes" as const, label: "Clientes", icon: Users },
+  ];
 
   return (
-    <div className="flex h-full flex-col">
-      <PageHeader
-        module="Trabajo · Expedientes"
-        title="Expedientes"
-        description="Documentos generales y expedientes de clientes del negocio."
-        actions={
-          <>
-          <Button size="sm" onClick={() => setShowNew((value) => !value)}>
-            {showNew ? "Ocultar alta" : "Nuevo expediente"}
-          </Button>
-          <div className="flex gap-1" role="group" aria-label="Ámbito de expedientes">
-            {(["todos", "contratos", "clientes"] as const).map((value) => (
-              <Button key={value} size="sm" variant={tab === value ? "default" : "outline"} onClick={() => setTab(value)}>
-                {value === "todos" ? "Todos" : value === "contratos" ? "Generales" : "Clientes"}
-              </Button>
+    <div className="flex h-full min-h-0 gap-4">
+      <aside className="hidden w-56 shrink-0 flex-col gap-3 border-r pr-4 sm:flex">
+        <Button size="sm" onClick={() => setShowNew((value) => !value)}>
+          <Plus className="mr-2 h-4 w-4" /> {showNew ? "Ocultar alta" : "Nuevo"}
+        </Button>
+        <nav className="space-y-1 text-sm" aria-label="Navegación de expedientes">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => { setTab(item.id); setSelected(null); }}
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors ${tab === item.id && !selected ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent"}`}
+              >
+                <Icon className="h-4 w-4 shrink-0" /> {item.label}
+              </button>
+            );
+          })}
+          <div className="flex items-center gap-2 rounded-lg px-2 py-2 text-muted-foreground"><HardDrive className="h-4 w-4" /> Almacenamiento</div>
+          <div className="flex items-center gap-2 rounded-lg px-2 py-2 text-muted-foreground"><Clock className="h-4 w-4" /> Recientes</div>
+          <div className="flex items-center gap-2 rounded-lg px-2 py-2 text-muted-foreground"><Star className="h-4 w-4" /> Destacados</div>
+        </nav>
+        <div className="mt-2">
+          <p className="kicker mb-1">Carpetas sugeridas</p>
+          <div className="space-y-1">
+            {dossiers.slice(0, 6).map((dossier) => (
+              <button
+                key={dossier.id}
+                type="button"
+                onClick={() => void openExpediente({ scope: "expediente", ownerId: dossier.id, title: dossier.title, assignedUserId: dossier.assignedUserId, assignedUserName: dossier.assignedUserName ?? null })}
+                className="flex w-full items-center gap-2 rounded-lg border bg-secondary px-2 py-2 text-left text-xs hover:bg-accent"
+              >
+                <Folder className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="truncate">{dossier.title}</span>
+              </button>
             ))}
+            {dossiers.length === 0 && <p className="text-xs text-muted-foreground">Todavía no hay carpetas.</p>}
           </div>
-          </>
-        }
-      >
-        <div className="mt-3">
-          <Input aria-label="Buscar expediente" placeholder="Buscar por inquilino, cliente o folio…" value={query} onChange={(e) => setQuery(e.target.value)} className="max-w-md" />
         </div>
-      </PageHeader>
+      </aside>
 
-      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+      <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto pr-1">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold">Expedientes</h1>
+            <p className="text-sm text-muted-foreground">Documentos y carpetas del negocio, en un solo lugar.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" className="sm:hidden" onClick={() => setShowNew((value) => !value)}>
+              <Plus className="mr-1.5 h-4 w-4" /> Nuevo
+            </Button>
+            <Input aria-label="Buscar expediente" placeholder="Buscar expediente…" value={query} onChange={(e) => setQuery(e.target.value)} className="w-56 sm:w-72" />
+            <div className="flex gap-1" role="group" aria-label="Vista de expedientes">
+              <Button size="icon" variant={driveView === "grid" ? "default" : "outline"} aria-label="Vista de cuadrícula" onClick={() => setDriveView("grid")}><Grid2X2 className="h-4 w-4" /></Button>
+              <Button size="icon" variant={driveView === "list" ? "default" : "outline"} aria-label="Vista de lista" onClick={() => setDriveView("list")}><List className="h-4 w-4" /></Button>
+            </div>
+          </div>
+        </header>
+
         {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
 
         {selected && (
-          <Card data-expediente-abierto>
-            <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+          <section data-expediente-abierto className="space-y-3">
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <button type="button" className="hover:underline" onClick={() => { setActiveFolder(null); setFolderName(""); }}>Página principal</button>
+              <span>/</span><span>{selected.title}</span>
+              {activeFolder && <><span>/</span><span>{activeFolder.split("/").at(-1)}</span></>}
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-sm">{selected.title}</CardTitle>
+                <h2 className="text-xl font-semibold">{selected.title}</h2>
                 <p className="text-xs text-muted-foreground">Expediente {selected.scope} · {documents.length} documentos</p>
               </div>
               <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>Cerrar</Button>
-            </CardHeader>
-            <CardContent className="space-y-3">
+            </div>
+            <div className="space-y-3 rounded-xl border bg-card p-4">
               <div className="max-w-sm">
                 <MemberPicker
                   members={members}
@@ -358,39 +436,27 @@ export function ExpedientesClient() {
                 <Button size="sm" variant="outline" disabled={!subfolderName.trim()} onClick={() => void crearSubcarpeta()}>Crear carpeta</Button>
                 {folderError && <p role="alert" className="text-xs text-danger-text sm:col-span-3">{folderError}</p>}
               </div>
-              <section data-expediente-carpeta="" className="rounded-lg border p-3">
-                <h4 className="text-sm font-medium">Expediente (raíz)</h4>
-                {rootDocs.length ? (
-                  <ul className="mt-2 space-y-1">
-                    {rootDocs.map((doc) => (
-                      <li key={doc.id} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate">{doc.name}</span>
-                        <a href={`/api/expedientes/documentos/${doc.id}`} className="shrink-0 font-semibold underline">Descargar</a>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p className="mt-2 text-xs text-muted-foreground">Sin documentos en la raíz del expediente.</p>}
-              </section>
-              {folderPaths.map((carpeta) => {
-                const docs = documents.filter((doc) => doc.folder === carpeta);
-                return (
-                  <section key={carpeta} data-expediente-carpeta={carpeta} className="rounded-lg border p-3">
-                    <h4 className="text-sm font-medium">{carpeta}</h4>
-                    {docs.length ? (
-                      <ul className="mt-2 space-y-1">
-                        {docs.map((doc) => (
-                          <li key={doc.id} className="flex items-center justify-between gap-2 text-xs">
-                            <span className="truncate">{doc.name}</span>
-                            <a href={`/api/expedientes/documentos/${doc.id}`} className="shrink-0 font-semibold underline">Descargar</a>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : <p className="mt-2 text-xs text-muted-foreground">Carpeta vacía</p>}
-                  </section>
-                );
-              })}
-            </CardContent>
-          </Card>
+              <div className="mt-4">
+                 <h3 className="mb-2 text-sm font-semibold">Carpetas</h3>
+                 <div className={driveView === "grid" ? "grid gap-3 sm:grid-cols-3 lg:grid-cols-4" : "space-y-2"}>
+                   {childFolders.map((carpeta) => (
+                    <button key={carpeta} type="button" data-expediente-carpeta={carpeta} onClick={() => { setActiveFolder(carpeta); setFolderName(carpeta); setFolderParent(carpeta); }} className="flex min-w-0 items-center gap-2 rounded-xl border bg-secondary p-3 text-left text-sm hover:bg-accent">
+                      <Folder className="h-5 w-5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{carpeta.split("/").at(-1)}</span>
+                    </button>
+                  ))}
+                  {childFolders.length === 0 && <p className="text-xs text-muted-foreground">Todavía no hay carpetas en esta ubicación.</p>}
+               </div>
+              </div>
+              <div className="mt-4">
+                <h3 className="mb-2 text-sm font-semibold">Archivos {activeFolder ? `en ${activeFolder.split("/").at(-1)}` : "en la raíz"}</h3>
+                <div className={driveView === "grid" ? "grid gap-3 sm:grid-cols-3 lg:grid-cols-4" : "space-y-2"}>
+                  {currentDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} list={driveView === "list"} />)}
+                </div>
+                {currentDocuments.length === 0 && <p className="text-xs text-muted-foreground">Sin documentos en esta carpeta.</p>}
+              </div>
+            </div>
+          </section>
         )}
 
         {showNew && (

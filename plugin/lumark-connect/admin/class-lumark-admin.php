@@ -450,6 +450,18 @@ final class Lumark_Connect_Admin {
             printf('<label class="lumark-field"><span>%s</span><span class="lumark-color-control"><input type="color" name="%s" data-design-color="%s" value="%s"><input type="text" data-color-text="%s" value="%s" maxlength="7" aria-label="%s HEX"></span></label>',
                 esc_html($setting['label']), esc_attr($key), esc_attr($key), esc_attr($color), esc_attr($key), esc_attr($color), esc_attr($setting['label']));
         }
+        $palettes = [
+            'lumark' => ['label' => __('Lumark clásico', 'lumark-connect'), 'colors' => ['#0f3d3e', '#b98a4b', '#9a7134', '#0f3d3e', '#5b6670', '#b98a4b']],
+            'oceano' => ['label' => __('Océano', 'lumark-connect'), 'colors' => ['#174a7e', '#d29b3d', '#a65e28', '#16324f', '#56697a', '#ffffff']],
+            'olivo' => ['label' => __('Olivo', 'lumark-connect'), 'colors' => ['#405a34', '#c87d3a', '#a95032', '#30442a', '#576354', '#ffffff']],
+        ];
+        echo '<fieldset class="lumark-palettes"><legend>' . esc_html__('Paletas rápidas', 'lumark-connect') . '</legend><p class="lumark-hint">Aplica una combinación inicial y después ajusta cada color por separado.</p><div class="lumark-palette-list">';
+        foreach ($palettes as $paletteId => $palette) {
+            printf('<button type="button" class="lumark-palette" data-design-palette="%s"><span class="lumark-palette-swatches">', esc_attr($paletteId));
+            foreach (array_slice($palette['colors'], 0, 5) as $color) printf('<i style="--swatch:%s"></i>', esc_attr($color));
+            printf('</span><span>%s</span></button>', esc_html($palette['label']));
+        }
+        echo '</div></fieldset>';
         $fonts = [
             'inherit' => __('Tema del sitio', 'lumark-connect'),
             'Poppins, sans-serif' => 'Poppins',
