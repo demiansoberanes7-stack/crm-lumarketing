@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -36,6 +37,7 @@ vi.mock("@/server/webhooks/inbound-ingress", () => ({
 }));
 
 const TOKEN = "token-de-prueba-123";
+const APP_SECRET = "app-secret-de-pruebas-1234567890";
 
 beforeAll(() => {
   vi.stubEnv("APP_BASE_URL", "http://localhost:3000");
@@ -43,6 +45,7 @@ beforeAll(() => {
   vi.stubEnv("BETTER_AUTH_SECRET", "secreto-de-pruebas-1234567890");
   vi.stubEnv("ENCRYPTION_KEY", Buffer.alloc(32).toString("base64"));
   vi.stubEnv("META_WEBHOOK_VERIFY_TOKEN", TOKEN);
+  vi.stubEnv("META_APP_SECRET", APP_SECRET);
 });
 
 beforeEach(() => {
@@ -56,7 +59,10 @@ async function callPost(body: string) {
   const { POST } = await import("@/app/api/webhooks/wa/[webhookToken]/route");
   const req = new Request(`http://localhost:3000/api/webhooks/wa/${TOKEN}`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      "x-hub-signature-256": `sha256=${createHmac("sha256", APP_SECRET).update(body, "utf8").digest("hex")}`,
+    },
     body,
   });
   return POST(req, { params: Promise.resolve({ webhookToken: TOKEN }) });

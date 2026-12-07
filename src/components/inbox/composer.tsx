@@ -64,6 +64,7 @@ export function Composer({
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [panel, setPanel] = useState<AttachPanel>(null);
@@ -131,16 +132,19 @@ export function Composer({
     }
     setSending(true);
     setError(null);
-    const err = await apiSend(`/api/catalog/${product.id}/send`, {
+    setWarning(null);
+    const response = await fetch(`/api/catalog/${product.id}/send`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ conversationId: conversation.id }),
-    });
+    }).catch(() => null);
+    const outcome = await response?.json().catch(() => null) as { warning?: string; error?: { message?: string } } | null;
     setSending(false);
-    if (err) {
-      setError(err);
+    if (!response?.ok) {
+      setError(outcome?.error?.message ?? "No se pudo confirmar el envío. Revisa el hilo antes de reintentar.");
       return;
     }
+    setWarning(outcome?.warning ?? null);
     setPanel(null);
     setSelectedProductId("");
     setProductQuery("");
@@ -150,6 +154,7 @@ export function Composer({
 
   async function submit() {
     setError(null);
+    setWarning(null);
 
     if (file) {
       // El adjunto sí espera: sube el archivo y no tiene sentido encolar otro
@@ -202,6 +207,7 @@ export function Composer({
     }
     setSending(true);
     setError(null);
+    setWarning(null);
     const err = await apiSend(`/api/conversations/${conversation.id}/messages`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -580,8 +586,14 @@ export function Composer({
           <Send className="h-4 w-4" strokeWidth={1.7} />
         </button>
       </div>
+      {(error || warning) && (
+        <div className="mt-1.5 space-y-1">
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+          {warning && <p role="status" className="text-xs text-warning-text">{warning}</p>}
+        </div>
+      )}
       <div className="mt-1.5 flex items-center justify-between">
-        {error ? <p className="text-xs text-destructive">{error}</p> : <span />}
+        <span />
         <p className="font-mono text-[10.5px] tracking-[0.04em] text-text-3">
           {conversation.humanAgentMode
             ? "Fuera de 24 h · respuesta con etiqueta de agente humano"

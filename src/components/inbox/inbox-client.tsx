@@ -40,9 +40,11 @@ const isWideEnoughForPanel = () =>
 export function InboxClient({
   channels,
   enabledChannels,
+  showEmail,
 }: {
   channels: readonly Channel[];
   enabledChannels: readonly Channel[];
+  showEmail: boolean;
 }) {
   const multiChannel = channels.length > 1;
   const [conversations, setConversations] = useState<ConversationDto[] | null>(
@@ -95,10 +97,10 @@ export function InboxClient({
       return;
     }
     const data = (await res.json()) as { conversations: ConversationDto[] };
-    setConversations(data.conversations);
+    setConversations(data.conversations.filter(c => channels.includes(c.channel as Channel)));
     setListFailed(false);
     lastFetchRef.current = new Date().toISOString();
-  }, []);
+  }, [channels]);
 
   const refetchMessages = useCallback(async (conversationId: string) => {
     const res = await fetch(
@@ -317,6 +319,7 @@ export function InboxClient({
           onRetry={() => void refetchConversations()}
           channels={channels}
           enabledChannels={enabledChannels}
+          showEmail={showEmail}
           selectedId={selectedId}
           onSelect={select}
           onSeeded={() => void refetchConversations()}

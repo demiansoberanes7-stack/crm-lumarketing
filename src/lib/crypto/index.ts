@@ -48,3 +48,23 @@ export function decryptSecret(value: EncryptedValue): string {
   ]);
   return decrypted.toString("utf8");
 }
+
+const SEALED_PREFIX = "enc:v1:";
+
+export function sealSecret(plain: string | null): string | null {
+  if (!plain) return null;
+  const value = encryptSecret(plain);
+  return `${SEALED_PREFIX}${value.cipher}.${value.iv}.${value.tag}`;
+}
+
+export function unsealSecret(value: string | null): string | null {
+  if (!value) return null;
+  if (!value.startsWith(SEALED_PREFIX)) return value;
+  const [cipher, iv, tag] = value.slice(SEALED_PREFIX.length).split(".");
+  if (!cipher || !iv || !tag) return null;
+  try {
+    return decryptSecret({ cipher, iv, tag });
+  } catch {
+    return null;
+  }
+}

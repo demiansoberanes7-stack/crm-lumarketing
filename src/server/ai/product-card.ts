@@ -7,6 +7,7 @@ type ProductCardInput = {
   price: number;
   currency: string;
   stock: number | null;
+  description?: string | null;
   shortDescription: string | null;
   longDescription: string | null;
   websiteUrl: string | null;
@@ -24,7 +25,7 @@ export function renderProductCard(product: ProductCardInput): string {
     `Precio: ${formatPrice(product)}`,
     `Disponibilidad: ${stockLabel(product.stock)}`,
   ];
-  appendDetails(lines, product);
+  detailLines(lines, product);
   return lines.join("\n");
 }
 
@@ -35,7 +36,7 @@ export function renderProductCard(product: ProductCardInput): string {
  */
 export function renderProductShare(product: ProductCardInput): string {
   const lines = [`*${product.name}*`, `Precio: ${formatPrice(product)}`];
-  appendDetails(lines, product);
+  detailLines(lines, product);
   return lines.join("\n");
 }
 
@@ -46,8 +47,12 @@ function formatPrice(product: ProductCardInput): string {
   }).format(product.price / 100);
 }
 
-function appendDetails(lines: string[], product: ProductCardInput): void {
-  if (product.shortDescription) lines.push("", product.shortDescription);
-  if (product.longDescription) lines.push("", product.longDescription);
+function detailLines(lines: string[], product: ProductCardInput): void {
+  const details = new Set(
+    [product.description, product.shortDescription, product.longDescription]
+      .map((value) => value?.trim())
+      .filter((value): value is string => Boolean(value))
+  );
+  for (const detail of details) lines.push("", detail);
   if (product.websiteUrl) lines.push("", `Sitio: ${product.websiteUrl}`);
 }

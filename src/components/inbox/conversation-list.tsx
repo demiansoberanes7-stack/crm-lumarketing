@@ -69,6 +69,7 @@ export function ConversationList({
   onRetry,
   channels,
   enabledChannels,
+  showEmail,
   selectedId,
   onSelect,
   onSeeded,
@@ -77,10 +78,11 @@ export function ConversationList({
   /** La última lectura de la lista falló: no es lo mismo que «no hay chats». */
   loadFailed?: boolean;
   onRetry?: () => void;
-  /** Todo el catálogo de canales: se pinta entero, encendido o no. */
+  /** Canales visibles para esta organización; los ocultos no llegan aquí. */
   channels: readonly Channel[];
   /** Canales encendidos en esta instancia (ADR-001). */
   enabledChannels: readonly Channel[];
+  showEmail: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onSeeded: () => void;
@@ -140,13 +142,14 @@ export function ConversationList({
       const data = (await res.json().catch(() => null)) as { unread?: number } | null;
       if (data && typeof data.unread === "number") setEmailUnread(data.unread);
     }
+    if (!showEmail) return;
     void load();
     const id = setInterval(() => void load(), 60_000);
     return () => {
       alive = false;
       clearInterval(id);
     };
-  }, []);
+  }, [showEmail]);
 
   const loading = conversationsProp === null;
   const conversations = conversationsProp ?? [];
@@ -193,9 +196,9 @@ export function ConversationList({
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[17px] font-bold tracking-tight">Bandeja</h2>
           <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
-          {multiChannel && (
+          {(showEmail || channels.length > 0) && (
             <div className="ml-auto flex max-w-full items-center gap-1 overflow-x-auto">
-              <Link href="/inbox?channel=email" data-channel="email" title={emailUnread > 0 ? `Ver buzón de correo · ${emailUnread} sin leer` : "Ver buzón de correo"} aria-label="Ver buzón de correo" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-text-3 hover:bg-accent">
+              {showEmail && <Link href="/inbox?channel=email" data-channel="email" title={emailUnread > 0 ? `Ver buzón de correo · ${emailUnread} sin leer` : "Ver buzón de correo"} aria-label="Ver buzón de correo" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-text-3 hover:bg-accent">
                 <span className="relative">
                   <Mail size={14} />
                   {emailUnread > 0 && (
@@ -204,7 +207,7 @@ export function ConversationList({
                     </span>
                   )}
                 </span>
-              </Link>
+              </Link>}
               {channels.map((ch) => {
                 const enabled = enabledChannels.includes(ch);
                 const on = enabled && inbox === ch;
@@ -378,7 +381,9 @@ export function ConversationList({
             onRetry={onRetry}
           />
         ) : conversations.length === 0 ? (
-          <EmptyState onSeeded={onSeeded} />
+          channels.some((channel) => enabledChannels.includes(channel))
+            ? <EmptyState onSeeded={onSeeded} />
+            : <p className="p-4 text-sm text-text-2">No hay canales de chat visibles. Puedes mostrarlos en Ajustes → Módulos del panel.</p>
         ) : visible.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
             {inbox === "all"

@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EMPTY_NAV_PREFERENCES, navSectionsFor, type NavPreferences } from "@/config/nav";
+import { CHANNEL_LABEL, INBOX_TABS, type Channel, type InboxTab } from "@/lib/channels";
 
-export function ModulesSettingsClient({ agenda }: { agenda: boolean }) {
+export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: boolean; availableChannels: Channel[] }) {
   const router = useRouter();
   const [preferences, setPreferences] = useState<NavPreferences>(EMPTY_NAV_PREFERENCES);
   const [loaded, setLoaded] = useState(false);
@@ -38,6 +39,16 @@ export function ModulesSettingsClient({ agenda }: { agenda: boolean }) {
       hidden: visible
         ? current.hidden.filter((item) => item !== href)
         : [...new Set([...current.hidden, href])],
+    }));
+    setSaved(false);
+  }
+
+  function setInboxChannelVisible(channel: InboxTab, visible: boolean) {
+    setPreferences((current) => ({
+      ...current,
+      hiddenInboxChannels: visible
+        ? current.hiddenInboxChannels.filter((item) => item !== channel)
+        : [...new Set([...current.hiddenInboxChannels, channel])],
     }));
     setSaved(false);
   }
@@ -104,6 +115,35 @@ export function ModulesSettingsClient({ agenda }: { agenda: boolean }) {
             />
             Ocultar etiquetas de sección
           </label>
+        </CardContent>
+      </Card>
+
+      <Card id="canales-bandeja">
+        <CardHeader>
+          <CardTitle className="text-sm">Canales visibles en Bandeja</CardTitle>
+          <CardDescription>Elige qué canales ve tu equipo en Bandeja. Ocultar un canal también oculta sus conversaciones; no desconecta la cuenta ni detiene la recepción de mensajes.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {INBOX_TABS.map((channel) => {
+              const available = channel === "email" || availableChannels.includes(channel);
+              const visible = !preferences.hiddenInboxChannels.includes(channel);
+              return (
+                <label key={channel} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={visible}
+                    disabled={!loaded}
+                    onChange={(event) => setInboxChannelVisible(channel, event.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span className={available ? "" : "text-muted-foreground"}>
+                    {channel === "email" ? "Correo" : CHANNEL_LABEL[channel]}{available ? "" : " · apagado en el despliegue"}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
         </CardContent>
       </Card>
 

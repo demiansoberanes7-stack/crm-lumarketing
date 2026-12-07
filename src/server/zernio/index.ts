@@ -32,21 +32,15 @@ export function zernioSignatureFrom(headers: Headers): string | null {
 
 /**
  * Firma de Zernio: HMAC-SHA256 en hex del cuerpo CRUDO, con el secreto de esa
- * cuenta. Sin secreto configurado la capa queda desactivada y protege solo el
- * segmento secreto de la URL — mismo trato que da el webhook de WhatsApp a
- * `META_APP_SECRET`.
- *
- * Con secreto, la firma es OBLIGATORIA: aceptar un evento porque no trae
- * cabecera `x-zernio-signature` dejaría el webhook abierto a cualquiera que
- * conozca el segmento de la URL, que es justo lo que la firma debe suplir.
+ * cuenta. Sin secreto configurado el evento se rechaza: el segmento de la URL
+ * es compartido por toda la instancia y no identifica al remitente.
  */
 export function isValidZernioSignature(
   rawBody: string,
   signature: string | null,
   secret: string | null
 ): boolean {
-  if (!secret) return true;
-  if (!signature) return false;
+  if (!secret || !signature) return false;
   const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(signature.replace(/^sha256=/i, "").trim().toLowerCase(), "utf8");

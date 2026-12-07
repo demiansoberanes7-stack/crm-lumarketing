@@ -13,7 +13,7 @@ export default function WhatsappSettingsPage() {
           la API key y el secreto de firma del webhook.
         </p>
         <p role="status" className="text-sm text-text-2">
-          Para habilitar la conexión, configura <code>WHATSAPP_ZERNIO_ENABLED=true</code>
+          Si esta instancia tiene la bandera apagada, configura <code>WHATSAPP_ZERNIO_ENABLED=true</code>
           {" "}en el servidor y reinicia la aplicación.
         </p>
       </div>

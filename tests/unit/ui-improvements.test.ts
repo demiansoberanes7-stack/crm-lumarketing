@@ -125,6 +125,26 @@ describe("Mejoras de UI y auditoría", () => {
     expect(guard).toContain("contact_org_draft_idx ON contact (organization_id, is_draft)");
   });
 
+  it("el webhook entrante puede recuperar su tabla durable si falta", () => {
+    const queue = read("src", "server", "webhooks", "inbound-queue.ts");
+    expect(queue).toContain("async function ensureInboundSchema()");
+    expect(queue).toContain("CREATE TABLE IF NOT EXISTS inbound_webhook_event");
+    expect(queue).toContain("inbound_webhook_event_org_provider_key_uq");
+    expect(queue).toContain("await ensureInboundSchema();");
+  });
+
+  it("las tres secciones nuevas tienen pantalla, API y entrada en el menú", () => {
+    const nav = read("src", "config", "nav.ts");
+    const command = read("src", "server", "inicio", "commands.ts");
+    const segments = read("src", "components", "segmentos", "segmentos-client.tsx");
+    const hub = read("src", "components", "ia-automatizacion", "ia-hub-client.tsx");
+    for (const href of ['"/inicio"', '"/segmentos"', '"/ia-automatizacion"']) expect(nav).toContain(href);
+    expect(command).toContain('mode === "preguntar"');
+    expect(command).toContain('mode === "crear"');
+    expect(segments).toContain("Constructor de segmento");
+    expect(hub).toContain("Reglas de ejecución");
+  });
+
   it("el composer cambia ubicación por envío de ficha con estado y confirmación", () => {
     const composer = read("src", "components", "inbox", "composer.tsx");
     const sendRoute = read("src", "app", "api", "catalog", "[id]", "send", "route.ts");

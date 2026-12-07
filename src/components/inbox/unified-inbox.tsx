@@ -17,13 +17,15 @@ import { InboxClient } from "./inbox-client";
 export function UnifiedInbox({
   channels,
   enabledChannels,
+  showEmail,
 }: {
   channels: readonly Channel[];
   enabledChannels: readonly Channel[];
+  showEmail: boolean;
 }) {
   const email = useSearchParams().get("channel") === "email";
-  if (!email) {
-    return <InboxClient channels={channels} enabledChannels={enabledChannels} />;
+  if (!email || !showEmail) {
+    return <InboxClient key={channels.join(":")} channels={channels} enabledChannels={enabledChannels} showEmail={showEmail} />;
   }
   return <EmailChatClient channels={enabledChannels} />;
 }

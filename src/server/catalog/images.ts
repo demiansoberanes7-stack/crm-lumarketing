@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -496,4 +496,19 @@ export async function primaryImageFilesForChat(
     };
   }
   return { files, unreadable };
+}
+
+export async function* galleryFilesForChat(
+  organizationId: string,
+  productId: string
+): AsyncGenerator<ProductPhotoFile | null> {
+  const rows = await getDb().select({ storagePath: schema.productImage.storagePath, mimeType: schema.productImage.mimeType })
+    .from(schema.productImage)
+    .where(scoped(schema.productImage.organizationId, organizationId, eq(schema.productImage.productId, productId)))
+    .orderBy(asc(schema.productImage.position), asc(schema.productImage.createdAt));
+  for (const row of rows) {
+    const absolute = resolveMediaFile(organizationId, ...row.storagePath.split("/"));
+    const data = absolute && await readFile(absolute).catch(() => null);
+    yield data ? { data, mimeType: row.mimeType, fileName: row.storagePath.split("/").pop() ?? `${productId}.jpg` } : null;
+  }
 }

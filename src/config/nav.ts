@@ -1,3 +1,4 @@
+import type { InboxTab } from "@/lib/channels";
 import {
   BarChart3,
   Beaker,
@@ -15,7 +16,9 @@ import {
   Mail,
   Package,
   Settings,
+  Sparkles,
   Store,
+  Workflow,
   ListTodo,
   Truck,
   Users,
@@ -64,12 +67,14 @@ export type NavPreferences = {
   hidden: string[];
   labels: Record<string, string>;
   hideSectionLabels: boolean;
+  hiddenInboxChannels: InboxTab[];
 };
 
 export const EMPTY_NAV_PREFERENCES: NavPreferences = {
   hidden: [],
   labels: {},
   hideSectionLabels: false,
+  hiddenInboxChannels: [],
 };
 
 function applyPreferences(items: NavItem[], prefs?: NavPreferences): NavItem[] {
@@ -98,8 +103,11 @@ const SECTION_ORDER: NavSectionId[] = [
 ];
 
 export const NAV: NavItem[] = [
+  { href: "/inicio", label: "Inicio", icon: Inbox, section: "home" },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, section: "home" },
   { href: "/inbox", label: "Bandeja", icon: Inbox, badge: true, section: "operacion" },
+  { href: "/segmentos", label: "Segmentos", icon: Sparkles, section: "operacion" },
+  { href: "/ia-automatizacion", label: "IA y Automatización", icon: Workflow, section: "operacion" },
   { href: "/pipeline", label: "Pipeline", icon: Kanban, section: "operacion" },
   /**
    * «Agente de IA» ya existía como pantalla (`/agent`) pero solo se alcanzaba

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiError, withAuth } from "@/lib/api";
 import { NAV, NAV_FOOTER } from "@/config/nav";
+import { isInboxTab, type InboxTab } from "@/lib/channels";
 import {
   getNavPreferences,
   saveNavPreferences,
@@ -17,6 +18,7 @@ const preferencesSchema = z.object({
     "Módulo desconocido"
   ),
   hideSectionLabels: z.boolean(),
+  hiddenInboxChannels: z.array(z.custom<InboxTab>(isInboxTab)).max(20).optional(),
 });
 
 export const GET = withAuth(async (session) => {
@@ -35,6 +37,7 @@ export const PATCH = withAuth(async (session, req: Request) => {
     hidden: body.data.hidden.filter((href) => VALID_HREFS.has(href)),
     labels: body.data.labels,
     hideSectionLabels: body.data.hideSectionLabels,
+    hiddenInboxChannels: body.data.hiddenInboxChannels ?? (await getNavPreferences(session.organizationId)).hiddenInboxChannels,
   });
   return Response.json({ ok: true });
 });

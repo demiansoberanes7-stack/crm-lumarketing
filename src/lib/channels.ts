@@ -58,6 +58,12 @@ export const CHANNEL_ORDER: readonly Channel[] = [
   "webchat",
 ];
 
+export const INBOX_TABS = ["email", ...CHANNEL_ORDER] as const;
+export type InboxTab = (typeof INBOX_TABS)[number];
+export function isInboxTab(value: unknown): value is InboxTab {
+  return typeof value === "string" && (INBOX_TABS as readonly string[]).includes(value);
+}
+
 /**
  * Canales donde el agente incluido puede contestar SOLO si la instancia los
  * tiene encendidos. Es la verdad de runtime: `maybeRunAgentTurn` se llama

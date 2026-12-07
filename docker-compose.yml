@@ -30,7 +30,7 @@ services:
       WAHA_BASE_URL: ${WAHA_BASE_URL:-}
       WAHA_API_KEY: ${WAHA_API_KEY:-}
       CHANNELS: ${CHANNELS:-whatsapp,instagram,messenger,tiktok,comments,mercado_libre,webchat}
-      WHATSAPP_ZERNIO_ENABLED: ${WHATSAPP_ZERNIO_ENABLED:-}
+      WHATSAPP_ZERNIO_ENABLED: ${WHATSAPP_ZERNIO_ENABLED:-true}
       ZERNIO_BASE_URL: ${ZERNIO_BASE_URL:-https://zernio.com/api/v1}
       OPENROUTER_API_TOKEN: ${OPENROUTER_API_TOKEN:-}
       OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://api.groq.com/openai}

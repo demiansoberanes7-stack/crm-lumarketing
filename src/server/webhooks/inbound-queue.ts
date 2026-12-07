@@ -36,6 +36,75 @@ const MAX_BACKOFF_MS = 5 * 60_000;
 const TERMINAL_RETENTION_MS = 30 * 24 * 60 * 60_000;
 const PRUNE_INTERVAL_MS = 24 * 60 * 60_000;
 
+const INBOUND_SCHEMA_TTL_MS = 60_000;
+let inboundSchemaReady: Promise<void> | null = null;
+let inboundSchemaCheckedAt = 0;
+
+async function runInboundSchemaDdl(): Promise<void> {
+  const db = getDb() as ReturnType<typeof getDb> & {
+    execute?: (query: ReturnType<typeof sql>) => Promise<unknown>;
+  };
+  if (typeof db.execute !== "function") return;
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS inbound_webhook_event (
+      id varchar(255) PRIMARY KEY NOT NULL,
+      organization_id varchar(255) NOT NULL,
+      provider varchar(40) NOT NULL,
+      idempotency_key varchar(64) NOT NULL,
+      event_type varchar(80) NOT NULL,
+      raw_body text,
+      status varchar(16) NOT NULL DEFAULT 'pending',
+      run_at timestamp NOT NULL DEFAULT now(),
+      locked_until timestamp,
+      lock_token varchar(255),
+      attempts integer NOT NULL DEFAULT 0,
+      last_error text,
+      received_at timestamp NOT NULL DEFAULT now(),
+      processed_at timestamp
+    )
+  `);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS provider varchar(40) NOT NULL DEFAULT 'unknown'`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS idempotency_key varchar(64) NOT NULL DEFAULT ''`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS event_type varchar(80) NOT NULL DEFAULT 'event'`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS raw_body text`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS status varchar(16) NOT NULL DEFAULT 'pending'`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS run_at timestamp NOT NULL DEFAULT now()`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS locked_until timestamp`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS lock_token varchar(255)`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS last_error text`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS received_at timestamp NOT NULL DEFAULT now()`);
+  await db.execute(sql`ALTER TABLE inbound_webhook_event ADD COLUMN IF NOT EXISTS processed_at timestamp`);
+  await db.execute(sql`UPDATE inbound_webhook_event SET provider = 'unknown' WHERE provider IS NULL OR btrim(provider) = ''`);
+  await db.execute(sql`UPDATE inbound_webhook_event SET idempotency_key = id WHERE idempotency_key IS NULL OR btrim(idempotency_key) = ''`);
+  await db.execute(sql`DO $$ BEGIN ALTER TABLE inbound_webhook_event ADD CONSTRAINT inbound_webhook_event_organization_id_organization_id_fk FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE ON UPDATE NO ACTION; EXCEPTION WHEN duplicate_object OR foreign_key_violation THEN NULL; END $$;`);
+  const duplicates = await db.execute(sql`SELECT 1 FROM inbound_webhook_event GROUP BY organization_id, provider, idempotency_key HAVING count(*) > 1 LIMIT 1`);
+  if ((duplicates as unknown[]).length === 0) {
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS inbound_webhook_event_org_provider_key_uq ON inbound_webhook_event (organization_id, provider, idempotency_key)`);
+  } else {
+    console.warn("[webhook-queue] hay claves duplicadas; no se creó el índice único de idempotencia");
+  }
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS inbound_webhook_event_due_idx ON inbound_webhook_event (status, run_at, locked_until)`);
+  await db.execute(sql`CREATE INDEX IF NOT EXISTS inbound_webhook_event_org_received_idx ON inbound_webhook_event (organization_id, received_at)`);
+  const invalidStatus = await db.execute(sql`SELECT 1 FROM inbound_webhook_event WHERE status NOT IN ('pending', 'processed', 'failed') LIMIT 1`);
+  if ((invalidStatus as unknown[]).length === 0) {
+    await db.execute(sql`DO $$ BEGIN ALTER TABLE inbound_webhook_event ADD CONSTRAINT inbound_webhook_event_status_check CHECK (status IN ('pending', 'processed', 'failed')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`);
+  }
+}
+
+export async function ensureInboundSchema(): Promise<void> {
+  const fresh = inboundSchemaReady && Date.now() - inboundSchemaCheckedAt < INBOUND_SCHEMA_TTL_MS;
+  if (fresh) return inboundSchemaReady!;
+  inboundSchemaReady = runInboundSchemaDdl()
+    .then(() => { inboundSchemaCheckedAt = Date.now(); })
+    .catch((error) => {
+      inboundSchemaReady = null;
+      throw error;
+    });
+  return inboundSchemaReady;
+}
+
 export type InboundEventRecord = typeof schema.inboundWebhookEvent.$inferSelect;
 type InboundEventRow = InboundEventRecord;
 
@@ -71,6 +140,7 @@ export function inboundWebhookPayloadKey(
 export async function enqueueInboundWebhook(
   input: EnqueueInboundWebhookInput
 ): Promise<{ persisted: true; duplicate: boolean }> {
+  await ensureInboundSchema();
   const db = getDb();
   const id = newId("inboundWebhookEvent");
   const [inserted] = await db
@@ -288,6 +358,7 @@ export async function runInboundWebhookWorkerOnce(
   if (workerState.__inboundWebhookTick || workerState.__inboundWebhookPausedForTest) return result;
   workerState.__inboundWebhookTick = true;
   try {
+    await ensureInboundSchema();
     await maybePrune(now);
     for (let index = 0; index < BATCH_SIZE; index++) {
       const event = await claimInboundWebhookEvent(now);

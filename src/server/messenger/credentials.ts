@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
-import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { decryptSecret, encryptSecret, sealSecret, unsealSecret } from "@/lib/crypto";
 import { pickUnambiguousOrgRow } from "@/server/zernio/account-ref";
 
 /**
@@ -38,7 +38,7 @@ function toCredentials(row: Row): MessengerCredentials | null {
       pageId: row.pageId,
       pageName: row.pageName,
       accountRef: row.accountRef,
-      webhookSecret: row.webhookSecret,
+      webhookSecret: unsealSecret(row.webhookSecret),
       status: row.status as "connected" | "reconnect_required",
       token: decryptSecret({
         cipher: row.tokenCipher,
@@ -111,7 +111,7 @@ export async function saveMessengerCredentials(input: {
     tokenCipher: enc.cipher,
     tokenIv: enc.iv,
     tokenTag: enc.tag,
-    webhookSecret: input.webhookSecret,
+    webhookSecret: sealSecret(input.webhookSecret),
     status: "connected" as const,
     updatedAt: new Date(),
   };

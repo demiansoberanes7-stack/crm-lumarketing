@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { isInboxTab } from "@/lib/channels";
 import {
   EMPTY_NAV_PREFERENCES,
   NAV,
@@ -41,10 +42,14 @@ export function normalizeNavPreferences(value: unknown): NavPreferences {
       }
     }
   }
+  const hiddenInboxChannels = Array.isArray(raw.hiddenInboxChannels)
+    ? raw.hiddenInboxChannels.filter(isInboxTab)
+    : [];
   return {
     hidden: [...new Set(hidden)],
     labels,
     hideSectionLabels: raw.hideSectionLabels === true,
+    hiddenInboxChannels: [...new Set(hiddenInboxChannels)],
   };
 }
 

@@ -167,7 +167,7 @@ export function EmailMessageCard({
  * bandeja más, no una pantalla ajena.
  */
 export function EmailChatClient({ channels }: { channels: readonly Channel[] }) {
-  const multiChannel = channels.length > 1;
+  const multiChannel = channels.length > 0;
   const [accounts, setAccounts] = useState<EmailAccount[]>([]);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [threads, setThreads] = useState<EmailChatThread[] | null>(null);

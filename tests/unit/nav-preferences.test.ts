@@ -6,6 +6,7 @@ describe("preferencias de módulos", () => {
   it("oculta y renombra módulos en la navegación", () => {
     const prefs: NavPreferences = {
       hidden: ["/catalog"],
+      hiddenInboxChannels: [],
       labels: { "/pipeline": "Seguimiento" },
       hideSectionLabels: false,
     };
@@ -17,6 +18,7 @@ describe("preferencias de módulos", () => {
   it("puede ocultar encabezados de grupo sin quitar sus módulos", () => {
     const sections = navSectionsFor({ agenda: true }, {
       hidden: [],
+      hiddenInboxChannels: [],
       labels: {},
       hideSectionLabels: true,
     });
@@ -35,5 +37,10 @@ describe("preferencias de módulos", () => {
     expect(items.some((item) => item.href === "/catalog")).toBe(false);
     expect(prefs.labels).toEqual({ "/catalog": "Propiedades" });
     expect(breadcrumbsFor("/catalog", prefs)[0]?.label).toBe("Propiedades");
+  });
+
+  it("muestra por defecto todas las bandejas y conserva sólo ocultaciones válidas por negocio", () => {
+    expect(normalizeNavPreferences({}).hiddenInboxChannels).toEqual([]);
+    expect(normalizeNavPreferences({ hiddenInboxChannels: ["email", "messenger", "messenger", "otro", null] }).hiddenInboxChannels).toEqual(["email", "messenger"]);
   });
 });

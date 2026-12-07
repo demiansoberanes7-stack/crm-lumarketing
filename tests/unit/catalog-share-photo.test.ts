@@ -14,7 +14,8 @@ const mocks = vi.hoisted(() => ({
   select: vi.fn(),
   sendText: vi.fn(),
   sendMediaMessage: vi.fn(),
-  primaryImageFilesForChat: vi.fn(),
+  galleryFilesForChat: vi.fn(),
+  listProductImages: vi.fn(),
 }));
 
 let selectQueue: unknown[][] = [];
@@ -38,8 +39,10 @@ vi.mock("@/server/inbox/send", () => ({
   sendMediaMessage: mocks.sendMediaMessage,
 }));
 vi.mock("@/server/catalog/images", () => ({
-  primaryImageFilesForChat: mocks.primaryImageFilesForChat,
+  galleryFilesForChat: mocks.galleryFilesForChat,
+  listProductImages: mocks.listProductImages,
 }));
+vi.mock("@/lib/env", () => ({ getEnv: () => ({ APP_BASE_URL: "https://crm.example.test" }) }));
 
 const PRODUCT = {
   id: "cat_1",
@@ -51,7 +54,8 @@ const PRODUCT = {
   available: true,
   shortDescription: "Rosas y tulipanes",
   longDescription: null,
-  websiteUrl: null,
+  description: "Entrega el mismo día",
+  websiteUrl: "https://tienda.example.test/ramo",
 };
 
 const photo = { data: Buffer.from([0x89, 0x50, 0x4e, 0x47]), mimeType: "image/png", fileName: "ramo.png" };
@@ -74,7 +78,8 @@ beforeEach(() => {
     journal.push("photo");
     return { messageId: "ms_2" };
   });
-  mocks.primaryImageFilesForChat.mockResolvedValue({ files: {}, unreadable: [] });
+  mocks.galleryFilesForChat.mockReturnValue([]);
+  mocks.listProductImages.mockResolvedValue([]);
   infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -87,36 +92,38 @@ async function share(channel: string) {
 
 describe("foto al compartir un producto", () => {
   it("en WhatsApp manda la ficha y su foto, etiquetada como agente humano", async () => {
-    mocks.primaryImageFilesForChat.mockResolvedValue({ files: { cat_1: photo }, unreadable: [] });
+    const second = { ...photo, fileName: "segunda.png" };
+    mocks.galleryFilesForChat.mockReturnValue([photo, second]);
 
     const result = await share("whatsapp");
 
-    expect(journal).toEqual(["text", "photo"]);
+    expect(journal).toEqual(["text", "photo", "photo"]);
+    const text = mocks.sendText.mock.calls[0]?.[0].text;
+    for (const field of [PRODUCT.name, "$350.00", PRODUCT.description, PRODUCT.shortDescription, PRODUCT.websiteUrl]) expect(text).toContain(field);
+    expect(mocks.sendMediaMessage.mock.calls.map(([arg]) => arg.file.fileName)).toEqual([photo.fileName, second.fileName]);
     expect(result.messageId).toBe("ms_1");
     expect(mocks.sendMediaMessage).toHaveBeenCalledWith(
       expect.objectContaining({ conversationId: "cv_1", organizationId: "org_1", humanAgentTagAllowed: true })
     );
   });
 
-  it("en Instagram sale solo el texto, con el motivo en el log", async () => {
-    mocks.primaryImageFilesForChat.mockResolvedValue({ files: { cat_1: photo }, unreadable: [] });
+  it("en Instagram la ficha lleva enlaces a todas las fotos", async () => {
+    mocks.listProductImages.mockResolvedValue([{ url: "/foto1" }, { url: "/foto2" }]);
 
     await share("instagram");
 
-    expect(journal).toEqual(["text"]);
-    expect(mocks.primaryImageFilesForChat).not.toHaveBeenCalled();
-    expect(infoSpy.mock.calls.map((call) => String(call[0])).join(" ")).toContain(
-      "no admite adjuntos"
-    );
+    expect(journal).toEqual(["text", "text", "text"]);
+    expect(mocks.galleryFilesForChat).not.toHaveBeenCalled();
+    expect(mocks.sendText.mock.calls.slice(1).map(([arg]) => arg.text)).toEqual(["https://crm.example.test/foto1", "https://crm.example.test/foto2"]);
   });
 
   it("un canal que la app no conoce tampoco se disfraza de WhatsApp", async () => {
-    mocks.primaryImageFilesForChat.mockResolvedValue({ files: { cat_1: photo }, unreadable: [] });
+    mocks.galleryFilesForChat.mockReturnValue([photo]);
 
     await share("email");
 
     expect(journal).toEqual(["text"]);
-    expect(mocks.primaryImageFilesForChat).not.toHaveBeenCalled();
+    expect(mocks.galleryFilesForChat).not.toHaveBeenCalled();
     expect(infoSpy.mock.calls.map((call) => String(call[0])).join(" ")).toContain(
       "email no admite adjuntos"
     );
@@ -133,7 +140,7 @@ describe("foto al compartir un producto", () => {
   });
 
   it("un archivo perdido se avisa y la ficha sigue considerada enviada", async () => {
-    mocks.primaryImageFilesForChat.mockResolvedValue({ files: {}, unreadable: ["cat_1"] });
+    mocks.galleryFilesForChat.mockReturnValue([null]);
 
     const result = await share("whatsapp");
 
@@ -145,7 +152,7 @@ describe("foto al compartir un producto", () => {
   });
 
   it("si la plataforma rechaza el adjunto, el envío de la ficha no se revierte", async () => {
-    mocks.primaryImageFilesForChat.mockResolvedValue({ files: { cat_1: photo }, unreadable: [] });
+    mocks.galleryFilesForChat.mockReturnValue([photo]);
     mocks.sendMediaMessage.mockRejectedValue(new Error("Meta 503"));
 
     const result = await share("whatsapp");

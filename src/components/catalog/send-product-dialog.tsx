@@ -27,6 +27,7 @@ export function SendProductDialog({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [warning, setWarning] = useState("");
 
   const reloadChats = useCallback(async () => {
     try {
@@ -77,6 +78,8 @@ export function SendProductDialog({
       setError(data?.error?.message ?? "No se pudo enviar");
       return;
     }
+    const outcome = await res.json().catch(() => null) as { warning?: string } | null;
+    setWarning(outcome?.warning ?? "");
     setSent(true);
   }, [productId, selectedChat]);
 
@@ -90,11 +93,14 @@ export function SendProductDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="mb-1 font-semibold">Enviar producto</h3>
-        <p className="mb-4 text-sm text-muted-foreground">
-          {sent
-            ? `Se envió "${productName}" al chat.`
-            : `Elige el chat donde quieres enviar "${productName}".`}
-        </p>
+        <div className="mb-4 space-y-1 text-sm">
+          <p className="text-muted-foreground">
+            {sent
+              ? `Se envió "${productName}" al chat.`
+              : `Elige el chat donde quieres enviar "${productName}".`}
+          </p>
+          {sent && warning && <p role="status" className="text-xs text-warning-text">{warning}</p>}
+        </div>
 
         {sent ? (
           <div className="flex justify-end">

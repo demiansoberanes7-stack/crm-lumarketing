@@ -1,0 +1,31 @@
+import { z } from "zod";
+import { apiError, withAuth } from "@/lib/api";
+import { SEGMENT_ENTITIES, SEGMENT_FIELDS, SEGMENT_OPERATORS } from "@/lib/segments";
+import { getSavedSegments, previewSegment } from "@/server/segments/service";
+
+export const dynamic = "force-dynamic";
+
+const ruleSchema = z.object({
+  id: z.string().min(1).max(64),
+  field: z.enum(SEGMENT_FIELDS),
+  operator: z.enum(SEGMENT_OPERATORS),
+  value: z.union([z.string().max(200), z.number(), z.boolean(), z.null()]).optional(),
+});
+
+const definitionSchema = z.object({
+  id: z.string().min(1).max(64).optional(),
+  name: z.string().trim().min(1).max(120),
+  entity: z.enum(SEGMENT_ENTITIES),
+  match: z.enum(["all", "any"]).default("all"),
+  rules: z.array(ruleSchema).max(30).default([]),
+});
+
+export const GET = withAuth(async (session) => {
+  return Response.json({ segments: await getSavedSegments(session.organizationId) });
+});
+
+export const POST = withAuth(async (session, req: Request) => {
+  const body = await definitionSchema.safeParseAsync(await req.json().catch(() => null));
+  if (!body.success) return apiError(422, "invalid_body", "Definición de segmento inválida");
+  return Response.json(await previewSegment(session.organizationId, body.data));
+});

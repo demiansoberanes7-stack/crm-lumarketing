@@ -205,6 +205,7 @@ export function ConnectionsClient() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Conexiones</h1>
+          <Link href="/settings/modules#canales-bandeja" className="text-sm font-medium underline">Elegir canales visibles en Bandeja</Link>
           <p className="mt-1 max-w-2xl text-sm text-text-2">
             Estado de las cuentas de mensajería, datos y publicidad. Las API keys y los tokens se guardan de forma segura desde cada formulario del CRM.
           </p>
