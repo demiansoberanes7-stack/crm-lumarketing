@@ -103,7 +103,7 @@ const SECTION_ORDER: NavSectionId[] = [
 ];
 
 export const NAV: NavItem[] = [
-  { href: "/inicio", label: "Inicio", icon: Inbox, section: "home" },
+  { href: "/inicio", label: "Inicio", icon: Bot, section: "home" },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, section: "home" },
   { href: "/inbox", label: "Bandeja", icon: Inbox, badge: true, section: "operacion" },
   { href: "/segmentos", label: "Segmentos", icon: Sparkles, section: "operacion" },

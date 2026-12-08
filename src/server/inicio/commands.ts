@@ -25,18 +25,17 @@ const createSchema = z.object({
   titulo: z.string().trim().min(1).max(160).optional(),
 });
 
-function limpiarNombre(value: string): string {
-  return value
-    .split(/[\n.]/)[0] ?? ""
+export function limpiarNombre(value: string): string {
+  return (value.split(/[\n.]/)[0] ?? "")
     .replace(/^(otro\s+)?(prospecto|cliente|contacto|lead)\s+(se\s+llama|llamado|de\s+nombre|con\s+nombre)\s+/i, "")
-    .replace(/^(crea|crear|agrega|agregar|nuevo|nueva)\s+(un|una|el|la)?\s*/i, "")
+    .replace(/^(crea|crear|agrega|agregar|nuevo|nueva)\s+(un|una|el|la)?\s*(contacto|cliente|lead|tarea|recordatorio)?\s*/i, "")
     .replace(/^(se\s+llama|llamado|de\s+nombre|con\s+nombre)\s+/i, "")
     .replace(/\s+(con\s+(numero|número|telefono|teléfono)|numero|número|telefono|teléfono)\b.*$/i, "")
     .trim()
     .slice(0, 120);
 }
 
-function limpiarTelefono(value: string | undefined): string | undefined {
+export function limpiarTelefono(value: string | undefined): string | undefined {
   if (!value) return undefined;
   const digits = value.replace(/\D/g, "");
   if (!digits) return undefined;

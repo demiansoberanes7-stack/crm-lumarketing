@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, FileText, Folder, FolderOpen, Home, Plus } from "lucide-react";
+import { Download, FileText, Folder, FolderOpen, Home, Plus, UploadCloud } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,6 +64,7 @@ export function ExpedientesClient() {
   const [uploadError, setUploadError] = useState("");
   const [folderError, setFolderError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [folderName, setFolderName] = useState("");
   const [folderParent, setFolderParent] = useState("");
@@ -230,6 +231,10 @@ export function ExpedientesClient() {
     await loadDocuments(selected.scope, selected.ownerId);
   }
 
+  function chooseFile(file: File | undefined) {
+    if (file) void upload(file, folderName, docName || file.name);
+  }
+
   async function crearExpediente() {
     const title = newTitle.trim();
     if (!title) return;
@@ -360,33 +365,40 @@ export function ExpedientesClient() {
               </div>
               {assignmentError && <p role="alert" className="text-xs text-danger-text">{assignmentError}</p>}
               {uploadError && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{uploadError}</p>}
-              <div data-expediente-alta className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground" htmlFor="expediente-carpeta">Carpeta destino</label>
-                  <select id="expediente-carpeta" value={folderName} onChange={(e) => setFolderName(e.target.value)} className="h-10 w-full rounded-xl border bg-background px-3 text-sm">
-                    <option value="">Expediente (raíz)</option>
-                    {folders.filter((folder) => folder.path !== "General").map((folder) => <option key={folder.id} value={folder.path}>{folder.path}</option>)}
-                  </select>
+              <div data-expediente-alta className="space-y-3">
+                <p className="kicker">1 · Elige dónde guardar</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-text-2" htmlFor="expediente-carpeta">Carpeta destino</label>
+                    <select id="expediente-carpeta" value={folderName} onChange={(e) => setFolderName(e.target.value)} className="h-10 w-full rounded-xl border bg-background px-3 text-sm">
+                      <option value="">Expediente (raíz)</option>
+                      {folders.filter((folder) => folder.path !== "General").map((folder) => <option key={folder.id} value={folder.path}>{folder.path}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-text-2" htmlFor="expediente-archivo">Nombre del archivo <span className="font-normal text-text-3">(opcional)</span></label>
+                    <Input id="expediente-archivo" value={docName} onChange={(e) => setDocName(e.target.value)} placeholder="Si lo dejas vacío usamos el del PDF" />
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs text-muted-foreground" htmlFor="expediente-archivo">Nombre del archivo</label>
-                  <Input id="expediente-archivo" value={docName} onChange={(e) => setDocName(e.target.value)} placeholder="Ej. Contrato de arrendamiento.pdf" />
-                </div>
-                <div className="flex items-end">
-                  <label className="flex h-10 w-full cursor-pointer items-center justify-center rounded-xl border bg-card px-3 text-sm font-medium transition-colors hover:bg-accent">
-                    {uploading ? "Subiendo…" : "Seleccionar PDF"}
-                    <input
-                      type="file"
-                      accept="application/pdf,.pdf"
-                      className="hidden"
-                      disabled={uploading}
-                      onChange={(event) => {
-                        void upload(event.target.files?.[0], folderName, docName);
-                        event.target.value = "";
-                      }}
-                    />
-                  </label>
-                </div>
+                <p className="kicker">2 · Arrastra o elige el PDF</p>
+                <label
+                  onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(event) => { event.preventDefault(); setDragging(false); chooseFile(event.dataTransfer.files?.[0]); }}
+                  className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border-2 border-dashed p-6 text-center transition-colors ${dragging ? "border-brand bg-brand-soft" : "border-border-strong bg-subtle hover:border-brand"}`}
+                >
+                  <UploadCloud className="h-8 w-8 text-brand" strokeWidth={1.6} />
+                  <span className="text-sm font-semibold">{uploading ? "Subiendo…" : "Arrastra un PDF aquí o haz clic para elegirlo"}</span>
+                  <span className="text-xs text-text-3">Solo PDF · máximo 10 MiB</span>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    disabled={uploading}
+                    onChange={(event) => { chooseFile(event.target.files?.[0]); event.target.value = ""; }}
+                  />
+                </label>
+                <p className="kicker">3 · Crea una carpeta si la necesitas</p>
               </div>
               <div className="grid gap-2 rounded-lg border border-dashed p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" data-expediente-subcarpetas>
                 <div className="space-y-1">

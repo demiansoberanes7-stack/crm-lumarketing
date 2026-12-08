@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { MessageCircle, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,14 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
     setMobileList(false);
   }
 
+  async function createConversation() {
+    const res = await fetch("/api/copilot/conversations", { method: "POST" }).catch(() => null);
+    const data = await res?.json().catch(() => null) as { conversation?: Conversation } | null;
+    if (!res?.ok || !data?.conversation) { setListFailed(true); return; }
+    await loadConversations();
+    await loadMessages(data.conversation.id);
+  }
+
   async function removeConversation(id: string) {
     if (!confirm("¿Eliminar esta conversación?")) return;
     await fetch(`/api/copilot/conversations/${id}`, { method: "DELETE" }).catch(() => null);
@@ -90,7 +99,9 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(isChat ? { message: value, conversationId: activeId ?? undefined } : { mode: detected, message: value }),
+        body: JSON.stringify(isChat
+          ? { message: value, conversationId: activeId ?? undefined }
+          : { mode: detected, message: value, conversationId: activeId ?? undefined }),
       });
       const data = await res.json().catch(() => null) as {
         conversationId?: string;
@@ -103,7 +114,7 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
         return;
       }
       setMessages((prev) => [...prev, { id: `resp-${Date.now()}`, role: "assistant", content: data?.response ?? "Listo.", sources: data?.sources }]);
-      if (isChat && !activeId && data?.conversationId) {
+      if (!activeId && data?.conversationId) {
         setActiveId(data.conversationId);
         void loadConversations();
       }
@@ -119,7 +130,13 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
       <header className="border-b px-6 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="text-2xl leading-none" aria-hidden>🦊</span>
+            <Image
+              src="/brand/zorro-tech.png"
+              alt=""
+              width={32}
+              height={32}
+              className="h-8 w-8 shrink-0 rounded-[24%] object-cover"
+            />
             <div>
               <h1 className="text-lg font-semibold">¡{greeting}, {displayName}!</h1>
               <p className="text-xs text-text-2">Tu agente para consultar, crear y analizar el negocio.</p>
@@ -143,7 +160,10 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
                   <button type="button" className="underline" onClick={() => void loadConversations()}>Reintentar</button>
                 </p>
               ) : conversations.length === 0 ? (
-                <p className="px-2 py-4 text-center text-xs text-text-3">Aún no hay conversaciones.</p>
+                <div className="space-y-2 px-2 py-4 text-center">
+                  <p className="text-xs text-text-3">Aún no hay conversaciones.</p>
+                  <Button size="sm" variant="outline" className="w-full" onClick={() => void createConversation()}>Iniciar conversación</Button>
+                </div>
               ) : (
                 <ul className="space-y-1">
                   {conversations.map((item) => (
