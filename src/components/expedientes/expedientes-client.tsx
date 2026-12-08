@@ -1,35 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clock, Download, FileText, Folder, FolderOpen, Grid2X2, HardDrive, Home, List, Plus, Star, Users } from "lucide-react";
+import { Download, FileText, Folder, FolderOpen, Home, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatMoneyCents } from "@/lib/money";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
-
-type Contrato = {
-  id: string;
-  tenantName: string;
-  monthlyRent: number;
-  currency: string;
-  status: string;
-  startDate: string;
-  endDate: string;
-  assignedUserId: string | null;
-  assignedUserName?: string | null;
-};
-
-type Contacto = {
-  id: string;
-  name: string;
-  phone: string | null;
-  notes: string | null;
-  stageName: string | null;
-  assignedUserId: string | null;
-  assignedUserName?: string | null;
-};
 
 type Documento = {
   id: string;
@@ -44,19 +21,21 @@ type Dossier = { id: string; title: string; status: string; createdAt: string; a
 
 type Selected = { scope: "contrato" | "cliente" | "expediente"; ownerId: string; title: string; assignedUserId: string | null; assignedUserName: string | null };
 
-type Tab = "todos" | "contratos" | "clientes";
+type Tab = "todos" | "expedientes";
+type RecentDocument = { id: string; name: string; openedAt: number; owner: string };
 
-function DriveFileCard({ doc, list }: { doc: Documento; list: boolean }) {
+const RECENT_KEY = "crm-expedientes-documentos-recientes";
+
+function DriveFileCard({ doc, onOpen }: { doc: Documento; onOpen: () => void }) {
   return (
     <a
       href={`/api/expedientes/documentos/${doc.id}`}
       download
-      className={list
-        ? "flex items-center gap-3 rounded-lg border bg-card p-2 text-sm hover:bg-accent"
-        : "group rounded-xl border bg-card p-3 transition-colors hover:bg-accent"}
+      onClick={onOpen}
+      className="flex items-center gap-3 rounded-lg border bg-card p-2 text-sm hover:bg-accent"
     >
-      <div className={list ? "rounded-md bg-secondary p-2" : "flex h-24 items-center justify-center rounded-lg bg-secondary"}>
-        <FileText className={list ? "h-4 w-4 text-muted-foreground" : "h-8 w-8 text-muted-foreground"} />
+      <div className="rounded-md bg-secondary p-2">
+        <FileText className="h-4 w-4 text-muted-foreground" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-medium">{doc.name}</p>
@@ -71,10 +50,8 @@ function DriveFileCard({ doc, list }: { doc: Documento; list: boolean }) {
 
 export function ExpedientesClient() {
   const [tab, setTab] = useState<Tab>("todos");
-  const [driveView, setDriveView] = useState<"grid" | "list">("grid");
   const [query, setQuery] = useState("");
-  const [contratos, setContratos] = useState<Contrato[]>([]);
-  const [contactos, setContactos] = useState<Contacto[]>([]);
+  const [recentDocs, setRecentDocs] = useState<RecentDocument[]>([]);
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [showNew, setShowNew] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -115,23 +92,13 @@ export function ExpedientesClient() {
 
   useEffect(() => {
     void (async () => {
-      const [rentasRes, contactsRes, dossiersRes, membersRes] = await Promise.all([
-        fetch("/api/rentas/contratos").catch(() => null),
-        fetch("/api/contacts").catch(() => null),
+      const [dossiersRes, membersRes] = await Promise.all([
         fetch("/api/expedientes").catch(() => null),
         fetch("/api/members").catch(() => null),
       ]);
-      if (rentasRes?.ok) {
-        const rentas = (await rentasRes.json()) as { contracts: Contrato[] };
-        setContratos(rentas.contracts ?? []);
-      } else setContratos([]);
-      if (contactsRes?.ok) {
-        const contacts = (await contactsRes.json()) as { contacts: Contacto[] };
-        setContactos(contacts.contacts ?? []);
-      } else setContactos([]);
       if (dossiersRes?.ok) {
         const dossiersData = (await dossiersRes.json()) as { dossiers: Dossier[] };
-        setDossiers(dossiersData.dossiers ?? []);
+        setDossiers((dossiersData.dossiers ?? []).sort((a, b) => a.title.localeCompare(b.title)));
         setError("");
       } else {
         setDossiers([]);
@@ -142,6 +109,17 @@ export function ExpedientesClient() {
         setMembers(data.members ?? []);
       }
     })();
+    try {
+      const raw = window.localStorage.getItem(RECENT_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        setRecentDocs((parsed as RecentDocument[])
+          .filter((item) => item && typeof item.id === "string" && typeof item.openedAt === "number")
+          .sort((a, b) => a.openedAt - b.openedAt));
+      }
+    } catch {
+      setRecentDocs([]);
+    }
   }, []);
 
   useEffect(() => {
@@ -159,6 +137,17 @@ export function ExpedientesClient() {
     setActiveFolder(null);
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     await loadDocuments(next.scope, next.ownerId);
+  }
+
+  function recordOpen(doc: Pick<Documento, "id" | "name">) {
+    setRecentDocs((current) => {
+      const next = [
+        ...current.filter((item) => item.id !== doc.id),
+        { id: doc.id, name: doc.name, openedAt: Date.now(), owner: selected?.title ?? "" },
+      ].sort((a, b) => a.openedAt - b.openedAt);
+      try { window.localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
   }
 
   async function cambiarResponsable(assignedUserId: string | null) {
@@ -183,10 +172,6 @@ export function ExpedientesClient() {
     setSelected((current) => current ? { ...current, assignedUserId, assignedUserName } : current);
     if (selected.scope === "expediente") {
       setDossiers((current) => current.map((dossier) => dossier.id === selected.ownerId ? { ...dossier, assignedUserId, assignedUserName } : dossier));
-    } else if (selected.scope === "cliente") {
-      setContactos((current) => current.map((contact) => contact.id === selected.ownerId ? { ...contact, assignedUserId, assignedUserName } : contact));
-    } else {
-      setContratos((current) => current.map((contract) => contract.id === selected.ownerId ? { ...contract, assignedUserId, assignedUserName } : contract));
     }
   }
 
@@ -282,10 +267,13 @@ export function ExpedientesClient() {
     setDossiers((current) => current.filter((item) => item.id !== id));
   }
 
-  const contratosVisibles = contratos.filter((c) => !query.trim() || `${c.tenantName} ${c.id}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const contactosVisibles = contactos.filter((c) => !query.trim() || `${c.name} ${c.phone ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const showContratos = tab === "todos" || tab === "contratos";
-  const showClientes = tab === "todos" || tab === "clientes";
+  const queryLower = query.trim().toLowerCase();
+  const recentVisibles = recentDocs.filter((doc) =>
+    !queryLower || `${doc.name} ${doc.owner}`.toLowerCase().includes(queryLower)
+  );
+  const dossiersVisibles = dossiers.filter((dossier) =>
+    !queryLower || dossier.title.toLowerCase().includes(queryLower)
+  );
   const folderPaths = Array.from(new Set([
     ...folders.map((folder) => folder.path),
     ...documents.map((doc) => doc.folder).filter((folder) => Boolean(folder) && folder !== "General"),
@@ -300,8 +288,7 @@ export function ExpedientesClient() {
 
   const navItems = [
     { id: "todos" as const, label: "Página principal", icon: Home },
-    { id: "contratos" as const, label: "Mis expedientes", icon: FolderOpen },
-    { id: "clientes" as const, label: "Clientes", icon: Users },
+    { id: "expedientes" as const, label: "Expedientes", icon: FolderOpen },
   ];
 
   return (
@@ -324,44 +311,24 @@ export function ExpedientesClient() {
               </button>
             );
           })}
-          <div className="flex items-center gap-2 rounded-lg px-2 py-2 text-muted-foreground"><HardDrive className="h-4 w-4" /> Almacenamiento</div>
-          <div className="flex items-center gap-2 rounded-lg px-2 py-2 text-muted-foreground"><Clock className="h-4 w-4" /> Recientes</div>
-          <div className="flex items-center gap-2 rounded-lg px-2 py-2 text-muted-foreground"><Star className="h-4 w-4" /> Destacados</div>
         </nav>
-        <div className="mt-2">
-          <p className="kicker mb-1">Carpetas sugeridas</p>
-          <div className="space-y-1">
-            {dossiers.slice(0, 6).map((dossier) => (
-              <button
-                key={dossier.id}
-                type="button"
-                onClick={() => void openExpediente({ scope: "expediente", ownerId: dossier.id, title: dossier.title, assignedUserId: dossier.assignedUserId, assignedUserName: dossier.assignedUserName ?? null })}
-                className="flex w-full items-center gap-2 rounded-lg border bg-secondary px-2 py-2 text-left text-xs hover:bg-accent"
-              >
-                <Folder className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="truncate">{dossier.title}</span>
-              </button>
-            ))}
-            {dossiers.length === 0 && <p className="text-xs text-muted-foreground">Todavía no hay carpetas.</p>}
-          </div>
-        </div>
       </aside>
 
       <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto pr-1">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">Expedientes</h1>
-            <p className="text-sm text-muted-foreground">Documentos y carpetas del negocio, en un solo lugar.</p>
+            <h1 className="text-2xl font-semibold">{tab === "todos" ? "Página principal" : "Expedientes"}</h1>
+            <p className="text-sm text-muted-foreground">
+              {tab === "todos"
+                ? "Documentos abiertos recientemente, en orden ascendente."
+                : "Expedientes del negocio, ordenados por nombre."}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <Button size="sm" className="sm:hidden" onClick={() => setShowNew((value) => !value)}>
               <Plus className="mr-1.5 h-4 w-4" /> Nuevo
             </Button>
             <Input aria-label="Buscar expediente" placeholder="Buscar expediente…" value={query} onChange={(e) => setQuery(e.target.value)} className="w-56 sm:w-72" />
-            <div className="flex gap-1" role="group" aria-label="Vista de expedientes">
-              <Button size="icon" variant={driveView === "grid" ? "default" : "outline"} aria-label="Vista de cuadrícula" onClick={() => setDriveView("grid")}><Grid2X2 className="h-4 w-4" /></Button>
-              <Button size="icon" variant={driveView === "list" ? "default" : "outline"} aria-label="Vista de lista" onClick={() => setDriveView("list")}><List className="h-4 w-4" /></Button>
-            </div>
           </div>
         </header>
 
@@ -438,8 +405,8 @@ export function ExpedientesClient() {
               </div>
               <div className="mt-4">
                  <h3 className="mb-2 text-sm font-semibold">Carpetas</h3>
-                 <div className={driveView === "grid" ? "grid gap-3 sm:grid-cols-3 lg:grid-cols-4" : "space-y-2"}>
-                   {childFolders.map((carpeta) => (
+                  <div className="space-y-2">
+                    {childFolders.map((carpeta) => (
                     <button key={carpeta} type="button" data-expediente-carpeta={carpeta} onClick={() => { setActiveFolder(carpeta); setFolderName(carpeta); setFolderParent(carpeta); }} className="flex min-w-0 items-center gap-2 rounded-xl border bg-secondary p-3 text-left text-sm hover:bg-accent">
                       <Folder className="h-5 w-5 shrink-0 text-muted-foreground" />
                       <span className="truncate">{carpeta.split("/").at(-1)}</span>
@@ -450,8 +417,8 @@ export function ExpedientesClient() {
               </div>
               <div className="mt-4">
                 <h3 className="mb-2 text-sm font-semibold">Archivos {activeFolder ? `en ${activeFolder.split("/").at(-1)}` : "en la raíz"}</h3>
-                <div className={driveView === "grid" ? "grid gap-3 sm:grid-cols-3 lg:grid-cols-4" : "space-y-2"}>
-                  {currentDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} list={driveView === "list"} />)}
+                <div className="space-y-2">
+                  {currentDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} />)}
                 </div>
                 {currentDocuments.length === 0 && <p className="text-xs text-muted-foreground">Sin documentos en esta carpeta.</p>}
               </div>
@@ -478,82 +445,49 @@ export function ExpedientesClient() {
           </Card>
         )}
 
-        {showContratos && dossiers.length > 0 && (
-          <section data-expedientes-propios>
-            <h2 className="mb-2 text-sm font-semibold">Expedientes creados</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {dossiers.filter((d) => !query.trim() || d.title.toLowerCase().includes(query.trim().toLowerCase())).map((dossier) => (
-                <Card key={dossier.id} data-expediente-id={dossier.id}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">{dossier.title}</CardTitle>
-                      <p className="text-xs text-muted-foreground">Responsable: {dossier.assignedUserName ?? "Sin asignar"}</p>
-                  </CardHeader>
-                  <CardContent className="flex items-center justify-between gap-2">
-                    <Badge variant="success">{dossier.status}</Badge>
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "expediente", ownerId: dossier.id, title: dossier.title, assignedUserId: dossier.assignedUserId, assignedUserName: dossier.assignedUserName ?? null })}>Abrir</Button>
-                      <Button size="sm" variant="destructive" onClick={() => void eliminarExpediente(dossier.id)}>Eliminar</Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {showContratos && (
-          <section data-expedientes-contratos>
-            <h2 className="mb-2 text-sm font-semibold">Generales</h2>
-            {contratosVisibles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Sin contratos registrados.</p>
+        {tab === "todos" && !selected && (
+          <section data-expedientes-recientes>
+            <h2 className="mb-2 text-sm font-semibold">Documentos abiertos recientemente</h2>
+            {recentVisibles.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Todavía no has abierto documentos. Ábrelos desde un expediente para verlos aquí.</p>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {contratosVisibles.map((contrato) => (
-                  <Card key={contrato.id} data-expediente-id={contrato.id}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">{contrato.tenantName}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-2 text-xs text-muted-foreground">
-                      <div className="flex items-center justify-between gap-2">
-                        <Badge variant="success">{contrato.status}</Badge>
-                        <span className="font-mono text-[10px]">{contrato.id}</span>
-                      </div>
-                      <p>Renta: {formatMoneyCents(contrato.monthlyRent, contrato.currency)}</p>
-                      <p>Vigencia: {contrato.startDate} — {contrato.endDate}</p>
-                      <p>Responsable: {contrato.assignedUserName ?? "Sin asignar"}</p>
-                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "contrato", ownerId: contrato.id, title: contrato.tenantName, assignedUserId: contrato.assignedUserId, assignedUserName: contrato.assignedUserName ?? null })}>
-                        Abrir expediente
-                      </Button>
-                    </CardContent>
-                  </Card>
+              <div className="space-y-2">
+                {recentVisibles.map((doc) => (
+                  <div key={doc.id} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
+                    <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{doc.name}</p>
+                      <p className="text-xs text-muted-foreground">{doc.owner} · abierto {new Date(doc.openedAt).toLocaleString()}</p>
+                    </div>
+                    <a href={`/api/expedientes/documentos/${doc.id}`} download onClick={() => recordOpen({ id: doc.id, name: doc.name })} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent">
+                      <Download className="h-3 w-3" /> Descargar
+                    </a>
+                  </div>
                 ))}
               </div>
             )}
           </section>
         )}
 
-        {showClientes && (
-          <section data-expedientes-clientes>
-            <h2 className="mb-2 text-sm font-semibold">Clientes</h2>
-            {contactosVisibles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Sin clientes registrados.</p>
+        {tab === "expedientes" && !selected && (
+          <section data-expedientes-propios>
+            <h2 className="mb-2 text-sm font-semibold">Expedientes</h2>
+            {dossiersVisibles.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Todavía no hay expedientes.</p>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {contactosVisibles.slice(0, 30).map((contacto) => (
-                  <Card key={contacto.id} data-expediente-id={contacto.id}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm">{contacto.name}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-1 text-xs text-muted-foreground">
-                      <p>Contacto: {contacto.phone ?? "Sin teléfono"}</p>
-                      {contacto.stageName && <Badge variant="outline">{contacto.stageName}</Badge>}
-                      <p>Responsable: {contacto.assignedUserName ?? "Sin asignar"}</p>
-                      {contacto.notes && <p className="line-clamp-2">{contacto.notes}</p>}
-                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "cliente", ownerId: contacto.id, title: contacto.name, assignedUserId: contacto.assignedUserId, assignedUserName: contacto.assignedUserName ?? null })}>
-                        Abrir expediente
-                      </Button>
-                    </CardContent>
-                  </Card>
+              <div className="space-y-2">
+                {dossiersVisibles.map((dossier) => (
+                  <div key={dossier.id} data-expediente-id={dossier.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{dossier.title}</p>
+                      <p className="text-xs text-muted-foreground">Responsable: {dossier.assignedUserName ?? "Sin asignar"}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="success">{dossier.status}</Badge>
+                      <Button size="sm" variant="outline" onClick={() => void openExpediente({ scope: "expediente", ownerId: dossier.id, title: dossier.title, assignedUserId: dossier.assignedUserId, assignedUserName: dossier.assignedUserName ?? null })}>Abrir</Button>
+                      <Button size="sm" variant="destructive" onClick={() => void eliminarExpediente(dossier.id)}>Eliminar</Button>
+                    </div>
+                  </div>
                 ))}
               </div>
             )}

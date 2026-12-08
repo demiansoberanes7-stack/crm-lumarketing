@@ -51,23 +51,29 @@ export function AppShell({
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [visibleHeight, setVisibleHeight] = useState<string | null>(null);
+  const [viewport, setViewport] = useState<{ height: string; offsetTop: string } | null>(null);
   const unread = useUnreadCount();
 
   // El teclado virtual no siempre modifica 100dvh (especialmente iOS Safari).
-  // Sincronizar el shell con el viewport visual mantiene el composer visible.
+  // El viewport visual sí: ajustar altura Y desplazamiento mantiene el
+  // compositor pegado arriba del teclado, como en WhatsApp.
   useEffect(() => {
-    const visualViewport = window.visualViewport;
-    const updateHeight = () => {
-      const height = visualViewport?.height ?? window.innerHeight;
-      setVisibleHeight(`${Math.round(height)}px`);
+    const vv = window.visualViewport;
+    const update = () => {
+      if (!vv) { setViewport(null); return; }
+      setViewport({
+        height: `${Math.round(vv.height)}px`,
+        offsetTop: `${Math.round(vv.offsetTop)}px`,
+      });
     };
-    updateHeight();
-    visualViewport?.addEventListener("resize", updateHeight);
-    window.addEventListener("resize", updateHeight);
+    update();
+    vv?.addEventListener("resize", update);
+    vv?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
     return () => {
-      visualViewport?.removeEventListener("resize", updateHeight);
-      window.removeEventListener("resize", updateHeight);
+      vv?.removeEventListener("resize", update);
+      vv?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
     };
   }, []);
 
@@ -94,7 +100,10 @@ export function AppShell({
   return (
     <div
       className="app-shell flex h-dvh overflow-hidden bg-app"
-      style={visibleHeight ? { height: visibleHeight } : undefined}
+      style={viewport ? {
+        height: viewport.height,
+        transform: `translateY(${viewport.offsetTop})`,
+      } : undefined}
     >
       {navOpen && (
         <button

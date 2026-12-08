@@ -121,8 +121,18 @@ export function AutomationFlowsClient() {
     await loadFlows();
   }
 
+  function newFlow() {
+    setFlow(emptyFlow());
+    setSelectedId("action-1");
+    setMessage(null);
+    setError(null);
+  }
+
   async function test() {
-    if (!testConversationId || !testMessage.trim()) return;
+    if (!testConversationId || !testMessage.trim()) {
+      setError("Elige un chat de prueba y escribe el mensaje.");
+      return;
+    }
     setError(null);
     setMessage(null);
     const contact = conversations.find((item) => item.id === testConversationId);
@@ -162,6 +172,7 @@ export function AutomationFlowsClient() {
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <Input value={flow.name} onChange={(event) => setFlow((current) => ({ ...current, name: event.target.value }))} className="max-w-xs" aria-label="Nombre del flujo" />
+        <Button size="sm" variant="outline" onClick={newFlow}>Nuevo flujo</Button>
         <Button size="sm" variant="outline" onClick={() => setFlow((current) => ({ ...current, enabled: !current.enabled }))}>
           {flow.enabled ? "Activo" : "Pausado"}
         </Button>
@@ -172,7 +183,7 @@ export function AutomationFlowsClient() {
             {conversations.map((item) => <option key={item.id} value={item.id}>{item.contact.name}</option>)}
           </select>
           <Input value={testMessage} onChange={(event) => setTestMessage(event.target.value)} className="w-56" aria-label="Mensaje de prueba" />
-          <Button size="sm" variant="secondary" onClick={() => void test()}><Play className="mr-1 h-4 w-4" /> Probar</Button>
+          <Button size="sm" variant="secondary" disabled={!testConversationId || !testMessage.trim()} onClick={() => void test()}><Play className="mr-1 h-4 w-4" /> Probar</Button>
         </div>
       </header>
 

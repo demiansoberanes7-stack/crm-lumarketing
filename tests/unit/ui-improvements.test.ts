@@ -83,7 +83,7 @@ describe("Mejoras de UI y auditoría", () => {
     const expedientes = read("src", "components", "expedientes", "expedientes-client.tsx");
     expect(panel).toContain('entry.source === "ai"\n                          ? "bg-info-tint text-info-text"');
     expect(panel).toContain('entry.source === "manual"\n                            ? "bg-warning-tint text-warning-text"');
-    expect(expedientes).toContain("Contacto: {contacto.phone");
+    expect(expedientes).toContain("Documentos abiertos recientemente");
   });
 
   it("permite previsualizar y eliminar todo el historial, incluidas notas de clientes", () => {
@@ -138,7 +138,9 @@ describe("Mejoras de UI y auditoría", () => {
     const command = read("src", "server", "inicio", "commands.ts");
     const segments = read("src", "components", "segmentos", "segmentos-client.tsx");
     const hub = read("src", "components", "ia-automatizacion", "ia-hub-client.tsx");
-    for (const href of ['"/inicio"', '"/segmentos"', '"/ia-automatizacion"']) expect(nav).toContain(href);
+    const automatizacion = read("src", "app", "(app)", "ia-automatizacion", "page.tsx");
+    for (const href of ['"/inicio"', '"/segmentos"', '"/automations"']) expect(nav).toContain(href);
+    expect(automatizacion).toContain('redirect("/automations")');
     expect(command).toContain('mode === "preguntar"');
     expect(command).toContain('mode === "crear"');
     expect(segments).toContain("Constructor de segmento");

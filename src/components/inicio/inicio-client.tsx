@@ -1,37 +1,34 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Hand, MessageCircle, Plus, Send, Sparkles, Trash2 } from "lucide-react";
+import { Hand, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/load-error";
 import { cn } from "@/lib/utils";
 
-const MODES = [
-  { id: "preguntar", label: "Preguntar", placeholder: "Pregúntame por tus leads, cobros o conversaciones…" },
-  { id: "crear", label: "Crear", placeholder: "Ej. crear contacto Juan Pérez con teléfono 5215512345678" },
-  { id: "analizar", label: "Analizar", placeholder: "Ej. analiza las ventas de este mes" },
-] as const;
+type Mode = "preguntar" | "crear" | "analizar";
 
-type Mode = (typeof MODES)[number]["id"];
+const SUGGESTIONS = [
+  "¿Cuántos leads tengo esta semana?",
+  "¿De qué me escribe la gente?",
+  "Crear contacto Juan Pérez",
+  "Analizar ventas de este mes",
+  "¿Qué tareas tengo vencidas?",
+];
 
-const SUGGESTIONS: Record<Mode, string[]> = {
-  preguntar: [
-    "¿Cuántos leads tengo esta semana?",
-    "¿De qué me escribe la gente?",
-    "¿Cuánto he cobrado este mes?",
-    "¿Qué tareas tengo vencidas?",
-  ],
-  crear: ["Crear contacto Juan Pérez", "Crear tarea llamar a proveedor", "Crear cliente María García"],
-  analizar: ["Analizar ventas", "Analizar clientes", "Analizar proyectos"],
-};
+function detectMode(text: string): Mode {
+  const value = text.trim().toLowerCase();
+  if (/^(crea|crear|agrega|agregar|nuevo|nueva)\b/.test(value) || /\b(crear|crea)\s+(contacto|cliente|lead|tarea|recordatorio)\b/.test(value)) return "crear";
+  if (/^(analiza|analizar|resume|resumir|comparar)\b/.test(value) || /\b(análisis|analizar|analiza)\b/.test(value)) return "analizar";
+  return "preguntar";
+}
 
 type Conversation = { id: string; title: string; updatedAt: string };
 type Source = { key: string; label: string; status: "available" | "empty" | "unavailable" };
 type Message = { id: string; role: "user" | "assistant"; content: string; sources?: Source[] };
 
 export function InicioClient({ greeting, displayName }: { greeting: string; displayName: string }) {
-  const [mode, setMode] = useState<Mode>("preguntar");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -86,12 +83,13 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
     setMessages((prev) => [...prev, { id: `tmp-${Date.now()}`, role: "user", content: value }]);
 
     try {
-      const isChat = mode === "preguntar";
+      const detected = detectMode(value);
+      const isChat = detected === "preguntar";
       const endpoint = isChat ? "/api/copilot/chat" : "/api/inicio/command";
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(isChat ? { message: value, conversationId: activeId ?? undefined } : { mode, message: value }),
+        body: JSON.stringify(isChat ? { message: value, conversationId: activeId ?? undefined } : { mode: detected, message: value }),
       });
       const data = await res.json().catch(() => null) as {
         conversationId?: string;
@@ -130,25 +128,10 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
             <Plus className="mr-1 h-4 w-4" /> Nueva conversación
           </Button>
         </div>
-        <div className="mt-3 flex gap-6" role="tablist" aria-label="Modo del agente">
-          {MODES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={mode === item.id}
-              onClick={() => setMode(item.id)}
-              className={cn("border-b-2 px-1 pb-2 text-sm font-medium", mode === item.id ? "border-brand text-foreground" : "border-transparent text-text-2")}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {mode === "preguntar" && (
-          <aside className={cn("flex w-full shrink-0 flex-col border-r bg-card md:w-[260px]", !mobileList && "hidden md:flex")}>
+        <aside className={cn("flex w-full shrink-0 flex-col border-r bg-card md:w-[260px]", !mobileList && "hidden md:flex")}>
             <div className="border-b p-2">
               <Button size="sm" variant="outline" className="w-full md:hidden" onClick={() => setMobileList(false)}>Ver conversación</Button>
             </div>
@@ -177,7 +160,6 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
               )}
             </div>
           </aside>
-        )}
 
         <section className="flex min-w-0 flex-1 flex-col">
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6">
@@ -189,15 +171,12 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
               />
             ) : messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full border">
-                  <Sparkles className="h-6 w-6 text-muted-foreground" />
-                </div>
                 <div>
                   <p className="text-lg font-semibold">¿En qué estás pensando hoy?</p>
                   <p className="max-w-md text-sm text-text-2">Consulta datos reales, crea registros o analiza el negocio desde aquí.</p>
                 </div>
                 <div className="flex max-w-3xl flex-wrap justify-center gap-2">
-                  {SUGGESTIONS[mode].map((item) => (
+                  {SUGGESTIONS.map((item) => (
                     <button key={item} type="button" onClick={() => void send(item)} className="rounded-full border px-3 py-1.5 text-xs text-text-2 hover:bg-accent hover:text-foreground">
                       {item}
                     </button>
@@ -225,7 +204,7 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
 
           <div className="border-t p-3">
             <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="mx-auto flex max-w-3xl items-center gap-2">
-              <Input value={input} onChange={(event) => setInput(event.target.value)} disabled={sending} placeholder={MODES.find((item) => item.id === mode)!.placeholder} className="flex-1" />
+              <Input value={input} onChange={(event) => setInput(event.target.value)} disabled={sending} placeholder="Pregunta, crea o analiza…" className="flex-1" />
               <Button type="submit" size="icon" disabled={sending || !input.trim()} aria-label="Enviar"><Send className="h-4 w-4" /></Button>
             </form>
           </div>

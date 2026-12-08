@@ -1,7 +1,7 @@
-import { IaHubClient } from "@/components/ia-automatizacion/ia-hub-client";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default function IaAutomatizacionPage() {
-  return <IaHubClient />;
+  redirect("/automations");
 }

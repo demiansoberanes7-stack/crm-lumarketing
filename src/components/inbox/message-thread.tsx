@@ -203,6 +203,16 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const keepBottom = () => requestAnimationFrame(() => {
+      const el = scrollRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    });
+    vv?.addEventListener("resize", keepBottom);
+    return () => vv?.removeEventListener("resize", keepBottom);
+  }, []);
+
   return (
     <div
       ref={scrollRef}

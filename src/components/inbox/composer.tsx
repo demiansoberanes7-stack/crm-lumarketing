@@ -91,8 +91,10 @@ export function Composer({
   function autogrow() {
     const el = taRef.current;
     if (!el) return;
+    const available = window.visualViewport?.height ?? window.innerHeight;
+    const max = Math.max(44, Math.min(120, Math.round(available * 0.22)));
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, max)}px`;
   }
 
   function pickFile(f: File | null) {

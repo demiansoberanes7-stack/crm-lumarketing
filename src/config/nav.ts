@@ -107,7 +107,7 @@ export const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, section: "home" },
   { href: "/inbox", label: "Bandeja", icon: Inbox, badge: true, section: "operacion" },
   { href: "/segmentos", label: "Segmentos", icon: Sparkles, section: "operacion" },
-  { href: "/ia-automatizacion", label: "IA y Automatización", icon: Workflow, section: "operacion" },
+  { href: "/automations", label: "IA y Automatización", icon: Workflow, section: "operacion" },
   { href: "/pipeline", label: "Pipeline", icon: Kanban, section: "operacion" },
   /**
    * «Agente de IA» ya existía como pantalla (`/agent`) pero solo se alcanzaba
