@@ -23,7 +23,6 @@ const ROLES_TABS: Tab[] = [
 
 // Configuración global de IA: solo la administra el owner.
 const AI_TABS: Tab[] = [
-  { href: "/settings/copiloto", label: "Copiloto" },
   { href: "/settings/agent", label: "Agente" },
 ];
 

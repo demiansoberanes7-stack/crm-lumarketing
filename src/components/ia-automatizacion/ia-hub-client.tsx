@@ -78,7 +78,7 @@ export function IaHubClient() {
     { label: "Agente", value: agentEnabled ? "Activo" : "Inactivo", href: "/settings/agent", icon: Bot },
     { label: "Automatizaciones", value: String(rules.length), href: "/automations", icon: Workflow },
     { label: "Difusiones", value: String(campaigns.length), href: "/broadcasts", icon: Send },
-    { label: "Copiloto", value: "Consultar", href: "/copiloto", icon: Sparkles },
+    { label: "Agente", value: "Consultar", href: "/inicio", icon: Sparkles },
   ];
 
   return (
@@ -134,7 +134,7 @@ export function IaHubClient() {
                 <p>El agente responde conversaciones, aplica reglas y puede agendar citas cuando la agenda está activa.</p>
                 <div className="flex flex-wrap gap-2">
                   <ActionLink href="/settings/agent">Configurar agente</ActionLink>
-                  <ActionLink href="/copiloto">Abrir Copiloto</ActionLink>
+                  <ActionLink href="/inicio">Abrir agente</ActionLink>
                   <ActionLink href="/lab">Laboratorio</ActionLink>
                 </div>
               </div>

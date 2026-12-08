@@ -6,10 +6,10 @@ const RAIZ = path.resolve(import.meta.dirname, "..", "..");
 const nav = readFileSync(path.join(RAIZ, "src", "config", "nav.ts"), "utf8");
 const header = readFileSync(path.join(RAIZ, "src", "components", "app-header.tsx"), "utf8");
 
-describe("Copiloto en la cabecera", () => {
-  it("sale del menú lateral y queda en la cabecera", () => {
+describe("Copiloto fusionado en Inicio", () => {
+  it("el agente vive en Inicio y ya no está en el menú", () => {
     expect(nav).not.toContain('"/copiloto"');
-    expect(header).toContain('href="/copiloto"');
+    expect(header).toContain('href="/inicio"');
   });
 
   it("la pantalla de chat y sus rutas existen", () => {

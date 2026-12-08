@@ -145,6 +145,20 @@ describe("Mejoras de UI y auditoría", () => {
     expect(hub).toContain("Reglas de ejecución");
   });
 
+  it("Inicio absorbe el Copiloto y Automatizaciones usa un builder visual", () => {
+    const inicio = read("src", "components", "inicio", "inicio-client.tsx");
+    const flows = read("src", "components", "automations", "automation-flows-client.tsx");
+    const copiloto = read("src", "app", "(app)", "copiloto", "page.tsx");
+    const segmentos = read("src", "components", "segmentos", "segmentos-client.tsx");
+    expect(inicio).toContain("/api/copilot/conversations");
+    expect(inicio).toContain("Nueva conversación");
+    expect(inicio).toContain("Analizar");
+    expect(flows).toContain("Arrastra nodos");
+    expect(flows).toContain("Configurar nodo");
+    expect(copiloto).toContain('redirect("/inicio")');
+    expect(segmentos).toContain('optionsFor(rule.field)');
+  });
+
   it("el composer cambia ubicación por envío de ficha con estado y confirmación", () => {
     const composer = read("src", "components", "inbox", "composer.tsx");
     const sendRoute = read("src", "app", "api", "catalog", "[id]", "send", "route.ts");

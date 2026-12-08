@@ -632,6 +632,17 @@ export async function ingestInboundMessage(input: {
     });
   }
 
+  if (!isDuplicate && input.text?.trim()) {
+    void import("@/server/automation-flows/service")
+      .then(({ runFlowsForMessage }) => runFlowsForMessage({
+        organizationId,
+        conversationId: conversation.id,
+        contactId: contact.id,
+        text: input.text ?? "",
+      }))
+      .catch((err) => console.error("[automation-flows] falló la evaluación del mensaje:", err));
+  }
+
   if (!input.suppressAi) {
     if (!isDuplicate) {
       await maybeRunAgentTurn(conversation.id);

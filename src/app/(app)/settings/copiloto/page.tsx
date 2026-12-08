@@ -1,11 +1,7 @@
-import { notFound } from "next/navigation";
-import { CopilotClient } from "@/components/settings/copilot-client";
-import { requireSession } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function CopilotSettingsPage() {
-  const session = await requireSession();
-  if (session.role !== "owner") notFound();
-  return <CopilotClient />;
+export default function CopilotSettingsPage() {
+  redirect("/settings/agent");
 }

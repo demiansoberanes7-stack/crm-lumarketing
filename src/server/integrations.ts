@@ -8,7 +8,9 @@ export type IntegrationProvider =
   | "meta_ads"
   | "ga4"
   /** Reglas del motor de automatizaciones (reglas editables desde la UI). */
-  | "automation_rules";
+  | "automation_rules"
+  /** Flujos visuales tipo n8n, evaluados sobre mensajes entrantes. */
+  | "automation_flows";
 
 export interface Integration {
   id: string;

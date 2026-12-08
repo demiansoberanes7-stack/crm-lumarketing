@@ -1,7 +1,7 @@
-import { CopilotClient } from "@/components/copilot/copilot-client";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default function CopilotoPage() {
-  return <CopilotClient />;
+  redirect("/inicio");
 }

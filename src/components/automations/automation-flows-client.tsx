@@ -1,0 +1,317 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  BadgeCheck, Filter, Link2, MessageSquare, MoveRight, Package, Play,
+  Save, Send, StickyNote, Trash2, Workflow,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { emptyFlow, type AutomationFlow, type FlowNode } from "@/lib/automation-flows";
+import { cn } from "@/lib/utils";
+
+const NODE_WIDTH = 224;
+const NODE_HEIGHT = 84;
+
+const PALETTE = [
+  { type: "trigger", subtype: "message_keyword", label: "Mensaje con palabras clave", icon: MessageSquare, tone: "bg-emerald-500/15 text-emerald-600" },
+  { type: "trigger", subtype: "new_lead", label: "Lead nuevo", icon: Workflow, tone: "bg-emerald-500/15 text-emerald-600" },
+  { type: "condition", subtype: "keyword", label: "Si contiene palabra", icon: Filter, tone: "bg-amber-500/15 text-amber-600" },
+  { type: "action", subtype: "send_product", label: "Enviar ficha", icon: Package, tone: "bg-blue-500/15 text-blue-600" },
+  { type: "action", subtype: "reply", label: "Responder", icon: Send, tone: "bg-blue-500/15 text-blue-600" },
+  { type: "action", subtype: "set_status", label: "Registrar estatus", icon: BadgeCheck, tone: "bg-blue-500/15 text-blue-600" },
+  { type: "action", subtype: "add_note", label: "Agregar nota", icon: StickyNote, tone: "bg-blue-500/15 text-blue-600" },
+  { type: "action", subtype: "move_stage", label: "Mover etapa", icon: MoveRight, tone: "bg-blue-500/15 text-blue-600" },
+] as const;
+
+type Product = { id: string; name: string };
+type Stage = { id: string; name: string };
+type Conversation = { id: string; contact: { name: string } };
+
+export function AutomationFlowsClient() {
+  const [flow, setFlow] = useState<AutomationFlow>(emptyFlow);
+  const [flows, setFlows] = useState<AutomationFlow[]>([]);
+  const [selectedId, setSelectedId] = useState<string>("action-1");
+  const [linkingFrom, setLinkingFrom] = useState<string | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [stages, setStages] = useState<Stage[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [testConversationId, setTestConversationId] = useState("");
+  const [testMessage, setTestMessage] = useState("Hola, quiero información");
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const dragRef = useRef<{ id: string; pointerX: number; pointerY: number; x: number; y: number } | null>(null);
+
+  const loadFlows = useCallback(async () => {
+    const res = await fetch("/api/automation-flows").catch(() => null);
+    const data = await res?.json().catch(() => null) as { flows?: AutomationFlow[] } | null;
+    if (res?.ok) setFlows(data?.flows ?? []);
+  }, []);
+
+  useEffect(() => {
+    void loadFlows();
+    void fetch("/api/catalog?limit=500").then((r) => r.ok ? r.json() : null).then((d: { products?: Product[] } | null) => setProducts(d?.products ?? [])).catch(() => {});
+    void fetch("/api/pipeline/stages").then((r) => r.ok ? r.json() : null).then((d: { stages?: Stage[] } | null) => setStages(d?.stages ?? [])).catch(() => {});
+    void fetch("/api/conversations").then((r) => r.ok ? r.json() : null).then((d: { conversations?: Conversation[] } | null) => setConversations(d?.conversations ?? [])).catch(() => {});
+  }, [loadFlows]);
+
+  function addNode(item: (typeof PALETTE)[number]) {
+    const id = `${item.subtype}_${Date.now().toString(36)}`;
+    const node: FlowNode = {
+      id,
+      type: item.type,
+      subtype: item.subtype,
+      label: item.label,
+      x: 120 + (flow.nodes.length % 3) * 250,
+      y: 120 + (flow.nodes.length % 4) * 120,
+      config: item.subtype === "message_keyword" || item.subtype === "keyword" ? { keywords: ["información"] } : {},
+    };
+    setFlow((current) => ({ ...current, nodes: [...current.nodes, node] }));
+    setSelectedId(id);
+  }
+
+  function updateNode(patch: Partial<FlowNode>) {
+    setFlow((current) => ({
+      ...current,
+      nodes: current.nodes.map((node) => node.id === selectedId ? { ...node, ...patch } : node),
+    }));
+  }
+
+  function updateConfig(patch: Record<string, unknown>) {
+    const node = flow.nodes.find((item) => item.id === selectedId);
+    if (!node) return;
+    updateNode({ config: { ...node.config, ...patch } });
+  }
+
+  function removeNode(id: string) {
+    setFlow((current) => ({
+      ...current,
+      nodes: current.nodes.filter((node) => node.id !== id),
+      edges: current.edges.filter((edge) => edge.from !== id && edge.to !== id),
+    }));
+    if (selectedId === id) setSelectedId("");
+  }
+
+  function connect(targetId: string) {
+    if (!linkingFrom || linkingFrom === targetId) { setLinkingFrom(null); return; }
+    setFlow((current) => ({
+      ...current,
+      edges: current.edges.some((edge) => edge.from === linkingFrom && edge.to === targetId)
+        ? current.edges
+        : [...current.edges, { id: `edge_${Date.now().toString(36)}`, from: linkingFrom, to: targetId }],
+    }));
+    setLinkingFrom(null);
+  }
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    const res = await fetch("/api/automation-flows", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(flow),
+    }).catch(() => null);
+    setSaving(false);
+    if (!res?.ok) { setError("No se pudo guardar el flujo."); return; }
+    setMessage("Flujo guardado.");
+    await loadFlows();
+  }
+
+  async function test() {
+    if (!testConversationId || !testMessage.trim()) return;
+    setError(null);
+    setMessage(null);
+    const contact = conversations.find((item) => item.id === testConversationId);
+    const res = await fetch("/api/automation-flows/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        conversationId: testConversationId,
+        contactId: contact?.id ?? "",
+        message: testMessage,
+      }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null) as { executed?: number; steps?: string[] } | null;
+    if (!res?.ok) { setError("No se pudo ejecutar la prueba."); return; }
+    setMessage(data?.executed ? `Flujos ejecutados: ${data.executed}. ${data.steps?.join(" · ") ?? ""}` : "Ningún flujo coincide con ese mensaje.");
+  }
+
+  function onPointerDown(event: ReactPointerEvent, node: FlowNode) {
+    dragRef.current = { id: node.id, pointerX: event.clientX, pointerY: event.clientY, x: node.x, y: node.y };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: ReactPointerEvent) {
+    const drag = dragRef.current;
+    if (!drag) return;
+    setFlow((current) => ({
+      ...current,
+      nodes: current.nodes.map((node) => node.id === drag.id
+        ? { ...node, x: Math.max(0, drag.x + event.clientX - drag.pointerX), y: Math.max(0, drag.y + event.clientY - drag.pointerY) }
+        : node),
+    }));
+  }
+
+  const selected = flow.nodes.find((node) => node.id === selectedId) ?? null;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        <Input value={flow.name} onChange={(event) => setFlow((current) => ({ ...current, name: event.target.value }))} className="max-w-xs" aria-label="Nombre del flujo" />
+        <Button size="sm" variant="outline" onClick={() => setFlow((current) => ({ ...current, enabled: !current.enabled }))}>
+          {flow.enabled ? "Activo" : "Pausado"}
+        </Button>
+        <Button size="sm" disabled={saving} onClick={() => void save()}><Save className="mr-1 h-4 w-4" /> Guardar</Button>
+        <div className="ml-auto flex items-center gap-2">
+          <select value={testConversationId} onChange={(event) => setTestConversationId(event.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+            <option value="">Chat de prueba…</option>
+            {conversations.map((item) => <option key={item.id} value={item.id}>{item.contact.name}</option>)}
+          </select>
+          <Input value={testMessage} onChange={(event) => setTestMessage(event.target.value)} className="w-56" aria-label="Mensaje de prueba" />
+          <Button size="sm" variant="secondary" onClick={() => void test()}><Play className="mr-1 h-4 w-4" /> Probar</Button>
+        </div>
+      </header>
+
+      {message && <p role="status" className="mx-4 mt-2 rounded-md border border-success-soft bg-success-tint px-3 py-2 text-xs text-success-text">{message}</p>}
+      {error && <p role="alert" className="mx-4 mt-2 rounded-md border border-danger-soft bg-danger-tint px-3 py-2 text-xs text-danger-text">{error}</p>}
+
+      <div className="grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)_280px]">
+        <aside className="space-y-3 overflow-y-auto border-r p-3">
+          <p className="text-xs font-semibold uppercase text-text-3">Bloques</p>
+          {PALETTE.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button key={item.subtype} type="button" onClick={() => addNode(item)} className="flex w-full items-center gap-2 rounded-lg border bg-card p-2 text-left text-xs hover:border-brand">
+                <span className={cn("rounded p-1.5", item.tone)}><Icon className="h-3.5 w-3.5" /></span>
+                {item.label}
+              </button>
+            );
+          })}
+          <p className="pt-3 text-xs font-semibold uppercase text-text-3">Flujos guardados</p>
+          {flows.length === 0 ? <p className="text-xs text-text-3">Sin flujos guardados.</p> : flows.map((item) => (
+            <div key={item.id} className="rounded-lg border bg-card p-2 text-xs">
+              <button type="button" className="w-full truncate text-left" onClick={() => { setFlow(item); setSelectedId(item.nodes[0]?.id ?? ""); }}>{item.name}</button>
+              <button type="button" className="mt-1 text-danger-text" onClick={() => void fetch(`/api/automation-flows?id=${item.id}`, { method: "DELETE" }).then(loadFlows)}>Eliminar</button>
+            </div>
+          ))}
+        </aside>
+
+        <div className="relative overflow-auto bg-surface-bright" onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }}>
+          <div className="absolute left-4 top-4 z-10 text-xs text-text-3">
+            {linkingFrom ? "Haz clic en la entrada del nodo destino" : "Arrastra nodos · conecta salida → entrada"}
+          </div>
+          <div className="relative min-h-[720px] min-w-[1000px]" style={{ backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>
+            <svg className="absolute inset-0 h-full w-full" aria-hidden="true">
+              {flow.edges.map((edge) => {
+                const from = flow.nodes.find((node) => node.id === edge.from);
+                const to = flow.nodes.find((node) => node.id === edge.to);
+                if (!from || !to) return null;
+                const x1 = from.x + NODE_WIDTH;
+                const y1 = from.y + NODE_HEIGHT / 2;
+                const x2 = to.x;
+                const y2 = to.y + NODE_HEIGHT / 2;
+                return <path key={edge.id} d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${x2 - 60} ${y2}, ${x2} ${y2}`} fill="none" stroke="var(--brand)" strokeWidth="2" />;
+              })}
+            </svg>
+            {flow.nodes.map((node) => {
+              const item = PALETTE.find((option) => option.subtype === node.subtype);
+              const Icon = item?.icon ?? Workflow;
+              return (
+                <div
+                  key={node.id}
+                  onPointerDown={(event) => onPointerDown(event, node)}
+                  onClick={() => setSelectedId(node.id)}
+                  className={cn("absolute cursor-move rounded-xl border bg-card p-3 shadow-sm", selectedId === node.id ? "border-brand ring-2 ring-brand-soft" : "border-border")}
+                  style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={cn("rounded p-1.5", item?.tone ?? "bg-secondary")}><Icon className="h-3.5 w-3.5" /></span>
+                    <span className="truncate text-xs font-semibold">{node.label}</span>
+                  </div>
+                  <p className="mt-2 truncate text-[10px] text-text-3">{node.type === "trigger" ? "Cuando suceda" : node.type === "condition" ? "Si se cumple" : "Entonces"}</p>
+                  <button
+                    type="button"
+                    aria-label="Salida"
+                    onClick={(event) => { event.stopPropagation(); setLinkingFrom(node.id); }}
+                    className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 border-brand bg-background"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Entrada"
+                    onClick={(event) => { event.stopPropagation(); connect(node.id); }}
+                    className="absolute -left-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 border-text-3 bg-background"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <aside className="overflow-y-auto border-l p-3">
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm">Configurar nodo</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {!selected ? <p className="text-xs text-text-3">Selecciona un nodo.</p> : (
+                <>
+                  <label className="space-y-1 text-xs text-text-2">Etiqueta
+                    <Input value={selected.label} onChange={(event) => updateNode({ label: event.target.value })} />
+                  </label>
+                  {(selected.subtype === "message_keyword" || selected.subtype === "keyword") && (
+                    <label className="space-y-1 text-xs text-text-2">Palabras clave (separadas por coma)
+                      <Input
+                        value={(selected.config?.keywords ?? []).join(", ")}
+                        onChange={(event) => updateConfig({ keywords: event.target.value.split(",").map((word) => word.trim()).filter(Boolean) })}
+                      />
+                    </label>
+                  )}
+                  {selected.subtype === "send_product" && (
+                    <label className="space-y-1 text-xs text-text-2">Producto
+                      <select value={selected.config?.productId ?? ""} onChange={(event) => updateConfig({ productId: event.target.value })} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+                        <option value="">Elige un producto…</option>
+                        {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {(selected.subtype === "reply" || selected.subtype === "add_note") && (
+                    <label className="space-y-1 text-xs text-text-2">Texto
+                      <Textarea rows={3} value={selected.config?.text ?? ""} onChange={(event) => updateConfig({ text: event.target.value })} />
+                    </label>
+                  )}
+                  {selected.subtype === "set_status" && (
+                    <label className="space-y-1 text-xs text-text-2">Estatus
+                      <select value={selected.config?.status ?? "activo"} onChange={(event) => updateConfig({ status: event.target.value })} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+                        <option value="activo">Activo</option><option value="pausado">Pausado</option><option value="cerrado">Cerrado</option><option value="perdido">Perdido</option>
+                      </select>
+                    </label>
+                  )}
+                  {selected.subtype === "move_stage" && (
+                    <label className="space-y-1 text-xs text-text-2">Etapa destino
+                      <select value={selected.config?.stageId ?? ""} onChange={(event) => updateConfig({ stageId: event.target.value })} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+                        <option value="">Elige una etapa…</option>
+                        {stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-text-2">Conexiones</p>
+                    {flow.edges.filter((edge) => edge.from === selected.id || edge.to === selected.id).map((edge) => (
+                      <div key={edge.id} className="flex items-center justify-between rounded-md border p-2 text-[11px]">
+                        <span className="flex items-center gap-1"><Link2 className="h-3 w-3" /> {flow.nodes.find((n) => n.id === edge.from)?.label} → {flow.nodes.find((n) => n.id === edge.to)?.label}</span>
+                        <button type="button" onClick={() => setFlow((current) => ({ ...current, edges: current.edges.filter((item) => item.id !== edge.id) }))} className="text-danger-text"><Trash2 className="h-3 w-3" /></button>
+                      </div>
+                    ))}
+                  </div>
+                  <Button variant="destructive" size="sm" onClick={() => removeNode(selected.id)}><Trash2 className="mr-1 h-4 w-4" /> Eliminar nodo</Button>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </div>
+  );
+}

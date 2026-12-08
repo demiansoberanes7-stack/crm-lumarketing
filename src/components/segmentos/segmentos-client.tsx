@@ -26,7 +26,25 @@ const OPERATOR_LABELS: Record<SegmentOperator, string> = {
   contains: "contiene", equals: "es igual a", not_equals: "es diferente de",
   gt: "mayor que", lt: "menor que", is_empty: "está vacío", is_not_empty: "no está vacío",
 };
-const VALUE_FIELDS: SegmentField[] = ["name", "phone", "estado", "customerStatus", "source", "medium", "priority", "stageName", "assignedUserId", "amountCents"];
+const FIELD_OPTIONS: Partial<Record<SegmentField, { value: string; label: string }[]>> = {
+  estado: [{ value: "cliente", label: "Cliente" }, { value: "prospecto", label: "Prospecto" }],
+  customerStatus: [
+    { value: "activo", label: "Activo" }, { value: "pausado", label: "Pausado" },
+    { value: "cerrado", label: "Cerrado" }, { value: "perdido", label: "Perdido" },
+  ],
+  source: [
+    { value: "referido", label: "Referido" }, { value: "organico", label: "Orgánico" },
+    { value: "anuncio", label: "Anuncio" }, { value: "conocido", label: "Conocido" },
+    { value: "compra", label: "Compra" }, { value: "otro", label: "Otro" },
+  ],
+  medium: [
+    { value: "red_social", label: "Red social" }, { value: "llamada", label: "Llamada" },
+    { value: "correo", label: "Correo" }, { value: "presencial", label: "Presencial" },
+  ],
+  priority: [{ value: "alta", label: "Alta" }, { value: "media", label: "Media" }, { value: "baja", label: "Baja" }],
+  archived: [{ value: "false", label: "No" }, { value: "true", label: "Sí" }],
+  isDraft: [{ value: "false", label: "No" }, { value: "true", label: "Sí" }],
+};
 
 const USE_CASES = [
   "Recupera conversaciones abandonadas",
@@ -48,6 +66,19 @@ export function SegmentosClient() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stages, setStages] = useState<{ id: string; name: string }[]>([]);
+  const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
+
+  useEffect(() => {
+    void fetch("/api/pipeline/stages").then((r) => r.ok ? r.json() : null).then((d: { stages?: { id: string; name: string }[] } | null) => setStages(d?.stages ?? [])).catch(() => {});
+    void fetch("/api/members").then((r) => r.ok ? r.json() : null).then((d: { members?: { id: string; name: string }[] } | null) => setMembers(d?.members ?? [])).catch(() => {});
+  }, []);
+
+  const optionsFor = (field: SegmentField): { value: string; label: string }[] => {
+    if (field === "stageName") return stages.map((stage) => ({ value: stage.name, label: stage.name }));
+    if (field === "assignedUserId") return members.map((member) => ({ value: member.id, label: member.name }));
+    return FIELD_OPTIONS[field] ?? [];
+  };
 
   const definition = (): SegmentDefinition => ({ name, entity, match, rules });
 
@@ -96,7 +127,16 @@ export function SegmentosClient() {
   }
 
   function updateRule(id: string, patch: Partial<SegmentRule>) {
-    setRules((current) => current.map((rule) => rule.id === id ? { ...rule, ...patch } : rule));
+    setRules((current) => current.map((rule) => {
+      if (rule.id !== id) return rule;
+      const next = { ...rule, ...patch };
+      if (patch.field && patch.field !== rule.field) {
+        next.operator = optionsFor(patch.field).length ? "equals" : "contains";
+        next.value = optionsFor(patch.field)[0]?.value ?? "";
+      }
+      if (patch.operator === "is_empty" || patch.operator === "is_not_empty") next.value = null;
+      return next;
+    }));
   }
 
   return (
@@ -147,6 +187,13 @@ export function SegmentosClient() {
                   </button>
                 ))}
               </div>
+              <p className="rounded-lg bg-subtle p-3 text-xs text-text-2">
+                Mostrar {entity === "contacts" ? "contactos" : "oportunidades"} donde{" "}
+                {rules.length ? rules.map((rule) => {
+                  const value = optionsFor(rule.field).find((option) => option.value === String(rule.value))?.label ?? String(rule.value ?? "");
+                  return `${FIELD_LABELS[rule.field]} ${OPERATOR_LABELS[rule.operator]}${value ? ` ${value}` : ""}`;
+                }).join(match === "all" ? " y " : " o ") : "no haya reglas"}.
+              </p>
               <div className="space-y-2">
                 {rules.map((rule, index) => (
                   <div key={rule.id} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[auto_1fr_1fr_1fr_auto] sm:items-center">
@@ -157,12 +204,21 @@ export function SegmentosClient() {
                     <select value={rule.operator} onChange={(event) => updateRule(rule.id, { operator: event.target.value as SegmentOperator })} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
                       {SEGMENT_OPERATORS.map((operator) => <option key={operator} value={operator}>{OPERATOR_LABELS[operator]}</option>)}
                     </select>
-                    <Input
-                      value={String(rule.value ?? "")}
-                      disabled={!VALUE_FIELDS.includes(rule.field)}
-                      onChange={(event) => updateRule(rule.id, { value: event.target.value })}
-                      placeholder="Valor"
-                    />
+                    {rule.operator === "is_empty" || rule.operator === "is_not_empty" ? (
+                      <span className="flex h-9 items-center text-xs text-text-3">sin valor</span>
+                    ) : optionsFor(rule.field).length > 0 ? (
+                      <select value={String(rule.value ?? "")} onChange={(event) => updateRule(rule.id, { value: event.target.value })} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+                        <option value="">Elige valor…</option>
+                        {optionsFor(rule.field).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </select>
+                    ) : (
+                      <Input
+                        value={String(rule.value ?? "")}
+                        inputMode={rule.field === "amountCents" ? "decimal" : undefined}
+                        onChange={(event) => updateRule(rule.id, { value: event.target.value })}
+                        placeholder={rule.field === "amountCents" ? "MXN" : "Valor"}
+                      />
+                    )}
                     <button type="button" aria-label="Quitar regla" onClick={() => setRules((current) => current.filter((item) => item.id !== rule.id))} className="p-2 text-text-3 hover:text-destructive">
                       <Trash2 className="h-4 w-4" />
                     </button>
