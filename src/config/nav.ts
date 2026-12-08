@@ -5,6 +5,7 @@ import {
   Bot,
   CalendarDays,
   DollarSign,
+  FileSignature,
   FileText,
   FlaskConical,
   FolderKanban,
@@ -126,6 +127,7 @@ export const NAV: NavItem[] = [
   { href: "/tareas", label: "Tareas", icon: ListTodo, section: "trabajo" },
   { href: "/projects", label: "Proyectos", icon: FolderKanban, section: "trabajo" },
   { href: "/expedientes", label: "Expedientes", icon: FolderOpen, section: "trabajo" },
+  { href: "/contratos", label: "Contratos", icon: FileSignature, section: "trabajo" },
   { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo" },
   { href: "/suppliers", label: "Proveedores", icon: Truck, section: "trabajo" },
   /**

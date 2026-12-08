@@ -155,7 +155,7 @@ describe("Mejoras de UI y auditoría", () => {
     expect(inicio).toContain("/api/copilot/conversations");
     expect(inicio).toContain("Nueva conversación");
     expect(inicio).toContain("Analizar");
-    expect(flows).toContain("Arrastra nodos");
+    expect(flows).toContain("Arrastra la salida");
     expect(flows).toContain("Configurar nodo");
     expect(copiloto).toContain('redirect("/inicio")');
     expect(segmentos).toContain('optionsFor(rule.field)');

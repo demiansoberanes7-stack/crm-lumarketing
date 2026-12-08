@@ -33,7 +33,8 @@ export function AutomationFlowsClient() {
   const [flow, setFlow] = useState<AutomationFlow>(emptyFlow);
   const [flows, setFlows] = useState<AutomationFlow[]>([]);
   const [selectedId, setSelectedId] = useState<string>("action-1");
-  const [linkingFrom, setLinkingFrom] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [wire, setWire] = useState<{ from: string; x: number; y: number } | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [stages, setStages] = useState<Stage[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -43,6 +44,8 @@ export function AutomationFlowsClient() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const dragRef = useRef<{ id: string; pointerX: number; pointerY: number; x: number; y: number } | null>(null);
+  const linkingRef = useRef<string | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   const loadFlows = useCallback(async () => {
     const res = await fetch("/api/automation-flows").catch(() => null);
@@ -94,16 +97,59 @@ export function AutomationFlowsClient() {
     if (selectedId === id) setSelectedId("");
   }
 
-  function connect(targetId: string) {
-    if (!linkingFrom || linkingFrom === targetId) { setLinkingFrom(null); return; }
+  function canvasPoint(clientX: number, clientY: number) {
+    const el = canvasRef.current;
+    const rect = el?.getBoundingClientRect();
+    if (!el || !rect) return { x: clientX, y: clientY };
+    return { x: clientX - rect.left + el.scrollLeft, y: clientY - rect.top + el.scrollTop };
+  }
+
+  function connect(from: string, to: string) {
+    if (from === to) return;
     setFlow((current) => ({
       ...current,
-      edges: current.edges.some((edge) => edge.from === linkingFrom && edge.to === targetId)
+      edges: current.edges.some((edge) => edge.from === from && edge.to === to)
         ? current.edges
-        : [...current.edges, { id: `edge_${Date.now().toString(36)}`, from: linkingFrom, to: targetId }],
+        : [...current.edges, { id: `edge_${Date.now().toString(36)}`, from, to }],
     }));
-    setLinkingFrom(null);
   }
+
+  function startLink(event: ReactPointerEvent, nodeId: string) {
+    event.stopPropagation();
+    linkingRef.current = nodeId;
+    setWire({ from: nodeId, ...canvasPoint(event.clientX, event.clientY) });
+  }
+
+  useEffect(() => {
+    const move = (event: PointerEvent) => {
+      if (!linkingRef.current) return;
+      setWire((current) => current ? { ...current, ...canvasPoint(event.clientX, event.clientY) } : current);
+    };
+    const up = (event: PointerEvent) => {
+      const from = linkingRef.current;
+      if (!from) return;
+      const target = (document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null)
+        ?.closest<HTMLElement>("[data-input-node]")?.dataset.inputNode;
+      if (target) connect(from, target);
+      linkingRef.current = null;
+      setWire(null);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (!selectedEdgeId) return;
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      setFlow((current) => ({ ...current, edges: current.edges.filter((edge) => edge.id !== selectedEdgeId) }));
+      setSelectedEdgeId(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("keydown", key);
+    };
+  }, [selectedEdgeId]);
 
   async function save(): Promise<boolean> {
     setSaving(true);
@@ -213,12 +259,12 @@ export function AutomationFlowsClient() {
           ))}
         </aside>
 
-        <div className="relative overflow-auto bg-surface-bright" onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }}>
+        <div ref={canvasRef} className="relative overflow-auto bg-surface-bright" onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }}>
           <div className="absolute left-4 top-4 z-10 text-xs text-text-3">
-            {linkingFrom ? "Haz clic en la entrada del nodo destino" : "Arrastra nodos · conecta salida → entrada"}
+            {wire ? "Suelta sobre la entrada del nodo destino" : "Arrastra la salida de un nodo hasta la entrada de otro · clic en una línea y Supr para borrarla"}
           </div>
           <div className="relative min-h-[720px] min-w-[1000px]" style={{ backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>
-            <svg className="absolute inset-0 h-full w-full" aria-hidden="true">
+            <svg className="absolute inset-0 h-full w-full">
               {flow.edges.map((edge) => {
                 const from = flow.nodes.find((node) => node.id === edge.from);
                 const to = flow.nodes.find((node) => node.id === edge.to);
@@ -227,8 +273,25 @@ export function AutomationFlowsClient() {
                 const y1 = from.y + NODE_HEIGHT / 2;
                 const x2 = to.x;
                 const y2 = to.y + NODE_HEIGHT / 2;
-                return <path key={edge.id} d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${x2 - 60} ${y2}, ${x2} ${y2}`} fill="none" stroke="var(--brand)" strokeWidth="2" />;
+                return (
+                  <path
+                    key={edge.id}
+                    d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${x2 - 60} ${y2}, ${x2} ${y2}`}
+                    fill="none"
+                    stroke={selectedEdgeId === edge.id ? "var(--destructive)" : "var(--brand)"}
+                    strokeWidth={selectedEdgeId === edge.id ? 4 : 2}
+                    className="cursor-pointer"
+                    onClick={(event) => { event.stopPropagation(); setSelectedEdgeId(edge.id); }}
+                  />
+                );
               })}
+              {wire && (() => {
+                const from = flow.nodes.find((node) => node.id === wire.from);
+                if (!from) return null;
+                const x1 = from.x + NODE_WIDTH;
+                const y1 = from.y + NODE_HEIGHT / 2;
+                return <path d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${wire.x - 60} ${wire.y}, ${wire.x} ${wire.y}`} fill="none" stroke="var(--brand)" strokeWidth="2" strokeDasharray="6 4" />;
+              })()}
             </svg>
             {flow.nodes.map((node) => {
               const item = PALETTE.find((option) => option.subtype === node.subtype);
@@ -249,14 +312,18 @@ export function AutomationFlowsClient() {
                   <button
                     type="button"
                     aria-label="Salida"
-                    onClick={(event) => { event.stopPropagation(); setLinkingFrom(node.id); }}
-                    className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 border-brand bg-background"
+                    title="Arrastra hasta la entrada de otro nodo"
+                    onPointerDown={(event) => startLink(event, node.id)}
+                    className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-brand bg-background hover:scale-125"
                   />
-                  <button
-                    type="button"
+                  <span
+                    data-input-node={node.id}
                     aria-label="Entrada"
-                    onClick={(event) => { event.stopPropagation(); connect(node.id); }}
-                    className="absolute -left-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 border-text-3 bg-background"
+                    title="Suelta aquí la conexión"
+                    className={cn(
+                      "absolute -left-2 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-2 bg-background",
+                      wire && wire.from !== node.id ? "border-brand ring-4 ring-brand-soft" : "border-text-3"
+                    )}
                   />
                 </div>
               );
