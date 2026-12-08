@@ -142,16 +142,45 @@ describe("envío por el chat del sitio", () => {
     expect(state.inserts).toHaveLength(0);
   });
 
-  it("no admite ubicaciones ni contactos: el panel del visitante solo pinta texto", async () => {
-    state.selects.push([webchatConversation()]);
+  it("ubicaciones y contactos se entregan como texto en canales sin WhatsApp", async () => {
+    state.selects.push(
+      [webchatConversation()],
+      [webchatConversation()],
+      [outboundPersisted()]
+    );
 
-    await expect(
-      sendStructured({
-        conversationId: "cv_web",
-        organizationId: "org_1",
-        kind: "location",
-        location: { latitude: 21.019, longitude: -101.257 },
-      })
-    ).rejects.toMatchObject({ code: "meta_error" });
+    await sendStructured({
+      conversationId: "cv_web",
+      organizationId: "org_1",
+      kind: "location",
+      location: { latitude: 21.019, longitude: -101.257, name: "Oficina" },
+    });
+
+    expect(state.inserts[0]).toMatchObject({
+      type: "text",
+      text: "Ubicación: Oficina\nhttps://www.google.com/maps?q=21.019,-101.257",
+      status: "sent",
+    });
+
+    state.selects.length = 0;
+    state.inserts.length = 0;
+    state.selects.push(
+      [webchatConversation()],
+      [webchatConversation()],
+      [outboundPersisted()]
+    );
+
+    await sendStructured({
+      conversationId: "cv_web",
+      organizationId: "org_1",
+      kind: "contacts",
+      contacts: [{ name: "javier", phone: "665489404" }],
+    });
+
+    expect(state.inserts[0]).toMatchObject({
+      type: "text",
+      text: "Contacto: javier\nTeléfono: 665489404",
+      status: "sent",
+    });
   });
 });

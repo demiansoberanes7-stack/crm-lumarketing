@@ -1135,13 +1135,29 @@ export async function sendStructured(
     input.conversationId,
     input.organizationId
   );
-  // Ubicaciones y contactos son mensajes de WhatsApp: en los demás canales no
-  // hay credenciales de WhatsApp que usar y Graph los rechazaría.
+  // Sin transporte de WhatsApp el canal no puede enviar el payload
+  // estructurado; se entrega la misma información como texto para que el
+  // operador no pierda el contacto ni la ubicación.
   if (!target.credentials && !target.zernio) {
-    throw new SendError(
-      "meta_error",
-      "Este canal no admite ubicaciones ni contactos; manda el texto"
-    );
+    const text =
+      input.kind === "contacts"
+        ? input.contacts
+            .map((contact) => `Contacto: ${contact.name}\nTeléfono: ${contact.phone}`)
+            .join("\n\n")
+        : [
+            input.location.name
+              ? `Ubicación: ${input.location.name}`
+              : "Ubicación",
+            input.location.address,
+            `https://www.google.com/maps?q=${input.location.latitude},${input.location.longitude}`,
+          ]
+            .filter(Boolean)
+            .join("\n");
+    return sendText({
+      conversationId: input.conversationId,
+      organizationId: input.organizationId,
+      text,
+    });
   }
 
   const payload =
