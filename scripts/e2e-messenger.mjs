@@ -158,7 +158,7 @@ async function main() {
   const previousAgentEnabled = agentProfileBefore.json?.profile?.enabled ?? false;
   const agentEnabled = await api("/api/agent/profile", {
     method: "PUT",
-    body: JSON.stringify({ enabled: true }),
+    body: JSON.stringify({ enabled: true, maxResponseWaitSeconds: 0 }),
   });
   ok("el perfil del agente se activa para probar el turno completo", agentEnabled.res.ok);
 
@@ -269,7 +269,7 @@ async function main() {
 
   const agentResumedForRecovery = await api("/api/agent/profile", {
     method: "PUT",
-    body: JSON.stringify({ enabled: true }),
+    body: JSON.stringify({ enabled: true, maxResponseWaitSeconds: 0 }),
   });
   await webhook(recoveryPayload); // mismo message id: debe reparar side effects, no duplicar.
   const recoveredReply = recoveryConversation
@@ -392,7 +392,7 @@ async function main() {
   console.log("\n== Firma del webhook de Zernio ==");
   const evtFirma = zernioEvent();
   const sinFirma = await webhook(evtFirma);
-  ok("sin firma configurada en el proveedor → acepta el segmento secreto", sinFirma.status === 200, String(sinFirma.status));
+  ok("con secreto configurado, sin firma → 401", sinFirma.status === 401, String(sinFirma.status));
   const malFirmada = await webhook(evtFirma, { signature: "deadbeef" });
   ok("firma inválida → 401", malFirmada.status === 401, String(malFirmada.status));
 

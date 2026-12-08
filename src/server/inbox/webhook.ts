@@ -22,8 +22,9 @@ export function isValidWebhookToken(
 
 /**
  * Capa 2: firma HMAC-SHA256 de Meta sobre el body CRUDO. El secreto es
- * obligatorio: el segmento de la URL es común a toda la instancia y no basta
- * para identificar al remitente.
+ * opcional: sin `META_APP_SECRET` la capa queda desactivada y el único control
+ * es el segmento secreto de la URL. Fail-closed aquí descartaría mensajes
+ * reales de clientes en instalaciones que nunca configuraron la firma.
  */
 let warnedMissingAppSecret = false;
 
@@ -36,10 +37,10 @@ export function isValidSignature(
     if (!warnedMissingAppSecret) {
       warnedMissingAppSecret = true;
       console.warn(
-        "[webhook] META_APP_SECRET no está configurado: los webhooks de Meta se rechazan."
+        "[webhook] META_APP_SECRET no está configurado: las firmas de Meta se aceptan sin verificar."
       );
     }
-    return false;
+    return true;
   }
   if (!signatureHeader?.startsWith("sha256=")) return false;
   const expected = createHmac("sha256", appSecret)

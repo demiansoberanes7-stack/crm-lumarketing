@@ -272,8 +272,8 @@ describe("017 · firma de Zernio (control de seguridad compartido)", () => {
     expect(isValidZernioSignature(body, null, secret)).toBe(false);
   });
 
-  it("sin secreto configurado el evento se rechaza", () => {
-    expect(isValidZernioSignature(body, null, null)).toBe(false);
+  it("sin secreto configurado la capa queda desactivada", () => {
+    expect(isValidZernioSignature(body, null, null)).toBe(true);
   });
 
   it("distingue un payload de Meta de uno de Zernio", () => {
