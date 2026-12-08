@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Hand, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
+import { MessageCircle, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/load-error";
 import { cn } from "@/lib/utils";
 
-type Mode = "preguntar" | "crear" | "analizar";
+type Mode = "preguntar" | "crear" | "analizar" | "actuar";
 
 const SUGGESTIONS = [
   "¿Cuántos leads tengo esta semana?",
@@ -19,6 +19,7 @@ const SUGGESTIONS = [
 
 function detectMode(text: string): Mode {
   const value = text.trim().toLowerCase();
+  if (/\b(mueve|mover|muevelo|cambia|cambiar|actualiza|actualizar|ponle|marca|anota|agregar nota)\b/.test(value)) return "actuar";
   if (/^(crea|crear|agrega|agregar|nuevo|nueva)\b/.test(value) || /\b(crear|crea)\s+(contacto|cliente|lead|tarea|recordatorio)\b/.test(value)) return "crear";
   if (/^(analiza|analizar|resume|resumir|comparar)\b/.test(value) || /\b(análisis|analizar|analiza)\b/.test(value)) return "analizar";
   return "preguntar";
@@ -118,7 +119,7 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
       <header className="border-b px-6 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Hand className="h-7 w-7 text-brand" strokeWidth={1.5} />
+            <span className="text-2xl leading-none" aria-hidden>🦊</span>
             <div>
               <h1 className="text-lg font-semibold">¡{greeting}, {displayName}!</h1>
               <p className="text-xs text-text-2">Tu agente para consultar, crear y analizar el negocio.</p>
@@ -189,11 +190,6 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
                   <div key={item.id} className={cn("flex", item.role === "user" ? "justify-end" : "justify-start")}>
                     <div className={cn("max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm", item.role === "user" ? "bg-brand text-brand-fg" : "bg-muted")}>
                       <p>{item.content}</p>
-                      {item.role === "assistant" && item.sources && item.sources.length > 0 && (
-                        <p className="mt-2 border-t border-current/10 pt-1.5 text-[10px] opacity-70">
-                          Fuentes: {item.sources.map((source) => `${source.label} (${source.status === "available" ? "consultada" : source.status === "empty" ? "sin registros" : "no disponible"})`).join(" · ")}
-                        </p>
-                      )}
                     </div>
                   </div>
                 ))}

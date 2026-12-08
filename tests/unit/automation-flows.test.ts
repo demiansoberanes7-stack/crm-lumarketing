@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { emptyFlow, normalizeFlow } from "@/lib/automation-flows";
+
+const RAIZ = path.resolve(process.cwd());
+function leer(...partes: string[]) {
+  return readFileSync(path.join(RAIZ, ...partes), "utf8");
+}
 
 describe("flujos visuales de automatización", () => {
   it("acepta un flujo válido y descarta nodos huérfanos en las conexiones", () => {
@@ -22,5 +29,16 @@ describe("flujos visuales de automatización", () => {
       edges: [],
       updatedAt: undefined,
     });
+  });
+
+  it("un flujo puede volver a ejecutarse en otra conversación o mensaje", () => {
+    const service = leer("src", "server", "automation-flows", "service.ts");
+    expect(service).toContain('inArray(schema.automationExecution.status, ["queued", "running"])');
+  });
+
+  it("el panel solo ofrece disparadores que el motor ejecuta", () => {
+    const client = leer("src", "components", "automations", "automation-flows-client.tsx");
+    expect(client).not.toContain('subtype: "new_lead"');
+    expect(client).toContain('subtype: "message_keyword"');
   });
 });

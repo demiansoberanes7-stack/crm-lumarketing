@@ -17,7 +17,6 @@ const NODE_HEIGHT = 84;
 
 const PALETTE = [
   { type: "trigger", subtype: "message_keyword", label: "Mensaje con palabras clave", icon: MessageSquare, tone: "bg-emerald-500/15 text-emerald-600" },
-  { type: "trigger", subtype: "new_lead", label: "Lead nuevo", icon: Workflow, tone: "bg-emerald-500/15 text-emerald-600" },
   { type: "condition", subtype: "keyword", label: "Si contiene palabra", icon: Filter, tone: "bg-amber-500/15 text-amber-600" },
   { type: "action", subtype: "send_product", label: "Enviar ficha", icon: Package, tone: "bg-blue-500/15 text-blue-600" },
   { type: "action", subtype: "reply", label: "Responder", icon: Send, tone: "bg-blue-500/15 text-blue-600" },
@@ -106,7 +105,7 @@ export function AutomationFlowsClient() {
     setLinkingFrom(null);
   }
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setSaving(true);
     setError(null);
     setMessage(null);
@@ -115,10 +114,12 @@ export function AutomationFlowsClient() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(flow),
     }).catch(() => null);
+    const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
     setSaving(false);
-    if (!res?.ok) { setError("No se pudo guardar el flujo."); return; }
+    if (!res?.ok) { setError(data?.error?.message ?? "No se pudo guardar el flujo."); return false; }
     setMessage("Flujo guardado.");
     await loadFlows();
+    return true;
   }
 
   function newFlow() {
@@ -135,6 +136,7 @@ export function AutomationFlowsClient() {
     }
     setError(null);
     setMessage(null);
+    if (!await save()) return;
     const contact = conversations.find((item) => item.id === testConversationId);
     const res = await fetch("/api/automation-flows/run", {
       method: "POST",
@@ -145,8 +147,8 @@ export function AutomationFlowsClient() {
         message: testMessage,
       }),
     }).catch(() => null);
-    const data = await res?.json().catch(() => null) as { executed?: number; steps?: string[] } | null;
-    if (!res?.ok) { setError("No se pudo ejecutar la prueba."); return; }
+    const data = await res?.json().catch(() => null) as { executed?: number; steps?: string[]; error?: { message?: string } } | null;
+    if (!res?.ok) { setError(data?.error?.message ?? "No se pudo ejecutar la prueba."); return; }
     setMessage(data?.executed ? `Flujos ejecutados: ${data.executed}. ${data.steps?.join(" · ") ?? ""}` : "Ningún flujo coincide con ese mensaje.");
   }
 

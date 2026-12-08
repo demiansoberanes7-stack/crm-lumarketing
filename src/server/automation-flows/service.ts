@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -133,7 +133,8 @@ export async function runFlowsForMessage(input: {
           schema.automationExecution.organizationId,
           input.organizationId,
           eq(schema.automationExecution.conversationId, input.conversationId),
-          eq(schema.automationExecution.ruleId, ruleId)
+          eq(schema.automationExecution.ruleId, ruleId),
+          inArray(schema.automationExecution.status, ["queued", "running"])
         )
       )
       .orderBy(schema.automationExecution.createdAt)

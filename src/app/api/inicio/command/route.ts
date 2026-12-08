@@ -5,7 +5,7 @@ import { runInicioCommand, type InicioMode } from "@/server/inicio/commands";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  mode: z.enum(["preguntar", "crear", "analizar"]),
+  mode: z.enum(["preguntar", "crear", "analizar", "actuar"]),
   message: z.string().trim().min(1).max(2000),
 });
 
