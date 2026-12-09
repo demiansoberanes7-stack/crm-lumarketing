@@ -79,7 +79,7 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
     projectsByAssignee: counts(activeProjects, (p) => names.get(p.assignedUserId ?? "") ?? "Sin asignar"),
     avgTimeByStage: [...durations].map(([stage, value]) => ({ stage, avgDays: value.total / value.count })),
   };
-  const allTasks = input.tasks.filter((t) => projectIds.has(t.projectId) && t.createdAt <= to);
+  const allTasks = input.tasks.filter((t) => t.projectId !== null && projectIds.has(t.projectId) && t.createdAt <= to);
   const openTasks = allTasks.filter((t) => t.estado !== "terminado");
   const weekStart = new Date(`${weekKey(to)}T00:00:00Z`);
   const soonEnd = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate()) + 7 * DAY);

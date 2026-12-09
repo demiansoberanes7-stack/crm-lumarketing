@@ -1,6 +1,6 @@
-import { apiError, withAuth } from "@/lib/api";
-import { taskStateSchema } from "@/lib/project-contract";
-import { listAllTasks } from "@/server/projects/tasks";
+import { apiError, parseBody, withAuth } from "@/lib/api";
+import { createTaskSchema, taskStateSchema } from "@/lib/project-contract";
+import { createStandaloneTask, listAllTasks } from "@/server/projects/tasks";
 
 export const dynamic = "force-dynamic";
 export const GET = withAuth(async (session, req: Request) => {
@@ -11,4 +11,21 @@ export const GET = withAuth(async (session, req: Request) => {
   return Response.json({ tasks: await listAllTasks(session.organizationId, {
     estado, projectId: query.get("projectId") || undefined, assigneeId: query.get("assigneeId") || undefined, includeArchived,
   }) });
+});
+
+export const POST = withAuth(async (session, req: Request) => {
+  const body = await parseBody(req, createTaskSchema);
+  if (!body.ok) return body.response;
+  try {
+    const taskId = await createStandaloneTask(session.organizationId, {
+      ...body.data,
+      description: body.data.description ?? undefined,
+      assigneeId: body.data.assigneeId ?? undefined,
+      prioridad: body.data.prioridad ?? undefined,
+      dueDate: body.data.dueDate ?? undefined,
+    });
+    return Response.json({ ok: true, taskId }, { status: 201 });
+  } catch (error) {
+    return apiError(422, "invalid_task", error instanceof Error ? error.message : "No se pudo crear la tarea");
+  }
 });

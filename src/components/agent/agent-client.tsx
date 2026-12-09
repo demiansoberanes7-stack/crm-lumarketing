@@ -30,9 +30,21 @@ function parseRuleBlocks(value: string | null): string[] {
 }
 
 function parsePipelineBlocks(value: string | null): PipelineKeywordBlock[] {
-  return (value ?? "").split(/\r?\n/).map((line) => {
-    const [keyword = "", stage = ""] = line.split("→");
-    return { keyword: keyword.trim(), stage: stage.trim() };
+  return (value ?? "").split(/\r?\n/).flatMap((line) => {
+    const texto = line.trim();
+    if (!texto) return [];
+    if (texto.includes("→")) {
+      const [keyword = "", stage = ""] = texto.split("→");
+      return [{ keyword: keyword.trim(), stage: stage.trim() }];
+    }
+    const dosPuntos = texto.indexOf(":");
+    if (dosPuntos > 0) {
+      const stage = texto.slice(0, dosPuntos).trim();
+      return texto.slice(dosPuntos + 1).split(",")
+        .map((keyword) => ({ keyword: keyword.trim(), stage }))
+        .filter((block) => Boolean(block.keyword));
+    }
+    return [{ keyword: texto, stage: "" }];
   }).filter((block) => block.keyword || block.stage);
 }
 
@@ -565,14 +577,20 @@ function ProfileSection({
                     <GripVertical className="h-4 w-4" />
                   </button>
                   <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-                    <Input
-                      aria-label={`Palabra clave ${index + 1}`}
-                      value={block.keyword}
-                      onChange={(event) => setPipelineBlocks((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, keyword: event.target.value } : item))}
-                      placeholder="Ej. presupuesto, me interesa, no me interesa"
-                    />
+                    <label className="block text-[11px] text-muted-foreground">
+                      Palabra clave que mueve el lead
+                      <Input
+                        aria-label={`Palabra clave ${index + 1}`}
+                        value={block.keyword}
+                        onChange={(event) => setPipelineBlocks((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, keyword: event.target.value } : item))}
+                        placeholder="Ej. me interesa"
+                        className="mt-1"
+                      />
+                    </label>
                     <span className="hidden text-center text-muted-foreground sm:inline">→</span>
-                    <select
+                    <label className="block text-[11px] text-muted-foreground">
+                      Etapa destino
+                      <select
                       aria-label={`Estado destino ${index + 1}`}
                       className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                       value={block.stage}
@@ -581,7 +599,8 @@ function ProfileSection({
                       <option value="">Elige la etapa…</option>
                       {block.stage && !stageOptions.includes(block.stage) && <option value={block.stage}>{block.stage} (anterior)</option>}
                       {stageOptions.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
-                    </select>
+                      </select>
+                    </label>
                   </div>
                   <div className="flex shrink-0">
                     <Button type="button" size="icon" variant="ghost" disabled={index === 0} aria-label="Mover estado arriba" onClick={() => setPipelineBlocks((items) => moveBlock(items, index, index - 1))}><ArrowUp className="h-4 w-4" /></Button>

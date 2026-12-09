@@ -39,18 +39,18 @@ export function TasksClient() {
   useEffect(() => { const q = new URLSearchParams(window.location.search).get("q"); if (q) setQuery(q); }, []);
   const projects = projectsList.length
     ? projectsList.map((p) => [p.id, p.name] as const)
-    : Array.from(new Map(tasks.map((t) => [t.projectId, t.projectName])).entries());
+    : Array.from(new Map(tasks.filter((t) => t.projectId && t.projectName).map((t) => [t.projectId as string, t.projectName as string])).entries());
   const visible = tasks.filter((t) =>
     (showArchived || !t.archivedAt)
     && (!estado || t.estado === estado)
-    && (!projectId || t.projectId === projectId)
+    && (!projectId || (projectId === "__sin_proyecto__" ? !t.projectId : t.projectId === projectId))
     && (!assigneeId || t.assigneeId === assigneeId)
     && (!query.trim() || `${t.title} ${t.description ?? ""} ${t.projectName} ${t.assigneeName ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()))
   );
   return <>
     {showNew && (
       <NewTaskDialog
-        projects={projectsList.length ? projectsList : Array.from(new Map(tasks.map((t) => [t.projectId, t.projectName])), ([id, name]) => ({ id, name }))}
+        projects={projectsList.length ? projectsList : projects.map(([id, name]) => ({ id, name }))}
         members={members}
         onClose={() => setShowNew(false)}
         onCreated={() => { setShowNew(false); void load(); }}
@@ -60,12 +60,12 @@ export function TasksClient() {
     <PageHeader
       module="Trabajo · Tareas"
       title="Tareas"
-      description="Todas las tareas de los proyectos de tu organización"
+        description="Todas las tareas de tu organización, con o sin proyecto"
       actions={
         <>
           <Link href="/dashboard" className="inline-flex h-9 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-sm font-semibold text-foreground transition-colors hover:border-foreground">Ver en Dashboard</Link>
           <Button variant="outline" onClick={() => void load()}>Actualizar</Button>
-          <Button onClick={() => setShowNew(true)} disabled={projectsList.length === 0 && tasks.length === 0}>Nueva tarea</Button>
+          <Button onClick={() => setShowNew(true)}>Nueva tarea</Button>
         </>
       }
       className="rounded-xl border px-4"
@@ -74,7 +74,7 @@ export function TasksClient() {
     <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-4">
       <label className="text-sm">Buscar tarea<Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Título o proyecto" className="mt-1" /></label>
       <label className="text-sm">Filtrar estado<select className="mt-1 w-full rounded border bg-background p-2" value={estado} onChange={(e) => setEstado(e.target.value)}><option value="">Todos</option>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label className="text-sm">Filtrar proyecto<select className="mt-1 w-full rounded border bg-background p-2" value={projectId} onChange={(e) => setProjectId(e.target.value)}><option value="">Todos</option>{projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label className="text-sm">Filtrar proyecto<select className="mt-1 w-full rounded border bg-background p-2" value={projectId} onChange={(e) => setProjectId(e.target.value)}><option value="">Todos</option><option value="__sin_proyecto__">Sin proyecto</option>{projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <MemberPicker label="Filtrar responsable" emptyLabel="Todos" members={members} value={assigneeId} onChange={setAssigneeId} />
       <label className="flex items-end gap-2 pb-2 text-sm">
         <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="h-4 w-4 accent-primary" />

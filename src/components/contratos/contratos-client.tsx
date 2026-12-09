@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { renderContratoCorretaje, SECCIONES_CONTRATO, type CampoContrato } from "@/server/contratos/plantilla-corretaje";
+import { camposPendientes, renderContratoCorretaje, SECCIONES_CONTRATO, type CampoContrato } from "@/server/contratos/plantilla-corretaje";
 
 type Contacto = {
   id: string;
@@ -190,6 +190,7 @@ export function ContratosClient() {
   }, [form]);
 
   const borrador = useMemo(() => renderContratoCorretaje(campos), [campos]);
+  const pendientes = useMemo(() => camposPendientes(campos), [campos]);
 
   async function descargarPdf(valores: Record<string, string>, nombre: string) {
     setDescargando(true);
@@ -304,6 +305,12 @@ export function ContratosClient() {
       </header>
 
       {mensaje && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-2 text-sm text-success-text">{mensaje}</p>}
+
+      <div role="status" className={`rounded-md border p-3 text-sm ${pendientes.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
+        {pendientes.length
+          ? `Faltan ${pendientes.length} campos por llenar: ${pendientes.map((campo) => campo.etiqueta).join(", ")}. El PDF los marca como [FALTA: ...].`
+          : "Todos los campos del contrato están completos."}
+      </div>
 
       <Card>
         <CardHeader className="pb-2">

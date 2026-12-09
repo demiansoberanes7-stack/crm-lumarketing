@@ -11,4 +11,17 @@ describe("origen del pipeline", () => {
     expect(cliente).toContain("CHANNEL_LABEL[lead.channel as Channel] ?? lead.channel");
     expect(cliente).toContain('isSourceValue(lead.contact.source)\n    ? SOURCE_LABELS[lead.contact.source]\n    : canal');
   });
+
+  it("interpreta las reglas heredadas con formato Estado: palabra", () => {
+    const agente = readFileSync(
+      path.join(process.cwd(), "src", "components", "agent", "agent-client.tsx"),
+      "utf8"
+    );
+    const handoff = readFileSync(
+      path.join(process.cwd(), "src", "server", "ai", "handoff.ts"),
+      "utf8"
+    );
+    expect(agente).toContain('texto.indexOf(":")');
+    expect(handoff).toContain('trimmed.includes(":")');
+  });
 });

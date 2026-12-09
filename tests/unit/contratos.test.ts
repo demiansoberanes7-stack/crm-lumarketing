@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderContratoCorretaje, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
+import { camposPendientes, renderContratoCorretaje, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
 
 describe("plantilla de contrato de corretaje", () => {
   it("sustituye los marcadores por los datos del cliente", () => {
@@ -12,7 +12,7 @@ describe("plantilla de contrato de corretaje", () => {
     });
     expect(texto).toContain("Juan Pérez");
     expect(texto).toContain("PEPJ800101ABC");
-    expect(texto).toContain("MXN 100,000");
+    expect(texto).toContain("CIEN MIL PESOS 00/100 M.N.");
     expect(texto).not.toContain("{{COMPRADOR}}");
     expect(texto).not.toContain("{{MONTO}}");
   });
@@ -32,5 +32,30 @@ describe("plantilla de contrato de corretaje", () => {
     expect(claves).toContain("RFC_COMPRADOR");
     expect(claves).toContain("CLAUSULAS_ADICIONALES");
     expect(SECCIONES_CONTRATO.some((seccion) => seccion.campos.some((campo) => campo.origen === "cliente"))).toBe(true);
+  });
+
+  it("marca los campos vacíos o inválidos para su llenado", () => {
+    const datos = { COMPRADOR: "Luis Iván", RFC_COMPRADOR: "nnnnnnnnnn", NACIMIENTO: "" };
+    const pendientes = camposPendientes(datos);
+    expect(pendientes.map((campo) => campo.clave)).toEqual(
+      expect.arrayContaining(["RFC_COMPRADOR", "NACIMIENTO", "MONTO"])
+    );
+    const texto = renderContratoCorretaje(datos);
+    expect(texto).toContain("[FALTA: RFC DEL COMPRADOR]");
+    expect(texto).toContain("[FALTA: FECHA DE NACIMIENTO]");
+    expect(texto).not.toContain("nnnnnnnnnn");
+  });
+
+  it("formatea fechas y montos con formato legal mexicano", () => {
+    const texto = renderContratoCorretaje({
+      COMPRADOR: "Juan Pérez",
+      RFC_COMPRADOR: "PEPJ800101ABC",
+      NACIMIENTO: "1989-11-20",
+      MONTO: "2300000",
+      ENGANCHE: "138000",
+      SALDO: "2162000",
+    });
+    expect(texto).toContain("20 de noviembre de 1989");
+    expect(texto).toContain("DOS MILLONES TRESCIENTOS MIL PESOS 00/100 M.N.");
   });
 });

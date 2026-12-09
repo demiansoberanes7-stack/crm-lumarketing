@@ -338,7 +338,7 @@ export function AutomationFlowsClient() {
           <div className="relative min-h-[720px] min-w-[1200px]" style={{ backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>
             <svg className="absolute inset-0 h-full w-full">
               <defs>
-                <marker id="flow-arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth" style={{ color: "var(--brand)" }}>
+                <marker id="flow-arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth" style={{ color: "var(--accent)" }}>
                   <path d="M 0 0 L 0 6 L 9 3 z" fill="currentColor" />
                 </marker>
               </defs>
@@ -357,7 +357,7 @@ export function AutomationFlowsClient() {
                     key={edge.id}
                     d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${x2 - 60} ${y2}, ${x2} ${y2}`}
                     fill="none"
-                    stroke={recorrida ? "var(--success)" : selectedEdgeId === edge.id ? "var(--destructive)" : "var(--brand)"}
+                    stroke={recorrida ? "var(--success)" : selectedEdgeId === edge.id ? "var(--destructive)" : "var(--accent)"}
                     strokeWidth={recorrida || selectedEdgeId === edge.id ? 4 : 2}
                     markerEnd="url(#flow-arrow)"
                     className="cursor-pointer"
@@ -370,7 +370,7 @@ export function AutomationFlowsClient() {
                 if (!from) return null;
                 const x1 = from.x + NODE_WIDTH;
                 const y1 = from.y + NODE_HEIGHT / 2;
-                return <path d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${wire.x - 60} ${wire.y}, ${wire.x} ${wire.y}`} fill="none" stroke="var(--brand)" strokeWidth="2" strokeDasharray="6 4" markerEnd="url(#flow-arrow)" />;
+                return <path d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${wire.x - 60} ${wire.y}, ${wire.x} ${wire.y}`} fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="6 4" markerEnd="url(#flow-arrow)" />;
               })()}
             </svg>
             {flow.nodes.map((node) => {

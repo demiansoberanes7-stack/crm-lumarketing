@@ -72,6 +72,72 @@ const TELEFONOS_CORREDORA_PREDETERMINADOS = "664-430-1100 y 664-879-9694";
 
 export type DatosContratoCorretaje = Record<string, string>;
 
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const UNIDADES = ["", "UN", "DOS", "TRES", "CUATRO", "CINCO", "SEIS", "SIETE", "OCHO", "NUEVE", "DIEZ", "ONCE", "DOCE", "TRECE", "CATORCE", "QUINCE", "DIECISÉIS", "DIECISIETE", "DIECIOCHO", "DIECINUEVE"];
+const DECENAS = ["", "", "VEINTE", "TREINTA", "CUARENTA", "CINCUENTA", "SESENTA", "SETENTA", "OCHENTA", "NOVENTA"];
+
+function fechaLegible(valor: string): string {
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(valor) ? new Date(`${valor}T12:00:00`) : new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return valor;
+  return `${fecha.getDate()} de ${MESES[fecha.getMonth()]} de ${fecha.getFullYear()}`;
+}
+
+const CIENTOS = ["", "CIEN", "DOSCIENTOS", "TRESCIENTOS", "CUATROCIENTOS", "QUINIENTOS", "SEISCIENTOS", "SETECIENTOS", "OCHOCIENTOS", "NOVECIENTOS"];
+
+function menorMil(valor: number): string {
+  const cientos = Math.floor(valor / 100);
+  const resto = valor % 100;
+  const prefijo = cientos ? `${CIENTOS[cientos]} ` : "";
+  if (resto < 20) return `${prefijo}${UNIDADES[resto] ?? ""}`.trim();
+  const decena = DECENAS[Math.floor(resto / 10)] ?? "";
+  const unidad = UNIDADES[resto % 10] ?? "";
+  return `${prefijo}${unidad ? `${decena} Y ${unidad}` : decena}`.trim();
+}
+
+function numeroEnLetras(valor: number): string {
+  if (valor === 0) return "CERO";
+  if (valor < 1000) return menorMil(valor);
+  if (valor >= 1_000_000) {
+    const millones = Math.floor(valor / 1_000_000);
+    const resto = valor % 1_000_000;
+    const prefijo = millones === 1 ? "UN MILLÓN" : `${menorMil(millones)} MILLONES`;
+    if (!resto) return prefijo;
+    return `${prefijo} ${resto >= 1000 ? numeroEnLetras(resto) : menorMil(resto)}`;
+  }
+  const miles = Math.floor(valor / 1000);
+  const resto = valor % 1000;
+  const prefijo = `${miles === 1 ? "UN MIL" : `${menorMil(miles)} MIL`}`;
+  return resto ? `${prefijo} ${menorMil(resto)}` : prefijo;
+}
+
+
+function pesosEnLetras(valor: string): string {
+  const limpio = valor.replace(/[^\d.]/g, "");
+  const numero = Number.parseFloat(limpio);
+  if (!Number.isFinite(numero)) return valor;
+  const pesos = Math.floor(numero);
+  const centavos = Math.round((numero - pesos) * 100);
+  const cantidad = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(numero);
+  return `$${cantidad} (${numeroEnLetras(pesos)} PESOS ${String(centavos).padStart(2, "0")}/100 M.N.)`;
+}
+
+function esVacio(clave: string, valor: string | undefined): boolean {
+  if (!valor || !valor.trim() || /^_{2,}$/.test(valor.trim()) || /^[nN]{5,}$/.test(valor.trim())) return true;
+  if (clave === "RFC_COMPRADOR" && !/^[A-ZÑ&0-9]{12,13}$/i.test(valor.trim())) return true;
+  return false;
+}
+
+export function camposPendientes(datos: DatosContratoCorretaje): { clave: string; etiqueta: string }[] {
+  const pendientes: { clave: string; etiqueta: string }[] = [];
+  for (const seccion of SECCIONES_CONTRATO) {
+    for (const campo of seccion.campos) {
+      if (campo.origen === "negocio") continue;
+      if (esVacio(campo.clave, datos[campo.clave])) pendientes.push({ clave: campo.clave, etiqueta: campo.etiqueta });
+    }
+  }
+  return pendientes;
+}
+
 export function renderContratoCorretaje(datos: DatosContratoCorretaje): string {
   const valores: Record<string, string> = {
     CORREDORA: CORREDORA_PREDETERMINADA,
@@ -102,9 +168,17 @@ export function renderContratoCorretaje(datos: DatosContratoCorretaje): string {
     TESTIGO_UNO: "",
     TESTIGO_DOS: "",
     CLAUSULAS_ADICIONALES: "",
-    ...datos,
   };
-  return PLANTILLA_CORRETAJE.replace(/\{\{([A-Z_]+)\}\}/g, (_, clave: string) => valores[clave] ?? "");
+  for (const [clave, valor] of Object.entries(datos)) {
+    if (!valor || !valor.trim()) continue;
+    if (["MONTO", "ENGANCHE", "SALDO"].includes(clave)) valores[clave] = pesosEnLetras(valor);
+    else if (["NACIMIENTO", "FECHA_LIMITE", "VIGENCIA"].includes(clave)) valores[clave] = fechaLegible(valor);
+    else valores[clave] = valor;
+  }
+  for (const pendiente of camposPendientes(datos)) {
+    valores[pendiente.clave] = `[FALTA: ${pendiente.etiqueta.toUpperCase()}]`;
+  }
+  return PLANTILLA_CORRETAJE.replace(/\{\{([A-Z_]+)\}\}/g, (_, clave: string) => valores[clave] ?? "[FALTA: CAMPO]");
 }
 
 export type CampoContrato = {

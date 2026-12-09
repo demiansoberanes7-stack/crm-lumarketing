@@ -21,7 +21,7 @@ export function NewTaskDialog({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [projectId, setProjectId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assigneeId, setAssigneeId] = useState<string | null>(projects[0]?.assignedUserId ?? null);
@@ -33,11 +33,11 @@ export function NewTaskDialog({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!projectId || !title.trim() || saving) return;
+    if (!title.trim() || saving) return;
     setSaving(true);
     setError("");
     try {
-      await taskRequest(`/api/projects/${projectId}/tasks`, {
+      await taskRequest(projectId ? `/api/projects/${projectId}/tasks` : "/api/tareas", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -73,7 +73,8 @@ export function NewTaskDialog({
             const selectedProject = projects.find((project) => project.id === e.target.value);
             setProjectId(e.target.value);
             setAssigneeId(selectedProject?.assignedUserId ?? null);
-          }} className="mt-1 w-full rounded-md border bg-background p-2" required>
+          }} className="mt-1 w-full rounded-md border bg-background p-2">
+            <option value="">Sin proyecto (tarea suelta)</option>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
           </select>
         </label>
@@ -110,7 +111,7 @@ export function NewTaskDialog({
         {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
         <div className="flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button>
-          <Button type="submit" disabled={!projectId || !title.trim() || saving}>{saving ? "Guardando…" : "Crear tarea"}</Button>
+          <Button type="submit" disabled={!title.trim() || saving}>{saving ? "Guardando…" : "Crear tarea"}</Button>
         </div>
       </form>
     </div>

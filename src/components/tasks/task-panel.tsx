@@ -9,14 +9,14 @@ import { TASK_STATES } from "@/lib/project-contract";
 import { taskRequest } from "./api";
 
 export type Task = {
-  id: string; projectId: string; projectName: string; title: string; description: string | null;
+  id: string; projectId: string | null; projectName: string | null; title: string; description: string | null;
   estado: keyof typeof TASK_STATES; assigneeId: string | null; assigneeName: string | null;
   priority: string | null; dueDate: string | null;
   createdAt: string; updatedAt: string; archivedAt?: string | null;
 };
 
 export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
-  projectId: string; task?: Task; members: CrmMember[]; onSaved: () => void; onCancel?: () => void;
+  projectId: string | null; task?: Task; members: CrmMember[]; onSaved: () => void; onCancel?: () => void;
 }) {
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
@@ -29,7 +29,7 @@ export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
   return <form className="space-y-3 rounded-md border p-3" onSubmit={async (event) => {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      await taskRequest(`/api/projects/${projectId}/tasks${task ? `/${task.id}` : ""}`, {
+      await taskRequest(projectId ? `/api/projects/${projectId}/tasks${task ? `/${task.id}` : ""}` : `/api/tareas${task ? `/${task.id}` : ""}`, {
         method: task ? "PATCH" : "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ title, description: description || null, assigneeId, estado, prioridad: prioridad || null, dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null }),
       });
@@ -72,7 +72,7 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
   async function save(changes?: object): Promise<boolean> {
     setBusy(true); setError("");
     try {
-       await taskRequest(`/api/projects/${task.projectId}/tasks/${task.id}`, { method: changes ? "PATCH" : "DELETE", headers: { "content-type": "application/json" }, body: changes ? JSON.stringify(changes) : undefined });
+       await taskRequest(task.projectId ? `/api/projects/${task.projectId}/tasks/${task.id}` : `/api/tareas/${task.id}`, { method: changes ? "PATCH" : "DELETE", headers: { "content-type": "application/json" }, body: changes ? JSON.stringify(changes) : undefined });
       setDeleting(false); onUpdated(); return true;
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo actualizar la tarea"); }
     finally { setBusy(false); }
@@ -96,7 +96,9 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
     </div>
     {archived && <Badge variant="secondary">Archivada</Badge>}
     {expanded && <div className="space-y-3 rounded-lg border bg-subtle/50 p-4">
-      {showProject && <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}`} className="text-sm underline">{task.projectName}</Link>}
+      {showProject && (task.projectId
+        ? <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}`} className="text-sm underline">{task.projectName}</Link>
+        : <span className="text-sm text-muted-foreground">Sin proyecto</span>)}
       <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Descripción</p><p className="whitespace-pre-wrap text-sm">{task.description || "Sin descripción capturada."}</p></div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado</p><p className="text-sm">{TASK_STATES[task.estado] ?? task.estado}</p></div>

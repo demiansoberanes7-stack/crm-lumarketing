@@ -1415,9 +1415,10 @@ export const projectTask = pgTable(
     organizationId: varchar("organization_id", { length: 255 })
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
-    projectId: varchar("project_id", { length: 255 })
-      .notNull()
-      .references(() => project.id, { onDelete: "cascade" }),
+    projectId: varchar("project_id", { length: 255 }).references(
+      () => project.id,
+      { onDelete: "set null" }
+    ),
     title: varchar("title", { length: 255 }).notNull(),
     description: text("description"),
     assigneeId: varchar("assignee_id", { length: 255 }).references(

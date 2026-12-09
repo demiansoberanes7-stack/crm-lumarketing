@@ -26,10 +26,16 @@ export function matchesPipelineKeyword(
   const lines = pipelineKeywords.split("\n");
   for (const line of lines) {
     const trimmed = line.trim();
-    if (!trimmed || !trimmed.includes("→")) continue;
-    const [keyword, stage] = trimmed.split("→").map((s) => s.trim());
-    if (keyword && stage && lower.includes(keyword.toLowerCase())) {
-      return stage;
+    if (!trimmed) continue;
+    const reglas = trimmed.includes("→")
+      ? [trimmed.split("→")]
+      : trimmed.includes(":")
+        ? trimmed.slice(trimmed.indexOf(":") + 1).split(",").map((keyword) => [trimmed.slice(0, trimmed.indexOf(":")).trim(), keyword])
+        : [];
+    for (const [keyword, stage] of reglas) {
+      const palabra = (keyword ?? "").trim();
+      const etapa = (stage ?? "").trim();
+      if (palabra && etapa && lower.includes(palabra.toLowerCase())) return etapa;
     }
   }
   return null;

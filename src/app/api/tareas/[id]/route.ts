@@ -1,0 +1,29 @@
+import { parseBody, withAuth } from "@/lib/api";
+import { updateTaskSchema } from "@/lib/project-contract";
+import { deleteTask, updateTask } from "@/server/projects/tasks";
+import { projectErrorResponse } from "@/server/projects/errors";
+
+export const dynamic = "force-dynamic";
+type Params = { params: Promise<{ id: string }> };
+
+export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
+  const { id } = await ctx.params;
+  const body = await parseBody(req, updateTaskSchema);
+  if (!body.ok) return body.response;
+  try {
+    const task = await updateTask(session.organizationId, null, id, body.data);
+    return Response.json({ ok: true, task });
+  } catch (error) {
+    return projectErrorResponse(error);
+  }
+});
+
+export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
+  const { id } = await ctx.params;
+  try {
+    await deleteTask(session.organizationId, null, id);
+    return Response.json({ ok: true });
+  } catch (error) {
+    return projectErrorResponse(error);
+  }
+});

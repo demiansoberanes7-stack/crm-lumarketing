@@ -1,8 +1,9 @@
 import { and, desc, eq, getTableColumns, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
+import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { updateTaskSchema } from "@/lib/project-contract";
+import { createTaskSchema, updateTaskSchema } from "@/lib/project-contract";
 import { validateProjectMember } from "./members";
 import { ProjectError } from "./errors";
 import { syncTaskById, taskEventRefFor, removeTaskEvent } from "@/server/agenda/tasks-sync";
@@ -10,33 +11,57 @@ import { ensureReadSchema } from "@/server/read-schema";
 
 export async function listAllTasks(organizationId: string, filters: { projectId?: string; assigneeId?: string; estado?: string; includeArchived?: boolean } = {}) {
   await ensureReadSchema();
-  const conditions = [scoped(schema.projectTask.organizationId, organizationId), scoped(schema.project.organizationId, organizationId)];
+  const conditions = [scoped(schema.projectTask.organizationId, organizationId)];
   if (filters.projectId) conditions.push(eq(schema.projectTask.projectId, filters.projectId));
   if (filters.assigneeId) conditions.push(eq(schema.projectTask.assigneeId, filters.assigneeId));
   if (filters.estado) conditions.push(eq(schema.projectTask.estado, filters.estado));
   if (!filters.includeArchived) conditions.push(isNull(schema.projectTask.archivedAt));
   return getDb().select({ ...getTableColumns(schema.projectTask), projectName: schema.project.name, assigneeName: schema.user.name })
-    .from(schema.projectTask).innerJoin(schema.project, eq(schema.project.id, schema.projectTask.projectId))
+    .from(schema.projectTask).leftJoin(schema.project, eq(schema.project.id, schema.projectTask.projectId))
     .leftJoin(schema.user, eq(schema.user.id, schema.projectTask.assigneeId))
     .where(and(...conditions)).orderBy(desc(schema.projectTask.createdAt));
 }
 
-export async function updateTask(organizationId: string, projectId: string, taskId: string, input: z.infer<typeof updateTaskSchema>) {
+export async function createStandaloneTask(
+  organizationId: string,
+  input: z.infer<typeof createTaskSchema>
+) {
+  await ensureReadSchema();
+  await validateProjectMember(organizationId, input.assigneeId);
+  const id = newId("projectTask");
+  const now = new Date();
+  await getDb().insert(schema.projectTask).values({
+    id,
+    organizationId,
+    projectId: null,
+    title: input.title,
+    description: input.description ?? null,
+    assigneeId: input.assigneeId ?? null,
+    priority: input.prioridad ?? null,
+    estado: input.estado ?? "pendiente",
+    dueDate: input.dueDate ? new Date(input.dueDate) : null,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return id;
+}
+
+export async function updateTask(organizationId: string, projectId: string | null, taskId: string, input: z.infer<typeof updateTaskSchema>) {
   await ensureReadSchema();
   await validateProjectMember(organizationId, input.assigneeId);
   const { prioridad, dueDate, archived, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({
     ...fields, priority: prioridad, archivedAt: archived === undefined ? undefined : archived ? new Date() : null, dueDate: dueDate === undefined ? undefined : dueDate === null ? null : new Date(dueDate), updatedAt: new Date(),
-  }).where(scoped(schema.projectTask.organizationId, organizationId, eq(schema.projectTask.projectId, projectId), eq(schema.projectTask.id, taskId))).returning();
+  }).where(scoped(schema.projectTask.organizationId, organizationId, ...(projectId ? [eq(schema.projectTask.projectId, projectId)] : []), eq(schema.projectTask.id, taskId))).returning();
   if (!task) throw new ProjectError(404, "Tarea no encontrada en este proyecto");
   await syncTaskById(organizationId, taskId);
   return task;
 }
 
-export async function deleteTask(organizationId: string, projectId: string, taskId: string) {
+export async function deleteTask(organizationId: string, projectId: string | null, taskId: string) {
   const ref = await taskEventRefFor(organizationId, taskId);
   const deleted = await getDb().delete(schema.projectTask)
-    .where(scoped(schema.projectTask.organizationId, organizationId, eq(schema.projectTask.projectId, projectId), eq(schema.projectTask.id, taskId))).returning({ id: schema.projectTask.id });
+    .where(scoped(schema.projectTask.organizationId, organizationId, ...(projectId ? [eq(schema.projectTask.projectId, projectId)] : []), eq(schema.projectTask.id, taskId))).returning({ id: schema.projectTask.id });
   if (!deleted.length) throw new ProjectError(404, "Tarea no encontrada en este proyecto");
   // El calendario es el del responsable de la tarea, que es lo que acaba de
   // leer `taskEventRefFor` antes de que la fila dejara de existir.

@@ -32,6 +32,7 @@ export function ensureReadSchema(): Promise<void> {
       await db.execute(sql`ALTER TABLE lead ADD COLUMN IF NOT EXISTS archived_at timestamp`);
       await db.execute(sql`ALTER TABLE lead ADD COLUMN IF NOT EXISTS is_primary boolean NOT NULL DEFAULT true`);
       await db.execute(sql`ALTER TABLE project_task ADD COLUMN IF NOT EXISTS archived_at timestamp`);
+      await db.execute(sql`ALTER TABLE project_task ALTER COLUMN project_id DROP NOT NULL`);
       await db.execute(sql`CREATE TABLE IF NOT EXISTS contract_document (
         id varchar(255) PRIMARY KEY NOT NULL,
         organization_id varchar(255) NOT NULL REFERENCES organization(id) ON DELETE cascade,
