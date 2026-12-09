@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { renderContratoCorretaje } from "@/server/contratos/plantilla-corretaje";
+import { renderContratoCorretaje, SECCIONES_CONTRATO, type CampoContrato } from "@/server/contratos/plantilla-corretaje";
 
 type Contacto = {
   id: string;
@@ -48,11 +48,22 @@ type Formulario = {
   estadoCivil: string;
   contratista: string;
   rfcContratista: string;
+  domicilioCorredora: string;
+  telefonosCorredora: string;
   objeto: string;
+  inmueble: string;
   monto: string;
   moneda: string;
+  enganche: string;
+  saldo: string;
+  fechaLimite: string;
   inicio: string;
   fin: string;
+  ciudad: string;
+  mesFirma: string;
+  anioFirma: string;
+  testigoUno: string;
+  testigoDos: string;
   clausulas: string;
 };
 
@@ -67,13 +78,55 @@ const VACIO: Formulario = {
   estadoCivil: "",
   contratista: "",
   rfcContratista: "",
+  domicilioCorredora: "",
+  telefonosCorredora: "",
   objeto: "",
+  inmueble: "",
   monto: "",
   moneda: "MXN",
+  enganche: "",
+  saldo: "",
+  fechaLimite: "",
   inicio: "",
   fin: "",
+  ciudad: "",
+  mesFirma: "",
+  anioFirma: "",
+  testigoUno: "",
+  testigoDos: "",
   clausulas: "",
 };
+
+const CLAVE_FORMULARIO: Record<string, keyof Formulario> = {
+  COMPRADOR: "contratante",
+  RFC_COMPRADOR: "rfcContratante",
+  DOMICILIO: "direccion",
+  TELEFONO: "telefono",
+  NACIMIENTO: "nacimiento",
+  LUGAR_NACIMIENTO: "lugarNacimiento",
+  OCUPACION: "ocupacion",
+  ESTADO_CIVIL: "estadoCivil",
+  CORREDORA: "contratista",
+  RFC_CORREDORA: "rfcContratista",
+  DOMICILIO_CORREDORA: "domicilioCorredora",
+  TELEFONOS_CORREDORA: "telefonosCorredora",
+  EMPRESA: "objeto",
+  INMUEBLE: "inmueble",
+  MONTO: "monto",
+  ENGANCHE: "enganche",
+  SALDO: "saldo",
+  FECHA_LIMITE: "fechaLimite",
+  VIGENCIA: "fin",
+  CIUDAD: "ciudad",
+  FECHA_FIRMA: "inicio",
+  MES_FIRMA: "mesFirma",
+  ANIO_FIRMA: "anioFirma",
+  TESTIGO_UNO: "testigoUno",
+  TESTIGO_DOS: "testigoDos",
+  CLAUSULAS_ADICIONALES: "clausulas",
+};
+
+const ESTADOS_CIVILES = ["Soltera", "Casada", "Divorciada", "Viuda", "Soltero", "Casado", "Divorciado", "Viudo"];
 
 export function ContratosClient() {
   const [contactos, setContactos] = useState<Contacto[]>([]);
@@ -126,24 +179,15 @@ export function ContratosClient() {
     setMensaje(`Datos de ${contacto.name} cargados en el contrato.`);
   }
 
-  const campos = useMemo(() => ({
-    CORREDORA: form.contratista,
-    RFC_CORREDORA: form.rfcContratista,
-    COMPRADOR: form.contratante,
-    RFC_COMPRADOR: form.rfcContratante,
-    DOMICILIO: form.direccion,
-    TELEFONO: form.telefono,
-    NACIMIENTO: form.nacimiento,
-    LUGAR_NACIMIENTO: form.lugarNacimiento,
-    OCUPACION: form.ocupacion,
-    ESTADO_CIVIL: form.estadoCivil,
-    EMPRESA: form.objeto,
-    MONTO: `${form.moneda} ${form.monto}`.trim(),
-    FECHA_LIMITE: form.fin,
-    VIGENCIA: form.fin,
-    CLAUSULAS_ADICIONALES: form.clausulas,
-    FECHA_FIRMA: form.inicio,
-  }), [form]);
+  const campos = useMemo(() => {
+    const valores: Record<string, string> = {};
+    for (const [clave, campo] of Object.entries(CLAVE_FORMULARIO)) {
+      const valor = form[campo]?.trim();
+      if (valor) valores[clave] = valor;
+    }
+    if (form.monto.trim()) valores.MONTO = `${form.moneda} ${form.monto}`.trim();
+    return valores;
+  }, [form]);
 
   const borrador = useMemo(() => renderContratoCorretaje(campos), [campos]);
 
@@ -200,24 +244,14 @@ export function ContratosClient() {
   }
 
   function cargar(contrato: ContratoGuardado) {
-    const c = contrato.campos;
-    setForm({
-      ...VACIO,
-      contratante: c.COMPRADOR ?? "",
-      rfcContratante: c.RFC_COMPRADOR ?? "",
-      telefono: c.TELEFONO ?? "",
-      direccion: c.DOMICILIO ?? "",
-      nacimiento: c.NACIMIENTO ?? "",
-      lugarNacimiento: c.LUGAR_NACIMIENTO ?? "",
-      ocupacion: c.OCUPACION ?? "",
-      estadoCivil: c.ESTADO_CIVIL ?? "",
-      contratista: c.CORREDORA ?? "",
-      rfcContratista: c.RFC_CORREDORA ?? "",
-      objeto: c.EMPRESA ?? "",
-      monto: c.MONTO ?? "",
-      fin: c.VIGENCIA ?? "",
-      inicio: c.FECHA_FIRMA ?? "",
-      clausulas: c.CLAUSULAS_ADICIONALES ?? "",
+    setForm((actual) => {
+      const siguiente = { ...actual };
+      for (const [clave, campo] of Object.entries(CLAVE_FORMULARIO)) {
+        if (contrato.campos[clave] !== undefined) {
+          (siguiente[campo] as string) = contrato.campos[clave] ?? "";
+        }
+      }
+      return siguiente;
     });
     setMensaje(`Contrato "${contrato.title}" cargado.`);
   }
@@ -225,6 +259,31 @@ export function ContratosClient() {
   async function eliminar(id: string) {
     const res = await fetch(`/api/contratos/${id}`, { method: "DELETE" });
     if (res.ok) cargarGuardados();
+  }
+
+  function campoContrato(campo: CampoContrato) {
+    const clave = CLAVE_FORMULARIO[campo.clave];
+    if (!clave) return null;
+    const valor = (form[clave] as string) ?? "";
+    const cambiar = (nuevo: string) => actualizar(clave, nuevo);
+    return (
+      <label key={campo.clave} className={`space-y-1 text-xs text-muted-foreground ${campo.tipo === "area" ? "sm:col-span-2" : ""}`}>
+        {campo.etiqueta}
+        {campo.clave === "ESTADO_CIVIL" ? (
+          <select value={valor} onChange={(event) => cambiar(event.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+            <option value="">Sin capturar</option>
+            {ESTADOS_CIVILES.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+          </select>
+        ) : campo.tipo === "area" ? (
+          <Textarea rows={3} value={valor} onChange={(event) => cambiar(event.target.value)} />
+        ) : (
+          <Input type={campo.tipo === "fecha" ? "date" : "text"} value={valor} onChange={(event) => cambiar(event.target.value)} />
+        )}
+        <span className="block text-[10px] text-text-3">
+          {campo.origen === "cliente" ? "Se llena con los datos del cliente" : campo.origen === "negocio" ? "Datos del negocio" : "Dato del contrato"}
+        </span>
+      </label>
+    );
   }
 
   const filtrados = contactos.filter((contacto) =>
@@ -294,64 +353,21 @@ export function ContratosClient() {
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground">2 · Partes (se llenan solas, puedes editarlas)</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <label className="space-y-1 text-xs text-muted-foreground">Contratante
-                  <Input value={form.contratante} onChange={(event) => actualizar("contratante", event.target.value)} placeholder="Nombre del cliente" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">RFC del contratante
-                  <Input value={form.rfcContratante} onChange={(event) => actualizar("rfcContratante", event.target.value)} placeholder="Si aparece en sus notas" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Teléfono
-                  <Input value={form.telefono} onChange={(event) => actualizar("telefono", event.target.value)} placeholder="521..." />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Domicilio
-                  <Input value={form.direccion} onChange={(event) => actualizar("direccion", event.target.value)} placeholder="Calle y número" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Fecha de nacimiento
-                  <Input value={form.nacimiento} onChange={(event) => actualizar("nacimiento", event.target.value)} placeholder="28 de marzo de 1963" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Lugar de nacimiento
-                  <Input value={form.lugarNacimiento} onChange={(event) => actualizar("lugarNacimiento", event.target.value)} placeholder="Tijuana, Baja California" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Ocupación
-                  <Input value={form.ocupacion} onChange={(event) => actualizar("ocupacion", event.target.value)} placeholder="Empleada" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Estado civil
-                  <Input value={form.estadoCivil} onChange={(event) => actualizar("estadoCivil", event.target.value)} placeholder="Soltera" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Contratista
-                  <Input value={form.contratista} onChange={(event) => actualizar("contratista", event.target.value)} placeholder="Nombre del negocio" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">RFC del contratista
-                  <Input value={form.rfcContratista} onChange={(event) => actualizar("rfcContratista", event.target.value)} placeholder="RFC de la empresa" />
-                </label>
-              </div>
+              <p className="text-xs font-semibold text-muted-foreground">Moneda</p>
+              <Input value={form.moneda} onChange={(event) => actualizar("moneda", event.target.value)} placeholder="MXN" />
             </div>
 
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground">3 · Partes importantes del contrato</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Objeto
-                  <Textarea rows={2} value={form.objeto} onChange={(event) => actualizar("objeto", event.target.value)} placeholder="Qué se contrata" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Monto
-                  <Input value={form.monto} onChange={(event) => actualizar("monto", event.target.value)} placeholder="0.00" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Moneda
-                  <Input value={form.moneda} onChange={(event) => actualizar("moneda", event.target.value)} placeholder="MXN" />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Inicio
-                  <Input type="date" value={form.inicio} onChange={(event) => actualizar("inicio", event.target.value)} />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground">Fin
-                  <Input type="date" value={form.fin} onChange={(event) => actualizar("fin", event.target.value)} />
-                </label>
-                <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Cláusulas
-                  <Textarea rows={4} value={form.clausulas} onChange={(event) => actualizar("clausulas", event.target.value)} placeholder="Condiciones y obligaciones de las partes" />
-                </label>
-              </div>
-            </div>
+            {SECCIONES_CONTRATO.map((seccion, index) => (
+              <section key={seccion.id} className="space-y-2 rounded-lg border p-3">
+                <div>
+                  <p className="text-xs font-semibold text-foreground">{index + 2} · {seccion.titulo}</p>
+                  <p className="text-[11px] text-muted-foreground">{seccion.descripcion}</p>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {seccion.campos.map(campoContrato)}
+                </div>
+              </section>
+            ))}
           </CardContent>
         </Card>
 

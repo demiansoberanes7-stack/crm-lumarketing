@@ -106,3 +106,81 @@ export function renderContratoCorretaje(datos: DatosContratoCorretaje): string {
   };
   return PLANTILLA_CORRETAJE.replace(/\{\{([A-Z_]+)\}\}/g, (_, clave: string) => valores[clave] ?? "");
 }
+
+export type CampoContrato = {
+  clave: string;
+  etiqueta: string;
+  origen: "cliente" | "negocio" | "contrato";
+  tipo?: "texto" | "fecha" | "area";
+};
+
+export type SeccionContrato = {
+  id: string;
+  titulo: string;
+  descripcion: string;
+  campos: CampoContrato[];
+};
+
+export const SECCIONES_CONTRATO: SeccionContrato[] = [
+  {
+    id: "partes",
+    titulo: "Partes",
+    descripcion: "Quiénes firman y con qué datos fiscales.",
+    campos: [
+      { clave: "COMPRADOR", etiqueta: "Comprador", origen: "cliente" },
+      { clave: "RFC_COMPRADOR", etiqueta: "RFC del comprador", origen: "cliente" },
+      { clave: "CORREDORA", etiqueta: "Corredora", origen: "negocio" },
+      { clave: "RFC_CORREDORA", etiqueta: "RFC de la corredora", origen: "negocio" },
+      { clave: "DOMICILIO_CORREDORA", etiqueta: "Domicilio de la corredora", origen: "negocio" },
+      { clave: "TELEFONOS_CORREDORA", etiqueta: "Teléfonos de la corredora", origen: "negocio" },
+    ],
+  },
+  {
+    id: "declaraciones-comprador",
+    titulo: "Declaraciones del comprador",
+    descripcion: "Se llenan solas con los datos guardados del cliente.",
+    campos: [
+      { clave: "DOMICILIO", etiqueta: "Domicilio", origen: "cliente" },
+      { clave: "TELEFONO", etiqueta: "Teléfono", origen: "cliente" },
+      { clave: "NACIMIENTO", etiqueta: "Fecha de nacimiento", origen: "cliente", tipo: "fecha" },
+      { clave: "LUGAR_NACIMIENTO", etiqueta: "Lugar de nacimiento", origen: "cliente" },
+      { clave: "OCUPACION", etiqueta: "Ocupación", origen: "cliente" },
+      { clave: "ESTADO_CIVIL", etiqueta: "Estado civil", origen: "cliente" },
+      { clave: "EMPRESA", etiqueta: "Empresa dueña del crédito", origen: "contrato" },
+      { clave: "INMUEBLE", etiqueta: "Inmueble en garantía", origen: "contrato" },
+    ],
+  },
+  {
+    id: "contraprestaciones",
+    titulo: "Contraprestaciones",
+    descripcion: "Montos, enganche y saldo de la cesión.",
+    campos: [
+      { clave: "MONTO", etiqueta: "Monto total", origen: "contrato" },
+      { clave: "ENGANCHE", etiqueta: "Enganche", origen: "contrato" },
+      { clave: "SALDO", etiqueta: "Saldo", origen: "contrato" },
+      { clave: "FECHA_LIMITE", etiqueta: "Fecha límite de pago", origen: "contrato", tipo: "fecha" },
+    ],
+  },
+  {
+    id: "plazo-y-firma",
+    titulo: "Plazo y firma",
+    descripcion: "Vigencia, ciudad y fecha de firma.",
+    campos: [
+      { clave: "VIGENCIA", etiqueta: "Vigencia hasta", origen: "contrato", tipo: "fecha" },
+      { clave: "CIUDAD", etiqueta: "Ciudad de firma", origen: "contrato" },
+      { clave: "FECHA_FIRMA", etiqueta: "Día de firma", origen: "contrato" },
+      { clave: "MES_FIRMA", etiqueta: "Mes de firma", origen: "contrato" },
+      { clave: "ANIO_FIRMA", etiqueta: "Año de firma", origen: "contrato" },
+    ],
+  },
+  {
+    id: "testigos",
+    titulo: "Testigos y cláusulas",
+    descripcion: "Datos de los testigos y cláusulas adicionales.",
+    campos: [
+      { clave: "TESTIGO_UNO", etiqueta: "Testigo 1", origen: "contrato" },
+      { clave: "TESTIGO_DOS", etiqueta: "Testigo 2", origen: "contrato" },
+      { clave: "CLAUSULAS_ADICIONALES", etiqueta: "Cláusulas adicionales", origen: "contrato", tipo: "area" },
+    ],
+  },
+];

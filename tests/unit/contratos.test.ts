@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderContratoCorretaje } from "@/server/contratos/plantilla-corretaje";
+import { renderContratoCorretaje, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
 
 describe("plantilla de contrato de corretaje", () => {
   it("sustituye los marcadores por los datos del cliente", () => {
@@ -23,5 +23,14 @@ describe("plantilla de contrato de corretaje", () => {
     expect(texto).toContain("C L A U S U L A S");
     expect(texto).toContain("PRIMERA. OBJETO DEL CONTRATO");
     expect(texto).toContain("NOVENA. RENUNCIA");
+  });
+
+  it("expone apartados anidados con los campos de la plantilla", () => {
+    const claves = SECCIONES_CONTRATO.flatMap((seccion) => seccion.campos.map((campo) => campo.clave));
+    expect(SECCIONES_CONTRATO.length).toBeGreaterThanOrEqual(5);
+    expect(claves).toContain("COMPRADOR");
+    expect(claves).toContain("RFC_COMPRADOR");
+    expect(claves).toContain("CLAUSULAS_ADICIONALES");
+    expect(SECCIONES_CONTRATO.some((seccion) => seccion.campos.some((campo) => campo.origen === "cliente"))).toBe(true);
   });
 });

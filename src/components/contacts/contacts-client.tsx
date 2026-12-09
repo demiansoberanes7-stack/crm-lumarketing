@@ -766,7 +766,10 @@ function EditDialog({
   const [email, setEmail] = useState(((contact.ficha as Record<string, unknown>)?.email as string) ?? "");
   const [rfc, setRfc] = useState(contact.rfc ?? "");
   const [address, setAddress] = useState(contact.address ?? "");
-  const [birthDate, setBirthDate] = useState(contact.birthDate ?? "");
+  const [birthDate, setBirthDate] = useState(() => {
+    const fecha = contact.birthDate ? new Date(contact.birthDate) : null;
+    return fecha && !Number.isNaN(fecha.getTime()) ? fecha.toISOString().slice(0, 10) : "";
+  });
   const [birthPlace, setBirthPlace] = useState(contact.birthPlace ?? "");
   const [occupation, setOccupation] = useState(contact.occupation ?? "");
   const [maritalStatus, setMaritalStatus] = useState(contact.maritalStatus ?? "");
@@ -964,7 +967,7 @@ function EditDialog({
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="edit-birthdate">Fecha de nacimiento</label>
-              <Input id="edit-birthdate" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} placeholder="28 de marzo de 1963" />
+              <Input id="edit-birthdate" type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <label className="text-sm font-medium" htmlFor="edit-address">Domicilio</label>
@@ -980,7 +983,17 @@ function EditDialog({
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="edit-marital">Estado civil</label>
-              <Input id="edit-marital" value={maritalStatus} onChange={(event) => setMaritalStatus(event.target.value)} placeholder="Soltera" />
+              <select id="edit-marital" value={maritalStatus} onChange={(event) => setMaritalStatus(event.target.value)} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
+                <option value="">Sin capturar</option>
+                <option value="Soltera">Soltera</option>
+                <option value="Casada">Casada</option>
+                <option value="Divorciada">Divorciada</option>
+                <option value="Viuda">Viuda</option>
+                <option value="Soltero">Soltero</option>
+                <option value="Casado">Casado</option>
+                <option value="Divorciado">Divorciado</option>
+                <option value="Viudo">Viudo</option>
+              </select>
             </div>
           </div>
         </div>

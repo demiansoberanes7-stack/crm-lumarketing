@@ -28,6 +28,31 @@ const PALETTE = [
 type Product = { id: string; name: string };
 type Stage = { id: string; name: string };
 type Conversation = { id: string; contact: { name: string } };
+type Simulacion = { nodos: string[]; aristas: string[]; indice: number };
+
+function simular(flow: AutomationFlow, mensaje: string): { nodos: string[]; aristas: string[] } {
+  const texto = mensaje.toLowerCase();
+  const coincide = (keywords: string[] | undefined) =>
+    (keywords ?? []).some((keyword) => texto.includes(keyword.toLowerCase()));
+  const disparador = flow.nodes.find((node) => node.type === "trigger" && coincide(node.config?.keywords));
+  if (!disparador) return { nodos: [], aristas: [] };
+  const nodos = [disparador.id];
+  const aristas: string[] = [];
+  const vistos = new Set([disparador.id]);
+  let actual = disparador.id;
+  for (;;) {
+    const saliente = flow.edges.find((edge) => edge.from === actual && !vistos.has(edge.to));
+    if (!saliente) break;
+    const destino = flow.nodes.find((node) => node.id === saliente.to);
+    if (!destino) break;
+    if (destino.type === "condition" && !coincide(destino.config?.keywords)) break;
+    aristas.push(saliente.id);
+    nodos.push(destino.id);
+    vistos.add(destino.id);
+    actual = destino.id;
+  }
+  return { nodos, aristas };
+}
 
 function acomodar(flow: AutomationFlow): AutomationFlow {
   const ids = new Set(flow.nodes.map((node) => node.id));
@@ -65,6 +90,7 @@ export function AutomationFlowsClient() {
   const [selectedId, setSelectedId] = useState<string>("action-1");
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [wire, setWire] = useState<{ from: string; x: number; y: number } | null>(null);
+  const [simulacion, setSimulacion] = useState<Simulacion | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [stages, setStages] = useState<Stage[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -89,6 +115,14 @@ export function AutomationFlowsClient() {
     void fetch("/api/pipeline/stages").then((r) => r.ok ? r.json() : null).then((d: { stages?: Stage[] } | null) => setStages(d?.stages ?? [])).catch(() => {});
     void fetch("/api/conversations").then((r) => r.ok ? r.json() : null).then((d: { conversations?: Conversation[] } | null) => setConversations(d?.conversations ?? [])).catch(() => {});
   }, [loadFlows]);
+
+  useEffect(() => {
+    if (!simulacion || simulacion.indice >= simulacion.nodos.length - 1) return;
+    const temporizador = setTimeout(() => {
+      setSimulacion((actual) => actual ? { ...actual, indice: actual.indice + 1 } : actual);
+    }, 650);
+    return () => clearTimeout(temporizador);
+  }, [simulacion]);
 
   function addNode(item: (typeof PALETTE)[number]) {
     const id = `${item.subtype}_${Date.now().toString(36)}`;
@@ -202,6 +236,7 @@ export function AutomationFlowsClient() {
     setFlow(acomodar(emptyFlow()));
     setSelectedId("action-1");
     setSelectedEdgeId(null);
+    setSimulacion(null);
     setMessage(null);
     setError(null);
     canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" });
@@ -214,6 +249,7 @@ export function AutomationFlowsClient() {
     }
     setError(null);
     setMessage(null);
+    setSimulacion(null);
     if (!await save()) return;
     const contact = conversations.find((item) => item.id === testConversationId);
     const res = await fetch("/api/automation-flows/run", {
@@ -227,6 +263,8 @@ export function AutomationFlowsClient() {
     }).catch(() => null);
     const data = await res?.json().catch(() => null) as { executed?: number; steps?: string[]; error?: { message?: string } } | null;
     if (!res?.ok) { setError(data?.error?.message ?? "No se pudo ejecutar la prueba."); return; }
+    const recorrido = simular(flow, testMessage);
+    setSimulacion(recorrido.nodos.length ? { ...recorrido, indice: 0 } : null);
     setMessage(data?.executed ? `Flujos ejecutados: ${data.executed}. ${data.steps?.join(" · ") ?? ""}` : "Ningún flujo coincide con ese mensaje.");
   }
 
@@ -300,8 +338,8 @@ export function AutomationFlowsClient() {
           <div className="relative min-h-[720px] min-w-[1200px]" style={{ backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>
             <svg className="absolute inset-0 h-full w-full">
               <defs>
-                <marker id="flow-arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
-                  <path d="M 0 0 L 0 6 L 9 3 z" fill="var(--brand)" />
+                <marker id="flow-arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth" style={{ color: "var(--brand)" }}>
+                  <path d="M 0 0 L 0 6 L 9 3 z" fill="currentColor" />
                 </marker>
               </defs>
               {flow.edges.map((edge) => {
@@ -312,13 +350,15 @@ export function AutomationFlowsClient() {
                 const y1 = from.y + NODE_HEIGHT / 2;
                 const x2 = to.x;
                 const y2 = to.y + NODE_HEIGHT / 2;
+                const pasoArista = simulacion?.aristas.indexOf(edge.id) ?? -1;
+                const recorrida = simulacion !== null && pasoArista >= 0 && pasoArista < simulacion.indice;
                 return (
                   <path
                     key={edge.id}
                     d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${x2 - 60} ${y2}, ${x2} ${y2}`}
                     fill="none"
-                    stroke={selectedEdgeId === edge.id ? "var(--destructive)" : "var(--brand)"}
-                    strokeWidth={selectedEdgeId === edge.id ? 4 : 2}
+                    stroke={recorrida ? "var(--success)" : selectedEdgeId === edge.id ? "var(--destructive)" : "var(--brand)"}
+                    strokeWidth={recorrida || selectedEdgeId === edge.id ? 4 : 2}
                     markerEnd="url(#flow-arrow)"
                     className="cursor-pointer"
                     onClick={(event) => { event.stopPropagation(); setSelectedEdgeId(edge.id); }}
@@ -336,17 +376,25 @@ export function AutomationFlowsClient() {
             {flow.nodes.map((node) => {
               const item = PALETTE.find((option) => option.subtype === node.subtype);
               const Icon = item?.icon ?? Workflow;
+              const paso = simulacion?.nodos.indexOf(node.id) ?? -1;
+              const ejecutando = simulacion !== null && paso === simulacion.indice;
+              const completado = simulacion !== null && paso >= 0 && paso < simulacion.indice;
               return (
                 <div
                   key={node.id}
                   onPointerDown={(event) => onPointerDown(event, node)}
                   onClick={() => setSelectedId(node.id)}
-                  className={cn("absolute cursor-move rounded-xl border bg-card p-3 shadow-sm", selectedId === node.id ? "border-brand ring-2 ring-brand-soft" : "border-border")}
+                  className={cn(
+                    "absolute cursor-move rounded-xl border bg-card p-3 shadow-sm",
+                    ejecutando ? "border-success ring-2 ring-success-soft" : completado ? "border-success bg-success-tint" : selectedId === node.id ? "border-brand ring-2 ring-brand-soft" : "border-border"
+                  )}
                   style={{ left: node.x, top: node.y, width: NODE_WIDTH, height: NODE_HEIGHT }}
                 >
                   <div className="flex items-center gap-2">
                     <span className={cn("rounded p-1.5", item?.tone ?? "bg-secondary")}><Icon className="h-3.5 w-3.5" /></span>
                     <span className="truncate text-xs font-semibold">{node.label}</span>
+                    {ejecutando && <span className="ml-auto shrink-0 text-[9px] font-semibold text-success-text">Ejecutando…</span>}
+                    {completado && <span className="ml-auto shrink-0 text-[9px] font-semibold text-success-text">Listo</span>}
                   </div>
                   <p className="mt-2 truncate text-[10px] text-text-3">{node.type === "trigger" ? "Cuando suceda" : node.type === "condition" ? "Si se cumple" : "Entonces"}</p>
                   <button
@@ -431,6 +479,23 @@ export function AutomationFlowsClient() {
               )}
             </CardContent>
           </Card>
+          {simulacion && (
+            <Card className="mt-3">
+              <CardHeader className="pb-2"><CardTitle className="text-sm">Recorrido de la prueba</CardTitle></CardHeader>
+              <CardContent className="space-y-1">
+                {simulacion.nodos.map((id, index) => {
+                  const nodo = flow.nodes.find((item) => item.id === id);
+                  const estado = index < simulacion.indice ? "Listo" : index === simulacion.indice ? "Ejecutando…" : "Pendiente";
+                  return (
+                    <div key={id} className="flex items-center justify-between rounded-md border px-2 py-1.5 text-[11px]">
+                      <span className="truncate">{nodo?.label ?? id}</span>
+                      <span className={cn("shrink-0 font-medium", estado === "Pendiente" ? "text-text-3" : "text-success-text")}>{estado}</span>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          )}
         </aside>
       </div>
     </div>

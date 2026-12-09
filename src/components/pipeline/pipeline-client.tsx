@@ -893,11 +893,13 @@ function followUpTone(state: string): InsightTone {
 }
 
 function sourceText(lead: BoardLead): string {
+  const canal = CHANNEL_LABEL[lead.channel as Channel] ?? lead.channel;
   const source = isSourceValue(lead.contact.source)
     ? SOURCE_LABELS[lead.contact.source]
-    : SOURCE_LABELS.desconocida;
+    : canal;
   const medium = mediumLabel(lead.contact.medium, lead.contact.mediumDetail);
-  return medium ? `${source} · ${medium}` : source;
+  if (medium) return `${source} · ${medium}`;
+  return isSourceValue(lead.contact.source) ? `${source} · ${canal}` : source;
 }
 
 function interestProperty(lead: BoardLead): string | null {
