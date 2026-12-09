@@ -11,6 +11,7 @@ import { addContactNote, createContact, updateContact } from "@/server/contacts"
 import { moveLeadToStage } from "@/server/leads/stage-history";
 import { sendText } from "@/server/inbox/send";
 import { sendProductToConversation } from "@/server/catalog/send";
+import { createQuote, sendQuote } from "@/server/quotes/service";
 
 export type InicioMode = "preguntar" | "crear" | "analizar" | "actuar";
 
@@ -76,17 +77,22 @@ function fallbackCreateIntent(message: string): z.infer<typeof createSchema> | n
 }
 
 const actSchema = z.object({
-  action: z.enum(["mover_etapa", "cambiar_estatus", "agregar_nota", "enviar_mensaje", "enviar_ficha"]),
+  action: z.enum(["mover_etapa", "cambiar_estatus", "agregar_nota", "enviar_mensaje", "enviar_ficha", "crear_cotizacion"]),
   contacto: z.string().trim().max(120).optional(),
   etapa: z.string().trim().max(80).optional(),
   estatus: z.enum(["activo", "pausado", "cerrado", "perdido"]).optional(),
   nota: z.string().trim().max(1000).optional(),
   mensaje: z.string().trim().max(2000).optional(),
   producto: z.string().trim().max(120).optional(),
+  cantidad: z.number().int().min(1).max(100).optional(),
 });
 
 function fallbackActIntent(message: string): z.infer<typeof actSchema> | null {
   const text = message.trim();
+  if (/\b(cotiza|cótiza|cotizaci[oó]n|cotizar)\b/i.test(text) && /\b(producto|inmueble|propiedad|ficha)\b/i.test(text)) {
+    const producto = text.match(/\b(?:de|del|para)\s+([\p{L}\p{N} ]{2,60})/iu)?.[1]?.trim();
+    if (producto) return { action: "crear_cotizacion", producto };
+  }
   if (/\b(ficha|producto|inmueble|propiedad)\b/i.test(text) && /\b(envia|envía|enviar|manda|mandale|manda.le)\b/i.test(text)) {
     const producto = text.match(/\b(?:ficha|producto|inmueble|propiedad)\s+(?:de\s+)?([\p{L}\p{N} ]{2,60})/iu)?.[1]?.trim();
     if (producto) return { action: "enviar_ficha", producto };
@@ -148,7 +154,12 @@ async function findConversation(organizationId: string, contactId: string) {
 async function findProduct(organizationId: string, name: string) {
   const db = getDb();
   const rows = await db
-    .select({ id: schema.catalogProduct.id, name: schema.catalogProduct.name })
+    .select({
+      id: schema.catalogProduct.id,
+      name: schema.catalogProduct.name,
+      price: schema.catalogProduct.price,
+      description: schema.catalogProduct.shortDescription,
+    })
     .from(schema.catalogProduct)
     .where(sql`${schema.catalogProduct.organizationId} = ${organizationId} AND lower(${schema.catalogProduct.name}) LIKE ${`%${name.toLowerCase()}%`}`)
     .limit(1);
@@ -158,9 +169,9 @@ async function findProduct(organizationId: string, name: string) {
 async function act(organizationId: string, userId: string, message: string): Promise<InicioCommandResult> {
   const system = [
     "Interpreta UNA acción de escritura sobre el CRM a partir del pedido del usuario.",
-    "acciones permitidas: mover_etapa, cambiar_estatus (activo|pausado|cerrado|perdido), agregar_nota, enviar_mensaje (envía texto al chat del contacto en Bandeja), enviar_ficha (envía la ficha de un producto o inmueble del inventario).",
+    "acciones permitidas: mover_etapa, cambiar_estatus (activo|pausado|cerrado|perdido), agregar_nota, enviar_mensaje, enviar_ficha, crear_cotizacion (crea y envía una cotización con un producto o inmueble del inventario).",
     "contacto: SOLO el nombre del contacto; etapa: SOLO el nombre de la etapa; nota y mensaje: el texto exacto; producto: SOLO el nombre del producto o inmueble.",
-    "Devuelve JSON exacto: {\"action\":\"mover_etapa|cambiar_estatus|agregar_nota|enviar_mensaje|enviar_ficha\",\"contacto\":\"...\",\"etapa\":\"...\",\"estatus\":\"...\",\"nota\":\"...\",\"mensaje\":\"...\",\"producto\":\"...\"}.",
+    "Devuelve JSON exacto: {\"action\":\"mover_etapa|cambiar_estatus|agregar_nota|enviar_mensaje|enviar_ficha|crear_cotizacion\",\"contacto\":\"...\",\"etapa\":\"...\",\"estatus\":\"...\",\"nota\":\"...\",\"mensaje\":\"...\",\"producto\":\"...\",\"cantidad\":1}.",
   ].join("\n");
   const result = await chatJson(
     actSchema,
@@ -172,6 +183,32 @@ async function act(organizationId: string, userId: string, message: string): Pro
 
   const contact = await findContact(organizationId, limpiarNombre(intent.contacto ?? ""));
   if (!contact) return { response: "No encontré ese contacto en el CRM." };
+
+  if (intent.action === "crear_cotizacion") {
+    if (!intent.producto) return { response: "Dime qué producto o inmueble quieres cotizar." };
+    const product = await findProduct(organizationId, intent.producto);
+    if (!product) return { response: `No encontré «${intent.producto}» en el inventario.` };
+    const quoteId = await createQuote(organizationId, {
+      contactId: contact.id,
+      items: [{
+        productId: product.id,
+        name: product.name,
+        description: product.description ?? undefined,
+        quantity: intent.cantidad ?? 1,
+        unitPrice: product.price,
+      }],
+    }, userId);
+    const conversation = await findConversation(organizationId, contact.id);
+    if (conversation) {
+      try {
+        await sendQuote(organizationId, quoteId, { channel: "whatsapp", conversationId: conversation.id });
+        return { response: `Cotización de ${product.name} creada y enviada a ${contact.name}.`, action: `quote:${quoteId}` };
+      } catch {
+        return { response: `Cotización de ${product.name} creada, pero no se pudo enviar al chat.`, action: `quote:${quoteId}` };
+      }
+    }
+    return { response: `Cotización de ${product.name} creada.`, action: `quote:${quoteId}` };
+  }
 
   if (intent.action === "enviar_mensaje" || intent.action === "enviar_ficha") {
     const conversation = await findConversation(organizationId, contact.id);

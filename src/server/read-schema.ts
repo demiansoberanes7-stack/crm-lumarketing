@@ -32,6 +32,17 @@ export function ensureReadSchema(): Promise<void> {
       await db.execute(sql`ALTER TABLE lead ADD COLUMN IF NOT EXISTS archived_at timestamp`);
       await db.execute(sql`ALTER TABLE lead ADD COLUMN IF NOT EXISTS is_primary boolean NOT NULL DEFAULT true`);
       await db.execute(sql`ALTER TABLE project_task ADD COLUMN IF NOT EXISTS archived_at timestamp`);
+      await db.execute(sql`CREATE TABLE IF NOT EXISTS contract_document (
+        id varchar(255) PRIMARY KEY NOT NULL,
+        organization_id varchar(255) NOT NULL REFERENCES organization(id) ON DELETE cascade,
+        contact_id varchar(255) REFERENCES contact(id) ON DELETE set null,
+        title varchar(255) NOT NULL,
+        template varchar(80) NOT NULL DEFAULT 'corretaje',
+        campos jsonb NOT NULL,
+        created_at timestamp NOT NULL DEFAULT now(),
+        updated_at timestamp NOT NULL DEFAULT now()
+      )`);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS contract_document_org_created_idx ON contract_document (organization_id, created_at)`);
 
       // Recover the sticky customer flag exactly as the roster migration does,
       // so adding a missing column never turns known customers into prospects.

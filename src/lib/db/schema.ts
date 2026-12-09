@@ -3797,3 +3797,23 @@ export const connectAudit = pgTable(
     index("connect_audit_integration_idx").on(t.integrationId, t.createdAt),
   ]
 );
+
+export const contractDocument = pgTable(
+  "contract_document",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    contactId: varchar("contact_id", { length: 255 }).references(
+      () => contact.id,
+      { onDelete: "set null" }
+    ),
+    title: varchar("title", { length: 255 }).notNull(),
+    template: varchar("template", { length: 80 }).notNull().default("corretaje"),
+    campos: jsonb("campos").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("contract_document_org_created_idx").on(t.organizationId, t.createdAt)]
+);

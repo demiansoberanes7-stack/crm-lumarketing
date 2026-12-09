@@ -20,7 +20,7 @@ const SUGGESTIONS = [
 
 function detectMode(text: string): Mode {
   const value = text.trim().toLowerCase();
-  if (/\b(mueve|mover|muevelo|cambia|cambiar|actualiza|actualizar|ponle|marca|anota|agregar nota|manda|mandale|envia|envía|enviale|envíale|dile|escribe|responde|contesta)\b/.test(value)) return "actuar";
+  if (/\b(mueve|mover|muevelo|cambia|cambiar|actualiza|actualizar|ponle|marca|anota|agregar nota|manda|mandale|envia|envía|enviale|envíale|dile|escribe|responde|contesta|cotiza|cótiza|cotizar|cotizaci[oó]n)\b/.test(value)) return "actuar";
   if (/^(crea|crear|agrega|agregar|nuevo|nueva)\b/.test(value) || /\b(crear|crea)\s+(contacto|cliente|lead|tarea|recordatorio)\b/.test(value)) return "crear";
   if (/^(analiza|analizar|resume|resumir|comparar)\b/.test(value) || /\b(análisis|analizar|analiza)\b/.test(value)) return "analizar";
   return "preguntar";

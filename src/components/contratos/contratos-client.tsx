@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Download, FileSignature, UserRound } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Download, FileSignature, Save, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,14 @@ type Contacto = {
   birthPlace?: string | null;
   occupation?: string | null;
   maritalStatus?: string | null;
+};
+
+type ContratoGuardado = {
+  id: string;
+  title: string;
+  template: string;
+  campos: Record<string, string>;
+  createdAt: string;
 };
 
 type Empresa = {
@@ -73,8 +81,16 @@ export function ContratosClient() {
   const [form, setForm] = useState<Formulario>(VACIO);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [descargando, setDescargando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [contactoId, setContactoId] = useState<string | null>(null);
+  const [guardados, setGuardados] = useState<ContratoGuardado[]>([]);
+
+  const cargarGuardados = useCallback(() => {
+    void fetch("/api/contratos").then((r) => r.ok ? r.json() : null).then((d: { contracts?: ContratoGuardado[] } | null) => setGuardados(d?.contracts ?? [])).catch(() => {});
+  }, []);
 
   useEffect(() => {
+    cargarGuardados();
     void fetch("/api/contacts").then((r) => r.ok ? r.json() : null).then((d: { contacts?: Contacto[] } | null) => setContactos(d?.contacts ?? [])).catch(() => {});
     void fetch("/api/settings/business").then((r) => r.ok ? r.json() : null).then((d: { settings?: Empresa } | null) => {
       const empresa = d?.settings;
@@ -85,7 +101,7 @@ export function ContratosClient() {
         rfcContratista: empresa.rfc ?? actual.rfcContratista,
       }));
     }).catch(() => {});
-  }, []);
+  }, [cargarGuardados]);
 
   function actualizar(campo: keyof Formulario, valor: string) {
     setForm((actual) => ({ ...actual, [campo]: valor }));
@@ -95,6 +111,7 @@ export function ContratosClient() {
     const notas = contacto.notes ?? "";
     const rfc = contacto.rfc || notas.match(/\bRFC[:\s]*([A-ZÑ&0-9]{12,13})\b/i)?.[1] || "";
     const direccion = contacto.address || notas.split(/\n/).find((linea) => /direcci[oó]n|domicilio/i.test(linea))?.replace(/^[^:：-]*[：:-]\s*/, "") || "";
+    setContactoId(contacto.id);
     setForm((actual) => ({
       ...actual,
       contratante: contacto.name,
@@ -130,21 +147,21 @@ export function ContratosClient() {
 
   const borrador = useMemo(() => renderContratoCorretaje(campos), [campos]);
 
-  async function descargar() {
+  async function descargarPdf(valores: Record<string, string>, nombre: string) {
     setDescargando(true);
     setMensaje(null);
     try {
       const res = await fetch("/api/contratos/pdf", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ campos, nombre: form.contratante || "corretaje" }),
+        body: JSON.stringify({ campos: valores, nombre }),
       });
       if (!res.ok) throw new Error("No se pudo generar el PDF.");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const enlace = document.createElement("a");
       enlace.href = url;
-      enlace.download = `contrato-${(form.contratante || "corretaje").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-")}.pdf`;
+      enlace.download = `contrato-${nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-") || "corretaje"}.pdf`;
       enlace.click();
       URL.revokeObjectURL(url);
       setMensaje("PDF descargado con el formato del contrato de corretaje.");
@@ -153,6 +170,61 @@ export function ContratosClient() {
     } finally {
       setDescargando(false);
     }
+  }
+
+  function descargar() {
+    void descargarPdf(campos, form.contratante || "corretaje");
+  }
+
+  async function guardar() {
+    setGuardando(true);
+    setMensaje(null);
+    try {
+      const res = await fetch("/api/contratos", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: form.contratante ? `Contrato de ${form.contratante}` : "Contrato de corretaje",
+          campos,
+          contactId: contactoId,
+        }),
+      });
+      if (!res.ok) throw new Error("No se pudo guardar el contrato.");
+      setMensaje("Contrato guardado en el historial.");
+      cargarGuardados();
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : "No se pudo guardar el contrato.");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  function cargar(contrato: ContratoGuardado) {
+    const c = contrato.campos;
+    setForm({
+      ...VACIO,
+      contratante: c.COMPRADOR ?? "",
+      rfcContratante: c.RFC_COMPRADOR ?? "",
+      telefono: c.TELEFONO ?? "",
+      direccion: c.DOMICILIO ?? "",
+      nacimiento: c.NACIMIENTO ?? "",
+      lugarNacimiento: c.LUGAR_NACIMIENTO ?? "",
+      ocupacion: c.OCUPACION ?? "",
+      estadoCivil: c.ESTADO_CIVIL ?? "",
+      contratista: c.CORREDORA ?? "",
+      rfcContratista: c.RFC_CORREDORA ?? "",
+      objeto: c.EMPRESA ?? "",
+      monto: c.MONTO ?? "",
+      fin: c.VIGENCIA ?? "",
+      inicio: c.FECHA_FIRMA ?? "",
+      clausulas: c.CLAUSULAS_ADICIONALES ?? "",
+    });
+    setMensaje(`Contrato "${contrato.title}" cargado.`);
+  }
+
+  async function eliminar(id: string) {
+    const res = await fetch(`/api/contratos/${id}`, { method: "DELETE" });
+    if (res.ok) cargarGuardados();
   }
 
   const filtrados = contactos.filter((contacto) =>
@@ -166,10 +238,39 @@ export function ContratosClient() {
           <h1 className="text-2xl font-semibold">Contratos</h1>
           <p className="text-sm text-muted-foreground">Genera un borrador con los datos del cliente y ajusta las partes importantes.</p>
         </div>
-        <Button disabled={descargando} onClick={() => void descargar()}><Download className="mr-2 h-4 w-4" /> {descargando ? "Generando PDF…" : "Descargar PDF"}</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" disabled={guardando} onClick={() => void guardar()}><Save className="mr-2 h-4 w-4" /> {guardando ? "Guardando…" : "Guardar contrato"}</Button>
+          <Button disabled={descargando} onClick={() => void descargar()}><Download className="mr-2 h-4 w-4" /> {descargando ? "Generando PDF…" : "Descargar PDF"}</Button>
+        </div>
       </header>
 
       {mensaje && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-2 text-sm text-success-text">{mensaje}</p>}
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Contratos guardados</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {guardados.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Todavía no hay contratos guardados.</p>
+          ) : (
+            <div className="space-y-1">
+              {guardados.map((contrato) => (
+                <div key={contrato.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
+                  <FileSignature className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{contrato.title}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(contrato.createdAt).toLocaleString()} · {contrato.template}</p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => cargar(contrato)}>Cargar</Button>
+                  <Button size="sm" variant="outline" disabled={descargando} onClick={() => void descargarPdf(contrato.campos, contrato.title)}><Download className="h-4 w-4" /> PDF</Button>
+                  <Button size="sm" variant="destructive" onClick={() => void eliminar(contrato.id)}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card>
