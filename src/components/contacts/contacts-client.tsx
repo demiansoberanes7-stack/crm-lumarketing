@@ -758,12 +758,18 @@ function EditDialog({
   const [commissionPercent, setCommissionPercent] = useState(
     contact.commissionRateBps == null ? "" : String(contact.commissionRateBps / 100)
   );
-  const [tab, setTab] = useState<"datos" | "seguimiento" | "detalle">("datos");
+  const [tab, setTab] = useState<"datos" | "contrato" | "seguimiento" | "detalle">("datos");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [phone, setPhone] = useState(contact.phone ?? "");
   const [assignedUserId, setAssignedUserId] = useState<string | null>(contact.assignedUserId ?? null);
   const [email, setEmail] = useState(((contact.ficha as Record<string, unknown>)?.email as string) ?? "");
+  const [rfc, setRfc] = useState(contact.rfc ?? "");
+  const [address, setAddress] = useState(contact.address ?? "");
+  const [birthDate, setBirthDate] = useState(contact.birthDate ?? "");
+  const [birthPlace, setBirthPlace] = useState(contact.birthPlace ?? "");
+  const [occupation, setOccupation] = useState(contact.occupation ?? "");
+  const [maritalStatus, setMaritalStatus] = useState(contact.maritalStatus ?? "");
   const [interests, setInterests] = useState(((contact.ficha as Record<string, unknown>)?.interests as string) ?? "");
   const originalEmail = ((contact.ficha as Record<string, unknown>)?.email as string) ?? "";
   const originalInterests = ((contact.ficha as Record<string, unknown>)?.interests as string) ?? "";
@@ -800,6 +806,12 @@ function EditDialog({
       ? Math.round(Math.max(0, Math.min(100, Number(commissionPercent))) * 100)
       : null;
     if (phone !== (contact.phone ?? "")) patch.phone = phone || null;
+    patch.rfc = rfc.trim() || null;
+    patch.address = address.trim() || null;
+    patch.birthDate = birthDate.trim() || null;
+    patch.birthPlace = birthPlace.trim() || null;
+    patch.occupation = occupation.trim() || null;
+    patch.maritalStatus = maritalStatus.trim() || null;
     if (assignedUserId !== (contact.assignedUserId ?? null)) patch.assignedUserId = assignedUserId;
     patch.medium = medium || null;
     patch.mediumDetail = medium === "red_social" ? mediumDetail || null : null;
@@ -824,6 +836,7 @@ function EditDialog({
 
   const tabs = [
     { id: "datos" as const, label: "Datos básicos" },
+    { id: "contrato" as const, label: "Datos del contrato" },
     { id: "seguimiento" as const, label: "Seguimiento" },
     { id: "detalle" as const, label: "Detalle" },
   ];
@@ -940,6 +953,35 @@ function EditDialog({
               onChange={(e) => setEmail(e.target.value)}
               placeholder="correo@ejemplo.com"
             />
+          </div>
+        </div>
+        <div className={tab === "contrato" ? "space-y-3" : "hidden"}>
+          <p className="text-xs text-muted-foreground">Estos datos se colocan solos en las plantillas de contratos.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium" htmlFor="edit-rfc">RFC</label>
+              <Input id="edit-rfc" value={rfc} onChange={(event) => setRfc(event.target.value)} placeholder="XAXX010101000" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium" htmlFor="edit-birthdate">Fecha de nacimiento</label>
+              <Input id="edit-birthdate" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} placeholder="28 de marzo de 1963" />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="text-sm font-medium" htmlFor="edit-address">Domicilio</label>
+              <Input id="edit-address" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Calle, número, colonia, CP, ciudad" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium" htmlFor="edit-birthplace">Lugar de nacimiento</label>
+              <Input id="edit-birthplace" value={birthPlace} onChange={(event) => setBirthPlace(event.target.value)} placeholder="Tijuana, Baja California" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium" htmlFor="edit-occupation">Ocupación</label>
+              <Input id="edit-occupation" value={occupation} onChange={(event) => setOccupation(event.target.value)} placeholder="Empleada" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium" htmlFor="edit-marital">Estado civil</label>
+              <Input id="edit-marital" value={maritalStatus} onChange={(event) => setMaritalStatus(event.target.value)} placeholder="Soltera" />
+            </div>
           </div>
         </div>
         <div className={tab === "seguimiento" ? "space-y-3" : "hidden"}>

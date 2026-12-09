@@ -743,6 +743,13 @@
       "when": 1796263000000,
       "tag": "0106_contact_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796703000000,
+      "tag": "0107_contact_contract_fields",
+      "breakpoints": true
     }
   ]
 }

@@ -1458,7 +1458,7 @@ async function agendaChecks() {
   {
     await api("/api/agent/profile", {
       method: "PUT",
-      body: JSON.stringify({ enabled: true }),
+      body: JSON.stringify({ enabled: true, maxResponseWaitSeconds: 0 }),
     });
     const encendido = await api("/api/agent/profile");
     ok(

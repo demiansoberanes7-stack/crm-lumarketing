@@ -1,0 +1,108 @@
+export const PLANTILLA_CORRETAJE = `CONTRATO DE CORRETAJE DE CESION DE DERECHOS DE CREDITO HIPOTECARIO Y LITIGIOSOS QUE CELEBRAN POR UNA PARTE {{CORREDORA}}, A QUIEN EN LO SUCESIVO SE LE DENOMINARA "LA CORREDORA" Y POR LA OTRA PARTE {{COMPRADOR}}, CON RFC {{RFC_COMPRADOR}}, A QUIEN EN LO SUCESIVO SE LE DENOMINARA "EL COMPRADOR", EN APEGO A LAS SIGUIENTES:
+
+D E C L A R A C I O N E S
+
+DECLARA "EL COMPRADOR":
+
+Que para los efectos de este contrato señala como su domicilio {{DOMICILIO}}, con número telefónico {{TELEFONO}}, que nació {{NACIMIENTO}}, {{OCUPACION}} y de estado civil {{ESTADO_CIVIL}}, originario de {{LUGAR_NACIMIENTO}}.
+
+Que previamente a la celebración de este contrato ha encargado los servicios que aquí formaliza con "LA CORREDORA", consistentes en la búsqueda de una inversión inmobiliaria o de adquisición de un crédito o hipoteca que pueda convertirse en un cobro mayor al precio de su adquisición o bien en la adjudicación de un bien inmueble con el que se garantiza dicho crédito, en lo sucesivo, para efectos de este contrato se denominará como "EL CORRETAJE".
+
+Que después del trabajo que ha realizado "LA CORREDORA" en su búsqueda, análisis y estudio, y después de haberle ofrecido varias opciones, de las cuales, ambas partes contratantes están de acuerdo en que una de las mejores opciones para los fines mencionados en la declaración anterior, es la adquisición del crédito identificado con la propiedad actual de la empresa {{EMPRESA}}, manifiesta que conoce y entiende los derechos de crédito hipotecario y litigiosos que está decidida a adquirir por conducto de "LA CORREDORA". Así mismo sabe que la garantía para la falta de pago de dicho crédito es el inmueble identificado como {{INMUEBLE}}, de esta ciudad, que está decidida adquirir por conducto de la CORREDORA.
+
+"EL COMPRADOR" manifiesta que los recursos con los que va a pagar las contraprestaciones que se estipulan en la cláusula segunda de este instrumento, son de procedencia lícita y que son de su peculio y que cuenta con plena disponibilidad de dicho importe.
+
+DECLARA "LA CORREDORA":
+
+Que cuenta con las facultades suficientes para celebrar este contrato, que está inscrito en el Registro Federal de Contribuyentes con el Número {{RFC_CORREDORA}}, que su domicilio es el ubicado en {{DOMICILIO_CORREDORA}}, que nació {{NACIMIENTO_CORREDORA}}, {{OCUPACION_CORREDORA}} y con teléfonos {{TELEFONOS_CORREDORA}}.
+
+Que conoce el crédito que a "EL COMPRADOR" pretende adquirir, así como la ubicación del inmueble en garantía de dicho crédito, y que estuvo de acuerdo llevar a cabo "EL CORRETAJE".
+
+Que cuenta con los elementos técnicos, humanos, conocimientos y equipos suficientes para llevar a cabo "EL CORRETAJE" y que se encuentra autorizado para instruir "LA CESION".
+
+III. DECLARAN AMBAS PARTES: En virtud de lo señalado en las declaraciones que anteceden, las partes están de acuerdo en celebrar el presente contrato sujetándose a las siguientes:
+
+C L A U S U L A S
+
+PRIMERA. OBJETO DEL CONTRATO. Por medio del presente contrato "EL COMPRADOR" formaliza "EL CORRETAJE" con "LA CORREDORA" y ésta a su vez se obliga a que "EL COMPRADOR" lleve a cabo "LA CESION" objeto de este contrato, para lo cual una vez que "EL COMPRADOR" realice los pagos mencionados en la cláusula segunda de este instrumento, mediante instrucción formal, se ratifique ante Notario Público.
+
+SEGUNDA. CONTRAPRESTACIONES. Se establece que "EL COMPRADOR" deberá pagar en un plazo no mayor al día {{FECHA_LIMITE}}, la cantidad de {{MONTO}}, cantidad que deberá ser pagada de la siguiente manera:
+
+Un pago a la firma de este instrumento por la cantidad de {{ENGANCHE}}, que "EL CORREDOR" manifiesta haber recibido con anterioridad en efectivo de completa conformidad, como forma de apartado y a su vez, sea parte del valor total de la cesión, sirviendo el presente instrumento como el recibo más eficaz que en derecho procede, por concepto de enganche de la operación o comisiones del corretaje.
+
+En caso de que durante el lapso de tiempo que transcurra entre la firma de este contrato y el ingreso de la oferta de compra ante la empresa dueña de los derechos objeto de este instrumento, llegara a no estar disponible para su venta por cualquier razón imputable a dicha empresa, sea porque la hayan vendido por conducto de otro intermediario, que haya pagado el deudor o pase cualquier eventualidad por la que no se pueda llevar a cabo esta operación, este enganche deberá ser devuelto íntegramente a "EL COMPRADOR".
+
+El pago del saldo por la cantidad de {{SALDO}} que "EL CORREDOR" manifiesta haber recibido para la liquidación de la cesión.
+
+En caso de realizar los depósitos con cheques, estos deberán ser cheques certificados o bien, en caso de ser cheques de caja, estos no deberán ser adquiridos en efectivo, solamente con cargo a una cuenta bancaria, por efectos de la legislación mexicana actual de protección contra el lavado de dinero.
+
+TERCERA. OBLIGACIONES Y DERECHOS. CREDITOS FISCALES, DERECHOS Y HONORARIOS. "EL COMPRADOR" se obliga a pagar de manera adicional a las contraprestaciones mencionadas en la cláusula inmediata anterior, los honorarios notariales de "LA CESION", los derechos de inscripción en el Registro Público de la Propiedad, el pago de los créditos fiscales que resulten (impuesto predial, agua, cuotas de mantenimiento del régimen en condominio, energía eléctrica y en fin, cualquier otro servicio se tenga contratado y que el deudor del crédito no haya cumplido), los honorarios de su abogado, todos los trámites en general, los gastos judiciales que resulten, impuestos, derechos y honorarios notariales en caso de que se adjudique el bien inmueble garantía del crédito que adquiere, aunque le hayan correspondido al deudor del crédito, y en general cualquier costo que resulte, en base al presupuesto de gastos que le fue proporcionado y que se adjunta a este instrumento, de manera enunciativa mas no limitativa. NO PROMOCION. "LA CORREDORA" se obliga a abstenerse de ofertar "LA CESION" con otros posibles compradores, mientras esté vigente este contrato.
+
+CUARTA. PLAZO DEL CONTRATO. Este contrato tendrá una vigencia hasta {{VIGENCIA}}, considerándose que "EL CORRETAJE" es contratado de forma exclusiva con "LA CORREDORA". Una vez transcurrido este plazo, "LA CORREDORA" podrá promover "LA CESION" con otro comprador o bien de común acuerdo con "LA COMPRADORA" ampliar el plazo de este contrato, para lo cual bastará la comunicación por escrito mediante una agenda a este contrato.
+
+QUINTA. EXCLUSIVIDAD. "LA COMPRADORA" no podrá adquirir "LA CESION" por cuenta propia ni por cuenta de terceros distintos a la intermediación de "LA CORREDORA" dentro del plazo establecido en la cláusula inmediata anterior. Ahora bien, en caso de que así lo hiciera, entonces "LA COMPRADORA" tendrá una penalidad equivalente al 50% (cincuenta por ciento) del monto estipulado en la cláusula segunda (enganche) de este instrumento en su punto 1 al CORREDOR por daños, perjuicios y gastos de corretaje. De igual manera esta penalidad aplicará en caso de que "EL COMPRADOR" rescinda este contrato por propia decisión o por causas que le sean imputables, por lo que no aplicará ninguna penalidad cuando las causas sean imputables a "LA CORREDORA" o la parte vendedora.
+
+SEXTA. RESPONSABILIDAD. "LA CORREDORA" no se responsabilizará con "LA COMPRADORA" por ningún problema de ninguna índole que deriven de "LA CESION" ya que "LA CORREDORA" solo actúa como intermediario y su trabajo culmina con la firma de "LA CESION" ante el Notario Público designado, pero "LA CORREDORA" sí se responsabilizará para brindar la asesoría necesaria, la devolución íntegra de su dinero por causas ajenas al COMPRADOR en caso de que no se firme ante el Notario designado "LA CESION" y para el apoyo que necesite éste o su abogado para cualquier duda, información o apoyo profesional inmobiliario y fiscal consecuente a la firma de "LA CESION".
+
+SEPTIMA. INTERVENCION DE TERCEROS. "EL COMPRADOR" autoriza a "LA CORREDORA" para que si lo considera conveniente, realice contratos con otros corredores o con terceros con el objeto de realizar "EL CORRETAJE" y/o agilizarlo y/o conseguir el monto de la contraprestación de "LA CESION", quedando "LA CORREDORA" en libertad de elegir a los que mejor convenga a sus intereses, en el entendido de que la relación y contraprestaciones con dichos corredores o terceros serán únicamente entre estos y "LA CORREDORA" y por lo tanto "LA COMPRADORA" no estará obligado a pagar ninguna contraprestación extra a lo estipulado en este contrato.
+
+OCTAVA. JURISDICCION. Para todo lo relativo a la interpretación, cumplimiento y ejecución de este contrato, las partes se someten a la jurisdicción de los Tribunales de la Ciudad de Tijuana, Baja California, por lo que las partes renuncian expresamente a cualquier otra jurisdicción que pudiera corresponderles por razón de sus domicilios presentes o futuros o por cualquier otra razón.
+
+NOVENA. RENUNCIA. Las partes declaran que han celebrado este contrato sin que existan vicios de voluntad o mala fe, por lo que renuncian a la acción de nulidad que derive de esas causas.
+
+{{CLAUSULAS_ADICIONALES}}
+
+Este contrato se firma por duplicado en la Ciudad de {{CIUDAD}}, a los {{FECHA_FIRMA}} días del mes de {{MES_FIRMA}} de {{ANIO_FIRMA}}.
+
+"LA CORREDORA"                                   "EL COMPRADOR"
+
+_____________________________                   _____________________________
+{{CORREDORA}}                                     {{COMPRADOR}}
+
+TESTIGOS
+
+_____________________________                   _____________________________
+{{TESTIGO_UNO}}                                   {{TESTIGO_DOS}}
+`;
+
+const CORREDORA_PREDETERMINADA = "CASAS ADJUDICADAS TIJUANA O GEORGINA LUGO ARGUELLES";
+const RFC_CORREDORA_PREDETERMINADO = "LUAG630328MSLGRR06";
+const DOMICILIO_CORREDORA_PREDETERMINADO = "Calle Manuel Acuña 19365-B-30, Colonia Otay, Tijuana, B.C., C.P. 22435";
+const TELEFONOS_CORREDORA_PREDETERMINADOS = "664-430-1100 y 664-879-9694";
+
+export type DatosContratoCorretaje = Record<string, string>;
+
+export function renderContratoCorretaje(datos: DatosContratoCorretaje): string {
+  const valores: Record<string, string> = {
+    CORREDORA: CORREDORA_PREDETERMINADA,
+    RFC_CORREDORA: RFC_CORREDORA_PREDETERMINADO,
+    DOMICILIO_CORREDORA: DOMICILIO_CORREDORA_PREDETERMINADO,
+    TELEFONOS_CORREDORA: TELEFONOS_CORREDORA_PREDETERMINADOS,
+    NACIMIENTO_CORREDORA: "28 de marzo de 1963",
+    OCUPACION_CORREDORA: "administradora y agente inmobiliario",
+    COMPRADOR: "________________",
+    RFC_COMPRADOR: "________________",
+    DOMICILIO: "________________",
+    TELEFONO: "________________",
+    NACIMIENTO: "________________",
+    LUGAR_NACIMIENTO: "________________",
+    OCUPACION: "________________",
+    ESTADO_CIVIL: "________________",
+    EMPRESA: "________________",
+    INMUEBLE: "________________",
+    MONTO: "$ ________________",
+    ENGANCHE: "$ ________________",
+    SALDO: "$ ________________",
+    FECHA_LIMITE: "________________",
+    VIGENCIA: "________________",
+    CIUDAD: "Tijuana, Baja California",
+    FECHA_FIRMA: "________________",
+    MES_FIRMA: "________________",
+    ANIO_FIRMA: "________________",
+    TESTIGO_UNO: "",
+    TESTIGO_DOS: "",
+    CLAUSULAS_ADICIONALES: "",
+    ...datos,
+  };
+  return PLANTILLA_CORRETAJE.replace(/\{\{([A-Z_]+)\}\}/g, (_, clave: string) => valores[clave] ?? "");
+}

@@ -6,12 +6,19 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { renderContratoCorretaje } from "@/server/contratos/plantilla-corretaje";
 
 type Contacto = {
   id: string;
   name: string;
   phone: string | null;
   notes: string | null;
+  rfc?: string | null;
+  address?: string | null;
+  birthDate?: string | null;
+  birthPlace?: string | null;
+  occupation?: string | null;
+  maritalStatus?: string | null;
 };
 
 type Empresa = {
@@ -27,6 +34,10 @@ type Formulario = {
   rfcContratante: string;
   telefono: string;
   direccion: string;
+  nacimiento: string;
+  lugarNacimiento: string;
+  ocupacion: string;
+  estadoCivil: string;
   contratista: string;
   rfcContratista: string;
   objeto: string;
@@ -42,6 +53,10 @@ const VACIO: Formulario = {
   rfcContratante: "",
   telefono: "",
   direccion: "",
+  nacimiento: "",
+  lugarNacimiento: "",
+  ocupacion: "",
+  estadoCivil: "",
   contratista: "",
   rfcContratista: "",
   objeto: "",
@@ -57,6 +72,7 @@ export function ContratosClient() {
   const [busqueda, setBusqueda] = useState("");
   const [form, setForm] = useState<Formulario>(VACIO);
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const [descargando, setDescargando] = useState(false);
 
   useEffect(() => {
     void fetch("/api/contacts").then((r) => r.ok ? r.json() : null).then((d: { contacts?: Contacto[] } | null) => setContactos(d?.contacts ?? [])).catch(() => {});
@@ -77,49 +93,66 @@ export function ContratosClient() {
 
   function elegirContacto(contacto: Contacto) {
     const notas = contacto.notes ?? "";
-    const rfc = notas.match(/\bRFC[:\s]*([A-ZÑ&0-9]{12,13})\b/i)?.[1] ?? "";
-    const direccion = notas.split(/\n/).find((linea) => /direcci[oó]n|domicilio/i.test(linea))?.replace(/^[^:：-]*[：:-]\s*/, "") ?? "";
+    const rfc = contacto.rfc || notas.match(/\bRFC[:\s]*([A-ZÑ&0-9]{12,13})\b/i)?.[1] || "";
+    const direccion = contacto.address || notas.split(/\n/).find((linea) => /direcci[oó]n|domicilio/i.test(linea))?.replace(/^[^:：-]*[：:-]\s*/, "") || "";
     setForm((actual) => ({
       ...actual,
       contratante: contacto.name,
       telefono: contacto.phone ?? "",
       rfcContratante: rfc,
       direccion,
+      nacimiento: contacto.birthDate ?? "",
+      lugarNacimiento: contacto.birthPlace ?? "",
+      ocupacion: contacto.occupation ?? "",
+      estadoCivil: contacto.maritalStatus ?? "",
     }));
     setMensaje(`Datos de ${contacto.name} cargados en el contrato.`);
   }
 
-  const borrador = useMemo(() => [
-    "CONTRATO",
-    "",
-    `ENTRE: ${form.contratista || "________________"}${form.rfcContratista ? `, RFC ${form.rfcContratista}` : ""}, en lo sucesivo "LA PARTE CONTRATISTA".`,
-    `Y: ${form.contratante || "________________"}${form.rfcContratante ? `, RFC ${form.rfcContratante}` : ""}${form.telefono ? `, teléfono ${form.telefono}` : ""}${form.direccion ? `, domicilio ${form.direccion}` : ""}, en lo sucesivo "EL CONTRATANTE".`,
-    "",
-    "OBJETO",
-    form.objeto || "________________",
-    "",
-    "MONTO Y CONDICIONES",
-    `${form.monto || "________________"} ${form.moneda}`,
-    "",
-    "VIGENCIA",
-    `Del ${form.inicio || "________________"} al ${form.fin || "________________"}.`,
-    "",
-    "CLÁUSULAS",
-    form.clausulas || "________________",
-    "",
-    "Firmado por ambas partes en la fecha indicada.",
-    "",
-    "_________________________                 _________________________",
-    "LA PARTE CONTRATISTA                      EL CONTRATANTE",
-  ].join("\n"), [form]);
+  const campos = useMemo(() => ({
+    CORREDORA: form.contratista,
+    RFC_CORREDORA: form.rfcContratista,
+    COMPRADOR: form.contratante,
+    RFC_COMPRADOR: form.rfcContratante,
+    DOMICILIO: form.direccion,
+    TELEFONO: form.telefono,
+    NACIMIENTO: form.nacimiento,
+    LUGAR_NACIMIENTO: form.lugarNacimiento,
+    OCUPACION: form.ocupacion,
+    ESTADO_CIVIL: form.estadoCivil,
+    EMPRESA: form.objeto,
+    MONTO: `${form.moneda} ${form.monto}`.trim(),
+    FECHA_LIMITE: form.fin,
+    VIGENCIA: form.fin,
+    CLAUSULAS_ADICIONALES: form.clausulas,
+    FECHA_FIRMA: form.inicio,
+  }), [form]);
 
-  function descargar() {
-    const url = URL.createObjectURL(new Blob([borrador], { type: "text/plain;charset=utf-8" }));
-    const enlace = document.createElement("a");
-    enlace.href = url;
-    enlace.download = `contrato-${(form.contratante || "borrador").toLowerCase().replace(/\s+/g, "-")}.txt`;
-    enlace.click();
-    URL.revokeObjectURL(url);
+  const borrador = useMemo(() => renderContratoCorretaje(campos), [campos]);
+
+  async function descargar() {
+    setDescargando(true);
+    setMensaje(null);
+    try {
+      const res = await fetch("/api/contratos/pdf", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ campos, nombre: form.contratante || "corretaje" }),
+      });
+      if (!res.ok) throw new Error("No se pudo generar el PDF.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = `contrato-${(form.contratante || "corretaje").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-")}.pdf`;
+      enlace.click();
+      URL.revokeObjectURL(url);
+      setMensaje("PDF descargado con el formato del contrato de corretaje.");
+    } catch (error) {
+      setMensaje(error instanceof Error ? error.message : "No se pudo generar el PDF.");
+    } finally {
+      setDescargando(false);
+    }
   }
 
   const filtrados = contactos.filter((contacto) =>
@@ -133,7 +166,7 @@ export function ContratosClient() {
           <h1 className="text-2xl font-semibold">Contratos</h1>
           <p className="text-sm text-muted-foreground">Genera un borrador con los datos del cliente y ajusta las partes importantes.</p>
         </div>
-        <Button onClick={descargar}><Download className="mr-2 h-4 w-4" /> Descargar borrador</Button>
+        <Button disabled={descargando} onClick={() => void descargar()}><Download className="mr-2 h-4 w-4" /> {descargando ? "Generando PDF…" : "Descargar PDF"}</Button>
       </header>
 
       {mensaje && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-2 text-sm text-success-text">{mensaje}</p>}
@@ -173,6 +206,18 @@ export function ContratosClient() {
                 </label>
                 <label className="space-y-1 text-xs text-muted-foreground">Domicilio
                   <Input value={form.direccion} onChange={(event) => actualizar("direccion", event.target.value)} placeholder="Calle y número" />
+                </label>
+                <label className="space-y-1 text-xs text-muted-foreground">Fecha de nacimiento
+                  <Input value={form.nacimiento} onChange={(event) => actualizar("nacimiento", event.target.value)} placeholder="28 de marzo de 1963" />
+                </label>
+                <label className="space-y-1 text-xs text-muted-foreground">Lugar de nacimiento
+                  <Input value={form.lugarNacimiento} onChange={(event) => actualizar("lugarNacimiento", event.target.value)} placeholder="Tijuana, Baja California" />
+                </label>
+                <label className="space-y-1 text-xs text-muted-foreground">Ocupación
+                  <Input value={form.ocupacion} onChange={(event) => actualizar("ocupacion", event.target.value)} placeholder="Empleada" />
+                </label>
+                <label className="space-y-1 text-xs text-muted-foreground">Estado civil
+                  <Input value={form.estadoCivil} onChange={(event) => actualizar("estadoCivil", event.target.value)} placeholder="Soltera" />
                 </label>
                 <label className="space-y-1 text-xs text-muted-foreground">Contratista
                   <Input value={form.contratista} onChange={(event) => actualizar("contratista", event.target.value)} placeholder="Nombre del negocio" />

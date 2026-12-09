@@ -29,6 +29,12 @@ export function serializeContact(
     name: c.name,
     phone: c.phone,
     notes: c.notes,
+    rfc: c.rfc,
+    address: c.address,
+    birthDate: c.birthDate,
+    birthPlace: c.birthPlace,
+    occupation: c.occupation,
+    maritalStatus: c.maritalStatus,
     channel: c.channel,
     estado: c.customerSince ? ("cliente" as const) : ("prospecto" as const),
     customerStatus: c.customerStatus as "activo" | "pausado" | "cerrado" | "perdido" | null,
@@ -318,6 +324,12 @@ export type UpdateContactInput = {
   name?: string;
   phone?: string | null;
   notes?: string | null;
+  rfc?: string | null;
+  address?: string | null;
+  birthDate?: string | null;
+  birthPlace?: string | null;
+  occupation?: string | null;
+  maritalStatus?: string | null;
   archived?: boolean;
   ficha?: Record<string, unknown>;
   medium?: unknown;
@@ -428,6 +440,12 @@ export async function updateContact(
     }
   }
   if (input.notes !== undefined) set.notes = input.notes;
+  if (input.rfc !== undefined) set.rfc = input.rfc || null;
+  if (input.address !== undefined) set.address = input.address || null;
+  if (input.birthDate !== undefined) set.birthDate = input.birthDate || null;
+  if (input.birthPlace !== undefined) set.birthPlace = input.birthPlace || null;
+  if (input.occupation !== undefined) set.occupation = input.occupation || null;
+  if (input.maritalStatus !== undefined) set.maritalStatus = input.maritalStatus || null;
   if (input.archived !== undefined) {
     set.archivedAt = input.archived ? new Date() : null;
   }

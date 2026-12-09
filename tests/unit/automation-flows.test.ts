@@ -41,4 +41,11 @@ describe("flujos visuales de automatización", () => {
     expect(client).not.toContain('subtype: "new_lead"');
     expect(client).toContain('subtype: "message_keyword"');
   });
+
+  it("acomoda los bloques y muestra las uniones con flechas", () => {
+    const client = leer("src", "components", "automations", "automation-flows-client.tsx");
+    expect(client).toContain("function acomodar(");
+    expect(client).toContain("Acomodar");
+    expect(client).toContain('markerEnd="url(#flow-arrow)"');
+  });
 });

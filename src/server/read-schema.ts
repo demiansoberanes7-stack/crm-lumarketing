@@ -22,6 +22,12 @@ export function ensureReadSchema(): Promise<void> {
       await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS customer_status varchar(20)`);
       await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS is_draft boolean NOT NULL DEFAULT false`);
       await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS commission_rate_bps integer`);
+      await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS rfc varchar(20)`);
+      await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS address text`);
+      await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS birth_date varchar(20)`);
+      await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS birth_place varchar(120)`);
+      await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS occupation varchar(120)`);
+      await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS marital_status varchar(30)`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS contact_org_draft_idx ON contact (organization_id, is_draft) WHERE is_draft = true`);
       await db.execute(sql`ALTER TABLE lead ADD COLUMN IF NOT EXISTS archived_at timestamp`);
       await db.execute(sql`ALTER TABLE lead ADD COLUMN IF NOT EXISTS is_primary boolean NOT NULL DEFAULT true`);

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  BadgeCheck, Filter, Link2, MessageSquare, MoveRight, Package, Play,
+  BadgeCheck, Filter, LayoutGrid, Link2, MessageSquare, MoveRight, Package, Play,
   Save, Send, StickyNote, Trash2, Workflow,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,36 @@ const PALETTE = [
 type Product = { id: string; name: string };
 type Stage = { id: string; name: string };
 type Conversation = { id: string; contact: { name: string } };
+
+function acomodar(flow: AutomationFlow): AutomationFlow {
+  const ids = new Set(flow.nodes.map((node) => node.id));
+  const entrantes = new Set(flow.edges.filter((edge) => ids.has(edge.to)).map((edge) => edge.to));
+  const cola = flow.nodes.filter((node) => !entrantes.has(node.id)).map((node) => node.id);
+  if (!cola.length && flow.nodes.length) cola.push(flow.nodes[0]!.id);
+  const nivel = new Map<string, number>();
+  const visitados = new Set<string>();
+  while (cola.length) {
+    const id = cola.shift()!;
+    if (visitados.has(id)) continue;
+    visitados.add(id);
+    const actual = nivel.get(id) ?? 0;
+    for (const edge of flow.edges.filter((item) => item.from === id)) {
+      nivel.set(edge.to, Math.max(nivel.get(edge.to) ?? 0, actual + 1));
+      cola.push(edge.to);
+    }
+  }
+  for (const node of flow.nodes) if (!nivel.has(node.id)) nivel.set(node.id, 0);
+  const porNivel = new Map<number, string[]>();
+  for (const node of flow.nodes) {
+    const d = nivel.get(node.id) ?? 0;
+    porNivel.set(d, [...(porNivel.get(d) ?? []), node.id]);
+  }
+  const posiciones = new Map<string, { x: number; y: number }>();
+  for (const [d, idsNivel] of porNivel) {
+    idsNivel.forEach((id, index) => posiciones.set(id, { x: 60 + d * 300, y: 60 + index * 130 }));
+  }
+  return { ...flow, nodes: flow.nodes.map((node) => ({ ...node, ...(posiciones.get(node.id) ?? {}) })) };
+}
 
 export function AutomationFlowsClient() {
   const [flow, setFlow] = useState<AutomationFlow>(emptyFlow);
@@ -67,11 +97,11 @@ export function AutomationFlowsClient() {
       type: item.type,
       subtype: item.subtype,
       label: item.label,
-      x: 120 + (flow.nodes.length % 3) * 250,
-      y: 120 + (flow.nodes.length % 4) * 120,
+      x: 60 + flow.nodes.length * 300,
+      y: 60,
       config: item.subtype === "message_keyword" || item.subtype === "keyword" ? { keywords: ["información"] } : {},
     };
-    setFlow((current) => ({ ...current, nodes: [...current.nodes, node] }));
+    setFlow((current) => acomodar({ ...current, nodes: [...current.nodes, node] }));
     setSelectedId(id);
   }
 
@@ -169,10 +199,12 @@ export function AutomationFlowsClient() {
   }
 
   function newFlow() {
-    setFlow(emptyFlow());
+    setFlow(acomodar(emptyFlow()));
     setSelectedId("action-1");
+    setSelectedEdgeId(null);
     setMessage(null);
     setError(null);
+    canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" });
   }
 
   async function test() {
@@ -221,6 +253,7 @@ export function AutomationFlowsClient() {
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <Input value={flow.name} onChange={(event) => setFlow((current) => ({ ...current, name: event.target.value }))} className="max-w-xs" aria-label="Nombre del flujo" />
         <Button size="sm" variant="outline" onClick={newFlow}>Nuevo flujo</Button>
+        <Button size="sm" variant="outline" title="Acomodar los bloques en orden de ejecución" onClick={() => { setFlow((current) => acomodar(current)); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}><LayoutGrid className="mr-1 h-4 w-4" /> Acomodar</Button>
         <Button size="sm" variant="outline" onClick={() => setFlow((current) => ({ ...current, enabled: !current.enabled }))}>
           {flow.enabled ? "Activo" : "Pausado"}
         </Button>
@@ -253,18 +286,24 @@ export function AutomationFlowsClient() {
           <p className="pt-3 text-xs font-semibold uppercase text-text-3">Flujos guardados</p>
           {flows.length === 0 ? <p className="text-xs text-text-3">Sin flujos guardados.</p> : flows.map((item) => (
             <div key={item.id} className="rounded-lg border bg-card p-2 text-xs">
-              <button type="button" className="w-full truncate text-left" onClick={() => { setFlow(item); setSelectedId(item.nodes[0]?.id ?? ""); }}>{item.name}</button>
+              <button type="button" className="w-full truncate text-left" onClick={() => { setFlow(acomodar(item)); setSelectedId(item.nodes[0]?.id ?? ""); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}>{item.name}</button>
               <button type="button" className="mt-1 text-danger-text" onClick={() => void fetch(`/api/automation-flows?id=${item.id}`, { method: "DELETE" }).then(loadFlows)}>Eliminar</button>
             </div>
           ))}
         </aside>
 
-        <div ref={canvasRef} className="relative overflow-auto bg-surface-bright" onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }}>
-          <div className="absolute left-4 top-4 z-10 text-xs text-text-3">
+        <div className="flex min-h-0 flex-col overflow-hidden">
+          <div className="shrink-0 border-b bg-card px-3 py-2 text-xs text-text-3">
             {wire ? "Suelta sobre la entrada del nodo destino" : "Arrastra la salida de un nodo hasta la entrada de otro · clic en una línea y Supr para borrarla"}
           </div>
-          <div className="relative min-h-[720px] min-w-[1000px]" style={{ backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>
+          <div ref={canvasRef} className="relative flex-1 overflow-auto bg-surface-bright" onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }}>
+          <div className="relative min-h-[720px] min-w-[1200px]" style={{ backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>
             <svg className="absolute inset-0 h-full w-full">
+              <defs>
+                <marker id="flow-arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+                  <path d="M 0 0 L 0 6 L 9 3 z" fill="var(--brand)" />
+                </marker>
+              </defs>
               {flow.edges.map((edge) => {
                 const from = flow.nodes.find((node) => node.id === edge.from);
                 const to = flow.nodes.find((node) => node.id === edge.to);
@@ -280,6 +319,7 @@ export function AutomationFlowsClient() {
                     fill="none"
                     stroke={selectedEdgeId === edge.id ? "var(--destructive)" : "var(--brand)"}
                     strokeWidth={selectedEdgeId === edge.id ? 4 : 2}
+                    markerEnd="url(#flow-arrow)"
                     className="cursor-pointer"
                     onClick={(event) => { event.stopPropagation(); setSelectedEdgeId(edge.id); }}
                   />
@@ -290,7 +330,7 @@ export function AutomationFlowsClient() {
                 if (!from) return null;
                 const x1 = from.x + NODE_WIDTH;
                 const y1 = from.y + NODE_HEIGHT / 2;
-                return <path d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${wire.x - 60} ${wire.y}, ${wire.x} ${wire.y}`} fill="none" stroke="var(--brand)" strokeWidth="2" strokeDasharray="6 4" />;
+                return <path d={`M ${x1} ${y1} C ${x1 + 60} ${y1}, ${wire.x - 60} ${wire.y}, ${wire.x} ${wire.y}`} fill="none" stroke="var(--brand)" strokeWidth="2" strokeDasharray="6 4" markerEnd="url(#flow-arrow)" />;
               })()}
             </svg>
             {flow.nodes.map((node) => {
@@ -328,6 +368,7 @@ export function AutomationFlowsClient() {
                 </div>
               );
             })}
+          </div>
           </div>
         </div>
 

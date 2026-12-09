@@ -142,18 +142,23 @@ export async function runFlowsForMessage(input: {
     if (existing.length) continue;
 
     const executionId = newId("automationExecution");
-    await db.insert(schema.automationExecution).values({
-      id: executionId,
-      organizationId: input.organizationId,
-      conversationId: input.conversationId,
-      ruleId,
-      triggeredBy: "message_keyword",
-      status: "running",
-      scheduledAt: new Date(),
-      startedAt: new Date(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    try {
+      await db.insert(schema.automationExecution).values({
+        id: executionId,
+        organizationId: input.organizationId,
+        conversationId: input.conversationId,
+        ruleId,
+        triggeredBy: "message_keyword",
+        status: "running",
+        scheduledAt: new Date(),
+        startedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") continue;
+      throw error;
+    }
 
     const visited = new Set<string>();
     const queue = [trigger.id];

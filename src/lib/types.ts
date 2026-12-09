@@ -117,6 +117,13 @@ export type ContactDto = {
   /** null en contactos que llegaron solo con BSUID (003). */
   phone: string | null;
   notes: string | null;
+  /** Datos civiles y fiscales usados por las plantillas de contratos. */
+  rfc?: string | null;
+  address?: string | null;
+  birthDate?: string | null;
+  birthPlace?: string | null;
+  occupation?: string | null;
+  maritalStatus?: string | null;
   /** Canal de transporte: whatsapp, instagram, messenger, tiktok, etc. */
   channel: string;
   /** Tipo comercial: prospecto o cliente. */

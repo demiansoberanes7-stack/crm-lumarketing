@@ -246,6 +246,13 @@ export const contact = pgTable(
       { onDelete: "set null" }
     ),
     notes: text("notes"),
+    /** Datos civiles y fiscales usados por las plantillas de contratos. */
+    rfc: varchar("rfc", { length: 20 }),
+    address: text("address"),
+    birthDate: varchar("birth_date", { length: 20 }),
+    birthPlace: varchar("birth_place", { length: 120 }),
+    occupation: varchar("occupation", { length: 120 }),
+    maritalStatus: varchar("marital_status", { length: 30 }),
     ficha: jsonb("ficha"),
     source: varchar("source", { length: 20 }),
     /** Producto comprado, solo cuando `source = 'compra'`. */
