@@ -151,6 +151,19 @@ export function ExpedientesClient() {
     });
   }
 
+  function irACarpeta(path: string | null) {
+    setActiveFolder(path);
+    setFolderName(path ?? "");
+    setFolderParent(path ?? "");
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function subirNivel() {
+    if (!activeFolder) return;
+    const partes = activeFolder.split("/");
+    irACarpeta(partes.length > 1 ? partes.slice(0, -1).join("/") : null);
+  }
+
   async function cambiarResponsable(assignedUserId: string | null) {
     if (!selected) return;
     setAssignmentError("");
@@ -287,9 +300,17 @@ export function ExpedientesClient() {
     const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
     return parent === (activeFolder ?? "");
   });
-  const currentDocuments = documents.filter((doc) => activeFolder
+  const documentosDirectos = documents.filter((doc) => activeFolder
     ? doc.folder === activeFolder
     : !doc.folder || doc.folder === "General");
+  const currentDocuments = documents.filter((doc) => activeFolder
+    ? doc.folder === activeFolder || doc.folder.startsWith(`${activeFolder}/`)
+    : !doc.folder || doc.folder === "General");
+  const documentosEnSubcarpetas = currentDocuments.length - documentosDirectos.length;
+
+  function documentosEnCarpeta(path: string) {
+    return documents.filter((doc) => doc.folder === path || doc.folder.startsWith(`${path}/`)).length;
+  }
 
   const navItems = [
     { id: "todos" as const, label: "Página principal", icon: Home },
@@ -325,8 +346,8 @@ export function ExpedientesClient() {
             <h1 className="text-2xl font-semibold">{tab === "todos" ? "Página principal" : "Expedientes"}</h1>
             <p className="text-sm text-muted-foreground">
               {tab === "todos"
-                ? "Documentos abiertos recientemente, en orden ascendente."
-                : "Expedientes del negocio, ordenados por nombre."}
+                ? "Documentos abiertos recientemente, del más antiguo al más reciente. Ábrelos desde un expediente para verlos aquí."
+                : "Cada expediente agrupa carpetas y PDF de un cliente o asunto. Ábrelo para organizar y descargar archivos."}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -339,20 +360,56 @@ export function ExpedientesClient() {
 
         {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
 
+        {!selected && (
+          <section data-expedientes-guia className="rounded-xl border bg-card p-4">
+            <h2 className="text-sm font-semibold">Cómo se llena un expediente</h2>
+            <p className="mb-3 text-xs text-muted-foreground">La alta es rápida; la organización de archivos se hace después, dentro del expediente.</p>
+            <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { titulo: "1 · Crea el expediente", texto: "Escribe un título y elige responsable. Se abre automáticamente al guardar." },
+                { titulo: "2 · Prepara las carpetas", texto: "Crea subcarpetas dentro de la raíz o de otra carpeta. Puedes hacerlo antes o después." },
+                { titulo: "3 · Sube los PDF", texto: "Arrastra el archivo o haz clic. Se guarda en la carpeta seleccionada y aparece en la lista." },
+                { titulo: "4 · Consulta y descarga", texto: "Haz clic en un documento para descargarlo; se agrega a tus documentos recientes." },
+              ].map((paso) => (
+                <li key={paso.titulo} className="rounded-lg bg-subtle p-3">
+                  <p className="text-xs font-semibold">{paso.titulo}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{paso.texto}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
         {selected && (
           <section data-expediente-abierto className="space-y-3">
-            <p className="flex items-center gap-1 text-xs text-muted-foreground">
-              <button type="button" className="hover:underline" onClick={() => { setActiveFolder(null); setFolderName(""); }}>Página principal</button>
-              <span>/</span><span>{selected.title}</span>
-              {activeFolder && <><span>/</span><span>{activeFolder.split("/").at(-1)}</span></>}
-            </p>
+            <nav aria-label="Ruta del expediente" className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+              <button type="button" className="hover:underline" onClick={() => irACarpeta(null)}>Raíz del expediente</button>
+              <span>/</span><span className="font-medium">{selected.title}</span>
+              {activeFolder && activeFolder.split("/").map((parte, indice, partes) => (
+                <span key={`${parte}-${indice}`} className="flex items-center gap-1">
+                  <span>/</span>
+                  <button type="button" className="hover:underline" onClick={() => irACarpeta(partes.slice(0, indice + 1).join("/"))}>{parte}</button>
+                </span>
+              ))}
+            </nav>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-xl font-semibold">{selected.title}</h2>
-                <p className="text-xs text-muted-foreground">Expediente {selected.scope} · {documents.length} documentos</p>
+                <p className="text-xs text-muted-foreground">Expediente {selected.scope} · {documents.length} documentos · Responsable: {selected.assignedUserName ?? "Sin asignar"}</p>
               </div>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>Cerrar</Button>
+              <div className="flex items-center gap-2">
+                {activeFolder && (
+                  <>
+                    <Button size="sm" variant="outline" onClick={subirNivel}>Subir un nivel</Button>
+                    <Button size="sm" variant="outline" onClick={() => irACarpeta(null)}>Ver raíz</Button>
+                  </>
+                )}
+                <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>Cerrar</Button>
+              </div>
             </div>
+            <p className="rounded-lg bg-subtle p-3 text-xs text-text-2">
+              Estás en <span className="font-semibold">{selected.title}</span>{activeFolder ? ` / ${activeFolder}` : " / raíz"}. Los archivos se guardan en la carpeta elegida antes de subirlos; si eliges «Expediente (raíz)», quedan sin carpeta.
+            </p>
             <div className="space-y-3 rounded-xl border bg-card p-4">
               <div className="max-w-sm">
                 <MemberPicker
@@ -367,6 +424,7 @@ export function ExpedientesClient() {
               {uploadError && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{uploadError}</p>}
               <div data-expediente-alta className="space-y-3">
                 <p className="kicker">1 · Elige dónde guardar</p>
+                <p className="text-xs text-muted-foreground">Selecciona la carpeta destino. El nombre del archivo es opcional: si lo dejas vacío usamos el nombre del PDF.</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-text-2" htmlFor="expediente-carpeta">Carpeta destino</label>
@@ -381,6 +439,7 @@ export function ExpedientesClient() {
                   </div>
                 </div>
                 <p className="kicker">2 · Arrastra o elige el PDF</p>
+                <p className="text-xs text-muted-foreground">Al soltarlo se sube de inmediato y aparece abajo, en la lista de archivos de esta carpeta.</p>
                 <label
                   onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
                   onDragLeave={() => setDragging(false)}
@@ -399,6 +458,7 @@ export function ExpedientesClient() {
                   />
                 </label>
                 <p className="kicker">3 · Crea una carpeta si la necesitas</p>
+                <p className="text-xs text-muted-foreground">La subcarpeta se crea dentro de la ubicación elegida. Luego haz clic en ella para entrar y guardar documentos ahí.</p>
               </div>
               <div className="grid gap-2 rounded-lg border border-dashed p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" data-expediente-subcarpetas>
                 <div className="space-y-1">
@@ -416,23 +476,35 @@ export function ExpedientesClient() {
                 {folderError && <p role="alert" className="text-xs text-danger-text sm:col-span-3">{folderError}</p>}
               </div>
               <div className="mt-4">
-                 <h3 className="mb-2 text-sm font-semibold">Carpetas</h3>
+                 <h3 className="mb-2 text-sm font-semibold">Carpetas en esta ubicación ({childFolders.length})</h3>
+                  <p className="mb-2 text-xs text-muted-foreground">Haz clic en una carpeta para entrar; la ruta y el destino de subida se actualizan.</p>
                   <div className="space-y-2">
                     {childFolders.map((carpeta) => (
-                    <button key={carpeta} type="button" data-expediente-carpeta={carpeta} onClick={() => { setActiveFolder(carpeta); setFolderName(carpeta); setFolderParent(carpeta); }} className="flex min-w-0 items-center gap-2 rounded-xl border bg-secondary p-3 text-left text-sm hover:bg-accent">
+                    <button key={carpeta} type="button" data-expediente-carpeta={carpeta} title={`Abrir carpeta ${carpeta}`} onClick={() => irACarpeta(carpeta)} className="flex min-w-0 items-center gap-2 rounded-xl border bg-secondary p-3 text-left text-sm hover:bg-accent">
                       <Folder className="h-5 w-5 shrink-0 text-muted-foreground" />
                       <span className="truncate">{carpeta.split("/").at(-1)}</span>
+                      <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{documentosEnCarpeta(carpeta)} PDF</span>
                     </button>
                   ))}
                   {childFolders.length === 0 && <p className="text-xs text-muted-foreground">Todavía no hay carpetas en esta ubicación.</p>}
                </div>
               </div>
               <div className="mt-4">
-                <h3 className="mb-2 text-sm font-semibold">Archivos {activeFolder ? `en ${activeFolder.split("/").at(-1)}` : "en la raíz"}</h3>
+                <h3 className="mb-2 text-sm font-semibold">Archivos {activeFolder ? `en ${activeFolder.split("/").at(-1)}` : "en la raíz"} ({currentDocuments.length})</h3>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  {documentosEnSubcarpetas > 0
+                    ? `Incluye ${documentosEnSubcarpetas} PDF de subcarpetas. Haz clic en «Descargar» para abrir cada archivo.`
+                    : "Haz clic en «Descargar» para abrir el PDF. La apertura queda registrada en la página principal."}
+                </p>
                 <div className="space-y-2">
                   {currentDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} />)}
                 </div>
-                {currentDocuments.length === 0 && <p className="text-xs text-muted-foreground">Sin documentos en esta carpeta.</p>}
+                {currentDocuments.length === 0 && (
+                  <div className="space-y-2 rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                    <p>Sin documentos en esta carpeta ni en sus subcarpetas.</p>
+                    <button type="button" className="font-medium text-brand-text hover:underline" onClick={() => irACarpeta(null)}>Ver la raíz del expediente</button>
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -440,19 +512,22 @@ export function ExpedientesClient() {
 
         {showNew && (
           <Card data-expediente-nuevo>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Nuevo expediente</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-end gap-2">
-              <div className="min-w-64 flex-1 space-y-1">
-                <label className="text-xs text-muted-foreground" htmlFor="expediente-titulo">Título</label>
-                <Input id="expediente-titulo" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Ej. Expediente cliente Lumark" />
-              </div>
-              <div className="min-w-56 flex-1">
-                <MemberPicker members={members} value={newAssignedUserId} onChange={setNewAssignedUserId} label="Responsable" emptyLabel="Sin asignar" />
-              </div>
-              <Button onClick={() => void crearExpediente()} disabled={!newTitle.trim()}>Crear expediente</Button>
-            </CardContent>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Nuevo expediente</CardTitle>
+            <p className="text-xs text-muted-foreground">Paso 1 · El título es obligatorio; el responsable es opcional y se puede cambiar después.</p>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-end gap-2">
+            <div className="min-w-64 flex-1 space-y-1">
+              <label className="text-xs text-muted-foreground" htmlFor="expediente-titulo">Título del expediente</label>
+              <Input id="expediente-titulo" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Ej. Expediente cliente Lumark" />
+              <p className="text-[11px] text-text-3">Usa un nombre que identifique al cliente o asunto; aparecerá en el listado.</p>
+            </div>
+            <div className="min-w-56 flex-1">
+              <MemberPicker members={members} value={newAssignedUserId} onChange={setNewAssignedUserId} label="Responsable" emptyLabel="Sin asignar" />
+            </div>
+            <Button onClick={() => void crearExpediente()} disabled={!newTitle.trim()}>Crear expediente</Button>
+            <p className="w-full text-[11px] text-text-3">Al crear, el expediente se abre solo y ya puedes empezar a subir documentos.</p>
+          </CardContent>
             {createError && <p role="alert" className="px-4 pb-3 text-sm text-danger-text">{createError}</p>}
           </Card>
         )}
