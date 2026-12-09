@@ -55,6 +55,13 @@ export async function listExpedienteFolders(input: {
     .orderBy(asc(schema.expedienteFolder.path));
 }
 
+export async function listAllExpedienteFolders(organizationId: string) {
+  await ensureExpedientesSchema();
+  return getDb().select().from(schema.expedienteFolder)
+    .where(scoped(schema.expedienteFolder.organizationId, organizationId))
+    .orderBy(asc(schema.expedienteFolder.path));
+}
+
 /** Crea los segmentos padre que falten y devuelve la ruta normalizada completa. */
 export async function ensureExpedienteFolderPath(input: {
   organizationId: string;

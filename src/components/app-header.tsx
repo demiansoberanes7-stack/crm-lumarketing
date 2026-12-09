@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, ChevronDown, Search, Sparkles } from "lucide-react";
+import { Bell, Building2, ChevronDown, Search, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
 import { breadcrumbsFor } from "@/config/nav";
@@ -76,6 +77,7 @@ export function AppHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5">
+        <OrganizationSwitcher currentName={branding.name} />
         <button
           type="button"
           onClick={onOpenSearch}
@@ -121,5 +123,54 @@ export function AppHeader({
         <ThemeToggle initial={theme} className="min-h-9 min-w-9 rounded-lg hover:bg-accent" />
       </div>
     </header>
+  );
+}
+
+type OrganizationOption = { id: string; name: string; active: boolean };
+
+function OrganizationSwitcher({ currentName }: { currentName: string }) {
+  const [organizations, setOrganizations] = useState<OrganizationOption[]>([]);
+  const [switching, setSwitching] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/settings/organizations")
+      .then((response) => response.ok ? response.json() as Promise<{ organizations?: OrganizationOption[] }> : null)
+      .then((data) => {
+        if (!cancelled) setOrganizations(data?.organizations ?? []);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  if (organizations.length < 2) return null;
+
+  async function switchOrganization(organizationId: string) {
+    const current = organizations.find((organization) => organization.active)?.id;
+    if (!organizationId || organizationId === current || switching) return;
+    setSwitching(true);
+    const response = await fetch("/api/settings/organizations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ organizationId }),
+    }).catch(() => null);
+    if (response?.ok) window.location.reload();
+    setSwitching(false);
+  }
+
+  return (
+    <label className="hidden items-center gap-1.5 rounded-lg border border-border bg-subtle px-2 text-xs text-text-2 lg:flex" title={`Negocio activo: ${currentName}`}>
+      <Building2 className="h-3.5 w-3.5 shrink-0" />
+      <span className="sr-only">Negocio activo</span>
+      <select
+        aria-label="Cambiar negocio activo"
+        value={organizations.find((organization) => organization.active)?.id ?? ""}
+        disabled={switching}
+        onChange={(event) => void switchOrganization(event.target.value)}
+        className="max-w-36 bg-transparent py-1.5 text-xs font-medium outline-none"
+      >
+        {organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+      </select>
+    </label>
   );
 }

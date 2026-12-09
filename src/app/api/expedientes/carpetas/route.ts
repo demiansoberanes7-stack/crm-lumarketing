@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
-import { listExpedienteFolders, createExpedienteSubfolder } from "@/server/expedientes/folders";
+import { listAllExpedienteFolders, listExpedienteFolders, createExpedienteSubfolder } from "@/server/expedientes/folders";
 
 export const dynamic = "force-dynamic";
 const scopeSchema = z.enum(["contrato", "cliente", "expediente"]);
 
 export const GET = withAuth(async (session, req: Request) => {
   const query = new URL(req.url).searchParams;
+  if (query.get("all") === "true") {
+    return Response.json({ folders: await listAllExpedienteFolders(session.organizationId) });
+  }
   const scope = scopeSchema.safeParse(query.get("scope"));
   const ownerId = query.get("ownerId")?.trim();
   if (!scope.success || !ownerId) return apiError(422, "invalid_scope", "Scope u ownerId inválidos.");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   BadgeCheck, Filter, LayoutGrid, Link2, MessageSquare, MoveRight, Package, Play,
   Save, Send, StickyNote, Trash2, Workflow,
@@ -84,6 +84,26 @@ function acomodar(flow: AutomationFlow): AutomationFlow {
   return { ...flow, nodes: flow.nodes.map((node) => ({ ...node, ...(posiciones.get(node.id) ?? {}) })) };
 }
 
+export function problemasFlujo(flow: AutomationFlow): string[] {
+  const problemas: string[] = [];
+  const disparo = flow.nodes.find((node) => node.type === "trigger");
+  if (!disparo) {
+    problemas.push("Agrega un bloque de disparo.");
+  } else {
+    if (!disparo.config?.keywords?.length) problemas.push("Escribe las palabras clave del disparo.");
+    if (!flow.edges.some((edge) => edge.from === disparo.id)) problemas.push("Conecta el disparo con una acción.");
+  }
+  const acciones = flow.nodes.filter((node) => node.type === "action" || node.type === "condition");
+  if (!acciones.length) problemas.push("Agrega al menos una acción.");
+  for (const nodo of acciones) {
+    if (nodo.subtype === "send_product" && !nodo.config?.productId) problemas.push(`Elige el producto en «${nodo.label}».`);
+    if ((nodo.subtype === "reply" || nodo.subtype === "add_note") && !nodo.config?.text?.trim()) problemas.push(`Escribe el texto en «${nodo.label}».`);
+    if (nodo.subtype === "move_stage" && !nodo.config?.stageId) problemas.push(`Elige la etapa en «${nodo.label}».`);
+    if (!flow.edges.some((edge) => edge.from === nodo.id || edge.to === nodo.id)) problemas.push(`Conecta «${nodo.label}».`);
+  }
+  return problemas;
+}
+
 export function AutomationFlowsClient() {
   const [flow, setFlow] = useState<AutomationFlow>(emptyFlow);
   const [flows, setFlows] = useState<AutomationFlow[]>([]);
@@ -102,6 +122,7 @@ export function AutomationFlowsClient() {
   const dragRef = useRef<{ id: string; pointerX: number; pointerY: number; x: number; y: number } | null>(null);
   const linkingRef = useRef<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const problemas = useMemo(() => problemasFlujo(flow), [flow]);
 
   const loadFlows = useCallback(async () => {
     const res = await fetch("/api/automation-flows").catch(() => null);
@@ -111,9 +132,26 @@ export function AutomationFlowsClient() {
 
   useEffect(() => {
     void loadFlows();
-    void fetch("/api/catalog?limit=500").then((r) => r.ok ? r.json() : null).then((d: { products?: Product[] } | null) => setProducts(d?.products ?? [])).catch(() => {});
+    void fetch("/api/catalog?limit=500").then((r) => r.ok ? r.json() : null).then((d: { products?: Product[] } | null) => {
+      const lista = d?.products ?? [];
+      setProducts(lista);
+      setFlow((current) => {
+        const pendiente = current.nodes.find((node) => node.subtype === "send_product" && !node.config?.productId);
+        if (!pendiente || !lista.length) return current;
+        return {
+          ...current,
+          nodes: current.nodes.map((node) => node.id === pendiente.id
+            ? { ...node, config: { ...node.config, productId: lista[0]!.id } }
+            : node),
+        };
+      });
+    }).catch(() => {});
     void fetch("/api/pipeline/stages").then((r) => r.ok ? r.json() : null).then((d: { stages?: Stage[] } | null) => setStages(d?.stages ?? [])).catch(() => {});
-    void fetch("/api/conversations").then((r) => r.ok ? r.json() : null).then((d: { conversations?: Conversation[] } | null) => setConversations(d?.conversations ?? [])).catch(() => {});
+    void fetch("/api/conversations").then((r) => r.ok ? r.json() : null).then((d: { conversations?: Conversation[] } | null) => {
+      const lista = d?.conversations ?? [];
+      setConversations(lista);
+      setTestConversationId((actual) => actual || lista[0]?.id || "");
+    }).catch(() => {});
   }, [loadFlows]);
 
   useEffect(() => {
@@ -216,6 +254,11 @@ export function AutomationFlowsClient() {
   }, [selectedEdgeId]);
 
   async function save(): Promise<boolean> {
+    const pendientes = problemasFlujo(flow);
+    if (pendientes.length) {
+      setError(`Completa el flujo antes de guardar: ${pendientes.join(" ")}`);
+      return false;
+    }
     setSaving(true);
     setError(null);
     setMessage(null);
@@ -332,7 +375,11 @@ export function AutomationFlowsClient() {
 
         <div className="flex min-h-0 flex-col overflow-hidden">
           <div className="shrink-0 border-b bg-card px-3 py-2 text-xs text-text-3">
-            {wire ? "Suelta sobre la entrada del nodo destino" : "Arrastra la salida de un nodo hasta la entrada de otro · clic en una línea y Supr para borrarla"}
+            {wire
+              ? "Suelta sobre la entrada del nodo destino"
+              : problemas.length
+                ? `Pendiente: ${problemas[0]} · Arrastra la salida de un nodo hasta la entrada de otro`
+                : "Listo para guardar y probar · Arrastra la salida de un nodo hasta la entrada de otro · clic en una línea y Supr para borrarla"}
           </div>
           <div ref={canvasRef} className="relative flex-1 overflow-auto bg-surface-bright" onPointerMove={onPointerMove} onPointerUp={() => { dragRef.current = null; }}>
           <div className="relative min-h-[720px] min-w-[1200px]" style={{ backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>

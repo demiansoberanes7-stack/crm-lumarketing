@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, FileText, Folder, FolderOpen, Home, Plus, UploadCloud } from "lucide-react";
+import { Download, FileText, Folder, FolderOpen, FolderPlus, Home, Plus, UploadCloud } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,8 @@ import { MemberPicker, type CrmMember } from "@/components/member-picker";
 
 type Documento = {
   id: string;
+  scope: "contrato" | "cliente" | "expediente";
+  ownerId: string;
   folder: string;
   name: string;
   bytes: number;
@@ -60,12 +63,16 @@ export function ExpedientesClient() {
   const [selected, setSelected] = useState<Selected | null>(null);
   const [documents, setDocuments] = useState<Documento[]>([]);
   const [folders, setFolders] = useState<ExpedienteFolder[]>([]);
+  const [libraryDocuments, setLibraryDocuments] = useState<Documento[]>([]);
+  const [libraryFolders, setLibraryFolders] = useState<ExpedienteFolder[]>([]);
+  const [libraryFolder, setLibraryFolder] = useState<string | null>(null);
   const [activeFolder, setActiveFolder] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState("");
   const [folderError, setFolderError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const subfolderRef = useRef<HTMLInputElement>(null);
   const [folderName, setFolderName] = useState("");
   const [folderParent, setFolderParent] = useState("");
   const [subfolderName, setSubfolderName] = useState("");
@@ -97,6 +104,10 @@ export function ExpedientesClient() {
         fetch("/api/expedientes").catch(() => null),
         fetch("/api/members").catch(() => null),
       ]);
+      const [libraryDocumentsRes, libraryFoldersRes] = await Promise.all([
+        fetch("/api/expedientes/documentos?all=true").catch(() => null),
+        fetch("/api/expedientes/carpetas?all=true").catch(() => null),
+      ]);
       if (dossiersRes?.ok) {
         const dossiersData = (await dossiersRes.json()) as { dossiers: Dossier[] };
         setDossiers((dossiersData.dossiers ?? []).sort((a, b) => a.title.localeCompare(b.title)));
@@ -108,6 +119,14 @@ export function ExpedientesClient() {
       if (membersRes?.ok) {
         const data = await membersRes.json() as { members: CrmMember[] };
         setMembers(data.members ?? []);
+      }
+      if (libraryDocumentsRes?.ok) {
+        const data = await libraryDocumentsRes.json() as { documents: Documento[] };
+        setLibraryDocuments(data.documents ?? []);
+      }
+      if (libraryFoldersRes?.ok) {
+        const data = await libraryFoldersRes.json() as { folders: ExpedienteFolder[] };
+        setLibraryFolders(data.folders ?? []);
       }
     })();
     try {
@@ -162,6 +181,12 @@ export function ExpedientesClient() {
     if (!activeFolder) return;
     const partes = activeFolder.split("/");
     irACarpeta(partes.length > 1 ? partes.slice(0, -1).join("/") : null);
+  }
+
+  function nuevaCarpetaAqui() {
+    setFolderParent(activeFolder ?? "");
+    subfolderRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    subfolderRef.current?.focus();
   }
 
   async function cambiarResponsable(assignedUserId: string | null) {
@@ -292,10 +317,43 @@ export function ExpedientesClient() {
   const dossiersVisibles = dossiers.filter((dossier) =>
     !queryLower || dossier.title.toLowerCase().includes(queryLower)
   );
+  const libraryFolderPaths = Array.from(new Set([
+    ...libraryFolders.map((folder) => folder.path),
+    ...libraryDocuments.map((doc) => doc.folder).filter((folder) => Boolean(folder) && folder !== "General"),
+  ])).sort((a, b) => a.localeCompare(b, "es-MX", { numeric: true }));
+  const libraryChildFolders = libraryFolderPaths.filter((path) => {
+    const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    return parent === (libraryFolder ?? "");
+  });
+  const libraryDirectDocuments = libraryDocuments.filter((doc) => libraryFolder
+    ? doc.folder === libraryFolder
+    : !doc.folder || doc.folder === "General");
+  const libraryNestedDocuments = libraryDocuments.filter((doc) => libraryFolder
+    ? doc.folder.startsWith(`${libraryFolder}/`)
+    : false);
+
+  function libraryFolderDocumentCount(path: string) {
+    return libraryDocuments.filter((doc) => doc.folder === path || doc.folder.startsWith(`${path}/`)).length;
+  }
+
+  function libraryFolderCount(path: string) {
+    return libraryFolderPaths.filter((folder) => folder.startsWith(`${path}/`) && !folder.slice(path.length + 1).includes("/")).length;
+  }
+
+  function openLibraryFolder(path: string | null) {
+    setLibraryFolder(path);
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function libraryUp() {
+    if (!libraryFolder) return;
+    const parts = libraryFolder.split("/");
+    openLibraryFolder(parts.length > 1 ? parts.slice(0, -1).join("/") : null);
+  }
   const folderPaths = Array.from(new Set([
     ...folders.map((folder) => folder.path),
     ...documents.map((doc) => doc.folder).filter((folder) => Boolean(folder) && folder !== "General"),
-  ])).sort();
+  ])).sort((a, b) => a.localeCompare(b, "es-MX", { numeric: true }));
   const childFolders = folderPaths.filter((path) => {
     const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
     return parent === (activeFolder ?? "");
@@ -310,6 +368,10 @@ export function ExpedientesClient() {
 
   function documentosEnCarpeta(path: string) {
     return documents.filter((doc) => doc.folder === path || doc.folder.startsWith(`${path}/`)).length;
+  }
+
+  function subcarpetasEnCarpeta(path: string) {
+    return folderPaths.filter((folder) => folder.startsWith(`${path}/`) && !folder.slice(path.length + 1).includes("/")).length;
   }
 
   const navItems = [
@@ -346,7 +408,7 @@ export function ExpedientesClient() {
             <h1 className="text-2xl font-semibold">{tab === "todos" ? "Página principal" : "Expedientes"}</h1>
             <p className="text-sm text-muted-foreground">
               {tab === "todos"
-                ? "Documentos abiertos recientemente, del más antiguo al más reciente. Ábrelos desde un expediente para verlos aquí."
+                 ? "Documentos recientes y archivos disponibles en la organización, aunque todavía no tengan expediente."
                 : "Cada expediente agrupa carpetas y PDF de un cliente o asunto. Ábrelo para organizar y descargar archivos."}
             </p>
           </div>
@@ -470,38 +532,48 @@ export function ExpedientesClient() {
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs text-muted-foreground" htmlFor="expediente-subfolder-name">Nombre de la subcarpeta</label>
-                  <Input id="expediente-subfolder-name" value={subfolderName} onChange={(e) => setSubfolderName(e.target.value)} placeholder="Ej. Identificaciones" />
+                  <Input ref={subfolderRef} id="expediente-subfolder-name" value={subfolderName} onChange={(e) => setSubfolderName(e.target.value)} placeholder="Ej. Identificaciones" />
                 </div>
                 <Button size="sm" variant="outline" disabled={!subfolderName.trim()} onClick={() => void crearSubcarpeta()}>Crear carpeta</Button>
                 {folderError && <p role="alert" className="text-xs text-danger-text sm:col-span-3">{folderError}</p>}
               </div>
               <div className="mt-4">
-                 <h3 className="mb-2 text-sm font-semibold">Carpetas en esta ubicación ({childFolders.length})</h3>
-                  <p className="mb-2 text-xs text-muted-foreground">Haz clic en una carpeta para entrar; la ruta y el destino de subida se actualizan.</p>
-                  <div className="space-y-2">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold">Carpetas en esta ubicación ({childFolders.length})</h3>
+                    <p className="text-xs text-muted-foreground">Ordenadas por nombre A-Z. Haz clic en una para entrar y ver lo que hay dentro.</p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={nuevaCarpetaAqui}><FolderPlus className="mr-1.5 h-4 w-4" /> Nueva carpeta aquí</Button>
+                </div>
+                {childFolders.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     {childFolders.map((carpeta) => (
-                    <button key={carpeta} type="button" data-expediente-carpeta={carpeta} title={`Abrir carpeta ${carpeta}`} onClick={() => irACarpeta(carpeta)} className="flex min-w-0 items-center gap-2 rounded-xl border bg-secondary p-3 text-left text-sm hover:bg-accent">
-                      <Folder className="h-5 w-5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">{carpeta.split("/").at(-1)}</span>
-                      <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{documentosEnCarpeta(carpeta)} PDF</span>
+                    <button key={carpeta} type="button" data-expediente-carpeta={carpeta} title={`Abrir carpeta ${carpeta}`} onClick={() => irACarpeta(carpeta)} className={cn("flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-brand hover:bg-accent", activeFolder === carpeta && "border-brand bg-accent")}>
+                      <span className="shrink-0 rounded-lg bg-brand-soft p-2"><Folder className="h-5 w-5 text-brand-text" /></span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{carpeta.split("/").at(-1)}</span>
+                        <span className="block text-[11px] text-muted-foreground">{subcarpetasEnCarpeta(carpeta)} carpetas · {documentosEnCarpeta(carpeta)} PDF</span>
+                      </span>
                     </button>
                   ))}
-                  {childFolders.length === 0 && <p className="text-xs text-muted-foreground">Todavía no hay carpetas en esta ubicación.</p>}
-               </div>
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">Todavía no hay carpetas en esta ubicación. Usa «Nueva carpeta aquí» para crear la primera.</p>
+                )}
               </div>
               <div className="mt-4">
-                <h3 className="mb-2 text-sm font-semibold">Archivos {activeFolder ? `en ${activeFolder.split("/").at(-1)}` : "en la raíz"} ({currentDocuments.length})</h3>
+                <h3 className="mb-2 text-sm font-semibold">Archivos {activeFolder ? `en ${activeFolder.split("/").at(-1)}` : "en la raíz"} ({documentosDirectos.length})</h3>
                 <p className="mb-2 text-xs text-muted-foreground">
                   {documentosEnSubcarpetas > 0
-                    ? `Incluye ${documentosEnSubcarpetas} PDF de subcarpetas. Haz clic en «Descargar» para abrir cada archivo.`
+                    ? `Hay ${documentosEnSubcarpetas} PDF más en subcarpetas. Entra a cada carpeta para verlos, como en Drive.`
                     : "Haz clic en «Descargar» para abrir el PDF. La apertura queda registrada en la página principal."}
                 </p>
                 <div className="space-y-2">
-                  {currentDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} />)}
+                  {documentosDirectos.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} />)}
                 </div>
-                {currentDocuments.length === 0 && (
+                {documentosDirectos.length === 0 && (
                   <div className="space-y-2 rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-                    <p>Sin documentos en esta carpeta ni en sus subcarpetas.</p>
+                    <p>Sin documentos directos en esta carpeta. {documentosEnSubcarpetas > 0 ? "Revisa las carpetas de arriba." : ""}</p>
                     <button type="button" className="font-medium text-brand-text hover:underline" onClick={() => irACarpeta(null)}>Ver la raíz del expediente</button>
                   </div>
                 )}
@@ -533,7 +605,30 @@ export function ExpedientesClient() {
         )}
 
         {tab === "todos" && !selected && (
-          <section data-expedientes-recientes>
+          <section data-expedientes-recientes className="space-y-5">
+            {(libraryDocuments.length > 0 || libraryFolders.length > 0) && (
+              <div data-expedientes-biblioteca className="space-y-3 rounded-xl border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold">Documentos y carpetas disponibles</h2>
+                    <p className="text-xs text-muted-foreground">Aquí aparecen también los PDF que aún no están ligados a un expediente.</p>
+                  </div>
+                  {libraryFolder && <div className="flex items-center gap-2"><Button size="sm" variant="outline" onClick={libraryUp}>Subir un nivel</Button><Button size="sm" variant="outline" onClick={() => openLibraryFolder(null)}>Ver raíz</Button></div>}
+                </div>
+                <nav aria-label="Ruta de documentos" className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                  <button type="button" className="hover:underline" onClick={() => openLibraryFolder(null)}>Todos los documentos</button>
+                  {libraryFolder && libraryFolder.split("/").map((part, index, parts) => <span key={`${part}-${index}`} className="flex items-center gap-1"><span>/</span><button type="button" className="hover:underline" onClick={() => openLibraryFolder(parts.slice(0, index + 1).join("/"))}>{part}</button></span>)}
+                </nav>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  {libraryChildFolders.map((folder) => <button key={folder} type="button" data-expediente-biblioteca-carpeta={folder} onClick={() => openLibraryFolder(folder)} className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-brand hover:bg-accent"><span className="shrink-0 rounded-lg bg-brand-soft p-2"><Folder className="h-5 w-5 text-brand-text" /></span><span className="min-w-0"><span className="block truncate text-sm font-medium">{folder.split("/").at(-1)}</span><span className="block text-[11px] text-muted-foreground">{libraryFolderCount(folder)} carpetas · {libraryFolderDocumentCount(folder)} PDF</span></span></button>)}
+                </div>
+                <div className="space-y-2">
+                  {libraryDirectDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} />)}
+                </div>
+                {libraryDirectDocuments.length === 0 && libraryNestedDocuments.length === 0 && <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">No hay documentos directamente en esta ubicación.</p>}
+                {libraryFolder && libraryDirectDocuments.length === 0 && libraryNestedDocuments.length > 0 && <p className="text-xs text-muted-foreground">Hay {libraryNestedDocuments.length} PDF en subcarpetas. Entra a una carpeta para verlos.</p>}
+              </div>
+            )}
             <h2 className="mb-2 text-sm font-semibold">Documentos abiertos recientemente</h2>
             {recentVisibles.length === 0 ? (
               <p className="text-sm text-muted-foreground">Todavía no has abierto documentos. Ábrelos desde un expediente para verlos aquí.</p>

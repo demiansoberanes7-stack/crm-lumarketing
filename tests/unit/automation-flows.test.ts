@@ -42,6 +42,15 @@ describe("flujos visuales de automatización", () => {
     expect(client).toContain('subtype: "message_keyword"');
   });
 
+  it("impide guardar flujos incompletos y completa producto y chat automáticamente", () => {
+    const client = leer("src", "components", "automations", "automation-flows-client.tsx");
+    expect(client).toContain("export function problemasFlujo(");
+    expect(client).toContain("Elige el producto en");
+    expect(client).toContain("Completa el flujo antes de guardar");
+    expect(client).toContain("productId: lista[0]!.id");
+    expect(client).toContain("setTestConversationId((actual) => actual || lista[0]?.id || \"\")");
+  });
+
   it("acomoda los bloques y muestra las uniones con flechas", () => {
     const client = leer("src", "components", "automations", "automation-flows-client.tsx");
     expect(client).toContain("function acomodar(");

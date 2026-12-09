@@ -29,7 +29,12 @@ export const requireSession = cache(async (): Promise<SessionContext> => {
   if (!session) throw new UnauthorizedError();
   // La sesión puede crearse antes de que la membresía exista (registro
   // inicial) — la membresía en BD es la fuente de verdad de org + rol.
-  const membership = await resolveMembership(session.user.id);
+  // Better Auth conserva la organización activa en la sesión. Respetarla es
+  // imprescindible cuando el mismo usuario pertenece a varios negocios;
+  // la primera membresía solo sirve para sesiones antiguas sin ese campo.
+  const activeOrganizationId = (session as typeof session & { activeOrganizationId?: string | null }).activeOrganizationId;
+  const membership = await resolveMembership(session.user.id, activeOrganizationId)
+    ?? await resolveMembership(session.user.id);
   if (!membership) {
     throw new UnauthorizedError("Sesión sin organización activa");
   }

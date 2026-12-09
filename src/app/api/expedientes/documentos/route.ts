@@ -21,8 +21,16 @@ function esPdf(bytes: Uint8Array): boolean {
 export const GET = withAuth(async (session, req: Request) => {
   await ensureExpedientesSchema();
   const url = new URL(req.url);
+  const all = url.searchParams.get("all") === "true";
   const scope = url.searchParams.get("scope") ?? "";
   const ownerId = url.searchParams.get("ownerId") ?? "";
+  if (all) {
+    const documents = await getDb()
+      .select()
+      .from(schema.expedienteDocumento)
+      .where(scoped(schema.expedienteDocumento.organizationId, session.organizationId));
+    return Response.json({ documents });
+  }
   if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
     return apiError(422, "invalid_scope", "Scope u ownerId inválidos");
   }

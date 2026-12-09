@@ -1,4 +1,4 @@
-import { asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import type { StageKind } from "@/lib/types";
@@ -220,7 +220,8 @@ export async function resolveActiveOrganizationId(
 }
 
 export async function resolveMembership(
-  userId: string
+  userId: string,
+  organizationId?: string | null
 ): Promise<{ organizationId: string; role: string } | null> {
   const db = getDb();
   const rows = await db
@@ -229,7 +230,9 @@ export async function resolveMembership(
       role: schema.member.role,
     })
     .from(schema.member)
-    .where(eq(schema.member.userId, userId))
+    .where(organizationId
+      ? and(eq(schema.member.userId, userId), eq(schema.member.organizationId, organizationId))
+      : eq(schema.member.userId, userId))
     // Orden determinista: con varias membresías, "la primera" sin ORDER BY
     // dependía del plan de consulta y podía cambiar entre llamadas.
     .orderBy(asc(schema.member.createdAt), asc(schema.member.id))
