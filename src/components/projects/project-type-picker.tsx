@@ -29,13 +29,11 @@ import type { ProjectTemplateDetail, ProjectTemplateSummary } from "@/lib/projec
 import { ContactPicker } from "@/components/contact-picker";
 
 /**
- * Selector de proceso de proyecto: punto de entrada de "Nuevo Proyecto".
+ * Selector de plantilla de proyecto: punto de entrada de "Nuevo proyecto".
  *
- * La lista viene de `/api/project-templates`, así que cada negocio ve SUS
- * procesos: los tres base de la cuenta principal son de solo lectura (`isSystem`)
- * y en los demás negocios son copias editables. El owner puede crear, editar y
- * borrar desde aquí mismo; los proyectos ya creados no cambian, porque congelan
- * su definición al nacer.
+ * La lista viene de `/api/project-templates`, así que cada negocio ve sus
+ * propias plantillas. El owner puede crear, editar y borrar desde aquí mismo;
+ * los proyectos ya creados no cambian, porque congelan su definición al nacer.
  *
  * La cotización es opcional: al elegir una, el nombre pasa a ser
  * "COT-0042 — Contacto" y el proyecto queda relacionado con esa cotización
@@ -207,7 +205,7 @@ export function ProjectTypePicker({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
       <div
         role="dialog"
-        aria-label={manageOnly ? "Procesos de proyecto" : "Nuevo proyecto"}
+        aria-label={manageOnly ? "Plantillas de proyecto" : "Nuevo proyecto"}
         aria-modal="true"
         className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
@@ -215,25 +213,25 @@ export function ProjectTypePicker({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-semibold">
-              {manageOnly ? "Procesos de proyecto" : "Nuevo proyecto"}
+              {manageOnly ? "Plantillas de proyecto" : "Nuevo proyecto"}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {manageOnly
-                ? "Cada negocio define sus propios procesos. Aquí se crean los pasos y seguimientos de los proyectos futuros."
-                : "Crea el proyecto con lo esencial. El expediente detallado puede completarse después."}
+                ? "Define una forma de trabajo reutilizable para proyectos futuros."
+                : "Elige una plantilla y crea el proyecto con lo esencial. Puedes completar los detalles después."}
             </p>
           </div>
           {canManage && !editing && (
             <Button size="sm" variant="outline" onClick={() => setEditing({ mode: "new" })}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nuevo proceso
+              Nueva plantilla
             </Button>
           )}
         </div>
 
         {loaded && templates.length === 0 && (
           <p className="mt-4 rounded border bg-subtle p-3 text-xs text-muted-foreground">
-            Este negocio no tiene procesos configurados. {canManage ? "Crea el primero." : "Pide al propietario que cree el primero."}
+            Este negocio no tiene plantillas configuradas. {canManage ? "Crea la primera." : "Pide al propietario que cree la primera."}
           </p>
         )}
 
@@ -272,15 +270,12 @@ export function ProjectTypePicker({
                     <Icon className="h-4 w-4 text-brand" strokeWidth={1.8} />
                     <span className="text-sm font-semibold">{template.label}</span>
                     {template.isDefault && (
-                      <span className="rounded bg-subtle px-1.5 py-0.5 text-[10px] text-text-2">por defecto</span>
-                    )}
-                    {template.isSystem && (
-                      <span className="rounded bg-subtle px-1.5 py-0.5 text-[10px] text-text-2">fijo</span>
+                      <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] text-brand">recomendada</span>
                     )}
                   </span>
                   <span className="text-xs text-muted-foreground">{template.description}</span>
                   <span className="text-[11px] text-muted-foreground">
-                    {template.stepsCount + 1} pasos · {template.tasksCount} seguimientos ·{" "}
+                    {template.stepsCount + 1} pasos · {template.tasksCount} tareas iniciales ·{" "}
                     {template.projectCount} proyectos
                   </span>
                 </button>
@@ -294,21 +289,19 @@ export function ProjectTypePicker({
                       onClick={() => void abrirDetalle(template)}
                     >
                       <Pencil className="mr-1 h-3.5 w-3.5" />
-                      {template.isSystem ? "Ver" : "Editar"}
+                      Editar
                     </Button>
-                    {!template.isSystem && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs text-danger-text"
-                        onClick={() => void borrar(template)}
-                        disabled={deleting === template.id}
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" />
-                        {deleting === template.id ? "Borrando…" : "Borrar"}
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs text-danger-text"
+                      onClick={() => void borrar(template)}
+                      disabled={deleting === template.id}
+                    >
+                      <Trash2 className="mr-1 h-3.5 w-3.5" />
+                      {deleting === template.id ? "Borrando…" : "Borrar"}
+                    </Button>
                   </div>
                 )}
               </div>

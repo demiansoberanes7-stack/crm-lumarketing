@@ -9,7 +9,7 @@ import { projectErrorResponse } from "@/server/projects/errors";
 
 export const dynamic = "force-dynamic";
 
-/** GET — definición completa de un proceso (para el editor y el alta). */
+/** GET — definición completa de una plantilla (para el editor y el alta). */
 export const GET = withAuth(async (session, _req, { params }) => {
   const { id } = await params;
   const template = await getProjectTemplate(session.organizationId, id);
@@ -17,7 +17,7 @@ export const GET = withAuth(async (session, _req, { params }) => {
   return Response.json({ template });
 });
 
-/** PUT — editar pasos/campos/seguimientos de un proceso propio. */
+/** PUT — editar pasos/campos/seguimientos de una plantilla. */
 export const PUT = withOwner(async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, projectTemplateInputSchema);

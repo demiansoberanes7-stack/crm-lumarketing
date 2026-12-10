@@ -1,10 +1,9 @@
 /**
- * Procesos de proyecto por negocio — tipos, validación y sembrado.
+ * Plantillas de proyecto por negocio — tipos, validación y sembrado.
  *
- * `PROJECT_TYPES` sigue siendo la definición declarativa de los tres procesos
+ * `PROJECT_TYPES` sigue siendo la definición declarativa de los tres tipos
  * base, pero a partir de la migración 0079 la fuente de verdad en ejecución es
- * `project_template`. Cada negocio recibe una copia propia: la de la cuenta
- * principal queda marcada como sistema (no editable) y las demás son editables.
+ * `project_template`. Cada negocio recibe sus propias plantillas editables.
  */
 import { z } from "zod";
 import {
@@ -316,7 +315,7 @@ const DEFAULT_ICONS: Record<string, ProjectTemplateIcon> = {
   web_service: "monitor",
 };
 
-/** Los tres procesos base, derivados del registro declarativo. */
+/** Las plantillas base, derivadas del registro declarativo. */
 export const DEFAULT_PROJECT_TEMPLATE_SEEDS: DefaultProjectTemplateSeed[] =
   PROJECT_TYPES.map((type) => ({
     key: type.key,

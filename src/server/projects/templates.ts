@@ -2,9 +2,9 @@
  * Procesos de proyecto por negocio.
  *
  * La fuente de verdad en ejecución es `project_template`. El negocio principal
- * (el más antiguo de la instancia) recibe los tres procesos base como
- * `is_system` —solo lectura—; los demás negocios reciben copias editables.
- * Editar o borrar un proceso solo afecta a proyectos futuros: cada proyecto
+ * (el más antiguo de la instancia) recibe las plantillas base. Todos los
+ * negocios pueden adaptar sus plantillas; editar o borrar una plantilla solo
+ * afecta a proyectos futuros: cada proyecto
  * congela su etiqueta y la definición de sus pasos al nacer.
  */
 import { asc, eq, isNull, sql } from "drizzle-orm";
@@ -105,7 +105,7 @@ export async function ensureProjectTemplates(
   return readActive(db, organizationId);
 }
 
-/** Procesos activos con conteos para las tarjetas del selector. */
+/** Plantillas activas con conteos para las tarjetas del selector. */
 export async function listProjectTemplates(
   organizationId: string
 ): Promise<ProjectTemplateSummary[]> {
@@ -135,7 +135,7 @@ export async function listProjectTemplates(
   }));
 }
 
-/** Proceso por id (para editar y borrar). */
+/** Plantilla por id (para editar y borrar). */
 export async function getProjectTemplate(
   organizationId: string,
   id: string
@@ -177,7 +177,7 @@ export async function getProjectTemplateByKey(
   return row ? toDetail(row) : null;
 }
 
-/** El proceso predeterminado (o el primero activo). */
+/** La plantilla recomendada (o la primera activa). */
 export function pickDefaultTemplate(
   templates: ProjectTemplateDetail[]
 ): ProjectTemplateDetail | null {
@@ -185,7 +185,7 @@ export function pickDefaultTemplate(
 }
 
 /**
- * Resuelve el proceso de un proyecto nuevo por clave; sin clave usa el
+ * Resuelve la plantilla de un proyecto nuevo por clave; sin clave usa la
  * predeterminado. Falla con 422 si la clave no existe o fue borrada.
  */
 export async function resolveProjectTemplate(
@@ -201,8 +201,8 @@ export async function resolveProjectTemplate(
     throw new ProjectError(
       422,
       key
-        ? "El proceso de proyecto no existe o fue eliminado"
-        : "No hay procesos de proyecto configurados"
+        ? "La plantilla de proyecto no existe o fue eliminada"
+        : "No hay plantillas de proyecto configuradas"
     );
   }
   return template;
@@ -235,7 +235,7 @@ export async function createProjectTemplate(
   if (active.length >= PROJECT_TEMPLATE_LIMITS.maxTemplatesPerOrg) {
     throw new ProjectError(
       409,
-      `Puedes tener hasta ${PROJECT_TEMPLATE_LIMITS.maxTemplatesPerOrg} procesos por negocio`
+      `Puedes tener hasta ${PROJECT_TEMPLATE_LIMITS.maxTemplatesPerOrg} plantillas por negocio`
     );
   }
   // La clave debe ser única incluso frente a procesos borrados: el índice
@@ -293,11 +293,7 @@ export async function updateProjectTemplate(
       )
     )
     .limit(1);
-  if (!existing) throw new ProjectError(404, "Proceso no encontrado");
-  if (existing.isSystem) {
-    throw new ProjectError(403, "Este proceso es del sistema y no se puede editar");
-  }
-
+  if (!existing) throw new ProjectError(404, "Plantilla no encontrada");
   const [row] = await db
     .update(schema.projectTemplate)
     .set({
@@ -324,7 +320,7 @@ export async function updateProjectTemplate(
   return toDetail(row);
 }
 
-/** Borrado lógico; si era el predeterminado, promueve al siguiente activo. */
+/** Borrado lógico; si era la recomendada, promueve a la siguiente activa. */
 export async function deleteProjectTemplate(
   organizationId: string,
   id: string
@@ -342,14 +338,10 @@ export async function deleteProjectTemplate(
       )
     )
     .limit(1);
-  if (!existing) throw new ProjectError(404, "Proceso no encontrado");
-  if (existing.isSystem) {
-    throw new ProjectError(403, "Este proceso es del sistema y no se puede borrar");
-  }
-
+  if (!existing) throw new ProjectError(404, "Plantilla no encontrada");
   const active = await readActive(db, organizationId);
   if (active.length <= 1) {
-    throw new ProjectError(409, "Debe quedar al menos un proceso de proyecto");
+    throw new ProjectError(409, "Debe quedar al menos una plantilla de proyecto");
   }
 
   await db.transaction(async (tx: Db) => {

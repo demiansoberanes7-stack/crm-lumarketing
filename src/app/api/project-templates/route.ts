@@ -9,7 +9,7 @@ import { projectErrorResponse } from "@/server/projects/errors";
 export const dynamic = "force-dynamic";
 
 /**
- * Procesos de proyecto del negocio. Cualquier miembro los lee (el alta de
+ * Plantillas de proyecto del negocio. Cualquier miembro las lee (el alta de
  * proyecto los necesita); solo el owner los modifica.
  */
 export const GET = withAuth(async (session) => {
@@ -17,7 +17,7 @@ export const GET = withAuth(async (session) => {
   return Response.json({ templates, canManage: session.role === "owner" });
 });
 
-/** POST — crear un proceso personalizado (hasta 20 por negocio). */
+/** POST — crear una plantilla personalizada (hasta 20 por negocio). */
 export const POST = withOwner(async (session, req: Request) => {
   const body = await parseBody(req, projectTemplateInputSchema);
   if (!body.ok) return body.response;

@@ -285,7 +285,9 @@ export function ProjectTemplateEditor({
   const [error, setError] = useState<string | null>(null);
 
   const isNew = template === null;
-  const readOnly = template?.isSystem === true;
+  // Las plantillas iniciales también pueden adaptarse al negocio. Los proyectos
+  // existentes conservan su copia congelada, por lo que editar aquí es seguro.
+  const readOnly = false;
 
   function setStep(index: number, next: ProjectTemplateStep) {
     setDraft((d) => ({ ...d, steps: d.steps.map((s, i) => (i === index ? next : s)) }));
@@ -411,7 +413,7 @@ export function ProjectTemplateEditor({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
       <div
         role="dialog"
-        aria-label={isNew ? "Nuevo proceso" : `Editar ${template?.label ?? "proceso"}`}
+        aria-label={isNew ? "Nueva plantilla" : `Editar plantilla ${template?.label ?? "proyecto"}`}
         aria-modal="true"
         className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-lg border bg-card shadow-xl"
         onClick={(e) => e.stopPropagation()}
@@ -419,12 +421,10 @@ export function ProjectTemplateEditor({
         <div className="flex items-start gap-3 border-b px-5 py-4">
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-semibold">
-              {isNew ? "Nuevo proceso de proyecto" : template?.label}
+              {isNew ? "Nueva plantilla de proyecto" : `Editar plantilla: ${template?.label ?? "proyecto"}`}
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {readOnly
-                ? "Proceso del sistema: solo lectura. Crea una copia personalizada si necesitas cambiarlo."
-                : "Define los datos que se pedirán en cada proyecto nuevo."}
+              "Define las etapas de información, tareas iniciales y datos que se pedirán en cada proyecto nuevo."
             </p>
           </div>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar editor">
