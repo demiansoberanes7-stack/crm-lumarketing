@@ -85,7 +85,7 @@ export const PATCH = withAuth(async (session, req: Request, { params }: _Params)
     await reorderProductImages(session.organizationId, id, body.data.orderedIds);
   }
   if (body.data.primaryId) {
-    const result = await setPrimaryProductImage(session.organizationId, body.data.primaryId);
+    const result = await setPrimaryProductImage(session.organizationId, body.data.primaryId, id);
     if (!result.ok) {
       return apiError(404, result.code, "La imagen elegida no es de este producto.");
     }

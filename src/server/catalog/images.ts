@@ -287,7 +287,8 @@ export async function addProductImage(input: {
  */
 export async function setPrimaryProductImage(
   organizationId: string,
-  imageId: string
+  imageId: string,
+  productId?: string
 ): Promise<{ ok: true } | { ok: false; code: "not_found"; message: string }> {
   return getDb().transaction(async (tx) => {
     const rows = await tx
@@ -297,22 +298,23 @@ export async function setPrimaryProductImage(
         scoped(
           schema.productImage.organizationId,
           organizationId,
-          eq(schema.productImage.id, imageId)
+          eq(schema.productImage.id, imageId),
+          ...(productId ? [eq(schema.productImage.productId, productId)] : [])
         )
       )
       .limit(1);
-    const productId = rows[0]?.productId;
-    if (!productId) {
+    const rowProductId = rows[0]?.productId;
+    if (!rowProductId) {
       return { ok: false, code: "not_found", message: "Imagen no encontrada" } as const;
     }
 
-    await lockProductImages(tx, organizationId, productId);
+    await lockProductImages(tx, organizationId, rowProductId);
     await tx
       .update(schema.productImage)
       .set({ isPrimary: false })
       .where(
         and(
-          eq(schema.productImage.productId, productId),
+          eq(schema.productImage.productId, rowProductId),
           eq(schema.productImage.organizationId, organizationId)
         )
       );

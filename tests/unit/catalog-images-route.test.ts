@@ -191,7 +191,7 @@ describe("PATCH /api/catalog/[id]/images", () => {
     );
     expect(res.status).toBe(200);
     expect(mocks.reorderProductImages).toHaveBeenCalledWith("org_zorro", PRODUCT, ["pimg_b", "pimg_a"]);
-    expect(mocks.setPrimaryProductImage).toHaveBeenCalledWith("org_zorro", "pimg_a");
+    expect(mocks.setPrimaryProductImage).toHaveBeenCalledWith("org_zorro", "pimg_a", PRODUCT);
   });
 
   it("una imagen elegida que no es del producto sale 404", async () => {

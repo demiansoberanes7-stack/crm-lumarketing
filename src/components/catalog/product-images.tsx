@@ -147,13 +147,15 @@ export function ProductImages({ productId, productName }: Props) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() => null);
+    const data = await res?.json().catch(() => null) as
+      | { images?: ProductImageDto[]; error?: { message?: string } }
+      | null;
     setBusy(false);
-    if (!res?.ok) {
-      setError("No se pudo actualizar la tira de fotos.");
+    if (!res?.ok || !data?.images) {
+      setError(data?.error?.message ?? "No se pudo actualizar la tira de fotos.");
       void refetch();
       return;
     }
-    const data = (await res.json()) as { images: ProductImageDto[] };
     setImages(data.images);
   }
 
@@ -253,7 +255,10 @@ export function ProductImages({ productId, productName }: Props) {
                 index={index}
                 alt={image.altText ?? productName}
                 onZoom={() => setZoom(image)}
-                onPrimary={() => void patch({ primaryId: image.id })}
+                onPrimary={() => {
+                  setImages((current) => current.map((item) => ({ ...item, isPrimary: item.id === image.id })));
+                  void patch({ primaryId: image.id });
+                }}
                 onRemove={() => void remove(image)}
                 disabled={busy}
               />

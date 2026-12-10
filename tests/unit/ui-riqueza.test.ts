@@ -42,6 +42,20 @@ describe("Riqueza de fichas y consistencia visual", () => {
     expect(fotos).toContain("MAX_UPLOAD_SIDE = 1600");
   });
 
+  it("ofrece todos los créditos y permite fijar la foto principal", () => {
+    const catalogo = leer("src/components/catalog/catalog-client.tsx");
+    const fotos = leer("src/components/catalog/product-images.tsx");
+    const ruta = leer("src/app/api/catalog/[id]/images/route.ts");
+    const servicio = leer("src/server/catalog/images.ts");
+    expect(catalogo).toContain('"Todos los créditos"');
+    expect(catalogo).toContain("«Todos los créditos» queda disponible en los espacios de fichas de las propiedades.");
+    expect(fotos).toContain('title="Marcar como principal"');
+    expect(fotos).toContain("setImages((current) => current.map((item) => ({ ...item, isPrimary: item.id === image.id })))");
+    expect(fotos).toContain('data?.error?.message ?? "No se pudo actualizar la tira de fotos."');
+    expect(ruta).toContain("setPrimaryProductImage(session.organizationId, body.data.primaryId, id)");
+    expect(servicio).toContain("...(productId ? [eq(schema.productImage.productId, productId)] : [])");
+  });
+
   it("Pipeline entrega y muestra datos completos de la tarjeta", () => {
     const board = leer("src/app/api/pipeline/board/route.ts");
     expect(board).toContain("qualifiedAt");

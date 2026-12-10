@@ -302,7 +302,13 @@ const PROPERTY_SUBTIPOS = [
   "Oficina",
   "Hectáreas",
 ];
-const PROPERTY_FINANCIAMIENTOS = ["Infonavit", "Fovissste", "Contado", "Bancario"];
+const PROPERTY_FINANCIAMIENTOS = [
+  "Todos los créditos",
+  "Infonavit",
+  "Fovissste",
+  "Contado",
+  "Bancario",
+];
 const PROPERTY_OPERACIONES = ["Venta", "Renta"];
 
 /** Inventario a payload: vacío = sin control (null). */
@@ -1189,6 +1195,9 @@ export function CatalogClient({
                                 <option value="">Sin financiamiento</option>
                                 {PROPERTY_FINANCIAMIENTOS.map((f) => <option key={f} value={f}>{f}</option>)}
                               </select>
+                              <p className="text-[11px] text-text-3">
+                                «Todos los créditos» queda disponible en los espacios de fichas de las propiedades.
+                              </p>
                             </div>
                           </>
                         )}

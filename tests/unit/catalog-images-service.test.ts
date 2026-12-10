@@ -262,6 +262,12 @@ describe("setPrimaryProductImage", () => {
     expect(state.updates[1]).toMatchObject({ isPrimary: true });
   });
 
+  it("acepta el producto de la ruta para no tocar la tira de otro ficha", async () => {
+    state.selects = [[{ productId: PRODUCT }]];
+    expect(await setPrimaryProductImage(ORG, "pimg_2", PRODUCT)).toEqual({ ok: true });
+    expect(state.updates).toHaveLength(2);
+  });
+
   it("una imagen de otro negocio no mueve nada", async () => {
     state.selects = [[]];
     expect(await setPrimaryProductImage(ORG, "pimg_ajena")).toMatchObject({ ok: false, code: "not_found" });
