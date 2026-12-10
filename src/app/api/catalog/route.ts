@@ -3,6 +3,7 @@ import { intParam, parseBody, withAuth } from "@/lib/api";
 import {
   productCaracteristicasSchema,
   productDescriptionSchema,
+  productCommissionRateSchema,
   productEstadoSchema,
   productStockSchema,
   productTipoSchema,
@@ -70,6 +71,7 @@ const postSchema = z.object({
   shortDescription: z.string().max(500).nullable().optional(),
   websiteUrl: productWebsiteUrlSchema.nullable().optional(),
   stock: productStockSchema.optional(),
+  commissionRateBps: productCommissionRateSchema.optional(),
   price: z.number().int().min(0),
   currency: z.string().default("MXN"),
 });
@@ -92,6 +94,7 @@ export const POST = withAuth(async (session, req: Request) => {
     shortDescription: body.data.shortDescription ?? null,
     websiteUrl: body.data.websiteUrl ?? null,
     stock: body.data.stock ?? null,
+    commissionRateBps: body.data.commissionRateBps,
     price: body.data.price,
     currency: body.data.currency,
   });

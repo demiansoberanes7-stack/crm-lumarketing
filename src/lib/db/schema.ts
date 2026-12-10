@@ -1505,6 +1505,8 @@ export const catalogProduct = pgTable(
     websiteUrl: varchar("website_url", { length: 1024 }),
     /** Piezas disponibles. null = sin control de inventario (mostrar "consultar"). */
     stock: integer("stock"),
+    /** Comisión específica de la propiedad, en puntos base: 400 = 4%. */
+    commissionRateBps: integer("commission_rate_bps").notNull().default(0),
     price:   integer("price").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     available: boolean("available").notNull().default(true),

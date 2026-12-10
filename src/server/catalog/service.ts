@@ -29,6 +29,7 @@ export type CreateCatalogProductInput = {
   shortDescription?: string | null;
   websiteUrl?: string | null;
   stock?: number | null;
+  commissionRateBps?: number;
   price: number;
   currency?: string;
 };
@@ -52,6 +53,7 @@ export async function createCatalogProduct(
     shortDescription: input.shortDescription ?? null,
     websiteUrl: input.websiteUrl ?? null,
     stock: input.stock ?? null,
+    commissionRateBps: input.commissionRateBps ?? 0,
     price: input.price,
     currency: input.currency ?? "MXN",
   });
@@ -70,6 +72,7 @@ export type UpdateCatalogProductInput = {
   shortDescription?: string | null;
   websiteUrl?: string | null;
   stock?: number | null;
+  commissionRateBps?: number;
   price?: number;
   currency?: string;
 };
@@ -103,6 +106,7 @@ export async function updateCatalogProduct(
   if (input.shortDescription !== undefined) set.shortDescription = input.shortDescription;
   if (input.websiteUrl !== undefined) set.websiteUrl = input.websiteUrl;
   if (input.stock !== undefined) set.stock = input.stock;
+  if (input.commissionRateBps !== undefined) set.commissionRateBps = input.commissionRateBps;
   if (input.price !== undefined) set.price = input.price;
   if (input.currency !== undefined) set.currency = input.currency;
 

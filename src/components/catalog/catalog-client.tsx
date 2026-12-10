@@ -55,6 +55,7 @@ interface Product {
   shortDescription: string | null;
   websiteUrl: string | null;
   stock: number | null;
+  commissionRateBps: number;
   available: boolean;
   /** Portada resuelta por el servidor: null si el producto no tiene fotos. */
   primaryImage: ProductImageDto | null;
@@ -180,16 +181,22 @@ function productFinanciamiento(product: Product): string {
 
 function inventoryStatusStyle(estado: string): { color: string; backgroundColor: string; borderColor: string } {
   const value = estado.toLowerCase();
-  if (["disponible", "activo", "vendido", "rentado"].includes(value)) {
-    return { color: "var(--success-text)", backgroundColor: "var(--success-tint)", borderColor: "var(--success-soft)" };
+  if (["disponible", "activo"].includes(value)) {
+    return { color: "#166534", backgroundColor: "#dcfce7", borderColor: "#86efac" };
   }
-  if (["reservado", "borrador", "pendiente", "en proceso"].includes(value)) {
-    return { color: "var(--warning-text)", backgroundColor: "var(--warning-tint)", borderColor: "var(--warning-soft)" };
+  if (["reservado", "pendiente", "en proceso"].includes(value)) {
+    return { color: "#92400e", backgroundColor: "#fef3c7", borderColor: "#fcd34d" };
+  }
+  if (["vendido", "rentado"].includes(value)) {
+    return { color: "#1e40af", backgroundColor: "#dbeafe", borderColor: "#93c5fd" };
+  }
+  if (value === "borrador") {
+    return { color: "#475569", backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" };
   }
   if (["agotado", "pausado", "retirado", "cancelado", "perdido", "inactivo", "rechazado"].includes(value)) {
-    return { color: "var(--danger-text)", backgroundColor: "var(--danger-tint)", borderColor: "var(--danger-soft)" };
+    return { color: "#991b1b", backgroundColor: "#fee2e2", borderColor: "#fca5a5" };
   }
-  return { color: "var(--warning-text)", backgroundColor: "var(--warning-tint)", borderColor: "var(--warning-soft)" };
+  return { color: "#475569", backgroundColor: "#f1f5f9", borderColor: "#cbd5e1" };
 }
 
 function statusLabel(estado: string): string {
@@ -276,6 +283,7 @@ const EMPTY_FORM = {
   shortDescription: "",
   caracteristicas: "",
   stock: "",
+  comision: "0",
 };
 
 function emptyFormForMode(mode: InventoryMode): FormState {
@@ -366,6 +374,7 @@ const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   shortDescription: null,
   caracteristicas: null,
   stock: null,
+  comision: null,
 };
 
 function formFromProduct(product: Product): FormState {
@@ -393,6 +402,7 @@ function formFromProduct(product: Product): FormState {
     shortDescription: product.shortDescription ?? "",
     caracteristicas: caracteristicasText(product.caracteristicas ?? null),
     stock: product.stock === null ? "" : String(product.stock),
+    comision: ((product.commissionRateBps ?? 0) / 100).toFixed(2),
   };
 }
 
@@ -436,6 +446,15 @@ function priceCentsOf(value: string): number {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
 }
 
+function commissionRateBpsOf(value: string): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.min(10_000, Math.round(n * 100)) : 0;
+}
+
+function commissionCentsOf(product: Product): number {
+  return Math.round(product.price * (product.commissionRateBps ?? 0) / 10_000);
+}
+
 export function CatalogClient({
   compact = false,
   onClose,
@@ -471,20 +490,8 @@ export function CatalogClient({
   const [members, setMembers] = useState<CrmMember[]>([]);
   const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
   const [prospectos, setProspectos] = useState(0);
-  const [commissionRateBps, setCommissionRateBps] = useState(400);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState("");
-
-  useEffect(() => {
-    fetch("/api/settings/business")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { settings?: { commissionRateBps?: number } } | null) => {
-        if (typeof data?.settings?.commissionRateBps === "number") {
-          setCommissionRateBps(data.settings.commissionRateBps);
-        }
-      })
-      .catch(() => null);
-  }, []);
 
   const refetch = useCallback(async () => {
     const res = await fetch("/api/catalog").catch(() => null);
@@ -574,6 +581,7 @@ export function CatalogClient({
           shortDescription: form.shortDescription || null,
           websiteUrl: websiteUrlPayload(form.websiteUrl),
           stock: stockPayload(form.stock),
+          commissionRateBps: form.tipo === "inmueble" ? commissionRateBpsOf(form.comision) : 0,
         }),
       });
       if (!response.ok) {
@@ -695,7 +703,9 @@ export function CatalogClient({
   const ticketPromedio = ventas.length
     ? Math.round(ventas.reduce((total, product) => total + product.price, 0) / ventas.length)
     : 0;
-  const comisiones = Math.round(valorPortafolio * commissionRateBps / 10000);
+  const comisiones = propertyProducts
+    .filter((product) => ["disponible", "reservado"].includes(product.estado))
+    .reduce((total, product) => total + commissionCentsOf(product), 0);
   const asesores = Array.from(new Set([
     ...members.map((member) => member.name || member.email),
     ...propertyProducts.map(productAdvisor),
@@ -795,7 +805,7 @@ export function CatalogClient({
                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Valor portafolio</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(valorPortafolio)}</p><p className="text-[11px] text-muted-foreground">Propiedades disponibles y en cierre</p></CardContent></Card>
                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ticket promedio venta</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(ticketPromedio)}</p><p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p></CardContent></Card>
                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Prospectos activos</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{prospectos}</p><p className="text-[11px] text-muted-foreground">En el pipeline comercial</p></CardContent></Card>
-                <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p><p className="text-[11px] text-muted-foreground">{commissionRateBps / 100}% sobre el portafolio</p></CardContent></Card>
+                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p><p className="text-[11px] text-muted-foreground">Suma de la comisión configurada por propiedad</p></CardContent></Card>
               </div>
             )}
 
@@ -918,8 +928,9 @@ export function CatalogClient({
                   {showProperties && <th className="px-3 py-2 font-medium">Operación</th>}
                   {showProperties && <th className="px-3 py-2 font-medium">Ubicación</th>}
                   <th className="px-3 py-2 font-medium">Precio</th>
-                  {showProperties && <th className="px-3 py-2 font-medium">Asesor</th>}
-                  {mode === "productos" && <th className="px-3 py-2 font-medium">Existencias</th>}
+                   {showProperties && <th className="px-3 py-2 font-medium">Asesor</th>}
+                   {showProperties && <th className="px-3 py-2 font-medium">Comisión</th>}
+                   {mode === "productos" && <th className="px-3 py-2 font-medium">Existencias</th>}
                   <th className="px-3 py-2 font-medium">Ficha</th>
                 </tr>
               </thead>
@@ -933,7 +944,8 @@ export function CatalogClient({
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productOperation(p) : "—"}</td>}
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productLocation(p) : "—"}</td>}
                     <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
-                    {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productAdvisor(p) : "—"}</td>}
+                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productAdvisor(p) : "—"}</td>}
+                     {showProperties && <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">{p.tipo === "inmueble" ? `${formatMXN(commissionCentsOf(p))} · ${((p.commissionRateBps ?? 0) / 100).toFixed(2)}%` : "—"}</td>}
                     {mode === "productos" && <td className="px-3 py-2 tabular-nums">{p.stock ?? "Consultar"}</td>}
                     <td className="px-3 py-2">
                       <button
@@ -1079,13 +1091,19 @@ export function CatalogClient({
                     </div>
                   )}
 
-                  {p.tipo === "inmueble" ? <div className="mt-auto flex items-center gap-2 border-t pt-2">
-                    <ContactAvatar name={productAdvisor(p)} seed={p.id} size="sm" />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-medium">{productAdvisor(p)}</p>
-                      <p className="text-[10px] text-muted-foreground">Asesor asignado</p>
-                    </div>
-                  </div> : <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
+                   {p.tipo === "inmueble" ? <div className="mt-auto flex items-center justify-between gap-3 border-t pt-2">
+                     <div className="flex min-w-0 items-center gap-2">
+                       <ContactAvatar name={productAdvisor(p)} seed={p.id} size="sm" />
+                       <div className="min-w-0">
+                         <p className="truncate text-xs font-medium">{productAdvisor(p)}</p>
+                         <p className="text-[10px] text-muted-foreground">Asesor asignado</p>
+                       </div>
+                     </div>
+                     <div className="shrink-0 text-right">
+                       <p className="text-sm font-bold tabular-nums text-success-text">{formatMXN(commissionCentsOf(p))}</p>
+                       <p className="text-[10px] text-muted-foreground">Comisión · {((p.commissionRateBps ?? 0) / 100).toFixed(2)}%</p>
+                     </div>
+                   </div> : <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
                     <span>Existencias: {p.stock ?? "Consultar"}</span>
                     <span>{p.costSummary ? `${p.costSummary.lineCount} costos` : "Sin receta de costos"}</span>
                   </div>}
@@ -1249,8 +1267,8 @@ export function CatalogClient({
                             {PROPERTY_OPERACIONES.map((o) => <option key={o} value={o}>{o}</option>)}
                           </select>
                         </div>}
-                        <div className="space-y-1.5">
-                          <Label htmlFor="prod-precio">Precio *</Label>
+                         <div className="space-y-1.5">
+                           <Label htmlFor="prod-precio">Precio *</Label>
                           <Input
                             id="prod-precio"
                             type="number"
@@ -1264,7 +1282,12 @@ export function CatalogClient({
                               if (!isNaN(val)) setForm((f) => ({ ...f, precio: val.toFixed(2) }));
                             }}
                           />
-                        </div>
+                         </div>
+                         {form.tipo === "inmueble" && <div className="space-y-1.5">
+                           <Label htmlFor="prod-comision">Comisión (%)</Label>
+                           <Input id="prod-comision" type="number" min="0" max="100" step="0.01" placeholder="Ej. 4" value={form.comision} onChange={(e) => setForm((f) => ({ ...f, comision: e.target.value }))} />
+                           <p className="text-[11px] text-muted-foreground">Se calcula sobre el precio y se suma en Comisiones proyectadas.</p>
+                         </div>}
                         <div className="space-y-1.5">
                           <Label htmlFor="prod-moneda">Moneda</Label>
                           <select
@@ -1440,7 +1463,8 @@ export function CatalogClient({
                   <p className="text-muted-foreground">{form.tipo === "producto" ? "Producto" : `${form.subtipo || "Propiedad"} · ${form.operacion}`}</p>
                   <InventoryStatusPill estado={form.estado} />
                   {form.tipo === "inmueble" && form.financiamiento && <p className="text-muted-foreground">{form.financiamiento}</p>}
-                  <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(Number(form.precio) * 100)) : "—"} {form.moneda}</p>
+                   <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(Number(form.precio) * 100)) : "—"} {form.moneda}</p>
+                   {form.tipo === "inmueble" && <p className="font-semibold text-success-text">Comisión: {form.precio ? formatMXN(Math.round(Number(form.precio) * commissionRateBpsOf(form.comision) / 10_000 * 100)) : "—"} ({Number(form.comision || 0).toFixed(2)}%)</p>}
                   {form.tipo === "inmueble" && <p className="text-muted-foreground">{form.ubicacion || "Sin ubicación"}</p>}
                 </div>
                 {form.tipo === "inmueble" && <div className="grid grid-cols-4 gap-1 border-t pt-3 text-center text-[11px]">

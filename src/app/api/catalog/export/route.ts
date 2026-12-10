@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Exporta el inventario a CSV (abre directo en Excel/Numbers/Sheets).
- * Columnas: nombre, precio_mxn, descripcion_corta, url_sitio, inventario.
+ * Columnas: nombre, precio_mxn, descripcion_corta, url_sitio, inventario y comisión.
  */
 export const GET = withAuth(async (session) => {
   const db = getDb();
@@ -27,6 +27,7 @@ export const GET = withAuth(async (session) => {
     url_sitio: p.websiteUrl ?? "",
     // stock null = sin control → celda vacía (conserva "sin control" al reimportar).
     inventario: p.stock === null ? "" : String(p.stock),
+    comision_porcentaje: ((p.commissionRateBps ?? 0) / 100).toFixed(2),
   }));
 
   const csv = stringifyCsv(products, [
@@ -35,6 +36,7 @@ export const GET = withAuth(async (session) => {
     "descripcion_corta",
     "url_sitio",
     "inventario",
+    "comision_porcentaje",
   ]);
 
   return new Response(csvBlob(csv), {

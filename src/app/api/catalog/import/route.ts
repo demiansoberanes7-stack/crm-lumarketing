@@ -19,6 +19,7 @@ type Mapped = {
   shortDescription: string | null;
   websiteUrl: string | null;
   stock: number | null;
+  commissionRateBps: number;
 };
 
 /** Mapea headers comunes del CSV a campos del inventario. */
@@ -50,12 +51,19 @@ function mapRow(row: Record<string, string>): Mapped | null {
     if (Number.isFinite(n) && n >= 0) stock = Math.floor(n);
   }
 
+  const commissionRaw = (row["comision_porcentaje"] || row["comision"] || row["commission"] || "0").trim();
+  const commission = Number(commissionRaw.replace(/[^0-9.\-]/g, ""));
+  const commissionRateBps = Number.isFinite(commission) && commission >= 0
+    ? Math.min(10_000, Math.round(commission * 100))
+    : 0;
+
   return {
     name: name.slice(0, 255),
     priceCents: Math.round(priceNum * 100),
     shortDescription: shortDescription ? shortDescription.slice(0, 500) : null,
     websiteUrl,
     stock,
+    commissionRateBps,
   };
 }
 
@@ -118,6 +126,7 @@ export const POST = withAuth(async (session, req: Request) => {
             shortDescription: mapped.shortDescription,
             websiteUrl: mapped.websiteUrl,
             stock: mapped.stock,
+            commissionRateBps: mapped.commissionRateBps,
             updatedAt: new Date(),
           })
           .where(
@@ -136,6 +145,7 @@ export const POST = withAuth(async (session, req: Request) => {
           shortDescription: mapped.shortDescription,
           websiteUrl: mapped.websiteUrl,
           stock: mapped.stock,
+          commissionRateBps: mapped.commissionRateBps,
           price: mapped.priceCents,
           currency: "MXN",
         });

@@ -357,6 +357,35 @@
   .form-status--danger { border-color: var(--danger-soft); background: var(--danger-tint); color: var(--danger-text); }
   .form-status--info { border-color: var(--info-soft); background: var(--info-tint); color: var(--info-text); }
 
+  @media (max-width: 640px) {
+    .form-dialog-shell {
+      max-height: calc(100dvh - 12px);
+      border-radius: 16px;
+    }
+    .form-dialog-header {
+      padding: 16px;
+    }
+    .form-dialog-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      overflow: visible;
+    }
+    .form-dialog-tab {
+      min-height: 52px;
+      flex: none;
+      gap: 7px;
+      padding: 9px 6px;
+      font-size: .8rem;
+    }
+    .form-dialog-scroll {
+      padding: 14px;
+    }
+    .form-dialog-footer {
+      flex-wrap: wrap;
+      padding-inline: 14px;
+    }
+  }
+
   /* Mosaico de marca: degradado del acento, como el favicon */
   .brand-tile {
     background: linear-gradient(135deg, var(--accent), var(--accent-hover));

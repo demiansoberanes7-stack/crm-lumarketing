@@ -5,6 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
   productCaracteristicasSchema,
+  productCommissionRateSchema,
   productDescriptionSchema,
   productEstadoSchema,
   productStockSchema,
@@ -42,6 +43,7 @@ const patchSchema = z.object({
   shortDescription: z.string().max(500).nullable().optional(),
   websiteUrl: productWebsiteUrlSchema.nullable().optional(),
   stock: productStockSchema.optional(),
+  commissionRateBps: productCommissionRateSchema.optional(),
   price: z.number().int().min(0).optional(),
   currency: z.string().length(3).optional(),
 });

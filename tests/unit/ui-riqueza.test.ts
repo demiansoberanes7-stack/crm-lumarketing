@@ -33,6 +33,10 @@ describe("Riqueza de fichas y consistencia visual", () => {
     expect(catalogo).toContain("InventoryStatusPill");
     expect(catalogo).toContain("InventoryStatusSelect");
     expect(catalogo).toContain("async function descargarFicha(");
+    expect(catalogo).toContain('id="prod-comision"');
+    expect(catalogo).toContain("commissionCentsOf");
+    expect(catalogo).toContain("Comisiones proyectadas");
+    expect(catalogo).toContain("#dcfce7");
     expect(catalogo).toContain("await optimizeProductImage(file)");
     expect(catalogo).not.toContain('href={`/api/catalog/${p.id}/ficha`}');
     expect(ficha).toContain("application/pdf");
@@ -40,6 +44,14 @@ describe("Riqueza de fichas y consistencia visual", () => {
     expect(ficha).toContain('filename="ficha-${fichaSlug(product.name)}.json"');
     expect(fotos).toContain("optimizeProductImage");
     expect(fotos).toContain("MAX_UPLOAD_SIDE = 1600");
+  });
+
+  it("el menú móvil se abre desde la cabecera y las pestañas del editor caben en dos columnas", () => {
+    const header = leer("src/components/app-header.tsx");
+    const styles = leer("src/app/globals.css");
+    expect(header).toContain('aria-label="Abrir menú de navegación"');
+    expect(header).toContain("<Menu");
+    expect(styles).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
   });
 
   it("ofrece todos los créditos y permite fijar la foto principal", () => {

@@ -18,6 +18,8 @@ export const productWebsiteUrlSchema = z
  * "consultar"); 0 = agotado.
  */
 export const productStockSchema = z.number().int().min(0).max(1_000_000).nullable();
+/** Porcentaje guardado en puntos base: 400 = 4%, 450 = 4.5%. */
+export const productCommissionRateSchema = z.number().int().min(0).max(10_000);
 
 export const INVENTARIO_TIPOS = ["producto", "inmueble"] as const;
 export const INVENTARIO_ESTADOS = [

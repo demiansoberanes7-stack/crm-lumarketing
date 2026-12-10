@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Building2, ChevronDown, Search, Sparkles } from "lucide-react";
+import { Bell, Building2, ChevronDown, Menu, Search, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
@@ -44,9 +44,11 @@ export function AppHeader({
       <button
         type="button"
         onClick={onOpenDrawer}
-        aria-label={`Abrir el menú · ${branding.name}`}
-        className="flex min-h-10 min-w-0 items-center gap-1 rounded-lg pr-1.5 text-text-2 hover:bg-accent hover:text-foreground lg:hidden"
+        aria-label="Abrir menú de navegación"
+        title="Abrir menú de navegación"
+        className="flex min-h-10 min-w-0 items-center gap-1.5 rounded-lg pr-1.5 text-text-2 hover:bg-accent hover:text-foreground lg:hidden"
       >
+        <Menu className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden />
         <BrandLogo
           branding={branding}
           size="md"
