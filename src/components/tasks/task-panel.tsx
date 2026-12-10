@@ -84,17 +84,18 @@ export function TaskForm({ projectId, task, members, steps = [], onSaved, onCanc
   </form>;
 }
 
-export function TaskRow({ task, members, onUpdated, showProject, archived = false, steps = [] }: {
+export function TaskRow({ task, members, onUpdated, showProject, archived = false, steps = [], initialExpanded = false }: {
   task: Task;
   members: CrmMember[];
   onUpdated: () => void;
   showProject?: boolean;
   archived?: boolean;
   steps?: TaskStep[];
+  initialExpanded?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initialExpanded);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const date = (value: string) => new Date(value).toLocaleString("es-MX", {
@@ -128,7 +129,7 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
     {archived && <Badge variant="secondary">Archivada</Badge>}
     {expanded && <div className="space-y-3 rounded-lg border bg-subtle/50 p-4">
       {showProject && (task.projectId
-        ? <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}`} className="text-sm underline">{task.projectName}</Link>
+        ? <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}&taskId=${encodeURIComponent(task.id)}`} className="text-sm underline">{task.projectName}</Link>
         : <span className="text-sm text-muted-foreground">Sin proyecto</span>)}
       <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Descripción</p><p className="whitespace-pre-wrap text-sm">{task.description || "Sin descripción capturada."}</p></div>
       <div className="grid gap-3 sm:grid-cols-3">

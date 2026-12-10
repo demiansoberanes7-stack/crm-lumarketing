@@ -9,6 +9,7 @@ describe("preferencias de módulos", () => {
       hiddenInboxChannels: [],
       labels: { "/pipeline": "Seguimiento" },
       hideSectionLabels: false,
+      roleVisibility: {},
     };
     const items = navSectionsFor({ agenda: true }, prefs).flatMap((section) => section.items);
     expect(items.some((item) => item.href === "/catalog")).toBe(false);
@@ -21,6 +22,7 @@ describe("preferencias de módulos", () => {
       hiddenInboxChannels: [],
       labels: {},
       hideSectionLabels: true,
+      roleVisibility: {},
     });
     expect(sections.some((section) => section.items.some((item) => item.href === "/catalog"))).toBe(true);
     expect(sections.every((section) => section.label === null)).toBe(true);
@@ -42,5 +44,28 @@ describe("preferencias de módulos", () => {
   it("muestra por defecto todas las bandejas y conserva sólo ocultaciones válidas por negocio", () => {
     expect(normalizeNavPreferences({}).hiddenInboxChannels).toEqual([]);
     expect(normalizeNavPreferences({ hiddenInboxChannels: ["email", "messenger", "messenger", "otro", null] }).hiddenInboxChannels).toEqual(["email", "messenger"]);
+  });
+
+  it("filtra módulos por rol en menú y normaliza la visibilidad guardada", () => {
+    const prefs = normalizeNavPreferences({
+      roleVisibility: {
+        "/catalog": "admin",
+        "/expedientes": "member",
+        "/settings": "member",
+        "/invalid": "admin",
+        "/lab": "otro",
+      },
+    });
+    expect(prefs.roleVisibility).toEqual({ "/catalog": "admin", "/expedientes": "member" });
+    const rutas = (role: string) => navSectionsFor({ agenda: true }, prefs, role)
+      .flatMap((section) => section.items)
+      .map((item) => item.href);
+    expect(rutas("admin")).toContain("/catalog");
+    expect(rutas("admin")).not.toContain("/expedientes");
+    expect(rutas("member")).toContain("/expedientes");
+    expect(rutas("member")).not.toContain("/catalog");
+    expect(rutas("owner")).toContain("/catalog");
+    expect(rutas("member")).toContain("/settings");
+    expect(navSectionsFor({ agenda: true }, prefs).flatMap((s) => s.items).some((i) => i.href === "/catalog")).toBe(true);
   });
 });

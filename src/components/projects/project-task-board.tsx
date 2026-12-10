@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors,
   type DragEndEvent,
@@ -57,8 +57,8 @@ function CompleteButton({ task, onComplete }: { task: Task; onComplete: (id: str
   );
 }
 
-function DraggableTask({ task, members, steps, onUpdated, onComplete, compact = false }: {
-  task: Task; members: CrmMember[]; steps: TaskStep[]; onUpdated: () => void; onComplete: (id: string) => void; compact?: boolean;
+function DraggableTask({ task, members, steps, onUpdated, onComplete, focusTaskId, compact = false }: {
+  task: Task; members: CrmMember[]; steps: TaskStep[]; onUpdated: () => void; onComplete: (id: string) => void; focusTaskId?: string | null; compact?: boolean;
 }) {
   const [detalles, setDetalles] = useState(false);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
@@ -78,7 +78,7 @@ function DraggableTask({ task, members, steps, onUpdated, onComplete, compact = 
             <GripVertical className="h-4 w-4" />
           </button>
           <div className="min-w-0 flex-1">
-            <TaskRow task={task} members={members} steps={steps} onUpdated={onUpdated} />
+            <TaskRow task={task} members={members} steps={steps} onUpdated={onUpdated} initialExpanded={task.id === focusTaskId} />
           </div>
           <div className="p-2"><CompleteButton task={task} onComplete={onComplete} /></div>
         </div>
@@ -120,7 +120,7 @@ function DraggableTask({ task, members, steps, onUpdated, onComplete, compact = 
           <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", detalles && "rotate-180")} />
         </div>
       </div>
-      {detalles && <div className="border-t p-3"><ul className="space-y-2"><TaskRow task={task} members={members} steps={steps} onUpdated={onUpdated} /></ul></div>}
+      {detalles && <div className="border-t p-3"><ul className="space-y-2"><TaskRow task={task} members={members} steps={steps} onUpdated={onUpdated} initialExpanded={task.id === focusTaskId} /></ul></div>}
     </div>
   );
 }
@@ -172,8 +172,8 @@ function MobileStageTab({ id, label, count, active, onSelect }: {
 
 /** Kanban de tareas por etapa del expediente. En escritorio, columnas; en
  * móvil, pestañas horizontales, chips y carrusel con scroll-snap. */
-export function ProjectTaskBoard({ projectId, steps, tasks, members, onUpdated }: {
-  projectId: string; steps: TaskStep[]; tasks: Task[]; members: CrmMember[]; onUpdated: () => void;
+export function ProjectTaskBoard({ projectId, steps, tasks, members, focusTaskId, onUpdated }: {
+  projectId: string; steps: TaskStep[]; tasks: Task[]; members: CrmMember[]; focusTaskId?: string | null; onUpdated: () => void;
 }) {
   const [moving, setMoving] = useState(false);
   const [error, setError] = useState("");
@@ -183,6 +183,11 @@ export function ProjectTaskBoard({ projectId, steps, tasks, members, onUpdated }
   const etapas = [...steps, { key: SIN_ETAPA, label: "Sin etapa" }];
   const enEtapa = (task: Task, key: string) => (task.stepKey ?? null) === (key === SIN_ETAPA ? null : key);
   const visibles = tasks.filter((task) => enEtapa(task, activa) && (filtro === "todas" || task.estado === filtro));
+
+  useEffect(() => {
+    const focused = focusTaskId ? tasks.find((task) => task.id === focusTaskId) : null;
+    if (focused) setActiva(focused.stepKey ?? SIN_ETAPA);
+  }, [focusTaskId, tasks]);
 
   async function completeTask(taskId: string) {
     setMoving(true); setError("");
@@ -262,7 +267,7 @@ export function ProjectTaskBoard({ projectId, steps, tasks, members, onUpdated }
           {visibles.length ? (
             <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3">
               {visibles.map((task) => (
-                <DraggableTask key={task.id} task={task} members={members} steps={steps} onUpdated={onUpdated} onComplete={(id) => void completeTask(id)} compact />
+                <DraggableTask key={task.id} task={task} members={members} steps={steps} focusTaskId={focusTaskId} onUpdated={onUpdated} onComplete={(id) => void completeTask(id)} compact />
               ))}
             </div>
           ) : (
@@ -288,7 +293,7 @@ export function ProjectTaskBoard({ projectId, steps, tasks, members, onUpdated }
                 <DesktopColumn key={step.key} id={step.key} label={step.label} count={columnTasks.length}>
                   {columnTasks.map((task) => (
                     <li key={task.id}>
-                      <DraggableTask task={task} members={members} steps={steps} onUpdated={onUpdated} onComplete={(id) => void completeTask(id)} />
+                       <DraggableTask task={task} members={members} steps={steps} focusTaskId={focusTaskId} onUpdated={onUpdated} onComplete={(id) => void completeTask(id)} />
                     </li>
                   ))}
                   {!columnTasks.length && <li className="px-1 py-4 text-xs text-muted-foreground">Sin tareas</li>}

@@ -43,6 +43,7 @@ export function ProjectsClient() {
   const [wizardProject, setWizardProject] = useState<string | null>(null);
   const [wizardStep, setWizardStep] = useState(0);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
+  const [selectedTask, setSelectedTask] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState({ active: false, archived: false });
 
   const refetch = useCallback(async () => {
@@ -64,9 +65,19 @@ export function ProjectsClient() {
   }, []);
 
   useEffect(() => {
-    setSelectedProject(new URLSearchParams(window.location.search).get("projectId"));
+    const params = new URLSearchParams(window.location.search);
+    setSelectedProject(params.get("projectId"));
+    setSelectedTask(params.get("taskId"));
     void refetch();
   }, [refetch]);
+
+  function openProject(projectId: string, taskId?: string | null) {
+    setSelectedProject(projectId);
+    setSelectedTask(taskId ?? null);
+    const query = new URLSearchParams({ projectId });
+    if (taskId) query.set("taskId", taskId);
+    window.history.pushState(null, "", `/projects?${query.toString()}`);
+  }
 
   const handleArchive = async (projectId: string, archive: boolean) => {
     await fetch(`/api/projects/${projectId}`, {
@@ -87,7 +98,8 @@ export function ProjectsClient() {
     return (
       <ProjectDetail
         projectId={selectedProject}
-        onBack={() => { setSelectedProject(null); window.history.replaceState(null, "", "/projects"); }}
+        taskId={selectedTask}
+        onBack={() => { setSelectedProject(null); setSelectedTask(null); window.history.replaceState(null, "", "/projects"); }}
         onUpdated={() => void refetch()}
         onOpenWizard={(step) => {
           setWizardStep(step ?? 0);
@@ -169,8 +181,8 @@ export function ProjectsClient() {
                 className="cursor-pointer transition-shadow hover:shadow-md"
                 role="button"
                 tabIndex={0}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedProject(p.id); } }}
-                onClick={() => setSelectedProject(p.id)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProject(p.id); } }}
+                onClick={() => openProject(p.id)}
               >
                 <CardHeader className="flex-row items-center justify-between gap-2 p-4">
                   <div className="min-w-0 flex-1">
@@ -255,7 +267,7 @@ export function ProjectsClient() {
           onClose={() => setShowNewProject(false)}
           onCreated={(projectId) => {
             setShowNewProject(false);
-            setSelectedProject(projectId);
+            openProject(projectId);
             void refetch();
           }}
         />

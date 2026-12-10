@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { EMPTY_NAV_PREFERENCES, navSectionsFor, type NavPreferences } from "@/config/nav";
+import { EMPTY_NAV_PREFERENCES, ROLE_VISIBILITY_OPTIONS, navSectionsFor, type NavPreferences, type NavRoleVisibility } from "@/config/nav";
 import { CHANNEL_LABEL, INBOX_TABS, type Channel, type InboxTab } from "@/lib/channels";
 
 export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: boolean; availableChannels: Channel[] }) {
@@ -63,6 +63,16 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
     setSaved(false);
   }
 
+  function setRoleVisibility(href: string, visibility: NavRoleVisibility) {
+    setPreferences((current) => {
+      const roleVisibility = { ...current.roleVisibility };
+      if (visibility === "all") delete roleVisibility[href];
+      else roleVisibility[href] = visibility;
+      return { ...current, roleVisibility };
+    });
+    setSaved(false);
+  }
+
   async function save(next = preferences) {
     setSaving(true);
     setError("");
@@ -93,7 +103,7 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
       <div>
         <h2 className="text-lg font-semibold">Módulos del panel</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Elige qué módulos aparecen en el menú, personaliza sus nombres y oculta los encabezados de sección. Los módulos se pueden volver a activar aquí.
+          Elige qué módulos aparecen en el menú, personaliza sus nombres y decide si los ven todos, solo administradores o solo miembros. Los módulos restringidos tampoco se pueden abrir escribiendo la URL.
         </p>
       </div>
 
@@ -158,8 +168,9 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
                 const locked = item.href === "/settings";
                 const unavailable = item.agendaOnly && !agenda;
                 const visible = locked || !preferences.hidden.includes(item.href);
+                const visibility = locked ? "all" : preferences.roleVisibility[item.href] ?? "all";
                 return (
-                  <div key={item.href} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,260px)] sm:items-center">
+                  <div key={item.href} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(150px,220px)_minmax(150px,190px)] sm:items-center">
                     <label className="flex min-w-0 items-start gap-3">
                       <input
                         type="checkbox"
@@ -184,6 +195,15 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
                       onChange={(event) => setModuleLabel(item.href, event.target.value, item.label)}
                       placeholder={item.label}
                     />
+                    <select
+                      aria-label={`Visibilidad de ${item.label}`}
+                      value={visibility}
+                      disabled={locked || unavailable || !loaded}
+                      onChange={(event) => setRoleVisibility(item.href, event.target.value as NavRoleVisibility)}
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
+                    >
+                      {ROLE_VISIBILITY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
                   </div>
                 );
               })}

@@ -37,6 +37,8 @@ export type NavItem = {
   icon: LucideIcon;
   /** Muestra el contador de mensajes sin leer (solo Bandeja). */
   badge?: boolean;
+  /** Indicador dinámico de trabajo, resuelto por el cascarón de la app. */
+  taskBadge?: "pending" | "projects";
   /**
    * 015 — Solo se muestra si esta instancia corre con `AGENDA`. No es un
    * adorno: sin la bandera, `/bookings` responde 404, así que el enlace sería
@@ -63,12 +65,28 @@ export type NavSection = {
   items: NavItem[];
 };
 
+/** A quién se le muestra un módulo. `admin` incluye al propietario. */
+export type NavRoleVisibility = "all" | "admin" | "member";
+
+export const ROLE_VISIBILITY_OPTIONS: { value: NavRoleVisibility; label: string }[] = [
+  { value: "all", label: "Todos" },
+  { value: "admin", label: "Solo administradores" },
+  { value: "member", label: "Solo miembros" },
+];
+
+export function roleCanSee(role: string | undefined, visibility: NavRoleVisibility | undefined): boolean {
+  if (!visibility || visibility === "all" || !role) return true;
+  const isAdmin = role === "owner" || role === "admin";
+  return visibility === "admin" ? isAdmin : !isAdmin;
+}
+
 /** Preferencias del negocio sobre qué módulos ve y cómo se llaman. */
 export type NavPreferences = {
   hidden: string[];
   labels: Record<string, string>;
   hideSectionLabels: boolean;
   hiddenInboxChannels: InboxTab[];
+  roleVisibility: Record<string, NavRoleVisibility>;
 };
 
 export const EMPTY_NAV_PREFERENCES: NavPreferences = {
@@ -76,12 +94,18 @@ export const EMPTY_NAV_PREFERENCES: NavPreferences = {
   labels: {},
   hideSectionLabels: false,
   hiddenInboxChannels: [],
+  roleVisibility: {},
 };
 
-function applyPreferences(items: NavItem[], prefs?: NavPreferences): NavItem[] {
+function applyPreferences(
+  items: NavItem[],
+  prefs?: NavPreferences,
+  role?: string
+): NavItem[] {
   if (!prefs) return items;
   return items
     .filter((item) => item.href === "/settings" || !prefs.hidden.includes(item.href))
+    .filter((item) => item.href === "/settings" || roleCanSee(role, prefs.roleVisibility[item.href]))
     .map((item) => ({ ...item, label: prefs.labels[item.href]?.trim() || item.label }));
 }
 
@@ -124,8 +148,8 @@ export const NAV: NavItem[] = [
   { href: "/ofertas", label: "Ofertas", icon: Handshake, section: "comercial" },
   { href: "/branches", label: "Sucursales", icon: Store, section: "comercial" },
   { href: "/balance", label: "Crédito y Balance", icon: DollarSign, section: "comercial" },
-  { href: "/tareas", label: "Tareas", icon: ListTodo, section: "trabajo" },
-  { href: "/projects", label: "Proyectos", icon: FolderKanban, section: "trabajo" },
+  { href: "/tareas", label: "Tareas", icon: ListTodo, taskBadge: "pending", section: "trabajo" },
+  { href: "/projects", label: "Proyectos", icon: FolderKanban, taskBadge: "projects", section: "trabajo" },
   { href: "/expedientes", label: "Expedientes", icon: FolderOpen, section: "trabajo" },
   { href: "/contratos", label: "Contratos", icon: FileSignature, section: "trabajo" },
   { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo" },
@@ -152,10 +176,11 @@ export const NAV_FOOTER: NavItem[] = [
  */
 export function navItemsFor(
   features: { agenda: boolean },
-  prefs?: NavPreferences
+  prefs?: NavPreferences,
+  role?: string
 ): NavItem[] {
   const available = NAV.filter((item) => !item.agendaOnly || features.agenda);
-  return applyPreferences(available, prefs);
+  return applyPreferences(available, prefs, role);
 }
 
 /**
@@ -165,9 +190,10 @@ export function navItemsFor(
  */
 export function navSectionsFor(
   features: { agenda: boolean },
-  prefs?: NavPreferences
+  prefs?: NavPreferences,
+  role?: string
 ): NavSection[] {
-  const items = [...navItemsFor(features, prefs), ...applyPreferences(NAV_FOOTER, prefs)];
+  const items = [...navItemsFor(features, prefs, role), ...applyPreferences(NAV_FOOTER, prefs, role)];
   return SECTION_ORDER.map((id) => ({
     id,
     label: prefs?.hideSectionLabels ? null : SECTION_LABELS[id],
@@ -178,6 +204,13 @@ export function navSectionsFor(
 /** Ruta activa: exacta o hija (`/settings/whatsapp` cuenta como `/settings`). */
 export function isNavActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Módulo dueño de una ruta, eligiendo el prefijo más específico. */
+export function navItemForPath(pathname: string): NavItem | null {
+  return [...NAV, ...NAV_FOOTER]
+    .filter((item) => isNavActive(pathname, item.href))
+    .sort((a, b) => b.href.length - a.href.length)[0] ?? null;
 }
 
 /**

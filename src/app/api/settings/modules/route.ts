@@ -19,6 +19,10 @@ const preferencesSchema = z.object({
   ),
   hideSectionLabels: z.boolean(),
   hiddenInboxChannels: z.array(z.custom<InboxTab>(isInboxTab)).max(20).optional(),
+  roleVisibility: z.record(z.enum(["all", "admin", "member"])).refine(
+    (values) => Object.keys(values).every((href) => VALID_HREFS.has(href) && href !== "/settings"),
+    "Módulo desconocido"
+  ).optional(),
 });
 
 export const GET = withAuth(async (session) => {
@@ -33,11 +37,13 @@ export const PATCH = withAuth(async (session, req: Request) => {
   if (!body.success) {
     return apiError(422, "invalid_preferences", "Configuración de módulos inválida.");
   }
+  const current = await getNavPreferences(session.organizationId);
   await saveNavPreferences(session.organizationId, {
     hidden: body.data.hidden.filter((href) => VALID_HREFS.has(href)),
     labels: body.data.labels,
     hideSectionLabels: body.data.hideSectionLabels,
-    hiddenInboxChannels: body.data.hiddenInboxChannels ?? (await getNavPreferences(session.organizationId)).hiddenInboxChannels,
+    hiddenInboxChannels: body.data.hiddenInboxChannels ?? current.hiddenInboxChannels,
+    roleVisibility: body.data.roleVisibility ?? current.roleVisibility,
   });
   return Response.json({ ok: true });
 });

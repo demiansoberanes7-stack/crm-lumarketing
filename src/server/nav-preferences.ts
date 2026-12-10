@@ -5,6 +5,7 @@ import {
   NAV,
   NAV_FOOTER,
   type NavPreferences,
+  type NavRoleVisibility,
 } from "@/config/nav";
 import { getDb, schema } from "@/lib/db";
 
@@ -45,11 +46,22 @@ export function normalizeNavPreferences(value: unknown): NavPreferences {
   const hiddenInboxChannels = Array.isArray(raw.hiddenInboxChannels)
     ? raw.hiddenInboxChannels.filter(isInboxTab)
     : [];
+  const roleVisibility: Record<string, NavRoleVisibility> = {};
+  if (typeof raw.roleVisibility === "object" && raw.roleVisibility !== null) {
+    for (const [href, visibility] of Object.entries(raw.roleVisibility)) {
+      if (
+        VALID_HREFS.has(href) &&
+        href !== "/settings" &&
+        (visibility === "admin" || visibility === "member")
+      ) roleVisibility[href] = visibility;
+    }
+  }
   return {
     hidden: [...new Set(hidden)],
     labels,
     hideSectionLabels: raw.hideSectionLabels === true,
     hiddenInboxChannels: [...new Set(hiddenInboxChannels)],
+    roleVisibility,
   };
 }
 

@@ -16,6 +16,7 @@ import {
 import { BrandLogo } from "@/components/brand-mark";
 import { APP_VERSION, BUILD_COMMIT, versionLabel } from "@/lib/version";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
+import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
 
 /**
  * Preferencia del lateral en escritorio. Vive en localStorage y no en cookie a
@@ -80,6 +81,7 @@ export function AppNav({
   agenda,
   navPreferences,
   unread,
+  projectTaskCounts,
   open = false,
   onClose,
 }: {
@@ -105,6 +107,7 @@ export function AppNav({
    * por negocio (el badge dejaba de actualizarse sin avisar).
    */
   unread: number | null;
+  projectTaskCounts: ProjectTaskCounts | null;
   /** Solo aplica por debajo de `lg`: en escritorio el lateral es fijo. */
   open?: boolean;
   onClose?: () => void;
@@ -181,8 +184,8 @@ export function AppNav({
   // El menú de ESTA instancia, agrupado: «Citas» solo existe donde la agenda
   // está encendida; sin la bandera, /bookings responde 404.
   const sections = useMemo(
-    () => navSectionsFor({ agenda }, navPreferences),
-    [agenda, navPreferences]
+    () => navSectionsFor({ agenda }, navPreferences, role),
+    [agenda, navPreferences, role]
   );
 
   return (
@@ -277,15 +280,20 @@ export function AppNav({
               </p>
             ) : null}
             {section.items.map((item) => (
-              <NavRow
-                key={item.href}
-                item={item}
-                pathname={pathname}
-                collapsed={collapsed}
-                unread={unread}
-                onEnter={showTip}
-                onLeave={() => setTip(null)}
-              />
+              <div key={item.href}>
+                <NavRow
+                  item={item}
+                  pathname={pathname}
+                  collapsed={collapsed}
+                  unread={unread}
+                  projectTaskCounts={projectTaskCounts}
+                  onEnter={showTip}
+                  onLeave={() => setTip(null)}
+                />
+                {item.href === "/tareas" && !collapsed ? (
+                  <ProjectTaskSublist counts={projectTaskCounts} onNavigate={onClose} />
+                ) : null}
+              </div>
             ))}
           </div>
         ))}
@@ -424,6 +432,7 @@ function NavRow({
   pathname,
   collapsed,
   unread,
+  projectTaskCounts,
   onEnter,
   onLeave,
 }: {
@@ -431,6 +440,7 @@ function NavRow({
   pathname: string;
   collapsed: boolean;
   unread: number | null;
+  projectTaskCounts: ProjectTaskCounts | null;
   onEnter: (target: HTMLElement, label: string) => void;
   onLeave: () => void;
 }) {
@@ -452,7 +462,7 @@ function NavRow({
         strokeWidth={1.8}
       />
       <span className={cn("flex-1 truncate", collapsed && "lg:hidden")}>{item.label}</span>
-      {item.badge && unread ? (
+      {(item.badge && unread ? unread : item.taskBadge === "pending" ? projectTaskCounts?.pending : item.taskBadge === "projects" ? projectTaskCounts?.projectsWithPending : null) ? (
         <span
           className={cn(
             "flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-fg",
@@ -461,9 +471,42 @@ function NavRow({
               : "ml-auto"
           )}
         >
-          {unread > 9 ? "9+" : unread}
+          {(() => {
+            const value = item.badge ? unread : item.taskBadge === "pending" ? projectTaskCounts?.pending : projectTaskCounts?.projectsWithPending;
+            return value && value > 99 ? "99+" : value;
+          })()}
         </span>
       ) : null}
     </Link>
+  );
+}
+
+/** Proyectos con tareas pendientes, justo debajo de «Tareas». */
+function ProjectTaskSublist({
+  counts,
+  onNavigate,
+}: {
+  counts: ProjectTaskCounts | null;
+  onNavigate?: () => void;
+}) {
+  const projects = (counts?.projects ?? [])
+    .filter((project) => project.pending > 0)
+    .sort((a, b) => b.pending - a.pending)
+    .slice(0, 6);
+  if (!projects.length) return null;
+  return (
+    <div className="ml-4 mt-0.5 space-y-0.5 border-l pl-2" aria-label="Tareas por proyecto">
+      {projects.map((project) => (
+        <Link
+          key={project.projectId}
+          href={`/projects?projectId=${encodeURIComponent(project.projectId)}`}
+          onClick={onNavigate}
+          className="flex min-h-7 items-center gap-1 rounded-md px-2 text-[11px] text-text-2 hover:bg-accent hover:text-foreground"
+        >
+          <span className="min-w-0 flex-1 truncate">{project.projectName}</span>
+          <span className="shrink-0 rounded-full bg-brand-soft px-1.5 font-semibold text-brand-text">{project.pending}</span>
+        </Link>
+      ))}
+    </div>
   );
 }

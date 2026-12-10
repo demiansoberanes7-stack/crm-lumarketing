@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, isNull } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -22,6 +22,42 @@ export async function listAllTasks(organizationId: string, filters: { projectId?
     .from(schema.projectTask).leftJoin(schema.project, eq(schema.project.id, schema.projectTask.projectId))
     .leftJoin(schema.user, eq(schema.user.id, schema.projectTask.assigneeId))
     .where(and(...conditions)).orderBy(desc(schema.projectTask.createdAt));
+}
+
+/** Totales compactos para los indicadores persistentes de Trabajo. */
+export async function getProjectTaskCounts(organizationId: string) {
+  await ensureReadSchema();
+  const rows = await getDb()
+    .select({
+      projectId: schema.projectTask.projectId,
+      projectName: schema.project.name,
+      total: sql<number>`count(*)::int`,
+      pending: sql<number>`count(*) filter (where ${schema.projectTask.estado} <> 'terminado')::int`,
+    })
+    .from(schema.projectTask)
+    .innerJoin(schema.project, eq(schema.project.id, schema.projectTask.projectId))
+    .where(and(
+      scoped(schema.projectTask.organizationId, organizationId),
+      eq(schema.project.organizationId, organizationId),
+      isNull(schema.projectTask.archivedAt),
+      isNull(schema.project.archivedAt),
+    ))
+    .groupBy(schema.projectTask.projectId);
+
+  const pending = rows.reduce((total, row) => total + Number(row.pending), 0);
+  return {
+    total: rows.reduce((total, row) => total + Number(row.total), 0),
+    pending,
+    completed: rows.reduce((total, row) => total + Number(row.total) - Number(row.pending), 0),
+    projectsWithPending: rows.filter((row) => Number(row.pending) > 0).length,
+    projects: rows.map((row) => ({
+      projectId: row.projectId,
+      projectName: row.projectName,
+      total: Number(row.total),
+      pending: Number(row.pending),
+      completed: Number(row.total) - Number(row.pending),
+    })),
+  };
 }
 
 export async function createStandaloneTask(

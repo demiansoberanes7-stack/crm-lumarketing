@@ -53,11 +53,13 @@ const STEP_LABEL: Record<StepView["status"], string> = {
 
 export function ProjectDetail({
   projectId,
+  taskId,
   onBack,
   onUpdated,
   onOpenWizard,
 }: {
   projectId: string;
+  taskId?: string | null;
   onBack: () => void;
   onUpdated: () => void;
   onOpenWizard?: (step?: number) => void;
@@ -162,12 +164,8 @@ export function ProjectDetail({
           <Button size="sm" variant={taskView === "estados" ? "secondary" : "ghost"} onClick={() => setTaskView("estados")}>Por estado</Button>
         </div>
       </CardHeader><CardContent className="space-y-4">
-        <div id="nueva-tarea" className="scroll-mt-4">
-          <TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} />
-        </div>
-        {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
         {tasks.length > 0 && taskView === "etapas" && (
-          <ProjectTaskBoard projectId={projectId} steps={taskSteps} tasks={tasks} members={members} onUpdated={() => void refetch()} />
+          <ProjectTaskBoard projectId={projectId} steps={taskSteps} tasks={tasks} members={members} focusTaskId={taskId} onUpdated={() => void refetch()} />
         )}
         {tasks.length > 0 && taskView === "estados" && <div className="grid gap-3 lg:grid-cols-3">
           {Object.entries(TASK_STATES).map(([state, label]) => {
@@ -177,7 +175,11 @@ export function ProjectDetail({
               {columnTasks.length ? <ul className="space-y-2">{columnTasks.map((task) => <TaskRow key={task.id} task={task} members={members} steps={taskSteps} onUpdated={() => void refetch()} />)}</ul> : <p className="px-1 py-4 text-xs text-muted-foreground">Sin tareas</p>}
             </section>;
           })}
-        </div>}
+          </div>}
+        {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
+        <div id="nueva-tarea" className="scroll-mt-4">
+          <TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} />
+        </div>
       </CardContent></Card>
 
       {/* Datos generales */}

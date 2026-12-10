@@ -9,6 +9,7 @@ import { AppNav } from "@/components/app-nav";
 import { AppHeader } from "@/components/app-header";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
+import { useProjectTaskCounts } from "@/components/use-project-task-counts";
 
 /**
  * Cascaron de la app:
@@ -53,6 +54,7 @@ export function AppShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [viewport, setViewport] = useState<{ height: string; offsetTop: string } | null>(null);
   const unread = useUnreadCount();
+  const projectTaskCounts = useProjectTaskCounts();
 
   // El teclado virtual no siempre modifica 100dvh (especialmente iOS Safari).
   // El viewport visual sí: ajustar altura Y desplazamiento mantiene el
@@ -124,6 +126,7 @@ export function AppShell({
         avatar={avatar}
         role={role}
         unread={unread}
+        projectTaskCounts={projectTaskCounts}
         open={navOpen}
         onClose={() => setNavOpen(false)}
       />
@@ -141,7 +144,7 @@ export function AppShell({
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{children}</main>
       </div>
 
-      <CommandPalette open={searchOpen} agenda={agenda} navPreferences={navPreferences} onOpenChange={setSearchOpen} />
+      <CommandPalette open={searchOpen} agenda={agenda} navPreferences={navPreferences} role={role} onOpenChange={setSearchOpen} />
     </div>
   );
 }

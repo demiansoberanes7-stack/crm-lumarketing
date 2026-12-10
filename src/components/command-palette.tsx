@@ -23,7 +23,7 @@ function matchesLetters(query: string, value: string) {
 }
 
 /** Búsqueda global de módulos y registros de negocio, con coincidencias parciales. */
-export function CommandPalette({ open, agenda, navPreferences, onOpenChange }: { open: boolean; agenda: boolean; navPreferences: NavPreferences; onOpenChange: (open: boolean) => void }) {
+export function CommandPalette({ open, agenda, navPreferences, role, onOpenChange }: { open: boolean; agenda: boolean; navPreferences: NavPreferences; role: string; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -33,10 +33,10 @@ export function CommandPalette({ open, agenda, navPreferences, onOpenChange }: {
   const listRef = useRef<HTMLDivElement>(null);
 
   const items = useMemo(
-    () => [...navItemsFor({ agenda }, navPreferences), ...NAV_FOOTER
+    () => [...navItemsFor({ agenda }, navPreferences, role), ...NAV_FOOTER
       .filter((item) => item.href === "/settings" || !navPreferences.hidden.includes(item.href))
       .map((item) => ({ ...item, label: navPreferences.labels[item.href]?.trim() || item.label }))],
-    [agenda, navPreferences]
+    [agenda, navPreferences, role]
   );
   const moduleResults = useMemo(
     () => items.filter((item) => matchesLetters(query, `${item.label} ${item.href}`)),

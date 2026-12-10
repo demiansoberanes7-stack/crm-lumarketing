@@ -8,6 +8,7 @@ import { agendaEnabled } from "@/server/agenda/flag";
 import { getNavPreferences } from "@/server/nav-preferences";
 import { EMPTY_NAV_PREFERENCES } from "@/config/nav";
 import { AppShell } from "@/components/app-shell";
+import { ModuleAccessGate } from "@/components/module-access-gate";
 import { resolveBuildCommit } from "@/lib/version";
 
 export default async function AppLayout({
@@ -44,7 +45,9 @@ export default async function AppLayout({
       agenda={agendaEnabled()}
       navPreferences={navPreferences}
     >
-      {children}
+      <ModuleAccessGate role={session.role} navPreferences={navPreferences}>
+        {children}
+      </ModuleAccessGate>
     </AppShell>
   );
 }
