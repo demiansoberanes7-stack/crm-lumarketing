@@ -39,10 +39,12 @@ describe("guía de llenado de expedientes", () => {
     expect(cliente).toContain("Ordenadas por nombre A-Z");
   });
 
-  it("muestra documentos aunque todavía no exista un expediente", () => {
+  it("muestra solo documentos y carpetas de expedientes existentes", () => {
     expect(cliente).toContain('fetch("/api/expedientes/documentos?all=true")');
     expect(cliente).toContain('fetch("/api/expedientes/carpetas?all=true")');
     expect(cliente).toContain("data-expedientes-biblioteca");
-    expect(cliente).toContain("aunque todavía no tengan expediente");
+    expect(cliente).toContain('doc.scope === "expediente"');
+    expect(cliente).toContain('folder.scope === "expediente"');
+    expect(cliente).toContain("dossierIds.has(doc.ownerId)");
   });
 });

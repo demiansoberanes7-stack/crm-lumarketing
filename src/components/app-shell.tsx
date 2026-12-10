@@ -24,7 +24,6 @@ import { useProjectTaskCounts } from "@/components/use-project-task-counts";
  */
 export function AppShell({
   branding,
-  logoUrl,
   userName,
   avatar,
   role,
@@ -35,8 +34,6 @@ export function AppShell({
   children,
 }: {
   branding: Branding;
-  /** Logo subido en Configuración → Negocio (foto, no el trazo vectorial). */
-  logoUrl?: string | null;
   userName: string;
   /** Icono de avatar elegido (cat/fox/lion/dog) o null para iniciales. */
   avatar?: string | null;
@@ -118,7 +115,6 @@ export function AppShell({
 
       <AppNav
         branding={branding}
-        logoUrl={logoUrl}
         commit={commit}
         agenda={agenda}
         navPreferences={navPreferences}

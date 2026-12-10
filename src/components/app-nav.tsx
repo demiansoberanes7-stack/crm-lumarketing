@@ -13,7 +13,6 @@ import {
   type NavPreferences,
   type NavItem,
 } from "@/config/nav";
-import { BrandLogo } from "@/components/brand-mark";
 import { APP_VERSION, BUILD_COMMIT, versionLabel } from "@/lib/version";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
@@ -73,7 +72,6 @@ function avatarOption(value: string | null | undefined) {
 
 export function AppNav({
   branding,
-  logoUrl,
   userName,
   avatar: initialAvatar,
   role,
@@ -86,8 +84,6 @@ export function AppNav({
   onClose,
 }: {
   branding: Branding;
-  /** Logo subido en Configuración → Negocio; manda sobre el trazo vectorial. */
-  logoUrl?: string | null;
   userName: string;
   /** Icono elegido por el usuario; null = iniciales. */
   avatar?: string | null;
@@ -213,7 +209,7 @@ export function AppNav({
         open ? "visible w-[17rem] translate-x-0 px-3 shadow-pop" : "invisible w-[17rem] -translate-x-full px-3"
       )}
     >
-      {/* Marca + plegado. En el cajón móvil: logo y nombre, sin plegado. */}
+      {/* Encabezado reservado para controles del lateral; la marca no se muestra aquí. */}
       <div className="mb-4 flex items-center gap-2 pt-0.5">
         <button
           onClick={onClose}
@@ -222,27 +218,6 @@ export function AppNav({
         >
           <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </button>
-        <Link
-          href="/dashboard"
-          aria-label={branding.name}
-          className={cn(
-            "flex min-w-0 items-center gap-2.5",
-            collapsed && "lg:w-11 lg:justify-center"
-          )}
-        >
-          {/* En el cajón móvil solo el nombre del negocio; la marca gráfica
-              (logo subido o mosaico) se queda en el rail de escritorio, donde
-              el plegado necesita un icono. */}
-          <BrandLogo
-            branding={branding}
-            logoUrl={logoUrl}
-            markClassName={logoUrl ? "flex max-w-full min-w-0 [&_img]:max-w-full" : "hidden max-w-full min-w-0 lg:flex [&_img]:max-w-full"}
-            className={cn(
-              "min-w-0 shrink",
-              collapsed && "lg:[&_span:last-child]:hidden"
-            )}
-          />
-        </Link>
         <button
           type="button"
           onClick={toggleCollapsed}

@@ -18,7 +18,7 @@ type Documento = {
   bytes: number;
   createdAt: string;
 };
-type ExpedienteFolder = { id: string; name: string; path: string; parentPath: string | null };
+type ExpedienteFolder = { id: string; name: string; path: string; parentPath: string | null; scope: "contrato" | "cliente" | "expediente"; ownerId: string };
 
 type Dossier = { id: string; title: string; status: string; createdAt: string; assignedUserId: string | null; assignedUserName?: string | null };
 
@@ -333,29 +333,33 @@ export function ExpedientesClient() {
   }
 
   const queryLower = query.trim().toLowerCase();
+  const dossierIds = new Set(dossiers.map((dossier) => dossier.id));
+  const libraryExpedienteDocuments = libraryDocuments.filter((doc) => doc.scope === "expediente" && dossierIds.has(doc.ownerId));
+  const libraryExpedienteFolders = libraryFolders.filter((folder) => folder.scope === "expediente" && dossierIds.has(folder.ownerId));
   const recentVisibles = recentDocs.filter((doc) =>
-    !queryLower || `${doc.name} ${doc.owner}`.toLowerCase().includes(queryLower)
+    libraryExpedienteDocuments.some((item) => item.id === doc.id) &&
+    (!queryLower || `${doc.name} ${doc.owner}`.toLowerCase().includes(queryLower))
   );
   const dossiersVisibles = dossiers.filter((dossier) =>
     !queryLower || dossier.title.toLowerCase().includes(queryLower)
   );
   const libraryFolderPaths = Array.from(new Set([
-    ...libraryFolders.map((folder) => folder.path),
-    ...libraryDocuments.map((doc) => doc.folder).filter((folder) => Boolean(folder) && folder !== "General"),
+    ...libraryExpedienteFolders.map((folder) => folder.path),
+    ...libraryExpedienteDocuments.map((doc) => doc.folder).filter((folder) => Boolean(folder) && folder !== "General"),
   ])).sort((a, b) => a.localeCompare(b, "es-MX", { numeric: true }));
   const libraryChildFolders = libraryFolderPaths.filter((path) => {
     const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
     return parent === (libraryFolder ?? "");
   });
-  const libraryDirectDocuments = libraryDocuments.filter((doc) => libraryFolder
+  const libraryDirectDocuments = libraryExpedienteDocuments.filter((doc) => libraryFolder
     ? doc.folder === libraryFolder
     : !doc.folder || doc.folder === "General");
-  const libraryNestedDocuments = libraryDocuments.filter((doc) => libraryFolder
+  const libraryNestedDocuments = libraryExpedienteDocuments.filter((doc) => libraryFolder
     ? doc.folder.startsWith(`${libraryFolder}/`)
     : false);
 
   function libraryFolderDocumentCount(path: string) {
-    return libraryDocuments.filter((doc) => doc.folder === path || doc.folder.startsWith(`${path}/`)).length;
+    return libraryExpedienteDocuments.filter((doc) => doc.folder === path || doc.folder.startsWith(`${path}/`)).length;
   }
 
   function libraryFolderCount(path: string) {
@@ -441,7 +445,7 @@ export function ExpedientesClient() {
               key={doc.id}
               type="button"
               onClick={() => {
-                const found = libraryDocuments.find((item) => item.id === doc.id);
+                const found = libraryExpedienteDocuments.find((item) => item.id === doc.id);
                 if (found) setPreview(found);
                 recordOpen({ id: doc.id, name: doc.name });
               }}
@@ -463,7 +467,7 @@ export function ExpedientesClient() {
             <h1 className="text-2xl font-semibold">{tab === "todos" ? "Página principal" : "Expedientes"}</h1>
             <p className="text-sm text-muted-foreground">
               {tab === "todos"
-                 ? "Documentos recientes y archivos disponibles en la organización, aunque todavía no tengan expediente."
+                ? "Documentos recientes y archivos organizados dentro de expedientes creados."
                 : "Cada expediente agrupa carpetas y PDF de un cliente o asunto. Ábrelo para organizar y descargar archivos."}
             </p>
           </div>
@@ -665,12 +669,12 @@ export function ExpedientesClient() {
 
         {tab === "todos" && !selected && (
           <section data-expedientes-recientes className="space-y-5">
-            {(libraryDocuments.length > 0 || libraryFolders.length > 0) && (
+            {(libraryExpedienteDocuments.length > 0 || libraryExpedienteFolders.length > 0) && (
               <div data-expedientes-biblioteca className="space-y-3 rounded-xl border bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-semibold">Documentos y carpetas disponibles</h2>
-                    <p className="text-xs text-muted-foreground">Aquí aparecen también los PDF que aún no están ligados a un expediente.</p>
+                    <p className="text-xs text-muted-foreground">Aquí aparecen los PDF y carpetas de expedientes existentes.</p>
                   </div>
                   {libraryFolder && <div className="flex items-center gap-2"><Button size="sm" variant="outline" onClick={libraryUp}>Subir un nivel</Button><Button size="sm" variant="outline" onClick={() => openLibraryFolder(null)}>Ver raíz</Button></div>}
                 </div>
@@ -700,7 +704,7 @@ export function ExpedientesClient() {
                       <p className="truncate text-sm font-medium">{doc.name}</p>
                       <p className="text-xs text-muted-foreground">{doc.owner} · abierto {new Date(doc.openedAt).toLocaleString()}</p>
                     </div>
-                    <button type="button" onClick={() => { recordOpen({ id: doc.id, name: doc.name }); setPreview(libraryDocuments.find((item) => item.id === doc.id) ?? null); }} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent"><Eye className="h-3 w-3" /> Abrir</button>
+                    <button type="button" onClick={() => { recordOpen({ id: doc.id, name: doc.name }); setPreview(libraryExpedienteDocuments.find((item) => item.id === doc.id) ?? null); }} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent"><Eye className="h-3 w-3" /> Abrir</button>
                     <a href={`/api/expedientes/documentos/${doc.id}?download=1`} download onClick={() => recordOpen({ id: doc.id, name: doc.name })} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent"><Download className="h-3 w-3" /> Descargar</a>
                   </div>
                 ))}
