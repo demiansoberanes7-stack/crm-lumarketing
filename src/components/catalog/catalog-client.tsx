@@ -6,8 +6,10 @@ import {
   Bath,
   BedDouble,
   Car,
+  ChevronDown,
   Download,
   ImageOff,
+  Loader2,
   MapPin,
   Package,
   Pencil,
@@ -31,7 +33,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ImportInventoryDialog } from "@/components/catalog/import-inventory-dialog";
 import { ProductCosts } from "@/components/catalog/product-costs";
-import { ProductImages } from "@/components/catalog/product-images";
+import { optimizeProductImage, ProductImages } from "@/components/catalog/product-images";
 import { SendProductDialog } from "@/components/catalog/send-product-dialog";
 import { marginOf } from "@/lib/catalog/cost";
 import { inventoryCodeFromId } from "@/lib/catalog/code";
@@ -39,6 +41,7 @@ import { INVENTARIO_ESTADOS, INVENTARIO_TIPOS } from "@/lib/catalog-schema";
 import type { InventoryMode } from "@/lib/inventory-settings";
 import { PageHeader } from "@/components/page-header";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
+import { cn } from "@/lib/utils";
 
 interface Product {
   id: string;
@@ -100,7 +103,7 @@ function ProductGallery({ product }: { product: Product }) {
         />
         <div className="absolute left-2 top-2 flex flex-wrap gap-1">
           <Badge variant="default" className="text-[10px]">{productOperation(product)}</Badge>
-          <Badge variant="outline" style={inventoryStatusStyle(product.estado)} className="text-[10px]">{product.estado}</Badge>
+          <InventoryStatusPill estado={product.estado} />
         </div>
         <div className="absolute bottom-2 left-2 text-white drop-shadow">
           <p className="text-[11px] uppercase tracking-wide">{productOperation(product)}</p>
@@ -187,6 +190,55 @@ function inventoryStatusStyle(estado: string): { color: string; backgroundColor:
     return { color: "var(--danger-text)", backgroundColor: "var(--danger-tint)", borderColor: "var(--danger-soft)" };
   }
   return { color: "var(--warning-text)", backgroundColor: "var(--warning-tint)", borderColor: "var(--warning-soft)" };
+}
+
+function statusLabel(estado: string): string {
+  if (!estado) return "Sin estado";
+  return estado.charAt(0).toUpperCase() + estado.slice(1);
+}
+
+/** Estado del inventario: punto de color y etiqueta legible, no un botón sin forma. */
+function InventoryStatusPill({ estado, className }: { estado: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold leading-none shadow-sm",
+        className
+      )}
+      style={inventoryStatusStyle(estado)}
+    >
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden />
+      {statusLabel(estado)}
+    </span>
+  );
+}
+
+/** El mismo pill, pero con un `<select>` invisible encima para cambiar el estado. */
+function InventoryStatusSelect({
+  product,
+  onChange,
+}: {
+  product: Product;
+  onChange: (estado: (typeof INVENTARIO_ESTADOS)[number]) => void;
+}) {
+  return (
+    <label
+      className="relative inline-flex cursor-pointer rounded-full outline-none focus-within:ring-2 focus-within:ring-brand-soft"
+      title="Cambiar estado"
+    >
+      <InventoryStatusPill estado={product.estado} className="pr-6" />
+      <ChevronDown className="pointer-events-none absolute right-1.5 h-3 w-3 opacity-60" aria-hidden />
+      <select
+        aria-label={`Cambiar estado de ${product.name}`}
+        title="Cambiar estado"
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        value={product.estado}
+        onChange={(event) => onChange(event.target.value as (typeof INVENTARIO_ESTADOS)[number])}
+      >
+        {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{statusLabel(estado)}</option>)}
+      </select>
+    </label>
+  );
 }
 
 function productSpecs(product: Product): Array<{ label: string; value: string; icon: typeof BedDouble }> {
@@ -414,6 +466,8 @@ export function CatalogClient({
   const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
   const [prospectos, setProspectos] = useState(0);
   const [commissionRateBps, setCommissionRateBps] = useState(400);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState("");
 
   useEffect(() => {
     fetch("/api/settings/business")
@@ -530,7 +584,7 @@ export function CatalogClient({
       if (pendingImages.length > 0) {
         for (const file of pendingImages) {
           const imageForm = new FormData();
-          imageForm.set("file", file);
+          imageForm.set("file", await optimizeProductImage(file));
           const imageResponse = await fetch(`/api/catalog/${productId}/images`, {
             method: "POST",
             body: imageForm,
@@ -572,6 +626,29 @@ export function CatalogClient({
     }).catch(() => null);
     if (!res?.ok) setFormError("No se pudo cambiar el estado. Intenta de nuevo.");
     await refetch();
+  }
+
+  async function descargarFicha(product: Product) {
+    setDownloadingId(product.id);
+    setDownloadError("");
+    try {
+      const res = await fetch(`/api/catalog/${product.id}/ficha`, { cache: "no-store" });
+      const contentType = res.headers.get("content-type") ?? "";
+      if (!res.ok || !contentType.includes("application/pdf")) {
+        const data = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        throw new Error(data?.error?.message ?? "El servidor no devolvió la ficha en PDF.");
+      }
+      const href = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = `ficha-${productCode(product).replace(/[^a-zA-Z0-9_-]+/g, "-")}.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(href), 60000);
+    } catch (error) {
+      setDownloadError(`No se pudo descargar «${product.name}»: ${error instanceof Error ? error.message : "intenta de nuevo."}`);
+    } finally {
+      setDownloadingId(null);
+    }
   }
 
   const scopedProducts = products.filter((product) =>
@@ -802,6 +879,11 @@ export function CatalogClient({
             </div>
           </>
         )}
+        {downloadError && (
+          <p role="alert" className="mb-3 rounded-xl border border-danger-soft bg-danger-tint px-4 py-2 text-sm text-danger-text">
+            {downloadError}
+          </p>
+        )}
         {listFailed && products.length === 0 ? (
           <LoadError
             message="No se pudo leer el inventario."
@@ -841,14 +923,22 @@ export function CatalogClient({
                     <td className="px-3 py-2 font-mono text-xs">{productCode(p)}</td>
                     <td className="px-3 py-2">{p.name}</td>
                     {mode === "ambos" && <td className="px-3 py-2">{p.tipo === "inmueble" ? "Propiedad" : "Producto"}</td>}
-                    <td className="px-3 py-2"><Badge variant="outline" style={inventoryStatusStyle(p.estado)}>{p.estado}</Badge></td>
+                    <td className="px-3 py-2"><InventoryStatusPill estado={p.estado} /></td>
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productOperation(p) : "—"}</td>}
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productLocation(p) : "—"}</td>}
                     <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productAdvisor(p) : "—"}</td>}
                     {mode === "productos" && <td className="px-3 py-2 tabular-nums">{p.stock ?? "Consultar"}</td>}
                     <td className="px-3 py-2">
-                      <a href={`/api/catalog/${p.id}/ficha`} download className="underline">Descargar</a>
+                      <button
+                        type="button"
+                        onClick={() => void descargarFicha(p)}
+                        disabled={downloadingId === p.id}
+                        className="inline-flex items-center gap-1 underline disabled:opacity-50"
+                      >
+                        {downloadingId === p.id && <Loader2 className="h-3 w-3 animate-spin" />}
+                        Descargar
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -894,26 +984,21 @@ export function CatalogClient({
                       </p>}
                       <h3 className="mt-1 truncate text-sm font-semibold">{p.name}</h3>
                     </div>
-                    <div className="flex shrink-0 gap-0.5">
-                      <select
-                        aria-label={`Cambiar estado de ${p.name}`}
-                        title="Cambiar estado"
-                        className="h-7 max-w-24 rounded-md border border-input bg-card px-1.5 text-[11px]"
-                        value={p.estado}
-                        onChange={(event) => void cambiarEstado(p, event.target.value as (typeof INVENTARIO_ESTADOS)[number])}
-                      >
-                        {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
-                      </select>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <InventoryStatusSelect product={p} onChange={(estado) => void cambiarEstado(p, estado)} />
                       {!p.available && <span className="rounded-md bg-secondary px-1.5 py-1 text-[10px] text-muted-foreground" title="Archivado: no se publica">Archivado</span>}
-                      <a
-                        href={`/api/catalog/${p.id}/ficha`}
-                        download
+                      <button
+                        type="button"
                         aria-label={`Descargar ficha de ${p.name}`}
                         title="Descargar ficha PDF"
-                        className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                        disabled={downloadingId === p.id}
+                        onClick={() => void descargarFicha(p)}
+                        className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
                       >
-                        <Download className="h-3.5 w-3.5" />
-                      </a>
+                        {downloadingId === p.id
+                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          : <Download className="h-3.5 w-3.5" />}
+                      </button>
                       {!compact && (
                         <Button
                           variant="ghost"
@@ -1263,7 +1348,7 @@ export function CatalogClient({
                       <Label>{form.tipo === "producto" ? "Fotos del producto" : "Fotos de la propiedad"}</Label>
                       {editingId ? (
                         <>
-                          <p className="text-xs text-muted-foreground">Las fotos se suben solas, sin esperar a guardar la ficha.</p>
+                          <p className="text-xs text-muted-foreground">Las fotos se optimizan y suben solas, sin esperar a guardar la ficha. Las fichas PDF salen más ligeras.</p>
                           <ProductImages productId={editingId} productName={form.name.trim() || (form.tipo === "producto" ? "producto" : "propiedad")} />
                         </>
                       ) : (
@@ -1344,7 +1429,7 @@ export function CatalogClient({
                 <div className="space-y-2 text-xs">
                   <p className="truncate font-medium">{form.name || "Sin título"}</p>
                   <p className="text-muted-foreground">{form.tipo === "producto" ? "Producto" : `${form.subtipo || "Propiedad"} · ${form.operacion}`}</p>
-                  <Badge variant="outline" style={inventoryStatusStyle(form.estado)} className="w-fit">{form.estado}</Badge>
+                  <InventoryStatusPill estado={form.estado} />
                   {form.tipo === "inmueble" && form.financiamiento && <p className="text-muted-foreground">{form.financiamiento}</p>}
                   <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(Number(form.precio) * 100)) : "—"} {form.moneda}</p>
                   {form.tipo === "inmueble" && <p className="text-muted-foreground">{form.ubicacion || "Sin ubicación"}</p>}

@@ -23,12 +23,23 @@ describe("Riqueza de fichas y consistencia visual", () => {
     expect(nav).toContain('label: "Crédito y Balance"');
   });
 
-  it("Inventario tiene galería y descarga de ficha", () => {
+  it("Inventario tiene galería y descarga de ficha con estado legible", () => {
     const catalogo = leer("src/components/catalog/catalog-client.tsx");
+    const ficha = leer("src/app/api/catalog/[id]/ficha/route.ts");
+    const fotos = leer("src/components/catalog/product-images.tsx");
     expect(catalogo).toContain("ProductGallery");
     expect(catalogo).toContain("data-inventario-galeria");
-    expect(catalogo).toContain("/api/catalog/${p.id}/ficha");
-    expect(leer("src/app/api/catalog/[id]/ficha/route.ts")).toContain("application/pdf");
+    expect(catalogo).toContain("/api/catalog/${product.id}/ficha");
+    expect(catalogo).toContain("InventoryStatusPill");
+    expect(catalogo).toContain("InventoryStatusSelect");
+    expect(catalogo).toContain("async function descargarFicha(");
+    expect(catalogo).toContain("await optimizeProductImage(file)");
+    expect(catalogo).not.toContain('href={`/api/catalog/${p.id}/ficha`}');
+    expect(ficha).toContain("application/pdf");
+    expect(ficha).toContain("MAX_PDF_IMAGE_SIDE");
+    expect(ficha).toContain('filename="ficha-${fichaSlug(product.name)}.json"');
+    expect(fotos).toContain("optimizeProductImage");
+    expect(fotos).toContain("MAX_UPLOAD_SIDE = 1600");
   });
 
   it("Pipeline entrega y muestra datos completos de la tarjeta", () => {

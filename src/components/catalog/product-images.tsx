@@ -29,6 +29,43 @@ import type { ProductImageDto } from "@/lib/catalog/dto";
 /** Lo que el `<input accept>` ofrece; la validación real va por firma de bytes en el servidor. */
 const ACCEPT = ".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif";
 
+/** Las fichas PDF se generan con estas fotos: 1600 px basta y evita PDFs enormes. */
+const MAX_UPLOAD_SIDE = 1600;
+
+export async function optimizeProductImage(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const longest = Math.max(bitmap.width, bitmap.height);
+    if (longest <= MAX_UPLOAD_SIDE) {
+      bitmap.close();
+      return file;
+    }
+    const scale = MAX_UPLOAD_SIDE / longest;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) {
+      bitmap.close();
+      return file;
+    }
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.86)
+    );
+    if (!blob || blob.size >= file.size) return file;
+    return new File(
+      [blob],
+      `${file.name.replace(/\.[^.]+$/, "")}.jpg`,
+      { type: "image/jpeg" }
+    );
+  } catch {
+    return file;
+  }
+}
+
 type Props = {
   productId: string | null;
   productName: string;
@@ -38,6 +75,7 @@ export function ProductImages({ productId, productName }: Props) {
   const [images, setImages] = useState<ProductImageDto[]>([]);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [optimized, setOptimized] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState<ProductImageDto | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -69,11 +107,14 @@ export function ProductImages({ productId, productName }: Props) {
     if (!productId || !files || files.length === 0) return;
     setBusy(true);
     setError(null);
+    setOptimized(0);
     // De una en una: el servidor decide el tope por producto y hay que respetar
     // el orden en que el usuario las eligió.
     for (const file of Array.from(files)) {
+      const uploadFile = await optimizeProductImage(file);
+      if (uploadFile !== file) setOptimized((count) => count + 1);
       const form = new FormData();
-      form.set("file", file);
+      form.set("file", uploadFile);
       const res = await fetch(`/api/catalog/${productId}/images`, {
         method: "POST",
         body: form,
@@ -179,6 +220,14 @@ export function ProductImages({ productId, productName }: Props) {
           </span>
         </label>
       </div>
+      <p className="text-[11px] text-text-3">
+        Las fotos mayores de {MAX_UPLOAD_SIDE} px se ajustan al subir para que la ficha PDF se genere sin errores.
+      </p>
+      {optimized > 0 && (
+        <p role="status" className="rounded-md bg-success-tint px-2 py-1 text-[11px] text-success-text">
+          {optimized} foto{optimized === 1 ? "" : "s"} optimizada{optimized === 1 ? "" : "s"} a {MAX_UPLOAD_SIDE} px.
+        </p>
+      )}
 
       {failed ? (
         <p className="rounded-md bg-subtle p-2 text-xs text-text-2">

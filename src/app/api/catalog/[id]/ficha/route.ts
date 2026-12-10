@@ -22,6 +22,16 @@ const LIGHT = rgb(0.96, 0.97, 0.98);
 const LINE = rgb(0.85, 0.87, 0.9);
 const WHITE = rgb(1, 1, 1);
 
+/** Fotos enormes no caben en una ficha PDF sin inflarla o hacer fallar pdf-lib. */
+const MAX_PDF_IMAGE_SIDE = 6000;
+const MAX_PDF_IMAGE_PIXELS = 24_000_000;
+
+function fichaSlug(name: string): string {
+  return name
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "producto";
+}
+
 export const GET = withAuth(async (session, req: Request, ctx: Context) => {
   await ensureCatalogFichaSchema();
   const { id } = await ctx.params;
@@ -33,6 +43,8 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
       storagePath: schema.productImage.storagePath,
       mimeType: schema.productImage.mimeType,
       altText: schema.productImage.altText,
+      width: schema.productImage.width,
+      height: schema.productImage.height,
     })
     .from(schema.productImage)
     .where(
@@ -46,7 +58,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
     .limit(4);
 
   if (new URL(req.url).searchParams.get("format") === "json") {
-    return Response.json({
+    const payload = {
       id: product.id,
       nombre: product.name,
       tipo: product.tipo,
@@ -63,8 +75,16 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
         url: catalogImageUrl(session.organizationId, image.storagePath),
         mimeType: image.mimeType,
         altText: image.altText ?? null,
+        ancho: image.width,
+        alto: image.height,
       })),
       generado: new Date().toISOString(),
+    };
+    return Response.json(payload, {
+      headers: {
+        "Content-Disposition": `attachment; filename="ficha-${fichaSlug(product.name)}.json"`,
+        "Cache-Control": "no-store",
+      },
     });
   }
 
@@ -174,6 +194,12 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
   async function loadImages() {
     const loaded: Array<{ image: Awaited<ReturnType<typeof doc.embedJpg>>; alt: string }> = [];
     for (const row of imageRows) {
+      const pixels = row.width && row.height ? row.width * row.height : null;
+      if (
+        (row.width ?? 0) > MAX_PDF_IMAGE_SIDE ||
+        (row.height ?? 0) > MAX_PDF_IMAGE_SIDE ||
+        (pixels ?? 0) > MAX_PDF_IMAGE_PIXELS
+      ) continue;
       const absolute = resolveMediaFile(session.organizationId, ...row.storagePath.split("/"));
       if (!absolute) continue;
       let bytes: Buffer;

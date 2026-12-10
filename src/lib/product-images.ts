@@ -59,6 +59,14 @@ export function maxImagesPerProduct(): number {
   return getEnv().PRODUCT_IMAGE_MAX_PER_PRODUCT;
 }
 
+/**
+ * Lado y megapíxeles máximos. El panel reduce las fotos grandes antes de subir;
+ * estas cotas protegen la API directa y evitan que una foto vertical enorme
+ * haga fallar la generación del PDF de la ficha.
+ */
+export const MAX_PRODUCT_IMAGE_SIDE = 4096;
+export const MAX_PRODUCT_IMAGE_PIXELS = 16_000_000;
+
 export type SniffedImage = {
   mime: ProductImageMime;
   /** null si la firma es válida pero la cabecera no se puede leer. */
@@ -186,7 +194,7 @@ function jpegDimensions(bytes: Uint8Array): { width: number; height: number } | 
 }
 
 export type ProductImageRejection = {
-  code: "too_large" | "not_an_image" | "limit_reached" | "bad_alt_text";
+  code: "too_large" | "not_an_image" | "limit_reached" | "bad_alt_text" | "bad_dimensions";
   message: string;
 };
 
@@ -220,6 +228,19 @@ export function checkProductImageUpload(
       rejection: {
         code: "not_an_image",
         message: "Solo se aceptan JPG, PNG, WEBP o GIF. El archivo no es ninguna de esas cosas.",
+      },
+    };
+  }
+  const pixels = image.width && image.height ? image.width * image.height : 0;
+  if (
+    (image.width ?? 0) > MAX_PRODUCT_IMAGE_SIDE ||
+    (image.height ?? 0) > MAX_PRODUCT_IMAGE_SIDE ||
+    pixels > MAX_PRODUCT_IMAGE_PIXELS
+  ) {
+    return {
+      rejection: {
+        code: "bad_dimensions",
+        message: `La foto es demasiado grande (máx. ${MAX_PRODUCT_IMAGE_SIDE} px por lado o ${MAX_PRODUCT_IMAGE_PIXELS / 1_000_000} MP). Súbela desde el panel para optimizarla.`,
       },
     };
   }
