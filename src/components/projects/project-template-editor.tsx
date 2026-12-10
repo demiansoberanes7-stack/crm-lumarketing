@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GripVertical, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -85,9 +85,11 @@ function newField(index: number): ProjectFieldDef {
 function OptionsEditor({
   options,
   onChange,
+  disabled = false,
 }: {
   options: ProjectFieldOption[];
   onChange: (next: ProjectFieldOption[]) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="space-y-1.5 rounded border bg-subtle p-2">
@@ -98,6 +100,7 @@ function OptionsEditor({
             aria-label={`Valor de opción ${i + 1}`}
             className="h-8 w-28 text-xs"
             value={option.value}
+            disabled={disabled}
             onChange={(e) => {
               const next = options.slice();
               next[i] = { ...option, value: e.target.value.trim() };
@@ -108,6 +111,7 @@ function OptionsEditor({
             aria-label={`Etiqueta de opción ${i + 1}`}
             className="h-8 flex-1 text-xs"
             value={option.label}
+            disabled={disabled}
             onChange={(e) => {
               const next = options.slice();
               next[i] = { ...option, label: e.target.value };
@@ -120,6 +124,7 @@ function OptionsEditor({
             size="sm"
             className="h-8 px-2"
             onClick={() => onChange(options.filter((_, j) => j !== i))}
+            disabled={disabled}
             aria-label={`Quitar opción ${i + 1}`}
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -136,6 +141,7 @@ function OptionsEditor({
             { value: uniqueKey(`opcion${options.length + 1}`, new Set(options.map((o) => o.value)), "opcion"), label: "" },
           ])
         }
+        disabled={disabled}
       >
         <Plus className="mr-1 h-3.5 w-3.5" /> Añadir opción
       </Button>
@@ -147,21 +153,23 @@ function FieldEditor({
   field,
   onChange,
   onRemove,
+  readOnly = false,
 }: {
   field: ProjectFieldDef;
   onChange: (next: ProjectFieldDef) => void;
   onRemove: () => void;
+  readOnly?: boolean;
 }) {
   const needsOptions = field.type === "select" || field.type === "multiselect";
   const isNumber = field.type === "number" || field.type === "currency";
   return (
-    <div className="space-y-2 rounded-lg border p-2.5">
+    <div className="space-y-2 rounded-lg border bg-background p-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <GripVertical className="h-3.5 w-3.5 shrink-0 text-text-3" aria-hidden="true" />
         <Input
           aria-label="Nombre del campo"
           className="h-8 min-w-32 flex-1 text-sm"
           value={field.label}
+          disabled={readOnly}
           onChange={(e) => onChange({ ...field, label: e.target.value })}
           placeholder="Nombre del campo"
         />
@@ -169,6 +177,7 @@ function FieldEditor({
           aria-label="Tipo de campo"
           className="h-8 rounded border bg-background px-2 text-xs"
           value={field.type}
+          disabled={readOnly}
           onChange={(e) => {
             const type = e.target.value as ProjectFieldDef["type"];
             onChange({
@@ -186,6 +195,7 @@ function FieldEditor({
           <input
             type="checkbox"
             checked={field.required === true}
+            disabled={readOnly}
             onChange={(e) => onChange({ ...field, required: e.target.checked ? true : undefined })}
           />
           Obligatorio
@@ -196,53 +206,67 @@ function FieldEditor({
           size="sm"
           className="h-8 px-2 text-danger-text"
           onClick={onRemove}
+          disabled={readOnly}
           aria-label={`Quitar campo ${field.label}`}
         >
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
       </div>
 
-      <div className="grid gap-1.5 sm:grid-cols-2">
-        <Input
-          aria-label="Texto de ayuda"
-          className="h-8 text-xs"
-          value={field.help ?? ""}
-          onChange={(e) => onChange({ ...field, help: e.target.value || undefined })}
-          placeholder="Texto de ayuda (opcional)"
-        />
-        <Input
-          aria-label="Valor sugerido"
-          className="h-8 text-xs"
-          value={field.placeholder ?? ""}
-          onChange={(e) => onChange({ ...field, placeholder: e.target.value || undefined })}
-          placeholder="Valor sugerido (opcional)"
-        />
-      </div>
+      <details className="rounded border bg-subtle px-2.5 py-1.5">
+        <summary className="cursor-pointer text-xs font-medium text-text-2">Configuración avanzada</summary>
+        <div className="mt-2 space-y-2">
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            <Input
+              aria-label="Texto de ayuda"
+              className="h-8 text-xs"
+              value={field.help ?? ""}
+              disabled={readOnly}
+              onChange={(e) => onChange({ ...field, help: e.target.value || undefined })}
+              placeholder="Ayuda para el usuario (opcional)"
+            />
+            <Input
+              aria-label="Valor sugerido"
+              className="h-8 text-xs"
+              value={field.placeholder ?? ""}
+              disabled={readOnly}
+              onChange={(e) => onChange({ ...field, placeholder: e.target.value || undefined })}
+              placeholder="Ejemplo o valor sugerido (opcional)"
+            />
+          </div>
 
-      {isNumber && (
-        <div className="flex gap-1.5">
-          <Input
-            aria-label="Mínimo"
-            type="number"
-            className="h-8 w-28 text-xs"
-            value={field.min ?? ""}
-            onChange={(e) => onChange({ ...field, min: e.target.value === "" ? undefined : Number(e.target.value) })}
-            placeholder="mín."
-          />
-          <Input
-            aria-label="Máximo"
-            type="number"
-            className="h-8 w-28 text-xs"
-            value={field.max ?? ""}
-            onChange={(e) => onChange({ ...field, max: e.target.value === "" ? undefined : Number(e.target.value) })}
-            placeholder="máx."
-          />
+          {isNumber && (
+            <div className="flex gap-1.5">
+              <Input
+                aria-label="Mínimo"
+                type="number"
+                className="h-8 w-28 text-xs"
+                value={field.min ?? ""}
+                disabled={readOnly}
+                onChange={(e) => onChange({ ...field, min: e.target.value === "" ? undefined : Number(e.target.value) })}
+                placeholder="Mínimo"
+              />
+              <Input
+                aria-label="Máximo"
+                type="number"
+                className="h-8 w-28 text-xs"
+                value={field.max ?? ""}
+                disabled={readOnly}
+                onChange={(e) => onChange({ ...field, max: e.target.value === "" ? undefined : Number(e.target.value) })}
+                placeholder="Máximo"
+              />
+            </div>
+          )}
+
+          {needsOptions && (
+            <OptionsEditor
+              options={field.options ?? []}
+              disabled={readOnly}
+              onChange={(options) => onChange({ ...field, options })}
+            />
+          )}
         </div>
-      )}
-
-      {needsOptions && (
-        <OptionsEditor options={field.options ?? []} onChange={(options) => onChange({ ...field, options })} />
-      )}
+      </details>
     </div>
   );
 }
@@ -384,7 +408,7 @@ export function ProjectTemplateEditor({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
       <div
         role="dialog"
         aria-label={isNew ? "Nuevo proceso" : `Editar ${template?.label ?? "proceso"}`}
@@ -392,15 +416,20 @@ export function ProjectTemplateEditor({
         className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-lg border bg-card shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="border-b px-5 py-3">
-          <h3 className="text-base font-semibold">
-            {isNew ? "Nuevo proceso de proyecto" : template?.label}
-          </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {readOnly
-              ? "Proceso del sistema: solo lectura. Crea una copia personalizada si necesitas cambiarlo."
-              : "Los proyectos ya creados conservan los pasos con los que nacieron."}
-          </p>
+        <div className="flex items-start gap-3 border-b px-5 py-4">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-semibold">
+              {isNew ? "Nuevo proceso de proyecto" : template?.label}
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {readOnly
+                ? "Proceso del sistema: solo lectura. Crea una copia personalizada si necesitas cambiarlo."
+                : "Define los datos que se pedirán en cada proyecto nuevo."}
+            </p>
+          </div>
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar editor">
+            <X className="h-4 w-4" />
+          </Button>
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
@@ -416,7 +445,7 @@ export function ProjectTemplateEditor({
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="pt-icon">Ícono</Label>
+              <Label htmlFor="pt-icon">Icono visual</Label>
               <select
                 id="pt-icon"
                 className="h-9 rounded border bg-background px-2 text-sm"
@@ -445,7 +474,10 @@ export function ProjectTemplateEditor({
 
           <section className="space-y-2">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-semibold">Pasos</h4>
+              <div>
+                <h4 className="text-sm font-semibold">Pasos del proceso</h4>
+                <p className="mt-0.5 text-xs text-muted-foreground">Cada paso agrupa la información que necesitas recopilar.</p>
+              </div>
               {!readOnly && (
                 <Button
                   type="button"
@@ -459,9 +491,9 @@ export function ProjectTemplateEditor({
             </div>
 
             {draft.steps.map((step, i) => (
-              <div key={i} className="space-y-2 rounded-lg border bg-subtle p-3">
+              <div key={step.key || i} className="space-y-2 rounded-lg border bg-subtle p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="w-5 shrink-0 text-center text-xs font-semibold text-text-3">{i + 1}</span>
+                  <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand">Paso {i + 1}</span>
                   <Input
                     aria-label={`Nombre del paso ${i + 1}`}
                     className="h-8 min-w-40 flex-1 text-sm"
@@ -471,10 +503,10 @@ export function ProjectTemplateEditor({
                   />
                   {!readOnly && (
                     <>
-                      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label="Subir paso"
-                        onClick={() => moveStep(i, -1)} disabled={i === 0}>↑</Button>
-                      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label="Bajar paso"
-                        onClick={() => moveStep(i, 1)} disabled={i === draft.steps.length - 1}>↓</Button>
+                      <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Subir paso" title="Subir paso"
+                        onClick={() => moveStep(i, -1)} disabled={i === 0}><ChevronUp className="h-4 w-4" /></Button>
+                      <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Bajar paso" title="Bajar paso"
+                        onClick={() => moveStep(i, 1)} disabled={i === draft.steps.length - 1}><ChevronDown className="h-4 w-4" /></Button>
                       <Button
                         type="button"
                         variant="ghost"
@@ -498,11 +530,13 @@ export function ProjectTemplateEditor({
                   onChange={(e) => setStep(i, { ...step, description: e.target.value || null })}
                 />
 
-                <div className="space-y-1.5 pl-5">
+                <div className="space-y-2 pl-2 sm:pl-8">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-text-3">Información que se capturará</p>
                   {step.fields.map((field, j) => (
                     <FieldEditor
-                      key={j}
+                      key={field.key || j}
                       field={field}
+                      readOnly={readOnly}
                       onChange={(next) =>
                         setStep(i, { ...step, fields: step.fields.map((f, k) => (k === j ? next : f)) })
                       }
@@ -548,33 +582,47 @@ export function ProjectTemplateEditor({
               Tareas que se crean automáticamente en cada proyecto nuevo de este proceso.
             </p>
             {draft.tasks.map((task, i) => (
-              <div key={i} className="flex flex-wrap gap-1.5">
-                <Input
-                  aria-label={`Título del seguimiento ${i + 1}`}
-                  className="h-8 min-w-40 flex-1 text-sm"
-                  value={task.title}
+              <div key={i} className="space-y-1.5 rounded-lg border bg-subtle p-2.5">
+                <div className="flex gap-1.5">
+                  <Input
+                    aria-label={`Título del seguimiento ${i + 1}`}
+                    className="h-8 flex-1 text-sm"
+                    value={task.title}
+                    disabled={readOnly}
+                    placeholder="Llamar al cliente para confirmar medidas"
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        tasks: d.tasks.map((t, j) => (j === i ? { ...t, title: e.target.value } : t)),
+                      }))
+                    }
+                  />
+                  {!readOnly && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-danger-text"
+                      aria-label={`Quitar seguimiento ${i + 1}`}
+                      onClick={() => setDraft((d) => ({ ...d, tasks: d.tasks.filter((_, j) => j !== i) }))}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+                <Textarea
+                  aria-label={`Descripción del seguimiento ${i + 1}`}
+                  rows={2}
+                  value={task.description ?? ""}
                   disabled={readOnly}
-                  placeholder="Llamar al cliente para confirmar medidas"
+                  placeholder="Qué debe hacerse o qué resultado esperamos (opcional)"
                   onChange={(e) =>
                     setDraft((d) => ({
                       ...d,
-                      tasks: d.tasks.map((t, j) => (j === i ? { ...t, title: e.target.value } : t)),
+                      tasks: d.tasks.map((t, j) => (j === i ? { ...t, description: e.target.value || null } : t)),
                     }))
                   }
                 />
-                {!readOnly && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 px-2 text-danger-text"
-                    aria-label={`Quitar seguimiento ${i + 1}`}
-                    onClick={() => setDraft((d) => ({ ...d, tasks: d.tasks.filter((_, j) => j !== i) }))
-                    }
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
               </div>
             ))}
           </section>
