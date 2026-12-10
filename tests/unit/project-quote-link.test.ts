@@ -235,6 +235,19 @@ describe("POST /api/projects con quoteId", () => {
     ]); // sin project_quote
   });
 
+  it("crea un proyecto vacío con cotización sin insertar etapas", async () => {
+    h.state.selectQueue = [
+      [{ contactId: null, archivedAt: null, assignedUserId: null }], // validación de cotización
+      [],                                                         // nextProjectCode
+    ];
+    h.state.insertQueue = [[], [{ id: "pq_1" }]];
+
+    const response = await postProject(post({ name: "COT-0002 — Sin contacto", quoteId: "qt_2" }));
+
+    expect(response.status).toBe(201);
+    expect(h.state.inserts.map((i) => i.table)).toEqual([schema.project, schema.projectQuote]);
+  });
+
   it("rechaza una cotización de otra organización (422) sin crear nada", async () => {
     h.state.selectQueue = queue([]); // la cotización no existe en esta org
 
