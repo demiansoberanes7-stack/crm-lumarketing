@@ -251,14 +251,15 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
           )
         )
         .limit(1);
-      if (conversation && result.lead.contactId && result.lead.stageId) {
+      if (result.lead.contactId && result.lead.stageId) {
         const { runFlowsForStageChange } = await import("@/server/automation-flows/service");
         await runFlowsForStageChange({
           organizationId: input.organizationId,
-          conversationId: conversation.id,
+          conversationId: conversation?.id ?? null,
           contactId: result.lead.contactId,
           actorUserId: input.actorUserId ?? undefined,
           toStageId: result.lead.stageId,
+          toStageName: result.toStageName,
         });
       }
     } catch (err) {

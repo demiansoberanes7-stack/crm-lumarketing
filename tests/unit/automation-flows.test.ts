@@ -51,6 +51,25 @@ describe("flujos visuales de automatización", () => {
     expect(client).toContain("Elige la etapa que dispara el flujo.");
   });
 
+  it("guarda errores de nodos y expone el historial por flujo", () => {
+    const service = leer("src", "server", "automation-flows", "service.ts");
+    const client = leer("src", "components", "automations", "automation-flows-client.tsx");
+    const executionsRoute = leer("src", "app", "api", "automations", "executions", "route.ts");
+    expect(service).toContain('status: failedNode ? "failed" : "sent"');
+    expect(service).toContain("error: failedNode");
+    expect(client).toContain("Historial de ejecuciones");
+    expect(client).toContain("/api/automations/executions?");
+    expect(executionsRoute).toContain("ruleId");
+    expect(executionsRoute).toContain("schema.automationExecution.error");
+  });
+
+  it("refleja la versión persistida y la fecha de actualización en flujos guardados", () => {
+    const client = leer("src", "components", "automations", "automation-flows-client.tsx");
+    expect(client).toContain("if (data?.flow) setFlow(acomodar(data.flow));");
+    expect(client).toContain("Actualizado ${executionDate(item.updatedAt)}");
+    expect(client).toContain('item.enabled ? "Activo" : "Pausado"');
+  });
+
   it("diferencia disparadores, condiciones y acciones y nombra el disparo en el error", () => {
     const client = leer("src", "components", "automations", "automation-flows-client.tsx");
     expect(client).toContain('titulo: "Disparadores"');
@@ -76,5 +95,44 @@ describe("flujos visuales de automatización", () => {
     expect(client).toContain("function acomodar(");
     expect(client).toContain("Acomodar");
     expect(client).toContain('markerEnd="url(#flow-arrow)"');
+  });
+
+  it("conserva las ramas SÍ/NO y la configuración de correo al normalizar", () => {
+    const flow = normalizeFlow({
+      id: "flow_email",
+      name: "Aviso de etapa",
+      enabled: true,
+      nodes: [
+        { id: "trigger-1", type: "trigger", subtype: "stage_change", label: "Etapa", x: 0, y: 0, config: { stageId: "st_1" } },
+        { id: "condition-1", type: "condition", subtype: "keyword", label: "Si contiene", x: 0, y: 0, config: { keywords: ["cliente"] } },
+        { id: "action-1", type: "action", subtype: "send_email", label: "Correo", x: 0, y: 0, config: { emailAccountId: "ea_1", teamMemberIds: ["mem_1"], manualEmails: ["ventas@ejemplo.com"], includeContactEmail: true, subject: "Alta", body: "Hola" } },
+      ],
+      edges: [
+        { id: "edge-1", from: "trigger-1", to: "condition-1" },
+        { id: "edge-2", from: "condition-1", to: "action-1", sourceHandle: "yes" },
+      ],
+    });
+    expect(flow?.edges.find((edge) => edge.id === "edge-2")?.sourceHandle).toBe("yes");
+    expect(flow?.nodes.find((node) => node.id === "action-1")?.config?.manualEmails).toEqual(["ventas@ejemplo.com"]);
+    expect(flow?.nodes.find((node) => node.id === "action-1")?.config?.includeContactEmail).toBe(true);
+  });
+
+  it("el motor elige la rama del IF y envía a todos los destinatarios", () => {
+    const service = leer("src", "server", "automation-flows", "service.ts");
+    expect(service).toContain('(item.sourceHandle ?? "yes") === branch');
+    expect(service).toContain('node.subtype === "send_email"');
+    expect(service).toContain("config.includeContactEmail");
+    expect(service).toContain("config.manualEmails ?? []");
+    expect(service).toContain("members.map((member) => member.email)");
+    expect(service).toContain("listEmailAccounts(organizationId)");
+  });
+
+  it("un cambio de etapa dispara correo aunque el lead no tenga conversación", () => {
+    const stage = leer("src", "server", "leads", "stage-history.ts");
+    const service = leer("src", "server", "automation-flows", "service.ts");
+    expect(stage).toContain("conversation?.id ?? null");
+    expect(stage).toContain("toStageName: result.toStageName");
+    expect(service).toContain("isNull(schema.automationExecution.conversationId)");
+    expect(leer("drizzle", "0112_automation_execution_optional_conversation.sql")).toContain("DROP NOT NULL");
   });
 });

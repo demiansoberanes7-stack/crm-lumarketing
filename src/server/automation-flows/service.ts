@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -8,6 +8,7 @@ import { sendProductToConversation } from "@/server/catalog/send";
 import { addContactNote, updateContact } from "@/server/contacts";
 import { sendText } from "@/server/inbox/send";
 import { moveLeadToStage } from "@/server/leads/stage-history";
+import { listEmailAccounts, sendEmail } from "@/server/email/service";
 
 export async function getAutomationFlows(organizationId: string): Promise<AutomationFlow[]> {
   const integration = await getIntegration(organizationId, "automation_flows");
@@ -48,18 +49,20 @@ function matchesKeywords(text: string, keywords: string[] | undefined): boolean 
 async function executeNode(
   organizationId: string,
   actorUserId: string,
-  conversationId: string,
+  conversationId: string | null,
   contactId: string,
   node: FlowNode
 ): Promise<{ ok: boolean; message: string }> {
   const config = node.config ?? {};
   try {
     if (node.subtype === "send_product") {
+      if (!conversationId) return { ok: false, message: "Este nodo necesita una conversación." };
       if (!config.productId) return { ok: false, message: "Falta el producto del nodo." };
       await sendProductToConversation(organizationId, config.productId, conversationId);
       return { ok: true, message: `Ficha ${config.productId} enviada.` };
     }
     if (node.subtype === "reply") {
+      if (!conversationId) return { ok: false, message: "Este nodo necesita una conversación." };
       if (!config.text?.trim()) return { ok: false, message: "Falta el texto de la respuesta." };
       await sendText({ organizationId, conversationId, text: config.text.trim(), humanAgentTagAllowed: true });
       return { ok: true, message: "Respuesta enviada." };
@@ -100,6 +103,40 @@ async function executeNode(
       });
       return result.ok ? { ok: true, message: "Etapa actualizada." } : { ok: false, message: `No se pudo mover la etapa: ${result.reason}` };
     }
+    if (node.subtype === "send_email") {
+      if (!config.emailAccountId) return { ok: false, message: "Elige la cuenta de correo." };
+      if (!config.subject?.trim()) return { ok: false, message: "Falta el asunto del correo." };
+      if (!config.body?.trim()) return { ok: false, message: "Falta el cuerpo del correo." };
+
+      const account = (await listEmailAccounts(organizationId)).find((item) => item.id === config.emailAccountId && item.enabled);
+      if (!account) return { ok: false, message: "La cuenta de correo no existe o está apagada." };
+      const memberIds = config.teamMemberIds ?? [];
+      const members = memberIds.length
+        ? await getDb()
+          .select({ email: schema.user.email })
+          .from(schema.member)
+          .innerJoin(schema.user, eq(schema.member.userId, schema.user.id))
+          .where(scoped(schema.member.organizationId, organizationId, inArray(schema.member.id, memberIds)))
+        : [];
+      const [contact] = await getDb()
+        .select({ ficha: schema.contact.ficha })
+        .from(schema.contact)
+        .where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, contactId)))
+        .limit(1);
+      const fichaEmail = contact?.ficha && typeof contact.ficha === "object" && !Array.isArray(contact.ficha)
+        ? (contact.ficha as { email?: unknown }).email
+        : null;
+      const recipients = new Set<string>([
+        ...(config.manualEmails ?? []),
+        ...members.map((member) => member.email),
+        ...(config.includeContactEmail && typeof fichaEmail === "string" ? [fichaEmail] : []),
+      ].map((email) => email.trim().toLowerCase()).filter(Boolean));
+      if (!recipients.size) return { ok: false, message: "Agrega al menos un destinatario." };
+      for (const to of recipients) {
+        await sendEmail(organizationId, account.id, { to, subject: config.subject.trim(), text: config.body.trim(), contactId });
+      }
+      return { ok: true, message: `Correo enviado a ${recipients.size} destinatario${recipients.size === 1 ? "" : "s"}.` };
+    }
     return { ok: false, message: "Nodo no ejecutable." };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Falló el nodo." };
@@ -108,11 +145,12 @@ async function executeNode(
 
 export type FlowRunInput = {
   organizationId: string;
-  conversationId: string;
+  conversationId?: string | null;
   contactId: string;
   actorUserId?: string;
   text?: string;
   toStageId?: string;
+  toStageName?: string;
 };
 
 /** Ejecuta los flujos cuyo disparador coincide con el evento recibido. */
@@ -144,8 +182,10 @@ async function runFlows(
       .where(
         scoped(
           schema.automationExecution.organizationId,
-          input.organizationId,
-          eq(schema.automationExecution.conversationId, input.conversationId),
+            input.organizationId,
+            input.conversationId
+              ? eq(schema.automationExecution.conversationId, input.conversationId)
+             : isNull(schema.automationExecution.conversationId),
           eq(schema.automationExecution.ruleId, ruleId),
           inArray(schema.automationExecution.status, ["queued", "running"])
         )
@@ -159,7 +199,7 @@ async function runFlows(
       await db.insert(schema.automationExecution).values({
         id: executionId,
         organizationId: input.organizationId,
-        conversationId: input.conversationId,
+        conversationId: input.conversationId ?? null,
         ruleId,
         triggeredBy: disparador,
         status: "running",
@@ -173,41 +213,65 @@ async function runFlows(
       throw error;
     }
 
-    const visited = new Set<string>();
-    const queue = [trigger.id];
-    while (queue.length) {
-      const nodeId = queue.shift()!;
-      if (visited.has(nodeId)) continue;
-      visited.add(nodeId);
-      const node = flow.nodes.find((item) => item.id === nodeId);
-      if (!node) continue;
-      if (node.type === "condition" && node.subtype === "keyword" && disparador === "message_keyword" && !matchesKeywords(input.text ?? "", node.config?.keywords)) {
-        continue;
+    try {
+      const visited = new Set<string>();
+      const queue = [trigger.id];
+      let failedNode: string | null = null;
+      while (queue.length) {
+        const nodeId = queue.shift()!;
+        if (visited.has(nodeId)) continue;
+        visited.add(nodeId);
+        const node = flow.nodes.find((item) => item.id === nodeId);
+        if (!node) continue;
+        const branch = node.type === "condition" && node.subtype === "keyword"
+          ? (matchesKeywords(disparador === "stage_change" ? input.toStageName ?? "" : input.text ?? "", node.config?.keywords) ? "yes" : "no")
+          : null;
+        if (node.type === "action") {
+          const result = await executeNode(
+            input.organizationId,
+            input.actorUserId ?? "",
+            input.conversationId ?? null,
+            input.contactId,
+            node
+          );
+          const step = `${node.label}: ${result.message}`;
+          steps.push(`${flow.name}: ${step}`);
+          if (!result.ok) failedNode = step;
+        }
+        for (const edge of flow.edges.filter((item) => item.from === nodeId && (branch === null || (item.sourceHandle ?? "yes") === branch))) queue.push(edge.to);
       }
-      if (node.type === "action") {
-        const result = await executeNode(
-          input.organizationId,
-          input.actorUserId ?? "",
-          input.conversationId,
-          input.contactId,
-          node
-        );
-        steps.push(`${flow.name}: ${result.message}`);
-      }
-      for (const edge of flow.edges.filter((item) => item.from === nodeId)) queue.push(edge.to);
-    }
 
-    await db
-      .update(schema.automationExecution)
-      .set({ status: "sent", sentAt: new Date(), updatedAt: new Date() })
-      .where(
-        scoped(
-          schema.automationExecution.organizationId,
-          input.organizationId,
-          eq(schema.automationExecution.id, executionId)
-        )
-      );
-    executed++;
+      const now = new Date();
+      await db
+        .update(schema.automationExecution)
+        .set({
+          status: failedNode ? "failed" : "sent",
+          sentAt: failedNode ? null : now,
+          error: failedNode,
+          updatedAt: now,
+        })
+        .where(
+          scoped(
+            schema.automationExecution.organizationId,
+            input.organizationId,
+            eq(schema.automationExecution.id, executionId)
+          )
+        );
+      if (!failedNode) executed++;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Falló la ejecución del flujo.";
+      await db
+        .update(schema.automationExecution)
+        .set({ status: "failed", error: message.slice(0, 1000), updatedAt: new Date() })
+        .where(
+          scoped(
+            schema.automationExecution.organizationId,
+            input.organizationId,
+            eq(schema.automationExecution.id, executionId)
+          )
+        );
+      steps.push(`${flow.name}: ${message}`);
+    }
   }
 
   return { executed, steps };

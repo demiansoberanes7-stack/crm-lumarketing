@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  BadgeCheck, Filter, Flag, LayoutGrid, Link2, MessageSquare, MoveRight, Package, Play,
-  Save, Send, StickyNote, Trash2, Workflow,
+  BadgeCheck, Filter, Flag, LayoutGrid, Link2, Mail, MessageSquare, MoveRight, Package, Play,
+  RefreshCw, Save, Send, StickyNote, Trash2, Workflow,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +24,7 @@ const PALETTE = [
   { type: "action", subtype: "set_status", label: "Registrar estatus", icon: BadgeCheck, tone: "bg-blue-500/15 text-blue-600" },
   { type: "action", subtype: "add_note", label: "Agregar nota", icon: StickyNote, tone: "bg-blue-500/15 text-blue-600" },
   { type: "action", subtype: "move_stage", label: "Mover etapa", icon: MoveRight, tone: "bg-blue-500/15 text-blue-600" },
+  { type: "action", subtype: "send_email", label: "Enviar correo", icon: Mail, tone: "bg-blue-500/15 text-blue-600" },
 ] as const;
 
 /** Categorías visibles en la paleta: el disparo inicia el flujo, la condición
@@ -39,7 +40,39 @@ const DISPARADOR = PALETTE.find((item) => item.type === "trigger");
 type Product = { id: string; name: string };
 type Stage = { id: string; name: string };
 type Conversation = { id: string; contact: { name: string } };
+type EmailAccount = { id: string; label: string | null; email: string; enabled: boolean };
+type TeamMember = { id: string; name: string; email: string };
 type Simulacion = { nodos: string[]; aristas: string[]; indice: number };
+type Execution = {
+  id: string;
+  ruleId: string;
+  triggeredBy: string;
+  status: string;
+  attempts: number;
+  scheduledAt: string;
+  startedAt: string | null;
+  sentAt: string | null;
+  error: string | null;
+  createdAt: string;
+  conversationId: string;
+};
+
+const EXECUTION_STATUS: Record<string, { label: string; tone: string }> = {
+  sent: { label: "Completado", tone: "text-success-text" },
+  failed: { label: "Error", tone: "text-danger-text" },
+  running: { label: "Ejecutando", tone: "text-warning-text" },
+  queued: { label: "En cola", tone: "text-text-2" },
+  cancelled: { label: "Cancelado", tone: "text-text-3" },
+};
+
+function executionDate(value: string): string {
+  return new Date(value).toLocaleString("es-MX", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 function simular(flow: AutomationFlow, mensaje: string): { nodos: string[]; aristas: string[] } {
   const texto = mensaje.toLowerCase();
@@ -114,6 +147,12 @@ export function problemasFlujo(flow: AutomationFlow): string[] {
     if (nodo.subtype === "send_product" && !nodo.config?.productId) problemas.push(`Elige el producto en «${nodo.label}».`);
     if ((nodo.subtype === "reply" || nodo.subtype === "add_note") && !nodo.config?.text?.trim()) problemas.push(`Escribe el texto en «${nodo.label}».`);
     if (nodo.subtype === "move_stage" && !nodo.config?.stageId) problemas.push(`Elige la etapa en «${nodo.label}».`);
+    if (nodo.subtype === "send_email") {
+      if (!nodo.config?.emailAccountId) problemas.push(`Elige la cuenta de correo en «${nodo.label}».`);
+      if (!nodo.config?.subject?.trim()) problemas.push(`Escribe el asunto en «${nodo.label}».`);
+      if (!nodo.config?.body?.trim()) problemas.push(`Escribe el cuerpo en «${nodo.label}».`);
+      if (!nodo.config?.teamMemberIds?.length && !nodo.config?.manualEmails?.length && !nodo.config?.includeContactEmail) problemas.push(`Agrega destinatarios en «${nodo.label}».`);
+    }
     if (!flow.edges.some((edge) => edge.from === nodo.id || edge.to === nodo.id)) problemas.push(`Conecta «${nodo.label}».`);
   }
   return problemas;
@@ -134,10 +173,23 @@ export function AutomationFlowsClient() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [executions, setExecutions] = useState<Execution[]>([]);
+  const [executionsLoading, setExecutionsLoading] = useState(false);
+  const [emailAccounts, setEmailAccounts] = useState<EmailAccount[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const dragRef = useRef<{ id: string; pointerX: number; pointerY: number; x: number; y: number } | null>(null);
   const linkingRef = useRef<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const problemas = useMemo(() => problemasFlujo(flow), [flow]);
+
+  const loadExecutions = useCallback(async () => {
+    setExecutionsLoading(true);
+    const params = new URLSearchParams({ ruleId: `flow:${flow.id}`, limit: "20" });
+    const res = await fetch(`/api/automations/executions?${params.toString()}`).catch(() => null);
+    const data = await res?.json().catch(() => null) as { executions?: Execution[] } | null;
+    setExecutions(res?.ok ? data?.executions ?? [] : []);
+    setExecutionsLoading(false);
+  }, [flow.id]);
 
   const loadFlows = useCallback(async () => {
     const res = await fetch("/api/automation-flows").catch(() => null);
@@ -161,6 +213,8 @@ export function AutomationFlowsClient() {
         };
       });
     }).catch(() => {});
+    void fetch("/api/email/accounts").then((r) => r.ok ? r.json() : null).then((d: { accounts?: EmailAccount[] } | null) => setEmailAccounts(d?.accounts ?? [])).catch(() => {});
+    void fetch("/api/settings/team").then((r) => r.ok ? r.json() : null).then((d: { members?: TeamMember[] } | null) => setTeamMembers(d?.members ?? [])).catch(() => {});
     void Promise.all(["prospectos", "clientes"].map((pipeline) =>
       fetch(`/api/pipeline/stages?pipeline=${pipeline}`).then((r) => r.ok ? r.json() : null).catch(() => null)
     )).then((respuestas) => {
@@ -173,6 +227,10 @@ export function AutomationFlowsClient() {
       setTestConversationId((actual) => actual || lista[0]?.id || "");
     }).catch(() => {});
   }, [loadFlows]);
+
+  useEffect(() => {
+    void loadExecutions();
+  }, [loadExecutions]);
 
   useEffect(() => {
     if (!simulacion || simulacion.indice >= simulacion.nodos.length - 1) return;
@@ -226,19 +284,19 @@ export function AutomationFlowsClient() {
     return { x: clientX - rect.left + el.scrollLeft, y: clientY - rect.top + el.scrollTop };
   }
 
-  function connect(from: string, to: string) {
+  function connect(from: string, to: string, sourceHandle?: "yes" | "no") {
     if (from === to) return;
     setFlow((current) => ({
       ...current,
-      edges: current.edges.some((edge) => edge.from === from && edge.to === to)
+      edges: current.edges.some((edge) => edge.from === from && edge.to === to && (edge.sourceHandle ?? "yes") === (sourceHandle ?? "yes"))
         ? current.edges
-        : [...current.edges, { id: `edge_${Date.now().toString(36)}`, from, to }],
+        : [...current.edges, { id: `edge_${Date.now().toString(36)}`, from, to, sourceHandle }],
     }));
   }
 
-  function startLink(event: ReactPointerEvent, nodeId: string) {
+  function startLink(event: ReactPointerEvent, nodeId: string, sourceHandle?: "yes" | "no") {
     event.stopPropagation();
-    linkingRef.current = nodeId;
+    linkingRef.current = `${nodeId}:${sourceHandle ?? "default"}`;
     setWire({ from: nodeId, ...canvasPoint(event.clientX, event.clientY) });
   }
 
@@ -248,11 +306,12 @@ export function AutomationFlowsClient() {
       setWire((current) => current ? { ...current, ...canvasPoint(event.clientX, event.clientY) } : current);
     };
     const up = (event: PointerEvent) => {
-      const from = linkingRef.current;
-      if (!from) return;
+      const link = linkingRef.current;
+      if (!link) return;
+      const [from, handle] = link.split(":");
       const target = (document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null)
         ?.closest<HTMLElement>("[data-input-node]")?.dataset.inputNode;
-      if (target) connect(from, target);
+      if (target && from) connect(from, target, handle === "yes" || handle === "no" ? handle : undefined);
       linkingRef.current = null;
       setWire(null);
     };
@@ -287,11 +346,13 @@ export function AutomationFlowsClient() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(flow),
     }).catch(() => null);
-    const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
+    const data = await res?.json().catch(() => null) as { flow?: AutomationFlow; error?: { message?: string } } | null;
     setSaving(false);
     if (!res?.ok) { setError(data?.error?.message ?? "No se pudo guardar el flujo."); return false; }
+    if (data?.flow) setFlow(acomodar(data.flow));
     setMessage("Flujo guardado.");
     await loadFlows();
+    await loadExecutions();
     return true;
   }
 
@@ -312,6 +373,7 @@ export function AutomationFlowsClient() {
       const recorrido = simular(flow, testMessage);
       setSimulacion(recorrido.nodos.length ? { ...recorrido, indice: 0 } : null);
       setMessage("Flujo guardado. Mueve un lead a la etapa elegida en el pipeline para activarlo.");
+      void loadExecutions();
       return;
     }
     if (!testConversationId || !testMessage.trim()) {
@@ -337,6 +399,7 @@ export function AutomationFlowsClient() {
     const recorrido = simular(flow, testMessage);
     setSimulacion(recorrido.nodos.length ? { ...recorrido, indice: 0 } : null);
     setMessage(data?.executed ? `Flujos ejecutados: ${data.executed}. ${data.steps?.join(" · ") ?? ""}` : "Ningún flujo coincide con ese mensaje.");
+    void loadExecutions();
   }
 
   function onPointerDown(event: ReactPointerEvent, node: FlowNode) {
@@ -356,6 +419,7 @@ export function AutomationFlowsClient() {
   }
 
   const selected = flow.nodes.find((node) => node.id === selectedId) ?? null;
+  const stageTrigger = flow.nodes.some((node) => node.type === "trigger" && node.subtype === "stage_change");
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -373,7 +437,7 @@ export function AutomationFlowsClient() {
             {conversations.map((item) => <option key={item.id} value={item.id}>{item.contact.name}</option>)}
           </select>
           <Input value={testMessage} onChange={(event) => setTestMessage(event.target.value)} className="w-56" aria-label="Mensaje de prueba" />
-          <Button size="sm" variant="secondary" disabled={!testConversationId || !testMessage.trim()} onClick={() => void test()}><Play className="mr-1 h-4 w-4" /> Probar</Button>
+          <Button size="sm" variant="secondary" disabled={(!stageTrigger && !testConversationId) || !testMessage.trim()} onClick={() => void test()}><Play className="mr-1 h-4 w-4" /> Probar</Button>
         </div>
       </header>
 
@@ -399,12 +463,16 @@ export function AutomationFlowsClient() {
               })}
             </div>
           ))}
-          <p className="pt-3 text-xs font-semibold uppercase text-text-3">Flujos guardados</p>
-          {flows.length === 0 ? <p className="text-xs text-text-3">Sin flujos guardados.</p> : flows.map((item) => (
-            <div key={item.id} className="rounded-lg border bg-card p-2 text-xs">
-              <button type="button" className="w-full truncate text-left" onClick={() => { setFlow(acomodar(item)); setSelectedId(item.nodes[0]?.id ?? ""); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}>{item.name}</button>
-              <button type="button" className="mt-1 text-danger-text" onClick={() => void fetch(`/api/automation-flows?id=${item.id}`, { method: "DELETE" }).then(loadFlows)}>Eliminar</button>
-            </div>
+           <p className="pt-3 text-xs font-semibold uppercase text-text-3">Flujos guardados</p>
+           {flows.length === 0 ? <p className="text-xs text-text-3">Sin flujos guardados.</p> : flows.map((item) => (
+             <div key={item.id} className="rounded-lg border bg-card p-2 text-xs">
+               <button type="button" className="w-full truncate text-left font-medium" onClick={() => { setFlow(acomodar(item)); setSelectedId(item.nodes[0]?.id ?? ""); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}>{item.name}</button>
+               <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-text-3">
+                 <span>{item.updatedAt ? `Actualizado ${executionDate(item.updatedAt)}` : "Sin fecha de actualización"}</span>
+                 <span className={item.enabled ? "text-success-text" : "text-text-3"}>{item.enabled ? "Activo" : "Pausado"}</span>
+               </div>
+               <button type="button" className="mt-1 text-danger-text" onClick={() => void fetch(`/api/automation-flows?id=${item.id}`, { method: "DELETE" }).then(loadFlows)}>Eliminar</button>
+             </div>
           ))}
         </aside>
 
@@ -479,13 +547,14 @@ export function AutomationFlowsClient() {
                     {completado && <span className="ml-auto shrink-0 text-[9px] font-semibold text-success-text">Listo</span>}
                   </div>
                   <p className="mt-2 truncate text-[10px] text-text-3">{node.type === "trigger" ? "Disparo · Cuando suceda" : node.type === "condition" ? "Condición · Si se cumple" : "Acción · Entonces"}</p>
-                  <button
-                    type="button"
-                    aria-label="Salida"
-                    title="Arrastra hasta la entrada de otro nodo"
-                    onPointerDown={(event) => startLink(event, node.id)}
-                    className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-brand bg-background hover:scale-125"
-                  />
+                   {node.type === "condition" ? (
+                     <>
+                       <button type="button" aria-label="Salida SÍ" title="Rama SÍ" onPointerDown={(event) => startLink(event, node.id, "yes")} className="absolute -right-2 top-[35%] h-4 w-4 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-success bg-background hover:scale-125" />
+                       <span className="absolute -right-10 top-[35%] -translate-y-1/2 text-[9px] font-semibold text-success-text">SÍ</span>
+                       <button type="button" aria-label="Salida NO" title="Rama NO" onPointerDown={(event) => startLink(event, node.id, "no")} className="absolute -right-2 top-[70%] h-4 w-4 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-danger bg-background hover:scale-125" />
+                       <span className="absolute -right-10 top-[70%] -translate-y-1/2 text-[9px] font-semibold text-danger-text">NO</span>
+                     </>
+                   ) : <button type="button" aria-label="Salida" title="Arrastra hasta la entrada de otro nodo" onPointerDown={(event) => startLink(event, node.id)} className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-brand bg-background hover:scale-125" />}
                   <span
                     data-input-node={node.id}
                     aria-label="Entrada"
@@ -562,6 +631,29 @@ export function AutomationFlowsClient() {
                       </select>
                     </label>
                   )}
+                  {selected.subtype === "send_email" && (
+                    <div className="space-y-3">
+                      <label className="space-y-1 text-xs text-text-2">Cuenta de correo
+                        <select value={selected.config?.emailAccountId ?? ""} onChange={(event) => updateConfig({ emailAccountId: event.target.value })} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+                          <option value="">Elige una cuenta…</option>
+                          {emailAccounts.filter((account) => account.enabled).map((account) => <option key={account.id} value={account.id}>{account.label || account.email}</option>)}
+                        </select>
+                      </label>
+                      <div className="space-y-1 text-xs text-text-2">
+                        <p>Miembros del equipo</p>
+                        {teamMembers.length ? teamMembers.map((member) => {
+                          const checked = selected.config?.teamMemberIds?.includes(member.id) ?? false;
+                          return <label key={member.id} className="flex items-center gap-2"><input type="checkbox" checked={checked} onChange={(event) => updateConfig({ teamMemberIds: event.target.checked ? [...(selected.config?.teamMemberIds ?? []), member.id] : (selected.config?.teamMemberIds ?? []).filter((id) => id !== member.id) })} /> {member.name} <span className="text-text-3">{member.email}</span></label>;
+                        }) : <p className="text-[11px] text-text-3">Puedes usar correos manuales o el correo del contacto.</p>}
+                      </div>
+                      <label className="flex items-center gap-2 text-xs text-text-2"><input type="checkbox" checked={selected.config?.includeContactEmail ?? false} onChange={(event) => updateConfig({ includeContactEmail: event.target.checked })} /> Incluir correo del contacto</label>
+                      <label className="space-y-1 text-xs text-text-2">Correos manuales, separados por coma
+                        <Input value={(selected.config?.manualEmails ?? []).join(", ")} onChange={(event) => updateConfig({ manualEmails: event.target.value.split(",").map((email) => email.trim()).filter(Boolean) })} placeholder="ventas@ejemplo.com, gerente@ejemplo.com" />
+                      </label>
+                      <label className="space-y-1 text-xs text-text-2">Asunto<Input value={selected.config?.subject ?? ""} onChange={(event) => updateConfig({ subject: event.target.value })} /></label>
+                      <label className="space-y-1 text-xs text-text-2">Cuerpo<Textarea rows={4} value={selected.config?.body ?? ""} onChange={(event) => updateConfig({ body: event.target.value })} /></label>
+                    </div>
+                  )}
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-text-2">Conexiones</p>
                     {flow.edges.filter((edge) => edge.from === selected.id || edge.to === selected.id).map((edge) => (
@@ -574,9 +666,49 @@ export function AutomationFlowsClient() {
                   <Button variant="destructive" size="sm" onClick={() => removeNode(selected.id)}><Trash2 className="mr-1 h-4 w-4" /> Eliminar nodo</Button>
                 </>
               )}
-            </CardContent>
-          </Card>
-          {simulacion && (
+           </CardContent>
+           </Card>
+           <Card className="mt-3">
+             <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
+               <div>
+                 <CardTitle className="text-sm">Historial de ejecuciones</CardTitle>
+                 <p className="mt-1 text-[11px] text-text-3">Últimos disparos de este flujo</p>
+               </div>
+               <Button
+                 type="button"
+                 size="icon"
+                 variant="ghost"
+                 aria-label="Actualizar historial de ejecuciones"
+                 title="Actualizar historial"
+                 disabled={executionsLoading}
+                 onClick={() => void loadExecutions()}
+               >
+                 <RefreshCw className={cn("h-4 w-4", executionsLoading && "animate-spin")} />
+               </Button>
+             </CardHeader>
+             <CardContent className="space-y-2">
+               {executionsLoading && !executions.length ? (
+                 <p className="text-xs text-text-3">Cargando ejecuciones…</p>
+               ) : executions.length === 0 ? (
+                 <p className="rounded-md border border-dashed p-3 text-xs text-text-3">
+                   Sin ejecuciones todavía. Cuando el flujo se dispare, aquí podrás revisar su resultado y cualquier error.
+                 </p>
+               ) : executions.map((execution) => {
+                 const status = EXECUTION_STATUS[execution.status] ?? { label: execution.status, tone: "text-text-2" };
+                 return (
+                   <div key={execution.id} className="space-y-1 rounded-md border p-2 text-[11px]">
+                     <div className="flex items-center justify-between gap-2">
+                       <span className={cn("font-semibold", status.tone)}>{status.label}</span>
+                       <time className="text-text-3" dateTime={execution.createdAt}>{executionDate(execution.createdAt)}</time>
+                     </div>
+                     <p className="text-text-3">Disparado por: {execution.triggeredBy} · Intentos: {execution.attempts}</p>
+                     {execution.error && <p className="rounded bg-danger-tint px-2 py-1 text-danger-text">{execution.error}</p>}
+                   </div>
+                 );
+               })}
+             </CardContent>
+           </Card>
+           {simulacion && (
             <Card className="mt-3">
               <CardHeader className="pb-2"><CardTitle className="text-sm">Recorrido de la prueba</CardTitle></CardHeader>
               <CardContent className="space-y-1">

@@ -546,7 +546,6 @@ export const automationExecution = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     conversationId: varchar("conversation_id", { length: 255 })
-      .notNull()
       .references(() => conversation.id, { onDelete: "cascade" }),
     ruleId: varchar("rule_id", { length: 80 }).notNull(),
     triggeredBy: varchar("triggered_by", { length: 20 }).notNull(),
@@ -568,7 +567,7 @@ export const automationExecution = pgTable(
     // veces. El índice único parcial cierra la carrera en la propia BD
     // (una sola ejecución activa por regla y conversación).
     uniqueIndex("automation_execution_active_uq")
-      .on(t.organizationId, t.conversationId, t.ruleId)
+      .on(t.organizationId, sql`coalesce(${t.conversationId}, '')`, t.ruleId)
       .where(sql`${t.status} IN ('queued', 'running')`),
   ]
 );

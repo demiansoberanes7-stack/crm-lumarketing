@@ -201,6 +201,10 @@ export async function runAutomationWorkerOnce(): Promise<void> {
 
 async function processExecution(execution: Execution): Promise<void> {
   const db = getDb();
+  if (!execution.conversationId) {
+    await finishExecution(execution.id, "cancelled", "La ejecución no tiene conversación");
+    return;
+  }
   try {
     const [conversation] = await db
       .select({ id: schema.conversation.id, contactId: schema.conversation.contactId, channel: schema.conversation.channel })

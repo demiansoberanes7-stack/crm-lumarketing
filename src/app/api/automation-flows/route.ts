@@ -12,6 +12,12 @@ const configSchema = z.object({
   status: z.enum(["activo", "pausado", "cerrado", "perdido"]).nullable().optional(),
   stageId: z.string().max(120).optional(),
   delayMinutes: z.number().int().min(0).max(10080).optional(),
+  emailAccountId: z.string().max(120).optional(),
+  teamMemberIds: z.array(z.string().max(120)).max(50).optional(),
+  manualEmails: z.array(z.string().email().max(320)).max(50).optional(),
+  includeContactEmail: z.boolean().optional(),
+  subject: z.string().max(998).optional(),
+  body: z.string().max(10000).optional(),
 });
 
 const nodeSchema = z.object({
@@ -33,6 +39,7 @@ const flowSchema = z.object({
     id: z.string().min(1).max(80),
     from: z.string().min(1).max(80),
     to: z.string().min(1).max(80),
+    sourceHandle: z.enum(["yes", "no"]).optional(),
   })).max(120).default([]),
 });
 

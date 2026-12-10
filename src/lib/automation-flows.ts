@@ -7,7 +7,7 @@ export type FlowTrigger = (typeof FLOW_TRIGGERS)[number];
 export const FLOW_CONDITIONS = ["keyword", "status", "stage"] as const;
 export type FlowCondition = (typeof FLOW_CONDITIONS)[number];
 
-export const FLOW_ACTIONS = ["send_product", "reply", "set_status", "add_note", "move_stage"] as const;
+export const FLOW_ACTIONS = ["send_product", "reply", "set_status", "add_note", "move_stage", "send_email"] as const;
 export type FlowAction = (typeof FLOW_ACTIONS)[number];
 
 export type FlowNodeConfig = {
@@ -17,6 +17,12 @@ export type FlowNodeConfig = {
   status?: "activo" | "pausado" | "cerrado" | "perdido" | null;
   stageId?: string;
   delayMinutes?: number;
+  emailAccountId?: string;
+  teamMemberIds?: string[];
+  manualEmails?: string[];
+  includeContactEmail?: boolean;
+  subject?: string;
+  body?: string;
 };
 
 export type FlowNode = {
@@ -29,7 +35,7 @@ export type FlowNode = {
   config?: FlowNodeConfig;
 };
 
-export type FlowEdge = { id: string; from: string; to: string };
+export type FlowEdge = { id: string; from: string; to: string; sourceHandle?: "yes" | "no" };
 
 export type AutomationFlow = {
   id: string;
