@@ -134,6 +134,19 @@ describe("project-contract: createTaskSchema", () => {
     const r = createTaskSchema.safeParse({ title: "X", assigneeId: null });
     expect(r.success).toBe(true);
   });
+
+  it("acepta un horario y rechaza un intervalo invertido", () => {
+    expect(createTaskSchema.safeParse({
+      title: "Reunión de producción",
+      startAt: "2026-10-01T09:00:00.000Z",
+      endAt: "2026-10-01T10:00:00.000Z",
+    }).success).toBe(true);
+    expect(createTaskSchema.safeParse({
+      title: "Reunión de producción",
+      startAt: "2026-10-01T10:00:00.000Z",
+      endAt: "2026-10-01T09:00:00.000Z",
+    }).success).toBe(false);
+  });
 });
 
 describe("project-contract: updateTaskSchema", () => {

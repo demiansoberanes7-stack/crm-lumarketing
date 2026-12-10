@@ -217,7 +217,7 @@ describe("POST /api/projects con quoteId", () => {
     const response = await postProject(post({ name: "X", projectType: "no_existe" }));
 
     expect(response.status).toBe(422);
-    expect((await response.json()).error.message).toContain("proceso de proyecto");
+    expect((await response.json()).error.message).toContain("plantilla de proyecto");
     expect(h.state.inserts).toHaveLength(0);
   });
 
@@ -238,7 +238,7 @@ describe("POST /api/projects con quoteId", () => {
   it("rechaza una cotización de otra organización (422) sin crear nada", async () => {
     h.state.selectQueue = queue([]); // la cotización no existe en esta org
 
-    const response = await postProject(post({ name: "X", quoteId: "qt_ajena" }));
+    const response = await postProject(post({ name: "X", projectType: "marketing", quoteId: "qt_ajena" }));
 
     expect(response.status).toBe(422);
     const body = await response.json();
@@ -253,7 +253,7 @@ describe("POST /api/projects con quoteId", () => {
   it("rechaza una cotización archivada (422)", async () => {
     h.state.selectQueue = queue([{ contactId: "ct_1", archivedAt: new Date("2026-01-01") }]);
 
-    const response = await postProject(post({ name: "X", quoteId: "qt_arch" }));
+    const response = await postProject(post({ name: "X", projectType: "marketing", quoteId: "qt_arch" }));
 
     expect(response.status).toBe(422);
     expect((await response.json()).error.message).toContain("archivada");
@@ -269,7 +269,7 @@ describe("POST /api/projects con quoteId", () => {
     // El insert del vínculo choca con el índice único → onConflictDoNothing → []
     h.state.insertQueue = [[], [], [], []];
 
-    const response = await postProject(post({ name: "X", quoteId: "qt_1" }));
+    const response = await postProject(post({ name: "X", projectType: "marketing", quoteId: "qt_1" }));
 
     expect(response.status).toBe(409);
     const body = await response.json();

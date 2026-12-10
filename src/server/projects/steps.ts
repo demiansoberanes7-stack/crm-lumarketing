@@ -8,6 +8,7 @@
  * etapa del catálogo legacy para no romper dashboard ni reportes.
  */
 import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -30,6 +31,39 @@ import { getProjectTemplateByKey, templateStepDefs } from "./templates";
 import { validateProjectMember } from "./members";
 
 export type StepStatus = "pendiente" | "en_proceso" | "completado";
+
+export const createProjectStepSchema = z.object({
+  label: z.string().trim().min(1).max(255),
+  description: z.string().trim().max(500).nullable().optional(),
+}).strict();
+
+export async function createProjectStep(
+  organizationId: string,
+  projectId: string,
+  input: z.infer<typeof createProjectStepSchema>
+) {
+  const project = await getProject(organizationId, projectId);
+  if (!project) throw new ProjectError(404, "Proyecto no encontrado");
+  const existing = await getDb().select({ stepKey: schema.projectStep.stepKey })
+    .from(schema.projectStep)
+    .where(and(scoped(schema.projectStep.organizationId, organizationId), eq(schema.projectStep.projectId, projectId)));
+  const base = input.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "etapa";
+  const used = new Set(existing.map((row) => row.stepKey));
+  let stepKey = base;
+  let suffix = 2;
+  while (used.has(stepKey)) stepKey = `${base}-${suffix++}`;
+  await getDb().insert(schema.projectStep).values({
+    id: newId("projectStep"),
+    organizationId,
+    projectId,
+    stepKey,
+    position: existing.length,
+    status: "pendiente",
+    data: {},
+    definition: frozenStepDefinition({ key: stepKey, label: input.label, description: input.description ?? undefined, kind: "data", fields: [] }),
+  });
+  return stepKey;
+}
 
 export interface ProjectStepView {
   key: string;

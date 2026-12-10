@@ -8,10 +8,18 @@ import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { TASK_STATES } from "@/lib/project-contract";
 import { taskRequest } from "./api";
 
+function localDateTimeValue(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export type Task = {
   id: string; projectId: string | null; projectName: string | null; title: string; description: string | null;
   estado: keyof typeof TASK_STATES; assigneeId: string | null; assigneeName: string | null;
   priority: string | null; dueDate: string | null;
+  startAt: string | null; endAt: string | null;
   createdAt: string; updatedAt: string; archivedAt?: string | null;
 };
 
@@ -24,16 +32,30 @@ export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
   const [estado, setEstado] = useState(task?.estado ?? "no_empezado");
   const [prioridad, setPrioridad] = useState(task?.priority ?? "");
   const [dueDate, setDueDate] = useState(task?.dueDate?.slice(0, 10) ?? "");
+  const [startAt, setStartAt] = useState(localDateTimeValue(task?.startAt));
+  const [endAt, setEndAt] = useState(localDateTimeValue(task?.endAt));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <form className="space-y-3 rounded-md border p-3" onSubmit={async (event) => {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault();
+    if ((startAt && !endAt) || (!startAt && endAt)) { setError("Captura inicio y fin para definir un horario."); return; }
+    if (startAt && endAt && new Date(`${endAt}:00.000Z`) <= new Date(`${startAt}:00.000Z`)) { setError("El fin debe ser posterior al inicio."); return; }
+    setBusy(true); setError("");
     try {
       await taskRequest(projectId ? `/api/projects/${projectId}/tasks${task ? `/${task.id}` : ""}` : `/api/tareas${task ? `/${task.id}` : ""}`, {
         method: task ? "PATCH" : "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, description: description || null, assigneeId, estado, prioridad: prioridad || null, dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null }),
+        body: JSON.stringify({
+          title,
+          description: description || null,
+          assigneeId,
+          estado,
+          prioridad: prioridad || null,
+          dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null,
+          startAt: startAt ? new Date(startAt).toISOString() : null,
+          endAt: endAt ? new Date(endAt).toISOString() : null,
+        }),
       });
-      if (!task) { setTitle(""); setDescription(""); setDueDate(""); }
+      if (!task) { setTitle(""); setDescription(""); setDueDate(""); setStartAt(""); setEndAt(""); }
       onSaved();
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar la tarea"); }
     finally { setBusy(false); }
@@ -47,6 +69,8 @@ export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
         <label className="block text-sm">Estado<select className="mt-1 w-full rounded border bg-background p-2" value={estado} onChange={(e) => setEstado(e.target.value as Task["estado"])}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="block text-sm">Prioridad<select className="mt-1 w-full rounded border bg-background p-2" value={prioridad} onChange={(e) => setPrioridad(e.target.value)}><option value="">Sin prioridad</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
         <label className="block text-sm">Fecha límite<Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></label>
+        <label className="block text-sm">Inicio<Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></label>
+        <label className="block text-sm">Fin<Input type="datetime-local" value={endAt} min={startAt || undefined} onChange={(e) => setEndAt(e.target.value)} /></label>
       </div>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       <div className="flex gap-2"><Button disabled={!title.trim()} type="submit">{busy ? "Guardando…" : task ? "Guardar tarea" : "Agregar tarea"}</Button>{onCancel && <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>}</div>
@@ -105,6 +129,7 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
         <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Responsable</p><p className="text-sm">{task.assigneeName ?? "Sin asignar"}</p></div>
         <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prioridad</p><p className="text-sm">{task.priority ?? "Sin prioridad"}</p></div>
         <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fecha límite</p><p className="text-sm tabular-nums">{task.dueDate ? date(task.dueDate) : "Sin fecha"}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Horario</p><p className="text-sm tabular-nums">{task.startAt && task.endAt ? `${date(task.startAt)} – ${new Date(task.endAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}` : "Sin horario"}</p></div>
         <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Creada</p><p className="text-sm tabular-nums">{date(task.createdAt)}</p></div>
         <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Última actualización</p><p className="text-sm tabular-nums">{date(task.updatedAt)}</p></div>
       </div>

@@ -1,6 +1,6 @@
-import { withAuth } from "@/lib/api";
-import { listProjectSteps } from "@/server/projects/steps";
+import { createProjectStep, createProjectStepSchema, listProjectSteps } from "@/server/projects/steps";
 import { projectErrorResponse } from "@/server/projects/errors";
+import { parseBody, withAuth } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,18 @@ export const GET = withAuth(async (session, _req, { params }) => {
   try {
     const result = await listProjectSteps(session.organizationId, id);
     return Response.json(result);
+  } catch (error) {
+    return projectErrorResponse(error);
+  }
+});
+
+/** POST — agregar una etapa vacía al proyecto actual. */
+export const POST = withAuth(async (session, req, { params }) => {
+  const { id } = await params;
+  const body = await parseBody(req as Request, createProjectStepSchema);
+  if (!body.ok) return body.response;
+  try {
+    return Response.json({ stepKey: await createProjectStep(session.organizationId, id, body.data) }, { status: 201 });
   } catch (error) {
     return projectErrorResponse(error);
   }

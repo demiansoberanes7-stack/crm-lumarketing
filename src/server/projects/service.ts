@@ -59,8 +59,12 @@ export async function createProject(
     assignedUserId?: string;
   }
 ): Promise<string> {
-  const template = await resolveProjectTemplate(organizationId, input.projectType);
-  const projectType = template.key;
+  // A project without an explicit process is intentionally empty. Existing
+  // callers that pass a template keep the frozen workflow they selected.
+  const template = input.projectType
+    ? await resolveProjectTemplate(organizationId, input.projectType)
+    : null;
+  const projectType = template?.key ?? "custom";
 
   // El responsable se hereda del contacto SIN consultas extra: se lee en el
   // mismo SELECT que ya valida el contacto o la cotización. Una consulta aparte
@@ -100,8 +104,8 @@ export async function createProject(
     ? inheritedAssignee ?? undefined
     : input.assignedUserId;
   await validateProjectMember(organizationId, assignedUserId);
-  const stages = await getProjectStages(organizationId);
-  const stepDefs = templateStepDefs(template);
+  const stages = template ? await getProjectStages(organizationId) : [];
+  const stepDefs = template ? templateStepDefs(template) : [];
   const created = await getDb().transaction(async (db) => {
   const id = newId("project");
   const code = await nextProjectCode(db, organizationId);
@@ -114,13 +118,13 @@ export async function createProject(
     contactId: input.contactId ?? quoteContactId ?? null,
     service: input.service ?? null,
     projectType,
-    projectTypeLabel: template.label,
+    projectTypeLabel: template?.label ?? "Proyecto personalizado",
     status: "borrador",
     startDate: input.startDate ?? null,
     endDate: input.endDate ?? null,
     estado: input.estado ?? "activo",
     avance: 0,
-    stageId: stages[0]?.id,
+    stageId: template ? stages[0]?.id : null,
     prioridad: input.prioridad ?? null,
     riesgo: input.riesgo ?? null,
     notas: input.notas ?? null,
@@ -159,7 +163,7 @@ export async function createProject(
   }))).onConflictDoNothing();
 
   // Seguimientos iniciales del proceso (checklist del proyecto).
-  if (template.tasks.length) {
+  if (template?.tasks.length) {
     await db.insert(schema.projectTask).values(template.tasks.map((task) => ({
       id: newId("projectTask"),
       organizationId,
@@ -325,6 +329,8 @@ export async function createTask(
     assigneeId?: string;
     prioridad?: string;
     dueDate?: Date;
+    startAt?: Date | null;
+    endAt?: Date | null;
     estado?: "no_empezado" | "pendiente" | "terminado";
   }
 ): Promise<string> {
@@ -345,6 +351,8 @@ export async function createTask(
     priority: input.prioridad ?? null,
     estado: input.estado ?? "no_empezado",
     dueDate: input.dueDate ?? null,
+    startAt: input.startAt ?? null,
+    endAt: input.endAt ?? null,
   });
 
   await syncTaskById(organizationId, id);

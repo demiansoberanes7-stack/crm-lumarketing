@@ -40,6 +40,8 @@ export async function createStandaloneTask(
     priority: input.prioridad ?? null,
     estado: input.estado ?? "pendiente",
     dueDate: input.dueDate ? new Date(input.dueDate) : null,
+    startAt: input.startAt ? new Date(input.startAt) : null,
+    endAt: input.endAt ? new Date(input.endAt) : null,
     createdAt: now,
     updatedAt: now,
   });
@@ -49,9 +51,15 @@ export async function createStandaloneTask(
 export async function updateTask(organizationId: string, projectId: string | null, taskId: string, input: z.infer<typeof updateTaskSchema>) {
   await ensureReadSchema();
   await validateProjectMember(organizationId, input.assigneeId);
-  const { prioridad, dueDate, archived, ...fields } = input;
+  const { prioridad, dueDate, startAt, endAt, archived, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({
-    ...fields, priority: prioridad, archivedAt: archived === undefined ? undefined : archived ? new Date() : null, dueDate: dueDate === undefined ? undefined : dueDate === null ? null : new Date(dueDate), updatedAt: new Date(),
+    ...fields,
+    priority: prioridad,
+    archivedAt: archived === undefined ? undefined : archived ? new Date() : null,
+    dueDate: dueDate === undefined ? undefined : dueDate === null ? null : new Date(dueDate),
+    startAt: startAt === undefined ? undefined : startAt === null ? null : new Date(startAt),
+    endAt: endAt === undefined ? undefined : endAt === null ? null : new Date(endAt),
+    updatedAt: new Date(),
   }).where(scoped(schema.projectTask.organizationId, organizationId, ...(projectId ? [eq(schema.projectTask.projectId, projectId)] : []), eq(schema.projectTask.id, taskId))).returning();
   if (!task) throw new ProjectError(404, "Tarea no encontrada en este proyecto");
   await syncTaskById(organizationId, taskId);

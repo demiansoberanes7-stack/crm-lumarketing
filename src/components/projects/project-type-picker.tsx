@@ -89,6 +89,10 @@ export function ProjectTypePicker({
   const [deleting, setDeleting] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!manageOnly) {
+      setLoaded(true);
+      return;
+    }
     try {
       const res = await fetch("/api/project-templates", { cache: "no-store" });
       const data = (await res.json().catch(() => null)) as {
@@ -109,7 +113,7 @@ export function ProjectTypePicker({
       setError("No se pudieron cargar los procesos de tu negocio.");
       setLoaded(true);
     }
-  }, []);
+  }, [manageOnly]);
 
   useEffect(() => {
     void load();
@@ -145,7 +149,7 @@ export function ProjectTypePicker({
   const finalName = selectedQuote ? selectedQuote.label : name.trim();
 
   async function crear() {
-    if (!selected || !finalName) return;
+    if (!finalName) return;
     setSaving(true);
     setError(null);
     try {
@@ -155,7 +159,6 @@ export function ProjectTypePicker({
         body: JSON.stringify({
           name: finalName,
           contactId: selectedQuote ? undefined : contactId || undefined,
-          projectType: selected.key,
           quoteId: selectedQuote?.id || undefined,
           notas: notes.trim() || undefined,
         }),
@@ -216,9 +219,9 @@ export function ProjectTypePicker({
               {manageOnly ? "Plantillas de proyecto" : "Nuevo proyecto"}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              {manageOnly
-                ? "Define una forma de trabajo reutilizable para proyectos futuros."
-                : "Elige una plantilla y crea el proyecto con lo esencial. Puedes completar los detalles después."}
+               {manageOnly
+                 ? "Define una forma de trabajo reutilizable para proyectos futuros."
+                 : "Crea un proyecto vacío y define sus etapas y tareas a medida que avances."}
             </p>
           </div>
           {canManage && !editing && (
@@ -229,20 +232,13 @@ export function ProjectTypePicker({
           )}
         </div>
 
-        {loaded && templates.length === 0 && (
+        {manageOnly && loaded && templates.length === 0 && (
           <p className="mt-4 rounded border bg-subtle p-3 text-xs text-muted-foreground">
             Este negocio no tiene plantillas configuradas. {canManage ? "Crea la primera." : "Pide al propietario que cree la primera."}
           </p>
         )}
 
-        {!manageOnly && (
-          <div className="mt-4 rounded-lg border bg-subtle/40 p-3">
-            <p className="text-xs font-medium text-foreground">Proceso de trabajo</p>
-            <p className="mt-1 text-xs text-muted-foreground">Se usará para preparar el expediente y las tareas iniciales.</p>
-          </div>
-        )}
-
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        {manageOnly && <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {templates.map((template) => {
             const Icon = PROCESS_ICONS[template.icon] ?? Layers;
             const active = selected?.key === template.key;
@@ -307,7 +303,7 @@ export function ProjectTypePicker({
               </div>
             );
           })}
-        </div>
+        </div>}
 
         {!manageOnly && (
           <div className="mt-4 space-y-1.5">
@@ -378,7 +374,7 @@ export function ProjectTypePicker({
             Cerrar
           </Button>
           {!manageOnly && (
-            <Button disabled={!selected || !finalName || saving} onClick={() => void crear()}>
+            <Button disabled={!finalName || saving} onClick={() => void crear()}>
               {saving ? "Creando…" : "Crear y continuar"}
               <ArrowRight className="ml-1.5 h-4 w-4" />
             </Button>

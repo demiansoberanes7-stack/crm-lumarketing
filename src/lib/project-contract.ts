@@ -8,10 +8,19 @@ export const taskFields = {
   assigneeId: z.string().min(1).max(255).nullable().optional(),
   prioridad: z.enum(["alta", "media", "baja"]).nullable().optional(),
   dueDate: z.string().datetime().nullable().optional(),
+  startAt: z.string().datetime().nullable().optional(),
+  endAt: z.string().datetime().nullable().optional(),
   estado: taskStateSchema.optional(),
 };
-export const createTaskSchema = z.object(taskFields).strict();
-export const updateTaskSchema = createTaskSchema.partial().extend({ archived: z.boolean().optional() }).refine((v) => Object.keys(v).length > 0, "Indica al menos un cambio");
+const taskScheduleCheck = (value: { startAt?: string | null; endAt?: string | null }, ctx: z.RefinementCtx) => {
+  if ((value.startAt && !value.endAt) || (!value.startAt && value.endAt)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endAt"], message: "Inicio y fin son obligatorios para un horario." });
+  } else if (value.startAt && value.endAt && new Date(value.endAt) <= new Date(value.startAt)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endAt"], message: "El fin debe ser posterior al inicio." });
+  }
+};
+export const createTaskSchema = z.object(taskFields).strict().superRefine(taskScheduleCheck);
+export const updateTaskSchema = z.object(taskFields).partial().extend({ archived: z.boolean().optional() }).superRefine(taskScheduleCheck).refine((v) => Object.keys(v).length > 0, "Indica al menos un cambio");
 
 /** Productos / servicios del expediente (los que imprime el PDF). */
 export const itemFields = {

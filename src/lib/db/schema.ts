@@ -1430,6 +1430,8 @@ export const projectTask = pgTable(
       .notNull()
       .default("pendiente"),
     dueDate: timestamp("due_date"),
+    startAt: timestamp("start_at"),
+    endAt: timestamp("end_at"),
     googleEventId: varchar("google_event_id", { length: 255 }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

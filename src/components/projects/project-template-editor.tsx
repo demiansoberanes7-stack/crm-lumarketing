@@ -424,7 +424,7 @@ export function ProjectTemplateEditor({
               {isNew ? "Nueva plantilla de proyecto" : `Editar plantilla: ${template?.label ?? "proyecto"}`}
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              "Define las etapas de información, tareas iniciales y datos que se pedirán en cada proyecto nuevo."
+              &quot;Define las etapas de información, tareas iniciales y datos que se pedirán en cada proyecto nuevo.&quot;
             </p>
           </div>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar editor">

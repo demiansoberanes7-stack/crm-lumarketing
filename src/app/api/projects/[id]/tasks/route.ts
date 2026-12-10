@@ -25,6 +25,8 @@ export const POST = withAuth(async (session, req: Request, { params }) => {
       assigneeId: body.data.assigneeId ?? undefined,
       prioridad: body.data.prioridad ?? undefined,
       dueDate: body.data.dueDate ? new Date(body.data.dueDate) : undefined,
+      startAt: body.data.startAt ? new Date(body.data.startAt) : undefined,
+      endAt: body.data.endAt ? new Date(body.data.endAt) : undefined,
     });
     return Response.json({ ok: true, taskId }, { status: 201 });
   } catch (error) { return projectErrorResponse(error); }

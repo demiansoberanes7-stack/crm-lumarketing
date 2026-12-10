@@ -1,0 +1,51 @@
+import { withAuth } from "@/lib/api";
+import { dayIsoInTz } from "@/lib/time/slots";
+import { getSettings } from "@/server/agenda/settings";
+import { listAllTasks } from "@/server/projects/tasks";
+
+export const dynamic = "force-dynamic";
+
+/** Project tasks projected into the existing calendar; project_task is the source of truth. */
+export const GET = withAuth(async (session, req: Request) => {
+  const url = new URL(req.url);
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  const settings = await getSettings(session.organizationId, session.userId);
+  const tasks = await listAllTasks(session.organizationId);
+
+  const filtered = tasks.filter((task) => {
+    const day = task.startAt
+      ? dayIsoInTz(task.startAt, settings.timezone)
+      : task.dueDate?.toISOString().slice(0, 10);
+    return Boolean(day && (!from || day >= from) && (!to || day <= to));
+  });
+
+  return Response.json({
+    tasks: filtered.map((task) => ({
+      id: task.id,
+      projectId: task.projectId,
+      projectName: task.projectName,
+      title: task.title,
+      estado: task.estado,
+      priority: task.priority,
+      assigneeName: task.assigneeName,
+      dueDate: task.dueDate?.toISOString() ?? null,
+      startAt: task.startAt?.toISOString() ?? null,
+      endAt: task.endAt?.toISOString() ?? null,
+      dayIso: task.startAt ? dayIsoInTz(task.startAt, settings.timezone) : task.dueDate?.toISOString().slice(0, 10) ?? "",
+      startMinutes: task.startAt ? wallMinutes(task.startAt, settings.timezone) : 9 * 60,
+      endMinutes: task.endAt ? wallMinutes(task.endAt, settings.timezone) : task.startAt ? wallMinutes(task.startAt, settings.timezone) + 60 : 10 * 60,
+    })),
+  });
+});
+
+function wallMinutes(instant: Date, timezone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(instant);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return Number(values.hour) * 60 + Number(values.minute);
+}

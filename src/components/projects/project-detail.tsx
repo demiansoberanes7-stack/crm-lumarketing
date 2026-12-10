@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, Pencil } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, Pencil, Plus } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { ProjectItemsCard } from "./project-items-card";
 import { ProjectQuotesCard } from "./project-quotes-card";
 import { type CrmMember } from "@/components/member-picker";
 import { taskRequest } from "@/components/tasks/api";
+import { TASK_STATES } from "@/lib/project-contract";
 import { PdfActions } from "@/components/pdf-actions";
 import {
   PROJECT_STATUS_BADGE,
@@ -68,6 +70,8 @@ export function ProjectDetail({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [newStepLabel, setNewStepLabel] = useState("");
+  const [addingStep, setAddingStep] = useState(false);
 
   const refetch = useCallback(async () => {
     try {
@@ -106,6 +110,20 @@ export function ProjectDetail({
       await refetch(); onUpdated(); setNotice(okMessage);
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo cambiar el estado"); await refetch(); }
     finally { setBusy(false); }
+  }
+
+  async function addStep() {
+    const label = newStepLabel.trim();
+    if (!label) return;
+    setAddingStep(true); setError("");
+    try {
+      await taskRequest(`/api/projects/${projectId}/steps`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label }),
+      });
+      setNewStepLabel("");
+      await refetch();
+    } catch (e) { setError(e instanceof Error ? e.message : "No se pudo agregar la etapa"); }
+    finally { setAddingStep(false); }
   }
 
   if (!project) return <div className="space-y-3 p-6"><Button variant="outline" onClick={onBack}>Volver a proyectos</Button>{error ? <><p role="alert" className="text-destructive">{error}</p><Button onClick={() => void refetch()}>Reintentar</Button></> : <p role="status">Cargando proyecto…</p>}</div>;
@@ -162,7 +180,7 @@ export function ProjectDetail({
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle className="text-sm">Expediente · {typeLabel}</CardTitle>
+          <CardTitle className="text-sm">Etapas del proyecto</CardTitle>
             <p className="mt-1 text-xs text-muted-foreground">{completedSteps} de {steps.length} pasos completados</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -210,6 +228,12 @@ export function ProjectDetail({
             })}
           </ol>
           {!steps.length && <p className="text-sm text-muted-foreground">Sin pasos todavía</p>}
+          <form className="mt-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); void addStep(); }}>
+            <Input value={newStepLabel} onChange={(event) => setNewStepLabel(event.target.value)} placeholder="Nueva etapa" maxLength={255} />
+            <Button type="submit" variant="outline" disabled={!newStepLabel.trim() || addingStep}>
+              <Plus className="mr-1.5 h-4 w-4" /> Agregar etapa
+            </Button>
+          </form>
         </CardContent>
       </Card>
 
@@ -217,9 +241,17 @@ export function ProjectDetail({
 
       <ProjectQuotesCard projectId={projectId} />
 
-      <Card><CardHeader><CardTitle className="text-sm">Tareas</CardTitle></CardHeader><CardContent className="space-y-4">
+      <Card><CardHeader><CardTitle className="text-sm">Kanban de tareas</CardTitle></CardHeader><CardContent className="space-y-4">
         <TaskForm projectId={projectId} members={members} onSaved={() => void refetch()} />
-        {tasks.length ? <ul className="space-y-3">{tasks.map((task) => <TaskRow key={task.id} task={task} members={members} onUpdated={() => void refetch()} />)}</ul> : <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
+        {tasks.length ? <div className="grid gap-3 lg:grid-cols-3">
+          {Object.entries(TASK_STATES).map(([state, label]) => {
+            const columnTasks = tasks.filter((task) => task.estado === state);
+            return <section key={state} className="min-h-32 rounded-lg border bg-subtle/30 p-2" aria-label={label}>
+              <div className="mb-2 flex items-center justify-between px-1"><h3 className="text-sm font-semibold">{label}</h3><Badge variant="secondary">{columnTasks.length}</Badge></div>
+              {columnTasks.length ? <ul className="space-y-2">{columnTasks.map((task) => <TaskRow key={task.id} task={task} members={members} onUpdated={() => void refetch()} />)}</ul> : <p className="px-1 py-4 text-xs text-muted-foreground">Sin tareas</p>}
+            </section>;
+          })}
+        </div> : <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
       </CardContent></Card>
       <Card><CardHeader><CardTitle className="text-sm">Resumen de tareas</CardTitle></CardHeader><CardContent><p>Total: {tasks.length} · Terminadas: {completedTasks} · Pendientes: {tasks.filter((t) => t.estado === "pendiente").length} · No empezadas: {tasks.filter((t) => t.estado === "no_empezado").length}</p></CardContent></Card>
       {!!report?.stageHistory.length && <Card><CardHeader><CardTitle className="text-sm">Historial de etapas</CardTitle></CardHeader><CardContent><ul className="space-y-2 text-sm">{report.stageHistory.map((event) => <li key={event.id}>{event.fromStageName ?? "Inicio"} → {event.toStageName}{event.source === "completado" ? " (proyecto terminado)" : ""} · {new Date(event.createdAt).toLocaleString("es-MX")}</li>)}</ul></CardContent></Card>}

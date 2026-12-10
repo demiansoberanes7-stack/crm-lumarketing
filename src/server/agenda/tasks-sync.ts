@@ -1,4 +1,4 @@
-import { and, eq, getTableColumns, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, eq, getTableColumns, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { hasIdKind } from "@/lib/db/ids";
@@ -45,6 +45,7 @@ export type SyncableTask = {
   /** Momento en que empieza el evento; `null` = sin fecha, no hay evento. */
   start: Date | null;
   end?: Date | null;
+  timed?: boolean;
   googleEventId?: string | null;
   /** Nombre del proyecto, para anteponerlo al asunto. */
   prefix?: string | null;
@@ -105,8 +106,9 @@ function eventBody(task: SyncableTask): Record<string, unknown> {
   const summary = task.prefix ? `[${task.prefix}] ${task.title}` : task.title;
   const description = task.description?.trim() || undefined;
 
-  if (task.kind === "project") {
-    // Fecha límite: todo el día. `end` es exclusivo en Google, por eso +1.
+  if (task.kind === "project" && !task.timed) {
+    // Las tareas antiguas solo tienen fecha límite: se conservan como eventos
+    // de todo el día. Las tareas con horario pasan por la rama temporizada.
     return {
       summary,
       description,
@@ -184,7 +186,9 @@ async function readTask(
       kind: "project",
       title: row.title,
       description: row.description,
-      start: row.dueDate,
+      start: row.startAt ?? row.dueDate,
+      end: row.endAt,
+      timed: Boolean(row.startAt),
       googleEventId: row.googleEventId,
       prefix: row.projectName,
       userId: row.assigneeId ?? null,
@@ -448,7 +452,7 @@ export async function syncPendingTasks(
         and(
           scoped(schema.projectTask.organizationId, organizationId),
           ne(schema.projectTask.estado, "terminado"),
-          isNotNull(schema.projectTask.dueDate),
+          sql`(${schema.projectTask.dueDate} IS NOT NULL OR ${schema.projectTask.startAt} IS NOT NULL)`,
           isNull(schema.projectTask.googleEventId),
           assigned
         )
@@ -456,13 +460,16 @@ export async function syncPendingTasks(
       .limit(limit);
 
     for (const row of projectRows) {
-      if (!row.dueDate) continue;
+      const start = row.startAt ?? row.dueDate;
+      if (!start) continue;
       pending.push({
         id: row.id,
         kind: "project",
         title: row.title,
         description: row.description,
-        start: row.dueDate,
+        start,
+        end: row.endAt,
+        timed: Boolean(row.startAt),
         googleEventId: row.googleEventId,
         prefix: row.projectName,
         userId: row.assigneeId ?? null,

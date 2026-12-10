@@ -50,6 +50,21 @@ type ErrorResponse = {
   slots?: SlotDto[];
 };
 
+type CalendarTask = {
+  id: string;
+  projectId: string | null;
+  projectName: string | null;
+  title: string;
+  estado: string;
+  priority: string | null;
+  assigneeName: string | null;
+  startAt: string | null;
+  endAt: string | null;
+  dayIso: string;
+  startMinutes: number;
+  endMinutes: number;
+};
+
 export function BookingsClient() {
   const [view, setView] = useState<AgendaView>("month");
   // Día ISO alrededor del cual se pinta. Se siembra con la fecha del navegador
@@ -59,6 +74,7 @@ export function BookingsClient() {
   const [today, setToday] = useState("");
   const [maxDaysAhead, setMaxDaysAhead] = useState(7);
   const [bookings, setBookings] = useState<BookingDto[] | null>(null);
+  const [calendarTasks, setCalendarTasks] = useState<CalendarTask[]>([]);
   const [upcomingBookings, setUpcomingBookings] = useState<BookingDto[] | null>(null);
   const [upcomingFailed, setUpcomingFailed] = useState(false);
   const [slots, setSlots] = useState<SlotDto[]>([]);
@@ -76,10 +92,11 @@ export function BookingsClient() {
   const refresh = useCallback(async () => {
     const { from, to } = rangeForView(anchor, view);
     const query = `from=${from}&to=${to}`;
-    const [listRes, availRes, upcomingRes] = await Promise.all([
+    const [listRes, availRes, upcomingRes, tasksRes] = await Promise.all([
       fetch(`/api/bookings?${query}`).catch(() => null),
       fetch(`/api/calendar/availability?${query}`).catch(() => null),
       fetch("/api/bookings?upcoming=1").catch(() => null),
+      fetch(`/api/calendar/tasks?${query}`).catch(() => null),
     ]);
 
     if (listRes?.ok) {
@@ -122,6 +139,13 @@ export function BookingsClient() {
       setSlots([]);
       setAvailFailed(true);
     }
+
+    if (tasksRes?.ok) {
+      const data = (await tasksRes.json().catch(() => null)) as { tasks?: CalendarTask[] } | null;
+      setCalendarTasks(data?.tasks ?? []);
+    } else {
+      setCalendarTasks([]);
+    }
   }, [anchor, view]);
 
   useEffect(() => {
@@ -135,7 +159,17 @@ export function BookingsClient() {
     ?? upcomingBookings?.find((b) => b.id === selectedId)
     ?? null;
 
-  const gridBlocks: GridBlock[] = (bookings ?? []).map((b) => ({
+  const taskBlocks: GridBlock[] = calendarTasks.map((task) => ({
+    id: `task:${task.id}`,
+    dayIso: task.dayIso,
+    startMinutes: task.startMinutes,
+    endMinutes: task.endMinutes,
+    label: task.title,
+    sub: task.projectName ?? task.assigneeName ?? undefined,
+    tone: task.estado === "terminado" ? "realizada" : "agendada",
+  }));
+
+  const bookingBlocks: GridBlock[] = (bookings ?? []).map((b) => ({
     id: b.id,
     dayIso: b.dayIso,
     startMinutes: b.startMinutes,
@@ -144,6 +178,7 @@ export function BookingsClient() {
     sub: b.contact && b.title ? b.contact.name : undefined,
     tone: toneFor(b),
   }));
+  const gridBlocks: GridBlock[] = [...bookingBlocks, ...taskBlocks];
 
   const gridFree: GridFreeSlot[] = slots.map((s) => ({
     id: s.startUtc,
@@ -171,6 +206,17 @@ export function BookingsClient() {
     if (body.action === "cancel") setSelectedId(null);
     await refresh();
     return true;
+  }
+
+  function selectBlock(id: string) {
+    if (id.startsWith("task:")) {
+      const task = calendarTasks.find((item) => `task:${item.id}` === id);
+      if (task?.projectId) window.location.href = `/projects?projectId=${encodeURIComponent(task.projectId)}`;
+      return;
+    }
+    setSelectedId(id);
+    setFormOpen(false);
+    setError(null);
   }
 
   /** Alta. El 201 es contrato; cualquier otro código se muestra tal cual. */
@@ -324,11 +370,7 @@ export function BookingsClient() {
                 blocks={gridBlocks}
                 free={gridFree}
                 selectedId={selectedId}
-                onSelect={(id) => {
-                  setSelectedId(id);
-                  setFormOpen(false);
-                  setError(null);
-                }}
+                onSelect={selectBlock}
                 onPick={pick}
               />
             )
