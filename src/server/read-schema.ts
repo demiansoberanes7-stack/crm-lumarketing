@@ -36,6 +36,10 @@ export function ensureReadSchema(): Promise<void> {
       // older deployment is finishing its migration ledger.
       await db.execute(sql`ALTER TABLE project_task ADD COLUMN IF NOT EXISTS start_at timestamp`);
       await db.execute(sql`ALTER TABLE project_task ADD COLUMN IF NOT EXISTS end_at timestamp`);
+      // Tasks nested under a project step; the board reads this column on every
+      // task list, so recover it here as well as through the migrator.
+      await db.execute(sql`ALTER TABLE project_task ADD COLUMN IF NOT EXISTS step_key varchar(100)`);
+      await db.execute(sql`CREATE INDEX IF NOT EXISTS project_task_project_step_idx ON project_task (project_id, step_key)`);
       await db.execute(sql`ALTER TABLE project_task ALTER COLUMN project_id DROP NOT NULL`);
       await db.execute(sql`CREATE TABLE IF NOT EXISTS contract_document (
         id varchar(255) PRIMARY KEY NOT NULL,

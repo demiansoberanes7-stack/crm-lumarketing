@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EditProject } from "./edit-project";
-import { TaskForm, TaskRow, type Task } from "@/components/tasks/task-panel";
+import { TaskForm, TaskRow, type Task, type TaskStep } from "@/components/tasks/task-panel";
+import { ProjectTaskBoard } from "./project-task-board";
 import { ProjectItemsCard } from "./project-items-card";
 import { ProjectQuotesCard } from "./project-quotes-card";
 import { type CrmMember } from "@/components/member-picker";
@@ -72,6 +73,7 @@ export function ProjectDetail({
   const [error, setError] = useState("");
   const [newStepLabel, setNewStepLabel] = useState("");
   const [addingStep, setAddingStep] = useState(false);
+  const [taskView, setTaskView] = useState<"etapas" | "estados">("etapas");
 
   const refetch = useCallback(async () => {
     try {
@@ -134,6 +136,7 @@ export function ProjectDetail({
   const finalized = project.status === "completado" || project.status === "cancelado";
   const completedTasks = tasks.filter((t) => t.estado === "terminado").length;
   const dateFmt = (v: string | null) => (v ? new Date(v).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "—");
+  const taskSteps: TaskStep[] = steps.map((step) => ({ key: step.key, label: step.label }));
 
   return <div className="flex h-full flex-col overflow-y-auto">
     <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3 sm:px-6">
@@ -241,17 +244,27 @@ export function ProjectDetail({
 
       <ProjectQuotesCard projectId={projectId} />
 
-      <Card><CardHeader><CardTitle className="text-sm">Kanban de tareas</CardTitle></CardHeader><CardContent className="space-y-4">
-        <TaskForm projectId={projectId} members={members} onSaved={() => void refetch()} />
-        {tasks.length ? <div className="grid gap-3 lg:grid-cols-3">
+      <Card><CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
+        <CardTitle className="text-sm">Kanban de tareas</CardTitle>
+        <div className="flex gap-1 rounded-md border p-1" role="group" aria-label="Vista de tareas">
+          <Button size="sm" variant={taskView === "etapas" ? "secondary" : "ghost"} onClick={() => setTaskView("etapas")}>Por etapa</Button>
+          <Button size="sm" variant={taskView === "estados" ? "secondary" : "ghost"} onClick={() => setTaskView("estados")}>Por estado</Button>
+        </div>
+      </CardHeader><CardContent className="space-y-4">
+        <TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} />
+        {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
+        {tasks.length > 0 && taskView === "etapas" && (
+          <ProjectTaskBoard projectId={projectId} steps={taskSteps} tasks={tasks} members={members} onUpdated={() => void refetch()} />
+        )}
+        {tasks.length > 0 && taskView === "estados" && <div className="grid gap-3 lg:grid-cols-3">
           {Object.entries(TASK_STATES).map(([state, label]) => {
             const columnTasks = tasks.filter((task) => task.estado === state);
             return <section key={state} className="min-h-32 rounded-lg border bg-subtle/30 p-2" aria-label={label}>
               <div className="mb-2 flex items-center justify-between px-1"><h3 className="text-sm font-semibold">{label}</h3><Badge variant="secondary">{columnTasks.length}</Badge></div>
-              {columnTasks.length ? <ul className="space-y-2">{columnTasks.map((task) => <TaskRow key={task.id} task={task} members={members} onUpdated={() => void refetch()} />)}</ul> : <p className="px-1 py-4 text-xs text-muted-foreground">Sin tareas</p>}
+              {columnTasks.length ? <ul className="space-y-2">{columnTasks.map((task) => <TaskRow key={task.id} task={task} members={members} steps={taskSteps} onUpdated={() => void refetch()} />)}</ul> : <p className="px-1 py-4 text-xs text-muted-foreground">Sin tareas</p>}
             </section>;
           })}
-        </div> : <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
+        </div>}
       </CardContent></Card>
       <Card><CardHeader><CardTitle className="text-sm">Resumen de tareas</CardTitle></CardHeader><CardContent><p>Total: {tasks.length} · Terminadas: {completedTasks} · Pendientes: {tasks.filter((t) => t.estado === "pendiente").length} · No empezadas: {tasks.filter((t) => t.estado === "no_empezado").length}</p></CardContent></Card>
       {!!report?.stageHistory.length && <Card><CardHeader><CardTitle className="text-sm">Historial de etapas</CardTitle></CardHeader><CardContent><ul className="space-y-2 text-sm">{report.stageHistory.map((event) => <li key={event.id}>{event.fromStageName ?? "Inicio"} → {event.toStageName}{event.source === "completado" ? " (proyecto terminado)" : ""} · {new Date(event.createdAt).toLocaleString("es-MX")}</li>)}</ul></CardContent></Card>}

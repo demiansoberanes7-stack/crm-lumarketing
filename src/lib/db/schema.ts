@@ -1419,6 +1419,8 @@ export const projectTask = pgTable(
       () => project.id,
       { onDelete: "set null" }
     ),
+    /** Etapa del expediente (project_step.stepKey) a la que pertenece la tarea. */
+    stepKey: varchar("step_key", { length: 100 }),
     title: varchar("title", { length: 255 }).notNull(),
     description: text("description"),
     assigneeId: varchar("assignee_id", { length: 255 }).references(
@@ -1440,6 +1442,7 @@ export const projectTask = pgTable(
   (t) => [
     index("project_task_org_idx").on(t.organizationId),
     index("project_task_project_idx").on(t.projectId),
+    index("project_task_project_step_idx").on(t.projectId, t.stepKey),
   ]
 );
 

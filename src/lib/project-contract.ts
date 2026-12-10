@@ -10,6 +10,7 @@ export const taskFields = {
   dueDate: z.string().datetime().nullable().optional(),
   startAt: z.string().datetime().nullable().optional(),
   endAt: z.string().datetime().nullable().optional(),
+  stepKey: z.string().trim().min(1).max(100).nullable().optional(),
   estado: taskStateSchema.optional(),
 };
 const taskScheduleCheck = (value: { startAt?: string | null; endAt?: string | null }, ctx: z.RefinementCtx) => {

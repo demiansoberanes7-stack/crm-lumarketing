@@ -323,6 +323,27 @@ export async function transitionProject(
   return { changed: result.changed };
 }
 
+/** Verifica que la etapa pertenezca al proyecto antes de anidar una tarea. */
+export async function validateTaskStep(
+  organizationId: string,
+  projectId: string,
+  stepKey?: string | null
+): Promise<void> {
+  if (!stepKey) return;
+  const [step] = await getDb()
+    .select({ key: schema.projectStep.stepKey })
+    .from(schema.projectStep)
+    .where(
+      and(
+        scoped(schema.projectStep.organizationId, organizationId),
+        eq(schema.projectStep.projectId, projectId),
+        eq(schema.projectStep.stepKey, stepKey)
+      )
+    )
+    .limit(1);
+  if (!step) throw new ProjectError(422, "La etapa no pertenece a este proyecto");
+}
+
 /** Crear tarea para un proyecto */
 export async function createTask(
   organizationId: string,
@@ -335,12 +356,14 @@ export async function createTask(
     dueDate?: Date;
     startAt?: Date | null;
     endAt?: Date | null;
+    stepKey?: string | null;
     estado?: "no_empezado" | "pendiente" | "terminado";
   }
 ): Promise<string> {
   const db = getDb();
   const project = await getProject(organizationId, projectId);
   if (!project) throw new ProjectError(404, "Proyecto no encontrado");
+  await validateTaskStep(organizationId, projectId, input.stepKey);
   const assigneeId = input.assigneeId === undefined ? project.assignedUserId ?? undefined : input.assigneeId;
   await validateProjectMember(organizationId, assigneeId);
   const id = newId("projectTask");
@@ -358,10 +381,39 @@ export async function createTask(
     dueDate: input.dueDate ?? null,
     startAt: input.startAt ?? null,
     endAt: input.endAt ?? null,
+    stepKey: input.stepKey ?? null,
   });
 
   await syncTaskById(organizationId, id);
   return id;
+}
+
+/** Mover una tarea entre etapas del expediente (Kanban). `null` la deja sin etapa. */
+export async function moveTaskToStep(
+  organizationId: string,
+  projectId: string,
+  taskId: string,
+  stepKey: string | null
+): Promise<{ id: string; stepKey: string | null }> {
+  const db = getDb();
+  const project = await getProject(organizationId, projectId);
+  if (!project) throw new ProjectError(404, "Proyecto no encontrado");
+  await validateTaskStep(organizationId, projectId, stepKey);
+  await ensureTaskWriteSchema();
+  const [task] = await db
+    .update(schema.projectTask)
+    .set({ stepKey, updatedAt: new Date() })
+    .where(
+      scoped(
+        schema.projectTask.organizationId,
+        organizationId,
+        eq(schema.projectTask.projectId, projectId),
+        eq(schema.projectTask.id, taskId)
+      )
+    )
+    .returning({ id: schema.projectTask.id, stepKey: schema.projectTask.stepKey });
+  if (!task) throw new ProjectError(404, "Tarea no encontrada en este proyecto");
+  return task;
 }
 
 /** Listar tareas de un proyecto */

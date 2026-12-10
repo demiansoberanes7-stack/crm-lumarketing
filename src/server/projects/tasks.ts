@@ -5,6 +5,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { createTaskSchema, updateTaskSchema } from "@/lib/project-contract";
 import { validateProjectMember } from "./members";
+import { validateTaskStep } from "./service";
 import { ProjectError } from "./errors";
 import { syncTaskById, taskEventRefFor, removeTaskEvent } from "@/server/agenda/tasks-sync";
 import { ensureReadSchema } from "@/server/read-schema";
@@ -53,6 +54,7 @@ export async function createStandaloneTask(
 export async function updateTask(organizationId: string, projectId: string | null, taskId: string, input: z.infer<typeof updateTaskSchema>) {
   await ensureReadSchema();
   await ensureTaskWriteSchema();
+  if (projectId && input.stepKey !== undefined) await validateTaskStep(organizationId, projectId, input.stepKey);
   await validateProjectMember(organizationId, input.assigneeId);
   const { prioridad, dueDate, startAt, endAt, archived, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({

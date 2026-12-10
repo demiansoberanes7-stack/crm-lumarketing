@@ -20,11 +20,14 @@ export type Task = {
   estado: keyof typeof TASK_STATES; assigneeId: string | null; assigneeName: string | null;
   priority: string | null; dueDate: string | null;
   startAt: string | null; endAt: string | null;
+  stepKey: string | null;
   createdAt: string; updatedAt: string; archivedAt?: string | null;
 };
 
-export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
-  projectId: string | null; task?: Task; members: CrmMember[]; onSaved: () => void; onCancel?: () => void;
+export type TaskStep = { key: string; label: string };
+
+export function TaskForm({ projectId, task, members, steps = [], onSaved, onCancel }: {
+  projectId: string | null; task?: Task; members: CrmMember[]; steps?: TaskStep[]; onSaved: () => void; onCancel?: () => void;
 }) {
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
@@ -34,6 +37,7 @@ export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
   const [dueDate, setDueDate] = useState(task?.dueDate?.slice(0, 10) ?? "");
   const [startAt, setStartAt] = useState(localDateTimeValue(task?.startAt));
   const [endAt, setEndAt] = useState(localDateTimeValue(task?.endAt));
+  const [stepKey, setStepKey] = useState(task?.stepKey ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <form className="space-y-3 rounded-md border p-3" onSubmit={async (event) => {
@@ -53,6 +57,7 @@ export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
           dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null,
           startAt: startAt ? new Date(startAt).toISOString() : null,
           endAt: endAt ? new Date(endAt).toISOString() : null,
+          stepKey: stepKey || null,
         }),
       });
       if (!task) { setTitle(""); setDescription(""); setDueDate(""); setStartAt(""); setEndAt(""); }
@@ -68,6 +73,7 @@ export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
         <MemberPicker value={assigneeId} onChange={setAssigneeId} members={members} />
         <label className="block text-sm">Estado<select className="mt-1 w-full rounded border bg-background p-2" value={estado} onChange={(e) => setEstado(e.target.value as Task["estado"])}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="block text-sm">Prioridad<select className="mt-1 w-full rounded border bg-background p-2" value={prioridad} onChange={(e) => setPrioridad(e.target.value)}><option value="">Sin prioridad</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
+        {projectId && <label className="block text-sm">Etapa<select className="mt-1 w-full rounded border bg-background p-2" value={stepKey} onChange={(e) => setStepKey(e.target.value)}><option value="">Sin etapa</option>{steps.map((step) => <option key={step.key} value={step.key}>{step.label}</option>)}</select></label>}
         <label className="block text-sm">Fecha límite<Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></label>
         <label className="block text-sm">Inicio<Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></label>
         <label className="block text-sm">Fin<Input type="datetime-local" value={endAt} min={startAt || undefined} onChange={(e) => setEndAt(e.target.value)} /></label>
@@ -78,12 +84,13 @@ export function TaskForm({ projectId, task, members, onSaved, onCancel }: {
   </form>;
 }
 
-export function TaskRow({ task, members, onUpdated, showProject, archived = false }: {
+export function TaskRow({ task, members, onUpdated, showProject, archived = false, steps = [] }: {
   task: Task;
   members: CrmMember[];
   onUpdated: () => void;
   showProject?: boolean;
   archived?: boolean;
+  steps?: TaskStep[];
 }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -141,10 +148,11 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
       <div className="grid gap-3 sm:grid-cols-2">
         <MemberPicker members={members} disabled={busy} value={task.assigneeId} onChange={(assigneeId) => void save({ assigneeId })} />
         <label className="block text-sm">Estado<select className="mt-1 w-full rounded border bg-background p-2" disabled={busy} value={task.estado} onChange={(e) => void save({ estado: e.target.value })}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        {task.projectId && <label className="block text-sm">Etapa<select className="mt-1 w-full rounded border bg-background p-2" disabled={busy} value={task.stepKey ?? ""} onChange={(e) => void save({ stepKey: e.target.value || null })}><option value="">Sin etapa</option>{steps.map((step) => <option key={step.key} value={step.key}>{step.label}</option>)}</select></label>}
       </div>
     </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {deleting && <div className="flex flex-wrap items-center gap-2"><span>¿Eliminar esta tarea?</span><Button size="sm" variant="destructive" disabled={busy} onClick={() => void save()}>Confirmar eliminación</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setDeleting(false)}>Cancelar</Button></div>}
-    {editing && <TaskForm task={task} projectId={task.projectId} members={members} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onUpdated(); }} />}
+    {editing && <TaskForm task={task} projectId={task.projectId} members={members} steps={steps} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onUpdated(); }} />}
   </li>;
 }
