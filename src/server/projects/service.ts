@@ -150,17 +150,20 @@ export async function createProject(
     }
   }
 
-  // Sembrar el stepper del expediente (borrador con todos los pasos pendientes).
-  await db.insert(schema.projectStep).values(stepDefs.map((def, position) => ({
-    id: newId("projectStep"),
-    organizationId,
-    projectId: id,
-    stepKey: def.key,
-    position,
-    status: "pendiente",
-    data: {},
-    definition: frozenStepDefinition(def),
-  }))).onConflictDoNothing();
+  // Los proyectos personalizados empiezan sin etapas; evita un INSERT con
+  // values([]), que Drizzle rechaza antes de completar la transacción.
+  if (stepDefs.length) {
+    await db.insert(schema.projectStep).values(stepDefs.map((def, position) => ({
+      id: newId("projectStep"),
+      organizationId,
+      projectId: id,
+      stepKey: def.key,
+      position,
+      status: "pendiente",
+      data: {},
+      definition: frozenStepDefinition(def),
+    }))).onConflictDoNothing();
+  }
 
   // Seguimientos iniciales del proceso (checklist del proyecto).
   if (template?.tasks.length) {
