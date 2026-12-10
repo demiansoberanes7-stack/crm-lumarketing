@@ -300,10 +300,22 @@ describe("deleteProductImage", () => {
 
   it("borra la fila del negocio y retira su archivo", async () => {
     state.deletedRows = 1;
+    state.selects = [[
+      { productId: PRODUCT, storagePath: "catalog/pimg_1.png", isPrimary: true },
+    ], []];
     mkdirSync(join(root, ORG, "catalog"), { recursive: true });
     writeFileSync(join(root, ORG, "catalog", "pimg_1.png"), "foto");
     expect(await deleteProductImage(ORG, "pimg_1")).toEqual({ ok: true });
     expect(filesEnCatalogo()).toEqual([]);
+  });
+
+  it("promueve la siguiente foto cuando se elimina la portada", async () => {
+    state.deletedRows = 1;
+    state.selects = [[
+      { productId: PRODUCT, storagePath: "catalog/pimg_1.png", isPrimary: true },
+    ], [{ id: "pimg_2" }]];
+    await deleteProductImage(ORG, "pimg_1");
+    expect(state.updates).toContainEqual({ isPrimary: true, updatedAt: expect.any(Date) });
   });
 });
 

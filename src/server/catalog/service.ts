@@ -1,4 +1,4 @@
-import { eq, ilike } from "drizzle-orm";
+import { asc, eq, ilike } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -156,5 +156,6 @@ export async function listCatalogProducts(
         search ? ilike(schema.catalogProduct.name, search) : undefined
       )
     )
-    .limit(opts?.limit ?? 100);
+    .orderBy(asc(schema.catalogProduct.createdAt), asc(schema.catalogProduct.id))
+    .limit(opts?.limit ?? 500);
 }

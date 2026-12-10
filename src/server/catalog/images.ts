@@ -369,22 +369,76 @@ export async function deleteProductImage(
   organizationId: string,
   imageId: string
 ): Promise<{ ok: true } | { ok: false; code: "not_found"; message: string }> {
-  const deleted = await getDb()
-    .delete(schema.productImage)
-    .where(
-      scoped(
-        schema.productImage.organizationId,
-        organizationId,
-        eq(schema.productImage.id, imageId)
+  const deleted = await getDb().transaction(async (tx) => {
+    const rows = await tx
+      .select({
+        productId: schema.productImage.productId,
+        storagePath: schema.productImage.storagePath,
+        isPrimary: schema.productImage.isPrimary,
+      })
+      .from(schema.productImage)
+      .where(
+        scoped(
+          schema.productImage.organizationId,
+          organizationId,
+          eq(schema.productImage.id, imageId)
+        )
       )
-    )
-    .returning({ storagePath: schema.productImage.storagePath });
+      .limit(1);
+    const row = rows[0];
+    if (!row) return null;
 
-  if (deleted.length === 0) {
-    return { ok: false, code: "not_found", message: "Imagen no encontrada" };
-  }
-  await removeFiles(organizationId, deleted.map((d) => d.storagePath));
+    await lockProductImages(tx, organizationId, row.productId);
+    await tx
+      .delete(schema.productImage)
+      .where(
+        scoped(
+          schema.productImage.organizationId,
+          organizationId,
+          eq(schema.productImage.id, imageId)
+        )
+      );
+
+    if (row.isPrimary) {
+      const [next] = await tx
+        .select({ id: schema.productImage.id })
+        .from(schema.productImage)
+        .where(
+          scoped(
+            schema.productImage.organizationId,
+            organizationId,
+            eq(schema.productImage.productId, row.productId)
+          )
+        )
+        .orderBy(asc(schema.productImage.position), asc(schema.productImage.createdAt))
+        .limit(1);
+      if (next) {
+        await tx
+          .update(schema.productImage)
+          .set({ isPrimary: true, updatedAt: new Date() })
+          .where(
+            scoped(
+              schema.productImage.organizationId,
+              organizationId,
+              eq(schema.productImage.id, next.id)
+            )
+          );
+      }
+    }
+    return row.storagePath;
+  });
+
+  if (!deleted) return { ok: false, code: "not_found", message: "Imagen no encontrada" };
+  await removeFiles(organizationId, [deleted]);
   return { ok: true };
+}
+
+/** Borra archivos cuyos metadatos ya se eliminaron en una operación de BD. */
+export async function removeProductImageFilesByPath(
+  organizationId: string,
+  storagePaths: string[]
+): Promise<void> {
+  await removeFiles(organizationId, storagePaths);
 }
 
 /**

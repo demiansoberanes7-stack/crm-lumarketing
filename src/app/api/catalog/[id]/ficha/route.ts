@@ -153,17 +153,34 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
   function wrap(value: string, font = regular, size = 10.5, color = INK) {
     const clean = safeFichaText(value).replace(/\s+/g, " ").trim();
     if (!clean) return;
+    for (const line of wrappedLines(clean, font, size, contentWidth)) {
+      text(line, { font, size, color });
+    }
+  }
+
+  function wrappedLines(value: string, font: typeof regular, size: number, maxWidth: number): string[] {
+    const lines: string[] = [];
     let line = "";
-    for (const word of clean.split(" ")) {
+    for (const word of value.split(" ")) {
       const candidate = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, size) > contentWidth && line) {
-        text(line, { font, size, color });
-        line = word;
-      } else {
+      if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
         line = candidate;
+        continue;
+      }
+      if (line) lines.push(line);
+      line = "";
+      for (const char of word) {
+        const chunk = line + char;
+        if (font.widthOfTextAtSize(chunk, size) > maxWidth && line) {
+          lines.push(line);
+          line = char;
+        } else {
+          line = chunk;
+        }
       }
     }
-    if (line) text(line, { font, size, color });
+    if (line) lines.push(line);
+    return lines;
   }
 
   function drawTitle(value: string) {
@@ -271,14 +288,20 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
   if (entries.length > 0) {
     section("Características");
     entries.forEach(([key, value], index) => {
-      ensure(28);
+      const keyLines = wrappedLines(safeFichaText(key), bold, 10, 160);
+      const valueLines = wrappedLines(safeFichaText(value), regular, 10, contentWidth - 183);
+      const rowHeight = Math.max(keyLines.length, valueLines.length, 1) * 14 + 10;
+      ensure(rowHeight + 4);
       if (index % 2 === 0) {
-        page.drawRectangle({ x: margin, y: y - 6, width: contentWidth, height: 24, color: LIGHT });
+        page.drawRectangle({ x: margin, y: y - rowHeight + 5, width: contentWidth, height: rowHeight, color: LIGHT });
       }
-      const valueText = safeFichaText(value);
-      page.drawText(safeFichaText(key), { x: margin + 8, y: y + 2, size: 10, font: bold, color: INK });
-      page.drawText(valueText, { x: margin + 175, y: y + 2, size: 10, font: regular, color: INK });
-      y -= 24;
+      keyLines.forEach((line, lineIndex) => {
+        page.drawText(line, { x: margin + 8, y: y - lineIndex * 14, size: 10, font: bold, color: INK });
+      });
+      valueLines.forEach((line, lineIndex) => {
+        page.drawText(line, { x: margin + 175, y: y - lineIndex * 14, size: 10, font: regular, color: INK });
+      });
+      y -= rowHeight;
     });
   }
 
@@ -298,7 +321,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
   });
 
   const bytes = await doc.save();
-  const filename = `ficha-${product.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`;
+  const filename = `ficha-${fichaSlug(product.name)}.pdf`;
   return new Response(Buffer.from(bytes), {
     status: 200,
     headers: {

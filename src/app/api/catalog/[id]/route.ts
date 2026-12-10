@@ -12,7 +12,10 @@ import {
   productWebsiteUrlSchema,
 } from "@/lib/catalog-schema";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
-import { primaryImagesByProducts, removeProductImageFiles } from "@/server/catalog/images";
+import {
+  primaryImagesByProducts,
+  removeProductImageFilesByPath,
+} from "@/server/catalog/images";
 import { getCatalogProduct, updateCatalogProduct } from "@/server/catalog/service";
 
 export const dynamic = "force-dynamic";
@@ -66,21 +69,41 @@ export const DELETE = withAuth(async (session, _req, { params }) => {
   const { id } = await params;
   const db = getDb();
 
-  await db
-    .delete(schema.catalogProduct)
-    .where(
-      scoped(
-        schema.catalogProduct.organizationId,
-        session.organizationId,
-        eq(schema.catalogProduct.id, id)
+  // El cascade elimina las filas de product_image. Capturamos las rutas antes
+  // del commit para que el volumen no quede con archivos huérfanos.
+  const imagePaths = await db.transaction(async (tx) => {
+    const imageRows = await tx
+      .select({ storagePath: schema.productImage.storagePath })
+      .from(schema.productImage)
+      .where(
+        scoped(
+          schema.productImage.organizationId,
+          session.organizationId,
+          eq(schema.productImage.productId, id)
+        )
+      );
+    const deleted = await tx
+      .delete(schema.catalogProduct)
+      .where(
+        scoped(
+          schema.catalogProduct.organizationId,
+          session.organizationId,
+          eq(schema.catalogProduct.id, id)
+        )
       )
-    );
+      .returning({ id: schema.catalogProduct.id });
+    return deleted.length > 0 ? imageRows.map((row) => row.storagePath) : null;
+  });
 
-  // Después del commit: `product_image` se va por cascade con el producto, y
-  // los archivos solo se retiran cuando la fila ya no existe. Al revés, un
-  // borrado fallido dejaría el catálogo del cliente sin fotos que no pidió
-  // quitar.
-  await removeProductImageFiles(session.organizationId, id);
+  if (imagePaths === null) {
+    return apiError(404, "not_found", "Producto no encontrado");
+  }
+  if (imagePaths.length > 0) {
+    await removeProductImageFilesByPath(
+      session.organizationId,
+      imagePaths
+    );
+  }
 
   return Response.json({ ok: true });
 });
