@@ -31,6 +31,35 @@ const SEVERITY: Record<string, { label: string; cls: string }> = {
   info: { label: "Información", cls: "border-border bg-subtle text-text-2" },
 };
 
+function operationContext(event: Event): { module: string; action: string } {
+  const operation = typeof event.metadata?.operation === "string" ? event.metadata.operation : "";
+  const [method = "", pathname = ""] = operation.split(" ", 2);
+  const technical = JSON.stringify(event.metadata?.errorDetails ?? "");
+  if (!pathname && technical.includes("project_task")) {
+    return { module: "Proyectos", action: "Cargar las tareas del proyecto" };
+  }
+  const normalized = pathname.replace(/\/[^/]+$/, "/:id");
+  const moduleName = pathname.startsWith("/api/projects") ? "Proyectos"
+    : pathname.startsWith("/api/calendar") ? "Calendario"
+      : pathname.startsWith("/api/quotes") ? "Cotizaciones"
+        : pathname.startsWith("/api/contacts") ? "Contactos"
+          : pathname.startsWith("/api/inbox") || pathname.startsWith("/api/conversations") ? "Bandeja de entrada"
+            : pathname.startsWith("/api/settings") ? "Configuración"
+              : pathname.startsWith("/api/agenda") || pathname.startsWith("/api/bookings") ? "Agenda"
+                : event.source === "api" ? "API del sistema" : event.source;
+
+  if (pathname.includes("/tasks")) return { module: moduleName, action: method === "GET" ? "Cargar tareas del proyecto" : "Gestionar tarea del proyecto" };
+  if (pathname.includes("/report")) return { module: moduleName, action: "Cargar el reporte del proyecto" };
+  if (pathname.includes("/steps")) return { module: moduleName, action: method === "GET" ? "Cargar etapas del proyecto" : "Actualizar etapa del proyecto" };
+  if (pathname.includes("/projects/") && method === "GET") return { module: moduleName, action: "Abrir el expediente del proyecto" };
+  if (pathname.includes("/quotes") && method === "GET") return { module: moduleName, action: "Cargar cotizaciones" };
+  if (method === "GET") return { module: moduleName, action: `Consultar ${normalized || "el módulo"}` };
+  if (method === "POST") return { module: moduleName, action: `Crear o ejecutar ${normalized || "una acción"}` };
+  if (method === "PATCH" || method === "PUT") return { module: moduleName, action: `Actualizar ${normalized || "el módulo"}` };
+  if (method === "DELETE") return { module: moduleName, action: `Eliminar ${normalized || "un registro"}` };
+  return { module: moduleName, action: "Ejecutar una acción del módulo" };
+}
+
 function when(iso: string | null): { text: string; title: string } {
   if (!iso) return { text: "—", title: "" };
   const date = new Date(iso);
@@ -88,17 +117,23 @@ export function DiagnosticsClient() {
         const badge = SEVERITY[event.severity] ?? { label: event.severity, cls: "border-border bg-subtle text-text-2" };
         const stamp = when(event.created_at);
         const providerCode = typeof event.metadata?.errorCode === "string" ? event.metadata.errorCode : null;
+        const context = operationContext(event);
+        const schemaError = providerCode === "42703" && typeof event.metadata?.errorDetails === "object"
+          && JSON.stringify(event.metadata.errorDetails).includes("does not exist");
         return <article key={event.id} className="rounded-lg border bg-card p-4 shadow-xs">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}>{badge.label}</span>
-              <strong className="text-sm">{event.source}</strong>
+               <strong className="text-sm">{context.module}</strong>
               {event.resolved_at && <span className="rounded-full border border-success-soft bg-success-tint px-2 py-0.5 text-[11px] font-medium text-success-text">Resuelto</span>}
             </div>
             <time className="text-xs text-text-3" dateTime={event.created_at ?? undefined} title={stamp.title}>{stamp.text}</time>
           </div>
-          <p className="mt-2 text-sm font-medium">{explain?.what ?? event.message}</p>
-          {explain && <p className="mt-1 text-sm text-text-2"><span className="font-medium text-text-2">Qué hacer: </span>{explain.fix}</p>}
+           <p className="mt-2 text-sm font-medium">Módulo: {context.module}</p>
+           <p className="mt-1 text-sm text-text-2"><span className="font-medium">Acción: </span>{context.action}</p>
+           <p className="mt-1 text-sm font-medium text-danger-text">Resultado: Error</p>
+           <p className="mt-2 text-sm text-text-2">{schemaError ? "La base de datos no tiene todavía una columna que necesita este módulo." : explain?.what ?? event.message}</p>
+           <p className="mt-1 text-sm text-text-2"><span className="font-medium text-text-2">Qué hacer: </span>{schemaError ? "Reinicia o redepliega la aplicación para ejecutar la reparación automática del esquema." : explain?.fix ?? "Revisa el módulo y vuelve a intentar la acción."}</p>
           <p className="mt-2 text-[11px] text-text-3">
             Código: {event.code}{providerCode ? ` · proveedor: ${providerCode}` : ""}
           </p>

@@ -11,6 +11,20 @@ export function apiError(
   return Response.json({ error: { code, message } }, { status });
 }
 
+function requestOperation(args: unknown[]): string | undefined {
+  const request = args.find((value) => {
+    if (!value || typeof value !== "object") return false;
+    const candidate = value as { url?: unknown; method?: unknown };
+    return typeof candidate.url === "string" && typeof candidate.method === "string";
+  }) as { url: string; method: string } | undefined;
+  if (!request) return undefined;
+  try {
+    return `${request.method.toUpperCase()} ${new URL(request.url).pathname}`;
+  } catch {
+    return request.method.toUpperCase();
+  }
+}
+
 /**
  * Envuelve un route handler autenticado: resuelve la sesión (401 si no hay),
  * captura errores no controlados (500 sin stack) y deja pasar Response.
@@ -31,7 +45,13 @@ export function withAuth<Args extends unknown[]>(
     try {
       return await handler(session, ...args);
     } catch (err) {
-      await recordDiagnostic({ organizationId: session.organizationId, source: "api", code: "api_failed", error: err });
+      await recordDiagnostic({
+        organizationId: session.organizationId,
+        source: "api",
+        code: "api_failed",
+        error: err,
+        metadata: { operation: requestOperation(args) },
+      });
       return apiError(500, "internal", "Error interno");
     }
   };
