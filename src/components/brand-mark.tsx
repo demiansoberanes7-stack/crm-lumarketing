@@ -98,9 +98,9 @@ const PHOTO_SIZE = {
  * Una instancia rebautizada ve en su lugar el mosaico con la inicial y su
  * nombre (white-label).
  *
- * Si el negocio SUBIÓ un logo (Configuración → Negocio), esa foto es la que se
- * dibuja en la barra lateral y en la cabecera móvil; el trazo vectorial queda
- * como alternativa cuando no hay imagen.
+ * Si el negocio SUBIÓ un logo (Configuración → Negocio), esa foto se dibuja
+ * junto al nombre en la barra lateral. En la cabecera móvil se puede ocultar la
+ * marca gráfica y conservar solo el nombre.
  */
 export function BrandLogo({
   branding,
@@ -142,20 +142,18 @@ export function BrandLogo({
           )}
         </span>
       ) : null}
-      {!logoUrl ? (
-        <span
-          className={cn(
-            "min-w-0 truncate text-foreground",
-            marcaMadre
-              ? "font-[800] leading-none tracking-[-0.045em]"
-              : "font-[750] leading-none tracking-tight",
-            marcaMadre ? WORDMARK_SIZE[size] : size === "lg" ? "text-[26px]" : "text-[17px]",
-            nameClassName
-          )}
-        >
-          {branding.name}
-        </span>
-      ) : null}
+      <span
+        className={cn(
+          "min-w-0 truncate text-foreground",
+          marcaMadre
+            ? "font-[800] leading-none tracking-[-0.045em]"
+            : "font-[750] leading-none tracking-tight",
+          marcaMadre ? WORDMARK_SIZE[size] : size === "lg" ? "text-[26px]" : "text-[17px]",
+          nameClassName
+        )}
+      >
+        {branding.name}
+      </span>
     </span>
   );
 }
