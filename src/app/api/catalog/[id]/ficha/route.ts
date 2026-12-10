@@ -6,6 +6,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { catalogImageUrl } from "@/lib/product-images";
 import { formatMoneyCents } from "@/lib/money";
+import { safeFichaText } from "@/lib/catalog/ficha-text";
 import { resolveMediaFile } from "@/server/media-path";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { getCatalogProduct } from "@/server/catalog/service";
@@ -133,22 +134,13 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
     if (y - space < 90) newPage();
   }
 
-  function safeText(value: string): string {
-    return value
-      .replace(/[\u2018\u2019]/g, "'")
-      .replace(/[\u201C\u201D]/g, '"')
-      .replace(/[\u2013\u2014]/g, "-")
-      .replace(/[\u2022]/g, "-")
-      .replace(/[^\x20-\x7E\u00A0-\u00FF]/g, "");
-  }
-
   function text(
     value: string,
     options: { font?: typeof regular; size?: number; color?: typeof INK; x?: number } = {}
   ) {
     const font = options.font ?? regular;
     const size = options.size ?? 10.5;
-    page.drawText(safeText(value), {
+    page.drawText(safeFichaText(value), {
       x: options.x ?? margin,
       y,
       size,
@@ -159,7 +151,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
   }
 
   function wrap(value: string, font = regular, size = 10.5, color = INK) {
-    const clean = safeText(value).replace(/\s+/g, " ").trim();
+    const clean = safeFichaText(value).replace(/\s+/g, " ").trim();
     if (!clean) return;
     let line = "";
     for (const word of clean.split(" ")) {
@@ -176,7 +168,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
 
   function drawTitle(value: string) {
     const size = 16;
-    const words = safeText(value).replace(/\s+/g, " ").trim().split(" ");
+    const words = safeFichaText(value).replace(/\s+/g, " ").trim().split(" ");
     let line = "";
     for (const word of words) {
       const candidate = line ? `${line} ${word}` : word;
@@ -261,7 +253,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
   const price = formatMoneyCents(product.price, product.currency ?? "MXN") ?? "—";
   page.drawRectangle({ x: margin, y: y - 68, width: contentWidth, height: 68, color: LIGHT });
   page.drawText("PRECIO", { x: margin + 14, y: y - 18, size: 8, font: bold, color: GRAY });
-  page.drawText(price, { x: margin + 14, y: y - 46, size: 18, font: bold, color: INK });
+  page.drawText(safeFichaText(price), { x: margin + 14, y: y - 46, size: 18, font: bold, color: INK });
   y -= 84;
 
   if (product.shortDescription) {
@@ -283,11 +275,9 @@ export const GET = withAuth(async (session, req: Request, ctx: Context) => {
       if (index % 2 === 0) {
         page.drawRectangle({ x: margin, y: y - 6, width: contentWidth, height: 24, color: LIGHT });
       }
-      page.drawText(key, { x: margin + 8, y: y + 2, size: 10, font: bold, color: INK });
-      page.drawText(
-        typeof value === "string" ? value : JSON.stringify(value),
-        { x: margin + 175, y: y + 2, size: 10, font: regular, color: INK }
-      );
+      const valueText = safeFichaText(value);
+      page.drawText(safeFichaText(key), { x: margin + 8, y: y + 2, size: 10, font: bold, color: INK });
+      page.drawText(valueText, { x: margin + 175, y: y + 2, size: 10, font: regular, color: INK });
       y -= 24;
     });
   }
