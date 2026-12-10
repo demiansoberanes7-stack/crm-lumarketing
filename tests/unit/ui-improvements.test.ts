@@ -123,6 +123,8 @@ describe("Mejoras de UI y auditoría", () => {
     expect(guard).toContain("contact ADD COLUMN IF NOT EXISTS is_draft boolean NOT NULL DEFAULT false");
     expect(guard).toContain("contact ADD COLUMN IF NOT EXISTS commission_rate_bps integer");
     expect(guard).toContain("contact_org_draft_idx ON contact (organization_id, is_draft)");
+    expect(guard).toContain("project_task ADD COLUMN IF NOT EXISTS start_at timestamp");
+    expect(guard).toContain("project_task ADD COLUMN IF NOT EXISTS end_at timestamp");
   });
 
   it("el webhook entrante puede recuperar su tabla durable si falta", () => {
