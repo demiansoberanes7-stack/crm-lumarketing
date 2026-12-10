@@ -40,6 +40,7 @@ const patchSchema = z.object({
   websiteUrl: productWebsiteUrlSchema.nullable().optional(),
   stock: productStockSchema.optional(),
   price: z.number().int().min(0).optional(),
+  currency: z.string().length(3).optional(),
 });
 
 /** PATCH — actualizar producto */

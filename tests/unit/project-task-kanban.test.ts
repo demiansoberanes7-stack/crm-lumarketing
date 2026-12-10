@@ -65,4 +65,13 @@ describe("Kanban de tareas por etapas del proyecto", () => {
     const detail = leer("src", "components", "projects", "project-detail.tsx");
     expect(detail).toContain('id="nueva-tarea"');
   });
+
+  it("ofrece concluir tareas y diferencia sus estados en escritorio y móvil", () => {
+    const board = leer("src", "components", "projects", "project-task-board.tsx");
+    expect(board).toContain('body: JSON.stringify({ estado: "terminado" })');
+    expect(board).toContain("Concluir");
+    expect(board).toContain("border-l-warning");
+    expect(board).toContain("border-l-success");
+    expect(board).toContain("hidden lg:block");
+  });
 });

@@ -106,13 +106,20 @@ async function executeNode(
   }
 }
 
-export async function runFlowsForMessage(input: {
+export type FlowRunInput = {
   organizationId: string;
   conversationId: string;
   contactId: string;
-  text: string;
   actorUserId?: string;
-}): Promise<{ executed: number; steps: string[] }> {
+  text?: string;
+  toStageId?: string;
+};
+
+/** Ejecuta los flujos cuyo disparador coincide con el evento recibido. */
+async function runFlows(
+  input: FlowRunInput,
+  disparador: "message_keyword" | "stage_change"
+): Promise<{ executed: number; steps: string[] }> {
   const flows = (await getAutomationFlows(input.organizationId)).filter((flow) => flow.enabled);
   if (!flows.length) return { executed: 0, steps: [] };
 
@@ -121,8 +128,14 @@ export async function runFlowsForMessage(input: {
   let executed = 0;
 
   for (const flow of flows) {
-    const trigger = flow.nodes.find((node) => node.type === "trigger" && node.subtype === "message_keyword");
-    if (!trigger || !matchesKeywords(input.text, trigger.config?.keywords)) continue;
+    const trigger = flow.nodes.find((node) =>
+      node.type === "trigger"
+      && node.subtype === disparador
+      && (disparador === "message_keyword"
+        ? matchesKeywords(input.text ?? "", node.config?.keywords)
+        : Boolean(input.toStageId && node.config?.stageId === input.toStageId))
+    );
+    if (!trigger) continue;
 
     const ruleId = `flow:${flow.id}`;
     const existing = await db
@@ -148,7 +161,7 @@ export async function runFlowsForMessage(input: {
         organizationId: input.organizationId,
         conversationId: input.conversationId,
         ruleId,
-        triggeredBy: "message_keyword",
+        triggeredBy: disparador,
         status: "running",
         scheduledAt: new Date(),
         startedAt: new Date(),
@@ -168,7 +181,7 @@ export async function runFlowsForMessage(input: {
       visited.add(nodeId);
       const node = flow.nodes.find((item) => item.id === nodeId);
       if (!node) continue;
-      if (node.type === "condition" && node.subtype === "keyword" && !matchesKeywords(input.text, node.config?.keywords)) {
+      if (node.type === "condition" && node.subtype === "keyword" && disparador === "message_keyword" && !matchesKeywords(input.text ?? "", node.config?.keywords)) {
         continue;
       }
       if (node.type === "action") {
@@ -198,4 +211,15 @@ export async function runFlowsForMessage(input: {
   }
 
   return { executed, steps };
+}
+
+/** Mensajes entrantes: dispara flujos con trigger `message_keyword`. */
+export function runFlowsForMessage(input: FlowRunInput & { text: string }) {
+  return runFlows(input, "message_keyword");
+}
+
+/** Cambio de etapa del pipeline: dispara flujos con trigger `stage_change`
+ * configurados exactamente para la etapa de destino (por ID, no por nombre). */
+export function runFlowsForStageChange(input: FlowRunInput & { toStageId: string }) {
+  return runFlows(input, "stage_change");
 }

@@ -18,6 +18,13 @@ const MOVIL = "movil:";
 
 type Filtro = "todas" | keyof typeof TASK_STATES;
 
+/** Color por estado: gris (sin empezar), ámbar (pendiente), verde (terminada). */
+const ESTADO_ESTILO: Record<string, string> = {
+  no_empezado: "border-l-muted-foreground bg-card",
+  pendiente: "border-l-warning bg-warning-tint",
+  terminado: "border-l-success bg-success-tint",
+};
+
 const FILTROS: { key: Filtro; label: string }[] = [
   { key: "todas", label: "Todas" },
   { key: "no_empezado", label: "No empezadas" },
@@ -34,14 +41,31 @@ function stageKey(stepKey: string): string {
   return stepKey === SIN_ETAPA ? SIN_ETAPA : stepKey;
 }
 
-function DraggableTask({ task, members, steps, onUpdated, compact = false }: {
-  task: Task; members: CrmMember[]; steps: TaskStep[]; onUpdated: () => void; compact?: boolean;
+function CompleteButton({ task, onComplete }: { task: Task; onComplete: (id: string) => void }) {
+  if (task.estado === "terminado") {
+    return <span className="inline-flex items-center gap-1 rounded-full bg-success-tint px-2 py-1 text-[11px] font-medium text-success-text">Concluida</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onComplete(task.id)}
+      aria-label={`Dar por concluida ${task.title}`}
+      className="rounded-full border border-success-soft bg-success-tint px-2 py-1 text-[11px] font-semibold text-success-text hover:bg-success-soft"
+    >
+      Concluir
+    </button>
+  );
+}
+
+function DraggableTask({ task, members, steps, onUpdated, onComplete, compact = false }: {
+  task: Task; members: CrmMember[]; steps: TaskStep[]; onUpdated: () => void; onComplete: (id: string) => void; compact?: boolean;
 }) {
   const [detalles, setDetalles] = useState(false);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
+  const color = ESTADO_ESTILO[task.estado] ?? "border-l-muted-foreground bg-card";
   if (!compact) {
     return (
-      <div ref={setNodeRef} className={cn("rounded-md", isDragging && "opacity-40")}>
+      <div ref={setNodeRef} className={cn("rounded-md border border-l-4", color, isDragging && "opacity-40")}>
         <div className="flex items-start gap-1">
           <button
             type="button"
@@ -56,13 +80,14 @@ function DraggableTask({ task, members, steps, onUpdated, compact = false }: {
           <div className="min-w-0 flex-1">
             <TaskRow task={task} members={members} steps={steps} onUpdated={onUpdated} />
           </div>
+          <div className="p-2"><CompleteButton task={task} onComplete={onComplete} /></div>
         </div>
       </div>
     );
   }
 
   return (
-    <div ref={setNodeRef} className={cn("w-[78vw] max-w-sm shrink-0 snap-start overflow-hidden rounded-2xl border bg-card shadow-sm", isDragging && "opacity-40")}>
+    <div ref={setNodeRef} className={cn("w-[78vw] max-w-sm shrink-0 snap-start overflow-hidden rounded-2xl border border-l-4 shadow-sm", color, isDragging && "opacity-40")}>
       <div className="flex items-start gap-2 p-3">
         <button
           type="button"
@@ -86,11 +111,14 @@ function DraggableTask({ task, members, steps, onUpdated, compact = false }: {
           </div>
         </div>
       </div>
-      <div className="flex items-center justify-between border-t bg-subtle/40 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-t px-3 py-2">
         <button type="button" className="text-xs font-medium text-brand" onClick={() => setDetalles(!detalles)} aria-expanded={detalles}>
           {detalles ? "Ocultar detalles" : "Ver detalles"}
         </button>
-        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", detalles && "rotate-180")} />
+        <div className="flex items-center gap-2">
+          <CompleteButton task={task} onComplete={onComplete} />
+          <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", detalles && "rotate-180")} />
+        </div>
       </div>
       {detalles && <div className="border-t p-3"><ul className="space-y-2"><TaskRow task={task} members={members} steps={steps} onUpdated={onUpdated} /></ul></div>}
     </div>
@@ -156,6 +184,22 @@ export function ProjectTaskBoard({ projectId, steps, tasks, members, onUpdated }
   const enEtapa = (task: Task, key: string) => (task.stepKey ?? null) === (key === SIN_ETAPA ? null : key);
   const visibles = tasks.filter((task) => enEtapa(task, activa) && (filtro === "todas" || task.estado === filtro));
 
+  async function completeTask(taskId: string) {
+    setMoving(true); setError("");
+    try {
+      await taskRequest(`/api/projects/${projectId}/tasks/${taskId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ estado: "terminado" }),
+      });
+      onUpdated();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo concluir la tarea");
+    } finally {
+      setMoving(false);
+    }
+  }
+
   async function onDragEnd(event: DragEndEvent) {
     const taskId = String(event.active.id);
     const over = event.over ? String(event.over.id) : null;
@@ -218,7 +262,7 @@ export function ProjectTaskBoard({ projectId, steps, tasks, members, onUpdated }
           {visibles.length ? (
             <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-3">
               {visibles.map((task) => (
-                <DraggableTask key={task.id} task={task} members={members} steps={steps} onUpdated={onUpdated} compact />
+                <DraggableTask key={task.id} task={task} members={members} steps={steps} onUpdated={onUpdated} onComplete={(id) => void completeTask(id)} compact />
               ))}
             </div>
           ) : (
@@ -244,7 +288,7 @@ export function ProjectTaskBoard({ projectId, steps, tasks, members, onUpdated }
                 <DesktopColumn key={step.key} id={step.key} label={step.label} count={columnTasks.length}>
                   {columnTasks.map((task) => (
                     <li key={task.id}>
-                      <DraggableTask task={task} members={members} steps={steps} onUpdated={onUpdated} />
+                      <DraggableTask task={task} members={members} steps={steps} onUpdated={onUpdated} onComplete={(id) => void completeTask(id)} />
                     </li>
                   ))}
                   {!columnTasks.length && <li className="px-1 py-4 text-xs text-muted-foreground">Sin tareas</li>}

@@ -100,17 +100,20 @@ describe("Mejoras de UI y auditoría", () => {
     expect(remove).toContain("DELETE_ORDER");
   });
 
-  it("Expediente navega sólo al contacto vinculado con la propiedad", () => {
+  it("las tarjetas de propiedades ya no muestran el botón Expediente", () => {
     const catalog = read("src", "components", "catalog", "catalog-client.tsx");
-    const contacts = read("src", "components", "contacts", "contacts-client.tsx");
-    const catalogRoute = read("src", "app", "api", "catalog", "route.ts");
-    const offers = read("src", "server", "offers", "service.ts");
-    expect(catalog).toContain("disabled={!p.linkedContactId}");
-    expect(catalog).toContain("/contacts?contact=${encodeURIComponent(p.linkedContactId)}");
-    expect(contacts).toContain('params.set("contactId", openContactId)');
-    expect(contacts).toContain("setViewing(linkedContact)");
-    expect(catalogRoute).toContain("linkedContactsForProperties");
-    expect(offers).toContain("export async function linkedContactsForProperties");
+    expect(catalog).not.toContain("Expediente");
+    expect(catalog).toContain("Asesor asignado");
+  });
+
+  it("el guardado de propiedades y productos valida con mensaje visible", () => {
+    const catalog = read("src", "components", "catalog", "catalog-client.tsx");
+    expect(catalog).toContain("function websiteUrlPayload(");
+    expect(catalog).toContain("Escribe el título del anuncio para guardar la ficha.");
+    expect(catalog).toContain("Captura un precio válido para guardar la ficha.");
+    expect(catalog).toContain("<Button variant=\"outline\" disabled={saving} onClick={() => void saveProduct(true)}>");
+    expect(catalog).toContain("<Button disabled={saving} onClick={() => void saveProduct()}>");
+    expect(catalog).toContain("currency: form.moneda");
   });
 
   it("conserva las etiquetas en cuadrícula de los formularios del CRM", () => {

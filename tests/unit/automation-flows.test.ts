@@ -40,6 +40,15 @@ describe("flujos visuales de automatización", () => {
     const client = leer("src", "components", "automations", "automation-flows-client.tsx");
     expect(client).not.toContain('subtype: "new_lead"');
     expect(client).toContain('subtype: "message_keyword"');
+    expect(client).toContain('subtype: "stage_change"');
+    expect(leer("src", "server", "automation-flows", "service.ts")).toContain("runFlowsForStageChange");
+  });
+
+  it("configura la etapa por ID y no exige palabras clave para ese disparador", () => {
+    const client = leer("src", "components", "automations", "automation-flows-client.tsx");
+    expect(client).toContain('selected.subtype === "stage_change"');
+    expect(client).toContain("updateConfig({ stageId: event.target.value })");
+    expect(client).toContain("Elige la etapa que dispara el flujo.");
   });
 
   it("diferencia disparadores, condiciones y acciones y nombra el disparo en el error", () => {

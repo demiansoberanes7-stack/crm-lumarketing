@@ -235,6 +235,35 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
         console.error("[automations] No se pudo evaluar el cambio de etapa:", err);
       }
     }
+
+    // Flujos visuales con disparador "Mover etapa": se evalúan por el ID de la
+    // etapa de destino, así sobreviven a renombrar etapas o crear nuevas.
+    try {
+      const [conversation] = await getDb()
+        .select({ id: schema.conversation.id })
+        .from(schema.conversation)
+        .where(
+          scoped(
+            schema.conversation.organizationId,
+            input.organizationId,
+            eq(schema.conversation.contactId, result.lead.contactId),
+            eq(schema.conversation.isTest, false)
+          )
+        )
+        .limit(1);
+      if (conversation && result.lead.contactId && result.lead.stageId) {
+        const { runFlowsForStageChange } = await import("@/server/automation-flows/service");
+        await runFlowsForStageChange({
+          organizationId: input.organizationId,
+          conversationId: conversation.id,
+          contactId: result.lead.contactId,
+          actorUserId: input.actorUserId ?? undefined,
+          toStageId: result.lead.stageId,
+        });
+      }
+    } catch (err) {
+      console.error("[automation-flows] No se pudo evaluar el cambio de etapa:", err);
+    }
   }
 
   return result;

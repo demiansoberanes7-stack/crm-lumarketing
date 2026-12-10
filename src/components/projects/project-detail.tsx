@@ -155,6 +155,31 @@ export function ProjectDetail({
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}
 
+      <Card><CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
+        <CardTitle className="text-sm">Kanban de tareas</CardTitle>
+        <div className="flex gap-1 rounded-md border p-1" role="group" aria-label="Vista de tareas">
+          <Button size="sm" variant={taskView === "etapas" ? "secondary" : "ghost"} onClick={() => setTaskView("etapas")}>Por etapa</Button>
+          <Button size="sm" variant={taskView === "estados" ? "secondary" : "ghost"} onClick={() => setTaskView("estados")}>Por estado</Button>
+        </div>
+      </CardHeader><CardContent className="space-y-4">
+        <div id="nueva-tarea" className="scroll-mt-4">
+          <TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} />
+        </div>
+        {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
+        {tasks.length > 0 && taskView === "etapas" && (
+          <ProjectTaskBoard projectId={projectId} steps={taskSteps} tasks={tasks} members={members} onUpdated={() => void refetch()} />
+        )}
+        {tasks.length > 0 && taskView === "estados" && <div className="grid gap-3 lg:grid-cols-3">
+          {Object.entries(TASK_STATES).map(([state, label]) => {
+            const columnTasks = tasks.filter((task) => task.estado === state);
+            return <section key={state} className="min-h-32 rounded-lg border bg-subtle/30 p-2" aria-label={label}>
+              <div className="mb-2 flex items-center justify-between px-1"><h3 className="text-sm font-semibold">{label}</h3><Badge variant="secondary">{columnTasks.length}</Badge></div>
+              {columnTasks.length ? <ul className="space-y-2">{columnTasks.map((task) => <TaskRow key={task.id} task={task} members={members} steps={taskSteps} onUpdated={() => void refetch()} />)}</ul> : <p className="px-1 py-4 text-xs text-muted-foreground">Sin tareas</p>}
+            </section>;
+          })}
+        </div>}
+      </CardContent></Card>
+
       {/* Datos generales */}
       <Card>
         <CardHeader className="flex-row items-start justify-between gap-3">
@@ -244,30 +269,6 @@ export function ProjectDetail({
 
       <ProjectQuotesCard projectId={projectId} />
 
-      <Card><CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-        <CardTitle className="text-sm">Kanban de tareas</CardTitle>
-        <div className="flex gap-1 rounded-md border p-1" role="group" aria-label="Vista de tareas">
-          <Button size="sm" variant={taskView === "etapas" ? "secondary" : "ghost"} onClick={() => setTaskView("etapas")}>Por etapa</Button>
-          <Button size="sm" variant={taskView === "estados" ? "secondary" : "ghost"} onClick={() => setTaskView("estados")}>Por estado</Button>
-        </div>
-      </CardHeader><CardContent className="space-y-4">
-        <div id="nueva-tarea" className="scroll-mt-4">
-          <TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} />
-        </div>
-        {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
-        {tasks.length > 0 && taskView === "etapas" && (
-          <ProjectTaskBoard projectId={projectId} steps={taskSteps} tasks={tasks} members={members} onUpdated={() => void refetch()} />
-        )}
-        {tasks.length > 0 && taskView === "estados" && <div className="grid gap-3 lg:grid-cols-3">
-          {Object.entries(TASK_STATES).map(([state, label]) => {
-            const columnTasks = tasks.filter((task) => task.estado === state);
-            return <section key={state} className="min-h-32 rounded-lg border bg-subtle/30 p-2" aria-label={label}>
-              <div className="mb-2 flex items-center justify-between px-1"><h3 className="text-sm font-semibold">{label}</h3><Badge variant="secondary">{columnTasks.length}</Badge></div>
-              {columnTasks.length ? <ul className="space-y-2">{columnTasks.map((task) => <TaskRow key={task.id} task={task} members={members} steps={taskSteps} onUpdated={() => void refetch()} />)}</ul> : <p className="px-1 py-4 text-xs text-muted-foreground">Sin tareas</p>}
-            </section>;
-          })}
-        </div>}
-      </CardContent></Card>
       <Card><CardHeader><CardTitle className="text-sm">Resumen de tareas</CardTitle></CardHeader><CardContent><p>Total: {tasks.length} · Terminadas: {completedTasks} · Pendientes: {tasks.filter((t) => t.estado === "pendiente").length} · No empezadas: {tasks.filter((t) => t.estado === "no_empezado").length}</p></CardContent></Card>
       {!!report?.stageHistory.length && <Card><CardHeader><CardTitle className="text-sm">Historial de etapas</CardTitle></CardHeader><CardContent><ul className="space-y-2 text-sm">{report.stageHistory.map((event) => <li key={event.id}>{event.fromStageName ?? "Inicio"} → {event.toStageName}{event.source === "completado" ? " (proyecto terminado)" : ""} · {new Date(event.createdAt).toLocaleString("es-MX")}</li>)}</ul></CardContent></Card>}
     </div>

@@ -261,6 +261,13 @@ function stockPayload(value: string): number | null {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
 }
 
+/** Acepta URLs escritas sin esquema y evita un 422 del servidor. */
+function websiteUrlPayload(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
 function caracteristicasText(value: Record<string, string> | null): string {
   if (!value) return "";
   return Object.entries(value).map(([key, item]) => `${key}: ${item}`).join("\n");
@@ -476,7 +483,17 @@ export function CatalogClient({
   }
 
   async function saveProduct(draft = false) {
-    if (!draft && (!form.name.trim() || !form.precio)) return;
+    const precio = Number(form.precio);
+    if (!draft && !form.name.trim()) {
+      setFormError("Escribe el título del anuncio para guardar la ficha.");
+      setFormStep("esencial");
+      return;
+    }
+    if (!draft && (!form.precio.trim() || !Number.isFinite(precio) || precio < 0)) {
+      setFormError("Captura un precio válido para guardar la ficha.");
+      setFormStep("esencial");
+      return;
+    }
     const estado = draft ? "borrador" as const : form.estado;
     setSaving(true);
     setFormError("");
@@ -492,9 +509,10 @@ export function CatalogClient({
           available: !["vendido", "rentado", "retirado", "borrador"].includes(estado),
           description: form.descripcion.trim() || null,
           caracteristicas: Object.keys(characteristics).length > 0 ? characteristics : null,
-          price: Math.round(Number(form.precio) * 100),
+          price: Number.isFinite(precio) && precio >= 0 ? Math.round(precio * 100) : 0,
+          currency: form.moneda,
           shortDescription: form.shortDescription || null,
-          websiteUrl: form.websiteUrl.trim() || null,
+          websiteUrl: websiteUrlPayload(form.websiteUrl),
           stock: stockPayload(form.stock),
         }),
       });
@@ -970,26 +988,12 @@ export function CatalogClient({
                     </div>
                   )}
 
-                  {p.tipo === "inmueble" ? <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <ContactAvatar name={productAdvisor(p)} seed={p.id} size="sm" />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-medium">{productAdvisor(p)}</p>
-                        <p className="text-[10px] text-muted-foreground">Asesor asignado</p>
-                      </div>
+                  {p.tipo === "inmueble" ? <div className="mt-auto flex items-center gap-2 border-t pt-2">
+                    <ContactAvatar name={productAdvisor(p)} seed={p.id} size="sm" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium">{productAdvisor(p)}</p>
+                      <p className="text-[10px] text-muted-foreground">Asesor asignado</p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!p.linkedContactId}
-                      title={p.linkedContactId ? `Abrir expediente de ${p.linkedContactName ?? "cliente vinculado"}` : "Vincula un cliente a esta propiedad mediante una oferta."}
-                      onClick={() => {
-                        if (!p.linkedContactId) return;
-                        window.location.href = `/contacts?contact=${encodeURIComponent(p.linkedContactId)}`;
-                      }}
-                    >
-                      Expediente
-                    </Button>
                   </div> : <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
                     <span>Existencias: {p.stock ?? "Consultar"}</span>
                     <span>{p.costSummary ? `${p.costSummary.lineCount} costos` : "Sin receta de costos"}</span>
@@ -1333,7 +1337,6 @@ export function CatalogClient({
                   </>
                 )}
 
-                {formError && <p role="alert" className="form-status--danger rounded-xl border px-4 py-3 text-sm">{formError}</p>}
               </div>
 
               <aside className="space-y-4 rounded-xl bg-subtle p-4">
@@ -1363,6 +1366,7 @@ export function CatalogClient({
             </div>
             </div>
 
+            {formError && <p role="alert" className="mx-6 mt-2 rounded-xl border border-danger-soft bg-danger-tint px-4 py-2 text-sm text-danger-text">{formError}</p>}
             <div className="form-dialog-footer items-center justify-between">
               <div className="flex gap-2">
                 <Button variant="ghost" onClick={closeNew}>Cancelar</Button>
@@ -1381,10 +1385,10 @@ export function CatalogClient({
                   }}>Siguiente</Button>
                 ) : (
                   <>
-                    <Button variant="ghost" disabled={saving} onClick={() => void saveProduct(true)}>
+                    <Button variant="outline" disabled={saving} onClick={() => void saveProduct(true)}>
                       Guardar como borrador
                     </Button>
-                    <Button disabled={saving || !form.name.trim() || !form.precio} onClick={() => void saveProduct()}>
+                    <Button disabled={saving} onClick={() => void saveProduct()}>
                       {saving ? "Guardando…" : editingId ? "Guardar cambios" : `Guardar ${form.tipo === "producto" ? "producto" : "propiedad"}`}
                     </Button>
                   </>

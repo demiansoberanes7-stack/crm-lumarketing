@@ -71,6 +71,7 @@ export type UpdateCatalogProductInput = {
   websiteUrl?: string | null;
   stock?: number | null;
   price?: number;
+  currency?: string;
 };
 
 export type UpdateCatalogProductResult =
@@ -103,6 +104,7 @@ export async function updateCatalogProduct(
   if (input.websiteUrl !== undefined) set.websiteUrl = input.websiteUrl;
   if (input.stock !== undefined) set.stock = input.stock;
   if (input.price !== undefined) set.price = input.price;
+  if (input.currency !== undefined) set.currency = input.currency;
 
   const updated = await getDb()
     .update(schema.catalogProduct)

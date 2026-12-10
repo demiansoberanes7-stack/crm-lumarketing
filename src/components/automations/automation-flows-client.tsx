@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
-  BadgeCheck, Filter, LayoutGrid, Link2, MessageSquare, MoveRight, Package, Play,
+  BadgeCheck, Filter, Flag, LayoutGrid, Link2, MessageSquare, MoveRight, Package, Play,
   Save, Send, StickyNote, Trash2, Workflow,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ const NODE_HEIGHT = 84;
 
 const PALETTE = [
   { type: "trigger", subtype: "message_keyword", label: "Mensaje con palabras clave", icon: MessageSquare, tone: "bg-emerald-500/15 text-emerald-600" },
+  { type: "trigger", subtype: "stage_change", label: "Mover a etapa específica", icon: Flag, tone: "bg-emerald-500/15 text-emerald-600" },
   { type: "condition", subtype: "keyword", label: "Si contiene palabra", icon: Filter, tone: "bg-amber-500/15 text-amber-600" },
   { type: "action", subtype: "send_product", label: "Enviar ficha", icon: Package, tone: "bg-blue-500/15 text-blue-600" },
   { type: "action", subtype: "reply", label: "Responder", icon: Send, tone: "bg-blue-500/15 text-blue-600" },
@@ -44,8 +45,11 @@ function simular(flow: AutomationFlow, mensaje: string): { nodos: string[]; aris
   const texto = mensaje.toLowerCase();
   const coincide = (keywords: string[] | undefined) =>
     (keywords ?? []).some((keyword) => texto.includes(keyword.toLowerCase()));
-  const disparador = flow.nodes.find((node) => node.type === "trigger" && coincide(node.config?.keywords));
+  const disparador = flow.nodes.find((node) =>
+    node.type === "trigger" && (node.subtype === "stage_change" || coincide(node.config?.keywords))
+  );
   if (!disparador) return { nodos: [], aristas: [] };
+  const porEtapa = disparador.subtype === "stage_change";
   const nodos = [disparador.id];
   const aristas: string[] = [];
   const vistos = new Set([disparador.id]);
@@ -55,7 +59,7 @@ function simular(flow: AutomationFlow, mensaje: string): { nodos: string[]; aris
     if (!saliente) break;
     const destino = flow.nodes.find((node) => node.id === saliente.to);
     if (!destino) break;
-    if (destino.type === "condition" && !coincide(destino.config?.keywords)) break;
+    if (destino.type === "condition" && !porEtapa && !coincide(destino.config?.keywords)) break;
     aristas.push(saliente.id);
     nodos.push(destino.id);
     vistos.add(destino.id);
@@ -100,7 +104,8 @@ export function problemasFlujo(flow: AutomationFlow): string[] {
   if (!disparo) {
     problemas.push(`Agrega un bloque de disparo: «${DISPARADOR?.label ?? "Mensaje con palabras clave"}».`);
   } else {
-    if (!disparo.config?.keywords?.length) problemas.push("Escribe las palabras clave del disparo.");
+    if (disparo.subtype === "stage_change" && !disparo.config?.stageId) problemas.push("Elige la etapa que dispara el flujo.");
+    if (disparo.subtype !== "stage_change" && !disparo.config?.keywords?.length) problemas.push("Escribe las palabras clave del disparo.");
     if (!flow.edges.some((edge) => edge.from === disparo.id)) problemas.push("Conecta el disparo con una acción.");
   }
   const acciones = flow.nodes.filter((node) => node.type === "action" || node.type === "condition");
@@ -156,7 +161,12 @@ export function AutomationFlowsClient() {
         };
       });
     }).catch(() => {});
-    void fetch("/api/pipeline/stages").then((r) => r.ok ? r.json() : null).then((d: { stages?: Stage[] } | null) => setStages(d?.stages ?? [])).catch(() => {});
+    void Promise.all(["prospectos", "clientes"].map((pipeline) =>
+      fetch(`/api/pipeline/stages?pipeline=${pipeline}`).then((r) => r.ok ? r.json() : null).catch(() => null)
+    )).then((respuestas) => {
+      const todas = respuestas.flatMap((d) => (d as { stages?: Stage[] } | null)?.stages ?? []);
+      setStages(todas.filter((item, index) => todas.findIndex((otro) => otro.id === item.id) === index));
+    });
     void fetch("/api/conversations").then((r) => r.ok ? r.json() : null).then((d: { conversations?: Conversation[] } | null) => {
       const lista = d?.conversations ?? [];
       setConversations(lista);
@@ -296,6 +306,14 @@ export function AutomationFlowsClient() {
   }
 
   async function test() {
+    const porEtapa = flow.nodes.some((node) => node.type === "trigger" && node.subtype === "stage_change");
+    if (porEtapa) {
+      if (!await save()) return;
+      const recorrido = simular(flow, testMessage);
+      setSimulacion(recorrido.nodos.length ? { ...recorrido, indice: 0 } : null);
+      setMessage("Flujo guardado. Mueve un lead a la etapa elegida en el pipeline para activarlo.");
+      return;
+    }
     if (!testConversationId || !testMessage.trim()) {
       setError("Elige un chat de prueba y escribe el mensaje.");
       return;
@@ -495,7 +513,9 @@ export function AutomationFlowsClient() {
                   </label>
                   {selected.type === "trigger" && (
                     <p className="rounded-md border border-success-soft bg-success-tint p-2 text-[11px] text-success-text">
-                      Este es el bloque de disparo: cuando un mensaje contenga las palabras clave, el flujo comienza aquí. Sin él no se puede guardar.
+                      {selected.subtype === "stage_change"
+                        ? "Este disparo se activa cuando un lead entra a la etapa que elijas abajo. Guarda el ID de la etapa, así sigue funcionando aunque la renombres."
+                        : "Este es el bloque de disparo: cuando un mensaje contenga las palabras clave, el flujo comienza aquí. Sin él no se puede guardar."}
                     </p>
                   )}
                   {(selected.subtype === "message_keyword" || selected.subtype === "keyword") && (
@@ -523,6 +543,14 @@ export function AutomationFlowsClient() {
                     <label className="space-y-1 text-xs text-text-2">Estatus
                       <select value={selected.config?.status ?? "activo"} onChange={(event) => updateConfig({ status: event.target.value })} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
                         <option value="activo">Activo</option><option value="pausado">Pausado</option><option value="cerrado">Cerrado</option><option value="perdido">Perdido</option>
+                      </select>
+                    </label>
+                  )}
+                  {selected.subtype === "stage_change" && (
+                    <label className="space-y-1 text-xs text-text-2">Etapa que dispara el flujo
+                      <select value={selected.config?.stageId ?? ""} onChange={(event) => updateConfig({ stageId: event.target.value })} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+                        <option value="">Elige una etapa…</option>
+                        {stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
                       </select>
                     </label>
                   )}
