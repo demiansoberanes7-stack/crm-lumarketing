@@ -117,6 +117,8 @@ export function TeamClient() {
               <Label htmlFor="team-name">Nombre</Label>
               <Input
                 id="team-name"
+                name="name"
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -125,7 +127,9 @@ export function TeamClient() {
               <Label htmlFor="team-email">Correo</Label>
               <Input
                 id="team-email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -149,6 +153,8 @@ export function TeamClient() {
             <div className="flex gap-2">
               <Input
                 id="team-password"
+                name="new-password"
+                autoComplete="new-password"
                 value={tempPassword}
                 onChange={(e) => setTempPassword(e.target.value)}
                 placeholder="mínimo 8 caracteres"

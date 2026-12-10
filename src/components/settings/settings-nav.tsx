@@ -30,6 +30,7 @@ const AI_TABS: Tab[] = [
 // tarjetas de la página Conexiones (que enlaza a /settings/marketing, /settings/waha
 // y /settings/email). El nav solo enseña el destino, no cada integración.
 const CONNECTIONS_TAB: Tab = { href: "/settings/connections", label: "Conexiones" };
+const EMAIL_TAB: Tab = { href: "/settings/email", label: "Correo" };
 
 /**
  * El horario de atención vive en `/settings/calendar`, no en Conexiones: no es
@@ -70,7 +71,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false }: { 
         },
         {
           label: "Conexiones",
-          tabs: [CONNECTIONS_TAB, CONNECT_TAB],
+          tabs: [CONNECTIONS_TAB, EMAIL_TAB, CONNECT_TAB],
         },
         {
           label: "Operación",

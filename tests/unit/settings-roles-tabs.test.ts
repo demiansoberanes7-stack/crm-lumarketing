@@ -17,6 +17,7 @@ describe("Ajustes unificado", () => {
     expect(nav).toContain('label: "General"');
     expect(nav).toContain('label: "Roles y Permisos"');
     expect(nav).toContain('label: "Conexiones"');
+    expect(nav).toContain('const EMAIL_TAB: Tab = { href: "/settings/email", label: "Correo" };');
     expect(nav).toContain('label: "Operación"');
     expect(nav).toContain('{ href: "/settings/roles", label: "Roles y Permisos" }');
     expect(nav).toContain('...(admin ? [{ label: "Roles y Permisos", tabs: ROLES_TABS }] : [])');
