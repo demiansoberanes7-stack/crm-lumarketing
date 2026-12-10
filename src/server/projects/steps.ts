@@ -436,6 +436,13 @@ export async function setProjectStatus(
 
   const avance =
     status === "completado" ? 100 : status === "cancelado" ? project.avance : computed;
+  const legacyStage = await syncLegacyStage(
+    organizationId,
+    projectId,
+    project.stageId,
+    status === "completado" ? totalSteps : completedSteps,
+    totalSteps
+  );
   const now = new Date();
   await db
     .update(schema.project)
@@ -443,6 +450,7 @@ export async function setProjectStatus(
       status,
       estado: statusToEstado(status),
       avance,
+      stageId: legacyStage.stageId,
       lastActivityAt: now,
       updatedAt: now,
     })

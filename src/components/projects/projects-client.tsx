@@ -255,8 +255,7 @@ export function ProjectsClient() {
           onClose={() => setShowNewProject(false)}
           onCreated={(projectId) => {
             setShowNewProject(false);
-            setWizardStep(0);
-            setWizardProject(projectId);
+            setSelectedProject(projectId);
             void refetch();
           }}
         />

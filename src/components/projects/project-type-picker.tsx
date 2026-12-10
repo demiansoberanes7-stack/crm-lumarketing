@@ -26,6 +26,7 @@ import { ProjectTemplateEditor } from "./project-template-editor";
 import { taskRequest } from "@/components/tasks/api";
 import { cn } from "@/lib/utils";
 import type { ProjectTemplateDetail, ProjectTemplateSummary } from "@/lib/project-templates";
+import { ContactPicker } from "@/components/contact-picker";
 
 /**
  * Selector de proceso de proyecto: punto de entrada de "Nuevo Proyecto".
@@ -36,9 +37,10 @@ import type { ProjectTemplateDetail, ProjectTemplateSummary } from "@/lib/projec
  * borrar desde aquí mismo; los proyectos ya creados no cambian, porque congelan
  * su definición al nacer.
  *
- * El nombre del proyecto es un DESPLEGABLE de cotizaciones sin proyecto
- * vinculado: al elegir una, el nombre pasa a ser "COT-0042 — Contacto" y el
- * proyecto queda relacionado con esa cotización (project_quote).
+ * La cotización es opcional: al elegir una, el nombre pasa a ser
+ * "COT-0042 — Contacto" y el proyecto queda relacionado con esa cotización
+ * (project_quote). Para proyectos manuales también se captura cliente y notas
+ * iniciales sin obligar al usuario a abrir el expediente completo.
  */
 
 const PROCESS_ICONS: Record<string, typeof Layers> = {
@@ -79,6 +81,8 @@ export function ProjectTypePicker({
   const [selected, setSelected] = useState<ProjectTemplateSummary | null>(null);
   const [name, setName] = useState("");
   const [quoteId, setQuoteId] = useState("");
+  const [contactId, setContactId] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
   const [quotes, setQuotes] = useState<QuoteOption[]>([]);
   const [quotesFailed, setQuotesFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -96,7 +100,12 @@ export function ProjectTypePicker({
       if (!res.ok || !Array.isArray(data?.templates)) throw new Error("sin procesos");
       setTemplates(data.templates);
       setCanManage(data.canManage === true);
-      setSelected((prev) => data.templates?.find((t) => t.key === prev?.key) ?? null);
+      setSelected((prev) =>
+        data.templates?.find((t) => t.key === prev?.key) ??
+        data.templates?.find((t) => t.isDefault) ??
+        data.templates?.[0] ??
+        null
+      );
       setLoaded(true);
     } catch {
       setError("No se pudieron cargar los procesos de tu negocio.");
@@ -109,6 +118,7 @@ export function ProjectTypePicker({
   }, [load]);
 
   useEffect(() => {
+    if (manageOnly) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -131,7 +141,7 @@ export function ProjectTypePicker({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [manageOnly]);
 
   const selectedQuote = quotes.find((q) => q.id === quoteId) ?? null;
   const finalName = selectedQuote ? selectedQuote.label : name.trim();
@@ -146,8 +156,10 @@ export function ProjectTypePicker({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: finalName,
+          contactId: selectedQuote ? undefined : contactId || undefined,
           projectType: selected.key,
           quoteId: selectedQuote?.id || undefined,
+          notas: notes.trim() || undefined,
         }),
       });
       onCreated(res.projectId);
@@ -208,7 +220,7 @@ export function ProjectTypePicker({
             <p className="mt-1 text-sm text-muted-foreground">
               {manageOnly
                 ? "Cada negocio define sus propios procesos. Aquí se crean los pasos y seguimientos de los proyectos futuros."
-                : "Elige el proceso. Cada uno define su propio expediente de pasos."}
+                : "Crea el proyecto con lo esencial. El expediente detallado puede completarse después."}
             </p>
           </div>
           {canManage && !editing && (
@@ -223,6 +235,13 @@ export function ProjectTypePicker({
           <p className="mt-4 rounded border bg-subtle p-3 text-xs text-muted-foreground">
             Este negocio no tiene procesos configurados. {canManage ? "Crea el primero." : "Pide al propietario que cree el primero."}
           </p>
+        )}
+
+        {!manageOnly && (
+          <div className="mt-4 rounded-lg border bg-subtle/40 p-3">
+            <p className="text-xs font-medium text-foreground">Proceso de trabajo</p>
+            <p className="mt-1 text-xs text-muted-foreground">Se usará para preparar el expediente y las tareas iniciales.</p>
+          </div>
         )}
 
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -299,7 +318,7 @@ export function ProjectTypePicker({
 
         {!manageOnly && (
           <div className="mt-4 space-y-1.5">
-            <Label htmlFor="np-quote">Nombre del proyecto</Label>
+            <Label htmlFor="np-quote">Cotización (opcional)</Label>
             <select
               id="np-quote"
               value={quoteId}
@@ -323,8 +342,12 @@ export function ProjectTypePicker({
                   id="np-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Campaña de lanzamiento 2026"
+                  placeholder="Nombre del proyecto"
                 />
+                <div className="mt-2">
+                  <p className="mb-1.5 text-sm font-medium">Cliente (opcional)</p>
+                  <ContactPicker value={contactId} onChange={setContactId} />
+                </div>
                 {quotesFailed && (
                   <p className="text-xs text-danger-text">
                     No se pudieron cargar las cotizaciones; puedes crear el proyecto sin vincular.
@@ -337,6 +360,17 @@ export function ProjectTypePicker({
                 )}
               </>
             )}
+            <div className="mt-2">
+              <Label htmlFor="np-notes">Descripción (opcional)</Label>
+              <textarea
+                id="np-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Contexto o alcance inicial"
+                rows={3}
+                className="w-full rounded border bg-background p-2 text-sm"
+              />
+            </div>
           </div>
         )}
 
