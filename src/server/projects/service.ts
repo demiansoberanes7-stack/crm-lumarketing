@@ -16,6 +16,7 @@ import { validateProjectMember } from "./members";
 import { ensureReadSchema } from "@/server/read-schema";
 import { resolveProjectTemplate, templateStepDefs } from "./templates";
 import { syncTaskById } from "@/server/agenda/tasks-sync";
+import { ensureTaskWriteSchema } from "@/server/tasks/write-schema";
 
 export type ProjectEstado = "activo" | "reunion" | "cerrado";
 export type ProjectPrioridad = "alta" | "media" | "baja";
@@ -344,6 +345,7 @@ export async function createTask(
   await validateProjectMember(organizationId, assigneeId);
   const id = newId("projectTask");
 
+  await ensureTaskWriteSchema();
   await db.insert(schema.projectTask).values({
     id,
     organizationId,

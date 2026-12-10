@@ -1,0 +1,17 @@
+import { sql } from "drizzle-orm";
+import { getDb } from "@/lib/db";
+
+/**
+ * Idempotent repair for additive task columns on write paths. The migrator is
+ * authoritative, but an older database image can still be finishing its ledger
+ * when a task is created or updated. Adding the columns here keeps writes from
+ * failing with `column start_at does not exist` until that happens.
+ */
+export async function ensureTaskWriteSchema(): Promise<void> {
+  const db = getDb() as ReturnType<typeof getDb> & {
+    execute?: (query: ReturnType<typeof sql>) => Promise<unknown>;
+  };
+  if (typeof db.execute !== "function") return;
+  await db.execute(sql`ALTER TABLE project_task ADD COLUMN IF NOT EXISTS start_at timestamp`);
+  await db.execute(sql`ALTER TABLE project_task ADD COLUMN IF NOT EXISTS end_at timestamp`);
+}
