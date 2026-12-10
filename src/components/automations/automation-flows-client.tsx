@@ -25,6 +25,16 @@ const PALETTE = [
   { type: "action", subtype: "move_stage", label: "Mover etapa", icon: MoveRight, tone: "bg-blue-500/15 text-blue-600" },
 ] as const;
 
+/** Categorías visibles en la paleta: el disparo inicia el flujo, la condición
+ * filtra y las acciones ejecutan. Un flujo sin disparo nunca se guarda. */
+const CATEGORIAS = [
+  { type: "trigger", titulo: "Disparadores", ayuda: "Inician el flujo. Agrega uno antes de las acciones.", etiqueta: "Disparo" },
+  { type: "condition", titulo: "Condiciones", ayuda: "Filtran el mensaje antes de continuar.", etiqueta: "Condición" },
+  { type: "action", titulo: "Acciones", ayuda: "Se ejecutan cuando se cumple el disparo.", etiqueta: "Acción" },
+] as const;
+
+const DISPARADOR = PALETTE.find((item) => item.type === "trigger");
+
 type Product = { id: string; name: string };
 type Stage = { id: string; name: string };
 type Conversation = { id: string; contact: { name: string } };
@@ -88,7 +98,7 @@ export function problemasFlujo(flow: AutomationFlow): string[] {
   const problemas: string[] = [];
   const disparo = flow.nodes.find((node) => node.type === "trigger");
   if (!disparo) {
-    problemas.push("Agrega un bloque de disparo.");
+    problemas.push(`Agrega un bloque de disparo: «${DISPARADOR?.label ?? "Mensaje con palabras clave"}».`);
   } else {
     if (!disparo.config?.keywords?.length) problemas.push("Escribe las palabras clave del disparo.");
     if (!flow.edges.some((edge) => edge.from === disparo.id)) problemas.push("Conecta el disparo con una acción.");
@@ -355,15 +365,22 @@ export function AutomationFlowsClient() {
       <div className="grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)_280px]">
         <aside className="space-y-3 overflow-y-auto border-r p-3">
           <p className="text-xs font-semibold uppercase text-text-3">Bloques</p>
-          {PALETTE.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button key={item.subtype} type="button" onClick={() => addNode(item)} className="flex w-full items-center gap-2 rounded-lg border bg-card p-2 text-left text-xs hover:border-brand">
-                <span className={cn("rounded p-1.5", item.tone)}><Icon className="h-3.5 w-3.5" /></span>
-                {item.label}
-              </button>
-            );
-          })}
+          {CATEGORIAS.map((categoria) => (
+            <div key={categoria.type} className="space-y-2">
+              <p className="text-[11px] font-semibold uppercase text-text-2">{categoria.titulo}</p>
+              <p className="text-[10px] leading-snug text-text-3">{categoria.ayuda}</p>
+              {PALETTE.filter((item) => item.type === categoria.type).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button key={item.subtype} type="button" onClick={() => addNode(item)} className="flex w-full items-center gap-2 rounded-lg border bg-card p-2 text-left text-xs hover:border-brand">
+                    <span className={cn("rounded p-1.5", item.tone)}><Icon className="h-3.5 w-3.5" /></span>
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    <span className={cn("shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold uppercase", item.tone)}>{categoria.etiqueta}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
           <p className="pt-3 text-xs font-semibold uppercase text-text-3">Flujos guardados</p>
           {flows.length === 0 ? <p className="text-xs text-text-3">Sin flujos guardados.</p> : flows.map((item) => (
             <div key={item.id} className="rounded-lg border bg-card p-2 text-xs">
@@ -443,7 +460,7 @@ export function AutomationFlowsClient() {
                     {ejecutando && <span className="ml-auto shrink-0 text-[9px] font-semibold text-success-text">Ejecutando…</span>}
                     {completado && <span className="ml-auto shrink-0 text-[9px] font-semibold text-success-text">Listo</span>}
                   </div>
-                  <p className="mt-2 truncate text-[10px] text-text-3">{node.type === "trigger" ? "Cuando suceda" : node.type === "condition" ? "Si se cumple" : "Entonces"}</p>
+                  <p className="mt-2 truncate text-[10px] text-text-3">{node.type === "trigger" ? "Disparo · Cuando suceda" : node.type === "condition" ? "Condición · Si se cumple" : "Acción · Entonces"}</p>
                   <button
                     type="button"
                     aria-label="Salida"
@@ -476,6 +493,11 @@ export function AutomationFlowsClient() {
                   <label className="space-y-1 text-xs text-text-2">Etiqueta
                     <Input value={selected.label} onChange={(event) => updateNode({ label: event.target.value })} />
                   </label>
+                  {selected.type === "trigger" && (
+                    <p className="rounded-md border border-success-soft bg-success-tint p-2 text-[11px] text-success-text">
+                      Este es el bloque de disparo: cuando un mensaje contenga las palabras clave, el flujo comienza aquí. Sin él no se puede guardar.
+                    </p>
+                  )}
                   {(selected.subtype === "message_keyword" || selected.subtype === "keyword") && (
                     <label className="space-y-1 text-xs text-text-2">Palabras clave (separadas por coma)
                       <Input

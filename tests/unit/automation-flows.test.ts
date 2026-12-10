@@ -42,6 +42,17 @@ describe("flujos visuales de automatización", () => {
     expect(client).toContain('subtype: "message_keyword"');
   });
 
+  it("diferencia disparadores, condiciones y acciones y nombra el disparo en el error", () => {
+    const client = leer("src", "components", "automations", "automation-flows-client.tsx");
+    expect(client).toContain('titulo: "Disparadores"');
+    expect(client).toContain('titulo: "Condiciones"');
+    expect(client).toContain('titulo: "Acciones"');
+    expect(client).toContain('etiqueta: "Disparo"');
+    expect(client).toContain("Agrega un bloque de disparo: «");
+    expect(client.match(/subtype: "message_keyword"/g)).toHaveLength(1);
+    expect(client).toContain("Disparo · Cuando suceda");
+  });
+
   it("impide guardar flujos incompletos y completa producto y chat automáticamente", () => {
     const client = leer("src", "components", "automations", "automation-flows-client.tsx");
     expect(client).toContain("export function problemasFlujo(");
