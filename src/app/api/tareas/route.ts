@@ -1,6 +1,7 @@
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { createTaskSchema, taskStateSchema } from "@/lib/project-contract";
 import { createStandaloneTask, listAllTasks } from "@/server/projects/tasks";
+import { projectErrorResponse } from "@/server/projects/errors";
 
 export const dynamic = "force-dynamic";
 export const GET = withAuth(async (session, req: Request) => {
@@ -28,6 +29,6 @@ export const POST = withAuth(async (session, req: Request) => {
     });
     return Response.json({ ok: true, taskId }, { status: 201 });
   } catch (error) {
-    return apiError(422, "invalid_task", error instanceof Error ? error.message : "No se pudo crear la tarea");
+    return projectErrorResponse(error);
   }
 });

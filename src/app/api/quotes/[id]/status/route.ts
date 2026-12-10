@@ -20,6 +20,12 @@ export const POST = withAuth(async (session, req: Request, { params }) => {
     });
     return Response.json({ ok: true });
   } catch (err) {
-    return apiError(400, "status_change_failed", String(err));
+    // Mensajes de negocio (Error plano) se muestran tal cual; errores de
+    // base de datos o desconocidos se reenvían a withAuth para que queden
+    // registrados como diagnóstico y nunca se filtre SQL al cliente.
+    if (err instanceof Error && err.constructor === Error) {
+      return apiError(400, "status_change_failed", err.message);
+    }
+    throw err;
   }
 });

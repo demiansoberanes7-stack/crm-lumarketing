@@ -4,6 +4,7 @@ import { scoped } from "@/lib/db/tenant";
 import { hasIdKind } from "@/lib/db/ids";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
+import { ensureReadSchema } from "@/server/read-schema";
 import { googleFetch } from "@/server/agenda/connectors/google";
 import {
   getPersonalGoogleCredentials,
@@ -163,6 +164,7 @@ async function readTask(
   organizationId: string,
   taskId: string
 ): Promise<SyncableTask | null> {
+  await ensureReadSchema();
   const db = getDb();
   if (hasIdKind(taskId, "projectTask")) {
     const rows = await db
@@ -405,6 +407,7 @@ export async function syncPendingTasks(
 ): Promise<{ synced: number; failed: number }> {
   if (!agendaEnabled()) return { synced: 0, failed: 0 };
 
+  await ensureReadSchema();
   const db = getDb();
   const pending: SyncableTask[] = [];
   const owned = owner ? eq(schema.caltodoTask.userId, owner) : undefined;

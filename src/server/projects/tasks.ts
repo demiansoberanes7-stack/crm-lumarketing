@@ -8,6 +8,7 @@ import { validateProjectMember } from "./members";
 import { ProjectError } from "./errors";
 import { syncTaskById, taskEventRefFor, removeTaskEvent } from "@/server/agenda/tasks-sync";
 import { ensureReadSchema } from "@/server/read-schema";
+import { ensureTaskWriteSchema } from "@/server/tasks/write-schema";
 
 export async function listAllTasks(organizationId: string, filters: { projectId?: string; assigneeId?: string; estado?: string; includeArchived?: boolean } = {}) {
   await ensureReadSchema();
@@ -27,6 +28,7 @@ export async function createStandaloneTask(
   input: z.infer<typeof createTaskSchema>
 ) {
   await ensureReadSchema();
+  await ensureTaskWriteSchema();
   await validateProjectMember(organizationId, input.assigneeId);
   const id = newId("projectTask");
   const now = new Date();
@@ -50,6 +52,7 @@ export async function createStandaloneTask(
 
 export async function updateTask(organizationId: string, projectId: string | null, taskId: string, input: z.infer<typeof updateTaskSchema>) {
   await ensureReadSchema();
+  await ensureTaskWriteSchema();
   await validateProjectMember(organizationId, input.assigneeId);
   const { prioridad, dueDate, startAt, endAt, archived, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({
