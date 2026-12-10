@@ -2,7 +2,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import { clean, wrapText } from "@/server/documents/pdf";
-import { renderContratoCorretaje } from "@/server/contratos/plantilla-corretaje";
+import { renderContratoColaboracion, renderContratoCorretaje } from "@/server/contratos/plantilla-corretaje";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,7 @@ const schema = z.object({
     "Demasiados campos en el contrato"
   ),
   nombre: z.string().trim().max(120).optional(),
+  template: z.enum(["corretaje", "colaboracion"]).default("corretaje"),
 });
 
 const PAGE_W = 612;
@@ -30,11 +31,13 @@ export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
 
-  const texto = renderContratoCorretaje(body.data.campos);
+  const texto = body.data.template === "colaboracion"
+    ? renderContratoColaboracion(body.data.campos)
+    : renderContratoCorretaje(body.data.campos);
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  pdf.setTitle("Contrato de corretaje");
+  pdf.setTitle(body.data.template === "colaboracion" ? "Convenio privado de colaboración empresarial" : "Contrato de corretaje");
   pdf.setAuthor(session.userId);
   pdf.setSubject("Contrato generado desde el CRM");
 

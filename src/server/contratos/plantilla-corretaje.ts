@@ -181,6 +181,142 @@ export function renderContratoCorretaje(datos: DatosContratoCorretaje): string {
   return PLANTILLA_CORRETAJE.replace(/\{\{([A-Z_]+)\}\}/g, (_, clave: string) => valores[clave] ?? "[FALTA: CAMPO]");
 }
 
+const COLABORACION_REQUIRED = [
+  ["PARTICIPANTE_VICTOR", "Participante 1"],
+  ["PARTICIPANTE_EFRAIN", "Participante 2"],
+  ["PARTICIPANTE_AXEL", "Participante 3"],
+  ["NOMBRE_OPERACION", "Nombre comercial"],
+  ["GIRO_OPERACION", "Giro de la operación"],
+  ["DOMICILIO_OPERACION", "Domicilio de oficina"],
+  ["CIUDAD", "Ciudad de firma"],
+  ["FECHA_FIRMA", "Día de firma"],
+  ["MES_FIRMA", "Mes de firma"],
+  ["ANIO_FIRMA", "Año de firma"],
+] as const;
+
+export function camposPendientesColaboracion(datos: DatosContratoCorretaje): { clave: string; etiqueta: string }[] {
+  return COLABORACION_REQUIRED
+    .filter(([clave]) => esVacio(clave, datos[clave]))
+    .map(([clave, etiqueta]) => ({ clave, etiqueta }));
+}
+
+/** Convenio formal de tres participantes, con la misma estructura del documento de referencia. */
+export function renderContratoColaboracion(datos: DatosContratoCorretaje): string {
+  const value = (key: string, fallback = "________________") => datos[key]?.trim() || fallback;
+  const participant = (key: string) => value(key);
+  const operation = value("NOMBRE_OPERACION");
+  const giro = value("GIRO_OPERACION");
+  const domicilio = value("DOMICILIO_OPERACION");
+  const fecha = `${value("FECHA_FIRMA")} de ${value("MES_FIRMA")} de ${value("ANIO_FIRMA")}`;
+  const additional = value("CLAUSULAS_ADICIONALES", "").trim();
+
+  return `CONVENIO PRIVADO DE COLABORACIÓN EMPRESARIAL
+PARTICIPACIÓN OPERATIVA Y DISTRIBUCIÓN EQUITATIVA DE COMISIONES
+
+CONVENIO PRIVADO DE COLABORACIÓN EMPRESARIAL QUE CELEBRAN, POR SU PROPIO DERECHO,
+${participant("PARTICIPANTE_VICTOR")}, ${participant("PARTICIPANTE_EFRAIN")} Y ${participant("PARTICIPANTE_AXEL")},
+A QUIENES EN LO SUCESIVO SE LES DENOMINARÁ INDIVIDUALMENTE COMO “EL PARTICIPANTE”
+Y CONJUNTAMENTE COMO “LOS PARTICIPANTES”, AL TENOR DE LAS SIGUIENTES:
+
+DECLARACIONES
+
+I. Declaran LOS PARTICIPANTES que es su voluntad colaborar conjuntamente en el desarrollo,
+administración y operación de ${operation}, cuyo giro consiste en ${giro}, con domicilio de oficina
+en ${domicilio}.
+
+II. Declaran que cuentan con capacidad jurídica para contratar y obligarse, que reconocen la
+personalidad con la que comparecen y que celebran este convenio de manera libre y voluntaria,
+sin error, dolo, mala fe, violencia o cualquier otro vicio del consentimiento.
+
+III. Declaran que este instrumento constituye un convenio privado de colaboración de carácter
+civil. No sustituye la constitución formal de una sociedad civil o mercantil, no crea una persona
+moral distinta de los participantes ni modifica las obligaciones legales, fiscales, laborales o
+administrativas que resulten aplicables.
+
+CLÁUSULAS
+
+PRIMERA.- DEFINICIONES. Para efectos del presente convenio, “La Operación” significa las
+actividades empresariales que desarrollan conjuntamente LOS PARTICIPANTES bajo el nombre
+comercial ${operation}. “Comisiones” son las cantidades efectivamente cobradas por La Operación.
+
+SEGUNDA.- OBJETO. El presente convenio establece las condiciones de colaboración para:
+a) distribuir equitativamente las actividades operativas;
+b) organizar horarios y responsabilidades;
+c) administrar transparentemente ingresos y egresos;
+d) distribuir igualitariamente las comisiones efectivamente cobradas; y
+e) controlar, resguardar y actualizar la documentación administrativa y operativa.
+
+TERCERA.- DISTRIBUCIÓN DE LA PARTICIPACIÓN ECONÓMICA.
+
+PARTICIPANTE                         PORCENTAJE
+${participant("PARTICIPANTE_VICTOR")}                         33.3333 %
+${participant("PARTICIPANTE_EFRAIN")}                         33.3334 %
+${participant("PARTICIPANTE_AXEL")}                         33.3333 %
+TOTAL                                 100.0000 %
+
+La distribución se calculará sobre la bolsa de comisiones efectivamente cobradas, una vez
+identificadas las operaciones correspondientes y descontados los ajustes y devoluciones aprobados.
+Ningún participante podrá modificar unilateralmente estos porcentajes.
+
+CUARTA.- PERIODICIDAD Y CONTROL DE COMISIONES. LOS PARTICIPANTES mantendrán un
+registro que identifique la operación, fecha de generación, importe, fecha efectiva de cobro,
+comprobantes, importe disponible y cantidad correspondiente a cada participante. Las
+liquidaciones se realizarán conforme al acuerdo escrito vigente entre LOS PARTICIPANTES.
+
+QUINTA.- DISTRIBUCIÓN EQUITATIVA DEL TRABAJO. Las actividades de atención, administración,
+seguimiento, control, documentación, supervisión y ejecución se distribuirán de manera equilibrada.
+Ningún participante trasladará permanentemente sus obligaciones sin autorización escrita.
+
+SEXTA.- DISPONIBILIDAD Y SEGUIMIENTO. Cada participante deberá mantenerse disponible y
+localizable durante los horarios que acuerden, informar avances e incidencias y entregar pendientes
+al siguiente responsable para garantizar la continuidad de La Operación.
+
+SÉPTIMA.- CONTROL Y RESGUARDO DOCUMENTAL. Los comprobantes, expedientes de clientes,
+contratos, convenios, facturas, CFDI, evidencias de pagos y reportes deberán conservarse de manera
+organizada, accesible y verificable. Ningún participante podrá ocultar, destruir o alterar documentos.
+
+OCTAVA.- ADMINISTRACIÓN DE INGRESOS Y EGRESOS. Los ingresos y egresos se registrarán
+de forma clara, completa y comprobable. Los gastos extraordinarios requerirán aprobación unánime.
+
+NOVENA.- AUSENCIA DE SALARIO FIJO. No se establece salario fijo ni remuneración garantizada.
+La participación económica dependerá de las comisiones efectivamente cobradas y distribuidas.
+
+DÉCIMA.- TRANSPARENCIA Y RENDICIÓN DE CUENTAS. Cada participante podrá consultar los
+registros de operaciones, comisiones, ingresos, egresos, documentos e incidencias de La Operación.
+
+DÉCIMA PRIMERA.- TOMA DE DECISIONES. Las decisiones que afecten la estructura económica,
+la distribución de comisiones, compromisos financieros o responsabilidades requerirán aprobación
+unánime y por escrito.
+
+DÉCIMA SEGUNDA.- CONFIDENCIALIDAD Y DATOS PERSONALES. Los participantes protegerán
+la información empresarial, financiera, comercial y personal a la que tengan acceso y la tratarán
+conforme a la legislación aplicable.
+
+DÉCIMA TERCERA.- VIGENCIA Y TERMINACIÓN. El convenio entrará en vigor al firmarse y tendrá
+duración indefinida. Terminará por acuerdo unánime, separación de participantes o causa legal.
+
+DÉCIMA CUARTA.- SOLUCIÓN DE CONTROVERSIAS Y JURISDICCIÓN. Las partes buscarán primero
+una solución documentada y, de ser necesario, se someterán a la jurisdicción de los tribunales
+competentes de ${value("CIUDAD")}.
+
+DÉCIMA QUINTA.- ANEXOS. Podrán formar parte del convenio el reparto de actividades, horarios,
+registro de comisiones y control de ingresos, egresos y documentación.
+${additional}
+
+LEÍDO EL PRESENTE CONVENIO, LOS PARTICIPANTES LO RATIFICAN Y FIRMAN EN
+${value("CIUDAD")}, A LOS ${fecha}.
+
+LOS PARTICIPANTES
+
+${participant("PARTICIPANTE_VICTOR")}                 ${participant("PARTICIPANTE_EFRAIN")}                 ${participant("PARTICIPANTE_AXEL")}
+_________________________                 _________________________                 _________________________
+
+TESTIGOS
+
+${value("TESTIGO_UNO")}                                           ${value("TESTIGO_DOS")}
+_________________________                 _________________________`;
+}
+
 export type CampoContrato = {
   clave: string;
   etiqueta: string;

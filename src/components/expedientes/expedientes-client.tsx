@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, FileText, Folder, FolderOpen, FolderPlus, Home, Plus, Trash2, UploadCloud } from "lucide-react";
+import { Download, Eye, FileText, Folder, FolderOpen, FolderPlus, Home, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,21 +29,18 @@ type RecentDocument = { id: string; name: string; openedAt: number; owner: strin
 
 const RECENT_KEY = "crm-expedientes-documentos-recientes";
 
-function DriveFileCard({ doc, onOpen, onDelete }: { doc: Documento; onOpen: () => void; onDelete: () => void }) {
+function DriveFileCard({ doc, onPreview, onDownload, onDelete }: { doc: Documento; onPreview: () => void; onDownload: () => void; onDelete: () => void }) {
   return (
     <div className="flex items-center gap-3 rounded-lg border bg-card p-2 text-sm hover:bg-accent">
-      <a href={`/api/expedientes/documentos/${doc.id}`} download onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3">
-      <div className="rounded-md bg-secondary p-2">
-        <FileText className="h-4 w-4 text-muted-foreground" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium">{doc.name}</p>
-        <p className="text-[11px] text-muted-foreground">PDF · {Math.max(1, Math.round(doc.bytes / 1024))} KB</p>
-      </div>
-      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-text">
-        <Download className="h-3 w-3" /> Descargar
-      </span>
-      </a>
+      <button type="button" onClick={onPreview} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <div className="rounded-md bg-secondary p-2"><FileText className="h-4 w-4 text-muted-foreground" /></div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-medium">{doc.name}</p>
+          <p className="text-[11px] text-muted-foreground">PDF · {Math.max(1, Math.round(doc.bytes / 1024))} KB</p>
+        </div>
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-text"><Eye className="h-3 w-3" /> Previsualizar</span>
+      </button>
+      <a href={`/api/expedientes/documentos/${doc.id}?download=1`} download onClick={onDownload} aria-label={`Descargar ${doc.name}`} title="Descargar" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"><Download className="h-4 w-4" /></a>
       <button type="button" aria-label={`Eliminar ${doc.name}`} title="Eliminar documento" onClick={onDelete} className="rounded-md p-1.5 text-muted-foreground hover:bg-danger-tint hover:text-danger-text">
         <Trash2 className="h-4 w-4" />
       </button>
@@ -80,6 +77,7 @@ export function ExpedientesClient() {
   const [error, setError] = useState("");
   const [createError, setCreateError] = useState("");
   const [assignmentError, setAssignmentError] = useState("");
+  const [preview, setPreview] = useState<Documento | null>(null);
 
   const loadDocuments = useCallback(async (scope: string, ownerId: string) => {
     const [res, folderRes] = await Promise.all([
@@ -436,6 +434,27 @@ export function ExpedientesClient() {
           ))}
           {dossiersVisibles.length === 0 && <p className="px-2 text-xs text-muted-foreground">Todavía no hay expedientes.</p>}
         </div>
+        <div className="space-y-2 border-t pt-3" data-expedientes-recientes-lateral>
+          <p className="kicker px-2">Abiertos recientemente</p>
+          {recentVisibles.slice(-5).reverse().map((doc) => (
+            <button
+              key={doc.id}
+              type="button"
+              onClick={() => {
+                const found = libraryDocuments.find((item) => item.id === doc.id);
+                if (found) setPreview(found);
+                recordOpen({ id: doc.id, name: doc.name });
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs hover:bg-accent"
+              title={doc.name}
+            >
+              <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{doc.name}</span>
+              <Eye className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
+          {recentVisibles.length === 0 && <p className="px-2 text-xs text-muted-foreground">Aquí aparecerán los archivos que abras.</p>}
+        </div>
       </aside>
 
       <div ref={scrollRef} className="min-w-0 flex-1 space-y-5 overflow-y-auto pr-1">
@@ -609,7 +628,7 @@ export function ExpedientesClient() {
                     : "Haz clic en «Descargar» para abrir el PDF. La apertura queda registrada en la página principal."}
                 </p>
                 <div className="space-y-2">
-                   {documentosDirectos.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} onDelete={() => void eliminarDocumento(doc)} />)}
+                    {documentosDirectos.map((doc) => <DriveFileCard key={doc.id} doc={doc} onPreview={() => { recordOpen(doc); setPreview(doc); }} onDownload={() => recordOpen(doc)} onDelete={() => void eliminarDocumento(doc)} />)}
                 </div>
                 {documentosDirectos.length === 0 && (
                   <div className="space-y-2 rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
@@ -663,7 +682,7 @@ export function ExpedientesClient() {
                    {libraryChildFolders.map((folder) => <button key={folder} type="button" data-expediente-biblioteca-carpeta={folder} onClick={() => openLibraryFolder(folder)} className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-brand hover:bg-accent"><span className="shrink-0 rounded-lg bg-brand-soft p-2"><Folder className="h-5 w-5 text-brand-text" /></span><span className="min-w-0"><span className="block truncate text-sm font-medium">{folder.split("/").at(-1)}</span><span className="block text-[11px] text-muted-foreground">{libraryFolderCount(folder)} carpetas · {libraryFolderDocumentCount(folder)} PDF</span></span></button>)}
                 </div>
                 <div className="space-y-2">
-                   {libraryDirectDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} onDelete={() => void eliminarDocumento(doc)} />)}
+                     {libraryDirectDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} onPreview={() => { recordOpen(doc); setPreview(doc); }} onDownload={() => recordOpen(doc)} onDelete={() => void eliminarDocumento(doc)} />)}
                 </div>
                 {libraryDirectDocuments.length === 0 && libraryNestedDocuments.length === 0 && <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">No hay documentos directamente en esta ubicación.</p>}
                 {libraryFolder && libraryDirectDocuments.length === 0 && libraryNestedDocuments.length > 0 && <p className="text-xs text-muted-foreground">Hay {libraryNestedDocuments.length} PDF en subcarpetas. Entra a una carpeta para verlos.</p>}
@@ -681,9 +700,8 @@ export function ExpedientesClient() {
                       <p className="truncate text-sm font-medium">{doc.name}</p>
                       <p className="text-xs text-muted-foreground">{doc.owner} · abierto {new Date(doc.openedAt).toLocaleString()}</p>
                     </div>
-                    <a href={`/api/expedientes/documentos/${doc.id}`} download onClick={() => recordOpen({ id: doc.id, name: doc.name })} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent">
-                      <Download className="h-3 w-3" /> Descargar
-                    </a>
+                    <button type="button" onClick={() => { recordOpen({ id: doc.id, name: doc.name }); setPreview(libraryDocuments.find((item) => item.id === doc.id) ?? null); }} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent"><Eye className="h-3 w-3" /> Abrir</button>
+                    <a href={`/api/expedientes/documentos/${doc.id}?download=1`} download onClick={() => recordOpen({ id: doc.id, name: doc.name })} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent"><Download className="h-3 w-3" /> Descargar</a>
                   </div>
                 ))}
               </div>
@@ -716,6 +734,19 @@ export function ExpedientesClient() {
           </section>
         )}
 
+        {preview && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={`Previsualización de ${preview.name}`}>
+            <div className="flex h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-card shadow-2xl">
+              <div className="flex items-center gap-3 border-b px-4 py-3">
+                <FileText className="h-4 w-4 text-brand-text" />
+                <p className="min-w-0 flex-1 truncate text-sm font-semibold">{preview.name}</p>
+                <a href={`/api/expedientes/documentos/${preview.id}?download=1`} download className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:bg-accent"><Download className="h-3.5 w-3.5" /> Descargar</a>
+                <button type="button" onClick={() => setPreview(null)} aria-label="Cerrar previsualización" className="rounded-md p-1.5 hover:bg-accent"><X className="h-4 w-4" /></button>
+              </div>
+              <iframe title={`Previsualización de ${preview.name}`} src={`/api/expedientes/documentos/${preview.id}`} className="min-h-0 flex-1 bg-white" />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

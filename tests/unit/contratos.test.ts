@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { camposPendientes, renderContratoCorretaje, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
+import { camposPendientes, camposPendientesColaboracion, renderContratoColaboracion, renderContratoCorretaje, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
 
 describe("plantilla de contrato de corretaje", () => {
   it("sustituye los marcadores por los datos del cliente", () => {
@@ -57,5 +57,24 @@ describe("plantilla de contrato de corretaje", () => {
     });
     expect(texto).toContain("20 de noviembre de 1989");
     expect(texto).toContain("DOS MILLONES TRESCIENTOS MIL PESOS 00/100 M.N.");
+  });
+
+  it("genera el convenio formal de colaboración con participantes y reparto", () => {
+    const texto = renderContratoColaboracion({
+      PARTICIPANTE_VICTOR: "Victor",
+      PARTICIPANTE_EFRAIN: "Efraín",
+      PARTICIPANTE_AXEL: "Axel",
+      NOMBRE_OPERACION: "Lumark Group",
+      GIRO_OPERACION: "servicios inmobiliarios",
+      DOMICILIO_OPERACION: "Tijuana, Baja California",
+      CIUDAD: "Tijuana, Baja California",
+      FECHA_FIRMA: "10",
+      MES_FIRMA: "diciembre",
+      ANIO_FIRMA: "2026",
+    });
+    expect(texto).toContain("CONVENIO PRIVADO DE COLABORACIÓN EMPRESARIAL");
+    expect(texto).toContain("Victor");
+    expect(texto).toContain("33.3333 %");
+    expect(camposPendientesColaboracion({})).toHaveLength(10);
   });
 });

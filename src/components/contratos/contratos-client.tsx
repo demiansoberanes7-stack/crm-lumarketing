@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { camposPendientes, renderContratoCorretaje, SECCIONES_CONTRATO, type CampoContrato } from "@/server/contratos/plantilla-corretaje";
+import { camposPendientes, camposPendientesColaboracion, renderContratoColaboracion, renderContratoCorretaje, SECCIONES_CONTRATO, type CampoContrato } from "@/server/contratos/plantilla-corretaje";
 
 type Contacto = {
   id: string;
@@ -65,6 +65,12 @@ type Formulario = {
   testigoUno: string;
   testigoDos: string;
   clausulas: string;
+  participanteVictor: string;
+  participanteEfrain: string;
+  participanteAxel: string;
+  nombreOperacion: string;
+  giroOperacion: string;
+  domicilioOperacion: string;
 };
 
 const VACIO: Formulario = {
@@ -95,6 +101,12 @@ const VACIO: Formulario = {
   testigoUno: "",
   testigoDos: "",
   clausulas: "",
+  participanteVictor: "",
+  participanteEfrain: "",
+  participanteAxel: "",
+  nombreOperacion: "",
+  giroOperacion: "",
+  domicilioOperacion: "",
 };
 
 const CLAVE_FORMULARIO: Record<string, keyof Formulario> = {
@@ -124,6 +136,12 @@ const CLAVE_FORMULARIO: Record<string, keyof Formulario> = {
   TESTIGO_UNO: "testigoUno",
   TESTIGO_DOS: "testigoDos",
   CLAUSULAS_ADICIONALES: "clausulas",
+  PARTICIPANTE_VICTOR: "participanteVictor",
+  PARTICIPANTE_EFRAIN: "participanteEfrain",
+  PARTICIPANTE_AXEL: "participanteAxel",
+  NOMBRE_OPERACION: "nombreOperacion",
+  GIRO_OPERACION: "giroOperacion",
+  DOMICILIO_OPERACION: "domicilioOperacion",
 };
 
 const ESTADOS_CIVILES = ["Soltera", "Casada", "Divorciada", "Viuda", "Soltero", "Casado", "Divorciado", "Viudo"];
@@ -137,6 +155,7 @@ export function ContratosClient() {
   const [guardando, setGuardando] = useState(false);
   const [contactoId, setContactoId] = useState<string | null>(null);
   const [guardados, setGuardados] = useState<ContratoGuardado[]>([]);
+  const [plantilla, setPlantilla] = useState<"corretaje" | "colaboracion">("corretaje");
 
   const cargarGuardados = useCallback(() => {
     void fetch("/api/contratos").then((r) => r.ok ? r.json() : null).then((d: { contracts?: ContratoGuardado[] } | null) => setGuardados(d?.contracts ?? [])).catch(() => {});
@@ -189,17 +208,17 @@ export function ContratosClient() {
     return valores;
   }, [form]);
 
-  const borrador = useMemo(() => renderContratoCorretaje(campos), [campos]);
-  const pendientes = useMemo(() => camposPendientes(campos), [campos]);
+  const borrador = useMemo(() => plantilla === "colaboracion" ? renderContratoColaboracion(campos) : renderContratoCorretaje(campos), [campos, plantilla]);
+  const pendientes = useMemo(() => plantilla === "colaboracion" ? camposPendientesColaboracion(campos) : camposPendientes(campos), [campos, plantilla]);
 
-  async function descargarPdf(valores: Record<string, string>, nombre: string) {
+  async function descargarPdf(valores: Record<string, string>, nombre: string, tipo: "corretaje" | "colaboracion" = plantilla) {
     setDescargando(true);
     setMensaje(null);
     try {
       const res = await fetch("/api/contratos/pdf", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ campos: valores, nombre }),
+        body: JSON.stringify({ campos: valores, nombre, template: tipo }),
       });
       if (!res.ok) throw new Error("No se pudo generar el PDF.");
       const blob = await res.blob();
@@ -209,7 +228,7 @@ export function ContratosClient() {
       enlace.download = `contrato-${nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-") || "corretaje"}.pdf`;
       enlace.click();
       URL.revokeObjectURL(url);
-      setMensaje("PDF descargado con el formato del contrato de corretaje.");
+       setMensaje(`PDF descargado con el formato de ${tipo === "colaboracion" ? "convenio de colaboración" : "contrato de corretaje"}.`);
     } catch (error) {
       setMensaje(error instanceof Error ? error.message : "No se pudo generar el PDF.");
     } finally {
@@ -232,6 +251,7 @@ export function ContratosClient() {
           title: form.contratante ? `Contrato de ${form.contratante}` : "Contrato de corretaje",
           campos,
           contactId: contactoId,
+          template: plantilla,
         }),
       });
       if (!res.ok) throw new Error("No se pudo guardar el contrato.");
@@ -245,6 +265,7 @@ export function ContratosClient() {
   }
 
   function cargar(contrato: ContratoGuardado) {
+    setPlantilla(contrato.template === "colaboracion" ? "colaboracion" : "corretaje");
     setForm((actual) => {
       const siguiente = { ...actual };
       for (const [clave, campo] of Object.entries(CLAVE_FORMULARIO)) {
@@ -299,6 +320,10 @@ export function ContratosClient() {
           <p className="text-sm text-muted-foreground">Genera un borrador con los datos del cliente y ajusta las partes importantes.</p>
         </div>
         <div className="flex items-center gap-2">
+          <select aria-label="Tipo de documento" value={plantilla} onChange={(event) => setPlantilla(event.target.value as "corretaje" | "colaboracion")} className="h-9 rounded-md border bg-background px-2 text-sm">
+            <option value="corretaje">Contrato de corretaje</option>
+            <option value="colaboracion">Convenio de colaboración</option>
+          </select>
           <Button variant="outline" disabled={guardando} onClick={() => void guardar()}><Save className="mr-2 h-4 w-4" /> {guardando ? "Guardando…" : "Guardar contrato"}</Button>
           <Button disabled={descargando} onClick={() => void descargar()}><Download className="mr-2 h-4 w-4" /> {descargando ? "Generando PDF…" : "Descargar PDF"}</Button>
         </div>
@@ -329,7 +354,7 @@ export function ContratosClient() {
                     <p className="text-xs text-muted-foreground">{new Date(contrato.createdAt).toLocaleString()} · {contrato.template}</p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => cargar(contrato)}>Cargar</Button>
-                  <Button size="sm" variant="outline" disabled={descargando} onClick={() => void descargarPdf(contrato.campos, contrato.title)}><Download className="h-4 w-4" /> PDF</Button>
+                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => void descargarPdf(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje")}><Download className="h-4 w-4" /> PDF</Button>
                   <Button size="sm" variant="destructive" onClick={() => void eliminar(contrato.id)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
@@ -344,7 +369,7 @@ export function ContratosClient() {
             <CardTitle className="text-sm">Datos del contrato</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
+            {plantilla === "corretaje" && <div className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground">1 · Selecciona al cliente</p>
               <Input aria-label="Buscar cliente" placeholder="Buscar cliente…" value={busqueda} onChange={(event) => setBusqueda(event.target.value)} />
               <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-1">
@@ -357,14 +382,25 @@ export function ContratosClient() {
                 ))}
                 {filtrados.length === 0 && <p className="p-2 text-xs text-muted-foreground">Sin clientes que coincidan.</p>}
               </div>
-            </div>
+            </div>}
+
+            {plantilla === "colaboracion" ? (
+              <section className="space-y-3 rounded-lg border p-3">
+                <div><p className="text-xs font-semibold">1 · Participantes y operación</p><p className="text-[11px] text-muted-foreground">Estos datos aparecerán en el convenio formal y en la hoja de firmas.</p></div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(["participanteVictor", "participanteEfrain", "participanteAxel", "nombreOperacion", "giroOperacion", "domicilioOperacion"] as const).map((campo) => (
+                    <label key={campo} className="space-y-1 text-xs text-muted-foreground">{({ participanteVictor: "Participante 1", participanteEfrain: "Participante 2", participanteAxel: "Participante 3", nombreOperacion: "Nombre comercial", giroOperacion: "Giro de la operación", domicilioOperacion: "Domicilio de oficina" })[campo]}<Input value={form[campo]} onChange={(event) => actualizar(campo, event.target.value)} /></label>
+                  ))}
+                </div>
+              </section>
+            ) : null}
 
             <div className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground">Moneda</p>
               <Input value={form.moneda} onChange={(event) => actualizar("moneda", event.target.value)} placeholder="MXN" />
             </div>
 
-            {SECCIONES_CONTRATO.map((seccion, index) => (
+            {plantilla === "corretaje" && SECCIONES_CONTRATO.map((seccion, index) => (
               <section key={seccion.id} className="space-y-2 rounded-lg border p-3">
                 <div>
                   <p className="text-xs font-semibold text-foreground">{index + 2} · {seccion.titulo}</p>

@@ -344,23 +344,43 @@ export async function reorderProductImages(
   productId: string,
   orderedIds: string[]
 ): Promise<void> {
-  if (orderedIds.length === 0) return;
+  const uniqueIds = [...new Set(orderedIds)];
+  if (uniqueIds.length === 0) return;
   await getDb().transaction(async (tx) => {
     await lockProductImages(tx, organizationId, productId);
-    const cases = orderedIds
-      .map((id, index) => sql`WHEN ${id} THEN ${index}`)
-      .join(" ");
-    await tx.execute(sql`
-      UPDATE "product_image"
-         SET "position" = CASE "id" ${sql.raw(cases)} END,
-             "updated_at" = now()
-       WHERE "organization_id" = ${organizationId}
-         AND "product_id" = ${productId}
-         AND "id" IN (${sql.join(
-           orderedIds.map((id) => sql`${id}`),
-           sql`, `
-         )})
-    `);
+    const rows = await tx
+      .select({ id: schema.productImage.id })
+      .from(schema.productImage)
+      .where(
+        scoped(
+          schema.productImage.organizationId,
+          organizationId,
+          eq(schema.productImage.productId, productId)
+        )
+      );
+    const ownedIds = new Set(rows.map((row) => row.id));
+    const validIds = uniqueIds.filter((id) => ownedIds.has(id));
+    const requested = new Set(validIds);
+    const completeIds = [
+      ...validIds,
+      ...rows.map((row) => row.id).filter((id) => !requested.has(id)),
+    ];
+
+    // Reescribir las posiciones una a una evita interpolar SQL y conserva la
+    // transacción aunque el navegador mande una lista antigua o repetida.
+    for (const [position, id] of completeIds.entries()) {
+      await tx
+        .update(schema.productImage)
+        .set({ position, updatedAt: new Date() })
+        .where(
+          scoped(
+            schema.productImage.organizationId,
+            organizationId,
+            eq(schema.productImage.productId, productId),
+            eq(schema.productImage.id, id)
+          )
+        );
+    }
   });
 }
 

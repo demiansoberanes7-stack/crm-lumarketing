@@ -8,7 +8,7 @@ import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
+export const GET = withAuth(async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
   await ensureExpedientesSchema();
   const { id } = await ctx.params;
   const rows = await getDb()
@@ -32,11 +32,12 @@ export const GET = withAuth(async (session, _req: Request, ctx: { params: Promis
     return apiError(404, "not_found", "El archivo ya no existe");
   }
   const safeName = doc.name.replace(/[^\w.\- ]/g, "_");
+  const inline = new URL(req.url).searchParams.get("download") !== "1";
   return new Response(new Uint8Array(bytes), {
     status: 200,
     headers: {
       "content-type": "application/pdf",
-      "content-disposition": `attachment; filename="${safeName}"`,
+      "content-disposition": `${inline ? "inline" : "attachment"}; filename="${safeName}"`,
       "x-content-type-options": "nosniff",
       "cache-control": "private, no-store",
     },
