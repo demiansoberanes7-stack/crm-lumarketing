@@ -251,7 +251,9 @@ export function ProjectDetail({
           <Button size="sm" variant={taskView === "estados" ? "secondary" : "ghost"} onClick={() => setTaskView("estados")}>Por estado</Button>
         </div>
       </CardHeader><CardContent className="space-y-4">
-        <TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} />
+        <div id="nueva-tarea" className="scroll-mt-4">
+          <TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} />
+        </div>
         {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
         {tasks.length > 0 && taskView === "etapas" && (
           <ProjectTaskBoard projectId={projectId} steps={taskSteps} tasks={tasks} members={members} onUpdated={() => void refetch()} />

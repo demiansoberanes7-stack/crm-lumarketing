@@ -51,4 +51,18 @@ describe("Kanban de tareas por etapas del proyecto", () => {
     expect(detail).toContain("Por estado");
     expect(detail).toContain("ProjectTaskBoard");
   });
+
+  it("en móvil usa pestañas horizontales, chips y carrusel con scroll-snap", () => {
+    const board = leer("src", "components", "projects", "project-task-board.tsx");
+    expect(board).toContain('className="lg:hidden -mx-4 space-y-3"');
+    expect(board).toContain('className="hidden lg:block"');
+    expect(board).toContain("no-scrollbar flex overflow-x-auto border-b");
+    expect(board).toContain("rounded-full border px-3 py-1.5 text-xs");
+    expect(board).toContain("snap-x snap-mandatory gap-3 overflow-x-auto");
+    expect(board).toContain("w-[78vw] max-w-sm shrink-0 snap-start");
+    expect(board).toContain("sticky bottom-3");
+    expect(board).toContain("bg-surface-bright");
+    const detail = leer("src", "components", "projects", "project-detail.tsx");
+    expect(detail).toContain('id="nueva-tarea"');
+  });
 });
