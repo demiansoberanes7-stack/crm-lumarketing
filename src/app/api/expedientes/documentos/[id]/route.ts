@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
+import { eq } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -40,4 +41,21 @@ export const GET = withAuth(async (session, _req: Request, ctx: { params: Promis
       "cache-control": "private, no-store",
     },
   });
+});
+
+export const DELETE = withAuth(async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  await ensureExpedientesSchema();
+  const { id } = await ctx.params;
+  const db = getDb();
+  const [doc] = await db.select({ storagePath: schema.expedienteDocumento.storagePath })
+    .from(schema.expedienteDocumento)
+    .where(scoped(schema.expedienteDocumento.organizationId, session.organizationId, eq(schema.expedienteDocumento.id, id)))
+    .limit(1);
+  if (!doc) return apiError(404, "not_found", "Documento no encontrado");
+  const absolute = resolveMediaFile(session.organizationId, ...doc.storagePath.split("/"));
+  if (!absolute) return apiError(422, "invalid_path", "Ruta inválida");
+  await db.delete(schema.expedienteDocumento)
+    .where(scoped(schema.expedienteDocumento.organizationId, session.organizationId, eq(schema.expedienteDocumento.id, id)));
+  await unlink(absolute).catch(() => undefined);
+  return Response.json({ ok: true });
 });

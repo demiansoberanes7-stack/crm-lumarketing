@@ -20,7 +20,7 @@ describe("guía de llenado de expedientes", () => {
     expect(cliente).toContain("function subirNivel()");
     expect(cliente).toContain("Subir un nivel");
     expect(cliente).toContain("Ver raíz");
-    expect(cliente).toContain('onClick={() => irACarpeta(carpeta)}');
+    expect(cliente).toContain('onClick={() => irACarpeta(folder.path)}');
     expect(cliente).toContain('doc.folder.startsWith(`${activeFolder}/`)');
   });
 

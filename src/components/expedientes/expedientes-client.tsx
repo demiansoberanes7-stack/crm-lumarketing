@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, FileText, Folder, FolderOpen, FolderPlus, Home, Plus, UploadCloud } from "lucide-react";
+import { Download, FileText, Folder, FolderOpen, FolderPlus, Home, Plus, Trash2, UploadCloud } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,14 +29,10 @@ type RecentDocument = { id: string; name: string; openedAt: number; owner: strin
 
 const RECENT_KEY = "crm-expedientes-documentos-recientes";
 
-function DriveFileCard({ doc, onOpen }: { doc: Documento; onOpen: () => void }) {
+function DriveFileCard({ doc, onOpen, onDelete }: { doc: Documento; onOpen: () => void; onDelete: () => void }) {
   return (
-    <a
-      href={`/api/expedientes/documentos/${doc.id}`}
-      download
-      onClick={onOpen}
-      className="flex items-center gap-3 rounded-lg border bg-card p-2 text-sm hover:bg-accent"
-    >
+    <div className="flex items-center gap-3 rounded-lg border bg-card p-2 text-sm hover:bg-accent">
+      <a href={`/api/expedientes/documentos/${doc.id}`} download onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3">
       <div className="rounded-md bg-secondary p-2">
         <FileText className="h-4 w-4 text-muted-foreground" />
       </div>
@@ -47,7 +43,11 @@ function DriveFileCard({ doc, onOpen }: { doc: Documento; onOpen: () => void }) 
       <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-text">
         <Download className="h-3 w-3" /> Descargar
       </span>
-    </a>
+      </a>
+      <button type="button" aria-label={`Eliminar ${doc.name}`} title="Eliminar documento" onClick={onDelete} className="rounded-md p-1.5 text-muted-foreground hover:bg-danger-tint hover:text-danger-text">
+        <Trash2 className="h-4 w-4" />
+      </button>
+    </div>
   );
 }
 
@@ -239,6 +239,30 @@ export function ExpedientesClient() {
     setSubfolderName("");
   }
 
+  async function eliminarDocumento(doc: Documento) {
+    if (!confirm(`¿Eliminar «${doc.name}»?`)) return;
+    const response = await fetch(`/api/expedientes/documentos/${doc.id}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) {
+      setUploadError("No se pudo eliminar el documento.");
+      return;
+    }
+    setDocuments((current) => current.filter((item) => item.id !== doc.id));
+    setLibraryDocuments((current) => current.filter((item) => item.id !== doc.id));
+  }
+
+  async function eliminarCarpeta(folder: ExpedienteFolder) {
+    if (!selected || !confirm(`¿Eliminar la carpeta «${folder.name}»? Sus documentos se moverán a la carpeta padre o a la raíz.`)) return;
+    const params = new URLSearchParams({ scope: selected.scope, ownerId: selected.ownerId, folderId: folder.id });
+    const response = await fetch(`/api/expedientes/carpetas?${params}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) {
+      setFolderError("No se pudo eliminar la carpeta.");
+      return;
+    }
+    const parent = folder.parentPath;
+    if (activeFolder === folder.path || activeFolder?.startsWith(`${folder.path}/`)) irACarpeta(parent);
+    await loadDocuments(selected.scope, selected.ownerId);
+  }
+
   async function upload(file: File | undefined, folder: string, name: string) {
     if (!selected || !file) return;
     setUploadError("");
@@ -358,6 +382,7 @@ export function ExpedientesClient() {
     const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
     return parent === (activeFolder ?? "");
   });
+  const childFolderRows = childFolders.map((path) => folders.find((folder) => folder.path === path)).filter((folder): folder is ExpedienteFolder => Boolean(folder));
   const documentosDirectos = documents.filter((doc) => activeFolder
     ? doc.folder === activeFolder
     : !doc.folder || doc.folder === "General");
@@ -381,7 +406,7 @@ export function ExpedientesClient() {
 
   return (
     <div className="flex h-full min-h-0 gap-4">
-      <aside className="hidden w-56 shrink-0 flex-col gap-3 border-r pr-4 sm:flex">
+      <aside className={cn("w-64 shrink-0 flex-col gap-3 border-r pr-4", selected ? "hidden lg:flex" : "flex")}>
         <Button size="sm" onClick={() => setShowNew((value) => !value)}>
           <Plus className="mr-2 h-4 w-4" /> {showNew ? "Ocultar alta" : "Nuevo"}
         </Button>
@@ -400,9 +425,20 @@ export function ExpedientesClient() {
             );
           })}
         </nav>
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto border-t pt-3">
+          <p className="kicker px-2">Expedientes</p>
+          {dossiersVisibles.map((dossier) => (
+            <button key={dossier.id} type="button" onClick={() => void openExpediente({ scope: "expediente", ownerId: dossier.id, title: dossier.title, assignedUserId: dossier.assignedUserId, assignedUserName: dossier.assignedUserName ?? null })} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-accent">
+              <FolderOpen className="h-4 w-4 shrink-0 text-brand-text" />
+              <span className="min-w-0 flex-1 truncate">{dossier.title}</span>
+              <span className="text-[10px] text-muted-foreground">{dossier.status}</span>
+            </button>
+          ))}
+          {dossiersVisibles.length === 0 && <p className="px-2 text-xs text-muted-foreground">Todavía no hay expedientes.</p>}
+        </div>
       </aside>
 
-      <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto pr-1">
+      <div ref={scrollRef} className="min-w-0 flex-1 space-y-5 overflow-y-auto pr-1">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold">{tab === "todos" ? "Página principal" : "Expedientes"}</h1>
@@ -460,6 +496,7 @@ export function ExpedientesClient() {
                 <p className="text-xs text-muted-foreground">Expediente {selected.scope} · {documents.length} documentos · Responsable: {selected.assignedUserName ?? "Sin asignar"}</p>
               </div>
               <div className="flex items-center gap-2">
+                {selected && <Button size="sm" variant="ghost" className="lg:hidden" onClick={() => setSelected(null)}>Expedientes</Button>}
                 {activeFolder && (
                   <>
                     <Button size="sm" variant="outline" onClick={subirNivel}>Subir un nivel</Button>
@@ -547,15 +584,18 @@ export function ExpedientesClient() {
                 </div>
                 {childFolders.length > 0 ? (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                    {childFolders.map((carpeta) => (
-                    <button key={carpeta} type="button" data-expediente-carpeta={carpeta} title={`Abrir carpeta ${carpeta}`} onClick={() => irACarpeta(carpeta)} className={cn("flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-brand hover:bg-accent", activeFolder === carpeta && "border-brand bg-accent")}>
-                      <span className="shrink-0 rounded-lg bg-brand-soft p-2"><Folder className="h-5 w-5 text-brand-text" /></span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{carpeta.split("/").at(-1)}</span>
-                        <span className="block text-[11px] text-muted-foreground">{subcarpetasEnCarpeta(carpeta)} carpetas · {documentosEnCarpeta(carpeta)} PDF</span>
-                      </span>
-                    </button>
-                  ))}
+                     {childFolderRows.map((folder) => (
+                     <div key={folder.id} className={cn("flex min-w-0 items-center gap-2 rounded-xl border bg-card p-3 transition-colors hover:border-brand hover:bg-accent", activeFolder === folder.path && "border-brand bg-accent")}>
+                       <button type="button" data-expediente-carpeta={folder.path} title={`Abrir carpeta ${folder.path}`} onClick={() => irACarpeta(folder.path)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                       <span className="shrink-0 rounded-lg bg-brand-soft p-2"><Folder className="h-5 w-5 text-brand-text" /></span>
+                       <span className="min-w-0">
+                         <span className="block truncate text-sm font-medium">{folder.name}</span>
+                         <span className="block text-[11px] text-muted-foreground">{subcarpetasEnCarpeta(folder.path)} carpetas · {documentosEnCarpeta(folder.path)} PDF</span>
+                       </span>
+                       </button>
+                       <button type="button" aria-label={`Eliminar carpeta ${folder.name}`} title="Eliminar carpeta" onClick={() => void eliminarCarpeta(folder)} className="rounded-md p-1.5 text-muted-foreground hover:bg-danger-tint hover:text-danger-text"><Trash2 className="h-4 w-4" /></button>
+                     </div>
+                   ))}
                   </div>
                 ) : (
                   <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">Todavía no hay carpetas en esta ubicación. Usa «Nueva carpeta aquí» para crear la primera.</p>
@@ -569,7 +609,7 @@ export function ExpedientesClient() {
                     : "Haz clic en «Descargar» para abrir el PDF. La apertura queda registrada en la página principal."}
                 </p>
                 <div className="space-y-2">
-                  {documentosDirectos.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} />)}
+                   {documentosDirectos.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} onDelete={() => void eliminarDocumento(doc)} />)}
                 </div>
                 {documentosDirectos.length === 0 && (
                   <div className="space-y-2 rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
@@ -620,10 +660,10 @@ export function ExpedientesClient() {
                   {libraryFolder && libraryFolder.split("/").map((part, index, parts) => <span key={`${part}-${index}`} className="flex items-center gap-1"><span>/</span><button type="button" className="hover:underline" onClick={() => openLibraryFolder(parts.slice(0, index + 1).join("/"))}>{part}</button></span>)}
                 </nav>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {libraryChildFolders.map((folder) => <button key={folder} type="button" data-expediente-biblioteca-carpeta={folder} onClick={() => openLibraryFolder(folder)} className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-brand hover:bg-accent"><span className="shrink-0 rounded-lg bg-brand-soft p-2"><Folder className="h-5 w-5 text-brand-text" /></span><span className="min-w-0"><span className="block truncate text-sm font-medium">{folder.split("/").at(-1)}</span><span className="block text-[11px] text-muted-foreground">{libraryFolderCount(folder)} carpetas · {libraryFolderDocumentCount(folder)} PDF</span></span></button>)}
+                   {libraryChildFolders.map((folder) => <button key={folder} type="button" data-expediente-biblioteca-carpeta={folder} onClick={() => openLibraryFolder(folder)} className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-brand hover:bg-accent"><span className="shrink-0 rounded-lg bg-brand-soft p-2"><Folder className="h-5 w-5 text-brand-text" /></span><span className="min-w-0"><span className="block truncate text-sm font-medium">{folder.split("/").at(-1)}</span><span className="block text-[11px] text-muted-foreground">{libraryFolderCount(folder)} carpetas · {libraryFolderDocumentCount(folder)} PDF</span></span></button>)}
                 </div>
                 <div className="space-y-2">
-                  {libraryDirectDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} />)}
+                   {libraryDirectDocuments.map((doc) => <DriveFileCard key={doc.id} doc={doc} onOpen={() => recordOpen(doc)} onDelete={() => void eliminarDocumento(doc)} />)}
                 </div>
                 {libraryDirectDocuments.length === 0 && libraryNestedDocuments.length === 0 && <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">No hay documentos directamente en esta ubicación.</p>}
                 {libraryFolder && libraryDirectDocuments.length === 0 && libraryNestedDocuments.length > 0 && <p className="text-xs text-muted-foreground">Hay {libraryNestedDocuments.length} PDF en subcarpetas. Entra a una carpeta para verlos.</p>}

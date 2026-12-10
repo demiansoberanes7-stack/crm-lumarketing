@@ -1,4 +1,4 @@
-import { eq, asc } from "drizzle-orm";
+import { asc, eq, like } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -146,4 +146,55 @@ export async function createExpedienteSubfolder(input: {
       eq(schema.expedienteFolder.path, folderPath)
     )).limit(1);
   return folder ?? null;
+}
+
+/** Elimina una carpeta y deja sus documentos en la carpeta padre o en la raíz. */
+export async function deleteExpedienteFolder(input: {
+  organizationId: string;
+  scope: ExpedienteScope;
+  ownerId: string;
+  folderId: string;
+}): Promise<boolean> {
+  await ensureExpedientesSchema();
+  const db = getDb();
+  const [folder] = await db.select({ path: schema.expedienteFolder.path })
+    .from(schema.expedienteFolder)
+    .where(scoped(
+      schema.expedienteFolder.organizationId,
+      input.organizationId,
+      eq(schema.expedienteFolder.id, input.folderId),
+      eq(schema.expedienteFolder.scope, input.scope),
+      eq(schema.expedienteFolder.ownerId, input.ownerId),
+    ))
+    .limit(1);
+  if (!folder) return false;
+
+  const parentPath = folder.path.includes("/") ? folder.path.slice(0, folder.path.lastIndexOf("/")) : "";
+  const descendantPrefix = `${folder.path}/%`;
+  await db.transaction(async (tx) => {
+    await tx.update(schema.expedienteDocumento)
+      .set({ folder: parentPath })
+      .where(scoped(
+        schema.expedienteDocumento.organizationId,
+        input.organizationId,
+        eq(schema.expedienteDocumento.scope, input.scope),
+        eq(schema.expedienteDocumento.ownerId, input.ownerId),
+        like(schema.expedienteDocumento.folder, descendantPrefix),
+      ));
+    await tx.delete(schema.expedienteFolder)
+      .where(scoped(
+        schema.expedienteFolder.organizationId,
+        input.organizationId,
+        eq(schema.expedienteFolder.scope, input.scope),
+        eq(schema.expedienteFolder.ownerId, input.ownerId),
+        like(schema.expedienteFolder.path, descendantPrefix),
+      ));
+    await tx.delete(schema.expedienteFolder)
+      .where(scoped(
+        schema.expedienteFolder.organizationId,
+        input.organizationId,
+        eq(schema.expedienteFolder.id, input.folderId),
+      ));
+  });
+  return true;
 }

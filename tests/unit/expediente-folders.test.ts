@@ -21,4 +21,21 @@ describe("carpetas de expedientes", () => {
     expect(client).toContain('doc.folder === "General"');
     expect(client).not.toContain('<option value="General">General</option>');
   });
+
+  it("expone eliminación de carpetas con traslado de documentos al padre", () => {
+    const route = readFileSync(path.join(RAIZ, "src", "app", "api", "expedientes", "carpetas", "route.ts"), "utf8");
+    const folders = readFileSync(path.join(RAIZ, "src", "server", "expedientes", "folders.ts"), "utf8");
+    expect(route).toContain("export const DELETE");
+    expect(folders).toContain("set({ folder: parentPath })");
+    expect(folders).toContain("like(schema.expedienteDocumento.folder, descendantPrefix)");
+    expect(folders).toContain("scoped(\n        schema.expedienteFolder.organizationId");
+  });
+
+  it("expone eliminación de documentos con aislamiento por organización", () => {
+    const route = readFileSync(path.join(RAIZ, "src", "app", "api", "expedientes", "documentos", "[id]", "route.ts"), "utf8");
+    expect(route).toContain("export const DELETE");
+    expect(route).toContain("scoped(schema.expedienteDocumento.organizationId, session.organizationId");
+    expect(route).toContain("resolveMediaFile(session.organizationId");
+    expect(route).toContain("unlink(absolute)");
+  });
 });
