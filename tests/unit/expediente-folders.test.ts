@@ -17,9 +17,10 @@ describe("carpetas de expedientes", () => {
     const route = readFileSync(path.join(RAIZ, "src", "app", "api", "expedientes", "documentos", "route.ts"), "utf8");
     const client = readFileSync(path.join(RAIZ, "src", "components", "expedientes", "expedientes-client.tsx"), "utf8");
     expect(route).toContain('let safeFolder = ""');
-    expect(client).toContain('<option value="">Expediente (raíz)</option>');
+    expect(client).toContain('form.append("folder", folder);');
+    expect(client).toContain('activeFolder ?? ""');
     expect(client).toContain('doc.folder === "General"');
-    expect(client).not.toContain('<option value="General">General</option>');
+    expect(client).not.toContain("<select");
   });
 
   it("expone eliminación de carpetas con traslado de documentos al padre", () => {
