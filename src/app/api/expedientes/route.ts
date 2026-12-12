@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -9,7 +9,7 @@ import { validateProjectMember } from "@/server/projects/members";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("expedientes:access", async (session) => {
   await ensureExpedientesSchema();
   const rows = await getDb()
     .select({ dossier: schema.expediente, assignedUserName: schema.user.name })
@@ -29,7 +29,7 @@ const createSchema = z.object({
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("expedientes:access", async (session, req: Request) => {
   await ensureExpedientesSchema();
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;

@@ -9,6 +9,9 @@ import {
   type ConnectEvent,
 } from "@/lib/connect/contract";
 import { signWebhook } from "@/server/connect/auth";
+import { resolveWebhookAddress } from "@/server/webhooks/url";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 
 export type ConnectDelivery = {
   ok: boolean;
@@ -17,6 +20,30 @@ export type ConnectDelivery = {
   ms: number;
   error: string | null;
 };
+
+async function postPinnedWebhook(url: string, headers: Record<string, string>, body: string): Promise<number> {
+  const target = new URL(url);
+  const resolved = await resolveWebhookAddress(target);
+  // Equivalent to redirect: "manual": this low-level request never follows a 3xx.
+  const request = target.protocol === "https:" ? httpsRequest : httpRequest;
+  return new Promise<number>((resolve, reject) => {
+    const req = request({
+      hostname: resolved.address,
+      port: target.port || undefined,
+      path: `${target.pathname}${target.search}`,
+      method: "POST",
+      headers: { ...headers, Host: target.host },
+      ...(target.protocol === "https:" ? { servername: target.hostname } : {}),
+      timeout: 10_000,
+    }, (res) => {
+      res.resume();
+      res.once("end", () => resolve(res.statusCode ?? 0));
+    });
+    req.once("error", reject);
+    req.once("timeout", () => req.destroy(new Error("Webhook timeout")));
+    req.end(body);
+  });
+}
 
 /** Encola un evento entrante de WordPress; dedup por (integración, deliveryId). */
 export async function enqueueInbound(
@@ -98,15 +125,8 @@ export async function deliverConnectEvent(
         [CONNECT_WEBHOOK_HEADERS.timestamp]: String(Math.floor(Date.now() / 1000)),
       };
       if (secret) headers[CONNECT_WEBHOOK_HEADERS.signature] = signWebhook(secret, body, headers[CONNECT_WEBHOOK_HEADERS.timestamp]!);
-      const res = await fetch(integration.webhookUrl, {
-        method: "POST",
-        headers,
-        body,
-        redirect: "manual",
-        signal: AbortSignal.timeout(10_000),
-      });
-      lastStatus = res.status;
-      if (res.ok) {
+      lastStatus = await postPinnedWebhook(integration.webhookUrl, headers, body);
+      if (lastStatus >= 200 && lastStatus < 300) {
         await db.update(schema.connectEvent).set({
           status: "entregado",
           attempts: attempt + 1,

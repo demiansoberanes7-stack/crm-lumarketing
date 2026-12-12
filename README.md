@@ -256,13 +256,17 @@ Embedded Signup. Hay dos formas de obtenerlo:
 4. En el panel de Meta (WhatsApp → Configuration → Webhook) pega la **URL del
    webhook** y el **verify token** que Zorro Tech te muestra, y suscribe el campo
    `messages`.
-5. Recomendado: agrega `META_APP_SECRET` (App Secret de tu app) a las
-   variables de la instancia para la verificación de firma de cada evento.
-   Sin ese valor la capa **no** está activa: la instancia acepta el evento por
-   el token de la URL y deja un aviso una sola vez por proceso en los logs
-   (`[webhook] META_APP_SECRET no está configurado…`). Se eligió no fallar
-   cerrado para no descartar mensajes reales de clientes de una instancia que
-   aún no lo configure — no para hacerlo opcional por diseño.
+5. Agrega `META_APP_SECRET` (App Secret de tu app) a las variables de la
+   instancia para verificar la firma de cada evento. `REQUIRE_META_SIGNATURE`
+   es `false` por defecto: sin secreto la instancia acepta el evento por el
+   token de la URL y muestra un aviso en health/panel y logs. Para exigir la
+   capa HMAC, configura `REQUIRE_META_SIGNATURE=true`; si falta el secreto o la
+   firma, el webhook responde `401`.
+
+Para el rate limit de login, `TRUST_PROXY_HEADERS=false` por defecto hace que
+los headers de IP enviados por el cliente no sean confiables. Actívalo solo si
+el reverse proxy bajo tu control sobrescribe `X-Real-IP` o el último hop de
+`X-Forwarded-For`.
 
 ### Modo agencia (Tech Provider) — para agencias
 

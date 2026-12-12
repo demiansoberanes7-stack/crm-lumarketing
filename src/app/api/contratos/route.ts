@@ -1,6 +1,6 @@
 import { desc } from "drizzle-orm";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -18,7 +18,7 @@ const postSchema = z.object({
   template: z.string().max(80).default("corretaje"),
 });
 
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("contratos:access", async (session) => {
   await ensureReadSchema();
   const rows = await getDb()
     .select()
@@ -39,7 +39,7 @@ export const GET = withAuth(async (session) => {
   });
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("contratos:access", async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
   await ensureReadSchema();

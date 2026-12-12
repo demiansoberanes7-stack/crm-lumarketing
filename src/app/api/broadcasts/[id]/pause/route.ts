@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export const POST = withAuth(async (session, _req: Request, ctx: Params) => {
+export const POST = withPermission("broadcasts:access", async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const [campaign] = await getDb()
     .select({ id: schema.broadcastCampaign.id, status: schema.broadcastCampaign.status })

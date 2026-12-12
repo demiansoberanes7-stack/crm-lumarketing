@@ -517,6 +517,42 @@ export const message = pgTable(
   ]
 );
 
+/** Turnos IA durables: el debounce en memoria solo es una optimización. */
+export const agentTurn = pgTable(
+  "agent_turn",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    conversationId: varchar("conversation_id", { length: 255 })
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    sourceMessageId: varchar("source_message_id", { length: 255 })
+      .notNull()
+      .references(() => message.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 20 }).notNull().default("queued"),
+    runAt: timestamp("run_at").notNull().defaultNow(),
+    lockedUntil: timestamp("locked_until"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    completedAt: timestamp("completed_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("agent_turn_source_uq").on(t.organizationId, t.sourceMessageId),
+    uniqueIndex("agent_turn_active_uq")
+      .on(t.organizationId, t.conversationId)
+      .where(sql`${t.status} IN ('queued', 'running')`),
+    index("agent_turn_due_idx").on(t.status, t.runAt, t.lockedUntil),
+    check(
+      "agent_turn_status_check",
+      sql`${t.status} IN ('queued', 'running', 'completed', 'failed', 'cancelled')`
+    ),
+  ]
+);
+
 /**
  * Durable inbox for authenticated provider webhooks. `organizationId` is
  * resolved before insert; the raw payload is never stored without a tenant.
@@ -610,6 +646,10 @@ export const mediaAsset = pgTable(
     fileName: varchar("file_name", { length: 512 }),
     fileSize:   integer("file_size"),
     caption: text("caption"),
+    transcript: text("transcript"),
+    transcriptionStatus: varchar("transcription_status", { length: 20 })
+      .notNull()
+      .default("not_requested"),
     payload: jsonb("payload"),
     storagePath: varchar("storage_path", { length: 512 }),
     fetchStatus: varchar("fetch_status", { length: 20 })

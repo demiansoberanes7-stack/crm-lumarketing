@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { createExpedienteSubfolder, deleteExpedienteFolder, listAllExpedienteFolders, listExpedienteFolders } from "@/server/expedientes/folders";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 
 export const dynamic = "force-dynamic";
 const scopeSchema = z.enum(["contrato", "cliente", "expediente"]);
 
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withPermission("expedientes:access", async (session, req: Request) => {
   const query = new URL(req.url).searchParams;
   if (query.get("all") === "true") {
     return Response.json({ folders: await listAllExpedienteFolders(session.organizationId) });
@@ -24,7 +24,7 @@ const createSchema = z.object({
   parentPath: z.string().trim().max(500).nullable().optional(),
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("expedientes:access", async (session, req: Request) => {
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
   const folder = await createExpedienteSubfolder({
@@ -36,7 +36,7 @@ export const POST = withAuth(async (session, req: Request) => {
   return Response.json({ folder }, { status: 201 });
 });
 
-export const DELETE = withAuth(async (session, req: Request) => {
+export const DELETE = withPermission("expedientes:access", async (session, req: Request) => {
   await ensureExpedientesSchema();
   const query = new URL(req.url).searchParams;
   const scope = scopeSchema.safeParse(query.get("scope"));

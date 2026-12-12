@@ -1,8 +1,8 @@
-import { withAuth, apiError } from "@/lib/api";
+import { withPermission, apiError } from "@/lib/api";
 import { reportPeriod, financialReport } from "@/server/finances/report";
 import { balancePdf } from "@/server/finances/balance-pdf";
 export const dynamic = "force-dynamic";
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withPermission("finances:access", async (session, req: Request) => {
   const search = new URL(req.url).searchParams;
   let period;
   try { period = reportPeriod(search); } catch (e) { return apiError(422, "invalid_period", (e as Error).message); }

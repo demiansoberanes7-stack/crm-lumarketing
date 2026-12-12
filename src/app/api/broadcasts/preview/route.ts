@@ -1,10 +1,10 @@
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { previewBroadcastSchema } from "@/server/broadcasts/filters";
 import { resolveBroadcastAudience } from "@/server/broadcasts/audience";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("broadcasts:access", async (session, req: Request) => {
   const body = await parseBody(req, previewBroadcastSchema);
   if (!body.ok) return body.response;
 

@@ -10,6 +10,7 @@ import {
   encryptSecret,
   normalizeEvents,
   siteMatches,
+  checkConnectRateLimit,
 } from "@/server/connect/auth";
 import { validateWebhookUrl } from "@/server/webhooks/url";
 import { deliverConnectEvent } from "@/server/connect/webhooks";
@@ -31,6 +32,7 @@ const schemaBody = z.object({
  * firmado para comprobar que el sitio controla realmente la URL.
  */
 export async function POST(req: Request): Promise<Response> {
+  if (!(await checkConnectRateLimit(req))) return apiError(429, "rate_limited", "Demasiados intentos; inténtalo de nuevo en un minuto");
   const auth = await authenticateApiKey(
     req.headers.get("x-api-key"),
     req.headers.get("x-api-secret")

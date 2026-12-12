@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import {
   COST_LINES_MAX,
   COST_MAX_QUANTITY,
@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 type _Params = { params: Promise<{ id: string }> };
 
 /** GET — la receta con sus totales */
-export const GET = withAuth(async (session, _req: Request, { params }: _Params) => {
+export const GET = withPermission("catalog:access", async (session, _req: Request, { params }: _Params) => {
   const { id } = await params;
   const result = await getProductCosts(session.organizationId, id);
   if (!result.ok) {
@@ -60,7 +60,7 @@ const putSchema = z.object({
 });
 
 /** PUT — reemplazar la receta */
-export const PUT = withAuth(async (session, req: Request, { params }: _Params) => {
+export const PUT = withPermission("catalog:access", async (session, req: Request, { params }: _Params) => {
   const { id } = await params;
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;

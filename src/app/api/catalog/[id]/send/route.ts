@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { describeSendErrorText } from "@/lib/meta/send-errors";
 import { sendProductToConversation } from "@/server/catalog/send";
 
@@ -12,7 +12,7 @@ const sendSchema = z.object({
 });
 
 /** POST — enviar la ficha de un producto a un chat (canal según la conversación). */
-export const POST = withAuth(async (session, req: Request, { params }) => {
+export const POST = withPermission("catalog:access", async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, sendSchema);
   if (!body.ok) return body.response;

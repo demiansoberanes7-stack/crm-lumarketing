@@ -1,5 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
+export const GET = withPermission("contacts:access", async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const db = getDb();
   const [contact] = await db
@@ -54,7 +54,7 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
 
 const postSchema = z.object({ body: z.string().trim().min(1).max(4000) });
 
-export const POST = withAuth(async (session, req: Request, ctx: Params) => {
+export const POST = withPermission("contacts:access", async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;

@@ -6,13 +6,16 @@ import { publish } from "@/server/events/bus";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { getCredentialsByPhoneNumberId } from "@/server/whatsapp/credentials";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
-import { ensureAssetAvailable } from "@/server/whatsapp/media";
+import { recordDiagnostic } from "@/server/diagnostics/logger";
+import { ensureAssetAvailable, readMediaFile } from "@/server/whatsapp/media";
 import type { Channel } from "@/lib/channels";
-import type {
-  WebhookMediaPayload,
-  WebhookMessage,
-  WebhookReferral,
-  WebhookValue,
+import {
+  interactiveReplyText,
+  isSupportedMetaMessageType,
+  type WebhookMediaPayload,
+  type WebhookMessage,
+  type WebhookReferral,
+  type WebhookValue,
 } from "@/server/inbox/webhook";
 import {
   getOrCreateContactByIdentity,
@@ -27,19 +30,8 @@ import { onLeadActivity } from "@/server/inbox/lead-activity";
 import { captureContactPhoneFromText } from "@/server/inbox/phone-capture";
 import { requeueWaitingBroadcasts } from "@/server/broadcasts/requeue";
 import { maybeRunAgentTurn } from "@/server/ai/trigger";
+import { transcribeAudio } from "@/server/ai/transcribe";
 import type { MessageCommentDto, MessageDto, MessageMediaDto } from "@/lib/types";
-
-/** Tipos de contenido soportados; el resto se ignora sin error. */
-const SUPPORTED_TYPES = new Set([
-  "text",
-  "image",
-  "audio",
-  "video",
-  "document",
-  "sticker",
-  "location",
-  "contacts",
-]);
 
 /** Tipos con archivo binario en Graph (008). */
 const BINARY_MEDIA_TYPES = new Set([
@@ -138,10 +130,6 @@ async function attachMediaAsset(
       .update(schema.message)
       .set({ mediaAssetId: assetId })
       .where(eq(schema.message.id, messageId));
-    if (media.fetchStatus === "pending") {
-      // Descarga in-process, sin bloquear la ingesta; on-demand reintenta.
-      void ensureAssetAvailable(organizationId, assetId).catch(() => {});
-    }
     const [asset] = await db
       .select()
       .from(schema.mediaAsset)
@@ -280,7 +268,10 @@ export async function processMessagesValue(
   }
 
   for (const msg of value.messages ?? []) {
-    if (!SUPPORTED_TYPES.has(msg.type)) continue; // reacciones, etc.: ignorar
+    if (!isSupportedMetaMessageType(msg.type)) {
+      await recordDiagnostic({ organizationId, source: "webhook", code: "webhook_unsupported_message", severity: "warning", metadata: { event: msg.type } });
+      continue;
+    }
     // Un error por mensaje (carrera de upsert, fallo de BD, media roto) no
     // debe abortar el RESTO del batch; en modo durable se reintentará el sobre.
     try {
@@ -298,7 +289,7 @@ export async function processMessagesValue(
         identity: resolved,
         waMessageId: msg.id,
         type: msg.type,
-        text: msg.text?.body ?? null,
+        text: msg.text?.body ?? interactiveReplyText(msg) ?? null,
         timestamp: msg.timestamp,
         media: mediaInputFrom(msg),
         referral: msg.referral ?? null,
@@ -341,7 +332,10 @@ export async function processEchoesValue(
   const echoes = value.message_echoes ?? value.messages ?? [];
   const itemErrors: unknown[] = [];
   for (const echo of echoes) {
-    if (!SUPPORTED_TYPES.has(echo.type)) continue;
+    if (!isSupportedMetaMessageType(echo.type)) {
+      await recordDiagnostic({ organizationId: credentials.organizationId, source: "webhook", code: "webhook_unsupported_message", severity: "warning", metadata: { event: echo.type } });
+      continue;
+    }
     if (!echo.to) {
       console.warn(`[webhook] echo ${echo.id} sin destinatario: descartado`);
       continue;
@@ -391,7 +385,7 @@ async function ingestManualEcho(
       waMessageId: echo.id,
       direction: "out",
       type: echo.type,
-      text: echo.text?.body ?? null,
+      text: echo.text?.body ?? interactiveReplyText(echo) ?? null,
       status: "sent",
       origin: "manual",
       waTimestamp,
@@ -550,9 +544,72 @@ export async function ingestInboundMessage(input: {
   ) return null;
   const isDuplicate = message.id !== msgId;
 
-  const asset = input.media && !message.mediaAssetId
+  let asset = input.media && !message.mediaAssetId
     ? await attachMediaAsset(organizationId, message.id, input.media)
     : null;
+  if (!asset && message.mediaAssetId) {
+    const [existingAsset] = await db
+      .select()
+      .from(schema.mediaAsset)
+      .where(eq(schema.mediaAsset.id, message.mediaAssetId))
+      .limit(1);
+    asset = existingAsset ?? null;
+  }
+
+  // B4: el agente y las automatizaciones solo corren después de que el asset
+  // quedó disponible y, si aplica, la nota de voz fue transcrita.
+  let automationText = input.text?.trim() || asset?.caption?.trim() || "";
+  if (asset && asset.fetchStatus === "pending") {
+    asset = await ensureAssetAvailable(organizationId, asset.id) ?? asset;
+  }
+  if (asset?.kind === "audio") {
+    if (asset.transcriptionStatus !== "completed" && asset.fetchStatus === "available" && asset.storagePath) {
+      await db.update(schema.mediaAsset)
+        .set({ transcriptionStatus: "pending", updatedAt: new Date() })
+        .where(eq(schema.mediaAsset.id, asset.id));
+      const result = await (async () => {
+        try {
+          return await transcribeAudio({
+            data: await readMediaFile(organizationId, asset!.id),
+            mimeType: asset!.mimeType,
+            fileName: asset!.fileName,
+          });
+        } catch {
+          return { ok: false as const, status: "provider_error" as const, detail: "No se pudo leer el audio" };
+        }
+      })();
+      if (result.ok) {
+        await db.update(schema.mediaAsset)
+          .set({ transcript: result.text, transcriptionStatus: "completed", updatedAt: new Date() })
+          .where(eq(schema.mediaAsset.id, asset.id));
+        await db.update(schema.message)
+          .set({ text: `[Nota de voz transcrita]\n${result.text}` })
+          .where(eq(schema.message.id, message.id));
+        automationText = result.text;
+      } else {
+        await db.update(schema.mediaAsset)
+          .set({ transcriptionStatus: result.status === "disabled" ? "not_requested" : "failed", updatedAt: new Date() })
+          .where(eq(schema.mediaAsset.id, asset.id));
+        if (!message.text) {
+          const marker = asset.caption ? `[Nota de voz]\n${asset.caption}` : "[Nota de voz]";
+          await db.update(schema.message)
+            .set({ text: marker })
+            .where(eq(schema.message.id, message.id));
+        }
+      }
+    } else if (asset.transcript) {
+      automationText = asset.transcript;
+    }
+  } else if (asset && !message.text) {
+    const marker = asset.caption ? `[Adjunto: ${asset.kind}]\n${asset.caption}` : `[Adjunto: ${asset.kind}]`;
+    await db.update(schema.message)
+      .set({ text: marker })
+      .where(eq(schema.message.id, message.id));
+  }
+  if (asset) {
+    const [updatedAsset] = await db.select().from(schema.mediaAsset).where(eq(schema.mediaAsset.id, asset.id)).limit(1);
+    asset = updatedAsset ?? asset;
+  }
 
   // Los valores interpolados directamente en `sql` usan el encoder noop de
   // Drizzle. Postgres.js + el serializer transparente de Drizzle espera un
@@ -632,13 +689,13 @@ export async function ingestInboundMessage(input: {
     });
   }
 
-  if (!isDuplicate && input.text?.trim()) {
+  if (!isDuplicate && automationText) {
     void import("@/server/automation-flows/service")
       .then(({ runFlowsForMessage }) => runFlowsForMessage({
         organizationId,
         conversationId: conversation.id,
         contactId: contact.id,
-        text: input.text ?? "",
+        text: automationText,
       }))
       .catch((err) => console.error("[automation-flows] falló la evaluación del mensaje:", err));
   }
@@ -735,6 +792,7 @@ export function serializeMessage(
           fileName: media.fileName,
           fileSize: media.fileSize,
           caption: media.caption,
+          transcript: media.transcript,
           fetchStatus: media.fetchStatus as MessageMediaDto["fetchStatus"],
           payload: media.payload,
         }

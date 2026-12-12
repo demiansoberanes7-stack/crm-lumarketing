@@ -1,5 +1,5 @@
 import { and, count, desc, eq } from "drizzle-orm";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -15,7 +15,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("broadcasts:access", async (session) => {
   const db = getDb();
   const campaigns = await db
     .select()
@@ -49,7 +49,7 @@ export const GET = withAuth(async (session) => {
   });
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("broadcasts:access", async (session, req: Request) => {
   const body = await parseBody(req, createBroadcastSchema);
   if (!body.ok) return body.response;
   const input = body.data;

@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const patchSchema = z.object({ assignedUserId: z.string().min(1).max(255).nullable() });
 
-export const PATCH = withAuth(async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
+export const PATCH = withPermission("expedientes:access", async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
   await ensureExpedientesSchema();
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
@@ -28,7 +28,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: { params: Promi
   return Response.json({ ok: true });
 });
 
-export const DELETE = withAuth(async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
+export const DELETE = withPermission("expedientes:access", async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
   await ensureExpedientesSchema();
   const { id } = await ctx.params;
   const db = getDb();

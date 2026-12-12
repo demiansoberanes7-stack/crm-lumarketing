@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 type _Params = { params: Promise<{ id: string }> };
 
 /** GET — obtener producto */
-export const GET = withAuth(async (session, _req, { params }) => {
+export const GET = withPermission("catalog:access", async (session, _req, { params }) => {
   await ensureCatalogFichaSchema();
   const { id } = await params;
   const product = await getCatalogProduct(session.organizationId, id);
@@ -49,7 +49,7 @@ const patchSchema = z.object({
 });
 
 /** PATCH — actualizar producto */
-export const PATCH = withAuth(async (session, req: Request, { params }) => {
+export const PATCH = withPermission("catalog:access", async (session, req: Request, { params }) => {
   await ensureCatalogFichaSchema();
   const { id } = await params;
   const body = await parseBody(req, patchSchema);
@@ -67,7 +67,7 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
 });
 
 /** DELETE — eliminar producto */
-export const DELETE = withAuth(async (session, _req, { params }) => {
+export const DELETE = withPermission("catalog:access", async (session, _req, { params }) => {
   const { id } = await params;
   const db = getDb();
 

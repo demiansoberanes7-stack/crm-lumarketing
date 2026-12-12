@@ -13,6 +13,8 @@ export async function GET(
   const { id } = await ctx.params;
   const apiKey = req.headers.get("x-api-key");
   const apiSecret = req.headers.get("x-api-secret");
+  const { checkConnectRateLimit } = await import("@/server/connect/auth");
+  if (!(await checkConnectRateLimit(req))) return apiError(429, "rate_limited", "Demasiados intentos; inténtalo de nuevo en un minuto");
   if (!apiKey) return apiError(401, "missing_key", "Falta X-API-Key");
   const { authenticateApiKey } = await import("@/server/connect/auth");
   const auth = await authenticateApiKey(apiKey, apiSecret);

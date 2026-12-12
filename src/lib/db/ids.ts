@@ -132,6 +132,7 @@ const prefixes = {
   emailTemplate: "etpl",
   // Bandeja durable de webhooks entrantes (0092)
   inboundWebhookEvent: "whev",
+  agentTurn: "atrn",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

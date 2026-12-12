@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { parseBody, withAuth, apiError } from "@/lib/api";
+import { parseBody, withPermission, apiError } from "@/lib/api";
 import { createPayment, getAccountsReceivable } from "@/server/finances/service";
 
 export const dynamic = "force-dynamic";
 
 /** GET — cuentas por cobrar */
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("charges:access", async (session) => {
   const charges = await getAccountsReceivable(session.organizationId);
   return Response.json({ charges });
 });
@@ -23,7 +23,7 @@ const postSchema = z.object({
 });
 
 /** POST — registrar pago (ingreso) */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("charges:access", async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
 

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { asc, eq } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { catalogImageUrl } from "@/lib/product-images";
@@ -33,7 +33,7 @@ function fichaSlug(name: string): string {
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "producto";
 }
 
-export const GET = withAuth(async (session, req: Request, ctx: Context) => {
+export const GET = withPermission("catalog:access", async (session, req: Request, ctx: Context) => {
   await ensureCatalogFichaSchema();
   const { id } = await ctx.params;
   const product = await getCatalogProduct(session.organizationId, id);

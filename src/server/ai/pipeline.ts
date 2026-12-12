@@ -289,12 +289,14 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
 
   // Pipeline keywords: si el mensaje contiene una keyword configurada,
   // mover directamente a la etapa sin pasar por el LLM.
+  let keywordStageMoved: string | null = null;
   if (agentRules.moveStageOnIntent && lastInbound.text && profile.pipelineKeywords) {
     const targetStage = matchesPipelineKeyword(lastInbound.text, profile.pipelineKeywords);
     if (targetStage) {
       const stage = resolveStage(targetStage, stages);
       if (stage) {
         await moveLeadToStage(organizationId, conversation.contactId, stage.id);
+        keywordStageMoved = stage.name;
         publish(organizationId, {
           type: "conversation.updated",
           data: { conversation: { id: conversationId } },
@@ -302,13 +304,6 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
         // El atajo también debe la espera y el emoji configurados: antes los
         // saltaba, así que «Espera máxima» solo funcionaba en las respuestas
         // que pasaban por el modelo.
-        await observeEtiquette(
-          conversation,
-          profile,
-          lastInbound.waMessageId ?? lastInbound.providerMessageId
-        );
-        await deliverReply(conversation, `Listo, tu solicitud ha sido registrada en "${targetStage}".`);
-        return;
       }
     }
   }
@@ -375,6 +370,12 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
      */
     ...(mapaDeHuecos
       ? [{ role: "system" as const, content: mapaDeHuecos }]
+      : []),
+    ...(keywordStageMoved
+      ? [{
+          role: "system" as const,
+          content: `NOTA DEL SISTEMA: el lead ya fue movido silenciosamente a la etapa "${keywordStageMoved}" por una keyword configurada. No anuncies el movimiento ni uses una frase fija; continúa atendiendo el mensaje del cliente y responde según el contexto.`,
+        }]
       : []),
   ];
 

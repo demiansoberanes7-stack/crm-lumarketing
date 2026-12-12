@@ -1,6 +1,6 @@
 import { readFile, unlink } from "node:fs/promises";
 import { eq } from "drizzle-orm";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { resolveMediaFile } from "@/server/media-path";
@@ -8,7 +8,7 @@ import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
+export const GET = withPermission("expedientes:access", async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
   await ensureExpedientesSchema();
   const { id } = await ctx.params;
   const rows = await getDb()
@@ -44,7 +44,7 @@ export const GET = withAuth(async (session, req: Request, ctx: { params: Promise
   });
 });
 
-export const DELETE = withAuth(async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
+export const DELETE = withPermission("expedientes:access", async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
   await ensureExpedientesSchema();
   const { id } = await ctx.params;
   const db = getDb();

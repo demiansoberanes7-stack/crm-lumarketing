@@ -35,7 +35,12 @@ export async function readLimitedBody(
 }
 
 export function requestClientKey(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
+  return requestClientKeyFromHeaders(request.headers);
+}
+
+export function requestClientKeyFromHeaders(headers: Headers): string {
+  if (process.env.TRUST_PROXY_HEADERS !== "true") return "unknown";
+  const forwarded = headers.get("x-forwarded-for");
   const lastHop = forwarded?.split(",").map((value) => value.trim()).filter(Boolean).at(-1);
-  return request.headers.get("x-real-ip") ?? lastHop ?? "unknown";
+  return headers.get("x-real-ip") ?? lastHop ?? "unknown";
 }

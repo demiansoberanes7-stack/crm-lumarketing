@@ -31,5 +31,11 @@ export const GET = withOwner(async () => {
     verifyToken: env.META_WEBHOOK_VERIFY_TOKEN,
     isHttps: url.startsWith("https://"),
     signatureLayer: Boolean(env.META_APP_SECRET),
+    signatureRequired: env.REQUIRE_META_SIGNATURE,
+    signatureWarning: !env.META_APP_SECRET
+      ? env.REQUIRE_META_SIGNATURE
+        ? "REQUIRE_META_SIGNATURE está activo pero META_APP_SECRET no está configurado; los webhooks de Meta se rechazarán."
+        : "META_APP_SECRET no está configurado; las firmas de Meta se aceptan sin verificar."
+      : null,
   });
 });

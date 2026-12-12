@@ -43,6 +43,7 @@ export type MessageMediaDto = {
   fileName: string | null;
   fileSize: number | null;
   caption: string | null;
+  transcript: string | null;
   fetchStatus: "available" | "pending" | "failed";
   /** location {latitude, longitude, name?, address?} / contacts (subset). */
   payload: unknown;

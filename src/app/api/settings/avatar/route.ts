@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody, withOwner } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * identificador del icono (gato, zorro, león o perro); null vuelve a las
  * iniciales. No hay subida de archivos: son cuatro iconos fijos.
  */
-export const PATCH = withAuth(async (session, req: Request) => {
+export const PATCH = withOwner(async (session, req: Request) => {
   const body = await parseBody(
     req,
     z.object({ avatar: z.enum(["cat", "fox", "lion", "dog"]).nullable() })

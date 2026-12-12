@@ -31,9 +31,11 @@ let warnedMissingAppSecret = false;
 export function isValidSignature(
   rawBody: string,
   signatureHeader: string | null,
-  appSecret: string | undefined
+  appSecret: string | undefined,
+  requireSignature = false
 ): boolean {
   if (!appSecret) {
+    if (requireSignature) return false;
     if (!warnedMissingAppSecret) {
       warnedMissingAppSecret = true;
       console.warn(
@@ -68,6 +70,12 @@ export type WebhookLocation = {
   longitude?: number;
   name?: string;
   address?: string;
+};
+
+export type WebhookInteractive = {
+  type?: string;
+  button_reply?: { id?: string; title?: string };
+  list_reply?: { id?: string; title?: string; description?: string };
 };
 
 /**
@@ -107,9 +115,25 @@ export type WebhookMessage = {
   sticker?: WebhookMediaPayload;
   location?: WebhookLocation;
   contacts?: unknown[];
+  interactive?: WebhookInteractive;
   /** 016: origen del anuncio, cuando la conversación nació de uno. */
   referral?: WebhookReferral;
 };
+
+const META_SUPPORTED_MESSAGE_TYPES = new Set([
+  "text", "image", "audio", "video", "document", "sticker", "location", "contacts", "interactive",
+]);
+
+export function isSupportedMetaMessageType(type: string): boolean {
+  return META_SUPPORTED_MESSAGE_TYPES.has(type);
+}
+
+export function interactiveReplyText(message: Pick<WebhookMessage, "interactive"> & { type: string }): string | null {
+  if (message.type !== "interactive") return null;
+  return message.interactive?.button_reply?.title?.trim()
+    || message.interactive?.list_reply?.title?.trim()
+    || null;
+}
 
 export type WebhookStatus = {
   id: string;

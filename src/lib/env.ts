@@ -23,6 +23,8 @@ const envSchema = z.object({
   // 404 a TODAS las entregas, sin dejar rastro en la base.
   META_WEBHOOK_VERIFY_TOKEN: z.string().trim().min(8),
   META_APP_SECRET: z.string().optional(),
+  REQUIRE_META_SIGNATURE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+  TRUST_PROXY_HEADERS: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   META_GRAPH_API_VERSION: z.string().default("v25.0"),
   META_GRAPH_BASE_URL: z.string().url().default("https://graph.facebook.com"),
   OPENROUTER_API_TOKEN: z.string().optional(),
@@ -49,6 +51,13 @@ const envSchema = z.object({
   // Apagado por defecto (patrón ADR-001): sin la bandera, /inteligencia y
   // /api/intel/* responden 404. Ej.: INTEL=on
   INTEL: z.string().optional(),
+  // B4: transcripción de notas de voz. Apagada por defecto; el adaptador
+  // acepta proveedores OpenAI-compatible cloud o self-hosted.
+  TRANSCRIPTION: z.string().optional(),
+  TRANSCRIPTION_PROVIDER: z.enum(["cloud", "self-hosted"]).default("self-hosted"),
+  TRANSCRIPTION_BASE_URL: z.string().url().default("http://localhost:8000/v1"),
+  TRANSCRIPTION_MODEL: z.string().default("whisper-1"),
+  TRANSCRIPTION_API_KEY: z.string().optional(),
   // 015: bases de los conectores. Solo se sobreescriben para apuntar a los
   // mocks en el self-test; en producción se usan las reales.
   ZOOM_BASE_URL: z.string().url().default("https://api.zoom.us/v2"),
@@ -128,6 +137,11 @@ export function isMockEnabled(): boolean {
     process.env.WA_MOCK_ENABLED === "true" &&
     process.env.NODE_ENV !== "production"
   );
+}
+
+/** B4: la ausencia de la bandera mantiene la transcripción completamente inerte. */
+export function isTranscriptionEnabled(): boolean {
+  return process.env.TRANSCRIPTION === "on" || process.env.TRANSCRIPTION === "true";
 }
 
 /**

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
+import { requirePermission, type Permission } from "@/lib/auth/permissions";
 
 /** Respuesta de error estándar de la API interna (contrato api.md). */
 export function apiError(
@@ -57,8 +58,29 @@ export function withAuth<Args extends unknown[]>(
   };
 }
 
+/**
+ * Autenticación más autorización. Las rutas deben declarar el permiso en el
+ * módulo, incluso cuando el handler no recibe Request y no se puede inferir la
+ * ruta de forma segura.
+ */
+export function withPermission<Args extends unknown[]>(
+  permission: Permission,
+  handler: (session: SessionContext, ...args: Args) => Promise<Response>,
+  options: { assigned?: boolean | ((session: SessionContext, ...args: Args) => boolean | Promise<boolean>) } = {}
+): (...args: Args) => Promise<Response> {
+  return withAuth(async (session, ...args) => {
+    const assigned = typeof options.assigned === "function"
+      ? await options.assigned(session, ...args)
+      : options.assigned;
+    if (!requirePermission(session, permission, { assigned })) {
+      return apiError(403, "forbidden", "No tienes permiso para esta operación");
+    }
+    return handler(session, ...args);
+  });
+}
+
 export function withOwner<Args extends unknown[]>(handler: (session: SessionContext, ...args: Args) => Promise<Response>) {
-  return withAuth<Args>(async (session, ...args) => {
+  return withPermission<Args>("settings:access", async (session, ...args) => {
     if (session.role !== "owner") return apiError(403, "forbidden", "Sólo el propietario puede administrar esta configuración");
     return handler(session, ...args);
   });

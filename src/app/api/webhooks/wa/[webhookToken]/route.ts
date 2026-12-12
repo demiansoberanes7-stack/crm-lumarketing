@@ -52,7 +52,7 @@ export async function POST(req: Request, { params }: Params) {
   const rawBody = await readLimitedBody(req, 2_000_000);
   if (rawBody === null) return new Response(null, { status: 413 });
   const signature = req.headers.get("x-hub-signature-256");
-  if (!isValidSignature(rawBody, signature, env.META_APP_SECRET)) {
+  if (!isValidSignature(rawBody, signature, env.META_APP_SECRET, env.REQUIRE_META_SIGNATURE)) {
     return new Response(null, { status: 401 });
   }
 

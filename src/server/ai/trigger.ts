@@ -1,8 +1,8 @@
-import { scheduleAgentTurn } from "@/server/ai/pipeline";
 import { isAiConfigured } from "@/lib/env";
 import { resolveAiConfig } from "@/lib/ai";
 import { getDb, schema } from "@/lib/db";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
+import { enqueueAgentTurn } from "@/server/ai/queue";
 
 /**
  * Punto de enganche del turno del agente tras la ingesta de un mensaje
@@ -22,5 +22,19 @@ export async function maybeRunAgentTurn(
     );
     return;
   }
-  scheduleAgentTurn(conversationId);
+  const [inbound] = await db.select({ id: schema.message.id })
+    .from(schema.message)
+    .where(and(
+      eq(schema.message.organizationId, rows[0].organizationId),
+      eq(schema.message.conversationId, conversationId),
+      eq(schema.message.direction, "in"),
+    ))
+    .orderBy(desc(schema.message.createdAt))
+    .limit(1);
+  if (!inbound) return;
+  await enqueueAgentTurn({
+    organizationId: rows[0].organizationId,
+    conversationId,
+    sourceMessageId: inbound.id,
+  });
 }

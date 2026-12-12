@@ -27,6 +27,11 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
   const conv = await getConversation(session.organizationId, id);
   if (!conv) return apiError(404, "not_found", "Conversación no encontrada");
 
+  const declaredLength = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > 100 * 1024 * 1024 + 512 * 1024) {
+    return apiError(413, "too_large", "El archivo supera el límite de 100 MB");
+  }
+
   const form = await req.formData().catch(() => null);
   if (!form) {
     return apiError(400, "invalid", "Se esperaba multipart/form-data");

@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getQuote, updateQuote, archiveQuote, unarchiveQuote, deleteQuote } from "@/server/quotes/service";
+import { ProjectError } from "@/server/projects/errors";
 
 export const dynamic = "force-dynamic";
 
 /** GET — obtener cotización con items */
-export const GET = withAuth(async (session, _req, { params }) => {
+export const GET = withPermission("quotes:access", async (session, _req, { params }) => {
   const { id } = await params;
   const quote = await getQuote(session.organizationId, id);
   if (!quote) return apiError(404, "not_found", "Cotización no encontrada");
@@ -34,7 +35,7 @@ const patchSchema = z.object({
 });
 
 /** PATCH — actualizar cotización (solo draft) */
-export const PATCH = withAuth(async (session, req: Request, { params }) => {
+export const PATCH = withPermission("quotes:access", async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
@@ -68,7 +69,7 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
 const actionSchema = z.object({ action: z.enum(["archive", "unarchive", "delete"]) });
 
 /** POST — archive / unarchive / delete a quote */
-export const POST = withAuth(async (session, req: Request, { params }) => {
+export const POST = withPermission("quotes:access", async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, actionSchema);
   if (!body.ok) return body.response;
@@ -87,6 +88,9 @@ export const POST = withAuth(async (session, req: Request, { params }) => {
     }
     return Response.json({ ok: true });
   } catch (err) {
+    if (err instanceof ProjectError && typeof err.status === "number") {
+      return apiError(err.status, "action_failed", err.message);
+    }
     return apiError(400, "action_failed", String(err));
   }
 });

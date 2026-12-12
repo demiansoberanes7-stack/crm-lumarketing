@@ -27,6 +27,7 @@ type WebhookInfo = {
   verifyToken: string;
   isHttps: boolean;
   signatureLayer: boolean;
+  signatureWarning?: string | null;
 };
 
 const HELP = {

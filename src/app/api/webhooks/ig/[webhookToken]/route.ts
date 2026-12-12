@@ -79,7 +79,7 @@ export async function POST(req: Request, { params }: Params) {
     // esta capa, quien conozca la URL secreta puede inyectar DMs falsos: el
     // agente los contestaria enviando un DM REAL desde la cuenta del cliente
     // al destinatario que el atacante elija.
-    if (!isValidSignature(rawBody, req.headers.get("x-hub-signature-256"), env.META_APP_SECRET)) {
+    if (!isValidSignature(rawBody, req.headers.get("x-hub-signature-256"), env.META_APP_SECRET, env.REQUIRE_META_SIGNATURE)) {
       return new Response(null, { status: 401 });
     }
   } else {

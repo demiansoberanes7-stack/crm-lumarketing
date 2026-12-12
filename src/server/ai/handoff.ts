@@ -5,10 +5,31 @@
  * objeto humano — "somos 4 personas" NO matchea (test unitario).
  */
 export const HANDOFF_BACKUP_REGEX =
-  /(hablar|comunicar|contactar)[\s\S]{0,40}?(asesor|humano|persona|alguien)|un asesor|atenci[oó]n humana/i;
+  /(?:quiero|necesito|quisiera|requiero|podria|puedo|me gustaria|pasame|pasar|comunicarme|comunicame|contactar|hablar)(?:\s+[^.!?,;:]+){0,4}?\s+(?:asesor|humano|persona|alguien)|atencion(?:\s+de)?\s+(?:un|una)?\s*(?:humana|persona)/i;
+
+function normalizeComparableText(value: string): string {
+  return value
+    .normalize("NFKC")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase("es-MX")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasNegationOrPastContext(text: string, matchIndex: number): boolean {
+  const before = text.slice(Math.max(0, matchIndex - 48), matchIndex);
+  if (/(?:^|[.!?;,])\s*(?:no|nunca|jamas|sin)\b[^.!?;,]*$/u.test(before)) return true;
+  return /\b(?:ayer|anoche|la semana pasada|hablamos|hable|hablo|contacte|contactamos|atendio|atendimos)\b/u.test(before);
+}
 
 export function matchesHandoffIntent(text: string): boolean {
-  return HANDOFF_BACKUP_REGEX.test(text);
+  const comparable = normalizeComparableText(text);
+  const pattern = new RegExp(HANDOFF_BACKUP_REGEX.source, "giu");
+  for (const match of comparable.matchAll(pattern)) {
+    if (!hasNegationOrPastContext(comparable, match.index ?? 0)) return true;
+  }
+  return false;
 }
 
 /**
@@ -22,20 +43,29 @@ export function matchesPipelineKeyword(
   pipelineKeywords: string | null
 ): string | null {
   if (!pipelineKeywords?.trim()) return null;
-  const lower = text.toLowerCase();
+  const comparable = normalizeComparableText(text);
   const lines = pipelineKeywords.split("\n");
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    const reglas = trimmed.includes("→")
-      ? [trimmed.split("→")]
-      : trimmed.includes(":")
-        ? trimmed.slice(trimmed.indexOf(":") + 1).split(",").map((keyword) => [trimmed.slice(0, trimmed.indexOf(":")).trim(), keyword])
+    const arrow = trimmed.indexOf("→");
+    const colon = trimmed.indexOf(":");
+    const reglas = arrow >= 0
+      ? [[trimmed.slice(0, arrow), trimmed.slice(arrow + 1)]]
+      : colon >= 0
+        ? trimmed.slice(colon + 1).split(",").map((keyword) => [keyword, trimmed.slice(0, colon)])
         : [];
     for (const [keyword, stage] of reglas) {
-      const palabra = (keyword ?? "").trim();
+      const palabra = normalizeComparableText((keyword ?? "").trim());
       const etapa = (stage ?? "").trim();
-      if (palabra && etapa && lower.includes(palabra.toLowerCase())) return etapa;
+      if (!palabra || !etapa) continue;
+      const pattern = palabra
+        .split(" ")
+        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("\\s+");
+      if (new RegExp(`(?<![\\p{L}\\p{N}_])${pattern}(?![\\p{L}\\p{N}_])`, "u").test(comparable)) {
+        return etapa;
+      }
     }
   }
   return null;

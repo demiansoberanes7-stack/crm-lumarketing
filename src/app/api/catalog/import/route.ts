@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -67,7 +67,7 @@ function mapRow(row: Record<string, string>): Mapped | null {
   };
 }
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("catalog:access", async (session, req: Request) => {
   let raw: unknown;
   try {
     raw = await req.json();

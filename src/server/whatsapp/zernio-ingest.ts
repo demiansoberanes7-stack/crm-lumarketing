@@ -44,7 +44,7 @@ export async function ingestWhatsappZernio(event: z.infer<typeof whatsappZernioE
   const mediaId = attachment?.payload?.id ?? (attachment?.url ? new URL(attachment.url).pathname.match(/\/whatsapp\/media\/([^/]+)$/)?.[1] : undefined);
   await ingestInboundMessage({
     organizationId: creds.organizationId, identity: whatsappZernioIdentity(msg.sender), waMessageId: msg.platformMessageId,
-    type: binaryKind ?? "text", text: msg.text ?? (attachment ? "[Adjunto recibido]" : null),
+    type: binaryKind ?? "text", text: msg.text ?? null,
     timestamp: String(Math.floor(Date.parse(msg.sentAt) / 1000)), threadRef: msg.conversationId,
     suppressAi: event.metadata?.standby === true,
     media: binaryKind && mediaId ? { kind: binaryKind, waMediaId: `zernio:${creds.accountId}:${mediaId}`, mimeType: attachment?.payload?.mime_type ?? null, fileName: attachment?.payload?.filename ?? null, caption: msg.text ?? null, payload: null, fetchStatus: "pending" } : null,

@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody, withPermission } from "@/lib/api";
 import { clean, wrapText } from "@/server/documents/pdf";
 import { renderContratoColaboracion, renderContratoCorretaje } from "@/server/contratos/plantilla-corretaje";
 
@@ -27,7 +27,7 @@ function esTitulo(linea: string): boolean {
     /^(PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SEPTIMA|OCTAVA|NOVENA|DÉCIMA)\./i.test(linea);
 }
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("contratos:access", async (session, req: Request) => {
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
 

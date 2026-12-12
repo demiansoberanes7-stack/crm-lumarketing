@@ -1,5 +1,5 @@
 import { desc } from "drizzle-orm";
-import { withAuth } from "@/lib/api";
+import { withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { csvBlob, stringifyCsv } from "@/lib/csv";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * Exporta el inventario a CSV (abre directo en Excel/Numbers/Sheets).
  * Columnas: nombre, precio_mxn, descripcion_corta, url_sitio, inventario y comisión.
  */
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("catalog:access", async (session) => {
   const db = getDb();
   const rows = await db
     .select()

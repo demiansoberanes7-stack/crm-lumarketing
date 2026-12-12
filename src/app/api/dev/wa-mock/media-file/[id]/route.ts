@@ -14,9 +14,10 @@ export async function GET(
   if (guard) return guard;
   const { id } = await ctx.params;
   const isPdf = id.includes("pdf");
+  const isAudio = id.includes("audio") || id.includes("voice");
   return new Response(Buffer.from("wa-mock-media"), {
     headers: {
-      "content-type": isPdf ? "application/pdf" : "image/jpeg",
+      "content-type": isPdf ? "application/pdf" : isAudio ? "audio/ogg" : "image/jpeg",
     },
   });
 }

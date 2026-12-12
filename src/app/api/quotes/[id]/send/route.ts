@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { describeSendErrorText } from "@/lib/meta/send-errors";
 import { sendQuote } from "@/server/quotes/service";
 
@@ -22,7 +22,7 @@ const sendSchema = z.discriminatedUnion("channel", [
 ]);
 
 /** POST — enviar cotización por canal */
-export const POST = withAuth(async (session, req: Request, { params }) => {
+export const POST = withPermission("quotes:access", async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, sendSchema);
   if (!body.ok) return body.response;

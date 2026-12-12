@@ -91,3 +91,6 @@ export async function checkDistributedRateLimit(
 }
 
 export const WEBHOOK_RATE_LIMIT = { windowMs: 60_000, max: 120 };
+
+/** Intentos de autenticación Connect, incluidos los que presentan una key inválida. */
+export const CONNECT_AUTH_RATE_LIMIT = { windowMs: 60_000, max: 60 };

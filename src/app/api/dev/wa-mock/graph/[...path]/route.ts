@@ -73,7 +73,11 @@ export async function GET(req: Request, ctx: Params) {
     const origin = new URL(req.url).origin;
     return Response.json({
       id: path[0],
-      mime_type: path[0]!.includes("pdf") ? "application/pdf" : "image/jpeg",
+       mime_type: path[0]!.includes("pdf")
+         ? "application/pdf"
+         : path[0]!.includes("audio") || path[0]!.includes("voice")
+           ? "audio/ogg; codecs=opus"
+           : "image/jpeg",
       file_size: 13,
       url: `${origin}/api/dev/wa-mock/media-file/${path[0]}`,
     });

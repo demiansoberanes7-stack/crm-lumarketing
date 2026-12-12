@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import {
   deleteContact,
   getContactById,
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
+export const GET = withPermission("contacts:access", async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const contact = await getContactById(session.organizationId, id);
   if (!contact) return apiError(404, "not_found", "Contacto no encontrado");
@@ -90,7 +90,7 @@ const patchSchema = z.object({
   isDraft: z.boolean().optional(),
 });
 
-export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
+export const PATCH = withPermission("contacts:access", async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
@@ -127,7 +127,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
 });
 
 /** DELETE — eliminar contacto permanentemente */
-export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
+export const DELETE = withPermission("contacts:access", async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const result = await deleteContact(session.organizationId, id);
   if (!result.ok) return apiError(404, result.code, result.message);

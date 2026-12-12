@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { intParam, parseBody, withAuth } from "@/lib/api";
+import { intParam, parseBody, withPermission } from "@/lib/api";
 import { createExpense, getRecentExpenses } from "@/server/finances/service";
 
 export const dynamic = "force-dynamic";
 
 /** GET — gastos recientes */
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withPermission("expenses:access", async (session, req: Request) => {
   const url = new URL(req.url);
   const limit = intParam(url, "limit", { fallback: 50, min: 1, max: 200 });
   const expenses = await getRecentExpenses(session.organizationId, limit);
@@ -25,7 +25,7 @@ const postSchema = z.object({
 });
 
 /** POST — registrar gasto */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("expenses:access", async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
 

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull, isNotNull, or, sql, type AnyColumn } from "drizzle-orm";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 const UNACCENT_FROM = "áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ";
 const UNACCENT_TO = "aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC";
 
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withPermission("contacts:access", async (session, req: Request) => {
   await ensureReadSchema();
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
@@ -193,7 +193,7 @@ const createSchema = z.object({
   }
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("contacts:access", async (session, req: Request) => {
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 

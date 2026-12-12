@@ -5,6 +5,7 @@ import { newId } from "@/lib/db/ids";
 import { apiError } from "@/lib/api";
 import {
   authenticateApiKey,
+  checkConnectRateLimit,
   type ConnectAuth,
 } from "@/server/connect/auth";
 import { getPublicInventory } from "@/server/connect/inventory";
@@ -32,6 +33,7 @@ function rateLimited(key: string): boolean {
 
 async function authorize(req: Request, needed: string): Promise<Context | Response> {
   const started = Date.now();
+  if (!(await checkConnectRateLimit(req))) return apiError(429, "rate_limited", "Demasiados intentos; inténtalo de nuevo en un minuto");
   const auth = await authenticateApiKey(
     req.headers.get("x-api-key"),
     req.headers.get("x-api-secret")

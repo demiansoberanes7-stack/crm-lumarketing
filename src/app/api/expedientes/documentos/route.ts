@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { eq } from "drizzle-orm";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -18,17 +18,33 @@ function esPdf(bytes: Uint8Array): boolean {
   return firma.every((byte, index) => bytes[index] === byte);
 }
 
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withPermission("expedientes:access", async (session, req: Request) => {
   await ensureExpedientesSchema();
   const url = new URL(req.url);
   const all = url.searchParams.get("all") === "true";
+  const documentId = url.searchParams.get("id") ?? url.searchParams.get("documentId");
   const scope = url.searchParams.get("scope") ?? "";
   const ownerId = url.searchParams.get("ownerId") ?? "";
   if (all) {
     const documents = await getDb()
-      .select()
+      .select({
+        id: schema.expedienteDocumento.id,
+        organizationId: schema.expedienteDocumento.organizationId,
+        scope: schema.expedienteDocumento.scope,
+        ownerId: schema.expedienteDocumento.ownerId,
+        folder: schema.expedienteDocumento.folder,
+        name: schema.expedienteDocumento.name,
+        bytes: schema.expedienteDocumento.bytes,
+        mimeType: schema.expedienteDocumento.mimeType,
+        uploadedBy: schema.expedienteDocumento.uploadedBy,
+        createdAt: schema.expedienteDocumento.createdAt,
+      })
       .from(schema.expedienteDocumento)
-      .where(scoped(schema.expedienteDocumento.organizationId, session.organizationId));
+      .where(scoped(
+        schema.expedienteDocumento.organizationId,
+        session.organizationId,
+        documentId ? eq(schema.expedienteDocumento.id, documentId) : undefined
+      ));
     return Response.json({ documents });
   }
   if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
@@ -51,11 +67,15 @@ export const GET = withAuth(async (session, req: Request) => {
   return Response.json({ documents: docs });
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("expedientes:access", async (session, req: Request) => {
   await ensureExpedientesSchema();
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("multipart/form-data")) {
     return apiError(422, "invalid_type", "Se esperaba multipart/form-data");
+  }
+  const declaredLength = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > 10 * 1024 * 1024 + 512 * 1024) {
+    return apiError(413, "invalid_size", "El PDF supera el límite de 10 MiB");
   }
   let form: FormData;
   try {

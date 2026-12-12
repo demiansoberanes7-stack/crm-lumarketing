@@ -140,7 +140,16 @@ function MediaBlock({ media }: { media: MessageMediaDto }) {
     );
   }
   if (media.kind === "audio") {
-    return <audio controls preload="metadata" src={src} className="max-w-full" />;
+    return (
+      <span className="flex flex-col gap-1.5">
+        <audio controls preload="metadata" src={src} className="max-w-full" />
+        {media.transcript && (
+          <span className="block whitespace-pre-wrap border-l-2 border-brand/40 pl-2 text-[12.5px] text-text-2">
+            {media.transcript}
+          </span>
+        )}
+      </span>
+    );
   }
   // document
   return (

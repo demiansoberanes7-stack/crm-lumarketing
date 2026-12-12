@@ -1,4 +1,4 @@
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import { deleteProductImage } from "@/server/catalog/images";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  */
 type _Params = { params: Promise<{ imageId: string }> };
 
-export const DELETE = withAuth(async (session, _req: Request, { params }: _Params) => {
+export const DELETE = withPermission("catalog:access", async (session, _req: Request, { params }: _Params) => {
   const { imageId } = await params;
   const result = await deleteProductImage(session.organizationId, imageId);
   if (!result.ok) return apiError(404, result.code, result.message);

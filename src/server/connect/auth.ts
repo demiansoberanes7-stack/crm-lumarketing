@@ -11,6 +11,8 @@ import {
 } from "@/lib/connect/contract";
 import { validateWebhookUrl } from "@/server/webhooks/url";
 import { parseConnectionKey } from "@/lib/connect/connection-key";
+import { requestClientKey } from "@/lib/http/body";
+import { checkDistributedRateLimit, CONNECT_AUTH_RATE_LIMIT } from "@/lib/rate-limit";
 
 export type ConnectAuth = {
   organizationId: string;
@@ -20,6 +22,14 @@ export type ConnectAuth = {
   keyId: string;
   siteUrl: string;
 };
+
+export async function checkConnectRateLimit(request: Request): Promise<boolean> {
+  const result = await checkDistributedRateLimit(
+    `connect:${new URL(request.url).pathname}:${requestClientKey(request)}`,
+    CONNECT_AUTH_RATE_LIMIT
+  );
+  return result.allowed;
+}
 
 /**
  * Credenciales por integración. El flujo estándar usa SOLO API Key: el

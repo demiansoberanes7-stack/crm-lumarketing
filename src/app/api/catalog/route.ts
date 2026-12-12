@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { intParam, parseBody, withAuth } from "@/lib/api";
+import { intParam, parseBody, withPermission } from "@/lib/api";
 import {
   productCaracteristicasSchema,
   productDescriptionSchema,
@@ -21,7 +21,7 @@ import {
 export const dynamic = "force-dynamic";
 
 /** GET — listar catálogo de productos */
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withPermission("catalog:access", async (session, req: Request) => {
   await ensureCatalogFichaSchema();
   const url = new URL(req.url);
   const limit = intParam(url, "limit", { fallback: 100, min: 1, max: 500 });
@@ -77,7 +77,7 @@ const postSchema = z.object({
 });
 
 /** POST — crear producto en catálogo */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("catalog:access", async (session, req: Request) => {
   await ensureCatalogFichaSchema();
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;

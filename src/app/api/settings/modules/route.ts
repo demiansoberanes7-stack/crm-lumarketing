@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withOwner } from "@/lib/api";
 import { NAV, NAV_FOOTER } from "@/config/nav";
 import { isInboxTab, type InboxTab } from "@/lib/channels";
 import {
@@ -25,11 +25,11 @@ const preferencesSchema = z.object({
   ).optional(),
 });
 
-export const GET = withAuth(async (session) => {
+export const GET = withOwner(async (session) => {
   return Response.json({ preferences: await getNavPreferences(session.organizationId) });
 });
 
-export const PATCH = withAuth(async (session, req: Request) => {
+export const PATCH = withOwner(async (session, req: Request) => {
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Solo el propietario puede configurar los módulos.");
   }

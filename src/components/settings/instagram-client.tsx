@@ -31,6 +31,7 @@ type WebhookInfo = {
   verifyToken: string;
   isHttps: boolean;
   signatureLayer: boolean;
+  signatureWarning?: string | null;
 };
 
 const HELP: Record<Source, { title: string; items: string[] }> = {
@@ -374,6 +375,9 @@ export function InstagramClient() {
                   ? "Cada entrega se verifica con la firma del App Secret de tu app."
                   : "Define META_APP_SECRET en la instancia para que además se verifique la firma de cada entrega."}
             </p>
+            {webhook.signatureWarning && (
+              <p role="alert" className="text-xs text-destructive">{webhook.signatureWarning}</p>
+            )}
           </CardContent>
         </Card>
       )}

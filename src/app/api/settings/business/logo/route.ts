@@ -1,17 +1,21 @@
 import { writeFileSync, mkdirSync, existsSync } from "fs";
 import { join } from "path";
 import { nanoid } from "nanoid";
-import { withAuth } from "@/lib/api";
+import { withOwner } from "@/lib/api";
 import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
 
 export const dynamic = "force-dynamic";
 
 const MEDIA_DIR = process.env.MEDIA_DIR ?? "/data/media";
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withOwner(async (session, req: Request) => {
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.includes("multipart/form-data")) {
     return Response.json({ error: { code: "invalid_type", message: "Se esperaba multipart/form-data" } }, { status: 422 });
+  }
+  const declaredLength = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > 5 * 1024 * 1024 + 512 * 1024) {
+    return Response.json({ error: { code: "file_too_large", message: "El logo no puede superar los 5 MB." } }, { status: 413 });
   }
 
   const form = await req.formData();

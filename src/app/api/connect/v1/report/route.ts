@@ -3,7 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { eq } from "drizzle-orm";
 import { scoped } from "@/lib/db/tenant";
 import { apiError, parseBody } from "@/lib/api";
-import { authenticateApiKey } from "@/server/connect/auth";
+import { authenticateApiKey, checkConnectRateLimit } from "@/server/connect/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,7 @@ const bodySchema = z.object({
 
 /** POST /api/connect/v1/report — estado real reportado por WordPress. */
 export async function POST(req: Request): Promise<Response> {
+  if (!(await checkConnectRateLimit(req))) return apiError(429, "rate_limited", "Demasiados intentos; inténtalo de nuevo en un minuto");
   const auth = await authenticateApiKey(req.headers.get("x-api-key"), req.headers.get("x-api-secret"));
   if (!auth) return apiError(401, "invalid_credentials", "API Key inválida o revocada");
   const body = await parseBody(req, bodySchema);

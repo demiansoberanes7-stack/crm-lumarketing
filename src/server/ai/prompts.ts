@@ -172,7 +172,7 @@ export function buildAgentSystemPrompt(input: {
         ]
       : []),
     ...(rules.moveStageOnIntent
-      ? ['- {"action":"move_stage","stage":"<nombre exacto de etapa>","reply":"..."} — mover el lead (reply opcional).']
+      ? ['- {"action":"move_stage","stage":"<nombre exacto de etapa>","reply":"..."} — mover el lead (reply opcional). Si el sistema ya movió el lead por una keyword, no repitas el movimiento: responde normalmente.']
       : []),
     '- {"action":"handoff","reason":"...","farewell":"..."} — escalar a un humano según las reglas del negocio. Escribe SIEMPRE el `farewell`: es el mensaje con el que el cliente se entera de que lo atiende una persona.',
     ...agendaLines,

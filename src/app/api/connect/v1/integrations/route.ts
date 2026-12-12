@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { scoped } from "@/lib/db/tenant";
 import {
   authenticateApiKey,
+  checkConnectRateLimit,
   siteMatches,
 } from "@/server/connect/auth";
 import {
@@ -26,6 +27,9 @@ export const dynamic = "force-dynamic";
  * configurar nada más en WordPress.
  */
 export async function GET(req: Request): Promise<Response> {
+  if (!(await checkConnectRateLimit(req))) {
+    return apiError(429, "rate_limited", "Demasiados intentos; inténtalo de nuevo en un minuto");
+  }
   const auth = await authenticateApiKey(
     req.headers.get("x-api-key"),
     req.headers.get("x-api-secret")

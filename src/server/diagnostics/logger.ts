@@ -22,6 +22,7 @@ const messages = {
   google_calendar_import_failed: "No se pudieron importar los cambios de Google Calendar. Se reintentará en el siguiente barrido.",
   google_calendar_booking_conflict: "Un evento de Google Calendar coincide con otra cita del CRM; no se duplicó el horario.",
   email_sync_failed: "No se pudo sincronizar la cuenta de correo. Revisa IMAP y el estado del servidor.",
+  webhook_unsupported_message: "Meta envió un tipo de mensaje que el CRM todavía no procesa.",
 } as const;
 export type DiagnosticCode = keyof typeof messages;
 let lastPurge = 0;

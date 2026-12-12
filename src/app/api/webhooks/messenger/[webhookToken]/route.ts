@@ -80,7 +80,8 @@ export async function POST(req: Request, { params }: Params) {
       !isValidSignature(
         rawBody,
         req.headers.get("x-hub-signature-256"),
-        env.META_APP_SECRET
+        env.META_APP_SECRET,
+        env.REQUIRE_META_SIGNATURE
       )
     ) {
       return new Response(null, { status: 401 });

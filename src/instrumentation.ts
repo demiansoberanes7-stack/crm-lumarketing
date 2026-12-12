@@ -7,6 +7,8 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { cleanupOrphanRuns } = await import("./instrumentation-node");
     await cleanupOrphanRuns();
+    const { startAgentTurnWorker } = await import("./server/ai/queue");
+    await startAgentTurnWorker();
     // Eventos autenticados ya confirmados al proveedor: recupera pendientes tras
     // reinicios y los reclama desde PostgreSQL sin una cola externa.
     const { startInboundWebhookWorker } = await import("./server/webhooks/inbound-queue");

@@ -16,6 +16,7 @@ import { primaryImageSnapshots } from "@/server/catalog/images";
 import { acceptQuoteIntoProjectTx } from "@/server/projects/from-quote";
 import { syncTaskById } from "@/server/agenda/tasks-sync";
 import { quotePdfFileName } from "./filename";
+import { ProjectError } from "@/server/projects/errors";
 
 export type QuoteStatus =
   | "draft"
@@ -948,23 +949,37 @@ export async function deleteQuote(
   organizationId: string,
   quoteId: string
 ): Promise<void> {
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(schema.quote)
-    .where(
-      scoped(
-        schema.quote.organizationId,
-        organizationId,
-        eq(schema.quote.id, quoteId)
-      )
-    )
-    .limit(1);
+  await getDb().transaction(async (db) => {
+    const rows = await db
+      .select()
+      .from(schema.quote)
+      .where(scoped(schema.quote.organizationId, organizationId, eq(schema.quote.id, quoteId)))
+      .limit(1)
+      .for("update");
 
-  if (!rows[0]) throw new Error("Cotización no encontrada");
-  if (!rows[0].archivedAt) throw new Error("Solo se pueden eliminar cotizaciones archivadas");
+    const quote = rows[0];
+    if (!quote) throw new Error("Cotización no encontrada");
+    if (!quote.archivedAt) throw new Error("Solo se pueden eliminar cotizaciones archivadas");
 
-  await db.delete(schema.quoteItem).where(eq(schema.quoteItem.quoteId, quoteId));
-  await db.delete(schema.quoteEvent).where(eq(schema.quoteEvent.quoteId, quoteId));
-  await db.delete(schema.quote).where(eq(schema.quote.id, quoteId));
+    const [projectLink, serviceOrderLink] = await Promise.all([
+      db.select({ id: schema.projectQuote.id })
+        .from(schema.projectQuote)
+        .where(scoped(schema.projectQuote.organizationId, organizationId, eq(schema.projectQuote.quoteId, quoteId)))
+        .limit(1),
+      db.select({ id: schema.serviceOrder.id })
+        .from(schema.serviceOrder)
+        .where(scoped(schema.serviceOrder.organizationId, organizationId, eq(schema.serviceOrder.quoteId, quoteId)))
+        .limit(1),
+    ]);
+    if (quote.status === "accepted" && (projectLink[0] || serviceOrderLink[0])) {
+      throw new ProjectError(409, "No se puede eliminar una cotización aceptada con proyecto u orden vinculados");
+    }
+    if (projectLink[0] || serviceOrderLink[0]) {
+      throw new ProjectError(409, "No se puede eliminar una cotización con proyecto u orden vinculados");
+    }
+
+    await db.delete(schema.quoteItem).where(scoped(schema.quoteItem.organizationId, organizationId, eq(schema.quoteItem.quoteId, quoteId)));
+    await db.delete(schema.quoteEvent).where(scoped(schema.quoteEvent.organizationId, organizationId, eq(schema.quoteEvent.quoteId, quoteId)));
+    await db.delete(schema.quote).where(scoped(schema.quote.organizationId, organizationId, eq(schema.quote.id, quoteId)));
+  });
 }

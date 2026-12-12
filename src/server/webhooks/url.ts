@@ -58,3 +58,17 @@ export async function validateWebhookUrl(value: string): Promise<URL> {
 
   return url;
 }
+
+/** Resuelve una vez y usa la IP observada para evitar DNS rebinding en el POST. */
+export async function resolveWebhookAddress(url: URL): Promise<{ address: string; family: number }> {
+  const hostname = url.hostname.replace(/^\[|\]$/g, "");
+  if (isIP(hostname)) {
+    if (privateAddress(hostname)) throw new Error("El webhook apunta a una IP privada, de loopback o de metadatos");
+    return { address: hostname, family: isIP(hostname) };
+  }
+  const resolved = await lookup(hostname, { all: false });
+  if (!resolved || (!trustedHosts().includes(hostname) && privateAddress(resolved.address))) {
+    throw new Error("El webhook apunta a una IP privada, de loopback o de metadatos");
+  }
+  return resolved;
+}

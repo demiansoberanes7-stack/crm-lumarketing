@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import {
   addProductImage,
   listProductImages,
@@ -7,6 +7,7 @@ import {
   setPrimaryProductImage,
 } from "@/server/catalog/images";
 import { normalizeAltText } from "@/lib/product-images";
+import { getEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +23,22 @@ export const dynamic = "force-dynamic";
 type _Params = { params: Promise<{ id: string }> };
 
 /** GET — la tira en su orden visible */
-export const GET = withAuth(async (session, _req: Request, { params }: _Params) => {
+export const GET = withPermission("catalog:access", async (session, _req: Request, { params }: _Params) => {
   const { id } = await params;
   return Response.json({ images: await listProductImages(session.organizationId, id) });
 });
 
 /** POST — subir una foto (multipart) */
-export const POST = withAuth(async (session, req: Request, { params }: _Params) => {
+export const POST = withPermission("catalog:access", async (session, req: Request, { params }: _Params) => {
   const { id } = await params;
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.includes("multipart/form-data")) {
     return apiError(422, "invalid_type", "Se esperaba multipart/form-data");
+  }
+  const maxBytes = getEnv().PRODUCT_IMAGE_MAX_BYTES_MB * 1024 * 1024;
+  const declaredLength = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes + 512 * 1024) {
+    return apiError(413, "too_large", "La imagen supera el límite configurado");
   }
 
   let form: FormData;
@@ -76,7 +82,7 @@ const patchSchema = z
   });
 
 /** PATCH — marcar principal y/o reordenar */
-export const PATCH = withAuth(async (session, req: Request, { params }: _Params) => {
+export const PATCH = withPermission("catalog:access", async (session, req: Request, { params }: _Params) => {
   const { id } = await params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
