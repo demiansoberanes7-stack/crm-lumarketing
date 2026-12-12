@@ -9,12 +9,14 @@ import { Input } from "@/components/ui/input";
 
 export function NewLeadDialog({
   stages,
+  pipeline,
   currency,
   noun = "Prospecto",
   onClose,
   onCreated,
 }: {
   stages: StageDto[];
+  pipeline: string;
   currency: string;
   noun?: string;
   onClose: () => void;
@@ -45,7 +47,7 @@ export function NewLeadDialog({
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/pipeline/leads", {
+      const response = await fetch(`/api/pipeline/leads?pipeline=${encodeURIComponent(pipeline)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -24,9 +24,16 @@ describe("Cada advisor crea su propio pipeline", () => {
     expect(client).toContain("canManageTeam(role)");
     expect(client).toContain("def.ownerUserId === userId");
     expect(client).toContain("<NewPipelineDialog");
+    expect(client).toContain("pipeline={pipeline}");
     expect(client).toContain("pipelines={definitions}");
     expect(client).toContain("void refreshDefinitions(key)");
     expect(client).toContain("/> Nuevo pipeline");
+  });
+
+  it("envía el pipeline activo al crear una oportunidad", () => {
+    const dialog = leer("src", "components", "pipeline", "new-lead-dialog.tsx");
+    expect(dialog).toContain("pipeline: string;");
+    expect(dialog).toContain("/api/pipeline/leads?pipeline=${encodeURIComponent(pipeline)}");
   });
 
   it("el diálogo envía las seis etapas sugeridas con sus tipos y permite renombrarlas", () => {

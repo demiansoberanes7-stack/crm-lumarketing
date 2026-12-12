@@ -777,6 +777,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
       {nuevoAbierto && (
         <NewLeadDialog
           stages={stages}
+          pipeline={pipeline}
           currency={currency}
           noun={pipelineItem}
           onClose={() => setNuevoAbierto(false)}
