@@ -426,7 +426,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
         title={`Pipeline Comercial de ${pipelineLabel}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative" data-pipeline-selector>
+            <div className="relative z-[70]" data-pipeline-selector>
               <button
                 id="pipeline-selector"
                 type="button"
@@ -440,7 +440,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
                 <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", pipelineMenuOpen && "rotate-180")} aria-hidden />
               </button>
               {pipelineMenuOpen && (
-                <div role="menu" aria-label="Pipelines disponibles" className="absolute right-0 top-full z-50 mt-2 min-w-[220px] overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
+                <div role="menu" aria-label="Pipelines disponibles" className="absolute left-0 top-full z-[80] mt-2 min-w-[240px] overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
                   {definitions.map((def) => (
                     <button
                       key={def.id}

@@ -176,6 +176,31 @@ export async function listMessages(
   // de sus conversaciones viejas (una por post) para que la vista muestre la
   // historia completa aunque la fila abierta sea la más reciente.
   const groupIds = await commentThreadConversationIds(organizationId, conversationId);
+  const messageWhere = scoped(
+    schema.message.organizationId,
+    organizationId,
+    groupIds
+      ? inArray(schema.message.conversationId, groupIds)
+      : eq(schema.message.conversationId, conversationId),
+    since ? gt(schema.message.createdAt, since) : undefined
+  );
+
+  // Los canales normales no necesitan consultar `social_comment`. Mantener
+  // este camino separado evita que un desfase de la migración opcional de
+  // comentarios rompa WhatsApp, Messenger o cualquier otro hilo.
+  if (!groupIds) {
+    const rows = await db
+      .select({ message: schema.message, media: schema.mediaAsset })
+      .from(schema.message)
+      .leftJoin(
+        schema.mediaAsset,
+        eq(schema.message.mediaAssetId, schema.mediaAsset.id)
+      )
+      .where(messageWhere)
+      .orderBy(schema.message.createdAt);
+    return rows.map((row) => ({ ...row, comment: null }));
+  }
+
   return db
     .select({
       message: schema.message,
@@ -201,19 +226,13 @@ export async function listMessages(
       scoped(
         schema.message.organizationId,
         organizationId,
-        groupIds
-          ? inArray(schema.message.conversationId, groupIds)
-          : eq(schema.message.conversationId, conversationId),
+        inArray(schema.message.conversationId, groupIds),
         since ? gt(schema.message.createdAt, since) : undefined
       )
     )
     // En comentarios manda la hora del comentario, no la de ingesta: un sync
     // tardío inserta varios a la vez y `created_at` los desordenaría.
-    .orderBy(
-      groupIds
-        ? sql`coalesce(${schema.message.waTimestamp}, ${schema.message.createdAt})`
-        : schema.message.createdAt
-    );
+    .orderBy(sql`coalesce(${schema.message.waTimestamp}, ${schema.message.createdAt})`);
 }
 
 /**

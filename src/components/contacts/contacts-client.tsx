@@ -34,6 +34,7 @@ import { priorityRank } from "@/server/leads/priority";
 import { PriorityBadge } from "@/components/pipeline/priority-picker";
 import { NewContactDialog } from "./new-contact-dialog";
 import { ImportContactsDialog } from "./import-contacts-dialog";
+import { InspectorPanel } from "@/components/inspector-panel";
 import { ScheduleMessageDialog } from "./schedule-message-dialog";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
@@ -201,7 +202,17 @@ export function ContactsClient() {
               return (
                 <li
                   key={c.id}
-                  className="group relative flex h-full min-h-[330px] flex-col rounded-xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Ver ficha de ${c.name}`}
+                  onClick={() => setViewing(c)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setViewing(c);
+                    }
+                  }}
+                  className="group relative flex h-full min-h-[330px] cursor-pointer flex-col rounded-xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {/* Menú de acciones */}
                   <div className="absolute right-2 top-2" onClick={(e) => e.stopPropagation()}>
@@ -294,7 +305,7 @@ export function ContactsClient() {
                   </div>
 
                   {/* Footer: canal + medio + fuente + acciones rápidas */}
-                  <div className="mt-auto flex min-h-[68px] items-center justify-between border-t pt-3">
+                  <div className="mt-auto flex min-h-[68px] items-center justify-between border-t pt-3" onClick={(event) => event.stopPropagation()}>
                     <div className="flex flex-wrap gap-1">
                       <Badge variant="secondary" className="text-[10px]">{channelLabel}</Badge>
                       {med && <Badge variant="outline" className="text-[10px]">{med}</Badge>}
@@ -531,14 +542,8 @@ function ContactDetailDialog({
   const consentTone: InsightTone = optInAt ? "positive" : "attention";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Ficha de ${contact.name}`}
-        className="form-dialog-shell my-auto max-w-5xl"
-        onClick={(event) => event.stopPropagation()}
-      >
+    <InspectorPanel open onClose={onClose} title={`Ficha de ${contact.name}`}>
+      <section className="flex min-h-0 flex-1 flex-col" aria-label={`Ficha de ${contact.name}`}>
         <header className="form-dialog-header">
           <div className="flex min-w-0 items-center gap-3">
             <ContactAvatar name={contact.name} seed={contact.id} size="lg" />
@@ -552,7 +557,7 @@ function ContactDetailDialog({
           </button>
         </header>
 
-        <div className="form-dialog-scroll space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
         {!detail && !error && <p className="mb-3 text-sm text-muted-foreground">Cargando datos completos…</p>}
 
@@ -668,7 +673,7 @@ function ContactDetailDialog({
         )}
         </div>
 
-        <footer className="form-dialog-footer flex-wrap">
+        <footer className="flex shrink-0 flex-wrap gap-2 border-t px-5 py-4">
           <Button variant="outline" onClick={() => onSchedule(contact)}>
             <CalendarClock className="mr-2 h-4 w-4" />Programar mensaje
           </Button>
@@ -678,7 +683,7 @@ function ContactDetailDialog({
           <Button onClick={() => onEdit(contact)}>Editar cliente</Button>
         </footer>
       </section>
-    </div>
+    </InspectorPanel>
   );
 }
 

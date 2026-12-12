@@ -1,0 +1,184 @@
+"use client";
+
+import { useState } from "react";
+import { Bath, BedDouble, Car, Download, MapPin, Pencil, Ruler, Send, Trash2 } from "lucide-react";
+import { ContactAvatar } from "@/components/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { InspectorHeader, InspectorPanel } from "@/components/inspector-panel";
+import type { ProductImageDto } from "@/lib/catalog/dto";
+import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
+import { inventoryCodeFromId } from "@/lib/catalog/code";
+
+export type InventoryProduct = {
+  id: string;
+  name: string;
+  tipo: "producto" | "inmueble";
+  estado: (typeof INVENTARIO_ESTADOS)[number];
+  description: string | null;
+  caracteristicas: Record<string, string> | null;
+  price: number;
+  currency: string | null;
+  shortDescription: string | null;
+  websiteUrl: string | null;
+  stock: number | null;
+  commissionRateBps: number;
+  available: boolean;
+  primaryImage: ProductImageDto | null;
+  images: ProductImageDto[];
+  costSummary: { totalCostCents: number; lineCount: number } | null;
+  linkedContactName?: string | null;
+};
+
+function money(amount: number, currency = "MXN") {
+  return new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(amount / 100);
+}
+
+function value(product: InventoryProduct, keys: string[]) {
+  const entries = Object.entries(product.caracteristicas ?? {});
+  const found = entries.find(([key]) => keys.includes(key.trim().toLowerCase()));
+  return found?.[1] ?? "—";
+}
+
+function code(product: InventoryProduct) {
+  return value(product, ["código", "codigo", "code"]) === "—"
+    ? inventoryCodeFromId(product.id)
+    : value(product, ["código", "codigo", "code"]);
+}
+
+export function InventoryInspector({
+  product,
+  open,
+  onClose,
+  onEdit,
+  onSend,
+  onDownload,
+  onDelete,
+  onStatusChange,
+}: {
+  product: InventoryProduct | null;
+  open: boolean;
+  onClose: () => void;
+  onEdit: () => void;
+  onSend?: () => void;
+  onDownload: () => void;
+  onDelete: () => void;
+  onStatusChange: (status: (typeof INVENTARIO_ESTADOS)[number]) => void;
+}) {
+  const [activeImage, setActiveImage] = useState(0);
+  if (!product) return null;
+  const images = product.images.length ? product.images : product.primaryImage ? [product.primaryImage] : [];
+  const currentImage = images[Math.min(activeImage, Math.max(images.length - 1, 0))];
+  const isProperty = product.tipo === "inmueble";
+  const location = value(product, ["ubicación", "ubicacion", "location", "ciudad"]);
+  const advisor = value(product, ["asesor", "advisor", "agente"]);
+  const operation = value(product, ["operación", "operacion", "operation"]);
+
+  return (
+    <InspectorPanel open={open} onClose={onClose} title={`Ficha de ${isProperty ? "propiedad" : "producto"}`}>
+      <InspectorHeader
+        title={product.name}
+        subtitle={`${code(product)} · ${isProperty ? "Propiedad" : "Producto"}`}
+        onClose={onClose}
+        actions={
+          <>
+            <Button variant="ghost" size="icon" aria-label="Editar" title="Editar" onClick={onEdit}><Pencil className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Descargar ficha" title="Descargar ficha" onClick={onDownload}><Download className="h-4 w-4" /></Button>
+          </>
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div className="space-y-5">
+          {currentImage ? (
+            <div className="space-y-2">
+              <div className="aspect-[16/10] overflow-hidden rounded-xl border bg-subtle">
+                <img src={currentImage.url} alt={currentImage.altText ?? product.name} className="h-full w-full object-cover" />
+              </div>
+              {images.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {images.map((image, index) => (
+                    <button key={image.id} type="button" aria-label={`Ver foto ${index + 1}`} onClick={() => setActiveImage(index)} className={`h-12 w-16 shrink-0 overflow-hidden rounded-md border ${activeImage === index ? "border-primary" : "opacity-60"}`}>
+                      <img src={image.url} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex h-40 items-center justify-center rounded-xl border bg-subtle text-sm text-muted-foreground">Sin fotografía</div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge>{isProperty ? "Propiedad" : "Producto"}</Badge>
+            {operation !== "—" && <Badge variant="outline">{operation}</Badge>}
+            {!product.available && <Badge variant="secondary">Archivado</Badge>}
+            <label className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground">
+              Estatus
+                 <select aria-label="Cambiar estatus" value={product.estado} onChange={(event) => onStatusChange(event.target.value as (typeof INVENTARIO_ESTADOS)[number])} className="rounded-md border bg-card px-2 py-1 text-xs text-foreground">
+                {INVENTARIO_ESTADOS.map((status) => <option key={status} value={status}>{status}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <section className="rounded-xl border bg-card p-4">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Precio</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums">{money(product.price, product.currency ?? "MXN")}</p>
+            {product.shortDescription && <p className="mt-2 text-sm text-muted-foreground">{product.shortDescription}</p>}
+          </section>
+
+          {isProperty ? (
+            <div className="grid grid-cols-4 divide-x rounded-xl border bg-subtle py-3 text-center">
+              {[
+                [Ruler, "Superficie", value(product, ["m²", "m2", "superficie"])],
+                [BedDouble, "Recámaras", value(product, ["recámaras", "recamaras", "recs"])],
+                [Bath, "Baños", value(product, ["baños", "banos"])],
+                [Car, "Autos", value(product, ["autos", "estacionamiento"])],
+              ].map(([Icon, label, text]) => {
+                const IconComponent = Icon as typeof Ruler;
+                return <div key={String(label)}><IconComponent className="mx-auto h-4 w-4 text-muted-foreground" /><p className="mt-1 text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-semibold">{text}</p></div>;
+              })}
+            </div>
+          ) : product.costSummary ? (
+            <section className="rounded-xl border border-success-soft bg-success-tint p-4 text-sm">
+              <p>Costo total: <strong>{money(product.costSummary.totalCostCents, product.currency ?? "MXN")}</strong></p>
+              <p className="mt-1 text-success-text">{product.costSummary.lineCount} insumo(s) configurado(s)</p>
+            </section>
+          ) : null}
+
+          <section className="space-y-3 rounded-xl border p-4">
+            <h3 className="text-sm font-semibold">Información</h3>
+            {isProperty && <Detail label="Ubicación" value={location} icon={<MapPin className="h-4 w-4" />} />}
+            {isProperty && <Detail label="Asesor" value={advisor} icon={<ContactAvatar name={advisor} seed={product.id} size="sm" />} />}
+            {product.linkedContactName && <Detail label="Contacto relacionado" value={product.linkedContactName} />}
+            {product.websiteUrl && <Detail label="Sitio web" value={product.websiteUrl} />}
+            <Detail label="Código" value={code(product)} />
+          </section>
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold">Descripción</h3>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{product.description || "Sin descripción capturada."}</p>
+          </section>
+
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold">Características adicionales</h3>
+            {Object.entries(product.caracteristicas ?? {}).filter(([key]) => !["código", "codigo", "code", "ubicación", "ubicacion", "location", "ciudad", "asesor", "advisor", "agente", "operación", "operacion", "operation"].includes(key.trim().toLowerCase())).length ? (
+              <dl className="grid gap-2 sm:grid-cols-2">
+                {Object.entries(product.caracteristicas ?? {}).map(([key, text]) => <Detail key={key} label={key} value={text} />)}
+              </dl>
+            ) : <p className="text-sm text-muted-foreground">Sin características adicionales.</p>}
+          </section>
+
+          <div className="flex flex-wrap gap-2 border-t pt-4">
+            {onSend && <Button variant="outline" onClick={onSend}><Send className="mr-2 h-4 w-4" />Enviar</Button>}
+            <Button variant="outline" onClick={onEdit}><Pencil className="mr-2 h-4 w-4" />Editar</Button>
+            <Button variant="outline" className="text-destructive" onClick={onDelete}><Trash2 className="mr-2 h-4 w-4" />Eliminar</Button>
+          </div>
+        </div>
+      </div>
+    </InspectorPanel>
+  );
+}
+
+function Detail({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
+  return <div className="flex min-w-0 items-center gap-2"><span className="shrink-0 text-muted-foreground">{icon}</span><div className="min-w-0"><p className="text-[11px] text-muted-foreground">{label}</p><p className="truncate text-sm font-medium">{value || "Sin capturar"}</p></div></div>;
+}

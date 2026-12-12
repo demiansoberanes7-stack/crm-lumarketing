@@ -24,7 +24,6 @@ import { Badge } from "@/components/ui/badge";
 import type { CrmMember } from "@/components/member-picker";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
-import type { ProductImageDto } from "@/lib/catalog/dto";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -44,30 +43,9 @@ import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import { cn } from "@/lib/utils";
+import { InventoryInspector, type InventoryProduct } from "@/components/catalog/inventory-inspector";
 
-interface Product {
-  id: string;
-  name: string;
-  tipo: "producto" | "inmueble";
-  estado: (typeof INVENTARIO_ESTADOS)[number];
-  description: string | null;
-  caracteristicas: Record<string, string> | null;
-  price: number;
-  currency: string | null;
-  shortDescription: string | null;
-  websiteUrl: string | null;
-  stock: number | null;
-  commissionRateBps: number;
-  available: boolean;
-  /** Portada resuelta por el servidor: null si el producto no tiene fotos. */
-  primaryImage: ProductImageDto | null;
-  /** Galería completa de la ficha, en el orden definido por el negocio. */
-  images: ProductImageDto[];
-  /** null = sin receta de costos; NO es «cuesta 0». */
-  costSummary: { totalCostCents: number; lineCount: number } | null;
-  linkedContactId?: string | null;
-  linkedContactName?: string | null;
-}
+type Product = InventoryProduct;
 
 function ProductGallery({ product }: { product: Product }) {
   const images = product.images ?? (product.primaryImage ? [product.primaryImage] : []);
@@ -124,7 +102,7 @@ function ProductGallery({ product }: { product: Product }) {
               type="button"
               aria-label={`Ver foto ${index + 1} de ${product.name}`}
               aria-pressed={index === safeIndex}
-              onClick={() => setActive(index)}
+              onClick={(event) => { event.stopPropagation(); setActive(index); }}
               className="h-8 w-8 shrink-0 overflow-hidden rounded-sm border"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- misma razón que la imagen principal. */}
@@ -494,6 +472,7 @@ export function CatalogClient({
   const [prospectos, setProspectos] = useState(0);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const refetch = useCallback(async () => {
     const res = await fetch("/api/catalog").catch(() => null);
@@ -543,6 +522,7 @@ export function CatalogClient({
   }
 
   function editProduct(product: Product) {
+    setSelectedProduct(null);
     setEditingId(product.id);
     setForm(formFromProduct(product));
     setPendingImages([]);
@@ -626,6 +606,7 @@ export function CatalogClient({
   }
 
   async function deleteProduct(id: string) {
+    setSelectedProduct(null);
     await fetch(`/api/catalog/${id}`, { method: "DELETE" }).catch(() => null);
     void refetch();
   }
@@ -642,6 +623,10 @@ export function CatalogClient({
     }).catch(() => null);
     if (!res?.ok) setFormError("No se pudo cambiar el estado. Intenta de nuevo.");
     await refetch();
+  }
+
+  function selectProduct(product: Product) {
+    setSelectedProduct(product);
   }
 
   async function descargarFicha(product: Product) {
@@ -912,7 +897,17 @@ export function CatalogClient({
             {filtered.map((p) => (
               <li
                 key={p.id}
-                className="group relative flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md"
+                role="button"
+                tabIndex={0}
+                aria-label={`Ver ficha de ${p.name}`}
+                onClick={() => selectProduct(p)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    selectProduct(p);
+                  }
+                }}
+                className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ProductGallery product={p} />
                 <div
@@ -928,7 +923,7 @@ export function CatalogClient({
                       </p>}
                       <h3 className="mt-1 truncate text-sm font-semibold">{p.name}</h3>
                     </div>
-                    <div className="flex shrink-0 items-center gap-0.5">
+                    <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
                       <InventoryStatusSelect product={p} onChange={(estado) => void cambiarEstado(p, estado)} />
                       {!p.available && <span className="rounded-md bg-secondary px-1.5 py-1 text-[10px] text-muted-foreground" title="Archivado: no se publica">Archivado</span>}
                       <button
@@ -980,10 +975,11 @@ export function CatalogClient({
                     <p className="text-xs text-muted-foreground line-clamp-2">{p.description}</p>
                   )}
                   {p.websiteUrl && (
-                    <a
+                  <a
                       href={webHref(p.websiteUrl) ?? undefined}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={(event) => event.stopPropagation()}
                       className="block truncate text-xs text-primary hover:underline"
                     >
                       {p.websiteUrl}
@@ -1039,6 +1035,22 @@ export function CatalogClient({
           </ul>
         )}
       </div>
+
+      <InventoryInspector
+        product={selectedProduct}
+        open={Boolean(selectedProduct)}
+        onClose={() => setSelectedProduct(null)}
+        onEdit={() => { if (selectedProduct) editProduct(selectedProduct); }}
+        onSend={compact ? undefined : () => { if (selectedProduct) { setSendingProduct(selectedProduct); setSelectedProduct(null); } }}
+        onDownload={() => { if (selectedProduct) void descargarFicha(selectedProduct); }}
+        onDelete={() => { if (selectedProduct) void deleteProduct(selectedProduct.id); }}
+        onStatusChange={(status) => {
+          if (!selectedProduct) return;
+          const next = status as (typeof INVENTARIO_ESTADOS)[number];
+          setSelectedProduct((current) => current ? { ...current, estado: next, available: !["vendido", "rentado", "retirado", "borrador"].includes(next) } : current);
+          void cambiarEstado(selectedProduct, next);
+        }}
+      />
 
       {showNew && (
         <div
