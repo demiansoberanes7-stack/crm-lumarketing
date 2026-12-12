@@ -187,4 +187,28 @@ describe("POST /api/pipeline/leads", () => {
     expect(mocks.getContactById).not.toHaveBeenCalled();
     expect(mocks.createLeadForContact).not.toHaveBeenCalled();
   });
+
+  it("devuelve conflicto si el contacto ya pertenece a otro pipeline personalizado", async () => {
+    mocks.getVisiblePipeline.mockResolvedValue({
+      id: "pipeline_custom",
+      key: "custom_1",
+      name: "Efrain Torres",
+      ownerUserId: "user_1",
+      isSystem: false,
+    });
+    mocks.limit.mockResolvedValue([{ id: "stage_custom", kind: "open", pipeline: "custom_1" }]);
+    mocks.createLeadForContact.mockResolvedValue({ blocked: true, reason: "custom_pipeline_conflict" });
+
+    const response = await POST(
+      new Request("http://local/api/pipeline/leads?pipeline=custom_1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contactId: "contact_1", stageId: "stage_custom" }),
+      })
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ error: { code: "contact_pipeline_conflict" } });
+    expect(mocks.createLeadForContact).toHaveBeenCalledWith(expect.objectContaining({ pipelineKey: "custom_1" }));
+  });
 });

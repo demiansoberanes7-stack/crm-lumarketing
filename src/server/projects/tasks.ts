@@ -42,7 +42,7 @@ export async function getProjectTaskCounts(organizationId: string) {
       isNull(schema.projectTask.archivedAt),
       isNull(schema.project.archivedAt),
     ))
-    .groupBy(schema.projectTask.projectId);
+    .groupBy(schema.projectTask.projectId, schema.project.name);
 
   const pending = rows.reduce((total, row) => total + Number(row.pending), 0);
   return {

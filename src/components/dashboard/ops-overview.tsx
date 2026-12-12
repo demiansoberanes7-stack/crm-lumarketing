@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  Bot,
   CircleAlert,
   Inbox,
+  ListTodo,
   MessagesSquare,
   Sparkles,
   Wallet,
@@ -248,10 +248,10 @@ export function OpsOverview({
 
         <Panel
           title="Tareas programadas"
-          subtitle="Cola de automatizaciones pendiente o con fallo"
+          subtitle="Tareas pendientes del módulo de Trabajo"
           action={
-            <Link href="/broadcasts" className="inline-flex items-center gap-1 text-[12px] font-medium text-text-2 hover:text-foreground">
-              Automatizaciones <ArrowUpRight className="h-3.5 w-3.5" />
+            <Link href="/tasks" className="inline-flex items-center gap-1 text-[12px] font-medium text-text-2 hover:text-foreground">
+              Ver tareas <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           }
         >
@@ -261,23 +261,25 @@ export function OpsOverview({
             <InlineError onRetry={() => void load()} />
           ) : ops && ops.scheduled.length === 0 ? (
             <EmptyState
-              title="Nada en la cola"
-              hint="Los seguimientos programados y sus reintentos aparecen aquí cuando existen."
+              title="No hay tareas pendientes"
+              hint="Las tareas del módulo de Trabajo aparecerán aquí cuando estén pendientes."
             />
           ) : (
             <ul className="divide-y divide-border">
               {ops?.scheduled.map((task) => (
                 <li key={task.id} className="flex items-center gap-3 py-2.5">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-subtle text-text-2">
-                    <Bot className="h-4 w-4" strokeWidth={1.8} />
+                    <ListTodo className="h-4 w-4" strokeWidth={1.8} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">{task.ruleId}</span>
+                    <span className="block truncate text-[13px] font-medium">{task.title}</span>
                     <span className="block truncate text-[12px] text-text-2">
-                      {task.error ? task.error : whenLabel(task.scheduledAt)}
+                      {[task.projectName, task.assigneeName ?? "Sin responsable", task.dueDate ? `Vence ${dateLabel(task.dueDate)}` : "Sin vencimiento"]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </span>
-                  <StatusPill status={task.status} />
+                  <TaskStatusPill status={task.status} priority={task.priority} />
                 </li>
               ))}
             </ul>
@@ -410,26 +412,18 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function StatusPill({ status }: { status: string }) {
-  const tone =
-    status === "failed" || status === "error"
-      ? "bg-danger-tint text-danger-text"
-      : status === "running"
-        ? "bg-info-tint text-info-text"
-        : "bg-subtle text-text-2";
-  const label =
-    status === "queued"
-      ? "En cola"
-      : status === "running"
-        ? "Ejecutando"
-        : status === "failed" || status === "error"
-          ? "Falló"
-          : status;
+function TaskStatusPill({ status, priority }: { status: string; priority: string | null }) {
+  const label = status === "no_empezado" ? "No empezada" : status === "pendiente" ? "Pendiente" : status;
+  const priorityLabel = priority ? ` · ${priority}` : "";
   return (
-    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold", tone)}>
-      {label}
+    <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-[10.5px] font-semibold text-text-2">
+      {label}{priorityLabel}
     </span>
   );
+}
+
+function dateLabel(value: string): string {
+  return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" }).format(new Date(value));
 }
 
 function EmptyState({ title, hint }: { title: string; hint: string }) {
@@ -492,16 +486,4 @@ function timeAgo(iso: string) {
   if (hours < 24) return `hace ${hours} h`;
   const days = Math.round(hours / 24);
   return days === 1 ? "ayer" : `hace ${days} d`;
-}
-
-function whenLabel(iso: string) {
-  const at = new Date(iso);
-  const future = at.getTime() > Date.now();
-  const label = new Intl.DateTimeFormat("es-MX", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(at);
-  return future ? `Programada para ${label}` : `Ejecutada ${label}`;
 }

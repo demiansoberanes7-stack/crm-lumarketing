@@ -33,6 +33,7 @@ export type GridBlock = {
   endMinutes: number;
   label: string;
   sub?: string;
+  meta?: string;
   tone: BlockTone;
 };
 
@@ -149,9 +150,10 @@ function MonthGrid({
                       TONE_CLASS[b.tone],
                       selectedId === b.id && "ring-1 ring-brand"
                     )}
-                    title={`${hhmm(b.startMinutes)} ${b.label}`}
+                    title={`${hhmm(b.startMinutes)} ${b.label}${b.meta ? ` · ${b.meta}` : ""}`}
                   >
-                    {hhmm(b.startMinutes)} {b.label}
+                    <span className="block truncate">{hhmm(b.startMinutes)} {b.label}</span>
+                    {b.meta ? <span className="block truncate text-[10px] opacity-75">{b.meta}</span> : null}
                   </button>
                 ))}
                 {items.length > 3 && (
@@ -310,6 +312,7 @@ function TimeGrid({
                       <span className="block truncate text-[11px] opacity-80">
                         {hhmm(b.startMinutes)}
                         {b.sub ? ` · ${b.sub}` : ""}
+                        {b.meta ? ` · ${b.meta}` : ""}
                       </span>
                     </button>
                   );

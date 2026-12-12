@@ -103,11 +103,17 @@ export async function createLeadForContact(input: {
   organizationId: string;
   contactId: string;
   stageId?: string;
+  /** Solo se informa al crear desde un pipeline personalizado. */
+  pipelineKey?: string;
   at?: Date;
   /** Quién dio de alta: el webhook es `sistema`, la captura manual `dueno`. */
   source?: StageChangeSource;
   actorUserId?: string | null;
-}): Promise<{ id: string; stageId: string; reused?: boolean } | null> {
+}): Promise<
+  | { id: string; stageId: string; reused?: boolean }
+  | { blocked: true; reason: "custom_pipeline_conflict" }
+  | null
+> {
   await ensurePipelineSchema();
   const db = getDb();
 
@@ -159,6 +165,33 @@ export async function createLeadForContact(input: {
       }
     }
 
+    // Prospectos y Clientes son carteras compartidas: un contacto puede estar
+    // en ambas. Los pipelines personalizados son oportunidades exclusivas para
+    // evitar que el mismo contacto aparezca en dos tableros personalizados.
+    if (input.pipelineKey) {
+      const custom = await tx
+        .select({ id: schema.lead.id })
+        .from(schema.lead)
+        .innerJoin(schema.pipelineStage, eq(schema.pipelineStage.id, schema.lead.stageId))
+        .innerJoin(
+          schema.pipeline,
+          and(
+            eq(schema.pipeline.organizationId, input.organizationId),
+            eq(schema.pipeline.key, schema.pipelineStage.pipeline)
+          )
+        )
+        .where(
+          and(
+            eq(schema.lead.organizationId, input.organizationId),
+            eq(schema.lead.contactId, input.contactId),
+            isNull(schema.lead.archivedAt),
+            eq(schema.pipeline.isSystem, false)
+          )
+        )
+        .limit(1);
+      if (custom[0]) return { blocked: true, reason: "custom_pipeline_conflict" };
+    }
+
     const maxPos = await tx
       .select({ max: sql<number>`coalesce(max(${schema.lead.position}), -1)` })
       .from(schema.lead)
@@ -199,6 +232,7 @@ export async function createLeadForContact(input: {
   });
 
   if (!creado) return null;
+  if ("blocked" in creado) return creado;
   // Ya existía una oportunidad abierta: no nació nada, así que no hay
   // bitácora, ni webhook, ni automatización que disparar.
   if (creado.reused) return creado;

@@ -60,6 +60,7 @@ type CalendarTask = {
   estado: string;
   priority: string | null;
   assigneeName: string | null;
+  dueDate: string | null;
   startAt: string | null;
   endAt: string | null;
   dayIso: string;
@@ -187,6 +188,11 @@ export function BookingsClient() {
     endMinutes: task.endMinutes,
     label: task.title,
     sub: task.projectName ?? task.assigneeName ?? undefined,
+    meta: [
+      task.dueDate ? `Vence ${dateLabel(task.dueDate)}` : "Sin vencimiento",
+      task.assigneeName ?? "Sin responsable",
+      task.priority ? `Prioridad ${task.priority}` : "Sin prioridad",
+    ].join(" · "),
     tone: task.estado === "terminado" ? "realizada" : "agendada",
   }));
 
@@ -450,6 +456,10 @@ export function BookingsClient() {
       </div>
     </div>
   );
+}
+
+function dateLabel(value: string): string {
+  return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 }
 
 function UpcomingBookings({

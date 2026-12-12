@@ -74,9 +74,17 @@ export const POST = withAuth(async (session, req: Request) => {
     organizationId: session.organizationId,
     contactId: body.data.contactId,
     stageId,
+    ...(pipeline.isSystem ? {} : { pipelineKey: pipeline.key }),
     source: "dueno",
     actorUserId: session.userId,
   });
+  if (created && "blocked" in created) {
+    return apiError(
+      409,
+      "contact_pipeline_conflict",
+      "Este contacto ya está asignado a otro pipeline personalizado. Prospectos y Clientes sí pueden compartirlo."
+    );
+  }
   if (!created) {
     return apiError(422, "no_open_stages", "No hay etapas abiertas para crear el prospecto.");
   }

@@ -88,7 +88,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   });
 
   if (!result.ok) {
-    const status = result.code === "not_found" ? 404 : 422;
+    const status = result.code === "not_found" ? 404 : result.code === "contact_pipeline_conflict" ? 409 : 422;
     return apiError(status, result.code, result.message);
   }
   return Response.json({ lead: result.lead });

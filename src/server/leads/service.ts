@@ -42,7 +42,12 @@ export type UpdateLeadResult =
     }
   | {
       ok: false;
-      code: "not_found" | "nothing_to_update" | "invalid_stage" | "loss_reason_required";
+      code:
+        | "not_found"
+        | "nothing_to_update"
+        | "invalid_stage"
+        | "loss_reason_required"
+        | "contact_pipeline_conflict";
       message: string;
     };
 
@@ -177,6 +182,13 @@ export async function updateLead(input: UpdateLeadInput): Promise<UpdateLeadResu
     }
     if (res.reason === "stage_not_found") {
       return { ok: false, code: "invalid_stage", message: "Etapa inexistente" };
+    }
+    if (res.reason === "custom_pipeline_conflict") {
+      return {
+        ok: false,
+        code: "contact_pipeline_conflict",
+        message: "Este contacto ya está asignado a otro pipeline personalizado. Prospectos y Clientes sí pueden compartirlo.",
+      };
     }
     // El tablero abre su diálogo con este código: perder un trato sin decir
     // por qué deja el embudo sin la mitad que importa.

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 
 /**
@@ -31,10 +31,12 @@ export type OpsSeriesPoint = {
 
 export type OpsScheduledTask = {
   id: string;
-  ruleId: string;
+  title: string;
+  projectName: string | null;
+  assigneeName: string | null;
+  priority: string | null;
   status: string;
-  scheduledAt: string;
-  error: string | null;
+  dueDate: string | null;
 };
 
 export type OpsActivityItem = {
@@ -156,25 +158,29 @@ export async function queryOps(
         .orderBy(sql`1`),
       db
         .select({
-          id: schema.automationExecution.id,
-          ruleId: schema.automationExecution.ruleId,
-          status: schema.automationExecution.status,
-          scheduledAt: schema.automationExecution.scheduledAt,
-          error: schema.automationExecution.error,
+          id: schema.projectTask.id,
+          title: schema.projectTask.title,
+          projectName: schema.project.name,
+          assigneeName: schema.user.name,
+          priority: schema.projectTask.priority,
+          status: schema.projectTask.estado,
+          dueDate: schema.projectTask.dueDate,
         })
-        .from(schema.automationExecution)
+        .from(schema.projectTask)
+        .leftJoin(schema.project, eq(schema.project.id, schema.projectTask.projectId))
+        .leftJoin(schema.user, eq(schema.user.id, schema.projectTask.assigneeId))
         .where(
           and(
-            eq(schema.automationExecution.organizationId, orgId),
-            inArray(schema.automationExecution.status, [
-              "queued",
-              "running",
-              "failed",
-              "error",
-            ])
+            eq(schema.projectTask.organizationId, orgId),
+            isNull(schema.projectTask.archivedAt),
+            sql`${schema.projectTask.estado} <> 'terminado'`
           )
         )
-        .orderBy(desc(schema.automationExecution.scheduledAt))
+        .orderBy(
+          sql`${schema.projectTask.dueDate} is null`,
+          asc(schema.projectTask.dueDate),
+          desc(schema.projectTask.createdAt)
+        )
         .limit(8),
       db
         .select({
@@ -276,10 +282,12 @@ export async function queryOps(
     series,
     scheduled: schedRows.map((row) => ({
       id: row.id,
-      ruleId: row.ruleId,
+      title: row.title,
+      projectName: row.projectName,
+      assigneeName: row.assigneeName,
+      priority: row.priority,
       status: row.status,
-      scheduledAt: row.scheduledAt.toISOString(),
-      error: row.error,
+      dueDate: row.dueDate?.toISOString() ?? null,
     })),
     activity,
     from: from.toISOString(),

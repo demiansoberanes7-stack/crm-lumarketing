@@ -504,7 +504,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               </Button>
             </div>
             <Button size="sm" onClick={() => setNuevoAbierto(true)}>
-              <Plus className="h-4 w-4" /> Nuevo {pipelineItem}
+              <Plus className="h-4 w-4" /> Agregar a pipeline
             </Button>
             <Button variant="outline" size="sm" onClick={() => setNuevoPipelineAbierto(true)}>
               <Plus className="h-4 w-4" /> Nuevo pipeline

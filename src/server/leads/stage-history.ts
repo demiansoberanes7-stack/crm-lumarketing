@@ -1,4 +1,4 @@
-﻿import { and, asc, eq, isNull } from "drizzle-orm";
+﻿import { and, asc, eq, getTableColumns, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -28,7 +28,11 @@ export type MoveResult =
   | { ok: true; lead: LeadRow; changed: boolean }
   | {
       ok: false;
-      reason: "lead_not_found" | "stage_not_found" | "loss_reason_required";
+      reason:
+        | "lead_not_found"
+        | "stage_not_found"
+        | "loss_reason_required"
+        | "custom_pipeline_conflict";
     };
 
 export type MoveInput = {
@@ -90,8 +94,18 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
     movingArchivedLead = Boolean(current.lead.archivedAt);
 
     const targetRows = await tx
-      .select()
+      .select({
+        ...getTableColumns(schema.pipelineStage),
+        pipelineIsSystem: schema.pipeline.isSystem,
+      })
       .from(schema.pipelineStage)
+      .leftJoin(
+        schema.pipeline,
+        and(
+          eq(schema.pipeline.organizationId, input.organizationId),
+          eq(schema.pipeline.key, schema.pipelineStage.pipeline)
+        )
+      )
       .where(
         scoped(
           schema.pipelineStage.organizationId,
@@ -111,6 +125,33 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
     // que ya estaba ahí no vuelve a preguntar.
     if (changed && target.kind === "lost" && !input.lossReason) {
       return { ok: false as const, reason: "loss_reason_required" as const };
+    }
+
+    if (changed && target.pipelineIsSystem === false) {
+      const otherCustomLead = await tx
+        .select({ id: schema.lead.id })
+        .from(schema.lead)
+        .innerJoin(schema.pipelineStage, eq(schema.pipelineStage.id, schema.lead.stageId))
+        .innerJoin(
+          schema.pipeline,
+          and(
+            eq(schema.pipeline.organizationId, input.organizationId),
+            eq(schema.pipeline.key, schema.pipelineStage.pipeline)
+          )
+        )
+        .where(
+          and(
+            eq(schema.lead.organizationId, input.organizationId),
+            eq(schema.lead.contactId, current.lead.contactId),
+            ne(schema.lead.id, input.leadId),
+            isNull(schema.lead.archivedAt),
+            eq(schema.pipeline.isSystem, false)
+          )
+        )
+        .limit(1);
+      if (otherCustomLead[0]) {
+        return { ok: false as const, reason: "custom_pipeline_conflict" as const };
+      }
     }
 
     await tx

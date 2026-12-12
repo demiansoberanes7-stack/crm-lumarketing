@@ -74,13 +74,13 @@ export function NewLeadDialog({
       className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
-      aria-label={`Nuevo ${lowerNoun}`}
+      aria-label="Agregar a pipeline"
     >
       <form
         onSubmit={(event) => void submit(event)}
         className="my-auto max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-lg border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop"
       >
-        <h3 className="font-semibold">Nuevo {lowerNoun}</h3>
+        <h3 className="font-semibold">Agregar a pipeline</h3>
 
         <div className="mt-4">
           <ContactPicker value={contactId} onChange={setContactId} />
@@ -134,7 +134,7 @@ export function NewLeadDialog({
             Cancelar
           </Button>
           <Button type="submit" disabled={!contactId || !stageId || invalidAmount || saving}>
-            {saving ? "Guardando…" : `Crear ${lowerNoun}`}
+            {saving ? "Guardando…" : "Agregar a pipeline"}
           </Button>
         </div>
       </form>
