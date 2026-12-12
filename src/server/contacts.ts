@@ -155,7 +155,7 @@ export type CreateContactResult =
     }
   | {
       ok: false;
-      code: "medium" | "duplicate" | "no_stage" | "member" | "phone" | "name";
+       code: "medium" | "duplicate" | "no_stage" | "pipeline" | "member" | "phone" | "name";
       message: string;
       contact?: { id: string; name: string } | null;
     };
@@ -271,7 +271,7 @@ export async function createContact(
     source: "dueno",
     actorUserId: input.actorUserId,
   });
-  if (!lead) {
+  if (!lead || "blocked" in lead) {
     // Sin etapa abierta no hay oportunidad: dejar el contacto creado sería una
     // ficha huérfana que el usuario no ve y que al reintentar se reporta como
     // duplicado. Se deshace para que el alta pueda repetirse tras crear etapas.
@@ -284,9 +284,9 @@ export async function createContact(
     );
     return {
       ok: false,
-      code: "no_stage",
+      code: "pipeline",
       message:
-        "El tablero no tiene etapas abiertas donde colocar al cliente",
+        "Este contacto ya está asignado a otro pipeline personalizado.",
     };
   }
 
