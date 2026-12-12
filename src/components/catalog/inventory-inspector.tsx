@@ -74,6 +74,12 @@ export function InventoryInspector({
   const location = value(product, ["ubicación", "ubicacion", "location", "ciudad"]);
   const advisor = value(product, ["asesor", "advisor", "agente"]);
   const operation = value(product, ["operación", "operacion", "operation"]);
+  const propertySpecs: Array<{ Icon: LucideIcon; label: string; text: string }> = [
+    { Icon: Ruler, label: "Superficie", text: value(product, ["m²", "m2", "superficie"]) },
+    { Icon: BedDouble, label: "Recámaras", text: value(product, ["recámaras", "recamaras", "recs"]) },
+    { Icon: Bath, label: "Baños", text: value(product, ["baños", "banos"]) },
+    { Icon: Car, label: "Autos", text: value(product, ["autos", "estacionamiento"]) },
+  ];
 
   return (
     <InspectorPanel open={open} onClose={onClose} title={`Ficha de ${isProperty ? "propiedad" : "producto"}`}>
@@ -129,14 +135,7 @@ export function InventoryInspector({
 
           {isProperty ? (
             <div className="grid grid-cols-4 divide-x rounded-xl border bg-subtle py-3 text-center">
-              {[
-                [Ruler, "Superficie", value(product, ["m²", "m2", "superficie"])],
-                [BedDouble, "Recámaras", value(product, ["recámaras", "recamaras", "recs"])],
-                [Bath, "Baños", value(product, ["baños", "banos"])],
-                [Car, "Autos", value(product, ["autos", "estacionamiento"])],
-              ] as Array<[LucideIcon, string, string]>).map(([Icon, label, text]) => {
-                return <div key={label}><Icon className="mx-auto h-4 w-4 text-muted-foreground" /><p className="mt-1 text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-semibold">{text}</p></div>;
-              })}
+              {propertySpecs.map(({ Icon, label, text }) => <div key={label}><Icon className="mx-auto h-4 w-4 text-muted-foreground" /><p className="mt-1 text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-semibold">{text}</p></div>)}
             </div>
           ) : product.costSummary ? (
             <section className="rounded-xl border border-success-soft bg-success-tint p-4 text-sm">
