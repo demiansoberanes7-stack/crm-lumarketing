@@ -36,6 +36,7 @@ export function InspectorPanel({
       if (event.key !== "Tab" || !panel || !focusables?.length) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
+      if (!first || !last) return;
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
