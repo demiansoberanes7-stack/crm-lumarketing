@@ -21,14 +21,7 @@ export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 
-  const requested = new URL(req.url).searchParams.get("pipeline") ?? "prospectos";
-  const pipeline = await getVisiblePipeline(
-    session.organizationId,
-    session.userId,
-    session.role,
-    requested
-  );
-  if (!pipeline) return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
+  const requested = new URL(req.url).searchParams.get("pipeline");
 
   const contact = await getContactById(session.organizationId, body.data.contactId);
   if (!contact) {
@@ -36,6 +29,14 @@ export const POST = withAuth(async (session, req: Request) => {
   }
 
   let stageId = body.data.stageId;
+  let pipeline = requested
+    ? await getVisiblePipeline(
+        session.organizationId,
+        session.userId,
+        session.role,
+        requested
+      )
+    : null;
   if (stageId) {
     const db = getDb();
     const [stage] = await db
@@ -53,14 +54,37 @@ export const POST = withAuth(async (session, req: Request) => {
         )
       )
       .limit(1);
+    if (!pipeline && stage) {
+      // Compatibilidad con clientes antiguos: la etapa es la fuente de verdad
+      // del pipeline, siempre que ese pipeline sea visible para la sesión.
+      pipeline = await getVisiblePipeline(
+        session.organizationId,
+        session.userId,
+        session.role,
+        stage.pipeline
+      );
+    }
     if (
+      !pipeline ||
       !stage ||
       (stage.kind !== "open" && stage.kind !== "qualified") ||
       stage.pipeline !== pipeline.key
     ) {
       return apiError(422, "invalid_stage", "La etapa no existe o no admite prospectos nuevos.");
     }
-  } else if (pipeline.key !== "prospectos") {
+  } else {
+    pipeline ??= await getVisiblePipeline(
+      session.organizationId,
+      session.userId,
+      session.role,
+      "prospectos"
+    );
+    if (!pipeline) return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
+  }
+
+  if (!pipeline) return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
+
+  if (!stageId && pipeline.key !== "prospectos") {
     // `createLeadForContact` siembra en `prospectos` cuando no recibe etapa:
     // para cualquier otro pipeline elegimos explícitamente su primera etapa.
     const first = await firstPipelineStage(session.organizationId, pipeline.key);

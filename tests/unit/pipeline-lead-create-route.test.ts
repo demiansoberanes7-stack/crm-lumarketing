@@ -24,7 +24,7 @@ vi.mock("drizzle-orm", () => ({ eq: mocks.eq }));
 vi.mock("@/lib/db", () => ({
   getDb: mocks.getDb,
   schema: {
-    pipelineStage: { id: "stage.id", kind: "stage.kind", organizationId: "stage.organizationId" },
+    pipelineStage: { id: "stage.id", kind: "stage.kind", pipeline: "stage.pipeline", organizationId: "stage.organizationId" },
   },
 }));
 vi.mock("@/lib/db/tenant", () => ({ scoped: mocks.scoped }));
@@ -209,6 +209,20 @@ describe("POST /api/pipeline/leads", () => {
 
     expect(response.status).toBe(409);
     await expect(response.json()).resolves.toMatchObject({ error: { code: "contact_pipeline_conflict" } });
+    expect(mocks.createLeadForContact).toHaveBeenCalledWith(expect.objectContaining({ pipelineKey: "custom_1" }));
+  });
+
+  it("infiere el pipeline desde la etapa para clientes sin query param", async () => {
+    mocks.getVisiblePipeline.mockImplementation(async (_org, _user, _role, key) =>
+      key === "custom_1"
+        ? { id: "pipeline_custom", key: "custom_1", name: "Efrain Torres", ownerUserId: "user_1", isSystem: false }
+        : null
+    );
+    mocks.limit.mockResolvedValue([{ id: "stage_custom", kind: "open", pipeline: "custom_1" }]);
+
+    const response = await request({ contactId: "contact_1", stageId: "stage_custom" });
+
+    expect(response.status).toBe(201);
     expect(mocks.createLeadForContact).toHaveBeenCalledWith(expect.objectContaining({ pipelineKey: "custom_1" }));
   });
 });
