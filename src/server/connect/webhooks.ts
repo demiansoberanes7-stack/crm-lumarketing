@@ -130,12 +130,12 @@ export async function deliverConnectEvent(
         await db.update(schema.connectEvent).set({
           status: "entregado",
           attempts: attempt + 1,
-          lastStatusCode: res.status,
+          lastStatusCode: lastStatus,
           deliveredAt: new Date(),
         }).where(eq(schema.connectEvent.id, deliveryId));
-        return { ok: true, status: res.status, attempts: attempt + 1, ms: Date.now() - started, error: null };
+        return { ok: true, status: lastStatus, attempts: attempt + 1, ms: Date.now() - started, error: null };
       }
-      lastError = `HTTP ${res.status}`;
+      lastError = `HTTP ${lastStatus}`;
     } catch (err) {
       lastError = String(err).slice(0, 200);
     }
