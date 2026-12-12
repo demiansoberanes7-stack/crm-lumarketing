@@ -6,7 +6,6 @@ import { runAgentTurn } from "@/server/ai/pipeline";
 
 const POLL_MS = 1_000;
 const LEASE_MS = 5 * 60_000;
-const STALE_MS = 10 * 60_000;
 
 const workerState = globalThis as typeof globalThis & {
   __agentTurnPoll?: ReturnType<typeof setInterval>;
