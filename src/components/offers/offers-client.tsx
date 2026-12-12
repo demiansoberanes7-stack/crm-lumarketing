@@ -8,7 +8,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/load-error";
+import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
+import { matchesAllTerms } from "@/lib/search";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
@@ -67,7 +69,6 @@ export function OffersClient() {
   const [failed, setFailed] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [detail, setDetail] = useState<Offer | null>(null);
-  const [statusFilter, setStatusFilter] = useState("todas");
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
@@ -98,10 +99,31 @@ export function OffersClient() {
   useEffect(() => { const q = new URLSearchParams(window.location.search).get("q"); if (q) setQuery(q); }, []);
 
   const filtered = useMemo(() => offers.filter((offer) => {
-    if (statusFilter !== "todas" && offer.status !== statusFilter) return false;
-    const text = `${offer.code} ${offer.contactName} ${offer.propertyName} ${offer.propertyCode ?? ""} ${offer.advisorName ?? ""}`.toLowerCase();
-    return !query.trim() || text.includes(query.trim().toLowerCase());
-  }), [offers, query, statusFilter]);
+    const text = [
+      offer.code,
+      offer.propertyCode,
+      offer.contactName,
+      offer.contactType,
+      offer.propertyName,
+      offer.advisorName,
+      offer.status,
+      offer.status === "negociacion" ? "En negociación" : null,
+      offer.currency,
+      formatMoneyCents(offer.askingPriceCents, offer.currency),
+      formatMoneyCents(offer.currentAmountCents, offer.currency),
+      String(Math.round(offer.askingPriceCents / 100)),
+      String(Math.round(offer.currentAmountCents / 100)),
+      offer.updatedAt,
+      new Date(offer.updatedAt).toLocaleString("es-MX", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    ];
+    return matchesAllTerms(query, { text, phone: offer.contactPhone });
+  }), [offers, query]);
 
   const openDetail = useCallback(async (offerId: string) => {
     const response = await fetch(`/api/ofertas/${offerId}`).catch(() => null);
@@ -119,16 +141,12 @@ export function OffersClient() {
         actions={<Button onClick={() => setShowCreate(true)} disabled={!contacts.length || !properties.length}><Plus className="mr-1 h-4 w-4" />Nueva oferta</Button>}
       />
       <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border p-3">
-          <Input aria-label="Buscar ofertas" className="max-w-sm" placeholder="Buscar folio, cliente, propiedad o asesor…" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <select aria-label="Estado de la oferta" className="h-9 rounded-md border bg-card px-2 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option value="todas">Todos los estados</option>
-            <option value="negociacion">En negociación</option>
-            <option value="aceptada">Aceptadas</option>
-            <option value="rechazada">Rechazadas</option>
-          </select>
-          <span className="ml-auto text-xs text-muted-foreground">{filtered.length} ofertas</span>
-        </div>
+        <ModuleSearch
+          value={query}
+          onChange={setQuery}
+          placeholder="Buscar folio, cliente, propiedad, asesor, estado o monto…"
+          resultCount={filtered.length}
+        />
 
         {failed ? (
           <LoadError message="No se pudieron cargar las ofertas." detail="Reintenta para consultar las negociaciones." onRetry={() => void load()} />

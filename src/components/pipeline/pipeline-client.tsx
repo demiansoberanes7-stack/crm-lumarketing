@@ -18,7 +18,6 @@ import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import {
   PIPELINE_LABELS,
   PIPELINE_NOUNS,
-  PIPELINES,
   type PipelineKey,
 } from "@/lib/pipeline";
 import { formatMoneyCents, sumable } from "@/lib/money";
@@ -29,6 +28,7 @@ import { cn, formatPhone } from "@/lib/utils";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,8 +40,39 @@ import { AmountDialog } from "./amount-dialog";
 import { PriorityBadge } from "./priority-picker";
 import { LeadDrawer } from "./lead-drawer";
 import { NewLeadDialog } from "./new-lead-dialog";
+import { NewPipelineDialog } from "./new-pipeline-dialog";
 import { PageHeader } from "@/components/page-header";
 import type { CrmMember } from "@/components/member-picker";
+
+/** Catálogo que devuelve `/api/pipelines` (ya filtrado por visibilidad). */
+export type PipelineDefinitionDto = {
+  id: string;
+  key: string;
+  name: string;
+  ownerUserId: string | null;
+  isSystem: boolean;
+};
+
+async function fetchDefinitions(): Promise<{
+  list: PipelineDefinitionDto[];
+  ok: boolean;
+}> {
+  const res = await fetch("/api/pipelines").catch(() => null);
+  const data = res?.ok
+    ? ((await res.json().catch(() => null)) as { pipelines?: PipelineDefinitionDto[] } | null)
+    : null;
+  return {
+    list: Array.isArray(data?.pipelines) ? data.pipelines : [],
+    ok: Boolean(res?.ok && data),
+  };
+}
+
+/** La URL manda: un link de búsqueda y una recarga deben abrir el mismo pipeline. */
+function syncPipelineParam(key: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("pipeline", key);
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
 
 export type BoardLead = {
   id: string;
@@ -81,8 +112,11 @@ const CHANNEL_FILTERS = [
   { value: "tiktok", label: "TikTok" },
 ] as const;
 
-export function PipelineClient() {
+export function PipelineClient({ role, userId }: { role: string; userId: string }) {
   const [pipeline, setPipeline] = useState<PipelineKey>("prospectos");
+  const [definitions, setDefinitions] = useState<PipelineDefinitionDto[]>([]);
+  const [definitionsReady, setDefinitionsReady] = useState(false);
+  const [definitionsError, setDefinitionsError] = useState(false);
   const [stages, setStages] = useState<StageDto[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [currency, setCurrency] = useState("MXN");
@@ -91,6 +125,7 @@ export function PipelineClient() {
   const [activeLead, setActiveLead] = useState<BoardLead | null>(null);
   const [managing, setManaging] = useState(false);
   const [nuevoAbierto, setNuevoAbierto] = useState(false);
+  const [nuevoPipelineAbierto, setNuevoPipelineAbierto] = useState(false);
   /** Arrastre hacia una etapa perdida, esperando el motivo. */
   const [pendingLoss, setPendingLoss] = useState<{
     leadId: string;
@@ -119,8 +154,14 @@ export function PipelineClient() {
   const [ticketFilter, setTicketFilter] = useState("todos");
   const [pipelineMenuOpen, setPipelineMenuOpen] = useState(false);
 
-  const pipelineLabel = PIPELINE_LABELS[pipeline];
-  const pipelineNoun = PIPELINE_NOUNS[pipeline];
+  const selectedDefinition = definitions.find((def) => def.key === pipeline) ?? null;
+  // El catálogo heredado solo cubre las claves del sistema; el nombre de un
+  // pipeline propio siempre viene de la API.
+  const pipelineLabel = selectedDefinition?.name ?? PIPELINE_LABELS[pipeline] ?? pipeline;
+  const pipelineNoun =
+    selectedDefinition && !selectedDefinition.isSystem
+      ? selectedDefinition.name.toLowerCase()
+      : PIPELINE_NOUNS[pipeline] ?? pipeline.toLowerCase();
   const pipelineItem = pipelineNoun.charAt(0).toUpperCase() + pipelineNoun.slice(1);
 
   const sensors = useSensors(
@@ -138,10 +179,21 @@ export function PipelineClient() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const requestedPipeline = params.get("pipeline");
-    if (requestedPipeline === "prospectos" || requestedPipeline === "clientes") setPipeline(requestedPipeline);
     const search = params.get("search");
     if (search) setQuery(search);
+
+    let alive = true;
+    void fetchDefinitions().then(({ list, ok }) => {
+      if (!alive) return;
+      setDefinitions(list);
+      setDefinitionsError(!ok);
+      setDefinitionsReady(true);
+      const requested = params.get("pipeline");
+      const key = list.find((def) => def.key === requested)?.key ?? list[0]?.key ?? "prospectos";
+      setPipeline(key);
+      syncPipelineParam(key);
+    });
+    return () => { alive = false; };
   }, []);
 
   // Leads filtrados por canal y fechas (client-side, preserva el DnD optimista)
@@ -199,8 +251,10 @@ export function PipelineClient() {
   }, [pipeline]);
 
   useEffect(() => {
-    void refetch();
-  }, [refetch]);
+    // Esperamos al catálogo: así nunca pedimos una clave invisible (ni la
+    // dibujamos como tablero vacío) antes de saber cuáles puede ver la sesión.
+    if (definitionsReady) void refetch();
+  }, [definitionsReady, refetch]);
 
   function onDragStart(event: DragStartEvent) {
     const lead = leads.find((l) => l.id === event.active.id);
@@ -326,6 +380,8 @@ export function PipelineClient() {
   function seleccionarPipeline(next: PipelineKey) {
     if (next === pipeline) return;
     setPipeline(next);
+    syncPipelineParam(next);
+    setPipelineMenuOpen(false);
     setAbiertoId(null);
     setActiveLead(null);
     setPendingLoss(null);
@@ -349,6 +405,20 @@ export function PipelineClient() {
     seleccionarPipeline(next);
   }
 
+  /** Tras crear un pipeline: refrescar el catálogo y dejarlo seleccionado. */
+  async function refreshDefinitions(selectKey?: string) {
+    const { list, ok } = await fetchDefinitions();
+    setDefinitions(list);
+    setDefinitionsError(!ok);
+    setDefinitionsReady(true);
+    if (selectKey && list.some((def) => def.key === selectKey)) {
+      if (selectKey === pipeline) void refetch();
+      else seleccionarPipeline(selectKey);
+    } else {
+      void refetch();
+    }
+  }
+
   return (
     <div className="flex h-full flex-col">
       <PageHeader
@@ -370,23 +440,55 @@ export function PipelineClient() {
                 <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", pipelineMenuOpen && "rotate-180")} aria-hidden />
               </button>
               {pipelineMenuOpen && (
-                <div role="menu" aria-label="Pipelines disponibles" className="absolute right-0 top-full z-50 mt-2 min-w-full overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
-                  {PIPELINES.map((key) => (
+                <div role="menu" aria-label="Pipelines disponibles" className="absolute right-0 top-full z-50 mt-2 min-w-[220px] overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
+                  {definitions.map((def) => (
                     <button
-                      key={key}
+                      key={def.id}
                       type="button"
                       role="menuitemradio"
-                      aria-checked={pipeline === key}
+                      aria-checked={pipeline === def.key}
                       onClick={() => {
-                        seleccionarPipeline(key);
+                        seleccionarPipeline(def.key);
                         setPipelineMenuOpen(false);
                       }}
                       className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-foreground hover:bg-accent"
                     >
-                      <span>{PIPELINE_LABELS[key]}</span>
-                      {pipeline === key && <Check className="h-4 w-4 text-success-text" aria-hidden />}
+                      <span className="truncate">{def.name}</span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {def.ownerUserId === userId && (
+                          <span className="text-[10px] font-medium text-brand-text">Tuyo</span>
+                        )}
+                        {pipeline === def.key && <Check className="h-4 w-4 text-success-text" aria-hidden />}
+                      </span>
                     </button>
                   ))}
+                  {!definitionsReady && (
+                    <p className="px-3 py-2 text-xs text-muted-foreground">Cargando pipelines…</p>
+                  )}
+                  {definitionsReady && definitions.length === 0 && (
+                    <div className="px-3 py-2">
+                      <p className="text-xs text-danger-text">
+                        {definitionsError
+                          ? "No se pudieron cargar los pipelines."
+                          : "No hay pipelines visibles."}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPipelineMenuOpen(false);
+                          void refreshDefinitions();
+                        }}
+                        className="mt-1 text-xs text-muted-foreground underline hover:text-foreground"
+                      >
+                        Reintentar
+                      </button>
+                    </div>
+                  )}
+                  <p className="border-t px-3 py-2 text-[11px] text-muted-foreground">
+                    {canManageTeam(role)
+                      ? "Ves todos los pipelines de la organización."
+                      : "Ves los pipelines del sistema y los que creas."}
+                  </p>
                 </div>
               )}
             </div>
@@ -403,6 +505,9 @@ export function PipelineClient() {
             </div>
             <Button size="sm" onClick={() => setNuevoAbierto(true)}>
               <Plus className="h-4 w-4" /> Nuevo {pipelineItem}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setNuevoPipelineAbierto(true)}>
+              <Plus className="h-4 w-4" /> Nuevo pipeline
             </Button>
             <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
               <Settings2 className="h-4 w-4" /> Gestionar etapas
@@ -626,6 +731,7 @@ export function PipelineClient() {
         <LeadDrawer
           lead={abierto}
           stages={stages}
+          pipelines={definitions}
           members={advisors}
           currency={currency}
           onClose={() => setAbiertoId(null)}
@@ -677,6 +783,16 @@ export function PipelineClient() {
           onCreated={() => {
             setNuevoAbierto(false);
             void refetch();
+          }}
+        />
+      )}
+
+      {nuevoPipelineAbierto && (
+        <NewPipelineDialog
+          onClose={() => setNuevoPipelineAbierto(false)}
+          onCreated={(key) => {
+            setNuevoPipelineAbierto(false);
+            void refreshDefinitions(key);
           }}
         />
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Archive, ArchiveRestore, Plus, Settings2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,8 @@ import { ProjectTypePicker } from "./project-type-picker";
 import { ProjectWizard } from "./project-wizard";
 import { ProjectDetail } from "./project-detail";
 import { PageHeader } from "@/components/page-header";
+import { ModuleSearch } from "@/components/module-search";
+import { matchesAllTerms } from "@/lib/search";
 import {
   PROJECT_STATUS_BADGE,
   PROJECT_STATUS_LABELS,
@@ -28,9 +30,18 @@ interface Project {
   /** Etiqueta congelada del proceso con el que nació el proyecto. */
   projectTypeLabel?: string | null;
   status: ProjectStatus;
+  estado?: string | null;
   avance: number;
   prioridad: string | null;
-  riesgo: string | null;
+  riesgo?: string | null;
+  notas?: string | null;
+  assignedUserId?: string | null;
+  stageId?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  nextMeetingAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
   archivedAt: string | null;
 }
 
@@ -39,12 +50,14 @@ export function ProjectsClient() {
   const [archivedProjects, setArchivedProjects] = useState<Project[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [showNewProject, setShowNewProject] = useState(false);
-  const [showTemplates, setShowTemplates] = useState(false);
   const [wizardProject, setWizardProject] = useState<string | null>(null);
   const [wizardStep, setWizardStep] = useState(0);
   const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState({ active: false, archived: false });
+  const [query, setQuery] = useState("");
+  const [clientNames, setClientNames] = useState<Record<string, string>>({});
+  const [memberNames, setMemberNames] = useState<Record<string, string>>({});
 
   const refetch = useCallback(async () => {
     const [activeRes, archivedRes] = await Promise.all([
@@ -70,6 +83,25 @@ export function ProjectsClient() {
     setSelectedTask(params.get("taskId"));
     void refetch();
   }, [refetch]);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      fetch("/api/contacts?limit=200").then((res) => res.ok ? res.json() : null).catch(() => null),
+      fetch("/api/members").then((res) => res.ok ? res.json() : null).catch(() => null),
+    ]).then(([contactsData, membersData]) => {
+      if (!active) return;
+      const contacts = (contactsData as { contacts?: { id: string; name: string }[] } | null)?.contacts;
+      if (Array.isArray(contacts)) {
+        setClientNames(Object.fromEntries(contacts.map((c) => [c.id, c.name])));
+      }
+      const members = (membersData as { members?: { userId: string; name: string }[] } | null)?.members;
+      if (Array.isArray(members)) {
+        setMemberNames(Object.fromEntries(members.map((m) => [m.userId, m.name])));
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   function openProject(projectId: string, taskId?: string | null) {
     setSelectedProject(projectId);
@@ -109,7 +141,34 @@ export function ProjectsClient() {
     );
   }
 
-  const displayedProjects = showArchived ? archivedProjects : projects;
+  const displayedProjects = (showArchived ? archivedProjects : projects).filter((p) =>
+    matchesAllTerms(query, {
+      text: [
+        p.code,
+        p.name,
+        p.service,
+        p.projectType,
+        projectTypeLabel(p),
+        p.status,
+        PROJECT_STATUS_LABELS[p.status],
+        p.estado,
+        p.prioridad,
+        p.riesgo,
+        p.notas,
+        p.contactId,
+        p.contactId ? clientNames[p.contactId] : null,
+        p.assignedUserId,
+        p.assignedUserId ? memberNames[p.assignedUserId] : null,
+        p.stageId,
+        p.startDate,
+        p.endDate,
+        p.nextMeetingAt,
+        p.createdAt,
+        p.updatedAt,
+        p.archivedAt ? "archivado" : null,
+      ],
+    })
+  );
 
   return (
     <div className="flex h-full flex-col">
@@ -118,17 +177,21 @@ export function ProjectsClient() {
         title="Proyectos"
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={() => setShowTemplates(true)}>
-              <Settings2 className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Procesos
-            </Button>
             <Button size="sm" onClick={() => setShowNewProject(true)}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               Nuevo Proyecto
             </Button>
           </>
         }
-      />
+      >
+        <ModuleSearch
+          className="mt-3"
+          value={query}
+          onChange={setQuery}
+          placeholder="Buscar proyecto, código, cliente, servicio o estado…"
+          resultCount={displayedProjects.length}
+        />
+      </PageHeader>
 
       {/* Tabs */}
       <div className="flex gap-1 border-b px-4 sm:px-6">
@@ -164,14 +227,25 @@ export function ProjectsClient() {
           />
         ) : displayedProjects.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <p className="text-sm font-medium">
-              {showArchived ? "Sin proyectos archivados" : "Sin proyectos"}
-            </p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              {showArchived
-                ? "Los proyectos archivados aparecerán aquí."
-                : "Crea tu primer proyecto para comenzar a dar seguimiento a tus servicios."}
-            </p>
+            {query.trim() ? (
+              <>
+                <p className="text-sm font-medium">Sin resultados</p>
+                <p className="max-w-sm text-xs text-muted-foreground">
+                  Ningún proyecto coincide con «{query.trim()}».
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-medium">
+                  {showArchived ? "Sin proyectos archivados" : "Sin proyectos"}
+                </p>
+                <p className="max-w-sm text-xs text-muted-foreground">
+                  {showArchived
+                    ? "Los proyectos archivados aparecerán aquí."
+                    : "Crea tu primer proyecto para comenzar a dar seguimiento a tus servicios."}
+                </p>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-2">
@@ -271,10 +345,6 @@ export function ProjectsClient() {
             void refetch();
           }}
         />
-      )}
-
-      {showTemplates && (
-        <ProjectTypePicker manageOnly onClose={() => setShowTemplates(false)} onCreated={() => setShowTemplates(false)} />
       )}
 
       {wizardProject && (

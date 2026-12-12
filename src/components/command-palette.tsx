@@ -6,8 +6,8 @@ import { Loader2, Search } from "lucide-react";
 import { NAV_FOOTER, navItemsFor, type NavItem, type NavPreferences } from "@/config/nav";
 import { cn } from "@/lib/utils";
 
-type DataResult = { id: string; kind: string; title: string; detail: string; href: string };
-type PaletteResult = { id: string; kind: "module" | "data"; label: string; detail: string; href: string; icon?: NavItem["icon"] };
+type DataResult = { id: string; kind: string; module?: string; title: string; detail: string; href: string };
+type PaletteResult = { id: string; kind: "module" | "data"; label: string; detail: string; href: string; icon?: NavItem["icon"]; module?: string };
 
 function normalize(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -44,7 +44,7 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
   );
   const paletteResults = useMemo<PaletteResult[]>(() => [
     ...moduleResults.map((item) => ({ id: item.href, kind: "module" as const, label: item.label, detail: item.href, href: item.href, icon: item.icon })),
-    ...dataResults.map((item) => ({ id: `${item.kind}:${item.id}`, kind: "data" as const, label: item.title, detail: `${item.kind} · ${item.detail}`, href: item.href })),
+    ...dataResults.map((item) => ({ id: `${item.kind}:${item.id}`, kind: "data" as const, label: item.title, detail: item.detail, href: item.href, module: item.module ?? item.kind })),
   ], [dataResults, moduleResults]);
 
   const close = useCallback(() => {
@@ -147,7 +147,7 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
                   <span className="block truncate">{item.label}</span>
                   <span className="block truncate text-[10.5px] text-text-3">{item.detail}</span>
                 </span>
-                {item.kind === "data" && <span className="rounded-full border px-1.5 py-0.5 text-[9px] uppercase text-muted-foreground">Registro</span>}
+                {item.kind === "data" && <span className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">{item.module}</span>}
               </button>
             );
           })}

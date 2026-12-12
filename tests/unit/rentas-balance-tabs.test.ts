@@ -10,10 +10,12 @@ const modulo = readFileSync(
 const nav = readFileSync(path.join(RAIZ, "src", "config", "nav.ts"), "utf8");
 
 describe("Rentas y Balance", () => {
-  it("ofrece las pestañas Crédito, Balance y Resumen", () => {
-    expect(modulo).toContain('id: "rentas", label: "Crédito"');
+  it("ofrece Balance primero, luego Crédito y Resumen", () => {
     expect(modulo).toContain('id: "balance", label: "Balance"');
+    expect(modulo).toContain('id: "rentas", label: "Crédito"');
     expect(modulo).toContain('id: "resumen", label: "Resumen"');
+    expect(modulo.indexOf('id: "balance"')).toBeLessThan(modulo.indexOf('id: "rentas"'));
+    expect(modulo).toContain('useState<Tab>("balance")');
     expect(modulo).toContain("data-rentas-tab={item.id}");
     expect(modulo).toContain("data-rentas-panel={tab}");
   });

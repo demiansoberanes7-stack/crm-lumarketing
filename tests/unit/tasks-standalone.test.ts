@@ -16,8 +16,10 @@ describe("tareas sueltas", () => {
     expect(filas).toContain("/api/tareas/${task.id}");
   });
 
-  it("el filtro incluye la opción Sin proyecto", () => {
+  it("mantiene las tareas sueltas visibles y buscables sin filtros", () => {
     const cliente = leer("src", "components", "tasks", "tasks-client.tsx");
-    expect(cliente).toContain('__sin_proyecto__');
+    expect(cliente).toContain("Sin proyecto");
+    expect(cliente).toContain("matchesAllTerms");
+    expect(cliente).not.toContain("__sin_proyecto__");
   });
 });

@@ -4,35 +4,38 @@ import { useCallback, useEffect, useState } from "react";
 import { useEvents } from "@/components/use-events";
 
 /**
- * Total de mensajes sin leer en la Bandeja. Lo usan el badge del menú y la
- * campana de la cabecera: cada instancia consulta una vez y se suscribe a los
- * eventos SSE para mantenerse al día.
- *
- * Pide solo la cifra (`/api/conversations/unread`): antes traía la lista
- * entera de conversaciones solo para sumar `unreadCount` en el cliente.
+ * Total de mensajes sin leer. Lo usan el badge del menú y la campana de la
+ * cabecera: suma WhatsApp (`/api/conversations/unread`) y correo
+ * (`/api/email/stats`), porque la Bandeja mezcla ambos canales.
  *
  * Devuelve `null` cuando el total no se pudo leer. Un `0` es una afirmación
  * («nadie está esperando»), y con un 500 se leía justo eso: la Bandeja llena
- * y el contador apagado. `null` se pinta como si no hubiera badge, que es lo
- * que significa no saberlo.
+ * y el contador apagado. `null` se pinta como si no hubiera badge.
  */
 export function useUnreadCount(): number | null {
   const [unread, setUnread] = useState<number | null>(null);
 
   const refetch = useCallback(async () => {
-    const res = await fetch("/api/conversations/unread").catch(() => null);
-    const data = res?.ok
-      ? ((await res.json().catch(() => null)) as { unread?: number } | null)
-      : null;
-    if (typeof data?.unread !== "number") {
+    const [conversaciones, correo] = await Promise.all([
+      fetch("/api/conversations/unread").catch(() => null),
+      fetch("/api/email/stats").catch(() => null),
+    ]);
+    const total = await Promise.all([conversaciones, correo].map(async (res) => {
+      if (!res?.ok) return null;
+      const data = (await res.json().catch(() => null)) as { unread?: number } | null;
+      return typeof data?.unread === "number" ? data.unread : null;
+    }));
+    if (total.every((value) => value === null)) {
       setUnread(null);
       return;
     }
-    setUnread(data.unread);
+    setUnread(total.reduce<number>((sum, value) => sum + (value ?? 0), 0));
   }, []);
 
   useEffect(() => {
     void refetch();
+    const timer = window.setInterval(() => void refetch(), 60_000);
+    return () => window.clearInterval(timer);
   }, [refetch]);
 
   useEvents({

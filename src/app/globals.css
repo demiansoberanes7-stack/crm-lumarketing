@@ -22,17 +22,17 @@
        Es la relación de la referencia (fondo #FAFAFA, tarjeta #FFFFFF): sin
        `--bg-app` el lienzo y las tarjetas eran el mismo blanco y los paneles
        solo se distinguían por el borde. */
-    --bg-app: #fafafa;
+    --bg-app: #f4f4f6;
     --bg: #ffffff;
-    --bg-subtle: #fafafa;
-    --bg-panel: #f5f5f5;
-    --bg-hover: #f4f4f4;
+    --bg-subtle: #f8f8fa;
+    --bg-panel: #f0f0f3;
+    --bg-hover: #ebebef;
     --text: #171717;
     --text-2: #737373;
     --text-3: #a3a3a3;
     --text-4: #d4d4d8;
-    --border: #eeeeee;
-    --border-strong: #e5e5e5;
+    --border: #e6e6ea;
+    --border-strong: #d4d4d8;
 
     /* Chat: entrante en gris neutro, saliente en el acento de marca */
     --chat-bg: #fafafa;
@@ -102,7 +102,7 @@
     --overlay: rgba(10, 10, 10, 0.5);
     --knob: #ffffff;
     /* Cabecera translúcida (Tailwind 3 no aplica opacidad a var()). */
-    --header-bg: rgba(255, 255, 255, 0.85);
+    --header-bg: rgba(244, 244, 246, 0.88);
 
     /* Radios: la escala separa CONTROLES de SUPERFICIES. Antes `rounded-lg`
        (botones, campos, renglón del menú) y `rounded-xl` (tarjetas) apuntaban
@@ -130,17 +130,17 @@
     color-scheme: dark;
 
     /* Neutros: escala zinc oscura, chrome Vercel */
-    --bg-app: #000000;
-    --bg: #0a0a0a;
-    --bg-subtle: #000000;
-    --bg-panel: #141414;
-    --bg-hover: #1a1a1a;
-    --text: #ededed;
+    --bg-app: #090a0b;
+    --bg: #151617;
+    --bg-subtle: #111214;
+    --bg-panel: #1b1c1e;
+    --bg-hover: #232427;
+    --text: #f5f5f5;
     --text-2: #a1a1aa;
     --text-3: #71717a;
     --text-4: #52525b;
-    --border: #262626;
-    --border-strong: #333333;
+    --border: #2a2b2e;
+    --border-strong: #3a3b3f;
 
     /* Chat */
     --chat-bg: #000000;
@@ -202,7 +202,7 @@
 
     --overlay: rgba(0, 0, 0, 0.7);
     --knob: #d4d4d8;
-    --header-bg: rgba(10, 10, 10, 0.85);
+    --header-bg: rgba(9, 10, 11, 0.88);
 
     /* Sombras: sobre oscuro necesitan más negro para leerse */
     --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.5);
@@ -1139,14 +1139,14 @@ body {
   --font-sans: var(--font-poppins), sans-serif;
   --font-mono: var(--font-poppins), sans-serif;
 
-  --color-surface: #ffffff;
+  --color-surface: #f4f4f6;
   --color-surface-bright: #ffffff;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f9fafb;
-  --color-surface-container: #f3f4f6;
-  --color-surface-container-high: #e5e7eb;
-  --color-surface-container-highest: #d1d5db;
-  --color-surface-dim: #e5e7eb;
+  --color-surface-container-low: #f8f8fa;
+  --color-surface-container: #f0f0f3;
+  --color-surface-container-high: #e8e8ec;
+  --color-surface-container-highest: #dcdce2;
+  --color-surface-dim: #e8e8ec;
 
   --color-primary: #374151;
   --color-primary-container: #4b5563;
@@ -1209,7 +1209,7 @@ body {
   --text-4: var(--color-outline-variant);
   --border: var(--color-outline-variant);
   --border-strong: var(--color-outline);
-  --header-bg: rgba(255, 255, 255, 0.88);
+  --header-bg: rgba(244, 244, 246, 0.88);
 
   --accent: var(--color-primary);
   --accent-hover: var(--color-primary-container);
@@ -1239,14 +1239,14 @@ body {
 
 :root[data-theme="dark"],
 .dark {
-  --color-surface: #0b0f17;
-  --color-surface-bright: #111827;
-  --color-surface-container-lowest: #1f2937;
-  --color-surface-container-low: #111827;
-  --color-surface-container: #1f2937;
-  --color-surface-container-high: #374151;
-  --color-surface-container-highest: #4b5563;
-  --color-surface-dim: #030712;
+  --color-surface: #090a0b;
+  --color-surface-bright: #151617;
+  --color-surface-container-lowest: #1d1e20;
+  --color-surface-container-low: #111214;
+  --color-surface-container: #1b1c1e;
+  --color-surface-container-high: #242527;
+  --color-surface-container-highest: #303134;
+  --color-surface-dim: #050506;
 
   --color-primary: #9ca3af;
   --color-primary-container: #4b5563;
@@ -1283,7 +1283,7 @@ body {
   --text-4: var(--color-outline-variant);
   --border: var(--color-outline-variant);
   --border-strong: var(--color-outline);
-  --header-bg: rgba(17, 24, 39, 0.88);
+  --header-bg: rgba(9, 10, 11, 0.88);
 
   --accent: var(--color-primary);
   --accent-hover: var(--color-primary-accent);
@@ -1306,7 +1306,12 @@ body {
     background-repeat: no-repeat;
     background-position: right 12px center;
     background-size: 16px;
-    padding-right: 38px;
+    /* Los utilitarios px-2/p-2 no deben comerse el hueco de la flecha: sin
+       esto el texto se dibuja encima del icono y parece un botón roto. */
+    padding-right: 38px !important;
+    min-width: 0;
+    max-width: 100%;
+    text-overflow: ellipsis;
   }
 
   :root[data-theme="dark"] select,

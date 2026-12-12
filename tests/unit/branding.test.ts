@@ -11,7 +11,7 @@ import {
   resolveAccentSet,
 } from "@/lib/branding";
 
-const DARK_BG = "#0a0a0a";
+const DARK_BG = "#151617";
 
 /** Contraste WCAG entre dos hex, para afirmar sobre legibilidad y no sobre
  *  valores concretos: lo que importa es que se LEA, no que dé cierto color. */

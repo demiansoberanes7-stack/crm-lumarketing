@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
   Pencil,
   Plus,
-  Search,
   Star,
   Trash2,
   X,
@@ -19,7 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/load-error";
+import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
+import { matchesAllTerms } from "@/lib/search";
 
 const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
   SUPPLIER_CATEGORIES.map((c) => [c.value, c.label])
@@ -237,19 +238,12 @@ export function SuppliersClient() {
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([]);
   const [listFailed, setListFailed] = useState(false);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SupplierDto | null>(null);
   const [viewing, setViewing] = useState<SupplierDto | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const refetch = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (category) params.set("category", category);
-    if (showArchived) params.set("archived", "1");
-    const res = await fetch(`/api/suppliers?${params}`).catch(() => null);
+    const res = await fetch("/api/suppliers?archived=1").catch(() => null);
     if (!res?.ok) {
       setListFailed(true);
       return;
@@ -257,17 +251,33 @@ export function SuppliersClient() {
     const data = (await res.json()) as { suppliers: SupplierDto[] };
     setSuppliers(data.suppliers);
     setListFailed(false);
-  }, [query, category, showArchived]);
+  }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => void refetch(), 250);
-    return () => clearTimeout(t);
+    void refetch();
   }, [refetch]);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("q");
     if (q) setQuery(q);
   }, []);
+
+  const visible = suppliers.filter((supplier) =>
+    matchesAllTerms(query, {
+      text: [
+        supplier.name,
+        supplier.tradeName,
+        supplier.contactName,
+        supplier.rfc,
+        supplier.email,
+        supplier.category,
+        supplier.category ? CATEGORY_LABELS[supplier.category] ?? supplier.category : null,
+        supplier.address,
+        supplier.archivedAt ? "Archivado" : "Activo",
+      ],
+      phone: supplier.phone,
+    })
+  );
 
   async function patch(id: string, body: Record<string, unknown>) {
     await fetch(`/api/suppliers/${id}`, {
@@ -290,47 +300,28 @@ export function SuppliersClient() {
         module="Operación · Proveedores"
         title="Proveedores"
         actions={
-          <>
-            <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
-              <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nuevo proveedor
-            </Button>
-            <label className="flex items-center gap-2 text-xs text-text-2">
-              <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} className="accent-primary" />
-              Archivados
-            </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="rounded-md border bg-background px-2 py-1.5 text-xs"
-            >
-              <option value="">Todas las categorias</option>
-              {SUPPLIER_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>{c.label}</option>
-              ))}
-            </select>
-            <div className="relative w-full sm:w-auto">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                ref={inputRef}
-                placeholder="Buscar proveedor..."
-                defaultValue=""
-                onChange={(e) => setQuery(e.target.value)}
-                className="w-full pl-8 sm:w-72"
-              />
-            </div>
-          </>
+          <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
+            <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+            Nuevo proveedor
+          </Button>
         }
       />
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <ModuleSearch
+          className="mb-4"
+          value={query}
+          onChange={setQuery}
+          placeholder="Buscar proveedor, RFC, teléfono, categoría o estado…"
+          resultCount={visible.length}
+        />
         {listFailed && suppliers.length === 0 ? (
           <LoadError
             message="No se pudo leer la lista de proveedores."
             detail="No es que no estén dados de alta: la lista no llegó. Reintenta."
             onRetry={() => void refetch()}
           />
-        ) : suppliers.length === 0 ? (
+        ) : visible.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             <p className="text-sm font-medium">Sin proveedores</p>
             <p className="max-w-sm text-xs text-muted-foreground">

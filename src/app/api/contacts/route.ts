@@ -1,10 +1,10 @@
-import { and, desc, eq, inArray, isNull, isNotNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, isNotNull, or, sql, type AnyColumn } from "drizzle-orm";
 import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
-import { digitsOnly, normalizeText } from "@/lib/search";
+import { digitsOnly, normalizeForSearch } from "@/lib/search";
 import { createContact, serializeContact } from "@/server/contacts";
 import { ensureReadSchema } from "@/server/read-schema";
 
@@ -76,27 +76,48 @@ export const GET = withAuth(async (session, req: Request) => {
   const qDigits = q ? digitsOnly(q) : "";
   // El patrón viaja normalizado igual que la columna, y con los comodines de
   // LIKE escapados para que un "%" tecleado no liste todo.
-  const qLike = q ? normalizeText(q).replace(/[\\%_]/g, "\\$&") : "";
+  const qNormalized = q ? normalizeForSearch(q) : "";
+  const qLike = qNormalized.replace(/[\\%_]/g, "\\$&");
+  const normalized = (column: AnyColumn) =>
+    sql`lower(translate(${column}, ${UNACCENT_FROM}, ${UNACCENT_TO}))`;
+  const statusTerms = [
+    { value: "cliente", condition: isNotNull(schema.contact.customerSince) },
+    { value: "prospecto", condition: isNull(schema.contact.customerSince) },
+    ...(["activo", "pausado", "cerrado", "perdido"] as const).map((value) => ({
+      value,
+      condition: eq(schema.contact.customerStatus, value),
+    })),
+  ];
   const search =
     q && q.length > 0
       ? or(
-          sql`lower(translate(${schema.contact.name}, ${UNACCENT_FROM}, ${UNACCENT_TO}))
-              like ${`%${qLike}%`}`,
+          sql`${normalized(schema.contact.name)} like ${`%${qLike}%`}`,
+          sql`${normalized(schema.contact.notes)} like ${`%${qLike}%`}`,
+          sql`${normalized(schema.contact.rfc)} like ${`%${qLike}%`}`,
+          sql`${normalized(schema.contact.address)} like ${`%${qLike}%`}`,
           // Un dígito suelto barrería el directorio entero: mínimo 3.
           qDigits.length >= 3
             ? sql`regexp_replace(coalesce(${schema.contact.phone}, ''), '\\D', '', 'g')
                   like ${`%${qDigits}%`}`
-            : undefined
+            : undefined,
+          ...statusTerms
+            .filter((term) => qNormalized.includes(term.value))
+            .map((term) => term.condition)
         )
       : undefined;
 
   // El filtro de etapa se aplica ANTES del límite: si no, un contacto de la
   // etapa buscada podría quedar fuera por el corte de 200. Las oportunidades
-  // archivadas no son etapa actual.
-  const stageContactIds = stage
+  // archivadas no son etapa actual. La misma regla sirve para buscar la etapa
+  // por texto, ahora que el único filtro visible es el buscador.
+  const explicitStageIds = stage
     ? leadStages.filter((r) => r.stageName === stage).map((r) => r.contactId)
     : null;
-  if (stageContactIds?.length === 0) return Response.json({ contacts: [] });
+  const textStageIds = !stage && qNormalized
+    ? leadStages.filter((r) => normalizeForSearch(r.stageName ?? "").includes(qNormalized)).map((r) => r.contactId)
+    : [];
+  const stageContactIds = explicitStageIds ?? (textStageIds.length > 0 ? textStageIds : null);
+  if (explicitStageIds?.length === 0) return Response.json({ contacts: [] });
 
   const rows = await db
     .select()

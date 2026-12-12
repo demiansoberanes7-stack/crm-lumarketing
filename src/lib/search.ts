@@ -14,6 +14,14 @@ export function normalizeText(value: string): string {
   return value.toLowerCase().normalize("NFD").replace(DIACRITICS, "");
 }
 
+/** Normalización específica del filtro de módulos: sin puntuación ni espacios dobles. */
+export function normalizeForSearch(value: string): string {
+  return normalizeText(value)
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
 export function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
 }
@@ -39,4 +47,25 @@ export function matchesQuery(
   const queryDigits = digitsOnly(query);
   if (queryDigits.length < MIN_PHONE_DIGITS || !fields.phone) return false;
   return digitsOnly(fields.phone).includes(queryDigits);
+}
+
+/**
+ * Filtro de módulo: todas las palabras deben coincidir, en texto o en los
+ * dígitos del teléfono. Así `casa tijuana` y `LMK-PLY-110` funcionan igual
+ * que un número pegado con espacios o guiones.
+ */
+export function matchesAllTerms(
+  query: string,
+  fields: { text?: (string | null | undefined)[]; phone?: string | null }
+): boolean {
+  const terms = normalizeForSearch(query).split(" ").filter(Boolean);
+  if (!terms.length) return true;
+  const text = (fields.text ?? [])
+    .filter((value): value is string => value != null)
+    .map(normalizeForSearch)
+    .join(" ");
+  const phone = fields.phone ? digitsOnly(fields.phone) : "";
+  return terms.every(
+    (term) => text.includes(term) || (phone.length > 0 && phone.includes(term))
+  );
 }

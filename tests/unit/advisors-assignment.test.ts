@@ -17,7 +17,8 @@ describe("Asesores = miembros del equipo", () => {
   it("inventario toma el asesor del equipo y lo conserva en la ficha", () => {
     const catalog = read("src", "components", "catalog", "catalog-client.tsx");
     expect(catalog).toContain('fetch("/api/members")');
-    expect(catalog).toContain("members.map((member) => member.name || member.email)");
+    expect(catalog).toContain("members.map((member) =>");
+    expect(catalog).toContain("member.name || member.email");
     expect(catalog).toContain('id="prod-asesor"');
     expect(catalog).toContain("asesorId: member?.userId ?? \"\"");
     expect(catalog).toContain('asesorId: "asesorId"');

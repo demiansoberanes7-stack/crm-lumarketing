@@ -1,11 +1,11 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { withAuth } from "@/lib/api";
+import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { isPipeline } from "@/lib/pipeline";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
 import { listPipelineStages } from "@/server/leads/pipeline";
+import { getVisiblePipeline } from "@/server/pipelines";
 import { ensureReadSchema } from "@/server/read-schema";
 
 export const dynamic = "force-dynamic";
@@ -14,10 +14,17 @@ export const dynamic = "force-dynamic";
 export const GET = withAuth(async (session, req: Request) => {
   await ensureReadSchema();
   const db = getDb();
-  const requested = new URL(req.url).searchParams.get("pipeline");
-  const pipeline = isPipeline(requested) ? requested : "prospectos";
+  const requested = new URL(req.url).searchParams.get("pipeline") ?? "prospectos";
+  const pipeline = await getVisiblePipeline(
+    session.organizationId,
+    session.userId,
+    session.role,
+    requested
+  );
+  if (!pipeline) return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
+  const key = pipeline.key;
 
-  const stages = await listPipelineStages(session.organizationId, pipeline);
+  const stages = await listPipelineStages(session.organizationId, key);
 
   const leads = await db
     .select({
@@ -53,7 +60,7 @@ export const GET = withAuth(async (session, req: Request) => {
           isNull(schema.lead.archivedAt),
           eq(schema.contact.isDraft, false)
         ),
-        eq(schema.pipelineStage.pipeline, pipeline)
+        eq(schema.pipelineStage.pipeline, key)
       )
     )
     .orderBy(asc(schema.lead.position));

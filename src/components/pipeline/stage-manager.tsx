@@ -81,7 +81,7 @@ export function StageManager({
     await fetch("/api/pipeline/stages/reorder", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ids }),
+      body: JSON.stringify({ pipeline, ids }),
     }).catch(() => null);
     onChanged();
   }

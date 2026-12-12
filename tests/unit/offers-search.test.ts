@@ -32,5 +32,24 @@ describe("ofertas y búsqueda global", () => {
     expect(route).toContain("escapeLike");
     expect(palette).toContain("/api/search?q=");
     expect(palette).toContain("matchesLetters");
+    expect(route).toContain("module: string");
+    expect(palette).toContain("item.module");
+    expect(palette).not.toContain(">Registro<");
+  });
+
+  it("ofertas y cotizaciones filtran solo con ModuleSearch", () => {
+    const offers = leer("src", "components", "offers", "offers-client.tsx");
+    const quotes = leer("src", "components", "quotes", "quotes-client.tsx");
+    expect(offers).toContain("<ModuleSearch");
+    expect(offers).toContain('placeholder="Buscar folio, cliente, propiedad, asesor, estado o monto…"');
+    expect(offers).toContain("matchesAllTerms(");
+    expect(offers).not.toContain("statusFilter");
+    expect(offers).not.toContain('aria-label="Estado de la oferta"');
+    expect(offers).not.toContain("Buscar folio, cliente, propiedad o asesor…");
+    expect(quotes).toContain("<ModuleSearch");
+    expect(quotes).toContain('placeholder="Buscar folio, cliente, producto, estado o monto…"');
+    expect(quotes).toContain("matchesAllTerms(");
+    expect(quotes).not.toContain('aria-label="Buscar cotizaciones"');
+    expect(quotes).not.toContain("Buscar folio o cliente…");
   });
 });

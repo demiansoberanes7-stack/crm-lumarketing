@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MemberPicker } from "@/components/member-picker";
 import { formatMoneyCents } from "@/lib/money";
+import { ModuleSearch } from "@/components/module-search";
+import { matchesAllTerms } from "@/lib/search";
 
 interface Contrato {
   id: string;
@@ -76,7 +78,6 @@ export function RentasClient() {
   const [debt, setDebt] = useState({ concept: "", amount: "", dueDate: "", contractId: "", contactId: "" });
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [estatus, setEstatus] = useState("todos");
   const [payingId, setPayingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -203,10 +204,20 @@ export function RentasClient() {
   });
   const rows = cargos.filter((cargo) => {
     const contrato = contratos.find((c) => c.id === cargo.rentalContractId);
-    const text = `${cargo.concept} ${contrato?.contactName ?? contrato?.tenantName ?? ""} ${contrato?.propertyName ?? ""}`.toLowerCase();
-    if (search.trim() && !text.includes(search.trim().toLowerCase())) return false;
-    if (estatus !== "todos" && cargo.status !== estatus) return false;
-    return true;
+    return matchesAllTerms(search, {
+      text: [
+        cargo.concept,
+        cargo.status,
+        cargo.dueDate,
+        contrato?.contactName,
+        contrato?.tenantName,
+        contrato?.propertyName,
+        contrato?.assignedUserName,
+        contrato?.startDate,
+        contrato?.endDate,
+        formatCurrency(cargo.totalAmount, contrato?.currency),
+      ],
+    });
   });
   const destacado = contratos[0] ?? null;
 
@@ -297,16 +308,16 @@ export function RentasClient() {
 
       {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
 
-      <div data-credito-filtros className="flex flex-wrap items-center gap-2 rounded-xl border p-3">
-        <Input aria-label="Filtrar créditos" placeholder="Filtrar por arrendatario, código…" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" />
-        <select aria-label="Estado del crédito" value={estatus} onChange={(e) => setEstatus(e.target.value)} className="h-9 rounded-md border bg-card px-2 text-sm">
-          <option value="todos">Todos los estados</option>
-          <option value="pendiente">Pendiente</option>
-          <option value="pagado">Pagado</option>
-          <option value="vencido">Vencido</option>
-        </select>
-        <span className="ml-auto text-xs text-muted-foreground">Mostrando {rows.length} de {cargos.length} cargos</span>
+      <div data-credito-filtros className="rounded-xl border p-3">
+        <ModuleSearch
+          value={search}
+          onChange={setSearch}
+          placeholder="Buscar crédito, arrendatario, propiedad, estado o fecha…"
+          resultCount={rows.length}
+        />
+        <div className="mt-2 flex justify-end">
         <Button variant="ghost" size="sm" onClick={() => { window.location.href = "/api/catalog/export"; }}>Exportar CSV</Button>
+        </div>
       </div>
 
       <div data-rentas-historial className="overflow-x-auto rounded-xl border">
@@ -354,14 +365,14 @@ export function RentasClient() {
           <CardTitle>Nuevo crédito</CardTitle>
           <CardDescription>Cada mensualidad se registra como cuenta por cobrar y aparece en el balance al pagarse.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="space-y-1.5">
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="renta-contacto">Cliente o prospecto</Label>
             <select id="renta-contacto" value={form.contactId} onChange={(e) => {
               const contact = contacts.find((item) => item.id === e.target.value);
               setForm((f) => ({ ...f, contactId: e.target.value, tenantName: contact?.name ?? "", assignedUserId: contact?.assignedUserId ?? "" }));
-            }} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
-              <option value="">Selecciona un cliente/prospecto</option>
+            }} className="h-9 w-full min-w-0 truncate rounded-md border border-input bg-card px-2 text-sm">
+              <option value="">Seleccionar cliente…</option>
               {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado === "cliente" ? "Cliente" : "Prospecto"}{contact.phone ? ` · ${contact.phone}` : ""}</option>)}
             </select>
           </div>
@@ -371,17 +382,17 @@ export function RentasClient() {
             label="Responsable del crédito"
             emptyLabel="Sin asignar"
           />
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="renta-propiedad">Propiedad</Label>
-            <select id="renta-propiedad" value={form.inventoryId} onChange={(e) => setForm((f) => ({ ...f, inventoryId: e.target.value }))} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
-              <option value="">Sin propiedad vinculada</option>
+            <select id="renta-propiedad" value={form.inventoryId} onChange={(e) => setForm((f) => ({ ...f, inventoryId: e.target.value }))} className="h-9 w-full min-w-0 truncate rounded-md border border-input bg-card px-2 text-sm">
+              <option value="">Sin propiedad</option>
               {properties.map((property) => <option key={property.id} value={property.id}>{propertyLabel(property)}</option>)}
             </select>
           </div>
-          <div className="space-y-1.5"><Label htmlFor="renta-mensualidad">Renta mensual</Label><Input id="renta-mensualidad" type="number" min="0" step="0.01" value={form.monthlyRent} onChange={(e) => setForm((f) => ({ ...f, monthlyRent: e.target.value }))} /></div>
-          <div className="space-y-1.5"><Label htmlFor="renta-inicio">Inicio</Label><Input id="renta-inicio" type="date" value={form.startDate} onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))} /></div>
-          <div className="space-y-1.5"><Label htmlFor="renta-fin">Fin</Label><Input id="renta-fin" type="date" value={form.endDate} onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))} /></div>
-          <div className="flex items-end"><Button className="w-full" onClick={() => void guardar()} disabled={!form.contactId || !form.monthlyRent || !form.startDate || !form.endDate}>Crear crédito</Button></div>
+          <div className="min-w-0 space-y-1.5"><Label htmlFor="renta-mensualidad">Renta mensual</Label><Input id="renta-mensualidad" type="number" min="0" step="0.01" value={form.monthlyRent} onChange={(e) => setForm((f) => ({ ...f, monthlyRent: e.target.value }))} /></div>
+          <div className="min-w-0 space-y-1.5"><Label htmlFor="renta-inicio">Inicio</Label><Input id="renta-inicio" type="date" value={form.startDate} onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))} /></div>
+          <div className="min-w-0 space-y-1.5"><Label htmlFor="renta-fin">Fin</Label><Input id="renta-fin" type="date" value={form.endDate} onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))} /></div>
+          <div className="sm:col-span-2 lg:col-span-3"><Button className="w-full sm:w-auto" onClick={() => void guardar()} disabled={!form.contactId || !form.monthlyRent || !form.startDate || !form.endDate}>Crear crédito</Button></div>
         </CardContent>
       </Card>
     </div>

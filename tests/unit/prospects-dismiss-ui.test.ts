@@ -13,12 +13,10 @@ const ruta = readFileSync(
 );
 
 describe("Clientes: estado comercial y descarte interno", () => {
-  it("ofrece un filtro por estado dentro de Clientes", () => {
-    expect(clientes).toContain('aria-label="Filtrar por estado"');
-    expect(clientes).toContain('<option value="prospecto">Prospecto</option>');
-    expect(clientes).toContain('<option value="cliente">Todos los clientes</option>');
-    expect(clientes).toContain('<option value="activo">Cliente activo</option>');
-    expect(clientes).toContain("params.set(\"estado\", estado)");
+  it("usa una sola barra de búsqueda como filtro de Clientes", () => {
+    expect(clientes).toContain("<ModuleSearch");
+    expect(clientes).toContain("Buscar cliente, teléfono, RFC o estado…");
+    expect(clientes).not.toContain('aria-label="Filtrar por estado"');
   });
 
   it("muestra el estado derivado en cada ficha", () => {

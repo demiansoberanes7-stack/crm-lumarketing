@@ -5,7 +5,9 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getContactById } from "@/server/contacts";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
+import { firstPipelineStage } from "@/server/leads/pipeline";
 import { updateLead } from "@/server/leads/service";
+import { getVisiblePipeline } from "@/server/pipelines";
 
 export const dynamic = "force-dynamic";
 
@@ -19,33 +21,59 @@ export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 
+  const requested = new URL(req.url).searchParams.get("pipeline") ?? "prospectos";
+  const pipeline = await getVisiblePipeline(
+    session.organizationId,
+    session.userId,
+    session.role,
+    requested
+  );
+  if (!pipeline) return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
+
   const contact = await getContactById(session.organizationId, body.data.contactId);
   if (!contact) {
     return apiError(422, "invalid_contact", "El contacto no existe en esta organización.");
   }
 
-  if (body.data.stageId) {
+  let stageId = body.data.stageId;
+  if (stageId) {
     const db = getDb();
     const [stage] = await db
-      .select({ id: schema.pipelineStage.id, kind: schema.pipelineStage.kind })
+      .select({
+        id: schema.pipelineStage.id,
+        kind: schema.pipelineStage.kind,
+        pipeline: schema.pipelineStage.pipeline,
+      })
       .from(schema.pipelineStage)
       .where(
         scoped(
           schema.pipelineStage.organizationId,
           session.organizationId,
-          eq(schema.pipelineStage.id, body.data.stageId)
+          eq(schema.pipelineStage.id, stageId)
         )
       )
       .limit(1);
-    if (!stage || (stage.kind !== "open" && stage.kind !== "qualified")) {
+    if (
+      !stage ||
+      (stage.kind !== "open" && stage.kind !== "qualified") ||
+      stage.pipeline !== pipeline.key
+    ) {
       return apiError(422, "invalid_stage", "La etapa no existe o no admite prospectos nuevos.");
     }
+  } else if (pipeline.key !== "prospectos") {
+    // `createLeadForContact` siembra en `prospectos` cuando no recibe etapa:
+    // para cualquier otro pipeline elegimos explícitamente su primera etapa.
+    const first = await firstPipelineStage(session.organizationId, pipeline.key);
+    if (!first) {
+      return apiError(422, "no_open_stages", "El pipeline destino no tiene etapas.");
+    }
+    stageId = first.id;
   }
 
   const created = await createLeadForContact({
     organizationId: session.organizationId,
     contactId: body.data.contactId,
-    stageId: body.data.stageId,
+    stageId,
     source: "dueno",
     actorUserId: session.userId,
   });

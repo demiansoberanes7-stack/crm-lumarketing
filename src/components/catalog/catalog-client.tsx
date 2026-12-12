@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { webHref } from "@/lib/safe-url";
+import { matchesAllTerms } from "@/lib/search";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ImportInventoryDialog } from "@/components/catalog/import-inventory-dialog";
@@ -40,6 +41,7 @@ import { inventoryCodeFromId } from "@/lib/catalog/code";
 import { INVENTARIO_ESTADOS, INVENTARIO_TIPOS } from "@/lib/catalog-schema";
 import type { InventoryMode } from "@/lib/inventory-settings";
 import { PageHeader } from "@/components/page-header";
+import { ModuleSearch } from "@/components/module-search";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import { cn } from "@/lib/utils";
 
@@ -478,15 +480,15 @@ export function CatalogClient({
   const [formError, setFormError] = useState("");
   const [sendingProduct, setSendingProduct] = useState<Product | null>(null);
   const [query, setQuery] = useState("");
-  const [operacion, setOperacion] = useState("todas");
-  const [tipoFilter, setTipoFilter] = useState("todos");
-  const [subtipoFilter, setSubtipoFilter] = useState("todos");
-  const [financiamientoFilter, setFinanciamientoFilter] = useState("todos");
-  const [ubicacion, setUbicacion] = useState("");
-  const [precioMin, setPrecioMin] = useState("");
-  const [precioMax, setPrecioMax] = useState("");
-  const [estatus, setEstatus] = useState("todos");
-  const [asesor, setAsesor] = useState("todos");
+  const operacion = "todas";
+  const tipoFilter = "todos";
+  const subtipoFilter = "todos";
+  const financiamientoFilter = "todos";
+  const ubicacion = "";
+  const precioMin = "";
+  const precioMax = "";
+  const estatus = "todos";
+  const asesor = "todos";
   const [members, setMembers] = useState<CrmMember[]>([]);
   const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
   const [prospectos, setProspectos] = useState(0);
@@ -669,8 +671,22 @@ export function CatalogClient({
     mode === "productos" ? product.tipo === "producto" : mode === "propiedades" ? product.tipo === "inmueble" : true
   );
   const filtered = scopedProducts.filter((product) => {
-    const text = `${product.name} ${product.description ?? ""} ${productCode(product)} ${productLocation(product)}`.toLowerCase();
-    if (query.trim() && !text.includes(query.trim().toLowerCase())) return false;
+    const searchableText = [
+      product.name,
+      product.description,
+      product.shortDescription,
+      productCode(product),
+      productLocation(product),
+      productSubtipo(product),
+      productOperation(product),
+      productFinanciamiento(product),
+      productAdvisor(product),
+      statusLabel(product.estado),
+      product.currency,
+      String(Math.round(product.price / 100)),
+      ...Object.values(product.caracteristicas ?? {}),
+    ];
+    if (!matchesAllTerms(query, { text: searchableText })) return false;
     const propertyFiltersActive = showProperties && (operacion !== "todas" || subtipoFilter !== "todos" || financiamientoFilter !== "todos" || ubicacion.trim().length > 0);
     if (mode === "ambos" && tipoFilter !== "todos" && product.tipo !== tipoFilter) return false;
     if (product.tipo === "inmueble") {
@@ -706,10 +722,6 @@ export function CatalogClient({
   const comisiones = propertyProducts
     .filter((product) => ["disponible", "reservado"].includes(product.estado))
     .reduce((total, product) => total + commissionCentsOf(product), 0);
-  const asesores = Array.from(new Set([
-    ...members.map((member) => member.name || member.email),
-    ...propertyProducts.map(productAdvisor),
-  ])).filter((name) => name !== "Sin asesor asignado");
   const productsAvailable = productProducts.filter((product) => product.estado === "disponible").length;
   const productMargins = productProducts
     .filter((product) => product.costSummary)
@@ -719,19 +731,6 @@ export function CatalogClient({
     ? Math.round(productMargins.reduce((sum, value) => sum + value, 0) / productMargins.length)
     : null;
   const configuredRecipes = productProducts.filter((product) => product.costSummary).length;
-
-  function resetFilters() {
-    setQuery("");
-    setOperacion("todas");
-    setTipoFilter("todos");
-    setSubtipoFilter("todos");
-    setFinanciamientoFilter("todos");
-    setUbicacion("");
-    setPrecioMin("");
-    setPrecioMax("");
-    setEstatus("todos");
-    setAsesor("todos");
-  }
 
   return (
     <div className={`flex h-full flex-col ${compact ? "min-h-[70dvh]" : ""}`}>
@@ -809,90 +808,17 @@ export function CatalogClient({
               </div>
             )}
 
-            <div data-inventario-filtros className="mb-4 space-y-3 rounded-xl border p-3">
-              <div className="relative">
-                <Input
-                  aria-label="Buscar en inventario"
-                  placeholder={mode === "productos" ? "Buscar producto por nombre, código o características…" : "Buscar por título, código, ubicación o características…"}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  className="w-full pl-3"
-                />
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {showProperties && (
-                  <div className="space-y-1">
-                    <Label htmlFor="inv-operacion">Operación</Label>
-                    <select id="inv-operacion" value={operacion} onChange={(e) => setOperacion(e.target.value)} className={SELECT_CLASS}>
-                      <option value="todas">Todas</option>
-                      <option value="venta">En Venta</option>
-                      <option value="renta">En Renta</option>
-                    </select>
-                  </div>
-                )}
-                {mode === "ambos" && (
-                  <div className="space-y-1">
-                    <Label htmlFor="inv-tipo">Inventario</Label>
-                    <select id="inv-tipo" value={tipoFilter} onChange={(e) => setTipoFilter(e.target.value)} className={SELECT_CLASS}>
-                      <option value="todos">Productos y propiedades</option>
-                      <option value="producto">Productos</option>
-                      <option value="inmueble">Propiedades</option>
-                    </select>
-                  </div>
-                )}
-                {showProperties && (
-                  <>
-                    <div className="space-y-1">
-                      <Label htmlFor="inv-subtipo">Tipo de propiedad</Label>
-                      <select id="inv-subtipo" value={subtipoFilter} onChange={(e) => setSubtipoFilter(e.target.value)} className={SELECT_CLASS}>
-                        <option value="todos">Todos</option>
-                        {PROPERTY_SUBTIPOS.map((subtipo) => <option key={subtipo} value={subtipo}>{subtipo}</option>)}
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="inv-financiamiento">Tipo de financiamiento</Label>
-                      <select id="inv-financiamiento" value={financiamientoFilter} onChange={(e) => setFinanciamientoFilter(e.target.value)} className={SELECT_CLASS}>
-                        <option value="todos">Todos</option>
-                        {PROPERTY_FINANCIAMIENTOS.map((financiamiento) => <option key={financiamiento} value={financiamiento}>{financiamiento}</option>)}
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="inv-ubicacion">Ubicación</Label>
-                      <Input id="inv-ubicacion" value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Tijuana, Rosarito…" />
-                    </div>
-                  </>
-                )}
-                <div className="space-y-1">
-                  <Label htmlFor="inv-min">Precio mínimo</Label>
-                  <Input id="inv-min" type="number" min="0" value={precioMin} onChange={(e) => setPrecioMin(e.target.value)} placeholder="0" />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="inv-max">Precio máximo</Label>
-                  <Input id="inv-max" type="number" min="0" value={precioMax} onChange={(e) => setPrecioMax(e.target.value)} placeholder="0" />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="inv-estatus">Estatus</Label>
-                  <select id="inv-estatus" value={estatus} onChange={(e) => setEstatus(e.target.value)} className={SELECT_CLASS}>
-                    <option value="todos">Todos</option>
-                    {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
-                  </select>
-                </div>
-                {showProperties && (
-                  <div className="space-y-1">
-                    <Label htmlFor="inv-asesor">Asesor asignado</Label>
-                    <select id="inv-asesor" value={asesor} onChange={(e) => setAsesor(e.target.value)} className={SELECT_CLASS}>
-                      <option value="todos">Todos</option>
-                      {asesores.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
-                    </select>
-                  </div>
-                )}
-              </div>
-              <div className="flex justify-end">
-                <button type="button" onClick={resetFilters} className="text-xs font-semibold underline">
-                  Restablecer filtros
-                </button>
-              </div>
-            </div>
+            <ModuleSearch
+              className="mb-4"
+              value={query}
+              onChange={setQuery}
+              placeholder={
+                mode === "productos"
+                  ? "Buscar producto, código o características…"
+                  : "Buscar título, LMK-…, ciudad, precio o estado…"
+              }
+              resultCount={filtered.length}
+            />
           </>
         )}
         {downloadError && (

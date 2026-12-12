@@ -20,8 +20,8 @@ interface ResumenData {
 }
 
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: "rentas", label: "Crédito" },
   { id: "balance", label: "Balance" },
+  { id: "rentas", label: "Crédito" },
   { id: "resumen", label: "Resumen" },
 ];
 
@@ -124,7 +124,7 @@ function ModuleTabs({
 }
 
 export function RentasYBalanceClient() {
-  const [tab, setTab] = useState<Tab>("rentas");
+  const [tab, setTab] = useState<Tab>("balance");
   const tabs = <ModuleTabs tab={tab} onSelect={setTab} />;
 
   if (tab === "balance") return <BalanceClient tabs={tabs} />;

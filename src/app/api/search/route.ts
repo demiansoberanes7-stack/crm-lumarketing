@@ -11,7 +11,7 @@ import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 
 export const dynamic = "force-dynamic";
 
-type SearchResult = { id: string; kind: string; title: string; detail: string; href: string };
+type SearchResult = { id: string; kind: string; module: string; title: string; detail: string; href: string };
 
 type SearchColumn = AnyColumn | SQL;
 
@@ -93,16 +93,16 @@ export const GET = withAuth(async (session, req: Request) => {
   ]);
 
   const results: SearchResult[] = [
-    ...contacts.map((row) => ({ id: row.id, kind: row.estado ? "Cliente" : "Prospecto", title: row.name, detail: row.phone ?? "Sin teléfono", href: href("/contacts", row.name) })),
-    ...leads.map((row) => ({ id: row.id, kind: row.pipeline === "clientes" ? "Pipeline · Cliente" : "Pipeline · Prospecto", title: row.name, detail: row.stage, href: `/pipeline?pipeline=${row.pipeline}&search=${encodeURIComponent(row.name)}` })),
-    ...inventory.map((row) => ({ id: row.id, kind: row.tipo === "inmueble" ? "Propiedad" : "Producto", title: row.name, detail: `${row.estado} · ${(row.price / 100).toLocaleString("es-MX")} ${row.currency}`, href: href("/catalog", row.name) })),
-    ...projects.map((row) => ({ id: row.id, kind: "Proyecto", title: row.name, detail: `${row.estado}${row.service ? ` · ${row.service}` : ""}`, href: `/projects?projectId=${encodeURIComponent(row.id)}` })),
-    ...tasks.map((row) => ({ id: row.id, kind: "Tarea", title: row.title, detail: `${row.projectName} · ${row.estado}`, href: `/tareas?q=${encodeURIComponent(row.title)}` })),
-    ...quotes.map((row) => ({ id: row.id, kind: "Cotización", title: row.number, detail: `${row.contactName ?? "Sin contacto"} · ${row.status}`, href: `/quotes?q=${encodeURIComponent(row.number)}` })),
-    ...folders.map((row) => ({ id: row.id, kind: "Expediente", title: row.title, detail: row.status, href: href("/expedientes", row.title) })),
-    ...suppliers.map((row) => ({ id: row.id, kind: "Proveedor", title: row.tradeName || row.name, detail: row.category ?? "Sin categoría", href: `/suppliers?q=${encodeURIComponent(row.tradeName || row.name)}` })),
-    ...rentals.map((row) => ({ id: row.id, kind: "Crédito", title: row.tenantName, detail: `${row.propertyName ?? "Sin propiedad"} · ${row.status}`, href: "/balance" })),
-    ...offers.map((row) => ({ id: row.id, kind: "Oferta", title: `${row.code} · ${row.propertyName}`, detail: `${row.contactName} · ${row.status}`, href: `/ofertas?q=${encodeURIComponent(row.code)}` })),
+    ...contacts.map((row) => ({ id: row.id, kind: row.estado ? "Cliente" : "Prospecto", module: "Clientes", title: row.name, detail: row.phone ?? "Sin teléfono", href: href("/contacts", row.name) })),
+    ...leads.map((row) => ({ id: row.id, kind: row.pipeline === "clientes" ? "Cliente" : "Prospecto", module: "Pipeline", title: row.name, detail: row.stage, href: `/pipeline?pipeline=${row.pipeline}&search=${encodeURIComponent(row.name)}` })),
+    ...inventory.map((row) => ({ id: row.id, kind: row.tipo === "inmueble" ? "Propiedad" : "Producto", module: "Catálogo", title: row.name, detail: `${row.estado} · ${(row.price / 100).toLocaleString("es-MX")} ${row.currency}`, href: href("/catalog", row.name) })),
+    ...projects.map((row) => ({ id: row.id, kind: "Proyecto", module: "Proyectos", title: row.name, detail: `${row.estado}${row.service ? ` · ${row.service}` : ""}`, href: `/projects?projectId=${encodeURIComponent(row.id)}` })),
+    ...tasks.map((row) => ({ id: row.id, kind: "Tarea", module: "Tareas", title: row.title, detail: `${row.projectName} · ${row.estado}`, href: `/tareas?q=${encodeURIComponent(row.title)}` })),
+    ...quotes.map((row) => ({ id: row.id, kind: "Cotización", module: "Cotizaciones", title: row.number, detail: `${row.contactName ?? "Sin contacto"} · ${row.status}`, href: `/quotes?q=${encodeURIComponent(row.number)}` })),
+    ...folders.map((row) => ({ id: row.id, kind: "Expediente", module: "Expedientes", title: row.title, detail: row.status, href: href("/expedientes", row.title) })),
+    ...suppliers.map((row) => ({ id: row.id, kind: "Proveedor", module: "Proveedores", title: row.tradeName || row.name, detail: row.category ?? "Sin categoría", href: `/suppliers?q=${encodeURIComponent(row.tradeName || row.name)}` })),
+    ...rentals.map((row) => ({ id: row.id, kind: "Crédito", module: "Finanzas", title: row.tenantName, detail: `${row.propertyName ?? "Sin propiedad"} · ${row.status}`, href: "/balance" })),
+    ...offers.map((row) => ({ id: row.id, kind: "Oferta", module: "Ofertas", title: `${row.code} · ${row.propertyName}`, detail: `${row.contactName} · ${row.status}`, href: `/ofertas?q=${encodeURIComponent(row.code)}` })),
   ];
   return Response.json({ results: results.slice(0, 50) });
 });

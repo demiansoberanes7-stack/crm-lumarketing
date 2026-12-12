@@ -330,6 +330,28 @@ export const pipelineStage = pgTable(
   ]
 );
 
+export const pipeline = pgTable(
+  "pipeline",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    key: varchar("key", { length: 20 }).notNull(),
+    name: varchar("name", { length: 120 }).notNull(),
+    ownerUserId: varchar("owner_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    isSystem: boolean("is_system").notNull().default(false),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    archivedAt: timestamp("archived_at"),
+  },
+  (t) => [uniqueIndex("pipeline_org_key_uq").on(t.organizationId, t.key)]
+);
+
 export const lead = pgTable(
   "lead",
   {

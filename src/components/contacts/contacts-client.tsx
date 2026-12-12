@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,7 +10,6 @@ import {
   MessageSquareText,
   MoreHorizontal,
   Phone,
-  Search,
   Upload,
   UserPlus,
   X,
@@ -37,6 +36,7 @@ import { NewContactDialog } from "./new-contact-dialog";
 import { ImportContactsDialog } from "./import-contacts-dialog";
 import { ScheduleMessageDialog } from "./schedule-message-dialog";
 import { PageHeader } from "@/components/page-header";
+import { ModuleSearch } from "@/components/module-search";
 
 const STAGE_TONE: Record<string, string> = {
   Customer: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -58,24 +58,15 @@ export function ContactsClient() {
    */
   const [query, setQuery] = useState("");
   const [openContactId, setOpenContactId] = useState<string | null>(null);
-  const [estado, setEstado] = useState<"todos" | "prospecto" | "cliente" | "activo" | "pausado" | "cerrado" | "perdido" | "borrador">("todos");
-  const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<ContactDto | null>(null);
   const [viewing, setViewing] = useState<ContactDto | null>(null);
   const [scheduling, setScheduling] = useState<ContactDto | null>(null);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
   const [importando, setImportando] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const typed = new URLSearchParams(window.location.search).get("q") ?? inputRef.current?.value ?? "";
     const contactId = new URLSearchParams(window.location.search).get("contact");
-    if (typed) {
-      setQuery(typed);
-      if (inputRef.current) inputRef.current.value = typed;
-    }
     if (contactId) setOpenContactId(contactId);
   }, []);
 
@@ -83,10 +74,6 @@ export function ContactsClient() {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (openContactId) params.set("contactId", openContactId);
-    if (estado === "borrador") params.set("draft", "true");
-    else if (estado !== "todos") params.set("estado", estado);
-    if (assignedUserId) params.set("assignedUserId", assignedUserId);
-    if (showArchived) params.set("archived", "true");
     const res = await fetch(`/api/contacts?${params}`).catch(() => null);
     if (!res?.ok) {
       setListFailed(true);
@@ -99,7 +86,7 @@ export function ContactsClient() {
         (a, b) => priorityRank(a.priority ?? null) - priorityRank(b.priority ?? null)
       )
     );
-  }, [query, estado, assignedUserId, showArchived, openContactId]);
+  }, [query, openContactId]);
 
   useEffect(() => {
     const t = setTimeout(() => void refetch(), 250);
@@ -160,9 +147,6 @@ export function ContactsClient() {
               onClick={() => {
                 const params = new URLSearchParams();
                 if (query.trim()) params.set("q", query.trim());
-                if (estado === "borrador") params.set("draft", "true");
-                else if (estado !== "todos") params.set("estado", estado);
-                if (showArchived) params.set("archived", "true");
                 window.open(`/api/contacts/export?${params}`, "_blank");
               }}
             >
@@ -172,46 +156,13 @@ export function ContactsClient() {
           </>
         }
       >
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:justify-end sm:gap-3">
-          <label className="flex items-center gap-2 text-xs text-text-2">
-            Estado
-            <select
-              aria-label="Filtrar por estado"
-              value={estado}
-              onChange={(event) => setEstado(event.target.value as typeof estado)}
-            >
-              <option value="todos">Todos</option>
-              <option value="prospecto">Prospecto</option>
-              <option value="cliente">Todos los clientes</option>
-              <option value="activo">Cliente activo</option>
-              <option value="pausado">Cliente pausado</option>
-              <option value="cerrado">Cliente cerrado</option>
-              <option value="perdido">Cliente perdido</option>
-              <option value="borrador">Borradores</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2 text-xs text-text-2">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-              className="accent-primary"
-            />
-            Ver archivados
-          </label>
-          <MemberPicker label="Filtrar responsable" emptyLabel="Todos" value={assignedUserId} onChange={setAssignedUserId} />
-          <div className="relative w-full sm:w-auto">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              ref={inputRef}
-              placeholder="Buscar por nombre o teléfono…"
-              aria-label="Buscar cliente"
-              defaultValue=""
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full pl-8 sm:w-72"
-            />
-          </div>
-        </div>
+        <ModuleSearch
+          className="mt-3"
+          value={query}
+          onChange={setQuery}
+          placeholder="Buscar cliente, teléfono, RFC o estado…"
+          resultCount={contacts.length}
+        />
       </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">

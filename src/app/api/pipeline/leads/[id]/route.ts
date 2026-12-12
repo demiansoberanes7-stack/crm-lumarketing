@@ -2,6 +2,7 @@ import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { firstPipelineStage, leadPipeline } from "@/server/leads/pipeline";
 import { archiveLeadFromPipeline, updateLead } from "@/server/leads/service";
+import { getVisiblePipeline } from "@/server/pipelines";
 
 export const dynamic = "force-dynamic";
 
@@ -41,8 +42,8 @@ const patchSchema = z.object({
   currency: z.string().length(3).nullable().optional(),
   /** `null` explícito la quita; ausente la deja como estaba. */
   priority: z.enum(["alta", "media", "baja"]).nullable().optional(),
-  /** Mueve la tarjeta al otro pipeline; se coloca en su primera etapa. */
-  pipeline: z.enum(["prospectos", "clientes"]).optional(),
+  /** Mueve la tarjeta a otro pipeline visible; se coloca en su primera etapa. */
+  pipeline: z.string().min(1).optional(),
 });
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
@@ -54,7 +55,16 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   let stageId = body.data.stageId;
   let position = body.data.position;
   if (body.data.pipeline && body.data.pipeline !== currentPipeline) {
-    const first = await firstPipelineStage(session.organizationId, body.data.pipeline);
+    const target = await getVisiblePipeline(
+      session.organizationId,
+      session.userId,
+      session.role,
+      body.data.pipeline
+    );
+    if (!target) {
+      return apiError(404, "pipeline_not_found", "Pipeline destino no encontrado.");
+    }
+    const first = await firstPipelineStage(session.organizationId, target.key);
     if (!first) {
       return apiError(422, "no_open_stages", "El pipeline destino no tiene etapas.");
     }

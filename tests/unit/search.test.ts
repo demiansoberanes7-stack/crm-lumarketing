@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digitsOnly, matchesQuery, normalizeText } from "@/lib/search";
+import { digitsOnly, matchesAllTerms, matchesQuery, normalizeForSearch, normalizeText } from "@/lib/search";
 
 describe("normalizeText", () => {
   it("baja a minúsculas y quita acentos", () => {
@@ -70,5 +70,30 @@ describe("matchesQuery (bug reportado en producción)", () => {
 
   it("ignora nulos en los campos de texto", () => {
     expect(matchesQuery("hola", { text: [null, undefined, "Hola mundo"] })).toBe(true);
+  });
+});
+
+describe("matchesAllTerms (filtro de módulo)", () => {
+  const property = {
+    text: ["Casa Villa del Mar", "LMK-PLY-110", "Jardines del Sol, Playas de Tijuana", "$6,890,000 MXN", "6890000"],
+    phone: null,
+  };
+
+  it("quita puntuación y acepta varias palabras", () => {
+    expect(normalizeForSearch("¡PC Gamer, #1!")).toBe("pc gamer 1");
+    expect(matchesAllTerms("casa tijuana", property)).toBe(true);
+    expect(matchesAllTerms("casa rosarito", property)).toBe(false);
+  });
+
+  it("encuentra códigos y números con o sin formato", () => {
+    expect(matchesAllTerms("LMK-PLY-110", property)).toBe(true);
+    expect(matchesAllTerms("6890000", property)).toBe(true);
+  });
+
+  it("busca teléfonos por dígitos", () => {
+    const contact = { text: ["José Ñuñez"], phone: "524621349768" };
+    expect(matchesAllTerms("+52 462 134", contact)).toBe(true);
+    expect(matchesAllTerms("jose 462134", contact)).toBe(true);
+    expect(matchesAllTerms("jose 555999", contact)).toBe(false);
   });
 });

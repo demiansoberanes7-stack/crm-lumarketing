@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   createLeadForContact: vi.fn(),
   updateLead: vi.fn(),
   archiveLeadFromPipeline: vi.fn(),
+  getVisiblePipeline: vi.fn(),
+  firstPipelineStage: vi.fn(),
   limit: vi.fn(),
 }));
 
@@ -32,6 +34,8 @@ vi.mock("@/server/leads/service", () => ({
   updateLead: mocks.updateLead,
   archiveLeadFromPipeline: mocks.archiveLeadFromPipeline,
 }));
+vi.mock("@/server/pipelines", () => ({ getVisiblePipeline: mocks.getVisiblePipeline }));
+vi.mock("@/server/leads/pipeline", () => ({ firstPipelineStage: mocks.firstPipelineStage }));
 
 import { POST } from "@/app/api/pipeline/leads/route";
 import { DELETE } from "@/app/api/pipeline/leads/[id]/route";
@@ -52,7 +56,15 @@ beforeEach(() => {
   mocks.eq.mockReturnValue("stage-id-eq");
   mocks.scoped.mockReturnValue("tenant-scoped-condition");
   mocks.getContactById.mockResolvedValue({ id: "contact_1" });
-  mocks.limit.mockResolvedValue([{ id: "stage_1", kind: "open" }]);
+  mocks.getVisiblePipeline.mockResolvedValue({
+    id: "pipeline_1",
+    key: "prospectos",
+    name: "Prospectos",
+    ownerUserId: null,
+    isSystem: true,
+  });
+  mocks.firstPipelineStage.mockResolvedValue({ id: "stage_1", kind: "open" });
+  mocks.limit.mockResolvedValue([{ id: "stage_1", kind: "open", pipeline: "prospectos" }]);
   const query = {
     from: vi.fn(),
     where: vi.fn(),
@@ -147,5 +159,32 @@ describe("POST /api/pipeline/leads", () => {
     expect(response.status).toBe(201);
     await expect(response.json()).resolves.toEqual({ lead: { id: "lead_1", stageId: "stage_1" } });
     expect(mocks.updateLead).not.toHaveBeenCalled();
+  });
+
+  it("rechaza la etapa de otro pipeline aunque exista en el tenant", async () => {
+    mocks.limit.mockResolvedValue([{ id: "stage_1", kind: "open", pipeline: "clientes" }]);
+
+    const response = await request({ contactId: "contact_1", stageId: "stage_1" });
+
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({ error: { code: "invalid_stage" } });
+    expect(mocks.createLeadForContact).not.toHaveBeenCalled();
+  });
+
+  it("devuelve 404 si el pipeline solicitado no es visible", async () => {
+    mocks.getVisiblePipeline.mockResolvedValue(null);
+
+    const response = await POST(
+      new Request("http://local/api/pipeline/leads?pipeline=privado", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contactId: "contact_1", stageId: "stage_1" }),
+      })
+    );
+
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({ error: { code: "pipeline_not_found" } });
+    expect(mocks.getContactById).not.toHaveBeenCalled();
+    expect(mocks.createLeadForContact).not.toHaveBeenCalled();
   });
 });

@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { FileText, Plus, Package, Archive, Trash2, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { NewQuoteDialog } from "./new-quote-dialog";
 import { QuoteDetail } from "./quote-detail";
 import { CatalogClient } from "@/components/catalog/catalog-client";
 import { LoadError } from "@/components/load-error";
+import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
+import { matchesAllTerms } from "@/lib/search";
 import { QuoteItem, STATUS_LABELS, STATUS_VARIANT, formatMXNCents, formatDate } from "./shared";
 
 interface Quote {
@@ -90,9 +91,21 @@ export function QuotesClient() {
     void refetch();
   }
 
-  const visibleQuotes = quotes.filter((quote) =>
-    !query.trim() || `${quote.quoteNumber} ${quote.contactName ?? ""} ${quote.status}`.toLowerCase().includes(query.trim().toLowerCase())
-  );
+  const visibleQuotes = quotes.filter((quote) => matchesAllTerms(query, {
+    text: [
+      quote.quoteNumber,
+      quote.contactName,
+      quote.status,
+      STATUS_LABELS[quote.status] ?? quote.status,
+      quote.currency,
+      formatMXNCents(quote.total),
+      String(Math.round(quote.total / 100)),
+      quote.createdAt,
+      formatDate(quote.createdAt),
+      quote.notes,
+      ...quote.items.flatMap((item) => [item.name, item.description, String(item.quantity)]),
+    ],
+  }));
 
   return (
     <div className="flex h-full flex-col">
@@ -138,7 +151,13 @@ export function QuotesClient() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar folio o cliente…" aria-label="Buscar cotizaciones" className="mb-4 max-w-md" />
+        <ModuleSearch
+          className="mb-4"
+          value={query}
+          onChange={setQuery}
+          placeholder="Buscar folio, cliente, producto, estado o monto…"
+          resultCount={visibleQuotes.length}
+        />
         {listFailed && quotes.length === 0 ? (
           <LoadError
             message="No se pudo leer la lista de cotizaciones."

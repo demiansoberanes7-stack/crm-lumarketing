@@ -23,6 +23,8 @@ import { BookingDetail } from "@/components/agenda/booking-detail";
 import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
 import { addDaysISO } from "@/lib/time/slots";
+import { ModuleSearch } from "@/components/module-search";
+import { matchesAllTerms } from "@/lib/search";
 
 /**
  * 015 · A3 — Citas como calendario, no como lista.
@@ -85,6 +87,7 @@ export function BookingsClient() {
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   // true solo cuando el operador movió el rango a mano: es lo que impide que el
   // `today` del servidor le devuelva la vista a agosto mientras mira octubre.
   const touched = useRef(false);
@@ -159,6 +162,24 @@ export function BookingsClient() {
     ?? upcomingBookings?.find((b) => b.id === selectedId)
     ?? null;
 
+  const visibleBookings = (bookings ?? []).filter((booking) => matchesAllTerms(query, {
+    text: [
+      booking.title,
+      booking.contact?.name,
+      booking.assigneeName,
+      booking.location,
+      STATUS_LABEL[booking.status],
+      booking.status,
+      booking.dayIso,
+      booking.time,
+      booking.scheduledAtUtc,
+      booking.notes,
+    ],
+  }));
+  const visibleUpcomingBookings = (upcomingBookings ?? []).filter((booking) => matchesAllTerms(query, {
+    text: [booking.title, booking.contact?.name, booking.assigneeName, booking.location, STATUS_LABEL[booking.status], booking.status, booking.dayIso, booking.time, booking.scheduledAtUtc, booking.notes],
+  }));
+
   const taskBlocks: GridBlock[] = calendarTasks.map((task) => ({
     id: `task:${task.id}`,
     dayIso: task.dayIso,
@@ -169,7 +190,7 @@ export function BookingsClient() {
     tone: task.estado === "terminado" ? "realizada" : "agendada",
   }));
 
-  const bookingBlocks: GridBlock[] = (bookings ?? []).map((b) => ({
+  const bookingBlocks: GridBlock[] = visibleBookings.map((b) => ({
     id: b.id,
     dayIso: b.dayIso,
     startMinutes: b.startMinutes,
@@ -352,6 +373,13 @@ export function BookingsClient() {
         />
       )}
 
+      <ModuleSearch
+        value={query}
+        onChange={setQuery}
+        placeholder="Buscar cita, contacto, responsable, estado o fecha…"
+        resultCount={visibleBookings.length}
+      />
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
           {!bookings && <p className="text-sm text-text-3">Cargando…</p>}
@@ -399,7 +427,7 @@ export function BookingsClient() {
             />
           ) : (
             <UpcomingBookings
-              bookings={upcomingBookings ?? []}
+              bookings={visibleUpcomingBookings}
               loading={upcomingBookings === null && !upcomingFailed}
               failed={upcomingFailed}
               timezone={timezone}

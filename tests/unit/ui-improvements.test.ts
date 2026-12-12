@@ -41,7 +41,7 @@ describe("Mejoras de UI y auditoría", () => {
     expect(panel).toContain("Marcar finalizada y archivar");
     expect(panel).toContain("Archivar tarea");
     expect(panel).toContain("archived: true");
-    expect(client).toContain("Mostrar archivadas");
+    expect(client).toContain("<ModuleSearch");
     expect(client).toContain("task.archivedAt");
     expect(migration).toContain('ADD COLUMN IF NOT EXISTS "archived_at"');
   });
@@ -83,7 +83,7 @@ describe("Mejoras de UI y auditoría", () => {
     const expedientes = read("src", "components", "expedientes", "expedientes-client.tsx");
     expect(panel).toContain('entry.source === "ai"\n                          ? "bg-info-tint text-info-text"');
     expect(panel).toContain('entry.source === "manual"\n                            ? "bg-warning-tint text-warning-text"');
-    expect(expedientes).toContain("Documentos abiertos recientemente");
+    expect(expedientes).toContain("<ModuleSearch");
   });
 
   it("permite previsualizar y eliminar todo el historial, incluidas notas de clientes", () => {

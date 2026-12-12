@@ -1,37 +1,51 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { isPipeline } from "@/lib/pipeline";
 import { listPipelineStages } from "@/server/leads/pipeline";
+import { getVisiblePipeline } from "@/server/pipelines";
 
 export const dynamic = "force-dynamic";
 
-function pipelineOf(req: Request) {
-  const requested = new URL(req.url).searchParams.get("pipeline");
-  return isPipeline(requested) ? requested : "prospectos";
+type Viewer = { organizationId: string; userId: string; role: string };
+
+/** La clave siempre sale de la BD: una clave cruda del cliente nunca se consulta directamente. */
+async function visibleKey(session: Viewer, requested: string | null): Promise<string | null> {
+  const pipeline = await getVisiblePipeline(
+    session.organizationId,
+    session.userId,
+    session.role,
+    requested ?? "prospectos"
+  );
+  return pipeline?.key ?? null;
 }
 
 export const GET = withAuth(async (session, req: Request) => {
-  const stages = await listPipelineStages(session.organizationId, pipelineOf(req));
+  const key = await visibleKey(session, new URL(req.url).searchParams.get("pipeline"));
+  if (!key) return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
+  const stages = await listPipelineStages(session.organizationId, key);
   return Response.json({ stages });
 });
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(60),
   kind: z.enum(["open", "qualified", "won", "lost"]).optional(),
-  pipeline: z.enum(["prospectos", "clientes"]).optional(),
+  pipeline: z.string().min(1).optional(),
 });
 
 export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
-  const pipeline = body.data.pipeline ?? pipelineOf(req);
+
+  const requested =
+    body.data.pipeline ?? new URL(req.url).searchParams.get("pipeline");
+  const key = await visibleKey(session, requested);
+  if (!key) return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
 
   const db = getDb();
-  await listPipelineStages(session.organizationId, pipeline);
+  await listPipelineStages(session.organizationId, key);
   const maxPos = await db
     .select({
       max: sql<number>`coalesce(max(${schema.pipelineStage.position}), -1)`,
@@ -40,7 +54,7 @@ export const POST = withAuth(async (session, req: Request) => {
     .where(
       and(
         scoped(schema.pipelineStage.organizationId, session.organizationId),
-        eq(schema.pipelineStage.pipeline, pipeline)
+        eq(schema.pipelineStage.pipeline, key)
       )
     );
 
@@ -53,7 +67,7 @@ export const POST = withAuth(async (session, req: Request) => {
       name: body.data.name,
       position: (maxPos[0]?.max ?? -1) + 1,
       kind: body.data.kind ?? "open",
-      pipeline,
+      pipeline: key,
     });
   const [stage] = await db
     .select()

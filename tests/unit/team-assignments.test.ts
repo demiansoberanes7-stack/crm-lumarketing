@@ -15,7 +15,7 @@ describe("responsables de clientes y registros relacionados", () => {
     expect(service).toContain("validateProjectMember(input.organizationId, input.assignedUserId)");
     expect(service).toContain("assignedUserName");
     expect(client).toContain("Responsable del cliente");
-    expect(client).toContain("Filtrar responsable");
+    expect(client).toContain("<ModuleSearch");
     expect(pipeline).toContain("assignedUserName: schema.user.name");
   });
 

@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
+import { ModuleSearch } from "@/components/module-search";
+import { matchesAllTerms } from "@/lib/search";
 
 type Documento = {
   id: string;
@@ -261,7 +263,9 @@ export function ExpedientesClient() {
     setDossiers((current) => current.filter((item) => item.id !== id));
   }
 
-  const dossiersVisibles = dossiers.filter((dossier) => dossier.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const dossiersVisibles = dossiers.filter((dossier) => matchesAllTerms(query, {
+    text: [dossier.title, dossier.status, dossier.id, dossier.createdAt, dossier.assignedUserName],
+  }));
   const folderPaths = Array.from(new Set([
     ...folders.map((folder) => folder.path),
     ...documents.map((doc) => doc.folder).filter((folder) => Boolean(folder) && folder !== "General"),
@@ -308,7 +312,12 @@ export function ExpedientesClient() {
           </Card>
         )}
 
-        <Input aria-label="Buscar expediente" placeholder="Buscar expediente…" value={query} onChange={(event) => setQuery(event.target.value)} className="h-9" />
+        <ModuleSearch
+          value={query}
+          onChange={setQuery}
+          placeholder="Buscar expediente, estado o responsable…"
+          resultCount={dossiersVisibles.length}
+        />
 
         <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
           <p className="kicker px-2">Expedientes</p>
@@ -380,7 +389,7 @@ export function ExpedientesClient() {
                 <p className="mt-1 text-sm text-muted-foreground">{documents.length} PDF · {folders.length} carpetas</p>
               </div>
               <div className="flex items-center gap-2">
-                {activeFolder && <Button size="sm" variant="outline" onClick={subirNivel}>Subir un nivel</Button>}
+                {activeFolder && <Button size="sm" variant="outline" onClick={subirNivel}>Regresar</Button>}
                 <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>Cerrar</Button>
               </div>
             </div>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Archive, MessageSquareText, X } from "lucide-react";
 import type { FichaDto, FichaValue, PriorityValue, StageDto } from "@/lib/types";
-import { PIPELINE_LABELS, type PipelineKey } from "@/lib/pipeline";
+import type { PipelineKey } from "@/lib/pipeline";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { cn, formatPhone } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
@@ -13,7 +13,7 @@ import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PriorityPicker } from "./priority-picker";
-import type { BoardLead } from "./pipeline-client";
+import type { BoardLead, PipelineDefinitionDto } from "./pipeline-client";
 
 /**
  * El trato, abierto, sin salir del tablero.
@@ -26,6 +26,7 @@ import type { BoardLead } from "./pipeline-client";
 export function LeadDrawer({
   lead,
   stages,
+  pipelines,
   members,
   currency,
   onClose,
@@ -37,6 +38,8 @@ export function LeadDrawer({
 }: {
   lead: BoardLead;
   stages: StageDto[];
+  /** Catálogo visible de pipelines; viene del tablero, no de un literal. */
+  pipelines: readonly PipelineDefinitionDto[];
   /** Miembros del equipo, única fuente de asesores asignables. */
   members: readonly CrmMember[];
   /** Moneda del negocio, para el lead que aún no tiene la suya. */
@@ -62,6 +65,7 @@ export function LeadDrawer({
 
   const contactId = lead.contact.id;
   const moneda = lead.currency ?? currency;
+  const destino = pipelines.find((def) => def.key === lead.pipeline);
 
   const cargarFicha = useCallback(async () => {
     const detail = await fetch(`/api/contacts/${contactId}`)
@@ -214,12 +218,12 @@ export function LeadDrawer({
               className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
               data-lead-pipeline
             >
-              {Object.entries(PIPELINE_LABELS).map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
+              {pipelines.map((def) => (
+                <option key={def.id} value={def.key}>{def.name}</option>
               ))}
             </select>
             <p className="mt-1 text-xs text-text-3">
-              Cambiarlo mueve la tarjeta al pipeline de {PIPELINE_LABELS[lead.pipeline]} y la coloca en su primera etapa.
+              Cambiarlo mueve la tarjeta al pipeline de {destino?.name ?? lead.pipeline} y la coloca en su primera etapa.
             </p>
           </section>
 

@@ -17,6 +17,7 @@ describe("Pipeline personalizable", () => {
   it("permite reordenar con drag & drop y persistir en la API", () => {
     expect(manager).toContain('from "@hello-pangea/dnd"');
     expect(manager).toContain("/api/pipeline/stages/reorder");
+    expect(manager).toContain("body: JSON.stringify({ pipeline, ids })");
     expect(existsSync(path.join(RAIZ, "src", "app", "api", "pipeline", "stages", "reorder", "route.ts"))).toBe(true);
   });
 

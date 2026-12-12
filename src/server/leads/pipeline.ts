@@ -2,8 +2,9 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import type { PipelineKey } from "@/lib/pipeline";
+import { isPipeline, type PipelineKey } from "@/lib/pipeline";
 import type { StageKind } from "@/lib/types";
+import { ensureSystemPipelines } from "../pipelines";
 import { ensurePipelineSchema } from "./pipeline-schema";
 
 type StageTemplate = { name: string; kind: StageKind };
@@ -31,12 +32,14 @@ function templatesFor(pipeline: PipelineKey): StageTemplate[] {
   return pipeline === "clientes" ? CLIENT_STAGES : PROSPECT_STAGES;
 }
 
-/** Si la organización aún no tiene etapas de ese pipeline, las siembra una vez. */
+/** Si la organización aún no tiene etapas de ese pipeline del sistema, las siembra una vez. */
 export async function ensurePipelineStages(
   organizationId: string,
   pipeline: PipelineKey
 ): Promise<void> {
   await ensurePipelineSchema();
+  if (!isPipeline(pipeline)) return;
+  await ensureSystemPipelines(organizationId);
   const db = getDb();
   const existing = await db
     .select({ id: schema.pipelineStage.id })
@@ -77,16 +80,18 @@ export async function listPipelineStages(
         eq(schema.pipelineStage.pipeline, pipeline)
       )
     )
-    .orderBy(asc(schema.pipelineStage.position));
+    .orderBy(asc(schema.pipelineStage.position), asc(schema.pipelineStage.id));
 }
 
-/** Primera etapa de un pipeline: destino al cambiar una tarjeta de tipo. */
+/** Primera etapa abierta o calificada: nunca una de cierre (ganada/perdida). */
 export async function firstPipelineStage(
   organizationId: string,
   pipeline: PipelineKey
 ) {
   const stages = await listPipelineStages(organizationId, pipeline);
-  return stages[0] ?? null;
+  return (
+    stages.find((stage) => stage.kind === "open" || stage.kind === "qualified") ?? null
+  );
 }
 
 /** Pipeline real de una oportunidad, según la etapa donde está. */
@@ -107,6 +112,5 @@ export async function leadPipeline(
       )
     )
     .limit(1);
-  const value = row?.pipeline;
-  return value === "prospectos" || value === "clientes" ? value : null;
+  return row?.pipeline ?? null;
 }
