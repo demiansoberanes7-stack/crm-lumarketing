@@ -5,47 +5,44 @@
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Un fallo de BD/configuración de un worker no debe impedir que Next levante:
+    // de lo contrario Hostinger solo muestra un 500 del proxy y ni `/api/health`
+    // queda disponible para diagnosticar la instancia.
+    async function start(label: string, worker: () => Promise<void>): Promise<void> {
+      try {
+        await worker();
+      } catch (error) {
+        console.error(`[boot] ${label} no pudo iniciar; continuará desactivado:`, error);
+      }
+    }
+
     const { cleanupOrphanRuns } = await import("./instrumentation-node");
     await cleanupOrphanRuns();
     const { startAgentTurnWorker } = await import("./server/ai/queue");
-    await startAgentTurnWorker();
+    await start("worker IA", startAgentTurnWorker);
     // Eventos autenticados ya confirmados al proveedor: recupera pendientes tras
     // reinicios y los reclama desde PostgreSQL sin una cola externa.
     const { startInboundWebhookWorker } = await import("./server/webhooks/inbound-queue");
-    await startInboundWebhookWorker();
+    await start("worker de webhooks", startInboundWebhookWorker);
     const { startAutomationWorker } = await import("./server/automation-queue");
-    await startAutomationWorker();
+    await start("worker de automatizaciones", startAutomationWorker);
     const { startBroadcastWorker } = await import("./server/broadcast-queue");
-    await startBroadcastWorker();
-    // Reseñas de Google Business: el poller checa su propia bandera en cada
-    // barrido, así que registrarlo es inofensivo en instancias sin el módulo.
+    await start("worker de campañas", startBroadcastWorker);
+    // Los pollers consultan su propia bandera en cada barrido; si uno falla al
+    // arrancar, el resto de la aplicación y los demás workers siguen disponibles.
     const { startGoogleBusinessWorker } = await import("./server/google-business/poller");
-    await startGoogleBusinessWorker();
-    // Insights de Meta Ads: persiste gasto/métricas reales por campaña; solo
-    // sincroniza orgs con credenciales guardadas.
+    await start("worker de Google Business", startGoogleBusinessWorker);
     const { startMetaAdsWorker } = await import("./server/ads/poller");
-    await startMetaAdsWorker();
-    // Comentarios de publicaciones (canal `comments`): el poller checa su
-    // propio canal en cada barrido, así que registrarlo es inofensivo en
-    // instancias sin el módulo encendido.
+    await start("worker de Meta Ads", startMetaAdsWorker);
     const { startCommentsWorker } = await import("./server/comments/poller");
-    await startCommentsWorker();
-    // Mensajes post-venta de Mercado Libre (canal `mercado_libre`): mismo
-    // trato — checa su propio canal en cada barrido.
+    await start("worker de comentarios", startCommentsWorker);
     const { startMercadoLibreWorker } = await import("./server/mercado-libre/poller");
-    await startMercadoLibreWorker();
-    // Buzón IMAP: sincroniza las cuentas de correo habilitadas; sin esto el
-    // correo solo llegaba cuando alguien pulsaba el sync manual.
+    await start("worker de Mercado Libre", startMercadoLibreWorker);
     const { startEmailWorker } = await import("./server/email/poller");
-    await startEmailWorker();
-    // Google Calendar (citas y tareas sin evento): repara lo que Google se dejó
-    // por caído o por un token revocado. Chequea su propia bandera en cada
-    // barrido, así que registrarlo es inofensivo sin el módulo de agenda.
+    await start("worker de correo", startEmailWorker);
     const { startAgendaWorker } = await import("./server/agenda/poller");
-    await startAgendaWorker();
-    // MCP: poda de códigos/tokens/auditoría/clientes caducados; barre su
-    // propia bandera en cada tick, así registrarla es inofensivo sin MCP.
+    await start("worker de agenda", startAgendaWorker);
     const { startMcpMaintenance } = await import("./server/mcp/maintenance");
-    await startMcpMaintenance();
+    await start("mantenimiento MCP", startMcpMaintenance);
   }
 }
