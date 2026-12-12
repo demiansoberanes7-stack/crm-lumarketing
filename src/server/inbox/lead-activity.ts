@@ -189,7 +189,7 @@ export async function createLeadForContact(input: {
           )
         )
         .limit(1);
-      if (custom[0]) return { blocked: true, reason: "custom_pipeline_conflict" };
+      if (custom[0]) return { blocked: true as const, reason: "custom_pipeline_conflict" as const };
     }
 
     const maxPos = await tx
