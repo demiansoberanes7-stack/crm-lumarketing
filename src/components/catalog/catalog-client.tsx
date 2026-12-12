@@ -20,6 +20,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import type { ProductImageDto } from "@/lib/catalog/dto";
 import { Badge } from "@/components/ui/badge";
 import type { CrmMember } from "@/components/member-picker";
 import { ContactAvatar } from "@/components/avatar";
@@ -43,9 +44,31 @@ import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import { cn } from "@/lib/utils";
-import { InventoryInspector, type InventoryProduct } from "@/components/catalog/inventory-inspector";
+import { InventoryInspector } from "@/components/catalog/inventory-inspector";
 
-type Product = InventoryProduct;
+interface Product {
+  id: string;
+  name: string;
+  tipo: "producto" | "inmueble";
+  estado: (typeof INVENTARIO_ESTADOS)[number];
+  description: string | null;
+  caracteristicas: Record<string, string> | null;
+  price: number;
+  currency: string | null;
+  shortDescription: string | null;
+  websiteUrl: string | null;
+  stock: number | null;
+  commissionRateBps: number;
+  available: boolean;
+  /** Portada resuelta por el servidor: null si el producto no tiene fotos. */
+  primaryImage: ProductImageDto | null;
+  /** Galería completa de la ficha, en el orden definido por el negocio. */
+  images: ProductImageDto[];
+  /** null = sin receta de costos; NO es «cuesta 0». */
+  costSummary: { totalCostCents: number; lineCount: number } | null;
+  linkedContactId?: string | null;
+  linkedContactName?: string | null;
+}
 
 function ProductGallery({ product }: { product: Product }) {
   const images = product.images ?? (product.primaryImage ? [product.primaryImage] : []);

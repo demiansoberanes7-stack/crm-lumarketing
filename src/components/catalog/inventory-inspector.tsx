@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Bath, BedDouble, Car, Download, MapPin, Pencil, Ruler, Send, Trash2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -133,9 +134,8 @@ export function InventoryInspector({
                 [BedDouble, "Recámaras", value(product, ["recámaras", "recamaras", "recs"])],
                 [Bath, "Baños", value(product, ["baños", "banos"])],
                 [Car, "Autos", value(product, ["autos", "estacionamiento"])],
-              ].map(([Icon, label, text]) => {
-                const IconComponent = Icon as typeof Ruler;
-                return <div key={String(label)}><IconComponent className="mx-auto h-4 w-4 text-muted-foreground" /><p className="mt-1 text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-semibold">{text}</p></div>;
+              ] as Array<[LucideIcon, string, string]>).map(([Icon, label, text]) => {
+                return <div key={label}><Icon className="mx-auto h-4 w-4 text-muted-foreground" /><p className="mt-1 text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-semibold">{text}</p></div>;
               })}
             </div>
           ) : product.costSummary ? (
