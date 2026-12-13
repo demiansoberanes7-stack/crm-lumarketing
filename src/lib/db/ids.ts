@@ -133,6 +133,7 @@ const prefixes = {
   // Bandeja durable de webhooks entrantes (0092)
   inboundWebhookEvent: "whev",
   agentTurn: "atrn",
+  dataCleanupBackup: "dcb",
 } as const;
 
 export type IdKind = keyof typeof prefixes;
