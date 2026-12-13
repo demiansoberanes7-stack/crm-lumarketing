@@ -91,6 +91,7 @@ export async function getConversation(
   organizationId: string,
   conversationId: string
 ) {
+  await ensureReadSchema();
   const db = getDb();
   const rows = await db
     .select({ conversation: schema.conversation, contact: schema.contact })
@@ -171,6 +172,7 @@ export async function listMessages(
   conversationId: string,
   since?: Date
 ) {
+  await ensureReadSchema();
   const db = getDb();
   // El hilo de comentarios es de la persona: se cargan también los mensajes
   // de sus conversaciones viejas (una por post) para que la vista muestre la

@@ -41,6 +41,10 @@ export function ensureReadSchema(): Promise<void> {
       await db.execute(sql`ALTER TABLE project_task ADD COLUMN IF NOT EXISTS step_key varchar(100)`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS project_task_project_step_idx ON project_task (project_id, step_key)`);
       await db.execute(sql`ALTER TABLE project_task ALTER COLUMN project_id DROP NOT NULL`);
+      // La bandeja selecciona estas columnas al abrir cualquier hilo, incluso
+      // cuando todavía no hay adjuntos transcritos.
+      await db.execute(sql`ALTER TABLE media_asset ADD COLUMN IF NOT EXISTS transcript text`);
+      await db.execute(sql`ALTER TABLE media_asset ADD COLUMN IF NOT EXISTS transcription_status varchar(20) NOT NULL DEFAULT 'not_requested'`);
       await db.execute(sql`CREATE TABLE IF NOT EXISTS contract_document (
         id varchar(255) PRIMARY KEY NOT NULL,
         organization_id varchar(255) NOT NULL REFERENCES organization(id) ON DELETE cascade,
