@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v3";
 import {
   archiveQuote,
   changeQuoteStatus,
@@ -31,7 +31,7 @@ export const quotesCreateShape = {
   validDays: z.number().int().min(1).max(365).optional(),
   notes: z.string().max(10000).optional(),
   paymentConditions: z.string().max(2000).optional(),
-  paymentMethod: z.record(z.unknown()).nullable().optional(),
+  paymentMethod: z.record(z.string(), z.unknown()).nullable().optional(),
 };
 
 const quotesCreate = z.object(quotesCreateShape);
@@ -47,7 +47,7 @@ const quotesUpdate = z
     validDays: z.number().int().min(1).max(365).optional(),
     notes: z.string().max(10000).optional(),
     paymentConditions: z.string().max(2000).optional(),
-    paymentMethod: z.record(z.unknown()).nullable().optional(),
+  paymentMethod: z.record(z.string(), z.unknown()).nullable().optional(),
   })
   .refine(
     (value) =>

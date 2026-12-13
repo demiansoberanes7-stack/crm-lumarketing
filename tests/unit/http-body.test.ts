@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readLimitedBody, requestClientKey } from "@/lib/http/body";
+
+const originalTrustProxyHeaders = process.env.TRUST_PROXY_HEADERS;
+beforeEach(() => {
+  process.env.TRUST_PROXY_HEADERS = "true";
+});
+afterEach(() => {
+  if (originalTrustProxyHeaders === undefined) delete process.env.TRUST_PROXY_HEADERS;
+  else process.env.TRUST_PROXY_HEADERS = originalTrustProxyHeaders;
+});
 
 describe("readLimitedBody", () => {
   it("devuelve el cuerpo cuando está dentro del límite", async () => {

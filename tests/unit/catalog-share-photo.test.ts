@@ -124,7 +124,7 @@ describe("foto al compartir un producto", () => {
 
     expect(journal).toEqual(["text"]);
     expect(mocks.galleryFilesForChat).not.toHaveBeenCalled();
-    expect(infoSpy.mock.calls.map((call) => String(call[0])).join(" ")).toContain(
+    expect(infoSpy.mock.calls.map((call: unknown[]) => String(call[0])).join(" ")).toContain(
       "email no admite adjuntos"
     );
   });
@@ -134,7 +134,7 @@ describe("foto al compartir un producto", () => {
 
     expect(journal).toEqual(["text"]);
     const mentions = [infoSpy, warnSpy, errorSpy]
-      .flatMap((spy) => spy.mock.calls.map((call) => String(call[0])))
+      .flatMap((spy) => spy.mock.calls.map((call: unknown[]) => String(call[0])))
       .filter((line) => line.includes("foto"));
     expect(mentions).toEqual([]);
   });
@@ -146,7 +146,7 @@ describe("foto al compartir un producto", () => {
 
     expect(journal).toEqual(["text"]);
     expect(result.messageId).toBe("ms_1");
-    expect(warnSpy.mock.calls.map((call) => String(call[0])).join(" ")).toContain(
+    expect(warnSpy.mock.calls.map((call: unknown[]) => String(call[0])).join(" ")).toContain(
       "ya no está en disco"
     );
   });

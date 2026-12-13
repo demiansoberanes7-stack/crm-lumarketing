@@ -61,7 +61,7 @@ const patchSchema = z.object({
   occupation: z.string().trim().max(120).nullable().optional(),
   maritalStatus: z.string().trim().max(30).nullable().optional(),
   archived: z.boolean().optional(),
-  ficha: z.record(z.unknown()).optional(),
+  ficha: z.record(z.string(), z.unknown()).optional(),
   medium: z.unknown().optional(),
   mediumDetail: z.unknown().optional(),
   source: z

@@ -22,13 +22,6 @@ export const POST = withAuth(async (session, req: Request) => {
   if (!body.ok) return body.response;
 
   const requested = new URL(req.url).searchParams.get("pipeline");
-
-  const contact = await getContactById(session.organizationId, body.data.contactId);
-  if (!contact) {
-    return apiError(422, "invalid_contact", "El contacto no existe en esta organización.");
-  }
-
-  let stageId = body.data.stageId;
   let pipeline = requested
     ? await getVisiblePipeline(
         session.organizationId,
@@ -37,6 +30,16 @@ export const POST = withAuth(async (session, req: Request) => {
         requested
       )
     : null;
+  if (requested && !pipeline) {
+    return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
+  }
+
+  const contact = await getContactById(session.organizationId, body.data.contactId);
+  if (!contact) {
+    return apiError(422, "invalid_contact", "El contacto no existe en esta organización.");
+  }
+
+  let stageId = body.data.stageId;
   if (stageId) {
     const db = getDb();
     const [stage] = await db

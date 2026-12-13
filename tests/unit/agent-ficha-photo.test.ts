@@ -263,7 +263,7 @@ describe("foto en la ficha del agente", () => {
     expect(mocks.sendMediaMessage).not.toHaveBeenCalled();
     // Ni siquiera se lee el disco cuando el canal no lo puede recibir.
     expect(mocks.primaryImageFilesForChat).not.toHaveBeenCalled();
-    expect(infoSpy.mock.calls.map((call) => String(call[0])).join(" ")).toContain(
+    expect(infoSpy.mock.calls.map((call: unknown[]) => String(call[0])).join(" ")).toContain(
       "no admite adjuntos salientes"
     );
   });
@@ -287,7 +287,7 @@ describe("foto en la ficha del agente", () => {
     expect(sent[0]).toContain("Ramo primavera");
     expect(mocks.sendMediaMessage).not.toHaveBeenCalled();
     expect(mocks.primaryImageFilesForChat).not.toHaveBeenCalled();
-    expect(infoSpy.mock.calls.map((call) => String(call[0])).join(" ")).toContain(
+    expect(infoSpy.mock.calls.map((call: unknown[]) => String(call[0])).join(" ")).toContain(
       "email no admite adjuntos salientes"
     );
   });
@@ -315,7 +315,7 @@ describe("foto en la ficha del agente", () => {
     const sent = await runFichas({ action: "send_quote", item_id: "cat_1" });
 
     expect(sent).toEqual(["text:*Ramo primavera*"]);
-    expect(warnSpy.mock.calls.map((call) => String(call[0])).join(" ")).toContain(
+    expect(warnSpy.mock.calls.map((call: unknown[]) => String(call[0])).join(" ")).toContain(
       "su archivo ya no está en disco"
     );
   });
@@ -327,7 +327,7 @@ describe("foto en la ficha del agente", () => {
 
     expect(sent).toEqual(["text:*Ramo primavera*"]);
     const aboutPhotos = [infoSpy, warnSpy, errorSpy]
-      .flatMap((spy) => spy.mock.calls.map((call) => String(call[0])))
+      .flatMap((spy) => spy.mock.calls.map((call: unknown[]) => String(call[0])))
       .filter((line) => line.includes("foto"));
     expect(aboutPhotos).toEqual([]);
   });

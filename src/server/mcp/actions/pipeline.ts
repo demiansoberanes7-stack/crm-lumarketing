@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v3";
 import { updateLead } from "@/server/leads/service";
 import { defineAction } from "@/server/mcp/registry";
 

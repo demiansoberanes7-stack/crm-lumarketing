@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v3";
 import { isChannel } from "@/lib/channels";
 import { serializeMessage } from "@/server/inbox/ingest";
 import { listConversations, listMessages } from "@/server/inbox/queries";

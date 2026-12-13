@@ -7,7 +7,7 @@ import { renderContratoColaboracion, renderContratoCorretaje } from "@/server/co
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  campos: z.record(z.string().max(2000)).refine(
+  campos: z.record(z.string(), z.string().max(2000)).refine(
     (value) => Object.keys(value).length <= 60,
     "Demasiados campos en el contrato"
   ),

@@ -6,7 +6,7 @@ import { projectErrorResponse } from "@/server/projects/errors";
 export const dynamic = "force-dynamic";
 
 const putSchema = z.object({
-  data: z.record(z.unknown()).optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
   complete: z.boolean().optional(),
 });
 

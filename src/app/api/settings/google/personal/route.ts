@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withOwner } from "@/lib/api";
+import { apiError, parseBody, withAuth } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import {
   deleteGoogleCredentials,
@@ -43,7 +43,7 @@ function shape(
   };
 }
 
-export const GET = withOwner(async (session) => {
+export const GET = withAuth(async (session) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   const [own, business] = await Promise.all([
     // Sin cascada: esta tarjeta enseña el calendario PERSONAL, y decir «conectado
@@ -62,7 +62,7 @@ const syncSchema = z.object({ syncTasks: z.boolean() });
  * un refresh token ajeno en esta caja sería la forma más fácil de enredar dos
  * calendarios.
  */
-export const PATCH = withOwner(async (session, req: Request) => {
+export const PATCH = withAuth(async (session, req: Request) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   const body = await parseBody(req, syncSchema);
   if (!body.ok) return body.response;
@@ -83,7 +83,7 @@ export const PATCH = withOwner(async (session, req: Request) => {
 });
 
 /** Desconectar borra y revoca SOLO la fila de quien está en la sesión. */
-export const DELETE = withOwner(async (session) => {
+export const DELETE = withAuth(async (session) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   await deleteGoogleCredentials(session.organizationId, session.userId);
   return Response.json({ ok: true });

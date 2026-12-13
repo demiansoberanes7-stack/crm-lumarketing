@@ -43,7 +43,7 @@ const postSchema = z.object({
   validDays: z.number().int().min(1).max(365).optional(),
   notes: z.string().optional(),
   paymentConditions: z.string().max(2000).optional(),
-  paymentMethod: z.record(z.unknown()).nullable().optional(),
+  paymentMethod: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 /** POST — crear cotización */

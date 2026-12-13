@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const postSchema = z.object({
   title: z.string().trim().min(1).max(255),
-  campos: z.record(z.string().max(2000)).refine(
+  campos: z.record(z.string(), z.string().max(2000)).refine(
     (value) => Object.keys(value).length <= 60,
     "Demasiados campos en el contrato"
   ),

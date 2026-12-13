@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   PERMISSION_ROUTE_EXCEPTIONS,
@@ -8,7 +9,7 @@ import {
   type Permission,
 } from "@/lib/auth/permissions";
 
-const root = new URL("../../src/app/api/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../../src/app/api/", import.meta.url));
 const sensitiveAreas = [
   "expedientes",
   "contratos",

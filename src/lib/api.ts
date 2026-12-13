@@ -89,10 +89,10 @@ export function withOwner<Args extends unknown[]>(handler: (session: SessionCont
 /** Parsea el body JSON con un esquema Zod; inválido → Response 422. */
 export async function parseBody<T>(
   req: Request,
-  // `Input = unknown` a propósito: con `Input = T` (el default) TypeScript
-  // infiere T como la UNIÓN de entrada y salida, y un campo con `.default()`
-  // salía como opcional aunque tras parsear siempre existe.
-  schema: z.ZodType<T, z.ZodTypeDef, unknown>
+  // `T` is the parsed output type; Zod 4 models input and output separately.
+  // Keeping the input generic independent preserves `.default()` fields as
+  // required in the parsed result.
+  schema: z.ZodType<T, unknown>
 ): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
   let raw: unknown;
   try {
