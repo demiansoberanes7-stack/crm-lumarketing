@@ -2,7 +2,11 @@ import { isAiConfigured } from "@/lib/env";
 import { resolveAiConfig } from "@/lib/ai";
 import { getDb, schema } from "@/lib/db";
 import { and, desc, eq } from "drizzle-orm";
-import { enqueueAgentTurn } from "@/server/ai/queue";
+import {
+  agentTurnWorkerReady,
+  enqueueAgentTurn,
+  runAgentTurnWorkerOnce,
+} from "@/server/ai/queue";
 
 /**
  * Punto de enganche del turno del agente tras la ingesta de un mensaje
@@ -37,4 +41,13 @@ export async function maybeRunAgentTurn(
     conversationId,
     sourceMessageId: inbound.id,
   });
+
+  // La cola durable es la ruta normal, pero una instancia puede levantar Next
+  // mientras el worker falla por una migracion o una conexion temporal a la BD.
+  // En ese caso dejar el turno solamente en PostgreSQL hace que la bandeja quede
+  // muda para siempre porque ningun poller lo reclamara. El ciclo unico reclama
+  // el turno de forma atomica y mantiene la misma proteccion contra duplicados.
+  if (!agentTurnWorkerReady()) {
+    await runAgentTurnWorkerOnce();
+  }
 }

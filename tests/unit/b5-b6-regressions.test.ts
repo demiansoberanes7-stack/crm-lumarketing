@@ -60,6 +60,12 @@ describe("B6: turnos IA durables", () => {
     expect(source).toContain("sourceMessageId");
     expect(source).toContain("onConflictDoNothing");
   });
+
+  it("ejecuta un ciclo de respaldo si el worker no está listo", () => {
+    const source = readFileSync(new URL("../../src/server/ai/trigger.ts", import.meta.url), "utf8");
+    expect(source).toContain("agentTurnWorkerReady");
+    expect(source).toContain("runAgentTurnWorkerOnce");
+  });
 });
 
 void (null as unknown as Permission);
