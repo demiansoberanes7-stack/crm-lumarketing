@@ -37,6 +37,8 @@ const TABLES = [
   { key: "agentTestRuns", label: "Pruebas de Agente", count: 0 },
   { key: "agentTestCases", label: "Casos de Prueba", count: 0 },
   { key: "emailMessages", label: "Mensajes de Email", count: 0 },
+  { key: "suppliers", label: "Proveedores / Alianzas", count: 0 },
+  { key: "serviceCosts", label: "Costos de Servicios", count: 0 },
 ];
 
 export function DataCleanupClient() {
@@ -123,7 +125,15 @@ export function DataCleanupClient() {
       });
       const data = await res.json();
       if (res.ok) {
-        setResult({ ok: true, message: data.message || "Datos eliminados" });
+        if (data.backupUrl) {
+          const link = document.createElement("a");
+          link.href = data.backupUrl;
+          link.download = "respaldo-limpieza.csv";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        }
+        setResult({ ok: true, message: `${data.message || "Datos eliminados"}. Respaldo CSV descargado.` });
         setPreview(null);
       } else {
         const msg = data.error?.message ?? "Error al eliminar";
@@ -145,7 +155,7 @@ export function DataCleanupClient() {
       <div>
         <h2 className="text-lg font-bold">Limpieza de Datos</h2>
         <p className="text-sm text-muted-foreground">
-          Elimina los datos seleccionados por rango de fechas o limpia todo su historial.
+          Elimina los datos seleccionados por rango de fechas o limpia todo su historial. Antes de borrar, se crea un respaldo CSV privado con todos los registros seleccionados; las imágenes no se incluyen.
         </p>
       </div>
 

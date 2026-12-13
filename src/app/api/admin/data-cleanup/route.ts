@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { gte, lte, and, sql } from "drizzle-orm";
 import { parseBody, withOwner } from "@/lib/api";
-import { getDb } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
+import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { TABLE_MAP } from "@/server/data-cleanup";
 
@@ -23,6 +24,7 @@ const DELETE_ORDER = [
   "caltodoTasks", "mediaAssets", "agentTestRuns", "bookings", "expenses",
   "quotes", "projects", "contacts", "mcpAuthorizationCodes", "mcpAccessTokens",
   "mcpActionAudit",
+  "serviceCosts", "suppliers",
 ];
 
 export const POST = withOwner(async (session, req: Request) => {
@@ -57,6 +59,9 @@ export const POST = withOwner(async (session, req: Request) => {
 
   let totalDeleted = 0;
   const results: Record<string, number> = {};
+  const records: Record<string, unknown[]> = {};
+  const backupId = newId("dataCleanupBackup");
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
   const whereFor = (tableKey: string) => {
     const mapping = TABLE_MAP[tableKey]!;
@@ -72,6 +77,11 @@ export const POST = withOwner(async (session, req: Request) => {
   await db.transaction(async (tx) => {
     for (const tableKey of tables) {
       const mapping = TABLE_MAP[tableKey];
+      const rows = await tx
+        .select()
+        .from(mapping!.table)
+        .where(whereFor(tableKey));
+      records[tableKey] = rows as unknown[];
       const [countResult] = await tx
         .select({ count: sql<number>`count(*)::int` })
         .from(mapping!.table)
@@ -79,6 +89,16 @@ export const POST = withOwner(async (session, req: Request) => {
       results[tableKey] = countResult?.count ?? 0;
       totalDeleted += results[tableKey]!;
     }
+
+    await tx.insert(schema.dataCleanupBackup).values({
+      id: backupId,
+      organizationId: session.organizationId,
+      requestedBy: session.userId,
+      scope: { allDates, startDate: startDate ?? null, endDate: endDate ?? null, tables },
+      records: JSON.parse(JSON.stringify(records)) as Record<string, unknown[]>,
+      recordCount: totalDeleted,
+      expiresAt,
+    });
 
     const order = [...DELETE_ORDER, ...tables.filter((key) => !DELETE_ORDER.includes(key))];
     for (const tableKey of order) {
@@ -90,6 +110,8 @@ export const POST = withOwner(async (session, req: Request) => {
 
   return Response.json({
     deleted: totalDeleted,
+    backupId,
+    backupUrl: `/api/admin/data-cleanup/backups/${backupId}`,
     allDates,
     message: `${totalDeleted.toLocaleString()} registro${totalDeleted !== 1 ? "s" : ""} eliminado${totalDeleted !== 1 ? "s" : ""}`,
     results,

@@ -36,4 +36,6 @@ export const TABLE_MAP: Record<string, TableEntry> = {
   mcpActionAudit: { table: schema.mcpActionAudit, orgColumn: schema.mcpActionAudit.organizationId, dateColumn: schema.mcpActionAudit.createdAt },
   mcpAuthorizationCodes: { table: schema.mcpAuthorizationCode, orgColumn: schema.mcpAuthorizationCode.organizationId, dateColumn: schema.mcpAuthorizationCode.createdAt },
   mcpAccessTokens: { table: schema.mcpAccessToken, orgColumn: schema.mcpAccessToken.organizationId, dateColumn: schema.mcpAccessToken.createdAt },
+  suppliers: { table: schema.supplier, orgColumn: schema.supplier.organizationId, dateColumn: schema.supplier.createdAt },
+  serviceCosts: { table: schema.serviceCost, orgColumn: schema.serviceCost.organizationId, dateColumn: schema.serviceCost.createdAt },
 };
