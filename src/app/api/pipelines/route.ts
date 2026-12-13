@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
-import { createUserPipeline, listVisiblePipelines } from "@/server/pipelines";
+import { apiError, parseBody, withAuth } from "@/lib/api";
+import { canManageTeam } from "@/lib/auth/team-roles";
+import { archiveUserPipeline, createUserPipeline, listVisiblePipelines } from "@/server/pipelines";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,11 @@ const createSchema = z.object({
     .optional(),
 });
 
-/** Cualquier miembro crea su propio pipeline; sin `stages` nace con las etapas sugeridas. */
+/** Solo administradores crean pipelines; sin `stages` nace con las etapas sugeridas. */
 export const POST = withAuth(async (session, req: Request) => {
+  if (!canManageTeam(session.role)) {
+    return apiError(403, "forbidden", "Solo los administradores pueden crear pipelines");
+  }
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 
@@ -39,4 +43,22 @@ export const POST = withAuth(async (session, req: Request) => {
     stages: body.data.stages,
   });
   return Response.json({ pipeline }, { status: 201 });
+});
+
+/** Archiva un pipeline personal; los pipelines del sistema nunca se eliminan. */
+export const DELETE = withAuth(async (session, req: Request) => {
+  if (!canManageTeam(session.role)) {
+    return apiError(403, "forbidden", "Solo los administradores pueden eliminar pipelines");
+  }
+
+  const key = new URL(req.url).searchParams.get("pipeline")?.trim();
+  if (!key) return apiError(422, "invalid_body", "Falta el pipeline");
+
+  const pipeline = await archiveUserPipeline({
+    organizationId: session.organizationId,
+    key,
+  });
+  if (!pipeline) return apiError(404, "pipeline_not_found", "Pipeline personal no encontrado");
+
+  return Response.json({ pipeline });
 });

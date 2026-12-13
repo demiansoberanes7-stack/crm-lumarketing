@@ -506,9 +506,11 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
             <Button size="sm" onClick={() => setNuevoAbierto(true)}>
               <Plus className="h-4 w-4" /> Agregar a pipeline
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setNuevoPipelineAbierto(true)}>
-              <Plus className="h-4 w-4" /> Nuevo pipeline
-            </Button>
+            {canManageTeam(role) && (
+              <Button variant="outline" size="sm" onClick={() => setNuevoPipelineAbierto(true)}>
+                <Plus className="h-4 w-4" /> Nuevo pipeline
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
               <Settings2 className="h-4 w-4" /> Gestionar etapas
             </Button>

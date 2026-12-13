@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   listVisiblePipelines: vi.fn(),
   getVisiblePipeline: vi.fn(),
   createUserPipeline: vi.fn(),
+  archiveUserPipeline: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({
@@ -17,9 +18,10 @@ vi.mock("@/server/pipelines", () => ({
   listVisiblePipelines: mocks.listVisiblePipelines,
   getVisiblePipeline: mocks.getVisiblePipeline,
   createUserPipeline: mocks.createUserPipeline,
+  archiveUserPipeline: mocks.archiveUserPipeline,
 }));
 
-import { GET, POST } from "@/app/api/pipelines/route";
+import { DELETE, GET, POST } from "@/app/api/pipelines/route";
 
 const definition = {
   id: "pipeline_1",
@@ -44,7 +46,7 @@ beforeEach(() => {
   mocks.requireSession.mockResolvedValue({
     userId: "user_1",
     organizationId: "org_1",
-    role: "advisor",
+    role: "admin",
   });
   mocks.listVisiblePipelines.mockResolvedValue([definition]);
   mocks.createUserPipeline.mockResolvedValue(definition);
@@ -56,12 +58,12 @@ describe("GET /api/pipelines", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ pipelines: [definition] });
-    expect(mocks.listVisiblePipelines).toHaveBeenCalledWith("org_1", "user_1", "advisor");
+    expect(mocks.listVisiblePipelines).toHaveBeenCalledWith("org_1", "user_1", "admin");
   });
 });
 
 describe("POST /api/pipelines", () => {
-  it("cualquier miembro crea un pipeline; sin stages nacen las seis sugeridas", async () => {
+  it("un administrador crea un pipeline; sin stages nacen las seis sugeridas", async () => {
     const response = await post({ name: "  Inmobiliaria  " });
 
     expect(response.status).toBe(201);
@@ -72,6 +74,25 @@ describe("POST /api/pipelines", () => {
       name: "Inmobiliaria",
       stages: undefined,
     });
+  });
+
+  it("rechaza la creación para miembros no administradores", async () => {
+    mocks.requireSession.mockResolvedValue({ userId: "user_1", organizationId: "org_1", role: "advisor" });
+
+    const response = await post({ name: "No permitido" });
+
+    expect(response.status).toBe(403);
+    expect(mocks.createUserPipeline).not.toHaveBeenCalled();
+  });
+
+  it("archiva un pipeline personal", async () => {
+    mocks.archiveUserPipeline.mockResolvedValue(definition);
+
+    const response = await DELETE(new Request("http://local/api/pipelines?pipeline=pipeline1", { method: "DELETE" }));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ pipeline: definition });
+    expect(mocks.archiveUserPipeline).toHaveBeenCalledWith({ organizationId: "org_1", key: "pipeline1" });
   });
 
   it("acepta hasta veinte etapas con kinds válidos", async () => {

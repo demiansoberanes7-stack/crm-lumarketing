@@ -19,6 +19,7 @@ const INVENTORY_TAB: Tab = { href: "/settings/inventory", label: "Inventario" };
 
 const ROLES_TABS: Tab[] = [
   { href: "/settings/roles", label: "Roles y Permisos" },
+  { href: "/settings/pipelines", label: "Pipelines" },
 ];
 
 // Configuración global de IA: solo la administra el owner.

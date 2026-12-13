@@ -1,4 +1,4 @@
-import { eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -157,4 +157,46 @@ export async function createUserPipeline(input: {
       isSystem: false,
     };
   });
+}
+
+/** Archiva un pipeline personal sin tocar sus etapas, leads ni historial. */
+export async function archiveUserPipeline(input: {
+  organizationId: string;
+  key: string;
+}): Promise<PipelineDefinition | null> {
+  await ensurePipelineSchema();
+  const db = getDb();
+  const [existing] = await db
+    .select({
+      id: schema.pipeline.id,
+      key: schema.pipeline.key,
+      name: schema.pipeline.name,
+      ownerUserId: schema.pipeline.ownerUserId,
+      isSystem: schema.pipeline.isSystem,
+    })
+    .from(schema.pipeline)
+    .where(
+      scoped(
+        schema.pipeline.organizationId,
+        input.organizationId,
+        eq(schema.pipeline.key, input.key),
+        isNull(schema.pipeline.archivedAt)
+      )
+    )
+    .limit(1);
+
+  if (!existing || existing.isSystem) return null;
+
+  await db
+    .update(schema.pipeline)
+    .set({ archivedAt: new Date() })
+    .where(
+      and(
+        eq(schema.pipeline.id, existing.id),
+        eq(schema.pipeline.organizationId, input.organizationId),
+        isNull(schema.pipeline.archivedAt)
+      )
+    );
+
+  return existing;
 }

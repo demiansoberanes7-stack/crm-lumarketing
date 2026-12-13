@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const RAIZ = path.resolve(import.meta.dirname, "..", "..");
 const leer = (...rel: string[]) => readFileSync(path.join(RAIZ, ...rel), "utf8");
 
-describe("Cada advisor crea su propio pipeline", () => {
+describe("Gestión administrativa de pipelines", () => {
   it("la página resuelve la sesión y entrega rol y usuario al tablero", () => {
     const page = leer("src", "app", "(app)", "pipeline", "page.tsx");
     expect(page).toContain('import { requireSession } from "@/lib/auth/session"');
@@ -27,7 +27,18 @@ describe("Cada advisor crea su propio pipeline", () => {
     expect(client).toContain("pipeline={pipeline}");
     expect(client).toContain("pipelines={definitions}");
     expect(client).toContain("void refreshDefinitions(key)");
-    expect(client).toContain("/> Nuevo pipeline");
+    expect(client).toContain("Nuevo pipeline");
+  });
+
+  it("ofrece la administración de pipelines desde Configuración", () => {
+    const page = leer("src", "app", "(app)", "settings", "pipelines", "page.tsx");
+    const client = leer("src", "components", "settings", "pipelines-settings-client.tsx");
+    const nav = leer("src", "components", "settings", "settings-nav.tsx");
+    expect(page).toContain("canManageTeam(session.role)");
+    expect(client).toContain('fetch("/api/pipelines")');
+    expect(client).toContain('method: "DELETE"');
+    expect(client).toContain("Se conservarán sus oportunidades e historial");
+    expect(nav).toContain('{ href: "/settings/pipelines", label: "Pipelines" }');
   });
 
   it("envía el pipeline activo al crear una oportunidad", () => {
