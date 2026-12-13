@@ -152,7 +152,7 @@ export function buildAgentSystemPrompt(input: {
     : [];
   const actionLines = [
     "En cada turno respondes ÚNICAMENTE un objeto JSON con UNA acción:",
-    '- {"action":"none"} — no responder nada: SOLO cuando el mensaje no pide nada y el negocio ya respondió algo en esta conversación. Si el cliente sigue sin respuesta, responde siempre (saluda y ofrece ayuda).',
+    '- {"action":"none"} — no responder nada: SOLO cuando el mensaje no pide nada y el negocio ya respondió DESPUÉS de ese mensaje entrante. Si ese mensaje sigue sin respuesta, responde siempre (saluda y ofrece ayuda).',
     '- {"action":"reply","text":"..."} — responder al cliente.',
     rules.captureLeadData
       ? `- {"action":"update_lead","note":"...","ficha":{"${fichaFields[0]?.key ?? "interes"}":"..."},"reply":"..."} — guardar una nota y los datos concretos revelados (ficha y reply opcionales).`

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { Channel } from "@/lib/channels";
 import { newId } from "@/lib/db/ids";
@@ -535,8 +535,9 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
        * El modelo calla ante mensajes sueltos ("Prueba 1", "hola" repetido) y el
        * cliente se queda sin ninguna señal: quien prueba su propio negocio lee
        * "la IA no contesta" — y con razón, porque no hay ni un rastro del
-       * silencio. Si NADIE ha respondido jamás en esta conversación, el saludo
-       * del negocio cubre el turno; si ya fue atendida, se respeta el `none`.
+       * silencio. Si el último mensaje entrante todavía no tiene una respuesta,
+       * el saludo del negocio cubre el turno; si ya fue atendido, se respeta el
+       * `none`.
        */
       silentTurn(conversationId, organizationId, "modelo_eligio_no_responder");
       if (conversation.isTest) return;
@@ -547,7 +548,10 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
           and(
             eq(schema.message.conversationId, conversationId),
             eq(schema.message.direction, "out"),
-            ne(schema.message.status, "failed")
+            ne(schema.message.status, "failed"),
+            // Una foto o respuesta vieja no atiende el mensaje entrante actual.
+            // El turno debe responder mientras no exista salida posterior a él.
+            gt(schema.message.createdAt, lastInbound.createdAt)
           )
         )
         .limit(1);

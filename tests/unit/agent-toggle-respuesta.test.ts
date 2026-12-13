@@ -107,6 +107,7 @@ function queueTurn(
 }
 
 const mensajeCliente = { id: "msg_1", direction: "in", text: "Hola, ¿tienen espacio?", waMessageId: "WA-1", createdAt: inboundAt };
+const respuestaAnterior = { id: "msg_old_out", direction: "out", text: "Ficha del producto", status: "sent", createdAt: new Date(inboundAt.getTime() - 1_000) };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -185,6 +186,20 @@ describe("el modelo decide no responder (action: none)", () => {
 
     expect(mocks.sendText).toHaveBeenCalledWith(
       expect.objectContaining({ text: expect.stringContaining("Gracias por escribir") })
+    );
+  });
+
+  it("responde aunque haya fotos o mensajes salientes anteriores al nuevo mensaje", async () => {
+    queueTurn({ greeting: "¡Hola! Somos Honeycat 🐱" }, [mensajeCliente, respuestaAnterior]);
+    const { runAgentTurn } = await import("@/server/ai/pipeline");
+    await runAgentTurn("cv_1");
+
+    expect(mocks.sendText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: "cv_1",
+        text: "¡Hola! Somos Honeycat 🐱",
+        aiGenerated: true,
+      })
     );
   });
 
