@@ -22,6 +22,6 @@ describe("origen del pipeline", () => {
       "utf8"
     );
     expect(agente).toContain('texto.indexOf(":")');
-    expect(handoff).toContain('trimmed.includes(":")');
+    expect(handoff).toContain('trimmed.indexOf(":")');
   });
 });

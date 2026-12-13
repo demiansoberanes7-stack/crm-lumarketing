@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { productStockSchema, productWebsiteUrlSchema } from "@/lib/catalog-schema";
+import { z } from "zod/v3";
 import {
   createCatalogProduct,
   getCatalogProduct,
@@ -12,8 +11,15 @@ import { defineAction } from "@/server/mcp/registry";
 export const catalogCreateShape = {
   name: z.string().min(1).max(255),
   shortDescription: z.string().max(500).nullable().optional(),
-  websiteUrl: productWebsiteUrlSchema.nullable().optional(),
-  stock: productStockSchema.optional(),
+  websiteUrl: z.string().max(1024).refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" || url.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "Debe ser una URL HTTP(S)").nullable().optional(),
+  stock: z.number().int().min(0).max(1_000_000).nullable().optional(),
   price: z.number().int().min(0),
   currency: z.string().length(3).optional(),
 };
@@ -25,8 +31,15 @@ const catalogUpdate = z
     productId: z.string().min(1).max(255),
     name: z.string().min(1).max(255).optional(),
     shortDescription: z.string().max(500).nullable().optional(),
-    websiteUrl: productWebsiteUrlSchema.nullable().optional(),
-    stock: productStockSchema.optional(),
+    websiteUrl: z.string().max(1024).refine((value) => {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" || url.protocol === "http:";
+      } catch {
+        return false;
+      }
+    }, "Debe ser una URL HTTP(S)").nullable().optional(),
+    stock: z.number().int().min(0).max(1_000_000).nullable().optional(),
     price: z.number().int().min(0).optional(),
   })
   .refine(

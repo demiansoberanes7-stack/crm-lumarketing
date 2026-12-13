@@ -6,10 +6,79 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
+overrides:
+  '@typescript-eslint/typescript-estree>minimatch': ^11.0.8
+  esbuild: ^0.25.12
+  nodemailer: ^10.6.6
+  postcss: ^8.5.35
+
+minimumReleaseAgeExclude:
+  - esbuild@0.24.3
+  - nodemailer@7.0.7
+  - nodemailer@8.0.4
+  - vite@6.4.2
+  - nodemailer@8.0.5
+  - postcss@8.5.10
+  - vite@6.4.3
+  - nodemailer@8.0.9
+  - nodemailer@7.0.11
+  - sharp@0.35.0
+  - postcss@8.5.12
+  - brace-expansion@1.1.17
+  - brace-expansion@5.0.8
+  - postcss@8.5.23
+  - brace-expansion@5.0.9
+  - brace-expansion@1.1.18
+  - js-yaml@4.3.1
+  - nanoid@3.3.16
+  - nanoid@3.3.18
+  - postcss@8.5.18
+  - vitest@3.2.6
+  - browserslist@4.28.7
+  - nodemailer@9.0.1
+  - vitest@4.1.11
+  - '@vitest/mocker@4.1.11'
+  - baseline-browser-mapping@2.11.0
+  - sharp@0.35.4
+  - js-yaml@4.3.2
+  - nodemailer@9.1.1
+  - nodemailer@9.1.0
+  - nodemailer@10.0.2
+  - ip-address@10.7.1
+  - brace-expansion@1.1.21
+  - brace-expansion@5.0.12
+  - brace-expansion@1.1.20
+  - brace-expansion@5.0.11
+  - brace-expansion@1.1.19
+  - brace-expansion@5.0.10
+  - nodemailer@10.0.6
+  - nodemailer@8.0.8
+  - source-map-js@1.2.2
+  - tinypool@2.1.1
+  - tinypool@2.1.2
+  - sharp@0.35.5
+  - vite@6.4.4
+  - '@vitest/mocker@4.1.12'
+  - nodemailer@10.0.10
+  - ip-address@10.7.4
+  - zod@4.6.6
+  - body-parser@2.4.0
+  - nodemailer@10.1.4
+  - fast-uri@3.1.9
+  - postcss-selector-parser@6.1.5
+  - nodemailer@10.0.13
+  - qs@6.16.1
+  - minimatch@11.0.1
+  - '@hono/node-server@2.1.6'
+  - hono@4.13.16
+  - cross-spawn@7.1.0
+  - minimatch@11.0.8
+  - terser@5.51.3
+  - cross-spawn@7.1.1
+
 onlyBuiltDependencies:
   - '@resvg/resvg-js'
   - '@swc/core'
   - esbuild
   - protobufjs
   - sharp
-

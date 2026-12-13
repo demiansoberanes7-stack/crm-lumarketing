@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v3";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
 import { listEmailAccounts, sendEmail } from "@/server/email/service";

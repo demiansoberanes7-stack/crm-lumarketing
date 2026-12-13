@@ -40,6 +40,9 @@ vi.mock("@/server/catalog/images", () => ({
   reorderProductImages: mocks.reorderProductImages,
   deleteProductImage: mocks.deleteProductImage,
 }));
+vi.mock("@/lib/env", () => ({
+  getEnv: () => ({ PRODUCT_IMAGE_MAX_BYTES_MB: 10 }),
+}));
 
 import { GET, PATCH, POST } from "@/app/api/catalog/[id]/images/route";
 import { DELETE } from "@/app/api/catalog/images/[imageId]/route";

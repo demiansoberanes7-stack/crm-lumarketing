@@ -730,7 +730,7 @@ export function fieldZod(field: ProjectFieldDef): z.ZodTypeAny {
   switch (field.type) {
     case "number":
     case "currency": {
-      let num = z.coerce.number({ invalid_type_error: `${field.label} debe ser un número` });
+      let num = z.coerce.number({ error: `${field.label} debe ser un número` });
       if (field.min !== undefined) num = num.min(field.min, `Debe ser al menos ${field.min}`);
       if (field.max !== undefined) num = num.max(field.max, `Debe ser como máximo ${field.max}`);
       if (!required) {
@@ -779,8 +779,9 @@ export function fieldZod(field: ProjectFieldDef): z.ZodTypeAny {
 
 /** Schema Zod de un paso, generado desde sus campos (`.strict()`). */
 export function stepZodSchema(step: ProjectStepDef): z.ZodObject<z.ZodRawShape> {
-  const shape: z.ZodRawShape = {};
-  for (const field of step.fields) shape[field.key] = fieldZod(field);
+  const shape = Object.fromEntries(
+    step.fields.map((field) => [field.key, fieldZod(field)])
+  ) as z.ZodRawShape;
   return z.object(shape).strict();
 }
 

@@ -30,7 +30,7 @@ const patchSchema = z.object({
   taxRate: z.number().int().min(0).max(100).optional(),
   validDays: z.number().int().min(1).max(365).optional(),
   paymentConditions: z.string().max(2000).optional(),
-  paymentMethod: z.record(z.unknown()).nullable().optional(),
+  paymentMethod: z.record(z.string(), z.unknown()).nullable().optional(),
   notes: z.string().max(10000).optional(),
 });
 

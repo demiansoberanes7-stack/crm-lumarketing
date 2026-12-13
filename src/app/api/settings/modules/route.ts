@@ -13,13 +13,13 @@ const VALID_HREFS = new Set([...NAV, ...NAV_FOOTER].map((item) => item.href));
 
 const preferencesSchema = z.object({
   hidden: z.array(z.string()).max(50),
-  labels: z.record(z.string().max(60)).refine(
+  labels: z.record(z.string(), z.string().max(60)).refine(
     (labels) => Object.keys(labels).every((href) => VALID_HREFS.has(href)),
     "Módulo desconocido"
   ),
   hideSectionLabels: z.boolean(),
   hiddenInboxChannels: z.array(z.custom<InboxTab>(isInboxTab)).max(20).optional(),
-  roleVisibility: z.record(z.enum(["all", "admin", "member"])).refine(
+  roleVisibility: z.record(z.string(), z.enum(["all", "admin", "member"])).refine(
     (values) => Object.keys(values).every((href) => VALID_HREFS.has(href) && href !== "/settings"),
     "Módulo desconocido"
   ).optional(),

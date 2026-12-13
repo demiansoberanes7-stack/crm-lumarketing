@@ -5,7 +5,7 @@
  * objeto humano — "somos 4 personas" NO matchea (test unitario).
  */
 export const HANDOFF_BACKUP_REGEX =
-  /(?:quiero|necesito|quisiera|requiero|podria|puedo|me gustaria|pasame|pasar|comunicarme|comunicame|contactar|hablar)(?:\s+[^.!?,;:]+){0,4}?\s+(?:asesor|humano|persona|alguien)|atencion(?:\s+de)?\s+(?:un|una)?\s*(?:humana|persona)/i;
+  /(?:quiero|necesito|quisiera|requiero|podria|puedo|me gustaria|pasame|pasas|pasar|comunicarme|comunicame|contactar|hablar)(?:\s+[^.!?,;:]+){0,4}?\s+(?:asesor|humano|persona|alguien)|atencion(?:\s+de)?\s+(?:un|una)?\s*(?:humana|persona)/i;
 
 function normalizeComparableText(value: string): string {
   return value

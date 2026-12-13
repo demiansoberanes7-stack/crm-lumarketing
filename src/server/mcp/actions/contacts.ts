@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v3";
 import {
   addContactNote,
   createContact,
@@ -58,7 +58,7 @@ const contactsUpdate = z
     purchaseProduct: z.string().max(240).nullable().optional(),
     purchaseDate: z.string().max(40).nullable().optional(),
     purchaseAmountCents: z.number().int().min(0).nullable().optional(),
-    ficha: z.record(z.unknown()).optional(),
+    ficha: z.record(z.string(), z.unknown()).optional(),
   })
   .refine(
     (value) =>

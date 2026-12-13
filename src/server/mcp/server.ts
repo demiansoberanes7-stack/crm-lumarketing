@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { and, asc, desc, eq, ilike, isNull } from "drizzle-orm";
-import { ZodError, z } from "zod";
+import { ZodError, z } from "zod/v3";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { recordMcpAction } from "@/server/mcp/audit";
@@ -471,7 +471,7 @@ export function createMcpServer(): McpServer {
         "Ejecuta una acción CRM (ver actions_list). Escrituras, borrados y envíos exigen el tier correspondiente habilitado, scope concedido y rol dueño; todo queda auditado. No existe acción para credenciales o integraciones.",
       inputSchema: {
         name: z.string().trim().min(1).max(128),
-        args: z.record(z.unknown()).optional(),
+        args: z.record(z.string(), z.unknown()).optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
