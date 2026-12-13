@@ -25,13 +25,20 @@ export function serializeCampaign(row: Campaign) {
   };
 }
 
-export function serializeServiceCost(row: ServiceCost) {
+export function serializeServiceCost(row: ServiceCost, options: { includeSensitive?: boolean } = {}) {
+  const includeSensitive = options.includeSensitive ?? true;
+  const profitCents = Math.round(row.costCents * row.profitPercentBps / 10000);
   return {
     id: row.id,
+    supplierId: row.supplierId,
     catalogProductId: row.catalogProductId,
     service: row.service,
     name: row.name,
-    costCents: row.costCents,
+    description: row.description,
+    costCents: includeSensitive ? row.costCents : null,
+    profitPercentBps: includeSensitive ? row.profitPercentBps : null,
+    profitCents: includeSensitive ? profitCents : null,
+    suggestedPriceCents: row.costCents + profitCents,
     currency: row.currency,
     effectiveFrom: row.effectiveFrom?.toISOString() ?? null,
     effectiveTo: row.effectiveTo?.toISOString() ?? null,

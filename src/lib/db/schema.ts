@@ -2839,13 +2839,19 @@ export const serviceCost = pgTable(
     organizationId: varchar("organization_id", { length: 255 })
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
+    supplierId: varchar("supplier_id", { length: 255 }).references(
+      () => supplier.id,
+      { onDelete: "set null" }
+    ),
     catalogProductId: varchar("catalog_product_id", { length: 255 }).references(
       () => catalogProduct.id,
       { onDelete: "set null" }
     ),
     service: varchar("service", { length: 100 }),
     name: varchar("name", { length: 255 }).notNull(),
+    description: text("description"),
     costCents: integer("cost_cents").notNull().default(0),
+    profitPercentBps: integer("profit_percent_bps").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     effectiveFrom: timestamp("effective_from"),
     effectiveTo: timestamp("effective_to"),
@@ -2856,6 +2862,27 @@ export const serviceCost = pgTable(
   (t) => [
     index("service_cost_org_idx").on(t.organizationId),
     index("service_cost_org_service_idx").on(t.organizationId, t.service),
+  ]
+);
+
+/** Respaldo inmutable creado antes de una limpieza administrativa. */
+export const dataCleanupBackup = pgTable(
+  "data_cleanup_backup",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    requestedBy: varchar("requested_by", { length: 255 }).notNull(),
+    scope: jsonb("scope").notNull(),
+    records: jsonb("records").notNull(),
+    recordCount: integer("record_count").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => [
+    index("data_cleanup_backup_org_idx").on(t.organizationId, t.createdAt),
+    index("data_cleanup_backup_expiry_idx").on(t.expiresAt),
   ]
 );
 
