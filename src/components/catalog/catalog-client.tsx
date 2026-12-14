@@ -45,6 +45,7 @@ import { ModuleSearch } from "@/components/module-search";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import { cn } from "@/lib/utils";
 import { InventoryInspector } from "@/components/catalog/inventory-inspector";
+import { LocationPicker, type PropertyLocation } from "@/components/catalog/location-picker";
 
 interface Product {
   id: string;
@@ -274,6 +275,17 @@ const EMPTY_FORM = {
   subtipo: "",
   financiamiento: "",
   ubicacion: "",
+  pais: "",
+  estadoUbicacion: "",
+  municipio: "",
+  ciudad: "",
+  colonia: "",
+  calle: "",
+  numeroExterior: "",
+  numeroInterior: "",
+  codigoPostal: "",
+  latitud: "",
+  longitud: "",
   recamaras: "",
   banos: "",
   medioBanos: "",
@@ -370,6 +382,17 @@ const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   subtipo: "Subtipo",
   financiamiento: "Financiamiento",
   ubicacion: "Ubicación",
+  pais: "País",
+  estadoUbicacion: "Estado",
+  municipio: "Municipio",
+  ciudad: "Ciudad",
+  colonia: "Colonia",
+  calle: "Calle",
+  numeroExterior: "Número exterior",
+  numeroInterior: "Número interior",
+  codigoPostal: "Código postal",
+  latitud: "Latitud",
+  longitud: "Longitud",
   recamaras: "Recámaras",
   banos: "Baños",
   medioBanos: "Medios baños",
@@ -403,7 +426,18 @@ function formFromProduct(product: Product): FormState {
     operacion: get("operación", "operacion", "operation") || "Venta",
     subtipo: get("subtipo", "tipo de propiedad", "property type"),
     financiamiento: get("financiamiento", "financiamiento", "financing"),
-    ubicacion: get("ubicación", "ubicacion", "location", "ciudad"),
+    ubicacion: get("ubicación", "ubicacion", "location") || [get("colonia"), get("ciudad")].filter(Boolean).join(", "),
+    pais: get("país", "pais", "country"),
+    estadoUbicacion: get("estado", "state"),
+    municipio: get("municipio", "municipality"),
+    ciudad: get("ciudad", "city", "town"),
+    colonia: get("colonia", "fraccionamiento", "suburb", "neighbourhood"),
+    calle: get("calle", "road", "street"),
+    numeroExterior: get("número exterior", "numero exterior", "house_number"),
+    numeroInterior: get("número interior", "numero interior"),
+    codigoPostal: get("código postal", "codigo postal", "postcode"),
+    latitud: get("latitud", "latitude", "lat"),
+    longitud: get("longitud", "longitude", "lon", "lng"),
     recamaras: get("recámaras", "recamaras", "recs"),
     banos: get("baños", "banos"),
     medioBanos: get("medios baños", "medio baño", "medios banos"),
@@ -437,6 +471,10 @@ function characteristicsFromForm(form: FormState): Record<string, string> {
     const productFormKeys = new Set([
       "operación", "operacion", "subtipo", "tipo de propiedad", "financiamiento",
       "ubicación", "ubicacion", "location", "ciudad", "calle", "colonia",
+      "país", "pais", "country", "estado", "state", "municipio", "municipality",
+      "fraccionamiento", "suburb", "neighbourhood", "número exterior", "numero exterior", "house_number",
+      "número interior", "numero interior", "código postal", "codigo postal", "postcode",
+      "latitud", "latitude", "lat", "longitud", "longitude", "lon", "lng",
       "recámaras", "recamaras", "recs", "baños", "banos", "autos",
       "estacionamiento", "m²", "m2", "superficie", "medios baños", "medio baño", "niveles", "plantas",
       "superficie de terreno", "terreno", "superficie de construcción", "construcción", "construccion", "amenidades", "amenities",
@@ -448,7 +486,7 @@ function characteristicsFromForm(form: FormState): Record<string, string> {
     }
   }
   for (const [key, value] of Object.entries(form)) {
-    if (form.tipo === "producto" && ["operacion", "subtipo", "financiamiento", "ubicacion", "recamaras", "banos", "medioBanos", "autos", "niveles", "superficie", "terreno", "construccion", "amenidades", "observacionesInternas", "asesor", "asesorId"].includes(key)) continue;
+    if (form.tipo === "producto" && ["operacion", "subtipo", "financiamiento", "ubicacion", "pais", "estadoUbicacion", "municipio", "ciudad", "colonia", "calle", "numeroExterior", "numeroInterior", "codigoPostal", "latitud", "longitud", "recamaras", "banos", "medioBanos", "autos", "niveles", "superficie", "terreno", "construccion", "amenidades", "observacionesInternas", "asesor", "asesorId"].includes(key)) continue;
     const label = FORM_CHAR_KEYS[key as keyof FormState];
     if (!label || !value.trim()) continue;
     base[label] = value.trim();
@@ -514,15 +552,40 @@ export function CatalogClient({
   const estatus = "todos";
   const asesor = "todos";
   const [members, setMembers] = useState<CrmMember[]>([]);
+  const locationValue: PropertyLocation = {
+    pais: form.pais, estado: form.estadoUbicacion, municipio: form.municipio,
+    ciudad: form.ciudad, colonia: form.colonia, calle: form.calle,
+    numeroExterior: form.numeroExterior, numeroInterior: form.numeroInterior,
+    codigoPostal: form.codigoPostal, latitud: form.latitud, longitud: form.longitud,
+  };
+  function applyLocation(next: PropertyLocation) {
+    setForm((current) => ({
+      ...current,
+      pais: next.pais,
+      estadoUbicacion: next.estado,
+      municipio: next.municipio,
+      ciudad: next.ciudad,
+      colonia: next.colonia,
+      calle: next.calle,
+      numeroExterior: next.numeroExterior,
+      numeroInterior: next.numeroInterior,
+      codigoPostal: next.codigoPostal,
+      latitud: next.latitud,
+      longitud: next.longitud,
+      ubicacion: [next.colonia || next.calle, next.ciudad].filter(Boolean).join(", "),
+    }));
+  }
+
   useEffect(() => {
     if (editingId || form.tipo !== "inmueble") return;
     const propertyType = form.subtipo.trim();
     const operation = form.operacion.trim();
-    const location = form.ubicacion.split(",").map((part) => part.trim()).filter(Boolean);
+    const primary = form.colonia || form.ubicacion.split(",")[0] || "";
+    const location = [primary.trim(), form.ciudad].filter(Boolean);
     if (!propertyType || !operation || location.length === 0) return;
     const generated = `${propertyType.toLocaleUpperCase("es-MX")} EN ${operation.toLocaleUpperCase("es-MX")} | ${location.map((part) => part.toLocaleUpperCase("es-MX")).join(", ")}`;
     setForm((current) => current.name === generated ? current : { ...current, name: generated });
-  }, [editingId, form.tipo, form.subtipo, form.operacion, form.ubicacion]);
+  }, [editingId, form.tipo, form.subtipo, form.operacion, form.ubicacion, form.colonia, form.ciudad]);
   const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
   const [prospectos, setProspectos] = useState(0);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -1164,16 +1227,7 @@ export function CatalogClient({
                   <>
                     {form.tipo === "inmueble" && <section className="form-dialog-section space-y-4">
                       <h4 className="form-dialog-section-title">1. Ubicación de la propiedad</h4>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="prod-ubicacion">Ubicación</Label>
-                        <Input
-                          id="prod-ubicacion"
-                          placeholder="Colonia o fraccionamiento, ciudad"
-                          value={form.ubicacion}
-                          onChange={(e) => setForm((f) => ({ ...f, ubicacion: e.target.value }))}
-                        />
-                        <p className="text-xs text-muted-foreground">Captura colonia y ciudad. La ubicación se usa en la tarjeta y en los filtros.</p>
-                      </div>
+                      <LocationPicker value={locationValue} onChange={applyLocation} />
                     </section>}
                     <section className="form-dialog-section space-y-4">
                       <h4 className="form-dialog-section-title">2. Tipo de propiedad y operación</h4>
