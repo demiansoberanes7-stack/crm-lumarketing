@@ -6,8 +6,9 @@ import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { BalanceClient } from "./balance-client";
 import { RentasClient } from "./rentas-client";
+import { DebtsClient } from "./debts-client";
 
-type Tab = "rentas" | "balance" | "resumen";
+type Tab = "rentas" | "balance" | "debts" | "resumen";
 
 interface ResumenData {
   rentas: {
@@ -22,6 +23,7 @@ interface ResumenData {
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "balance", label: "Balance" },
   { id: "rentas", label: "Crédito" },
+  { id: "debts", label: "Deudas" },
   { id: "resumen", label: "Resumen" },
 ];
 
@@ -140,7 +142,7 @@ export function RentasYBalanceClient() {
       </PageHeader>
       <div className="space-y-4 p-4 sm:space-y-6 sm:p-6">
         <section role="tabpanel" data-rentas-panel={tab}>
-          {tab === "rentas" ? <RentasClient /> : <Resumen />}
+          {tab === "rentas" ? <RentasClient /> : tab === "debts" ? <DebtsClient /> : <Resumen />}
         </section>
       </div>
     </div>

@@ -71,6 +71,7 @@ type CalendarTask = {
   dayIso: string;
   startMinutes: number;
   endMinutes: number;
+  activityType?: ActivityTypeId;
 };
 
 export function BookingsClient() {
@@ -187,7 +188,9 @@ export function BookingsClient() {
     text: [booking.title, booking.contact?.name, booking.assigneeName, booking.location, STATUS_LABEL[booking.status], booking.status, booking.dayIso, booking.time, booking.scheduledAtUtc, booking.notes],
   }));
 
-  const taskBlocks: GridBlock[] = activityFilter === "all" || activityFilter === "tarea" ? calendarTasks.map((task) => ({
+  const taskBlocks: GridBlock[] = calendarTasks
+    .filter((task) => activityFilter === "all" || (task.activityType ?? "tarea") === activityFilter)
+    .map((task) => ({
     id: `task:${task.id}`,
     dayIso: task.dayIso,
     startMinutes: task.startMinutes,
@@ -199,9 +202,9 @@ export function BookingsClient() {
       task.assigneeName ?? "Sin responsable",
       task.priority ? `Prioridad ${task.priority}` : "Sin prioridad",
     ].join(" · "),
-    activityType: "tarea" as ActivityTypeId,
+    activityType: task.activityType ?? "tarea",
     tone: task.estado === "terminado" ? "realizada" : "agendada",
-  })) : [];
+  }));
 
   const bookingBlocks: GridBlock[] = visibleBookings.map((b) => ({
     id: b.id,

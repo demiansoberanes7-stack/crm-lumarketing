@@ -13,6 +13,7 @@ describe("Rentas y Balance", () => {
   it("ofrece Balance primero, luego Crédito y Resumen", () => {
     expect(modulo).toContain('id: "balance", label: "Balance"');
     expect(modulo).toContain('id: "rentas", label: "Crédito"');
+    expect(modulo).toContain('id: "debts", label: "Deudas"');
     expect(modulo).toContain('id: "resumen", label: "Resumen"');
     expect(modulo.indexOf('id: "balance"')).toBeLessThan(modulo.indexOf('id: "rentas"'));
     expect(modulo).toContain('useState<Tab>("balance")');

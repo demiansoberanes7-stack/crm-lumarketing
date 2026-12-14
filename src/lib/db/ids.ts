@@ -56,6 +56,8 @@ const prefixes = {
   payment: "pay",
   expense: "exp",
   financialGoal: "fgoal",
+  companyDebt: "debt",
+  companyDebtPayment: "dbpay",
   emailAccount: "emac",
   emailMessage: "emmsg",
   supplier: "sup",

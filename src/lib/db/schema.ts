@@ -2313,6 +2313,66 @@ export const financialGoal = pgTable(
   ]
 );
 
+/** Obligaciones pendientes de la empresa y sus pagos parciales. */
+export const companyDebt = pgTable(
+  "company_debt",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    concept: varchar("concept", { length: 255 }).notNull(),
+    creditor: varchar("creditor", { length: 255 }).notNull(),
+    originalAmount: integer("original_amount").notNull(),
+    remainingAmount: integer("remaining_amount").notNull(),
+    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
+    paymentAmount: integer("payment_amount").notNull(),
+    startDate: date("start_date"),
+    nextPaymentDate: date("next_payment_date"),
+    dueDate: date("due_date"),
+    frequency: varchar("frequency", { length: 20 }).notNull().default("monthly"),
+    customInterval: integer("custom_interval"),
+    customIntervalUnit: varchar("custom_interval_unit", { length: 10 }),
+    totalPayments: integer("total_payments"),
+    paymentsMade: integer("payments_made").notNull().default(0),
+    indefinite: boolean("indefinite").notNull().default(false),
+    paymentDay: integer("payment_day"),
+    responsibleUserId: varchar("responsible_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    status: varchar("status", { length: 20 }).notNull().default("pendiente"),
+    notes: text("notes"),
+    evidencePath: varchar("evidence_path", { length: 512 }),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("company_debt_org_idx").on(t.organizationId),
+    index("company_debt_org_status_idx").on(t.organizationId, t.status),
+    index("company_debt_org_next_payment_idx").on(t.organizationId, t.nextPaymentDate),
+    check("company_debt_amounts_positive", sql`${t.originalAmount} > 0 AND ${t.paymentAmount} > 0`),
+    check("company_debt_remaining_nonnegative", sql`${t.remainingAmount} >= 0`),
+  ]
+);
+
+export const companyDebtPayment = pgTable(
+  "company_debt_payment",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    debtId: varchar("debt_id", { length: 255 }).notNull().references(() => companyDebt.id, { onDelete: "cascade" }),
+    amount: integer("amount").notNull(),
+    paidAt: timestamp("paid_at").notNull().defaultNow(),
+    method: varchar("method", { length: 50 }).notNull().default("transferencia"),
+    notes: text("notes"),
+    expenseId: varchar("expense_id", { length: 255 }).references(() => expense.id, { onDelete: "set null" }),
+    requestId: varchar("request_id", { length: 255 }).notNull(),
+    recordedBy: varchar("recorded_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("company_debt_payment_request_uq").on(t.organizationId, t.requestId),
+    index("company_debt_payment_debt_idx").on(t.organizationId, t.debtId),
+  ]
+);
+
 /* ============================================================
  * Buzón Hostinger — cuentas de correo IMAP/SMTP
  * ============================================================ */
