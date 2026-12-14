@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Building2, ChevronDown, Menu, Search, Sparkles } from "lucide-react";
+import { Bell, Building2, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
@@ -22,14 +22,18 @@ export function AppHeader({
   theme,
   unread,
   onOpenDrawer,
+  navOpen,
+  navCollapsed,
   onOpenSearch,
   navPreferences,
 }: {
   branding: Branding;
   theme: ThemePreference;
   unread: number | null;
-  /** Abre el cajón en móvil. */
+  /** Abre/cierra el cajón móvil y expande/colapsa el rail de escritorio. */
   onOpenDrawer: () => void;
+  navOpen: boolean;
+  navCollapsed: boolean;
   onOpenSearch: () => void;
   navPreferences: NavPreferences;
 }) {
@@ -38,14 +42,13 @@ export function AppHeader({
 
   return (
     <header className="header-surface sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b px-2 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-3">
-      {/* Móvil/tableta: el nombre del negocio abre el cajón (en lugar de la
-          hamburguesa, que comía espacio y encima empujaba el logo). Sin marca
-          gráfica: el logo subido no se dibuja aquí, solo el nombre. */}
+      {/* Acceso permanente al menú: cajón en móvil y rail en escritorio. */}
       <button
         type="button"
         onClick={onOpenDrawer}
-        aria-label="Abrir menú de navegación"
-        title="Abrir menú de navegación"
+        aria-label={navOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
+        aria-expanded={navOpen}
+        title={navOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
         className="flex min-h-10 min-w-0 items-center gap-1.5 rounded-lg pr-1.5 text-text-2 hover:bg-accent hover:text-foreground lg:hidden"
       >
         <Menu className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden />
@@ -56,6 +59,21 @@ export function AppHeader({
           nameClassName="text-[22px] sm:text-[26px]"
         />
         <ChevronDown className="h-4 w-4 shrink-0 text-text-3" strokeWidth={2} />
+      </button>
+
+      <button
+        type="button"
+        onClick={onOpenDrawer}
+        aria-label={navCollapsed ? "Abrir menú lateral" : "Contraer menú lateral"}
+        aria-expanded={!navCollapsed}
+        title={navCollapsed ? "Abrir menú lateral" : "Contraer menú lateral"}
+        className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground lg:flex"
+      >
+        {navCollapsed ? (
+          <PanelLeftOpen className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
+        ) : (
+          <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
+        )}
       </button>
 
       <div className="min-w-0 flex-1 lg:px-2">

@@ -49,8 +49,10 @@ describe("Riqueza de fichas y consistencia visual", () => {
   it("el menú móvil se abre desde la cabecera y las pestañas del editor caben en dos columnas", () => {
     const header = leer("src/components/app-header.tsx");
     const styles = leer("src/app/globals.css");
-    expect(header).toContain('aria-label="Abrir menú de navegación"');
+    expect(header).toContain('navOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"');
     expect(header).toContain("<Menu");
+    expect(header).toContain('aria-label={navCollapsed ? "Abrir menú lateral" : "Contraer menú lateral"}');
+    expect(header).toContain("<PanelLeftOpen");
     expect(styles).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
   });
 

@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { ModuleSearch } from "@/components/module-search";
+import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
 
 type Documento = {
@@ -289,8 +290,15 @@ export function ExpedientesClient() {
   }
 
   return (
-    <div className="flex h-full min-h-0 gap-4">
-      <aside className={cn("w-64 shrink-0 flex-col gap-3 border-r pr-4", selected ? "hidden lg:flex" : "flex")}>
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader
+        module="Trabajo · Documentos"
+        title="Expedientes"
+        description="Organiza documentos por cliente, contrato y proyecto."
+        className="px-3 py-3 sm:px-5 lg:px-6"
+      />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:flex-row lg:p-6">
+      <aside className={cn("flex min-h-0 w-full flex-col gap-3 lg:w-64 lg:shrink-0 lg:border-r lg:pr-4", selected ? "hidden lg:flex" : "flex")}>
         <Button size="sm" className="w-full" onClick={() => setShowNew((value) => !value)}>
           <Plus className="mr-2 h-4 w-4" /> {showNew ? "Cancelar" : "Nuevo expediente"}
         </Button>
@@ -345,7 +353,11 @@ export function ExpedientesClient() {
 
       <div
         ref={scrollRef}
-        className={cn("min-w-0 flex-1 space-y-4 overflow-y-auto pr-1", dragging && "rounded-xl ring-2 ring-brand")}
+        className={cn(
+          "min-w-0 flex-1 space-y-4 overflow-y-auto pr-1",
+          selected ? "flex flex-col" : "hidden lg:block",
+          dragging && "rounded-xl ring-2 ring-brand"
+        )}
         onDragOver={(event) => { if (selected) { event.preventDefault(); setDragging(true); } }}
         onDragLeave={() => setDragging(false)}
         onDrop={(event) => {
@@ -506,6 +518,7 @@ export function ExpedientesClient() {
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

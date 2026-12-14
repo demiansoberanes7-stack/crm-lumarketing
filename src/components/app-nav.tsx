@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
@@ -16,14 +16,6 @@ import {
 import { APP_VERSION, BUILD_COMMIT, versionLabel } from "@/lib/version";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
-
-/**
- * Preferencia del lateral en escritorio. Vive en localStorage y no en cookie a
- * propósito: es una preferencia de dispositivo (un portátil estrecho quiere el
- * rail, un monitor ancho quiere etiquetas) y no debe viajar en el HTML del
- * servidor ni forzar un render distinto entre servidor y cliente.
- */
-const COLLAPSE_KEY = "lumark.nav.collapsed";
 
 /**
  * Un renglón del menú.
@@ -81,6 +73,8 @@ export function AppNav({
   unread,
   projectTaskCounts,
   open = false,
+  collapsed,
+  onToggleCollapsed,
   onClose,
 }: {
   branding: Branding;
@@ -106,6 +100,9 @@ export function AppNav({
   projectTaskCounts: ProjectTaskCounts | null;
   /** Solo aplica por debajo de `lg`: en escritorio el lateral es fijo. */
   open?: boolean;
+  /** Preferencia de rail expandido/colapsado, compartida con el botón global. */
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
   onClose?: () => void;
 }) {
   const pathname = usePathname();
@@ -121,28 +118,8 @@ export function AppNav({
    * `<aside>`, no en el renglón, porque el `nav` ahora tiene scroll.
    */
   const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
-
-  // Se lee después de montar: en SSR no hay localStorage y arrancar colapsado
-  // en el HTML parpadearía al hidratar.
-  useEffect(() => {
-    try {
-      setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === "1");
-    } catch {
-      // Modo privado con almacenamiento bloqueado: se queda expandido.
-    }
-  }, []);
-
   function toggleCollapsed() {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
-      } catch {
-        // Sin persistencia; el cambio sigue valiendo para esta sesión.
-      }
-      return next;
-    });
+    onToggleCollapsed();
     setTip(null);
   }
 

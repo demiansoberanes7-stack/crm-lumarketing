@@ -11,6 +11,8 @@ import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-
 import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
 
+const NAV_COLLAPSE_KEY = "lumark.nav.collapsed";
+
 /**
  * Cascaron de la app:
  *
@@ -48,10 +50,39 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [navOpen, setNavOpen] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [viewport, setViewport] = useState<{ height: string; offsetTop: string } | null>(null);
   const unread = useUnreadCount();
   const projectTaskCounts = useProjectTaskCounts();
+
+  useEffect(() => {
+    try {
+      setNavCollapsed(window.localStorage.getItem(NAV_COLLAPSE_KEY) === "1");
+    } catch {
+      // Sin almacenamiento disponible, el menú arranca expandido.
+    }
+  }, []);
+
+  const toggleCollapsedNavigation = useCallback(() => {
+    setNavCollapsed((current) => {
+      const next = !current;
+      try {
+        window.localStorage.setItem(NAV_COLLAPSE_KEY, next ? "1" : "0");
+      } catch {
+        // El estado sigue vigente durante la sesión.
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleNavigationFromHeader = useCallback(() => {
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      toggleCollapsedNavigation();
+      return;
+    }
+    setNavOpen((current) => !current);
+  }, [toggleCollapsedNavigation]);
 
   // El teclado virtual no siempre modifica 100dvh (especialmente iOS Safari).
   // El viewport visual sí: ajustar altura Y desplazamiento mantiene el
@@ -124,6 +155,8 @@ export function AppShell({
         unread={unread}
         projectTaskCounts={projectTaskCounts}
         open={navOpen}
+        collapsed={navCollapsed}
+        onToggleCollapsed={toggleCollapsedNavigation}
         onClose={() => setNavOpen(false)}
       />
 
@@ -132,7 +165,9 @@ export function AppShell({
           branding={branding}
           theme={theme}
           unread={unread}
-          onOpenDrawer={() => setNavOpen(true)}
+          onOpenDrawer={toggleNavigationFromHeader}
+          navOpen={navOpen}
+          navCollapsed={navCollapsed}
           onOpenSearch={() => setSearchOpen(true)}
           navPreferences={navPreferences}
         />
