@@ -1,3 +1,5 @@
+import { isValidTimeZone } from "@/lib/time/slots";
+
 /**
  * Business settings — datos de la empresa que aparecen en cotizaciones PDF.
  * Se guardan en `organization.metadata.businessSettings` (mismo patrón que Branding).
@@ -11,6 +13,7 @@ export type BusinessSettings = {
   email: string;
   logoUrl: string;
   website: string;
+  timezone: string;
   /** Honorario comercial general, en puntos base (400 = 4%). */
   commissionRateBps: number;
 };
@@ -23,6 +26,7 @@ export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = {
   email: "",
   logoUrl: "",
   website: "",
+  timezone: "America/Tijuana",
   commissionRateBps: 400,
 };
 
@@ -37,6 +41,9 @@ export function normalizeBusinessSettings(
     email: input?.email?.trim().slice(0, 254) ?? DEFAULT_BUSINESS_SETTINGS.email,
     logoUrl: input?.logoUrl?.trim().slice(0, 1024) ?? DEFAULT_BUSINESS_SETTINGS.logoUrl,
     website: input?.website?.trim().slice(0, 254) ?? DEFAULT_BUSINESS_SETTINGS.website,
+    timezone: input?.timezone && isValidTimeZone(input.timezone)
+      ? input.timezone
+      : DEFAULT_BUSINESS_SETTINGS.timezone,
     commissionRateBps: Number.isFinite(input?.commissionRateBps)
       ? Math.max(0, Math.min(10000, Math.round(Number(input?.commissionRateBps))))
       : DEFAULT_BUSINESS_SETTINGS.commissionRateBps,

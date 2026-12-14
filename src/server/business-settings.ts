@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import {
   DEFAULT_BUSINESS_SETTINGS,
@@ -29,8 +29,17 @@ export async function getBusinessSettings(
     .limit(1);
   if (!rows[0]) return DEFAULT_BUSINESS_SETTINGS;
   const meta = parseMetadata(rows[0].metadata);
+  const [calendar] = await db
+    .select({ timezone: schema.calendarSettings.timezone })
+    .from(schema.calendarSettings)
+    .where(and(
+      eq(schema.calendarSettings.organizationId, organizationId),
+      isNull(schema.calendarSettings.userId)
+    ))
+    .limit(1);
+  const stored = meta.businessSettings as Partial<BusinessSettings> | undefined;
   return normalizeBusinessSettings(
-    (meta.businessSettings as Partial<BusinessSettings> | undefined) ?? null
+    stored?.timezone ? stored : { ...stored, timezone: calendar?.timezone }
   );
 }
 
@@ -45,9 +54,16 @@ export async function saveBusinessSettings(
     .where(eq(schema.organization.id, organizationId))
     .limit(1);
   const meta = parseMetadata(rows[0]?.metadata ?? null);
-  meta.businessSettings = normalizeBusinessSettings(settings);
+  const normalized = normalizeBusinessSettings(settings);
+  meta.businessSettings = normalized;
   await db
     .update(schema.organization)
     .set({ metadata: JSON.stringify(meta) })
     .where(eq(schema.organization.id, organizationId));
+  await db.update(schema.calendarSettings)
+    .set({ timezone: normalized.timezone, updatedAt: new Date() })
+    .where(and(
+      eq(schema.calendarSettings.organizationId, organizationId),
+      isNull(schema.calendarSettings.userId)
+    ));
 }

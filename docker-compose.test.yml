@@ -39,7 +39,9 @@ services:
       APP_BASE_URL: http://localhost:3000
       DATABASE_URL: postgres://postgres:${E2E_POSTGRES_PASSWORD:-e2e-local-only-password}@postgres:5432/zorro_test
       BETTER_AUTH_SECRET: ${E2E_BETTER_AUTH_SECRET:-e2e-local-only-secret-for-vocero-test}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      # Clave determinista exclusiva de zorro_test; puede sobreescribirse para
+      # probar descifrado de fixtures cifrados sin depender del .env local.
+      ENCRYPTION_KEY: ${E2E_ENCRYPTION_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
       META_WEBHOOK_VERIFY_TOKEN: lumark-local-test-webhook
       BOT_API_KEY: lumark-local-test-bot-key
       WA_MOCK_ENABLED: "true"
@@ -47,6 +49,8 @@ services:
       NODE_OPTIONS: --max-old-space-size=4096
       META_GRAPH_BASE_URL: http://localhost:3000/api/dev/wa-mock/graph
       OPENROUTER_BASE_URL: http://localhost:3000/api/dev/ai-mock
+      OPENROUTER_API_TOKEN: local-ai-mock-token
+      OPENROUTER_MODEL: local/agent-test
       ALLOW_SIGNUP: "true"
       AGENT_COALESCE_MS: "200"
       CHANNELS: whatsapp,instagram,messenger

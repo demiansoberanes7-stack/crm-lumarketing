@@ -12,6 +12,9 @@ import { scoped } from "@/lib/db/tenant";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { createHash } from "node:crypto";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type TransactionDb = any;
+
 export type BalancePeriod = {
   from: Date;
   to: Date;
@@ -261,25 +264,40 @@ export async function createChargeFromQuote(
   organizationId: string,
   quoteId: string
 ): Promise<string> {
-  return getDb().transaction(async (db) => {
-    const [existing] = await db
-      .select({ id: schema.charge.id })
-      .from(schema.charge)
-      .where(scoped(schema.charge.organizationId, organizationId, eq(schema.charge.quoteId, quoteId)))
-      .limit(1).for("update");
-    if (existing) return existing.id;
+  return getDb().transaction(async (db) =>
+    (await createChargeFromQuoteTx(db, organizationId, quoteId)).id
+  );
+}
 
-    const id = newId("charge");
+/**
+ * Núcleo transaccional para enlazar una cotización aceptada con cobranza.
+ * `changeQuoteStatus` lo usa dentro de la transacción que acepta la cotización,
+ * crea el proyecto/orden y descuenta inventario.
+ */
+export async function createChargeFromQuoteTx(
+  db: TransactionDb,
+  organizationId: string,
+  quoteId: string
+): Promise<{ id: string; created: boolean }> {
+  const [existing] = await db
+    .select({ id: schema.charge.id })
+    .from(schema.charge)
+    .where(scoped(schema.charge.organizationId, organizationId, eq(schema.charge.quoteId, quoteId)))
+    .limit(1);
+  if (existing) return { id: existing.id, created: false };
 
-    const [quote] = await db
-      .select()
-      .from(schema.quote)
-      .where(scoped(schema.quote.organizationId, organizationId, eq(schema.quote.id, quoteId)))
-      .limit(1);
+  const [quote] = await db
+    .select()
+    .from(schema.quote)
+    .where(scoped(schema.quote.organizationId, organizationId, eq(schema.quote.id, quoteId)))
+    .limit(1);
 
-    if (!quote) throw new Error("Cotización no encontrada");
+  if (!quote) throw new Error("Cotización no encontrada");
 
-    await db.insert(schema.charge).values({
+  const id = newId("charge");
+  const inserted = await db
+    .insert(schema.charge)
+    .values({
       id,
       organizationId,
       quoteId,
@@ -288,8 +306,21 @@ export async function createChargeFromQuote(
       totalAmount: quote.total,
       paidAmount: 0,
       status: "pendiente",
-    });
+    })
+    .onConflictDoNothing({
+      target: [schema.charge.organizationId, schema.charge.quoteId],
+    })
+    .returning({ id: schema.charge.id });
 
-    return id;
-  });
+  if (inserted[0]) return { id: inserted[0].id, created: true };
+
+  // Dos aceptaciones concurrentes no duplican la cuenta: el índice único es
+  // la última defensa, y el perdedor lee el registro creado por la otra tx.
+  const [concurrent] = await db
+    .select({ id: schema.charge.id })
+    .from(schema.charge)
+    .where(scoped(schema.charge.organizationId, organizationId, eq(schema.charge.quoteId, quoteId)))
+    .limit(1);
+  if (concurrent) return { id: concurrent.id, created: false };
+  throw new Error("No se pudo crear la cuenta por cobrar de la cotización");
 }

@@ -1,10 +1,14 @@
 import { z } from "zod";
-import { parseBody, withOwner } from "@/lib/api";
+import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
+import { isValidTimeZone } from "@/lib/time/slots";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withOwner(async (session) => {
+const isAdministrator = (role: string) => role === "owner" || role === "admin";
+
+export const GET = withAuth(async (session) => {
+  if (!isAdministrator(session.role)) return apiError(403, "forbidden", "Solo administración puede ver los datos de la empresa.");
   const settings = await getBusinessSettings(session.organizationId);
   return Response.json({ settings });
 });
@@ -17,10 +21,12 @@ const putSchema = z.object({
   email: z.string().max(254).optional(),
   logoUrl: z.string().max(1024).optional(),
   website: z.string().max(254).optional(),
+  timezone: z.string().max(64).refine(isValidTimeZone, "Zona horaria inválida").optional(),
   commissionRateBps: z.number().int().min(0).max(10000).optional(),
 });
 
-export const PUT = withOwner(async (session, req: Request) => {
+export const PUT = withAuth(async (session, req: Request) => {
+  if (!isAdministrator(session.role)) return apiError(403, "forbidden", "Solo administración puede cambiar los datos de la empresa.");
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
   const current = await getBusinessSettings(session.organizationId);

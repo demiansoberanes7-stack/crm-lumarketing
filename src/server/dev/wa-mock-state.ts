@@ -61,10 +61,14 @@ export function getWaMockState(): WaMockState {
 }
 
 export function resetWaMockState(): void {
+  const counter = getWaMockState().counter;
   globalForMock.__waMockState = {
     outbox: [],
     capiEvents: [],
-    counter: 0,
+    // Los IDs del mock también se persisten en `message.wa_message_id`, cuya
+    // unicidad sobrevive al vaciado del outbox. No reiniciar la secuencia evita
+    // reciclar un wamid dentro del mismo arranque y romper la respuesta IA.
+    counter,
   };
 }
 

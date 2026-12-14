@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isValidTimeZone } from "@/lib/time/slots";
 
 export const DEFAULT_TODO_SETTINGS = {
-  workStartHour: 9, workEndHour: 17, timezone: "America/Mexico_City", defaultDuration: 60,
+  workStartHour: 9, workEndHour: 17, timezone: "America/Tijuana", defaultDuration: 60,
 };
 
 export const caltodoSettingsFields = z.object({

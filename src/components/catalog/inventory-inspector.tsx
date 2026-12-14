@@ -72,6 +72,9 @@ export function InventoryInspector({
   const currentImage = images[Math.min(activeImage, Math.max(images.length - 1, 0))];
   const isProperty = product.tipo === "inmueble";
   const location = value(product, ["ubicación", "ubicacion", "location", "ciudad"]);
+  const mapUrl = isProperty && location !== "—"
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
+    : null;
   const advisor = value(product, ["asesor", "advisor", "agente"]);
   const operation = value(product, ["operación", "operacion", "operation"]);
   const propertySpecs: Array<{ Icon: LucideIcon; label: string; text: string }> = [
@@ -147,6 +150,7 @@ export function InventoryInspector({
           <section className="space-y-3 rounded-xl border p-4">
             <h3 className="text-sm font-semibold">Información</h3>
             {isProperty && <Detail label="Ubicación" value={location} icon={<MapPin className="h-4 w-4" />} />}
+            {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline">Abrir ubicación en Google Maps</a>}
             {isProperty && <Detail label="Asesor" value={advisor} icon={<ContactAvatar name={advisor} seed={product.id} size="sm" />} />}
             {product.linkedContactName && <Detail label="Contacto relacionado" value={product.linkedContactName} />}
             {product.websiteUrl && <Detail label="Sitio web" value={product.websiteUrl} />}

@@ -21,6 +21,7 @@ import { LoadError } from "@/components/load-error";
 import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
+import { SupplierServicesPanel } from "@/components/suppliers/supplier-services-panel";
 
 const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
   SUPPLIER_CATEGORIES.map((c) => [c.value, c.label])
@@ -234,7 +235,7 @@ function SupplierDialog({
   );
 }
 
-export function SuppliersClient() {
+export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: boolean }) {
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([]);
   const [listFailed, setListFailed] = useState(false);
   const [query, setQuery] = useState("");
@@ -299,12 +300,12 @@ export function SuppliersClient() {
       <PageHeader
         module="Operación · Proveedores"
         title="Proveedores"
-        actions={
+        actions={canManageSuppliers ? (
           <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
             <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
             Nuevo proveedor
           </Button>
-        }
+        ) : null}
       />
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
@@ -375,7 +376,7 @@ export function SuppliersClient() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1">
+                {canManageSuppliers && <div className="flex shrink-0 items-center gap-1">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -401,7 +402,7 @@ export function SuppliersClient() {
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
-                </div>
+                </div>}
               </li>
             ))}
           </ul>
@@ -418,6 +419,8 @@ export function SuppliersClient() {
       {viewing && (
         <SupplierDetailDialog
           supplier={viewing}
+          canManageServices={canManageSuppliers}
+          canManageSupplier={canManageSuppliers}
           onClose={() => setViewing(null)}
           onEdit={(supplier) => { setViewing(null); setEditing(supplier); setDialogOpen(true); }}
         />
@@ -428,10 +431,14 @@ export function SuppliersClient() {
 
 function SupplierDetailDialog({
   supplier,
+  canManageServices,
+  canManageSupplier,
   onClose,
   onEdit,
 }: {
   supplier: SupplierDto;
+  canManageServices: boolean;
+  canManageSupplier: boolean;
   onClose: () => void;
   onEdit: (supplier: SupplierDto) => void;
 }) {
@@ -490,9 +497,10 @@ function SupplierDetailDialog({
             <p className="whitespace-pre-wrap text-sm">{supplier.notes}</p>
           </div>
         )}
+        <SupplierServicesPanel supplierId={supplier.id} canManage={canManageServices} />
         <footer className="mt-5 flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cerrar</Button>
-          <Button onClick={() => onEdit(supplier)}>Editar proveedor</Button>
+          {canManageSupplier && <Button onClick={() => onEdit(supplier)}>Editar proveedor</Button>}
         </footer>
       </section>
     </div>

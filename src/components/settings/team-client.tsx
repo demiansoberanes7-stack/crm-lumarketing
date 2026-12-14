@@ -130,8 +130,11 @@ export function TeamClient() {
                 name="email"
                 type="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="nombre@empresa.com"
               />
             </div>
           </div>

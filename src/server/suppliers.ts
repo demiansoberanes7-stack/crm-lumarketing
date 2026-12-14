@@ -3,22 +3,22 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { SupplierDto } from "@/lib/types";
 
-export function serializeSupplier(s: typeof schema.supplier.$inferSelect): SupplierDto {
+export function serializeSupplier(s: typeof schema.supplier.$inferSelect, includeSensitive = true): SupplierDto {
   return {
     id: s.id,
     name: s.name,
-    tradeName: s.tradeName,
-    contactName: s.contactName,
-    phone: s.phone,
-    email: s.email,
-    rfc: s.rfc,
-    address: s.address,
+    tradeName: includeSensitive ? s.tradeName : null,
+    contactName: includeSensitive ? s.contactName : null,
+    phone: includeSensitive ? s.phone : null,
+    email: includeSensitive ? s.email : null,
+    rfc: includeSensitive ? s.rfc : null,
+    address: includeSensitive ? s.address : null,
     website: s.website,
     category: s.category,
-    paymentTerms: s.paymentTerms,
+    paymentTerms: includeSensitive ? s.paymentTerms : null,
     rating: s.rating,
-    notes: s.notes,
-    archivedAt: s.archivedAt?.toISOString() ?? null,
+    notes: includeSensitive ? s.notes : null,
+    archivedAt: includeSensitive ? s.archivedAt?.toISOString() ?? null : null,
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
   };

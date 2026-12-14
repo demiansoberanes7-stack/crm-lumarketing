@@ -217,6 +217,7 @@ export const invitation = pgTable("invitation", {
   inviterId: varchar("inviter_id", { length: 255 })
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 /* ============================================================
@@ -531,6 +532,8 @@ export const agentTurn = pgTable(
     sourceMessageId: varchar("source_message_id", { length: 255 })
       .notNull()
       .references(() => message.id, { onDelete: "cascade" }),
+    /** Links webhook ingestion, the AI turn and its outbound diagnostics. */
+    correlationId: varchar("correlation_id", { length: 255 }),
     status: varchar("status", { length: 20 }).notNull().default("queued"),
     runAt: timestamp("run_at").notNull().defaultNow(),
     lockedUntil: timestamp("locked_until"),
@@ -881,7 +884,7 @@ export const calendarSettings = pgTable(
     maxDaysAhead:   integer("max_days_ahead").notNull().default(7),
     timezone: varchar("timezone", { length: 50 })
       .notNull()
-      .default("America/Mexico_City"),
+      .default("America/Tijuana"),
     connector: varchar("connector", { length: 50 })
       .notNull()
       .default("enlace-fijo"),
@@ -2200,6 +2203,34 @@ export const expense = pgTable(
   ]
 );
 
+/** Objetivos financieros manuales por organización. El progreso se captura en centavos. */
+export const financialGoal = pgTable(
+  "financial_goal",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    targetAmount: integer("target_amount").notNull(),
+    currentAmount: integer("current_amount").notNull().default(0),
+    targetDate: date("target_date"),
+    createdBy: varchar("created_by", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("financial_goal_org_idx").on(t.organizationId),
+    index("financial_goal_target_date_idx").on(t.targetDate),
+    check("financial_goal_target_positive", sql`${t.targetAmount} > 0`),
+    check("financial_goal_progress_nonnegative", sql`${t.currentAmount} >= 0`),
+    check("financial_goal_progress_within_target", sql`${t.currentAmount} <= ${t.targetAmount}`),
+  ]
+);
+
 /* ============================================================
  * Buzón Hostinger — cuentas de correo IMAP/SMTP
  * ============================================================ */
@@ -2344,7 +2375,7 @@ export const caltodoSettings = pgTable(
     userId: varchar("user_id", { length: 255 }).notNull(),
     workStartHour: integer("work_start_hour").notNull().default(9),
     workEndHour: integer("work_end_hour").notNull().default(17),
-    timezone: varchar("timezone", { length: 64 }).notNull().default("America/Mexico_City"),
+    timezone: varchar("timezone", { length: 64 }).notNull().default("America/Tijuana"),
     defaultDuration: integer("default_duration").notNull().default(60),
   },
   (t) => [uniqueIndex("caltodo_settings_org_user_unique").on(t.organizationId, t.userId)]
@@ -2380,6 +2411,32 @@ export const supplier = pgTable(
   (t) => [
     index("supplier_org_idx").on(t.organizationId),
     index("supplier_org_name_idx").on(t.organizationId, t.name),
+  ]
+);
+
+/** Catálogo de servicios vendidos por proveedor; distinto del costo incurrido. */
+export const supplierService = pgTable(
+  "supplier_service",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    supplierId: varchar("supplier_id", { length: 255 })
+      .notNull()
+      .references(() => supplier.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 255 }).notNull(),
+    description: text("description"),
+    costCents: integer("cost_cents").notNull().default(0),
+    profitPercentBps: integer("profit_percent_bps").notNull().default(0),
+    currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("supplier_service_org_supplier_idx").on(t.organizationId, t.supplierId),
+    index("supplier_service_org_active_idx").on(t.organizationId, t.active),
   ]
 );
 
@@ -2875,7 +2932,15 @@ export const dataCleanupBackup = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     requestedBy: varchar("requested_by", { length: 255 }).notNull(),
     scope: jsonb("scope").notNull(),
+    /** Legacy plaintext payload; kept only for backups created before 0120. */
     records: jsonb("records").notNull(),
+    recordsCiphertext: text("records_ciphertext"),
+    recordsIv: varchar("records_iv", { length: 32 }),
+    recordsTag: varchar("records_tag", { length: 32 }),
+    filesCiphertext: text("files_ciphertext"),
+    filesIv: varchar("files_iv", { length: 32 }),
+    filesTag: varchar("files_tag", { length: 32 }),
+    filesManifest: jsonb("files_manifest").notNull().default(sql`'[]'::jsonb`),
     recordCount: integer("record_count").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     expiresAt: timestamp("expires_at").notNull(),

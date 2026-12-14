@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { safeHttpUrl } from "@/lib/safe-url";
 import { scoped } from "@/lib/db/tenant";
+import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
 import {
   DEFAULT_CONNECTOR,
   isConnectorId,
@@ -26,7 +27,7 @@ import {
 
 export type WeeklyHours = Partial<Record<WeekdayKey, Interval[]>>;
 
-export const DEFAULT_TIMEZONE = "America/Mexico_City";
+export const DEFAULT_TIMEZONE = "America/Tijuana";
 
 /** L-V 08:00-20:00 — se ajusta en Ajustes → Agenda. */
 export const DEFAULT_WEEKLY_HOURS: WeeklyHours = {
@@ -131,11 +132,16 @@ export async function getSettings(
 
   const business = rows.find((r) => r.userId === null) ?? null;
   const personal = userId ? rows.find((r) => r.userId === userId) ?? null : null;
+  const businessTimezone = (await getBusinessSettings(organizationId)).timezone;
 
   // Sin ninguna fila: la instancia recién encendida ya es usable.
-  if (!business && !personal) return DEFAULT_CALENDAR_SETTINGS;
+  if (!business && !personal) return { ...DEFAULT_CALENDAR_SETTINGS, timezone: businessTimezone };
   const base = business ?? personal!;
-  return { ...schedulingOf(personal ?? base), ...deliveryOf(base) };
+  return {
+    ...schedulingOf(personal ?? base),
+    timezone: personal?.timezone ?? businessTimezone,
+    ...deliveryOf(base),
+  };
 }
 
 export class CalendarSettingsError extends Error {
@@ -238,6 +244,13 @@ export async function upsertSettings(
       target: [schema.calendarSettings.organizationId, schema.calendarSettings.userId],
       set: { ...values, updatedAt: new Date() },
     });
+
+  if (userId == null) {
+    await saveBusinessSettings(organizationId, {
+      ...(await getBusinessSettings(organizationId)),
+      timezone: next.timezone,
+    });
+  }
 
   return next;
 }

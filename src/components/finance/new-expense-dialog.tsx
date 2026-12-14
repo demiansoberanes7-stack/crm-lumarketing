@@ -10,9 +10,10 @@ import { zonedDateInput } from "@/lib/dates";
 interface NewExpenseDialogProps {
   onClose: () => void;
   onSaved: () => void;
+  timezone?: string;
 }
 
-export function NewExpenseDialog({ onClose, onSaved }: NewExpenseDialogProps) {
+export function NewExpenseDialog({ onClose, onSaved, timezone }: NewExpenseDialogProps) {
   const [descripcion, setDescripcion] = useState("");
   const [categoria, setCategoria] = useState("Operaciones");
   const [monto, setMonto] = useState("");
@@ -22,7 +23,7 @@ export function NewExpenseDialog({ onClose, onSaved }: NewExpenseDialogProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   // Mismo criterio que el pago: el día del negocio, no el día UTC del contenedor.
-  const [fecha, setFecha] = useState(() => zonedDateInput());
+  const [fecha, setFecha] = useState(() => zonedDateInput(new Date(), timezone));
   const [referencia, setReferencia] = useState("");
 
   async function handleSave() {

@@ -14,6 +14,7 @@ export type DashboardInput = {
   contacts: (typeof schema.contact.$inferSelect)[];
   propertyOffers?: (typeof schema.propertyOffer.$inferSelect)[];
   members: { id: string; name: string }[];
+  timezone?: string;
 };
 const DAY = 86400000;
 export function dashboardRange(period: string, now = new Date()) {
@@ -43,7 +44,7 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
   // su fecha `YYYY-MM-DD` es la que escribió el dueño. «Hoy» tiene que compararse
   // en el calendario del negocio: con el día UTC una cuenta vencía 6 horas antes,
   // a las 18:00 de la Ciudad de México del propio día de vencimiento.
-  const today = zonedDateInput(to);
+  const today = zonedDateInput(to, input.timezone);
   const dueBeforeToday = (date: Date | null) => date !== null && date.toISOString().slice(0, 10) < today;
   const allProjects = input.projects.filter((p) => p.createdAt <= to);
   const currentProjects = allProjects.filter((p) => !p.archivedAt);

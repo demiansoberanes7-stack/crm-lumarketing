@@ -55,6 +55,9 @@ function chain() {
 vi.mock("@/lib/db", () => ({
   getDb: () => ({
     select: () => chain(),
+    update: () => ({
+      set: () => ({ where: () => Promise.resolve() }),
+    }),
     insert: () => ({
       values: (v: Record<string, unknown>) => {
         captured.values = v;
@@ -68,6 +71,10 @@ vi.mock("@/lib/db", () => ({
     }),
   }),
   schema: {
+    organization: {
+      id: "id",
+      metadata: "metadata",
+    },
     calendarSettings: {
       organizationId: "organization_id",
       userId: "user_id",

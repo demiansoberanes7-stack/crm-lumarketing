@@ -51,22 +51,32 @@ interface Gasto {
   fecha: string;
 }
 
+interface FinancialGoal {
+  id: string;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  targetDate: string | null;
+}
+
 interface BalanceData {
   balance: Balance;
   cuentasPorCobrar: CuentaPorCobrar[];
   pagosRecientes: Pago[];
   gastosRecientes: Gasto[];
+  timezone: string;
 }
 
 function formatCurrency(amount: number): string {
   return `$${(amount / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string, timezone: string): string {
   return new Date(dateStr).toLocaleDateString("es-MX", {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: timezone,
   });
 }
 
@@ -80,14 +90,84 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const [period, setPeriod] = useState("");
   const [error, setError] = useState("");
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [goals, setGoals] = useState<FinancialGoal[] | null>(null);
+  const [goalForm, setGoalForm] = useState({ name: "", targetAmount: "", targetDate: "" });
+  const [goalProgress, setGoalProgress] = useState<Record<string, string>>({});
+  const [savingGoal, setSavingGoal] = useState(false);
 
   const refetch = useCallback(async () => {
-    const res = await fetch(`/api/finances/balance?${period}`).catch(() => null);
+    const [res, goalsRes] = await Promise.all([
+      fetch(`/api/finances/balance?${period}`).catch(() => null),
+      fetch("/api/finances/goals").catch(() => null),
+    ]);
     if (!res?.ok) { setError((await res?.json())?.error?.message ?? "No se pudo cargar el balance"); return; }
     setError("");
     const json = (await res.json()) as BalanceData;
     setData(json);
+    if (goalsRes?.ok) {
+      const goalsJson = await goalsRes.json() as { goals?: FinancialGoal[] };
+      const nextGoals = goalsJson.goals ?? [];
+      setGoals(nextGoals);
+      setGoalProgress(Object.fromEntries(nextGoals.map((goal) => [goal.id, (goal.currentAmount / 100).toFixed(2)])));
+    } else {
+      setGoals(null);
+      setError("No se pudieron leer las metas financieras.");
+    }
+    if (!period) {
+      const bounds = zonedMonthBounds(new Date(), json.timezone);
+      setFrom(bounds.from);
+      setTo(bounds.to);
+    }
   }, [period]);
+
+  async function createGoal() {
+    setSavingGoal(true);
+    setError("");
+    const response = await fetch("/api/finances/goals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: goalForm.name,
+        targetAmount: Math.round(Number(goalForm.targetAmount) * 100),
+        targetDate: goalForm.targetDate || null,
+      }),
+    }).catch(() => null);
+    setSavingGoal(false);
+    if (!response?.ok) {
+      setError("No se pudo guardar la meta financiera.");
+      return;
+    }
+    setGoalForm({ name: "", targetAmount: "", targetDate: "" });
+    void refetch();
+  }
+
+  async function saveGoalProgress(goal: FinancialGoal) {
+    const currentAmount = Math.round(Number(goalProgress[goal.id]) * 100);
+    if (!Number.isFinite(currentAmount) || currentAmount < 0 || currentAmount > goal.targetAmount) {
+      setError("El avance debe estar entre cero y el monto de la meta.");
+      return;
+    }
+    const response = await fetch(`/api/finances/goals/${goal.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentAmount }),
+    }).catch(() => null);
+    if (!response?.ok) {
+      setError("No se pudo actualizar el avance de la meta.");
+      return;
+    }
+    void refetch();
+  }
+
+  async function deleteGoal(goal: FinancialGoal) {
+    if (!confirm(`¿Eliminar la meta «${goal.name}»?`)) return;
+    const response = await fetch(`/api/finances/goals/${goal.id}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) {
+      setError("No se pudo eliminar la meta financiera.");
+      return;
+    }
+    void refetch();
+  }
 
   useEffect(() => {
     void refetch();
@@ -148,10 +228,46 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           <label className="w-full sm:w-auto">Desde<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label className="w-full sm:w-auto">Hasta<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
           <Button disabled={!from || !to || from > to} onClick={() => setPeriod(new URLSearchParams({ from, to }).toString())}>Aplicar periodo</Button>
+          <span className="text-xs text-muted-foreground">Zona: {data?.timezone ?? "America/Tijuana"}</span>
           <PdfActions url={`/api/finances/balance?format=pdf&${period}`} filename="Balance-ZORRO-TECH.pdf" />
         </div>
         {error && <p role="alert" className="text-destructive">{error}</p>}
         {showReceivable && <NewReceivable onClose={() => setShowReceivable(false)} onSaved={() => { setShowReceivable(false); void refetch(); }} />}
+        <section className="mt-8 space-y-3" aria-labelledby="financial-goals-heading">
+          <div>
+            <h3 id="financial-goals-heading" className="text-sm font-semibold">Metas financieras</h3>
+            <p className="text-xs text-muted-foreground">Registra un objetivo y actualiza su avance en centavos de tu moneda de negocio.</p>
+          </div>
+          <Card>
+            <CardContent className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
+              <Input aria-label="Nombre de la meta" placeholder="Ej. Fondo de operación" value={goalForm.name} onChange={(event) => setGoalForm((value) => ({ ...value, name: event.target.value }))} />
+              <Input aria-label="Monto objetivo" type="number" min="0.01" step="0.01" placeholder="Monto objetivo" value={goalForm.targetAmount} onChange={(event) => setGoalForm((value) => ({ ...value, targetAmount: event.target.value }))} />
+              <Input aria-label="Fecha objetivo" type="date" value={goalForm.targetDate} onChange={(event) => setGoalForm((value) => ({ ...value, targetDate: event.target.value }))} />
+              <Button disabled={savingGoal || !goalForm.name.trim() || Number(goalForm.targetAmount) <= 0} onClick={() => void createGoal()}>{savingGoal ? "Guardando…" : "Crear meta"}</Button>
+            </CardContent>
+          </Card>
+          {goals === null ? <p className="text-xs text-muted-foreground">Metas no disponibles.</p> : goals.length === 0 ? <p className="text-xs text-muted-foreground">Aún no hay metas financieras.</p> : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {goals.map((goal) => {
+                const percent = Math.min(100, Math.round(goal.currentAmount / goal.targetAmount * 100));
+                return <Card key={goal.id}>
+                  <CardContent className="space-y-3 pt-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div><p className="font-medium">{goal.name}</p><p className="text-xs text-muted-foreground">Meta: {formatCurrency(goal.targetAmount)}{goal.targetDate ? ` · ${goal.targetDate}` : ""}</p></div>
+                      <Button size="sm" variant="ghost" onClick={() => void deleteGoal(goal)}>Eliminar</Button>
+                    </div>
+                    <div role="progressbar" aria-label={`Avance de ${goal.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 overflow-hidden rounded-full bg-subtle"><div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} /></div>
+                    <div className="flex items-center gap-2">
+                      <Input aria-label={`Avance de ${goal.name} en moneda`} type="number" min="0" step="0.01" value={goalProgress[goal.id] ?? "0.00"} onChange={(event) => setGoalProgress((value) => ({ ...value, [goal.id]: event.target.value }))} />
+                      <span className="shrink-0 text-xs text-muted-foreground">/ {formatCurrency(goal.targetAmount)}</span>
+                      <Button size="sm" variant="outline" onClick={() => void saveGoalProgress(goal)}>Guardar avance</Button>
+                    </div>
+                  </CardContent>
+                </Card>;
+              })}
+            </div>
+          )}
+        </section>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">
@@ -244,7 +360,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                 >
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
                     <p className="text-xs text-muted-foreground">
-                      {formatDate(pago.fecha)}
+                      {formatDate(pago.fecha, data?.timezone ?? "America/Tijuana")}
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-success-text">
@@ -274,7 +390,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
                     <span className="text-sm font-medium">{gasto.descripcion}</span>
                     <p className="text-xs text-muted-foreground">
-                      {formatDate(gasto.fecha)} · {gasto.categoria}
+                      {formatDate(gasto.fecha, data?.timezone ?? "America/Tijuana")} · {gasto.categoria}
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-danger-text">
@@ -290,6 +406,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
 
       {showPaymentDialog && (
         <NewPaymentDialog
+          timezone={data?.timezone}
           onClose={() => setShowPaymentDialog(false)}
           onSaved={() => {
             setShowPaymentDialog(false);
@@ -300,6 +417,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
 
       {showExpenseDialog && (
         <NewExpenseDialog
+          timezone={data?.timezone}
           onClose={() => setShowExpenseDialog(false)}
           onSaved={() => {
             setShowExpenseDialog(false);

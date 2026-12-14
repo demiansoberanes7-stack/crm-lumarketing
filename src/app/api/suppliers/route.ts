@@ -8,13 +8,15 @@ import { scoped } from "@/lib/db/tenant";
 import { serializeSupplier } from "@/server/suppliers";
 
 export const dynamic = "force-dynamic";
+const isAdministrator = (role: string) => role === "owner" || role === "admin";
 
 export const GET = withAuth(async (session, req: Request) => {
+  const admin = isAdministrator(session.role);
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
   const category = url.searchParams.get("category")?.trim() ?? "";
   const rating = url.searchParams.get("rating")?.trim() ?? "";
-  const showArchived = url.searchParams.get("archived") === "1";
+  const showArchived = admin && url.searchParams.get("archived") === "1";
 
   const db = getDb();
   const conditions: SQL[] = [
@@ -31,9 +33,12 @@ export const GET = withAuth(async (session, req: Request) => {
     const pattern = likeContains(q);
     const qCond = or(
       ilike(schema.supplier.name, pattern),
-      ilike(schema.supplier.contactName, pattern),
-      ilike(schema.supplier.email, pattern),
-      ilike(schema.supplier.rfc, pattern)
+      ilike(schema.supplier.tradeName, pattern),
+      ...(admin ? [
+        ilike(schema.supplier.contactName, pattern),
+        ilike(schema.supplier.email, pattern),
+        ilike(schema.supplier.rfc, pattern),
+      ] : [])
     );
     if (qCond) conditions.push(qCond);
   }
@@ -58,7 +63,7 @@ export const GET = withAuth(async (session, req: Request) => {
     .orderBy(desc(schema.supplier.updatedAt))
     .limit(200);
 
-  return Response.json({ suppliers: rows.map(serializeSupplier) });
+  return Response.json({ suppliers: rows.map((row) => serializeSupplier(row, admin)) });
 });
 
 const createSchema = z.object({
@@ -77,6 +82,7 @@ const createSchema = z.object({
 });
 
 export const POST = withAuth(async (session, req: Request) => {
+  if (!isAdministrator(session.role)) return Response.json({ error: { code: "forbidden", message: "Solo administración puede gestionar proveedores." } }, { status: 403 });
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 
@@ -103,8 +109,8 @@ export const POST = withAuth(async (session, req: Request) => {
   const rows = await db
     .select()
     .from(schema.supplier)
-    .where(eq(schema.supplier.id, id))
+    .where(scoped(schema.supplier.organizationId, session.organizationId, eq(schema.supplier.id, id)))
     .limit(1);
 
-  return Response.json({ supplier: serializeSupplier(rows[0]!) }, { status: 201 });
+  return Response.json({ supplier: serializeSupplier(rows[0]!, true) }, { status: 201 });
 });

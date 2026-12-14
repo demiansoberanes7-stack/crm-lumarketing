@@ -622,8 +622,8 @@ por (organización, contacto). Medido en producción dentro de la VM, sin escrib
 riesgo latente, no como fuga confirmada.
 
 **B4 — fechas en UTC y descuento huérfano (P2 y P3, corregidos).**
-El contenedor corre en UTC y el negocio es `America/Mexico_City` (UTC−6): entre las 00:00 y las
-06:00 locales cualquier `new Date().toISOString().slice(0,10)` era *ayer*. Nace `src/lib/dates.ts`
+El contenedor corre en UTC y cada negocio usa su zona IANA (por defecto `America/Tijuana`):
+convertir una fecha de negocio a UTC puede caer en el día anterior o siguiente. Nace `src/lib/dates.ts`
 (`zonedDateInput`, `zonedMonthBounds`) y se aplica en `reportPeriod` (Finanzas), `currentMonthRange`
 del servicio (antes usaba `setMonth(-1)` sobre la fecha local del proceso: en el arranque del mes
 devolvía el mes anterior), el rango por defecto de Balance, las fechas iniciales de los diálogos de

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { diagnosticError, diagnosticMetadata, errorCode } from "./redact";
+import { currentDiagnosticCorrelationId } from "./context";
 
 const messages = {
   api_failed: "Una operación del sistema falló. Revisa la configuración del módulo y vuelve a intentar.",
@@ -35,6 +36,7 @@ export async function recordDiagnostic(input: {
   severity?: "info" | "warning" | "error";
   error?: unknown;
   metadata?: Record<string, unknown>;
+  correlationId?: string;
 }) {
   const metadata = diagnosticMetadata(input.metadata);
   const details = diagnosticError(input.error);
@@ -45,6 +47,9 @@ export async function recordDiagnostic(input: {
     errorCode: errorCode(input.error),
     ...(details ? { errorDetails: details } : {}),
     ...metadata,
+    ...((input.correlationId ?? currentDiagnosticCorrelationId())
+      ? { correlationId: input.correlationId ?? currentDiagnosticCorrelationId() }
+      : {}),
   };
   try {
     const db = getDb();

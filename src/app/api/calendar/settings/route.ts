@@ -56,6 +56,9 @@ const putSchema = z.object({
  */
 export const PUT = withAuth(async (session, req: Request) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
+  if (session.role !== "owner" && session.role !== "admin") {
+    return apiError(403, "forbidden", "Solo administración puede cambiar la zona horaria y configuración de la agenda del negocio.");
+  }
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
 

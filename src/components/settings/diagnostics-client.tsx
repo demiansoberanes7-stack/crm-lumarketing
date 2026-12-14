@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { diagnosticCodeLine, diagnosticOutcome } from "@/lib/diagnostics-display";
 
 type Event = { id: string; source: string; severity: string; code: string; message: string; metadata: Record<string, unknown>; resolved_at: string | null; created_at: string | null };
 type Data = { events: Event[]; nextCursor: string | null; status: { database: string; provider: string; zernio: string; meta: string; waha: string; instagram: string; messenger: string; tiktok: string; emailAccounts: number } };
@@ -116,9 +117,10 @@ export function DiagnosticsClient() {
         const explain = EXPLAIN[event.code];
         const badge = SEVERITY[event.severity] ?? { label: event.severity, cls: "border-border bg-subtle text-text-2" };
         const stamp = when(event.created_at);
-        const providerCode = typeof event.metadata?.errorCode === "string" ? event.metadata.errorCode : null;
         const context = operationContext(event);
-        const schemaError = providerCode === "42703" && typeof event.metadata?.errorDetails === "object"
+        const outcome = diagnosticOutcome(event.severity);
+        const technicalCode = typeof event.metadata?.errorCode === "string" ? event.metadata.errorCode : null;
+        const isSchemaError = technicalCode === "42703" && typeof event.metadata?.errorDetails === "object"
           && JSON.stringify(event.metadata.errorDetails).includes("does not exist");
         return <article key={event.id} className="rounded-lg border bg-card p-4 shadow-xs">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -131,12 +133,10 @@ export function DiagnosticsClient() {
           </div>
            <p className="mt-2 text-sm font-medium">Módulo: {context.module}</p>
            <p className="mt-1 text-sm text-text-2"><span className="font-medium">Acción: </span>{context.action}</p>
-           <p className="mt-1 text-sm font-medium text-danger-text">Resultado: Error</p>
-           <p className="mt-2 text-sm text-text-2">{schemaError ? "La base de datos no tiene todavía una columna que necesita este módulo." : explain?.what ?? event.message}</p>
-           <p className="mt-1 text-sm text-text-2"><span className="font-medium text-text-2">Qué hacer: </span>{schemaError ? "Reinicia o redepliega la aplicación para ejecutar la reparación automática del esquema." : explain?.fix ?? "Revisa el módulo y vuelve a intentar la acción."}</p>
-          <p className="mt-2 text-[11px] text-text-3">
-            Código: {event.code}{providerCode ? ` · proveedor: ${providerCode}` : ""}
-          </p>
+            <p className={`mt-1 text-sm font-medium ${outcome.className}`}>Resultado: {outcome.label}</p>
+            <p className="mt-2 text-sm text-text-2">{isSchemaError ? "La base de datos no tiene todavía una columna que necesita este módulo." : explain?.what ?? event.message}</p>
+            <p className="mt-1 text-sm text-text-2"><span className="font-medium text-text-2">Qué hacer: </span>{isSchemaError ? "Reinicia o redepliega la aplicación para ejecutar la reparación automática del esquema." : explain?.fix ?? "Revisa el módulo y vuelve a intentar la acción."}</p>
+           <p className="mt-2 text-[11px] text-text-3">{diagnosticCodeLine(event.code, event.source, event.metadata ?? {})}</p>
           <details className="mt-2">
             <summary className="cursor-pointer text-xs text-text-2">Detalles técnicos (credenciales y tokens ocultos)</summary>
             <pre className="mt-2 max-h-[24rem] overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-3 text-[11px]">{JSON.stringify(event.metadata, null, 2)}</pre>

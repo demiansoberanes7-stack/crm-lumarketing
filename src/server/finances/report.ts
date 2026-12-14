@@ -1,14 +1,14 @@
 import { eq, gte, lte, desc } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
-import { zonedMonthBounds } from "@/lib/dates";
 import { scoped } from "@/lib/db/tenant";
-export function reportPeriod(search: URLSearchParams) {
+import { BUSINESS_TIMEZONE, zonedMonthBounds } from "@/lib/dates";
+export function reportPeriod(search: URLSearchParams, timezone = BUSINESS_TIMEZONE) {
   const start = search.get("from"); const end = search.get("to");
   if (!!start !== !!end) throw new Error("Indica ambas fechas");
   // El mes en curso se corta en la zona del negocio: en UTC el día 1 del mes
   // siguiente llega 6 horas antes, así que la última tarde del mes el reporte
   // abría en un mes que todavía no existe y salía vacío.
-  const bounds = zonedMonthBounds();
+  const bounds = zonedMonthBounds(new Date(), timezone);
   const from = start ?? bounds.from;
   const to = end ?? bounds.to;
   for (const value of [from, to]) {

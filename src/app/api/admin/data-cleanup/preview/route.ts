@@ -1,9 +1,7 @@
 import { z } from "zod";
-import { gte, lte, and, sql } from "drizzle-orm";
 import { parseBody, withOwner } from "@/lib/api";
 import { getDb } from "@/lib/db";
-import { scoped } from "@/lib/db/tenant";
-import { TABLE_MAP } from "@/server/data-cleanup";
+import { buildCleanupPlan, CrossOrganizationCascadeError, TABLE_MAP } from "@/server/data-cleanup";
 
 export const dynamic = "force-dynamic";
 
@@ -44,24 +42,22 @@ export const POST = withOwner(async (session, req: Request) => {
     );
   }
 
-  const counts: Record<string, number> = {};
-
-  for (const tableKey of tables) {
-    const mapping = TABLE_MAP[tableKey];
-    if (!mapping) continue;
-
-    const [result] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(mapping.table)
-      .where(
-        and(
-          scoped(mapping.orgColumn, session.organizationId),
-          start ? gte(mapping.dateColumn, start) : undefined,
-          end ? lte(mapping.dateColumn, end) : undefined
-        )
+  try {
+    const plan = await db.transaction((tx) =>
+      buildCleanupPlan(tx, session.organizationId, tables, start, end)
+    );
+    return Response.json({
+      counts: plan.directCounts,
+      cascadeCounts: plan.cascadeCounts,
+      totalCount: plan.totalCount,
+    });
+  } catch (error) {
+    if (error instanceof CrossOrganizationCascadeError) {
+      return Response.json(
+        { error: { code: "cross_organization_cascade", message: error.message } },
+        { status: 409 }
       );
-    counts[tableKey] = result?.count ?? 0;
+    }
+    throw error;
   }
-
-  return Response.json({ counts });
 });

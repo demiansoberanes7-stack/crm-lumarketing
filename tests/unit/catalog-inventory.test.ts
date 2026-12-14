@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   updateCalls: [] as { table: unknown; set: Record<string, unknown> }[],
   publishWebhook: vi.fn(),
   acceptQuoteIntoProjectTx: vi.fn(),
+  createChargeFromQuoteTx: vi.fn(),
 }));
 
 let selectQueue: unknown[][] = [];
@@ -59,6 +60,9 @@ vi.mock("@/server/projects/from-quote", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/server/projects/from-quote")>(),
   acceptQuoteIntoProjectTx: mocks.acceptQuoteIntoProjectTx,
 }));
+vi.mock("@/server/finances/service", () => ({
+  createChargeFromQuoteTx: mocks.createChargeFromQuoteTx,
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -80,6 +84,7 @@ beforeEach(() => {
     serviceOrderCode: "",
     taskIds: [],
   });
+  mocks.createChargeFromQuoteTx.mockResolvedValue({ id: "chg_1", created: true });
 });
 
 const PRODUCT = {

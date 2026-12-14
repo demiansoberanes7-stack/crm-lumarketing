@@ -55,9 +55,11 @@ const prefixes = {
   propertyOfferEvent: "poevt",
   payment: "pay",
   expense: "exp",
+  financialGoal: "fgoal",
   emailAccount: "emac",
   emailMessage: "emmsg",
   supplier: "sup",
+  supplierService: "sps",
   integration: "int",
   automationExecution: "aex",
   // Ciclo 1 — modelo comercial, atribución, métricas

@@ -42,6 +42,8 @@ export async function register(): Promise<void> {
     await start("worker de correo", startEmailWorker);
     const { startAgendaWorker } = await import("./server/agenda/poller");
     await start("worker de agenda", startAgendaWorker);
+    const { startCleanupBackupPruner } = await import("./server/data-cleanup");
+    await start("purga de respaldos de limpieza", startCleanupBackupPruner);
     const { startMcpMaintenance } = await import("./server/mcp/maintenance");
     await start("mantenimiento MCP", startMcpMaintenance);
   }

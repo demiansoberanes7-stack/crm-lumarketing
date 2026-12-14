@@ -1,10 +1,12 @@
 import { z } from "zod";
-import { gte, lte, and, sql } from "drizzle-orm";
+import { unlink } from "node:fs/promises";
+import { gte, lte, and, eq, lt } from "drizzle-orm";
 import { parseBody, withOwner } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
-import { scoped } from "@/lib/db/tenant";
-import { TABLE_MAP } from "@/server/data-cleanup";
+import { encryptSecret } from "@/lib/crypto";
+import { buildCleanupPlan, CleanupSnapshotTooLargeError, CrossOrganizationCascadeError, sealLegacyCleanupBackups, TABLE_MAP } from "@/server/data-cleanup";
+import { buildCleanupFileArchive, CleanupAttachmentError } from "@/server/data-cleanup-files";
 
 export const dynamic = "force-dynamic";
 
@@ -19,12 +21,18 @@ const deleteSchema = z.object({
 // fallar la transacción por FKs ni pierde los conteos por cascadas prematuras.
 const DELETE_ORDER = [
   "messages", "contactNotes", "leadStageEvents", "projectStageEvents",
-  "projectTasks", "quoteEvents", "payments", "offeredSlots", "outboundDeliveries",
+  "projectTasks", "quoteEvents", "propertyOfferEvents", "serviceOrderEvents",
+  "productImages", "productCostLines", "branchInventories", "expedienteDocuments",
+  "expedienteFolders", "payments", "offeredSlots", "outboundDeliveries",
   "agentTestCases", "emailMessages", "conversations", "leads", "charges",
-  "caltodoTasks", "mediaAssets", "agentTestRuns", "bookings", "expenses",
+  "caltodoTasks", "mediaAssets", "agentTestRuns", "automationExecutions",
+  "inboundWebhookEvents", "bookings", "expenses", "adCreatives", "adSets",
+  "conversionEvents", "adAttributions", "contractDocuments", "marketplaceOrders",
   "quotes", "projects", "contacts", "mcpAuthorizationCodes", "mcpAccessTokens",
   "mcpActionAudit",
-  "serviceCosts", "suppliers",
+  "serviceCosts", "supplierServices", "suppliers", "catalogProducts", "branches", "campaigns",
+  "attributionEvents", "activityEvents", "googleAdsMetrics",
+  "expedientes", "serviceOrders", "rentalContracts",
 ];
 
 export const POST = withOwner(async (session, req: Request) => {
@@ -57,63 +65,103 @@ export const POST = withOwner(async (session, req: Request) => {
     );
   }
 
-  let totalDeleted = 0;
-  const results: Record<string, number> = {};
-  const records: Record<string, unknown[]> = {};
   const backupId = newId("dataCleanupBackup");
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await sealLegacyCleanupBackups(session.organizationId);
 
-  const whereFor = (tableKey: string) => {
-    const mapping = TABLE_MAP[tableKey]!;
-    return and(
-      scoped(mapping.orgColumn, session.organizationId),
-      start ? gte(mapping.dateColumn, start) : undefined,
-      end ? lte(mapping.dateColumn, end) : undefined
-    );
-  };
+  const plan = await (async () => {
+    try {
+      // Snapshot, cifrado y borrado comparten transacción. Ninguna cascada
+      // queda fuera de la copia ni se borra sin una copia cifrada persistida.
+      return await db.transaction(async (tx) => {
+        await tx.delete(schema.dataCleanupBackup).where(and(
+          eq(schema.dataCleanupBackup.organizationId, session.organizationId),
+          lt(schema.dataCleanupBackup.expiresAt, new Date())
+        ));
+        const snapshot = await buildCleanupPlan(tx, session.organizationId, tables, start, end);
+        const fileArchive = await buildCleanupFileArchive(session.organizationId, snapshot.records);
+        const serialized = JSON.stringify(snapshot.records, (_key, value) =>
+          typeof value === "bigint" ? { __crmType: "bigint", value: value.toString() } : value
+        ) ?? "{}";
+        if (Buffer.byteLength(serialized, "utf8") > 128 * 1024 * 1024) {
+          throw new CleanupSnapshotTooLargeError();
+        }
+        const encrypted = encryptSecret(serialized);
 
-  // Lee los conteos antes de cualquier DELETE/cascade y aplica todo de forma
-  // atómica, independientemente del orden en que se seleccionaron las tablas.
-  await db.transaction(async (tx) => {
-    for (const tableKey of tables) {
-      const mapping = TABLE_MAP[tableKey];
-      const rows = await tx
-        .select()
-        .from(mapping!.table)
-        .where(whereFor(tableKey));
-      records[tableKey] = rows as unknown[];
-      const [countResult] = await tx
-        .select({ count: sql<number>`count(*)::int` })
-        .from(mapping!.table)
-        .where(whereFor(tableKey));
-      results[tableKey] = countResult?.count ?? 0;
-      totalDeleted += results[tableKey]!;
+        await tx.insert(schema.dataCleanupBackup).values({
+          id: backupId,
+          organizationId: session.organizationId,
+          requestedBy: session.userId,
+          scope: { allDates, startDate: startDate ?? null, endDate: endDate ?? null, tables },
+          records: {},
+          recordsCiphertext: encrypted.cipher,
+          recordsIv: encrypted.iv,
+          recordsTag: encrypted.tag,
+          filesCiphertext: fileArchive.ciphertext,
+          filesIv: fileArchive.iv,
+          filesTag: fileArchive.tag,
+          filesManifest: fileArchive.manifest,
+          recordCount: snapshot.totalCount,
+          expiresAt,
+        });
+
+        const order = [...DELETE_ORDER, ...tables.filter((key) => !DELETE_ORDER.includes(key))];
+        for (const tableKey of order) {
+          if (!tables.includes(tableKey)) continue;
+          const mapping = TABLE_MAP[tableKey]!;
+          await tx.delete(mapping.table).where(and(
+            eq(mapping.orgColumn, session.organizationId),
+            start ? gte(mapping.dateColumn, start) : undefined,
+            end ? lte(mapping.dateColumn, end) : undefined
+          ));
+        }
+        return { snapshot, fileArchive };
+      });
+    } catch (error) {
+      if (error instanceof CrossOrganizationCascadeError) {
+        return Response.json(
+          { error: { code: "cross_organization_cascade", message: error.message } },
+          { status: 409 }
+        );
+      }
+      if (error instanceof CleanupAttachmentError) {
+        return Response.json(
+          { error: { code: "attachment_backup_failed", message: error.message } },
+          { status: 422 }
+        );
+      }
+      if (error instanceof CleanupSnapshotTooLargeError) {
+        return Response.json(
+          { error: { code: "backup_too_large", message: error.message } },
+          { status: 413 }
+        );
+      }
+      throw error;
     }
+  })();
+  if (plan instanceof Response) return plan;
 
-    await tx.insert(schema.dataCleanupBackup).values({
-      id: backupId,
-      organizationId: session.organizationId,
-      requestedBy: session.userId,
-      scope: { allDates, startDate: startDate ?? null, endDate: endDate ?? null, tables },
-      records: JSON.parse(JSON.stringify(records)) as Record<string, unknown[]>,
-      recordCount: totalDeleted,
-      expiresAt,
-    });
+  const fileCleanup = await Promise.allSettled(
+    plan.fileArchive.pathsToDelete.map((path) => unlink(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+    }))
+  );
+  const fileCleanupFailures = fileCleanup.filter((result) => result.status === "rejected").length;
 
-    const order = [...DELETE_ORDER, ...tables.filter((key) => !DELETE_ORDER.includes(key))];
-    for (const tableKey of order) {
-      if (!tables.includes(tableKey)) continue;
-      const mapping = TABLE_MAP[tableKey]!;
-      await tx.delete(mapping.table).where(whereFor(tableKey));
-    }
-  });
+  const message = fileCleanupFailures > 0
+    ? `${plan.snapshot.totalCount.toLocaleString()} registros eliminados y respaldados. No se pudieron retirar ${fileCleanupFailures} archivos locales; revisa el respaldo antes de reintentar.`
+    : `${plan.snapshot.totalCount.toLocaleString()} registro${plan.snapshot.totalCount !== 1 ? "s" : ""} eliminado${plan.snapshot.totalCount !== 1 ? "s" : ""}`;
 
   return Response.json({
-    deleted: totalDeleted,
+    deleted: plan.snapshot.totalCount,
+    cascaded: Object.values(plan.snapshot.cascadeCounts).reduce((sum, count) => sum + count, 0),
     backupId,
     backupUrl: `/api/admin/data-cleanup/backups/${backupId}`,
+    filesUrl: plan.fileArchive.ciphertext ? `/api/admin/data-cleanup/backups/${backupId}/files` : null,
+    fileCleanupFailures,
     allDates,
-    message: `${totalDeleted.toLocaleString()} registro${totalDeleted !== 1 ? "s" : ""} eliminado${totalDeleted !== 1 ? "s" : ""}`,
-    results,
+    message,
+    results: plan.snapshot.directCounts,
+    cascadeResults: plan.snapshot.cascadeCounts,
   });
 });

@@ -19,6 +19,7 @@ export function BusinessSettingsClient() {
     email: "",
     logoUrl: "",
     website: "",
+    timezone: "America/Tijuana",
     commissionRateBps: 400,
   });
   const [loaded, setLoaded] = useState(false);
@@ -233,6 +234,18 @@ export function BusinessSettingsClient() {
             />
             <p className="text-xs text-muted-foreground">Se usa en las comisiones estimadas de cada cliente que no tenga un honorario propio.</p>
           </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="bs-timezone">Zona horaria del negocio</Label>
+          <Input
+            id="bs-timezone"
+            maxLength={64}
+            value={settings.timezone}
+            onChange={(e) => update("timezone", e.target.value)}
+            placeholder="America/Tijuana"
+            className="max-w-md"
+          />
+          <p className="text-xs text-muted-foreground">Se usa para los días por defecto de agenda, pagos, gastos y reportes. Debe ser un identificador IANA, por ejemplo America/Tijuana.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="bs-address">Dirección fiscal</Label>

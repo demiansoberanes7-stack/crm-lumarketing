@@ -73,7 +73,7 @@ export function BookingsClient() {
   // Día ISO alrededor del cual se pinta. Se siembra con la fecha del navegador
   // y se corrige con el `today` que devuelve el servidor (zona del negocio).
   const [anchor, setAnchor] = useState(() => new Date().toISOString().slice(0, 10));
-  const [timezone, setTimezone] = useState("America/Mexico_City");
+  const [timezone, setTimezone] = useState("America/Tijuana");
   const [today, setToday] = useState("");
   const [maxDaysAhead, setMaxDaysAhead] = useState(7);
   const [bookings, setBookings] = useState<BookingDto[] | null>(null);

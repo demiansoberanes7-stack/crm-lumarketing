@@ -5,6 +5,8 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
 import { processInboundWebhookEvent } from "@/server/webhooks/inbound-dispatch";
+import { recordDiagnostic } from "@/server/diagnostics/logger";
+import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
 
 /** A single provider adapter and tenant-scoped envelope. */
 export type InboundWebhookProvider =
@@ -374,11 +376,27 @@ export async function runInboundWebhookWorkerOnce(
       heartbeat.unref?.();
       try {
         if (!event.rawBody) throw new Error("El evento pendiente no tiene payload");
-        await processInboundWebhookEvent(event);
+        await withDiagnosticCorrelation(
+          () => processInboundWebhookEvent(event),
+          event.id
+        );
         await finishProcessed(event);
         result.processed++;
       } catch (error) {
         const terminal = await finishFailed(event, error);
+        await recordDiagnostic({
+          organizationId: event.organizationId,
+          source: "webhook",
+          code: "webhook_failed",
+          error,
+          correlationId: event.id,
+          metadata: {
+            inboundWebhookId: event.id,
+            provider: event.provider,
+            eventType: event.eventType,
+            attempts: event.attempts,
+          },
+        });
         if (terminal) result.failed++;
         else result.retried++;
         console.error(

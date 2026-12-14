@@ -1,12 +1,12 @@
 /**
  * Periodos del negocio cortados por día local, no por día UTC.
  *
- * El contenedor corre en UTC y el negocio en la Ciudad de México (UTC-6): con
+ * El contenedor corre en UTC y el negocio usa su zona IANA (por defecto Tijuana): con
  * `new Date().toISOString()` a las 20:00 del último día del mes ya era el día 1
  * del mes siguiente, así que Balance abría en el mes equivocado y el dueño leía
  * «sin ingresos este mes» cuando el mes seguía en curso.
  */
-export const BUSINESS_TIMEZONE = "America/Mexico_City";
+export const BUSINESS_TIMEZONE = "America/Tijuana";
 
 /** `YYYY-MM-DD` de hoy en la zona del negocio (compatible con `<input type="date">`). */
 export function zonedDateInput(now: Date = new Date(), timeZone = BUSINESS_TIMEZONE): string {

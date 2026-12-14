@@ -35,7 +35,7 @@ arranque).
 ## 3. Camino feliz sin terceros (conector `enlace-fijo`)
 
 1. Ajustes → Agenda: horario L-V 09:00-18:00, cita 30 min, zona
-   `America/Mexico_City`, link `https://meet.ejemplo.com/mi-sala`.
+    `America/Tijuana`, link `https://meet.ejemplo.com/mi-sala`.
 2. `GET /api/bot/availability?conversationId=cv_…&limit=12&perDay=3&days=5` →
    huecos repartidos entre días, etiquetas con día en palabras.
 3. `POST /api/bot/bookings` con un `startUtc` ofrecido → **`201`** con

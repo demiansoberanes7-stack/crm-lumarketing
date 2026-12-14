@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   delete: vi.fn(),
   publishWebhook: vi.fn(),
   acceptQuoteIntoProjectTx: vi.fn(),
+  createChargeFromQuoteTx: vi.fn(),
   syncTaskById: vi.fn(),
   inserted: [] as Record<string, unknown>[],
 }));
@@ -71,6 +72,9 @@ vi.mock("@/server/projects/from-quote", async (importOriginal) => ({
   acceptQuoteIntoProjectTx: mocks.acceptQuoteIntoProjectTx,
 }));
 vi.mock("@/server/agenda/tasks-sync", () => ({ syncTaskById: mocks.syncTaskById }));
+vi.mock("@/server/finances/service", () => ({
+  createChargeFromQuoteTx: mocks.createChargeFromQuoteTx,
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -98,6 +102,7 @@ beforeEach(() => {
     taskIds: ["prjt_1", "prjt_2"],
   });
   mocks.syncTaskById.mockResolvedValue(undefined);
+  mocks.createChargeFromQuoteTx.mockResolvedValue({ id: "chg_1", created: true });
 });
 
 describe("inferProjectTypeFromQuoteItems", () => {
@@ -210,11 +215,13 @@ describe("changeQuoteStatus → ciclo comercial", () => {
       quote: { id: "qt_1", quoteNumber: "COT-0042", contactId: "ct_9" },
       actorUserId: "usr_1",
     });
+    expect(mocks.createChargeFromQuoteTx).toHaveBeenCalledWith(db, "org_1", "qt_1");
 
     const events = mocks.publishWebhook.mock.calls.map((c) => c[1]);
     expect(events).toContain("quote.accepted");
     expect(events).toContain("project.created");
     expect(events).toContain("service_order.created");
+    expect(events).toContain("charge.created");
 
     // Calendar es best-effort y se intenta por cada tarea sembrada.
     expect(mocks.syncTaskById).toHaveBeenCalledTimes(2);
@@ -229,6 +236,19 @@ describe("changeQuoteStatus → ciclo comercial", () => {
     await expect(
       changeQuoteStatus("org_1", "qt_1", "accepted")
     ).rejects.toThrow(/tabla no disponible/);
+
+    expect(mocks.publishWebhook).not.toHaveBeenCalled();
+    expect(mocks.syncTaskById).not.toHaveBeenCalled();
+    expect(mocks.createChargeFromQuoteTx).not.toHaveBeenCalled();
+  });
+
+  it("si falla crear la cuenta por cobrar, se revierte la aceptación completa", async () => {
+    quoteWithItem();
+    mocks.createChargeFromQuoteTx.mockRejectedValue(new Error("cobranza no disponible"));
+
+    await expect(changeQuoteStatus("org_1", "qt_1", "accepted")).rejects.toThrow(
+      "cobranza no disponible"
+    );
 
     expect(mocks.publishWebhook).not.toHaveBeenCalled();
     expect(mocks.syncTaskById).not.toHaveBeenCalled();

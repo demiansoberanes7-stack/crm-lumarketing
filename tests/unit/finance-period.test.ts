@@ -23,10 +23,19 @@ describe("periodos en la zona del negocio", () => {
   });
 
   it("el día negocio es el anterior cuando UTC ya saltó de día", () => {
-    // 01:00 UTC del 1 de noviembre = 19:00 del 31 de octubre en la CDMX.
+    // 01:00 UTC del 1 de noviembre = 18:00 del 31 de octubre en Tijuana.
     const now = new Date("2026-11-01T01:00:00Z");
     expect(now.toISOString().slice(0, 10)).toBe("2026-11-01");
     expect(zonedDateInput(now)).toBe("2026-10-31");
+  });
+
+  it("acepta la zona seleccionada por la organización", () => {
+    const now = new Date("2026-11-01T06:30:00Z");
+    vi.setSystemTime(now);
+    expect(zonedDateInput(now, "America/Tijuana")).toBe("2026-10-31");
+    expect(zonedDateInput(now, "America/Mexico_City")).toBe("2026-11-01");
+    expect(reportPeriod(new URLSearchParams(""), "America/Tijuana").from.toISOString())
+      .toBe("2026-10-01T00:00:00.000Z");
   });
 
   it("el mes en curso sigue siendo octubre a las 19:00 del día 31", () => {

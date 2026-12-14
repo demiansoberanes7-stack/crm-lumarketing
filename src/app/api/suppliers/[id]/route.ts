@@ -6,6 +6,7 @@ import { scoped } from "@/lib/db/tenant";
 import { getSupplierById, serializeSupplier } from "@/server/suppliers";
 
 export const dynamic = "force-dynamic";
+const isAdministrator = (role: string) => role === "owner" || role === "admin";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -13,7 +14,8 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const supplier = await getSupplierById(session.organizationId, id);
   if (!supplier) return apiError(404, "not_found", "Proveedor no encontrado");
-  return Response.json({ supplier: serializeSupplier(supplier) });
+  if (!isAdministrator(session.role) && supplier.archivedAt) return apiError(404, "not_found", "Proveedor no encontrado");
+  return Response.json({ supplier: serializeSupplier(supplier, isAdministrator(session.role)) });
 });
 
 const patchSchema = z.object({
@@ -33,6 +35,7 @@ const patchSchema = z.object({
 });
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
+  if (!isAdministrator(session.role)) return apiError(403, "forbidden", "Solo administración puede gestionar proveedores.");
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
@@ -68,10 +71,11 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
 
   const supplier = await getSupplierById(session.organizationId, id);
   if (!supplier) return apiError(404, "not_found", "Proveedor no encontrado");
-  return Response.json({ supplier: serializeSupplier(supplier) });
+  return Response.json({ supplier: serializeSupplier(supplier, true) });
 });
 
 export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
+  if (!isAdministrator(session.role)) return apiError(403, "forbidden", "Solo administración puede gestionar proveedores.");
   const { id } = await ctx.params;
   const db = getDb();
 

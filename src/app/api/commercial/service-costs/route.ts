@@ -20,12 +20,9 @@ export const GET = withAuth(async (session) => {
 });
 
 const createSchema = z.object({
-  supplierId: z.string().max(255).nullable().optional(),
   service: z.string().max(100).nullable().optional(),
   name: z.string().trim().min(1, "Nombre requerido").max(255),
-  description: z.string().max(4000).nullable().optional(),
   costCents: z.number().int().min(0).max(2147483647),
-  profitPercentBps: z.number().int().min(0).max(100000),
   // Vínculo con el catálogo: permite cruzar el costo de prestación con el
   // producto que se vende (serialize lo expone al panel Comercial).
   catalogProductId: z.string().max(255).nullable().optional(),
@@ -40,24 +37,13 @@ export const POST = withAuth(async (session, req: Request) => {
   if (!body.ok) return body.response;
 
   const db = getDb();
-  if (body.data.supplierId) {
-    const [supplier] = await db
-      .select({ id: schema.supplier.id })
-      .from(schema.supplier)
-      .where(scoped(schema.supplier.organizationId, session.organizationId, eq(schema.supplier.id, body.data.supplierId)))
-      .limit(1);
-    if (!supplier) return apiError(422, "invalid_supplier", "El proveedor no pertenece a esta organización");
-  }
   const id = newId("serviceCost");
   await db.insert(schema.serviceCost).values({
     id,
     organizationId: session.organizationId,
-    supplierId: body.data.supplierId ?? null,
     service: body.data.service ?? null,
     name: body.data.name,
-    description: body.data.description ?? null,
     costCents: body.data.costCents,
-    profitPercentBps: body.data.profitPercentBps,
     catalogProductId: body.data.catalogProductId ?? null,
     effectiveFrom: body.data.effectiveFrom ?? null,
     effectiveTo: body.data.effectiveTo ?? null,

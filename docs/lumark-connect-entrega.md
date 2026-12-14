@@ -10,7 +10,7 @@ Se implementó la integración completa entre Lumark CRM y WordPress: modelo de 
 
 **Resultado de pruebas en vivo:** 12/12 comprobaciones E2E aprobadas contra PostgreSQL local y el CRM corriendo en `http://localhost:3100`, incluyendo inventario real (1 propiedad `inmueble`), firma HMAC, deduplicación y revocación.
 
-**Bloqueos:** no se pudo probar la instalación del ZIP dentro de un WordPress real porque no hay binario `php`/`wp` ni un WordPress local en este entorno; queda marcado como pendiente. Tampoco se modificó el sitio de producción.
+**Verificación adicional (13 de diciembre de 2026):** el ZIP 2.6.1 se instaló y activó en una instancia temporal de WordPress con PHP 8.3 y MariaDB 11; ambos shortcodes cargaron y WP-Cron registró `lumark_connect_sync`. El entorno temporal se eliminó al terminar. No se modificó el sitio de producción.
 
 ## 2. Arquitectura implementada
 
@@ -102,7 +102,7 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 ## 8. Ubicaciones
 
 - Código del plugin: `plugin/lumark-connect/`
-- Lumark Connect 2.6.0 · ZIP instalable: `public/plugin/lumark-connect.zip` · SHA-256 `fcf9d4442a4a66e3c75677911ce9551beb2e2dd3f1254b8bfd99d35df602de19` · 16 archivos · sin secretos ni dependencias.
+- Lumark Connect 2.6.1 · ZIP instalable: `public/plugin/lumark-connect.zip` · SHA-256 `f5685dfdb59209aa9a91e68980c5762f1cee9925ad41dd5777f761518e046282` · 16 archivos · sin secretos ni dependencias.
 - Descarga del CRM: `/plugin/lumark-connect.zip` (archivo real servido desde `public/`).
 
 ## 9. Resultado de pruebas
@@ -114,11 +114,13 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 | `tsc --noEmit` | Aprobada |
 | ESLint (archivos del módulo) | Aprobada — 0 errores |
 | `php -l` (PHP 8.3 CLI en Docker) | Aprobada — 8 archivos |
+| Instalación del ZIP 2.6.1 en WordPress temporal + activación | Aprobada |
+| Registro de shortcodes y evento WP-Cron | Aprobada |
 | `next build` | Aprobada — 4 rutas `connect` compiladas |
 | `check-migrations` | Aprobada |
 | Suite completa `npm test` | Aprobada — 2140/2140 |
 | `npm run build` | Aprobada |
-| Prueba multiinstancia en WordPress | **Pendiente** — no hay una instalación WordPress local conectada a dos instancias CRM |
+| Prueba multiinstancia en WordPress | **Pendiente** — no se conectaron dos organizaciones CRM reales de prueba a sitios WordPress distintos |
 
 ## 10. Vulnerabilidades encontradas y corregidas
 
@@ -129,7 +131,7 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 
 ## 11. Limitaciones y pruebas pendientes
 
-- Sin binario PHP/WordPress local: no se ejecutó activación real, renderizado en tema ni formularios admin. La verificación es estructural (ZIP + symbols + llaves balanceadas).
+- La activación y ejecución de los shortcodes se probaron en WordPress temporal; queda pendiente una prueba multiinstancia con dos organizaciones CRM aisladas y revisión visual de formularios en un tema real.
 - Sin acceso al sitio de producción: no se desplegó ni modificó `lumarkpropiedades.com`.
 - El rate limit es por proceso; en despliegue multi-instancia debe complementarse con el gateway.
 - No se implementó OpenAPI/Swagger generado automáticamente; la documentación en el CRM describe el contrato real.
@@ -213,11 +215,11 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 | `vitest lumark-connect.test.ts` | Aprobada — 11/11 |
 | E2E real CRM + sink local | Aprobada — **15/15** |
 | Suite completa | 2085/2086; 1 fallo preexistente en `team-assignments.test.ts` |
-| Instalación en WordPress | Aprobada por el usuario (plugin 1.0.0); la versión 2.0.0 requiere actualizar el ZIP en el sitio |
+| Instalación local del ZIP 2.6.1 | Aprobada en WordPress temporal; el sitio de producción no se actualizó |
 
 ## Limitaciones
 
-- No se dispone de un WordPress local con PHP para repetir la instalación de la v2; la validación del ZIP es estructural y de contrato.
+- La prueba temporal confirma instalación/activación básica; no sustituye la prueba visual ni la prueba multiinstancia del sitio real.
 - El entorno cloud definitivo del CRM no está desplegado: la URL se obtiene de `APP_BASE_URL`, sin dominios fijos en código.
 - No se generaron capturas nuevas de la interfaz del CRM por falta de sesión de navegador; se usó la evidencia proporcionada para detectar el problema original.
 - La verificación de webhooks en E2E usa un sink HTTP local autorizado; en producción el destino es el receptor HTTPS del plugin.

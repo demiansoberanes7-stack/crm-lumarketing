@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
+import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
 import { requirePermission, type Permission } from "@/lib/auth/permissions";
 
 /** Respuesta de error estándar de la API interna (contrato api.md). */
@@ -43,18 +44,24 @@ export function withAuth<Args extends unknown[]>(
       }
       throw err;
     }
-    try {
-      return await handler(session, ...args);
-    } catch (err) {
-      await recordDiagnostic({
-        organizationId: session.organizationId,
-        source: "api",
-        code: "api_failed",
-        error: err,
-        metadata: { operation: requestOperation(args) },
-      });
-      return apiError(500, "internal", "Error interno");
-    }
+    return withDiagnosticCorrelation(async (correlationId) => {
+      try {
+        const response = await handler(session, ...args);
+        try { response.headers.set("x-correlation-id", correlationId); } catch { /* immutable response headers */ }
+        return response;
+      } catch (err) {
+        await recordDiagnostic({
+          organizationId: session.organizationId,
+          source: "api",
+          code: "api_failed",
+          error: err,
+          metadata: { operation: requestOperation(args) },
+        });
+        const response = apiError(500, "internal", "Error interno");
+        response.headers.set("x-correlation-id", correlationId);
+        return response;
+      }
+    });
   };
 }
 

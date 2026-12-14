@@ -36,7 +36,7 @@ producción ("10:30, de mañana" respondida a una oferta de HOY).
 { "settings": {
     "weeklyHours": { "mon": [{ "start": "09:00", "end": "18:00" }] },
     "slotMinutes": 30, "bufferMinutes": 0, "minNoticeHours": 2,
-    "maxDaysAhead": 7, "timezone": "America/Mexico_City",
+    "maxDaysAhead": 7, "timezone": "America/Tijuana",
     "connector": "enlace-fijo", "meetingLink": null } }
 ```
 

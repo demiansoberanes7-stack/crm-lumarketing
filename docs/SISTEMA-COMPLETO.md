@@ -1140,6 +1140,14 @@ payment: {
 #### `getRecentPayments()` / `getRecentExpenses()`
 - Últimos 20 registros
 
+### Metas financieras
+
+`financial_goal` guarda por organización el nombre de la meta, monto objetivo,
+avance capturado en centavos y fecha objetivo opcional. En Balance se pueden
+crear, actualizar y eliminar metas; el avance no puede ser negativo ni superar
+el objetivo. La API usa `finances:access` y filtra todas las operaciones por
+organización (`/api/finances/goals`). Migración `0124_financial_goals.sql`.
+
 ### Reportes (`src/server/finances/report.ts`)
 
 #### `financialReport()`
@@ -2459,7 +2467,7 @@ el reparto por días.
 - **Limitación v1 documentada (Constitución VII): no lee calendarios externos.** Es una
   decisión, no un olvido: meter al proveedor en este camino acoplaría su latencia y sus caídas
   a la pantalla que más se usa. Los compromisos de fuera se reflejan con bloqueos manuales.
-- **Zona horaria del negocio**, no del navegador: `DEFAULT_TIMEZONE = America/Mexico_City` y
+- **Zona horaria del negocio**, no del navegador: `DEFAULT_TIMEZONE = America/Tijuana` (editable en Datos de Empresa) y
   `DEFAULT_WEEKLY_HOURS` L-V 09:00-18:00 (`settings.ts`), con utilidades en
   `src/lib/time/slots.ts` (`zonedWallClockToUtc`, `labelInTz`, `overlaps`, `weekdayKeyOf`).
 - **Reparto entre días** (`spread.ts`): los N huecos más próximos casi siempre caen todos

@@ -5,7 +5,7 @@ import { RefreshCw, TrendingUp, Inbox, DollarSign, Target, Megaphone, MousePoint
 import { Button } from "@/components/ui/button";
 import { KpiCard, formatCurrency, formatNumber, formatPercent } from "@/components/dashboard/kpi-card";
 import { FunnelChart, HorizontalBarChart } from "@/components/dashboard/charts";
-import { CampaignForm, ServiceCostForm, MarketplaceOrderForm } from "@/components/commercial/registration-forms";
+import { CampaignForm, MarketplaceOrderForm } from "@/components/commercial/registration-forms";
 import Link from "next/link";
 
 /* ── Types (espejo de la respuesta de /api/commercial) ── */
@@ -257,7 +257,6 @@ export function CommercialHub() {
                     Registra el costo de prestación de tus servicios para calcular contribución y margen reales. Hasta entonces no se muestra una rentabilidad estimada como si fuera real.
                   </p>
                 )}
-                <ServiceCostForm onSaved={load} />
                 <MarketplaceOrderForm onSaved={load} />
               </div>
             )}

@@ -45,6 +45,7 @@ Puntos duros confirmados:
 | `project_task` | `schema.ts:1128-1157` | `estado` default `pendiente`; `google_event_id` |
 | `project_item` | `schema.ts:1164-1188` | renglones del PDF; `unitPrice` centavos |
 | `charge` / `payment` / `expense` | `schema.ts:1327-1413` | cobranza y caja; `expense.proveedor` es texto libre |
+| `financial_goal` | post-snapshot (`0124`) | meta por organización; objetivo y avance en centavos, fecha opcional |
 | `service_cost` | `schema.ts:1954-1979` | `catalogProductId` (FK opcional), `service`, `costCents`, vigencia |
 | `campaign` | `schema.ts:1751-1777` | `platform`, `externalId`, `budgetPlannedCents` (planeado) |
 | `campaign_insight` | `schema.ts:2331-2372` | insights diarios reales (Meta); `spendCents`, `conversionValueCents` |

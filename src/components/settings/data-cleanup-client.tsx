@@ -29,6 +29,7 @@ const TABLES = [
   { key: "charges", label: "Cargos", count: 0 },
   { key: "payments", label: "Pagos", count: 0 },
   { key: "expenses", label: "Gastos", count: 0 },
+  { key: "financialGoals", label: "Metas Financieras", count: 0 },
   { key: "bookings", label: "Citas", count: 0 },
   { key: "offeredSlots", label: "Horarios Ofrecidos", count: 0 },
   { key: "caltodoTasks", label: "Tareas", count: 0 },
@@ -38,19 +39,76 @@ const TABLES = [
   { key: "agentTestCases", label: "Casos de Prueba", count: 0 },
   { key: "emailMessages", label: "Mensajes de Email", count: 0 },
   { key: "suppliers", label: "Proveedores / Alianzas", count: 0 },
+  { key: "supplierServices", label: "Servicios de Proveedores", count: 0 },
   { key: "serviceCosts", label: "Costos de Servicios", count: 0 },
+  { key: "expedientes", label: "Expedientes", count: 0 },
+  { key: "expedienteDocuments", label: "Documentos de Expediente", count: 0 },
+  { key: "expedienteFolders", label: "Carpetas de Expediente", count: 0 },
+  { key: "serviceOrders", label: "Órdenes de Servicio", count: 0 },
+  { key: "serviceOrderEvents", label: "Historial de Órdenes", count: 0 },
+  { key: "rentalContracts", label: "Contratos de Renta", count: 0 },
+  { key: "propertyOffers", label: "Ofertas de Propiedad", count: 0 },
+  { key: "propertyOfferEvents", label: "Historial de Ofertas", count: 0 },
+  { key: "contractDocuments", label: "Contratos Generados", count: 0 },
+  { key: "marketplaceOrders", label: "Órdenes de Marketplace", count: 0 },
+  { key: "automationExecutions", label: "Ejecuciones de Automatización", count: 0 },
+  { key: "inboundWebhookEvents", label: "Webhooks Entrantes", count: 0 },
+  { key: "conversionEvents", label: "Eventos de Conversión", count: 0 },
+  { key: "adAttributions", label: "Atribuciones de Anuncios", count: 0 },
+  { key: "catalogProducts", label: "Productos e Inmuebles", count: 0 },
+  { key: "branches", label: "Sucursales", count: 0 },
+  { key: "campaigns", label: "Campañas", count: 0 },
+  { key: "adSets", label: "Conjuntos de Anuncios", count: 0 },
+  { key: "adCreatives", label: "Creativos de Anuncios", count: 0 },
+  { key: "attributionEvents", label: "Historial de Atribución", count: 0 },
+  { key: "activityEvents", label: "Actividad Comercial", count: 0 },
+  { key: "googleAdsMetrics", label: "Métricas de Google Ads", count: 0 },
+  { key: "productImages", label: "Metadatos de Imágenes", count: 0 },
+  { key: "productCostLines", label: "Costos de Productos", count: 0 },
+  { key: "branchInventories", label: "Inventario por Sucursal", count: 0 },
 ];
+
+const CASCADE_LABELS: Record<string, string> = {
+  conversation: "Conversaciones",
+  message: "Mensajes",
+  lead: "Leads",
+  leadStageEvent: "Historial de Etapas",
+  quoteItem: "Partidas de Cotización",
+  projectItem: "Partidas de Proyecto",
+  projectQuote: "Vínculos de Cotización y Proyecto",
+  productImage: "Metadatos de Imagen (sin archivo) ",
+  productCostLine: "Costos de Producto",
+  branchInventory: "Inventario por Sucursal",
+  outboundDelivery: "Entregas Salientes",
+  experimentVariant: "Variantes de Experimento",
+  experimentObservation: "Observaciones de Experimento",
+  broadcastRecipient: "Destinatarios de Difusión",
+  emailMessage: "Mensajes de Email",
+};
+
+type CleanupPreview = {
+  counts: Record<string, number>;
+  cascadeCounts: Record<string, number>;
+  totalCount: number;
+};
+
+type CleanupResult = {
+  ok: boolean;
+  message: string;
+  backupUrl?: string;
+  filesUrl?: string;
+};
 
 export function DataCleanupClient() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [allDates, setAllDates] = useState(false);
   const [selectedTables, setSelectedTables] = useState<Set<string>>(new Set(TABLES.map((t) => t.key)));
-  const [preview, setPreview] = useState<Record<string, number> | null>(null);
+  const [preview, setPreview] = useState<CleanupPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [result, setResult] = useState<CleanupResult | null>(null);
 
   const invalidatePreview = () => {
     setPreview(null);
@@ -91,8 +149,8 @@ export function DataCleanupClient() {
         }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { counts: Record<string, number> };
-        setPreview(data.counts);
+        const data = (await res.json()) as CleanupPreview;
+        setPreview(data);
       } else {
         const data = await res.json().catch(() => null);
         setError(data?.error?.message ?? "Error al obtener vista previa");
@@ -107,8 +165,8 @@ export function DataCleanupClient() {
     if ((!allDates && (!startDate || !endDate)) || !preview || selectedTables.size === 0) return;
     const hasContacts = selectedTables.has("contacts");
     const msg = hasContacts
-      ? "Vas a eliminar CONTACTOS y todos sus datos relacionados (conversaciones, leads, mensajes, cotizaciones, proyectos). Esta accion es PERMANENTE e IRREVERSIBLE. Continuar?"
-      : "¿Eliminar los datos seleccionados? Esta accion no se puede deshacer.";
+      ? `Se eliminarán ${totalRecords.toLocaleString()} registros: contactos y descendientes por cascada. La acción es irreversible; primero se cifra el CSV y se incluye el ZIP de documentos no-imagen. Continuar?`
+      : `Se eliminarán ${totalRecords.toLocaleString()} registros, incluidos los descendientes por cascada. La acción es irreversible; primero se cifra el CSV y se incluye el ZIP de documentos no-imagen. Continuar?`;
     if (!confirm(msg)) return;
     setDeleting(true);
     setResult(null);
@@ -125,15 +183,23 @@ export function DataCleanupClient() {
       });
       const data = await res.json();
       if (res.ok) {
-        if (data.backupUrl) {
+        const download = (url: string, filename: string) => {
           const link = document.createElement("a");
-          link.href = data.backupUrl;
-          link.download = "respaldo-limpieza.csv";
+          link.href = url;
+          link.download = filename;
+          link.rel = "noopener";
           document.body.appendChild(link);
           link.click();
           link.remove();
-        }
-        setResult({ ok: true, message: `${data.message || "Datos eliminados"}. Respaldo CSV descargado.` });
+        };
+        if (data.backupUrl) download(data.backupUrl, "respaldo-limpieza.csv");
+        if (data.filesUrl) download(data.filesUrl, "respaldo-adjuntos.zip");
+        setResult({
+          ok: true,
+          message: `${data.message || "Datos eliminados"}. Respaldo cifrado listo para descargar${data.filesUrl ? " junto con el inventario de adjuntos (sin imágenes)" : ""}${data.fileCleanupFailures ? `; ${data.fileCleanupFailures} archivos locales requieren limpieza manual` : ""}.`,
+          backupUrl: data.backupUrl,
+          filesUrl: data.filesUrl,
+        });
         setPreview(null);
       } else {
         const msg = data.error?.message ?? "Error al eliminar";
@@ -145,7 +211,7 @@ export function DataCleanupClient() {
     setDeleting(false);
   };
 
-  const totalRecords = preview ? Object.values(preview).reduce((a, b) => a + b, 0) : 0;
+  const totalRecords = preview?.totalCount ?? 0;
   const hasDateRange = allDates || Boolean(startDate && endDate);
   const canPreview = !loading && hasDateRange && selectedTables.size > 0;
   const canDelete = !deleting && hasDateRange && selectedTables.size > 0 && preview && !loading;
@@ -155,7 +221,7 @@ export function DataCleanupClient() {
       <div>
         <h2 className="text-lg font-bold">Limpieza de Datos</h2>
         <p className="text-sm text-muted-foreground">
-          Elimina los datos seleccionados por rango de fechas o limpia todo su historial. Antes de borrar, se crea un respaldo CSV privado con todos los registros seleccionados; las imágenes no se incluyen.
+          Elimina los datos seleccionados por rango de fechas o limpia todo su historial. Antes de borrar, se cifra un respaldo de todos los registros afectados, incluidas las cascadas; las imágenes se excluyen y los demás adjuntos se incluyen en un ZIP.
         </p>
       </div>
 
@@ -281,9 +347,9 @@ export function DataCleanupClient() {
                   className="h-3.5 w-3.5 rounded"
                 />
                 <span className="flex-1 truncate">{t.label}</span>
-                {preview && preview[t.key] !== undefined && (
+                {preview && preview.counts[t.key] !== undefined && (
                   <Badge variant="outline" className="text-[10px]">
-                    {preview[t.key]}
+                    {preview.counts[t.key]}
                   </Badge>
                 )}
               </label>
@@ -322,7 +388,7 @@ export function DataCleanupClient() {
               </p>
             ) : (
               <div className="space-y-2">
-                {Object.entries(preview)
+                {Object.entries(preview.counts)
                   .filter(([, count]) => count > 0)
                   .map(([key, count]) => {
                     const table = TABLES.find((t) => t.key === key);
@@ -333,6 +399,14 @@ export function DataCleanupClient() {
                       </div>
                     );
                   })}
+                {Object.entries(preview.cascadeCounts).filter(([, count]) => count > 0).map(([key, count]) => (
+                  <div key={`cascade-${key}`} className="flex items-center justify-between rounded-md border border-amber-300/60 bg-amber-50/50 px-3 py-2">
+                    <span className="text-sm text-muted-foreground">
+                      {CASCADE_LABELS[key] ?? TABLES.find((table) => table.key === key)?.label ?? key} (por cascada)
+                    </span>
+                    <Badge variant="outline">{count.toLocaleString()}</Badge>
+                  </div>
+                ))}
                 <div className="flex items-center justify-between rounded-md border border-primary bg-primary/5 px-3 py-2 font-medium">
                   <span className="text-sm">Total</span>
                   <Badge>{totalRecords.toLocaleString()}</Badge>
@@ -349,6 +423,12 @@ export function DataCleanupClient() {
         }`}>
           {result.ok ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
           {result.message}
+          {result.ok && result.backupUrl && (
+            <a href={result.backupUrl} download className="ml-auto underline underline-offset-2">Descargar CSV</a>
+          )}
+          {result.ok && result.filesUrl && (
+            <a href={result.filesUrl} download className="underline underline-offset-2">Descargar ZIP</a>
+          )}
         </div>
       )}
 

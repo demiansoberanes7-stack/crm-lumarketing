@@ -17,6 +17,7 @@ import { acceptQuoteIntoProjectTx } from "@/server/projects/from-quote";
 import { syncTaskById } from "@/server/agenda/tasks-sync";
 import { quotePdfFileName } from "./filename";
 import { ProjectError } from "@/server/projects/errors";
+import { createChargeFromQuoteTx } from "@/server/finances/service";
 
 export type QuoteStatus =
   | "draft"
@@ -752,15 +753,17 @@ export async function changeQuoteStatus(
     // no se marca aceptada con relaciones incompletas). Idempotente por el
     // índice único (org, quoteId) de `project_quote` / `service_order`.
     let conversion: Awaited<ReturnType<typeof acceptQuoteIntoProjectTx>> | null = null;
+    let charge: Awaited<ReturnType<typeof createChargeFromQuoteTx>> | null = null;
     if (newStatus === "accepted") {
       conversion = await acceptQuoteIntoProjectTx(db, {
         organizationId,
         quote: { id: quoteId, quoteNumber: quote.quoteNumber, contactId: quote.contactId },
         actorUserId: opts?.actorUserId ?? null,
       });
+      charge = await createChargeFromQuoteTx(db, organizationId, quoteId);
     }
 
-    return { quoteNumber: quote.quoteNumber, conversion };
+    return { quoteNumber: quote.quoteNumber, conversion, charge };
   });
 
   publishWebhook(
@@ -770,8 +773,17 @@ export async function changeQuoteStatus(
       quoteId,
       quoteNumber: done.quoteNumber,
       status: newStatus,
+      ...(done.charge ? { chargeId: done.charge.id } : {}),
     }
   );
+
+  if (done.charge?.created) {
+    publishWebhook(organizationId, "charge.created", {
+      chargeId: done.charge.id,
+      quoteId,
+      quoteNumber: done.quoteNumber,
+    });
+  }
 
   // Efectos posteriores al commit (fuera de la transacción): webhooks de las
   // entidades creadas y sincronización de las tareas iniciales con Calendar.

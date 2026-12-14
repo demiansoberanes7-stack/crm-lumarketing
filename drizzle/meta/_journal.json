@@ -827,6 +827,48 @@
       "when": 1796909000000,
       "tag": "0119_supplier_services",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796910000000,
+      "tag": "0120_data_cleanup_secure_payload",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796911000000,
+      "tag": "0121_supplier_service_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1796912000000,
+      "tag": "0122_business_timezone_tijuana",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796913000000,
+      "tag": "0123_agent_turn_correlation",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796914000000,
+      "tag": "0124_financial_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796915000000,
+      "tag": "0125_invitation_created_at",
+      "breakpoints": true
     }
   ]
 }

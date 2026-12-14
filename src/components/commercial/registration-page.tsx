@@ -8,7 +8,7 @@ import {
   ServiceCostForm,
 } from "@/components/commercial/registration-forms";
 
-export function CommercialRegistrationPage() {
+export function CommercialRegistrationPage({ canManageCosts }: { canManageCosts: boolean }) {
   const router = useRouter();
   const returnToDashboard = () => router.push("/dashboard");
 
@@ -28,7 +28,7 @@ export function CommercialRegistrationPage() {
         </header>
 
         <CampaignForm onSaved={returnToDashboard} />
-        <ServiceCostForm onSaved={returnToDashboard} />
+        {canManageCosts && <ServiceCostForm onSaved={returnToDashboard} />}
         <MarketplaceOrderForm onSaved={returnToDashboard} />
       </div>
     </main>

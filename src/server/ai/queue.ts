@@ -2,6 +2,8 @@ import { and, desc, eq, lte, or, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
+import { currentDiagnosticCorrelationId, withDiagnosticCorrelation } from "@/server/diagnostics/context";
+import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { runAgentTurn } from "@/server/ai/pipeline";
 
 const POLL_MS = 1_000;
@@ -21,6 +23,7 @@ export async function enqueueAgentTurn(input: {
   organizationId: string;
   conversationId: string;
   sourceMessageId: string;
+  correlationId?: string;
 }): Promise<string> {
   const db = getDb();
   const id = newId("agentTurn");
@@ -30,6 +33,7 @@ export async function enqueueAgentTurn(input: {
       organizationId: input.organizationId,
       conversationId: input.conversationId,
       sourceMessageId: input.sourceMessageId,
+      correlationId: input.correlationId ?? currentDiagnosticCorrelationId() ?? null,
       status: "queued",
       runAt: new Date(),
       createdAt: new Date(),
@@ -108,7 +112,10 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
       return;
     }
 
-    await runAgentTurn(claimed.conversationId);
+    await withDiagnosticCorrelation(
+      async () => runAgentTurn(claimed.conversationId),
+      claimed.correlationId ?? claimed.id
+    );
     await finishAgentTurn(claimed.id, "completed");
     const [latestInbound] = await db.select({ id: schema.message.id })
       .from(schema.message)
@@ -136,6 +143,20 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
         lastError: error instanceof Error ? error.message.slice(0, 1000) : String(error).slice(0, 1000),
         updatedAt: new Date(),
       }).where(and(eq(schema.agentTurn.id, claimedId), eq(schema.agentTurn.status, "running")));
+      const [failedTurn] = await getDb().select().from(schema.agentTurn).where(eq(schema.agentTurn.id, claimedId)).limit(1);
+      if (failedTurn) {
+        await withDiagnosticCorrelation(() => recordDiagnostic({
+          organizationId: failedTurn.organizationId,
+          source: "ai",
+          code: "ai_failed",
+          error,
+          metadata: {
+            agentTurnId: failedTurn.id,
+            conversationId: failedTurn.conversationId,
+            sourceMessageId: failedTurn.sourceMessageId,
+          },
+        }), failedTurn.correlationId ?? failedTurn.id);
+      }
     }
     console.error("[agente] recuperación de turno falló:", error);
   } finally {
