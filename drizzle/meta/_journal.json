@@ -897,6 +897,13 @@
       "when": 1796919000000,
       "tag": "0129_contact_consent_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1796920000000,
+      "tag": "0130_booking_activity_type",
+      "breakpoints": true
     }
   ]
 }

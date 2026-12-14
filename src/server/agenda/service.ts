@@ -99,6 +99,7 @@ export async function createSessionBooking(input: {
   organizationId: string;
   startUtc: string;
   source: "manual" | "ai";
+  activityType?: import("@/lib/agenda/dto").ActivityTypeId;
   /** Obligatoria en el camino conversacional; de ella sale el contacto. */
   conversationId?: string | null;
   /** Camino manual del operador. */
@@ -263,6 +264,7 @@ export async function createSessionBooking(input: {
           organizationId: input.organizationId,
           userId: input.userId ?? null,
           kind: "session",
+          activityType: input.activityType ?? "cita",
           source: input.source === "ai" ? "ai" : "manual",
           contactId,
           conversationId: input.conversationId ?? null,
@@ -376,6 +378,7 @@ export async function createBlock(input: {
           organizationId: input.organizationId,
           userId: input.userId ?? null,
           kind: "block",
+          activityType: "bloqueo",
           source: "manual",
           scheduledAt: start,
           durationMinutes,

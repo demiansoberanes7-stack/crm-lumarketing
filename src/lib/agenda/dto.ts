@@ -20,9 +20,19 @@
 
 export type BookingStatus = "agendada" | "realizada" | "no_show" | "cancelada";
 
+export type ActivityTypeId =
+  | "tarea"
+  | "cita"
+  | "alianza"
+  | "deuda"
+  | "capacitacion"
+  | "pago_servicio"
+  | "bloqueo";
+
 export type BookingDto = {
   id: string;
   kind: "session" | "block";
+  activityType: ActivityTypeId;
   status: BookingStatus;
   source: "manual" | "ai" | "google";
   scheduledAtUtc: string;

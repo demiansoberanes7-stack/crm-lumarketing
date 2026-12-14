@@ -34,6 +34,7 @@ describe("buildDraft", () => {
       ok: true,
       draft: {
         kind: "session",
+        activityType: "cita",
         contactId: "ct_1",
         startUtc: "2026-08-05T15:00:00.000Z",
         durationMinutes: 30,

@@ -973,6 +973,10 @@ export const booking = pgTable(
     status: varchar("status", { length: 20 })
       .notNull()
       .default("agendada"),
+    /** Tipo de actividad del calendario operativo. */
+    activityType: varchar("activity_type", { length: 20 })
+      .notNull()
+      .default("cita"),
     source: varchar("source", { length: 20 })
       .notNull()
       .default("manual"),
@@ -1025,6 +1029,7 @@ export const booking = pgTable(
     index("booking_org_when_idx").on(t.organizationId, t.scheduledAt),
     index("booking_project_idx").on(t.projectId),
     index("booking_org_status_idx").on(t.organizationId, t.status),
+    index("booking_org_activity_type_idx").on(t.organizationId, t.activityType),
     // La vista de calendario filtra por mes Y por estado; sin esto el planner
     // se queda con el índice de solo fecha y ordena después.
     index("booking_org_when_status_idx").on(

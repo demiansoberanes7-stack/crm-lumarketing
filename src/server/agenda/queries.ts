@@ -25,6 +25,8 @@ export type ListBookingsOptions = {
    * se imprimen en otra, el borde del mes y lo que se ve no cuadran.
    */
   timezone?: string;
+  /** Filtra la rejilla por tipo de actividad del calendario operativo. */
+  activityType?: string;
   /** La lista de próximas citas requiere inicios desde este instante. */
   scheduledAfterUtc?: Date;
   upcomingOnly?: boolean;
@@ -54,6 +56,9 @@ export async function listBookings(
   }
   if (opts?.upcomingOnly) {
     filters.push(eq(schema.booking.kind, "session"), eq(schema.booking.status, "agendada"));
+  }
+  if (opts?.activityType) {
+    filters.push(eq(schema.booking.activityType, opts.activityType));
   }
   if (opts?.userId) {
     filters.push(
@@ -91,6 +96,7 @@ export async function listBookings(
     return {
       id: r.booking.id,
       kind: r.booking.kind as "session" | "block",
+      activityType: r.booking.activityType as BookingDto["activityType"],
       status: r.booking.status as "agendada" | "realizada" | "no_show" | "cancelada",
       source: r.booking.source as BookingDto["source"],
       scheduledAtUtc,

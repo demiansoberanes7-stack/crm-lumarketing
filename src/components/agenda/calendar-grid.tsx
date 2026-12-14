@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { activityTypeColor, type ActivityTypeId } from "@/lib/agenda/activity-types";
 import {
   clipToDay,
   groupByDay,
@@ -35,6 +36,7 @@ export type GridBlock = {
   sub?: string;
   meta?: string;
   tone: BlockTone;
+  activityType?: ActivityTypeId;
 };
 
 export type GridFreeSlot = {
@@ -152,7 +154,10 @@ function MonthGrid({
                     )}
                     title={`${hhmm(b.startMinutes)} ${b.label}${b.meta ? ` · ${b.meta}` : ""}`}
                   >
-                    <span className="block truncate">{hhmm(b.startMinutes)} {b.label}</span>
+                    <span className="block truncate">
+                      {b.activityType && <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: activityTypeColor(b.activityType) }} aria-hidden />}
+                      {hhmm(b.startMinutes)} {b.label}
+                    </span>
                     {b.meta ? <span className="block truncate text-[10px] opacity-75">{b.meta}</span> : null}
                   </button>
                 ))}
@@ -308,7 +313,10 @@ function TimeGrid({
                       }}
                       title={`${hhmm(b.startMinutes)}–${hhmm(b.endMinutes)} ${b.label}`}
                     >
-                      <span className="block truncate font-medium">{b.label}</span>
+                      <span className="block truncate font-medium">
+                        {b.activityType && <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: activityTypeColor(b.activityType) }} aria-hidden />}
+                        {b.label}
+                      </span>
                       <span className="block truncate text-[11px] opacity-80">
                         {hhmm(b.startMinutes)}
                         {b.sub ? ` · ${b.sub}` : ""}

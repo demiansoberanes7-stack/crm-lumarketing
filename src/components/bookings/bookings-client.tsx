@@ -25,6 +25,11 @@ import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
 import { addDaysISO } from "@/lib/time/slots";
 import { ModuleSearch } from "@/components/module-search";
 import { matchesAllTerms } from "@/lib/search";
+import {
+  ACTIVITY_TYPES,
+  activityTypeLabel,
+  type ActivityTypeId,
+} from "@/lib/agenda/activity-types";
 
 /**
  * 015 · A3 — Citas como calendario, no como lista.
@@ -89,13 +94,14 @@ export function BookingsClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [activityFilter, setActivityFilter] = useState<ActivityTypeId | "all">("all");
   // true solo cuando el operador movió el rango a mano: es lo que impide que el
   // `today` del servidor le devuelva la vista a agosto mientras mira octubre.
   const touched = useRef(false);
 
   const refresh = useCallback(async () => {
     const { from, to } = rangeForView(anchor, view);
-    const query = `from=${from}&to=${to}`;
+    const query = `from=${from}&to=${to}${activityFilter === "all" ? "" : `&activityType=${activityFilter}`}`;
     const [listRes, availRes, upcomingRes, tasksRes] = await Promise.all([
       fetch(`/api/bookings?${query}`).catch(() => null),
       fetch(`/api/calendar/availability?${query}`).catch(() => null),
@@ -150,7 +156,7 @@ export function BookingsClient() {
     } else {
       setCalendarTasks([]);
     }
-  }, [anchor, view]);
+  }, [anchor, view, activityFilter]);
 
   useEffect(() => {
     void refresh();
@@ -181,7 +187,7 @@ export function BookingsClient() {
     text: [booking.title, booking.contact?.name, booking.assigneeName, booking.location, STATUS_LABEL[booking.status], booking.status, booking.dayIso, booking.time, booking.scheduledAtUtc, booking.notes],
   }));
 
-  const taskBlocks: GridBlock[] = calendarTasks.map((task) => ({
+  const taskBlocks: GridBlock[] = activityFilter === "all" || activityFilter === "tarea" ? calendarTasks.map((task) => ({
     id: `task:${task.id}`,
     dayIso: task.dayIso,
     startMinutes: task.startMinutes,
@@ -193,16 +199,18 @@ export function BookingsClient() {
       task.assigneeName ?? "Sin responsable",
       task.priority ? `Prioridad ${task.priority}` : "Sin prioridad",
     ].join(" · "),
+    activityType: "tarea" as ActivityTypeId,
     tone: task.estado === "terminado" ? "realizada" : "agendada",
-  }));
+  })) : [];
 
   const bookingBlocks: GridBlock[] = visibleBookings.map((b) => ({
     id: b.id,
     dayIso: b.dayIso,
     startMinutes: b.startMinutes,
     endMinutes: b.endMinutes,
-    label: b.title ?? (b.kind === "block" ? "Bloqueo" : b.contact?.name ?? "Cita"),
+    label: b.title ?? activityTypeLabel(b.activityType),
     sub: b.contact && b.title ? b.contact.name : undefined,
+    activityType: b.activityType,
     tone: toneFor(b),
   }));
   const gridBlocks: GridBlock[] = [...bookingBlocks, ...taskBlocks];
@@ -342,9 +350,31 @@ export function BookingsClient() {
             </Button>
           ))}
           <Button size="sm" onClick={() => setFormOpen((o) => !o)}>
-            {formOpen ? "Ocultar alta" : "Nueva cita"}
+            {formOpen ? "Ocultar alta" : "Nueva actividad"}
           </Button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5" aria-label="Filtrar por tipo de actividad">
+        <button
+          type="button"
+          onClick={() => setActivityFilter("all")}
+          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${activityFilter === "all" ? "border-brand bg-brand-tint text-brand-text" : "border-border-strong text-text-2 hover:bg-accent"}`}
+        >
+          Todas
+        </button>
+        {ACTIVITY_TYPES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setActivityFilter(item.id)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${activityFilter === item.id ? "border-brand bg-brand-tint text-brand-text" : "border-border-strong text-text-2 hover:bg-accent"}`}
+            title={`Filtrar ${item.label}`}
+          >
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} aria-hidden />
+            {item.label}
+          </button>
+        ))}
       </div>
 
       <p className="text-xs text-text-3">

@@ -14,7 +14,11 @@ import {
   hhmm,
   minutesOfHHMM,
 } from "@/lib/agenda/view-model";
-import type { SlotDto } from "@/lib/agenda/dto";
+import type { ActivityTypeId, SlotDto } from "@/lib/agenda/dto";
+import {
+  ACTIVITY_TYPES,
+  activityNeedsContact,
+} from "@/lib/agenda/activity-types";
 
 /**
  * Alta de una cita (o de un bloqueo) desde la vista de calendario.
@@ -31,6 +35,7 @@ import type { SlotDto } from "@/lib/agenda/dto";
 
 export type NewBookingDraft = {
   kind: "session" | "block";
+  activityType: ActivityTypeId;
   contactId: string | null;
   startUtc: string;
   durationMinutes: number;
@@ -60,6 +65,7 @@ export type AgendaPreset = { dayIso: string; startMinutes: number | null } | nul
  */
 export type DraftInput = {
   kind: "session" | "block";
+  activityType?: ActivityTypeId;
   contactId: string | null;
   day: string;
   start: string;
@@ -95,12 +101,17 @@ export function buildDraft(
   const when = zonedInputToUtc(`${input.day}T${input.start}`, input.timezone);
   if (!when) return { ok: false, error: "Esa fecha y hora no se pueden interpretar." };
   const text = (value: string): string | null => value.trim() || null;
+  const activityType = input.activityType ?? "cita";
   return {
     ok: true,
     draft: {
       kind: input.kind,
-      // Un bloqueo no es una reunión con nadie: sin contacto ni motivo.
-      contactId: input.kind === "session" ? input.contactId : null,
+      activityType,
+      // Las actividades internas no exigen cliente; el bloqueo nunca lo lleva.
+      contactId:
+        input.kind === "session" && activityNeedsContact(activityType)
+          ? input.contactId
+          : null,
       startUtc: when.toISOString(),
       durationMinutes: input.durationMinutes,
       title: input.kind === "session" ? text(input.title) : null,
@@ -134,6 +145,7 @@ export function AgendaForm({
   onSubmit: (draft: NewBookingDraft) => Promise<void>;
 }) {
   const [kind, setKind] = useState<"session" | "block">("session");
+  const [activityType, setActivityType] = useState<ActivityTypeId>("cita");
   const [contactId, setContactId] = useState<string | null>(null);
   const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
   const [day, setDay] = useState(preset?.dayIso ?? "");
@@ -178,6 +190,7 @@ export function AgendaForm({
     setLocalError(null);
     const built = buildDraft({
       kind,
+      activityType,
       contactId,
       assignedUserId,
       maxDate,
@@ -200,30 +213,32 @@ export function AgendaForm({
     <section className="space-y-3 rounded-md border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold">Nueva cita</h3>
+          <h3 className="text-sm font-semibold">Nueva actividad</h3>
           <p className="text-sm text-text-3">
-            Tú la creas, sin esperar a que la IA cierre el hueco en el chat.
+            Citas, tareas y obligaciones del negocio en el mismo calendario.
           </p>
-        </div>
-        <div className="flex gap-1" role="group" aria-label="Tipo de registro">
-          <Button
-            size="sm"
-            variant={kind === "session" ? "default" : "outline"}
-            onClick={() => setKind("session")}
-          >
-            Cita
-          </Button>
-          <Button
-            size="sm"
-            variant={kind === "block" ? "default" : "outline"}
-            onClick={() => setKind("block")}
-          >
-            Bloqueo
-          </Button>
         </div>
       </div>
 
-      {kind === "session" && (
+      <div className="space-y-1.5">
+        <Label htmlFor="actividad-tipo">Tipo de actividad</Label>
+        <select
+          id="actividad-tipo"
+          className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
+          value={activityType}
+          onChange={(event) => {
+            const next = event.target.value as ActivityTypeId;
+            setActivityType(next);
+            setKind(next === "bloqueo" ? "block" : "session");
+          }}
+        >
+          {ACTIVITY_TYPES.map((item) => (
+            <option key={item.id} value={item.id}>{item.label}</option>
+          ))}
+        </select>
+      </div>
+
+      {kind === "session" && activityNeedsContact(activityType) && (
         <>
           <ContactPicker value={contactId} onChange={(id, contact) => {
             setContactId(id);
@@ -238,9 +253,18 @@ export function AgendaForm({
         </>
       )}
 
+      {kind === "session" && !activityNeedsContact(activityType) && (
+        <MemberPicker
+          value={assignedUserId}
+          onChange={setAssignedUserId}
+          label="Responsable de la actividad"
+          emptyLabel="Sin responsable"
+        />
+      )}
+
       {kind === "session" && (
         <div className="space-y-1.5">
-          <Label htmlFor="cita-title">Motivo</Label>
+          <Label htmlFor="cita-title">Título</Label>
           <Input
             id="cita-title"
             value={title}

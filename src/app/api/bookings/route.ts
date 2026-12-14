@@ -10,6 +10,7 @@ import { createBlock, createSessionBooking } from "@/server/agenda/service";
 import { getSettings } from "@/server/agenda/settings";
 import { bookingErrorResponse, bookingPayload } from "@/server/agenda/http";
 import { validateProjectMember } from "@/server/projects/members";
+import { ACTIVITY_TYPE_IDS } from "@/lib/agenda/activity-types";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export const GET = withAuth(async (session, req: Request) => {
   const to = url.searchParams.get("to");
   const mine = url.searchParams.get("mine");
   const upcoming = url.searchParams.get("upcoming") === "1";
+  const activityType = url.searchParams.get("activityType");
 
   // La zona con la que se dibuja y se traduce la ventana es la de QUIEN mira
   // (cascada usuario → negocio), igual que en /api/calendar/availability. Si
@@ -54,6 +56,7 @@ export const GET = withAuth(async (session, req: Request) => {
     ascending: upcoming,
     limit: upcoming ? 12 : undefined,
     userId: mine === "1" ? session.userId : undefined,
+    activityType: activityType ?? undefined,
     timezone: settings.timezone,
   });
 
@@ -72,6 +75,7 @@ export const GET = withAuth(async (session, req: Request) => {
 const postSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("session"),
+    activityType: z.enum(ACTIVITY_TYPE_IDS).optional(),
     // Opcional: hay citas que no corresponden a nadie del CRM (una visita, un
     // show-up). El camino del bot sigue exigiendo contacto.
     contactId: z.string().min(1).nullish(),
@@ -137,6 +141,7 @@ export const POST = withAuth(async (session, req: Request) => {
     const result = await createSessionBooking({
       organizationId: session.organizationId,
       userId: assignedUserId,
+      activityType: body.data.activityType ?? "cita",
       // La rejilla que el operador está viendo sale de SUS ajustes: validar con
       // los del responsable asignado rechazaría huecos que la pantalla ofrece.
       settingsUserId: session.userId,
