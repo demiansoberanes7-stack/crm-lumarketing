@@ -7,6 +7,8 @@ import { getBusinessSettings } from "@/server/business-settings";
 import { listPipelineStages } from "@/server/leads/pipeline";
 import { getVisiblePipeline } from "@/server/pipelines";
 import { ensureReadSchema } from "@/server/read-schema";
+import { isChannelEnabled } from "@/server/channels/enabled";
+import type { Channel } from "@/lib/channels";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +60,10 @@ export const GET = withAuth(async (session, req: Request) => {
           schema.lead.organizationId,
           session.organizationId,
           isNull(schema.lead.archivedAt),
-          eq(schema.contact.isDraft, false)
+          eq(schema.contact.isDraft, false),
+          session.role === "owner" || session.role === "admin"
+            ? undefined
+            : eq(schema.contact.assignedUserId, session.userId)
         ),
         eq(schema.pipelineStage.pipeline, key)
       )
@@ -74,7 +79,11 @@ export const GET = withAuth(async (session, req: Request) => {
 
   return Response.json({
     currency,
-    commissionRateBps: business.commissionRateBps,
+    availableChannels: [...new Set(leads.map((row) => row.conversationChannel ?? row.contact.channel))]
+      .filter((channel) => isChannelEnabled(channel as Channel)),
+    ...(session.role === "owner" || session.role === "admin"
+      ? { commissionRateBps: business.commissionRateBps }
+      : {}),
     stages: stages.map((s) => ({
       id: s.id,
       name: s.name,
@@ -104,10 +113,15 @@ export const GET = withAuth(async (session, req: Request) => {
         source: r.contact.source,
         medium: r.contact.medium,
         mediumDetail: r.contact.mediumDetail,
-        ficha: (r.contact.ficha as Record<string, unknown> | null) ?? null,
-        assignedUserId: r.contact.assignedUserId,
-        assignedUserName: r.assignedUserName,
-        commissionRateBps: r.contact.commissionRateBps,
+         ficha: (r.contact.ficha as Record<string, unknown> | null) ?? null,
+         assignedUserId: r.contact.assignedUserId,
+         assignedUserName: r.assignedUserName,
+         ...(session.role === "owner" || session.role === "admin"
+           ? { commissionRateBps: r.contact.commissionRateBps }
+           : {}),
+         estimatedCommissionCents: Math.round(
+           (r.lead.amountCents ?? 0) * (r.contact.commissionRateBps ?? business.commissionRateBps) / 10_000
+         ),
       },
       conversationId: r.conversationId,
       lastMessageAt: r.conversationLastMessageAt?.toISOString() ?? null,

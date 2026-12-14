@@ -9,7 +9,7 @@ import { ensurePropertyOffersSchema } from "./schema";
 export type PropertyOfferEventKind = "oferta_inicial" | "contraoferta" | "aceptada" | "rechazada" | "nota";
 
 /** Último contacto que quedó vinculado a cada propiedad mediante una oferta. */
-export async function linkedContactsForProperties(organizationId: string, propertyIds: string[]) {
+export async function linkedContactsForProperties(organizationId: string, propertyIds: string[], assignedUserId?: string) {
   if (!propertyIds.length) return new Map<string, { contactId: string; contactName: string }>();
   await ensurePropertyOffersSchema();
   const rows = await getDb().select({
@@ -21,7 +21,12 @@ export async function linkedContactsForProperties(organizationId: string, proper
       eq(schema.contact.id, schema.propertyOffer.contactId),
       eq(schema.contact.organizationId, organizationId)
     ))
-    .where(scoped(schema.propertyOffer.organizationId, organizationId, inArray(schema.propertyOffer.propertyId, propertyIds)))
+    .where(scoped(
+      schema.propertyOffer.organizationId,
+      organizationId,
+      inArray(schema.propertyOffer.propertyId, propertyIds),
+      assignedUserId ? eq(schema.contact.assignedUserId, assignedUserId) : undefined
+    ))
     .orderBy(desc(schema.propertyOffer.updatedAt), desc(schema.propertyOffer.createdAt));
   const linked = new Map<string, { contactId: string; contactName: string }>();
   for (const row of rows) {

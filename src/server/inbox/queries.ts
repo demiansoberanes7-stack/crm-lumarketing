@@ -26,7 +26,8 @@ export async function listConversations(
   organizationId: string,
   since?: Date,
   /** 053: filtra por canal (el selector de envío de cotizaciones). */
-  channel?: Channel
+  channel?: Channel,
+  access?: { userId: string; admin: boolean }
 ): Promise<ConversationDto[]> {
   await ensureReadSchema();
   const db = getDb();
@@ -63,7 +64,10 @@ export async function listConversations(
         organizationId,
         eq(schema.conversation.isTest, false),
         channel ? eq(schema.conversation.channel, channel) : undefined,
-        since ? gt(schema.conversation.updatedAt, since) : undefined
+        since ? gt(schema.conversation.updatedAt, since) : undefined,
+        access && !access.admin
+          ? eq(schema.contact.assignedUserId, access.userId)
+          : undefined
       )
     )
     .orderBy(desc(sql`coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt})`));
@@ -89,7 +93,8 @@ export async function listConversations(
 
 export async function getConversation(
   organizationId: string,
-  conversationId: string
+  conversationId: string,
+  access?: { userId: string; admin: boolean }
 ) {
   await ensureReadSchema();
   const db = getDb();
@@ -102,9 +107,12 @@ export async function getConversation(
     )
     .where(
       scoped(
-        schema.conversation.organizationId,
-        organizationId,
-        eq(schema.conversation.id, conversationId)
+          schema.conversation.organizationId,
+          organizationId,
+          eq(schema.conversation.id, conversationId),
+          access && !access.admin
+            ? eq(schema.contact.assignedUserId, access.userId)
+            : undefined
       )
     )
     .limit(1);

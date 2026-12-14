@@ -1,4 +1,4 @@
-import { count, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -43,7 +43,13 @@ export const GET = withAuth(async (session, req: Request) => {
     db
       .select({ value: count() })
       .from(schema.quote)
-      .where(scoped(schema.quote.organizationId, organizationId)),
+      .where(scoped(
+        schema.quote.organizationId,
+        organizationId,
+        session.role === "owner" || session.role === "admin"
+          ? undefined
+          : eq(schema.quote.createdBy, session.userId)
+      )),
   ]);
 
   const stageIds = stages.map((stage) => stage.id);
@@ -58,24 +64,36 @@ export const GET = withAuth(async (session, req: Request) => {
       db
         .select({ value: count() })
         .from(schema.lead)
+        .innerJoin(schema.contact, eq(schema.contact.id, schema.lead.contactId))
         .where(
-          scoped(
-            schema.lead.organizationId,
-            organizationId,
-            isNull(schema.lead.archivedAt),
-            inArray(schema.lead.stageId, stageIds)
+          and(
+            scoped(
+              schema.lead.organizationId,
+              organizationId,
+              isNull(schema.lead.archivedAt),
+              inArray(schema.lead.stageId, stageIds)
+            ),
+            session.role === "owner" || session.role === "admin"
+              ? undefined
+              : eq(schema.contact.assignedUserId, session.userId)
           )
         ),
       wonStageIds.length > 0
         ? db
             .select({ value: count() })
             .from(schema.lead)
+            .innerJoin(schema.contact, eq(schema.contact.id, schema.lead.contactId))
             .where(
-              scoped(
-                schema.lead.organizationId,
-                organizationId,
-                isNull(schema.lead.archivedAt),
-                inArray(schema.lead.stageId, wonStageIds)
+              and(
+                scoped(
+                  schema.lead.organizationId,
+                  organizationId,
+                  isNull(schema.lead.archivedAt),
+                  inArray(schema.lead.stageId, wonStageIds)
+                ),
+                session.role === "owner" || session.role === "admin"
+                  ? undefined
+                  : eq(schema.contact.assignedUserId, session.userId)
               )
             )
         : Promise.resolve([]),

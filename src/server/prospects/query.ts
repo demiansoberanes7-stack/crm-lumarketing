@@ -43,6 +43,8 @@ export type ProspectFilter = {
   /** "falta": solo quien aún no deja teléfono; "tiene": los demás. */
   phone?: "falta" | "tiene";
   archived?: boolean;
+  assignedUserId?: string;
+  includeUnassignedEmail?: boolean;
 };
 
 type ProspectRow = {
@@ -180,6 +182,7 @@ async function listChatProspects(
         filter.phone === "falta" ? isNull(schema.contact.phone) : undefined,
         filter.phone === "tiene" ? isNotNull(schema.contact.phone) : undefined,
         filter.archived ? undefined : isNull(schema.contact.archivedAt),
+        filter.assignedUserId ? eq(schema.contact.assignedUserId, filter.assignedUserId) : undefined,
         // Lista vacía ⇒ sin condición: `not in ()` no es SQL válido.
         !filter.archived && dismissed.size > 0
           ? notInArray(schema.contact.id, [...dismissed.keys()])
@@ -258,6 +261,7 @@ async function listChatProspects(
 async function listEmailProspects(
   filter: ProspectFilter
 ): Promise<ProspectDto[]> {
+  if (filter.includeUnassignedEmail === false) return [];
   if (filter.channel && filter.channel !== EMAIL_CHANNEL) return [];
   if (filter.phone === "tiene") return [];
 

@@ -8,6 +8,7 @@ import {
   COST_UNIT_MAX,
 } from "@/lib/catalog/cost";
 import { getProductCosts, replaceProductCosts } from "@/server/catalog/costs";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ type _Params = { params: Promise<{ id: string }> };
 
 /** GET — la receta con sus totales */
 export const GET = withPermission("catalog:access", async (session, _req: Request, { params }: _Params) => {
+  if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede consultar costos internos.");
   const { id } = await params;
   const result = await getProductCosts(session.organizationId, id);
   if (!result.ok) {
@@ -61,6 +63,7 @@ const putSchema = z.object({
 
 /** PUT — reemplazar la receta */
 export const PUT = withPermission("catalog:access", async (session, req: Request, { params }: _Params) => {
+  if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede modificar costos internos.");
   const { id } = await params;
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;

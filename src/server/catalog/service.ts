@@ -20,6 +20,8 @@ export function availableForEstado(estado: CatalogEstado): boolean {
 
 export type CreateCatalogProductInput = {
   organizationId: string;
+  actorUserId?: string;
+  assignedUserId?: string | null;
   name: string;
   tipo?: "producto" | "inmueble";
   estado?: CatalogEstado;
@@ -41,7 +43,8 @@ export async function createCatalogProduct(
   const characteristics = { ...(input.caracteristicas ?? {}) };
   if (!hasInventoryCode(characteristics)) characteristics["Código"] = inventoryCodeFromId(id);
   const estado = input.estado ?? "disponible";
-  await getDb().insert(schema.catalogProduct).values({
+  const db = getDb();
+  await db.insert(schema.catalogProduct).values({
     id,
     organizationId: input.organizationId,
     name: input.name,
@@ -54,14 +57,27 @@ export async function createCatalogProduct(
     websiteUrl: input.websiteUrl ?? null,
     stock: input.stock ?? null,
     commissionRateBps: input.commissionRateBps ?? 0,
+    assignedUserId: input.assignedUserId ?? null,
+    assignedAt: input.assignedUserId ? new Date() : null,
+    createdBy: input.actorUserId ?? null,
     price: input.price,
     currency: input.currency ?? "MXN",
+  });
+  if (input.assignedUserId) await db.insert(schema.catalogAssignmentHistory).values({
+    id: newId("catalogAssignmentHistory"),
+    organizationId: input.organizationId,
+    productId: id,
+    previousUserId: null,
+    assignedUserId: input.assignedUserId,
+    changedBy: input.actorUserId ?? null,
   });
   return { id };
 }
 
 export type UpdateCatalogProductInput = {
   organizationId: string;
+  actorUserId?: string;
+  assignedUserId?: string | null;
   productId: string;
   name?: string;
   tipo?: "producto" | "inmueble";
@@ -84,6 +100,12 @@ export type UpdateCatalogProductResult =
 export async function updateCatalogProduct(
   input: UpdateCatalogProductInput
 ): Promise<UpdateCatalogProductResult> {
+  const [current] = input.assignedUserId === undefined ? [] : await getDb()
+    .select({ assignedUserId: schema.catalogProduct.assignedUserId })
+    .from(schema.catalogProduct)
+    .where(scoped(schema.catalogProduct.organizationId, input.organizationId, eq(schema.catalogProduct.id, input.productId)))
+    .limit(1);
+  const assignmentChanged = input.assignedUserId !== undefined && input.assignedUserId !== current?.assignedUserId;
   const set: Record<string, unknown> = { updatedAt: new Date() };
   if (input.name !== undefined) set.name = input.name;
   if (input.tipo !== undefined) set.tipo = input.tipo;
@@ -107,6 +129,10 @@ export async function updateCatalogProduct(
   if (input.websiteUrl !== undefined) set.websiteUrl = input.websiteUrl;
   if (input.stock !== undefined) set.stock = input.stock;
   if (input.commissionRateBps !== undefined) set.commissionRateBps = input.commissionRateBps;
+  if (input.assignedUserId !== undefined) {
+    set.assignedUserId = input.assignedUserId;
+    if (assignmentChanged) set.assignedAt = input.assignedUserId ? new Date() : null;
+  }
   if (input.price !== undefined) set.price = input.price;
   if (input.currency !== undefined) set.currency = input.currency;
 
@@ -125,6 +151,14 @@ export async function updateCatalogProduct(
   if (updated.length === 0) {
     return { ok: false, code: "not_found", message: "Producto no encontrado" };
   }
+  if (assignmentChanged) await getDb().insert(schema.catalogAssignmentHistory).values({
+    id: newId("catalogAssignmentHistory"),
+    organizationId: input.organizationId,
+    productId: input.productId,
+    previousUserId: current?.assignedUserId ?? null,
+    assignedUserId: input.assignedUserId ?? null,
+    changedBy: input.actorUserId ?? null,
+  });
   return { ok: true };
 }
 
@@ -145,7 +179,7 @@ export async function getCatalogProduct(organizationId: string, productId: strin
 
 export async function listCatalogProducts(
   organizationId: string,
-  opts?: { query?: string; limit?: number }
+  opts?: { query?: string; limit?: number; assignedUserId?: string }
 ) {
   const search = opts?.query
     ? `%${opts.query.replace(/[\\%_]/g, "\\$&")}%`
@@ -157,7 +191,8 @@ export async function listCatalogProducts(
       scoped(
         schema.catalogProduct.organizationId,
         organizationId,
-        search ? ilike(schema.catalogProduct.name, search) : undefined
+        search ? ilike(schema.catalogProduct.name, search) : undefined,
+        opts?.assignedUserId ? eq(schema.catalogProduct.assignedUserId, opts.assignedUserId) : undefined
       )
     )
     .orderBy(asc(schema.catalogProduct.createdAt), asc(schema.catalogProduct.id))

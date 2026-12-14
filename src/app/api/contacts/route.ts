@@ -7,6 +7,7 @@ import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 import { digitsOnly, normalizeForSearch } from "@/lib/search";
 import { createContact, serializeContact } from "@/server/contacts";
 import { ensureReadSchema } from "@/server/read-schema";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -129,7 +130,9 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
         search,
         stageContactIds ? inArray(schema.contact.id, stageContactIds) : undefined,
         contactId ? eq(schema.contact.id, contactId) : undefined,
-        assignedUserId ? eq(schema.contact.assignedUserId, assignedUserId) : undefined,
+        canManageTeam(session.role)
+          ? (assignedUserId ? eq(schema.contact.assignedUserId, assignedUserId) : undefined)
+          : eq(schema.contact.assignedUserId, session.userId),
         soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
         soloProspectos ? isNull(schema.contact.customerSince) : undefined,
         onlyDrafts ? eq(schema.contact.isDraft, true) : undefined,
@@ -197,6 +200,17 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 
+  if (
+    !canManageTeam(session.role) &&
+    body.data.assignedUserId != null &&
+    body.data.assignedUserId !== session.userId
+  ) {
+    return Response.json(
+      { error: { code: "forbidden", message: "No puedes asignar clientes a otro asesor." } },
+      { status: 403 }
+    );
+  }
+
   // Toda la alta (lead + webhook + normalización) vive en el servicio para que
   // la UI y el MCP creen contactos idénticos; aquí solo se traduce a HTTP.
   const { draft, ...contactInput } = body.data;
@@ -204,6 +218,9 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
     organizationId: session.organizationId,
     actorUserId: session.userId,
     ...contactInput,
+    assignedUserId: canManageTeam(session.role)
+      ? contactInput.assignedUserId
+      : session.userId,
     phone: contactInput.phone ?? "",
     isDraft: draft,
   });

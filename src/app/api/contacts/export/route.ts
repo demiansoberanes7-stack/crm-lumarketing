@@ -1,12 +1,16 @@
 import { desc, eq, isNotNull, isNull } from "drizzle-orm";
-import { withAuth } from "@/lib/api";
+import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { csvBlob, stringifyCsv } from "@/lib/csv";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session, req: Request) => {
+  if (!canManageTeam(session.role)) {
+    return apiError(403, "forbidden", "Solo administración puede exportar clientes.");
+  }
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
   const stage = url.searchParams.get("stage")?.trim();

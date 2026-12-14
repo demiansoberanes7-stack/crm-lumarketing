@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiError, withAuth } from "@/lib/api";
 import { listProspects } from "@/server/prospects/query";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export const GET = withAuth(async (session, req: Request) => {
 
   const prospects = await listProspects({
     organizationId: session.organizationId,
+    assignedUserId: canManageTeam(session.role) ? undefined : session.userId,
+    includeUnassignedEmail: canManageTeam(session.role),
     ...parsed.data,
   });
   return Response.json({ prospects });

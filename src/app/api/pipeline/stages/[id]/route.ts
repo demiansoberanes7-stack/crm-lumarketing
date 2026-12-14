@@ -62,6 +62,9 @@ async function loadContext(session: Viewer, id: string) {
 }
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
+  if (session.role !== "owner" && session.role !== "admin") {
+    return apiError(403, "forbidden", "Solo administración puede configurar etapas.");
+  }
   const { id } = await ctx.params;
   const context = await loadContext(session, id);
   if (!context) return apiError(404, "not_found", "Etapa no encontrada");
@@ -128,6 +131,9 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
 });
 
 export const DELETE = withAuth(async (session, req: Request, ctx: Params) => {
+  if (session.role !== "owner" && session.role !== "admin") {
+    return apiError(403, "forbidden", "Solo administración puede configurar etapas.");
+  }
   const { id } = await ctx.params;
   const context = await loadContext(session, id);
   if (!context) return apiError(404, "not_found", "Etapa no encontrada");

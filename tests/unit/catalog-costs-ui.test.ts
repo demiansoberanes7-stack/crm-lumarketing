@@ -86,7 +86,7 @@ describe("Bloque de receta", () => {
 describe("Alimentación de la rejilla", () => {
   it("la lista adjunta el resumen de costo en una sola pasada", () => {
     expect(listaRoute).toContain("costSummariesByProducts");
-    expect(listaRoute).toContain("costSummary: costs[p.id] ?? null");
+    expect(listaRoute).toContain("costSummary: canManageTeam(session.role) ? costs[p.id] ?? null : null");
   });
 
   it("el agregado se hace en SQL, no fila por fila en JS", () => {

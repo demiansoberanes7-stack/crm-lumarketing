@@ -144,6 +144,7 @@ describe("POST /api/pipeline/leads", () => {
       stageId: "stage_1",
       source: "dueno",
       actorUserId: "user_1",
+      preventDuplicate: true,
     });
     expect(mocks.updateLead).toHaveBeenCalledWith({
       organizationId: "org_1",

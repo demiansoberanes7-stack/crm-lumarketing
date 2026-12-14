@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MemberPicker } from "@/components/member-picker";
 import { MediumPicker } from "./medium-picker";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 const SOURCES: { value: SourceValue; label: string }[] = [
   { value: "referido", label: "Referido" },
@@ -25,15 +26,18 @@ const SOURCES: { value: SourceValue; label: string }[] = [
  * contacto no podría recibir ni mandar nada, y sería una ficha muerta.
  */
 export function NewContactDialog({
+  role,
   onClose,
   onCreated,
   onOpenExisting,
 }: {
+  role: string;
   onClose: () => void;
   onCreated: () => void;
   /** Duplicado: en vez de un error seco, se ofrece ir a quien ya existe. */
   onOpenExisting: (contactId: string) => void;
 }) {
+  const isAdmin = canManageTeam(role);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [tipo, setTipo] = useState<"cliente" | "prospecto">("cliente");
@@ -253,12 +257,12 @@ export function NewContactDialog({
             }}
           />
 
-          <MemberPicker
+          {isAdmin && <MemberPicker
             value={assignedUserId}
             onChange={setAssignedUserId}
             label="Responsable del cliente"
             emptyLabel="Sin asignar"
-          />
+          />}
 
           <div className="space-y-1.5">
             <label className="form-dialog-label block" htmlFor="nc-notes">

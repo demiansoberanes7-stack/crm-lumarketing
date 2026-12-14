@@ -4,6 +4,7 @@ import { publish } from "@/server/events/bus";
 import { serializeConversation, getConversation, updateConversation } from "@/server/inbox/queries";
 import { disabledChannelsFor } from "@/server/ai/channel-policy";
 import type { Channel } from "@/lib/channels";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -20,18 +21,21 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
+  const access = { userId: session.userId, admin: canManageTeam(session.role) };
+  const row = await getConversation(session.organizationId, id, access);
+  if (!row) return apiError(404, "not_found", "Conversación no encontrada");
   const updated = await updateConversation(session.organizationId, id, body.data);
   if (!updated) return apiError(404, "not_found", "Conversación no encontrada");
 
-  const row = await getConversation(session.organizationId, id);
-  if (row) {
+  const updatedRow = await getConversation(session.organizationId, id, access);
+  if (updatedRow) {
     const disabledChannels = await disabledChannelsFor(session.organizationId);
     const dto = serializeConversation(
-      row.conversation,
-      row.contact,
+      updatedRow.conversation,
+      updatedRow.contact,
       null,
       null,
-      !disabledChannels.includes(row.conversation.channel as Channel)
+      !disabledChannels.includes(updatedRow.conversation.channel as Channel)
     );
     publish(session.organizationId, {
       type: "conversation.updated",

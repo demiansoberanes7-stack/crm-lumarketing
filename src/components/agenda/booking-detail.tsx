@@ -233,7 +233,7 @@ export function BookingDetail({
             disabled={busy}
             onClick={() => setRescheduling((r) => !r)}
           >
-            {rescheduling ? "Quitar reprogramación" : "Reprogramar"}
+            {rescheduling ? "Cancelar reagendamiento" : "Reagendar"}
           </Button>
           {!isBlock && (
             <>

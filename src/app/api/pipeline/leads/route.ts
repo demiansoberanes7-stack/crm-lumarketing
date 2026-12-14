@@ -8,6 +8,7 @@ import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { firstPipelineStage } from "@/server/leads/pipeline";
 import { updateLead } from "@/server/leads/service";
 import { getVisiblePipeline } from "@/server/pipelines";
+import { canAccessAssignedRecord } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,9 @@ export const POST = withAuth(async (session, req: Request) => {
   const contact = await getContactById(session.organizationId, body.data.contactId);
   if (!contact) {
     return apiError(422, "invalid_contact", "El contacto no existe en esta organización.");
+  }
+  if (!canAccessAssignedRecord(session.role, session.userId, contact.assignedUserId, contact.createdBy)) {
+    return apiError(404, "invalid_contact", "El contacto no existe en esta organización.");
   }
 
   let stageId = body.data.stageId;
@@ -104,8 +108,12 @@ export const POST = withAuth(async (session, req: Request) => {
     ...(pipeline.isSystem ? {} : { pipelineKey: pipeline.key }),
     source: "dueno",
     actorUserId: session.userId,
+    preventDuplicate: true,
   });
   if (created && "blocked" in created) {
+    if (created.reason === "duplicate_active") {
+      return apiError(409, "lead_exists", "Este cliente ya tiene una oportunidad en ese pipeline.");
+    }
     return apiError(
       409,
       "contact_pipeline_conflict",

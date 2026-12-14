@@ -94,6 +94,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const [goalForm, setGoalForm] = useState({ name: "", targetAmount: "", targetDate: "" });
   const [goalProgress, setGoalProgress] = useState<Record<string, string>>({});
   const [savingGoal, setSavingGoal] = useState(false);
+  const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
 
   const refetch = useCallback(async () => {
     const [res, goalsRes] = await Promise.all([
@@ -123,13 +124,13 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   async function createGoal() {
     setSavingGoal(true);
     setError("");
-    const response = await fetch("/api/finances/goals", {
-      method: "POST",
+    const response = await fetch(editingGoalId ? `/api/finances/goals/${editingGoalId}` : "/api/finances/goals", {
+      method: editingGoalId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: goalForm.name,
         targetAmount: Math.round(Number(goalForm.targetAmount) * 100),
-        targetDate: goalForm.targetDate || null,
+        targetDate: goalForm.targetDate ? `${goalForm.targetDate}-01` : null,
       }),
     }).catch(() => null);
     setSavingGoal(false);
@@ -138,6 +139,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
       return;
     }
     setGoalForm({ name: "", targetAmount: "", targetDate: "" });
+    setEditingGoalId(null);
     void refetch();
   }
 
@@ -172,6 +174,17 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   useEffect(() => {
     void refetch();
   }, [refetch]);
+
+  const fromMonth = from.slice(0, 7);
+  const toMonth = to.slice(0, 7);
+  const monthlyGoal = fromMonth === toMonth
+    ? goals?.find((goal) => goal.targetDate?.slice(0, 7) === fromMonth) ?? null
+    : null;
+  const netResult = data?.balance.balance ?? 0;
+  const goalDifference = monthlyGoal ? netResult - monthlyGoal.targetAmount : null;
+  const goalPercent = monthlyGoal && monthlyGoal.targetAmount > 0
+    ? (netResult / monthlyGoal.targetAmount) * 100
+    : null;
 
   async function markAsPaid(cuenta: CuentaPorCobrar) {
     const remaining = cuenta.totalAmount - cuenta.paidAmount;
@@ -233,17 +246,17 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
         </div>
         {error && <p role="alert" className="text-destructive">{error}</p>}
         {showReceivable && <NewReceivable onClose={() => setShowReceivable(false)} onSaved={() => { setShowReceivable(false); void refetch(); }} />}
-        <section className="mt-8 space-y-3" aria-labelledby="financial-goals-heading">
+        <section id="financial-goals-management" className="mt-8 space-y-3" aria-labelledby="financial-goals-heading">
           <div>
-            <h3 id="financial-goals-heading" className="text-sm font-semibold">Metas financieras</h3>
-            <p className="text-xs text-muted-foreground">Registra un objetivo y actualiza su avance en centavos de tu moneda de negocio.</p>
+            <h3 id="financial-goals-heading" className="text-sm font-semibold">Metas financieras mensuales</h3>
+            <p className="text-xs text-muted-foreground">Las metas se guardan por mes y año; el avance de la tarjeta usa el resultado neto cobrado menos egresos registrados.</p>
           </div>
           <Card>
             <CardContent className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
-              <Input aria-label="Nombre de la meta" placeholder="Ej. Fondo de operación" value={goalForm.name} onChange={(event) => setGoalForm((value) => ({ ...value, name: event.target.value }))} />
+              <Input aria-label="Nombre de la meta" placeholder="Ej. Meta mensual" value={goalForm.name} onChange={(event) => setGoalForm((value) => ({ ...value, name: event.target.value }))} />
               <Input aria-label="Monto objetivo" type="number" min="0.01" step="0.01" placeholder="Monto objetivo" value={goalForm.targetAmount} onChange={(event) => setGoalForm((value) => ({ ...value, targetAmount: event.target.value }))} />
-              <Input aria-label="Fecha objetivo" type="date" value={goalForm.targetDate} onChange={(event) => setGoalForm((value) => ({ ...value, targetDate: event.target.value }))} />
-              <Button disabled={savingGoal || !goalForm.name.trim() || Number(goalForm.targetAmount) <= 0} onClick={() => void createGoal()}>{savingGoal ? "Guardando…" : "Crear meta"}</Button>
+              <Input aria-label="Mes y año de la meta" type="month" value={goalForm.targetDate} onChange={(event) => setGoalForm((value) => ({ ...value, targetDate: event.target.value }))} />
+              <Button disabled={savingGoal || !goalForm.name.trim() || !goalForm.targetDate || Number(goalForm.targetAmount) <= 0} onClick={() => void createGoal()}>{savingGoal ? "Guardando…" : editingGoalId ? "Guardar meta" : "Crear meta"}</Button>
             </CardContent>
           </Card>
           {goals === null ? <p className="text-xs text-muted-foreground">Metas no disponibles.</p> : goals.length === 0 ? <p className="text-xs text-muted-foreground">Aún no hay metas financieras.</p> : (
@@ -254,7 +267,14 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   <CardContent className="space-y-3 pt-4">
                     <div className="flex items-start justify-between gap-3">
                       <div><p className="font-medium">{goal.name}</p><p className="text-xs text-muted-foreground">Meta: {formatCurrency(goal.targetAmount)}{goal.targetDate ? ` · ${goal.targetDate}` : ""}</p></div>
-                      <Button size="sm" variant="ghost" onClick={() => void deleteGoal(goal)}>Eliminar</Button>
+                      <div className="flex gap-1">
+                        <Button size="sm" variant="ghost" onClick={() => {
+                          setEditingGoalId(goal.id);
+                          setGoalForm({ name: goal.name, targetAmount: (goal.targetAmount / 100).toFixed(2), targetDate: goal.targetDate?.slice(0, 7) ?? "" });
+                          document.getElementById("financial-goals-management")?.scrollIntoView({ behavior: "smooth" });
+                        }}>Editar</Button>
+                        <Button size="sm" variant="ghost" onClick={() => void deleteGoal(goal)}>Eliminar</Button>
+                      </div>
                     </div>
                     <div role="progressbar" aria-label={`Avance de ${goal.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 overflow-hidden rounded-full bg-subtle"><div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} /></div>
                     <div className="flex items-center gap-2">
@@ -299,13 +319,29 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <DollarSign className="h-4 w-4" />
-                Balance
+                Meta mensual
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className={`text-2xl font-bold ${(data?.balance.balance ?? 0) >= 0 ? "text-success-text" : "text-danger-text"}`}>
-                {formatCurrency(data?.balance.balance ?? 0)}
-              </p>
+              {monthlyGoal ? <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">Objetivo · {formatCurrency(monthlyGoal.targetAmount)}</p>
+                <p className={`text-xl font-bold ${goalDifference !== null && goalDifference >= 0 ? "text-success-text" : "text-danger-text"}`}>{formatCurrency(netResult)} netos</p>
+                <p className={`text-sm font-medium ${goalDifference !== null && goalDifference >= 0 ? "text-success-text" : "text-danger-text"}`}>
+                  Diferencia {formatCurrency(goalDifference ?? 0)} · {Math.round(goalPercent ?? 0)}% cumplido
+                </p>
+                <div role="progressbar" aria-label="Cumplimiento de la meta mensual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(goalPercent ?? 0)))} className="h-2 overflow-hidden rounded-full bg-subtle">
+                  <div className={`h-full ${goalDifference !== null && goalDifference >= 0 ? "bg-success-tint" : "bg-danger-tint"}`} style={{ width: `${Math.max(0, Math.min(100, goalPercent ?? 0))}%` }} />
+                </div>
+                <Button size="sm" variant="outline" onClick={() => {
+                  setEditingGoalId(monthlyGoal.id);
+                  setGoalForm({ name: monthlyGoal.name, targetAmount: (monthlyGoal.targetAmount / 100).toFixed(2), targetDate: monthlyGoal.targetDate?.slice(0, 7) ?? "" });
+                  document.getElementById("financial-goals-management")?.scrollIntoView({ behavior: "smooth" });
+                }}>Editar meta</Button>
+              </div> : <div>
+                <p className="text-sm font-semibold">Meta sin establecer</p>
+                <p className="mt-1 text-xs text-muted-foreground">Selecciona un solo mes para consultar o configurar su objetivo.</p>
+                <p className={`mt-2 text-sm font-medium ${(data?.balance.balance ?? 0) >= 0 ? "text-success-text" : "text-danger-text"}`}>Resultado neto: {formatCurrency(data?.balance.balance ?? 0)}</p>
+              </div>}
             </CardContent>
           </Card>
         </div>

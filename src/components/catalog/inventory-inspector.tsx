@@ -23,7 +23,7 @@ export type InventoryProduct = {
   shortDescription: string | null;
   websiteUrl: string | null;
   stock: number | null;
-  commissionRateBps: number;
+  commissionRateBps: number | null;
   available: boolean;
   primaryImage: ProductImageDto | null;
   images: ProductImageDto[];

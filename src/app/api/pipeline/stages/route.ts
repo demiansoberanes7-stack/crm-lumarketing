@@ -36,6 +36,9 @@ const createSchema = z.object({
 });
 
 export const POST = withAuth(async (session, req: Request) => {
+  if (session.role !== "owner" && session.role !== "admin") {
+    return apiError(403, "forbidden", "Solo administración puede configurar etapas.");
+  }
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 

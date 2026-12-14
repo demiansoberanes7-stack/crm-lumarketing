@@ -869,6 +869,34 @@
       "when": 1796915000000,
       "tag": "0125_invitation_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1796916000000,
+      "tag": "0126_contact_assignment_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796917000000,
+      "tag": "0127_contact_note_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1796918000000,
+      "tag": "0128_catalog_assignment",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1796919000000,
+      "tag": "0129_contact_consent_audit",
+      "breakpoints": true
     }
   ]
 }

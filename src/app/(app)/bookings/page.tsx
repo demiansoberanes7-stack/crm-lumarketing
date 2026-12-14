@@ -10,7 +10,7 @@ export default function BookingsPage() {
   if (!agendaEnabled()) notFound();
   return (
     <div className="flex h-full flex-col">
-      <PageHeader module="Operación · Citas" title="Citas" />
+      <PageHeader module="Operación · Citas" title="Calendario" />
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
         <BookingsClient />
       </div>

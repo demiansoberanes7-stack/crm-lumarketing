@@ -79,6 +79,10 @@ const prefixes = {
   lossReason: "lr",
   marketplaceOrder: "mo",
   contactNote: "ctn",
+  contactAssignmentHistory: "cah",
+  contactNoteAttachment: "cna",
+  catalogAssignmentHistory: "cahp",
+  contactConsentEvent: "cce",
   broadcastCampaign: "bcm",
   broadcastRecipient: "bcr",
   // Copiloto interno

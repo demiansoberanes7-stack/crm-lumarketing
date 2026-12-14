@@ -197,6 +197,8 @@ export async function createContact(
       organizationId: input.organizationId,
       name: storedName,
       assignedUserId: input.assignedUserId ?? null,
+      assignedAt: input.assignedUserId ? new Date() : null,
+      createdBy: input.actorUserId,
       phone,
       waIdentity: phone ?? `draft:${contactId}`,
       notes: input.notes ?? null,
@@ -235,6 +237,18 @@ export async function createContact(
       message: "Ya existe un contacto con ese teléfono",
       contact: previo ?? null,
     };
+  }
+
+  if (input.assignedUserId) {
+    await db.insert(schema.contactAssignmentHistory).values({
+      id: newId("contactAssignmentHistory"),
+      organizationId: input.organizationId,
+      contactId: existingContact.id,
+      previousUserId: null,
+      assignedUserId: input.assignedUserId,
+      changedBy: input.actorUserId,
+      reason: "creation",
+    });
   }
 
   if (draft) {
@@ -345,6 +359,7 @@ export type UpdateContactInput = {
   /** Permite guardar incompleta o convertir un borrador en ficha operativa. */
   isDraft?: boolean;
   assignedUserId?: string | null;
+  amountCents?: number | null;
   priority?: PriorityValue | null;
   customerStatus?: "activo" | "pausado" | "cerrado" | "perdido" | null;
   commissionRateBps?: number | null;
@@ -429,7 +444,12 @@ export async function updateContact(
     set.name = input.name;
     set.nameSource = "manual";
   }
-  if (input.assignedUserId !== undefined) set.assignedUserId = input.assignedUserId;
+  const assignmentChanged =
+    input.assignedUserId !== undefined && input.assignedUserId !== current.assignedUserId;
+  if (input.assignedUserId !== undefined) {
+    set.assignedUserId = input.assignedUserId;
+    if (assignmentChanged) set.assignedAt = input.assignedUserId ? new Date() : null;
+  }
   if (input.phone !== undefined) {
     // Normaliza al formato canónico (solo dígitos + 521→52): es el mismo
     // formato con el que la ingesta guarda `phone`/`wa_identity`.
@@ -496,6 +516,17 @@ export async function updateContact(
           eq(schema.contact.id, input.contactId)
         )
       );
+    if (assignmentChanged) {
+      await tx.insert(schema.contactAssignmentHistory).values({
+        id: newId("contactAssignmentHistory"),
+        organizationId: input.organizationId,
+        contactId: input.contactId,
+        previousUserId: current.assignedUserId,
+        assignedUserId: input.assignedUserId ?? null,
+        changedBy: input.actorUserId,
+        reason: current.assignedUserId ? "reassignment" : "assignment",
+      });
+    }
     if (input.notes !== undefined && input.notes !== current.notes) {
       await tx.insert(schema.contactNote).values({
         id: newId("contactNote"),
@@ -508,6 +539,10 @@ export async function updateContact(
     }
     if (input.priority !== undefined) {
       await tx.update(schema.lead).set({ priority: input.priority, priorityUpdatedAt: new Date(), updatedAt: new Date() })
+        .where(scoped(schema.lead.organizationId, input.organizationId, eq(schema.lead.contactId, input.contactId), eq(schema.lead.isPrimary, true)));
+    }
+    if (input.amountCents !== undefined) {
+      await tx.update(schema.lead).set({ amountCents: input.amountCents, updatedAt: new Date() })
         .where(scoped(schema.lead.organizationId, input.organizationId, eq(schema.lead.contactId, input.contactId), eq(schema.lead.isPrimary, true)));
     }
   });

@@ -16,6 +16,7 @@ const GENERAL_TABS: Tab[] = [
 
 const MODULES_TAB: Tab = { href: "/settings/modules", label: "Módulos del panel" };
 const INVENTORY_TAB: Tab = { href: "/settings/inventory", label: "Inventario" };
+const CONSENTS_TAB: Tab = { href: "/settings/consents", label: "Consentimientos de comunicación" };
 
 const ROLES_TABS: Tab[] = [
   { href: "/settings/roles", label: "Roles y Permisos" },
@@ -68,7 +69,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false }: { 
         },
         {
           label: "Roles y Permisos",
-          tabs: ROLES_TABS,
+          tabs: [...ROLES_TABS, CONSENTS_TAB],
         },
         {
           label: "Conexiones",
@@ -90,6 +91,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false }: { 
           tabs: GENERAL_TABS,
         },
         ...(admin ? [{ label: "Roles y Permisos", tabs: ROLES_TABS }] : []),
+        ...(admin ? [{ label: "Comunicación", tabs: [CONSENTS_TAB] }] : []),
         {
           label: "Operación",
           tabs: agenda ? [PERSONAL_CALENDAR_TAB] : [],

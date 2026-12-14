@@ -159,7 +159,7 @@ export const NAV: NavItem[] = [
    * alta, no una rejilla de meses. «Calendario» sigue siendo el nombre de la
    * pestaña de Ajustes, que es donde se configura el horario.
    */
-  { href: "/bookings", label: "Citas", icon: CalendarDays, agendaOnly: true, section: "operacion" },
+  { href: "/bookings", label: "Calendario", icon: CalendarDays, agendaOnly: true, section: "operacion" },
   { href: "/lab", label: "Laboratorio", icon: FlaskConical, section: "inteligencia" },
   { href: "/inteligencia", label: "Inteligencia", icon: BarChart3, section: "inteligencia" },
 ];

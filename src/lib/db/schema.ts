@@ -241,6 +241,10 @@ export const contact = pgTable(
     nameSource: varchar("name_source", { length: 20 })
       .notNull()
       .default("perfil"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    assignedAt: timestamp("assigned_at"),
     /** Miembro responsable de la relación comercial con este contacto. */
     assignedUserId: varchar("assigned_user_id", { length: 255 }).references(
       () => user.id,
@@ -287,6 +291,7 @@ export const contact = pgTable(
     waMarketingOptInAt: timestamp("wa_marketing_opt_in_at"),
     /** Cómo se obtuvo: operador, campaña, importación, formulario… */
     waMarketingOptInSource: varchar("wa_marketing_opt_in_source", { length: 40 }),
+    waMarketingOptInBy: varchar("wa_marketing_opt_in_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     archivedAt: timestamp("archived_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -307,6 +312,60 @@ export const contact = pgTable(
       .on(t.organizationId, t.isDraft)
       .where(sql`${t.isDraft} = true`),
   ]
+);
+
+/** Historial de altas y reasignaciones del responsable comercial. */
+export const contactAssignmentHistory = pgTable(
+  "contact_assignment_history",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    contactId: varchar("contact_id", { length: 255 })
+      .notNull()
+      .references(() => contact.id, { onDelete: "cascade" }),
+    previousUserId: varchar("previous_user_id", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
+    assignedUserId: varchar("assigned_user_id", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" }
+    ),
+    changedBy: varchar("changed_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    reason: varchar("reason", { length: 40 }).notNull().default("manual"),
+    changedAt: timestamp("changed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("contact_assignment_history_org_contact_idx").on(
+      t.organizationId,
+      t.contactId,
+      t.changedAt
+    ),
+    index("contact_assignment_history_org_assigned_idx").on(
+      t.organizationId,
+      t.assignedUserId,
+      t.changedAt
+    ),
+  ]
+);
+
+export const contactConsentEvent = pgTable(
+  "contact_consent_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    contactId: varchar("contact_id", { length: 255 }).notNull().references(() => contact.id, { onDelete: "cascade" }),
+    consent: varchar("consent", { length: 40 }).notNull(),
+    action: varchar("action", { length: 20 }).notNull(),
+    source: varchar("source", { length: 120 }),
+    recordedBy: varchar("recorded_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("contact_consent_event_org_contact_idx").on(t.organizationId, t.contactId, t.createdAt)]
 );
 
 export const pipelineStage = pgTable(
@@ -1572,6 +1631,9 @@ export const catalogProduct = pgTable(
     stock: integer("stock"),
     /** Comisión específica de la propiedad, en puntos base: 400 = 4%. */
     commissionRateBps: integer("commission_rate_bps").notNull().default(0),
+    assignedUserId: varchar("assigned_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    assignedAt: timestamp("assigned_at"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     price:   integer("price").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     available: boolean("available").notNull().default(true),
@@ -1581,7 +1643,22 @@ export const catalogProduct = pgTable(
   (t) => [
     index("catalog_product_org_idx").on(t.organizationId),
     index("catalog_product_org_tipo_idx").on(t.organizationId, t.tipo),
+    index("catalog_product_org_assigned_idx").on(t.organizationId, t.assignedUserId),
   ]
+);
+
+export const catalogAssignmentHistory = pgTable(
+  "catalog_assignment_history",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    productId: varchar("product_id", { length: 255 }).notNull().references(() => catalogProduct.id, { onDelete: "cascade" }),
+    previousUserId: varchar("previous_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    assignedUserId: varchar("assigned_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    changedBy: varchar("changed_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    changedAt: timestamp("changed_at").notNull().defaultNow(),
+  },
+  (t) => [index("catalog_assignment_history_org_product_idx").on(t.organizationId, t.productId, t.changedAt)]
 );
 
 /**
@@ -3170,6 +3247,32 @@ export const contactNote = pgTable(
   (t) => [
     index("contact_note_org_contact_created_idx").on(t.organizationId, t.contactId, t.createdAt),
     index("contact_note_org_created_idx").on(t.organizationId, t.createdAt),
+  ]
+);
+
+/** Evidencia privada e inmutable adjunta a una nota de cliente. */
+export const contactNoteAttachment = pgTable(
+  "contact_note_attachment",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    contactId: varchar("contact_id", { length: 255 })
+      .notNull()
+      .references(() => contact.id, { onDelete: "cascade" }),
+    noteId: varchar("note_id", { length: 255 })
+      .notNull()
+      .references(() => contactNote.id, { onDelete: "cascade" }),
+    storagePath: varchar("storage_path", { length: 512 }).notNull(),
+    mimeType: varchar("mime_type", { length: 40 }).notNull(),
+    bytes: integer("bytes").notNull(),
+    uploadedBy: varchar("uploaded_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("contact_note_attachment_org_note_idx").on(t.organizationId, t.noteId),
+    index("contact_note_attachment_org_contact_idx").on(t.organizationId, t.contactId),
   ]
 );
 

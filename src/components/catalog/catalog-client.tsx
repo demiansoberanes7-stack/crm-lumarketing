@@ -58,7 +58,8 @@ interface Product {
   shortDescription: string | null;
   websiteUrl: string | null;
   stock: number | null;
-  commissionRateBps: number;
+  commissionRateBps: number | null;
+  assignedUserId: string | null;
   available: boolean;
   /** Portada resuelta por el servidor: null si el producto no tiene fotos. */
   primaryImage: ProductImageDto | null;
@@ -275,8 +276,14 @@ const EMPTY_FORM = {
   ubicacion: "",
   recamaras: "",
   banos: "",
+  medioBanos: "",
   autos: "",
+  niveles: "",
   superficie: "",
+  terreno: "",
+  construccion: "",
+  amenidades: "",
+  observacionesInternas: "",
   descripcion: "",
   precio: "",
   moneda: "MXN",
@@ -296,16 +303,15 @@ function emptyFormForMode(mode: InventoryMode): FormState {
 type FormState = typeof EMPTY_FORM;
 type FormStep = "esencial" | "detalles" | "multimedia" | "publicacion";
 const FORM_STEPS: Array<{ id: FormStep; label: string }> = [
-  { id: "esencial", label: "Lo esencial" },
-  { id: "detalles", label: "Detalles" },
+  { id: "esencial", label: "Ubicación y operación" },
+  { id: "detalles", label: "Características y descripción" },
   { id: "multimedia", label: "Multimedia" },
-  { id: "publicacion", label: "Publicación" },
+  { id: "publicacion", label: "Publicación y asignación" },
 ];
 
 const PROPERTY_SUBTIPOS = [
   "Casa",
   "Departamento",
-  "Renta",
   "Bodega",
   "Terreno",
   "Nave industrial",
@@ -366,8 +372,14 @@ const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   ubicacion: "Ubicación",
   recamaras: "Recámaras",
   banos: "Baños",
+  medioBanos: "Medios baños",
   autos: "Autos",
+  niveles: "Niveles",
   superficie: "Superficie",
+  terreno: "Superficie de terreno",
+  construccion: "Superficie de construcción",
+  amenidades: "Amenidades",
+  observacionesInternas: "Observaciones internas",
   descripcion: null,
   precio: null,
   moneda: "Moneda",
@@ -394,13 +406,19 @@ function formFromProduct(product: Product): FormState {
     ubicacion: get("ubicación", "ubicacion", "location", "ciudad"),
     recamaras: get("recámaras", "recamaras", "recs"),
     banos: get("baños", "banos"),
+    medioBanos: get("medios baños", "medio baño", "medios banos"),
     autos: get("autos", "estacionamiento"),
+    niveles: get("niveles", "plantas"),
     superficie: get("m²", "m2", "superficie"),
+    terreno: get("superficie de terreno", "terreno", "m² de terreno"),
+    construccion: get("superficie de construcción", "superficie construccion", "construcción", "construccion"),
+    amenidades: get("amenidades", "amenities"),
+    observacionesInternas: get("observaciones internas", "notas internas"),
     descripcion: product.description ?? "",
     precio: (product.price / 100).toFixed(2),
     moneda: get("moneda", "currency") || product.currency || "MXN",
     asesor: get("asesor", "advisor", "agente") || productAdvisorDefault(product),
-    asesorId: get("asesorId"),
+    asesorId: product.assignedUserId ?? get("asesorId"),
     websiteUrl: product.websiteUrl ?? "",
     shortDescription: product.shortDescription ?? "",
     caracteristicas: caracteristicasText(product.caracteristicas ?? null),
@@ -420,7 +438,9 @@ function characteristicsFromForm(form: FormState): Record<string, string> {
       "operación", "operacion", "subtipo", "tipo de propiedad", "financiamiento",
       "ubicación", "ubicacion", "location", "ciudad", "calle", "colonia",
       "recámaras", "recamaras", "recs", "baños", "banos", "autos",
-      "estacionamiento", "m²", "m2", "superficie", "asesor", "asesorid", "advisor", "agente",
+      "estacionamiento", "m²", "m2", "superficie", "medios baños", "medio baño", "niveles", "plantas",
+      "superficie de terreno", "terreno", "superficie de construcción", "construcción", "construccion", "amenidades", "amenities",
+      "observaciones internas", "notas internas", "asesor", "asesorid", "advisor", "agente",
       "categoría", "categoria", "category",
     ]);
     for (const key of Object.keys(base)) {
@@ -428,7 +448,7 @@ function characteristicsFromForm(form: FormState): Record<string, string> {
     }
   }
   for (const [key, value] of Object.entries(form)) {
-    if (form.tipo === "producto" && ["operacion", "subtipo", "financiamiento", "ubicacion", "recamaras", "banos", "autos", "superficie", "asesor", "asesorId"].includes(key)) continue;
+    if (form.tipo === "producto" && ["operacion", "subtipo", "financiamiento", "ubicacion", "recamaras", "banos", "medioBanos", "autos", "niveles", "superficie", "terreno", "construccion", "amenidades", "observacionesInternas", "asesor", "asesorId"].includes(key)) continue;
     const label = FORM_CHAR_KEYS[key as keyof FormState];
     if (!label || !value.trim()) continue;
     base[label] = value.trim();
@@ -462,11 +482,14 @@ export function CatalogClient({
   compact = false,
   onClose,
   inventoryMode = "ambos",
+  role = "member",
 }: {
   compact?: boolean;
   onClose?: () => void;
   inventoryMode?: InventoryMode;
+  role?: string;
 }) {
+  const isAdmin = role === "owner" || role === "admin";
   const mode = compact ? "productos" : inventoryMode;
   const showProperties = mode !== "productos";
   const [products, setProducts] = useState<Product[]>([]);
@@ -491,6 +514,15 @@ export function CatalogClient({
   const estatus = "todos";
   const asesor = "todos";
   const [members, setMembers] = useState<CrmMember[]>([]);
+  useEffect(() => {
+    if (editingId || form.tipo !== "inmueble") return;
+    const propertyType = form.subtipo.trim();
+    const operation = form.operacion.trim();
+    const location = form.ubicacion.split(",").map((part) => part.trim()).filter(Boolean);
+    if (!propertyType || !operation || location.length === 0) return;
+    const generated = `${propertyType.toLocaleUpperCase("es-MX")} EN ${operation.toLocaleUpperCase("es-MX")} | ${location.map((part) => part.toLocaleUpperCase("es-MX")).join(", ")}`;
+    setForm((current) => current.name === generated ? current : { ...current, name: generated });
+  }, [editingId, form.tipo, form.subtipo, form.operacion, form.ubicacion]);
   const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
   const [prospectos, setProspectos] = useState(0);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -578,7 +610,7 @@ export function CatalogClient({
           name: form.name.trim() || `Borrador ${new Date().toLocaleDateString("es-MX")}`,
           tipo: form.tipo,
           estado,
-          available: !["vendido", "rentado", "retirado", "borrador"].includes(estado),
+          ...(isAdmin ? { available: !["vendido", "rentado", "retirado", "borrador"].includes(estado) } : {}),
           description: form.descripcion.trim() || null,
           caracteristicas: Object.keys(characteristics).length > 0 ? characteristics : null,
           price: Number.isFinite(precio) && precio >= 0 ? Math.round(precio * 100) : 0,
@@ -586,7 +618,8 @@ export function CatalogClient({
           shortDescription: form.shortDescription || null,
           websiteUrl: websiteUrlPayload(form.websiteUrl),
           stock: stockPayload(form.stock),
-          commissionRateBps: form.tipo === "inmueble" ? commissionRateBpsOf(form.comision) : 0,
+          ...(isAdmin ? { commissionRateBps: form.tipo === "inmueble" ? commissionRateBpsOf(form.comision) : 0 } : {}),
+          ...(isAdmin ? { assignedUserId: form.asesorId || null } : {}),
         }),
       });
       if (!response.ok) {
@@ -812,7 +845,7 @@ export function CatalogClient({
                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Valor portafolio</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(valorPortafolio)}</p><p className="text-[11px] text-muted-foreground">Propiedades disponibles y en cierre</p></CardContent></Card>
                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ticket promedio venta</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(ticketPromedio)}</p><p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p></CardContent></Card>
                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Prospectos activos</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{prospectos}</p><p className="text-[11px] text-muted-foreground">En el pipeline comercial</p></CardContent></Card>
-                 <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p><p className="text-[11px] text-muted-foreground">Suma de la comisión configurada por propiedad</p></CardContent></Card>
+                  {isAdmin && <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p><p className="text-[11px] text-muted-foreground">Suma de la comisión configurada por propiedad</p></CardContent></Card>}
               </div>
             )}
 
@@ -863,7 +896,7 @@ export function CatalogClient({
                   {showProperties && <th className="px-3 py-2 font-medium">Ubicación</th>}
                   <th className="px-3 py-2 font-medium">Precio</th>
                    {showProperties && <th className="px-3 py-2 font-medium">Asesor</th>}
-                   {showProperties && <th className="px-3 py-2 font-medium">Comisión</th>}
+                    {showProperties && isAdmin && <th className="px-3 py-2 font-medium">Comisión</th>}
                    {mode === "productos" && <th className="px-3 py-2 font-medium">Existencias</th>}
                   <th className="px-3 py-2 font-medium">Ficha</th>
                 </tr>
@@ -879,7 +912,7 @@ export function CatalogClient({
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productLocation(p) : "—"}</td>}
                     <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
                      {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productAdvisor(p) : "—"}</td>}
-                     {showProperties && <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">{p.tipo === "inmueble" ? `${formatMXN(commissionCentsOf(p))} · ${((p.commissionRateBps ?? 0) / 100).toFixed(2)}%` : "—"}</td>}
+                      {showProperties && isAdmin && <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">{p.tipo === "inmueble" ? `${formatMXN(commissionCentsOf(p))} · ${((p.commissionRateBps ?? 0) / 100).toFixed(2)}%` : "—"}</td>}
                     {mode === "productos" && <td className="px-3 py-2 tabular-nums">{p.stock ?? "Consultar"}</td>}
                     <td className="px-3 py-2">
                       <button
@@ -1046,7 +1079,7 @@ export function CatalogClient({
                      </div>
                      <div className="shrink-0 text-right">
                        <p className="text-sm font-bold tabular-nums text-success-text">{formatMXN(commissionCentsOf(p))}</p>
-                       <p className="text-[10px] text-muted-foreground">Comisión · {((p.commissionRateBps ?? 0) / 100).toFixed(2)}%</p>
+                        {isAdmin && <p className="text-[10px] text-muted-foreground">Comisión · {((p.commissionRateBps ?? 0) / 100).toFixed(2)}%</p>}
                      </div>
                    </div> : <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
                     <span>Existencias: {p.stock ?? "Consultar"}</span>
@@ -1129,8 +1162,21 @@ export function CatalogClient({
               <div className="min-w-0 space-y-6">
                 {formStep === "esencial" && (
                   <>
+                    {form.tipo === "inmueble" && <section className="form-dialog-section space-y-4">
+                      <h4 className="form-dialog-section-title">1. Ubicación de la propiedad</h4>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-ubicacion">Ubicación</Label>
+                        <Input
+                          id="prod-ubicacion"
+                          placeholder="Colonia o fraccionamiento, ciudad"
+                          value={form.ubicacion}
+                          onChange={(e) => setForm((f) => ({ ...f, ubicacion: e.target.value }))}
+                        />
+                        <p className="text-xs text-muted-foreground">Captura colonia y ciudad. La ubicación se usa en la tarjeta y en los filtros.</p>
+                      </div>
+                    </section>}
                     <section className="form-dialog-section space-y-4">
-                      <h4 className="form-dialog-section-title">Datos generales</h4>
+                      <h4 className="form-dialog-section-title">2. Tipo de propiedad y operación</h4>
                       <div className="grid gap-4 sm:grid-cols-2">
                         {mode === "ambos" ? (
                           <div className="space-y-1.5">
@@ -1169,14 +1215,10 @@ export function CatalogClient({
                               </select>
                             </div>
                             <div className="space-y-1.5">
-                              <Label htmlFor="prod-financiamiento">Tipo de financiamiento</Label>
-                              <select id="prod-financiamiento" aria-label="Tipo de financiamiento" className={SELECT_CLASS} value={form.financiamiento} onChange={(e) => setForm((f) => ({ ...f, financiamiento: e.target.value }))}>
-                                <option value="">Sin financiamiento</option>
-                                {PROPERTY_FINANCIAMIENTOS.map((f) => <option key={f} value={f}>{f}</option>)}
+                              <Label htmlFor="prod-operacion">Tipo de operación</Label>
+                              <select id="prod-operacion" aria-label="Tipo de operación" className={SELECT_CLASS} value={form.operacion} onChange={(e) => setForm((f) => ({ ...f, operacion: e.target.value, financiamiento: e.target.value === "Renta" ? "" : f.financiamiento }))}>
+                                {PROPERTY_OPERACIONES.map((operation) => <option key={operation} value={operation}>{operation}</option>)}
                               </select>
-                              <p className="text-[11px] text-text-3">
-                                «Todos los créditos» queda disponible en los espacios de fichas de las propiedades.
-                              </p>
                             </div>
                           </>
                         )}
@@ -1191,7 +1233,7 @@ export function CatalogClient({
                             />
                           </div>
                         )}
-                        <div className="space-y-1.5 sm:col-span-2">
+                        {form.tipo === "producto" && <div className="space-y-1.5 sm:col-span-2">
                           <Label htmlFor="prod-name">{form.tipo === "producto" ? "Nombre del producto" : "Título del anuncio"} *</Label>
                           <Input
                             id="prod-name"
@@ -1199,8 +1241,8 @@ export function CatalogClient({
                             value={form.name}
                             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                           />
-                        </div>
-                        <div className="space-y-1.5 sm:col-span-2">
+                        </div>}
+                        {form.tipo === "producto" && <div className="space-y-1.5 sm:col-span-2">
                           <Label htmlFor="prod-description">{form.tipo === "producto" ? "Descripción del producto" : "Descripción del anuncio"}</Label>
                           <Textarea
                             id="prod-description"
@@ -1209,27 +1251,15 @@ export function CatalogClient({
                             value={form.descripcion}
                             onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))}
                           />
-                        </div>
+                        </div>}
                       </div>
                     </section>
 
                     <section className="form-dialog-section space-y-4">
-                      <h4 className="form-dialog-section-title">{form.tipo === "producto" ? "Precio y moneda" : "Operación y precio"}</h4>
+                      <h4 className="form-dialog-section-title">3. Precio y moneda</h4>
                       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {form.tipo === "inmueble" && <div className="space-y-1.5">
-                          <Label htmlFor="prod-operacion">Operación</Label>
-                          <select
-                            id="prod-operacion"
-                            aria-label="Operación"
-                            className={SELECT_CLASS}
-                            value={form.operacion}
-                            onChange={(e) => setForm((f) => ({ ...f, operacion: e.target.value }))}
-                          >
-                            {PROPERTY_OPERACIONES.map((o) => <option key={o} value={o}>{o}</option>)}
-                          </select>
-                        </div>}
-                         <div className="space-y-1.5">
-                           <Label htmlFor="prod-precio">Precio *</Label>
+                          <div className="space-y-1.5">
+                           <Label htmlFor="prod-precio">{form.tipo === "inmueble" && form.operacion === "Renta" ? "Renta mensual *" : "Precio *"}</Label>
                           <Input
                             id="prod-precio"
                             type="number"
@@ -1244,7 +1274,7 @@ export function CatalogClient({
                             }}
                           />
                          </div>
-                         {form.tipo === "inmueble" && <div className="space-y-1.5">
+                          {form.tipo === "inmueble" && isAdmin && <div className="space-y-1.5">
                            <Label htmlFor="prod-comision">Comisión (%)</Label>
                            <Input id="prod-comision" type="number" min="0" max="100" step="0.01" placeholder="Ej. 4" value={form.comision} onChange={(e) => setForm((f) => ({ ...f, comision: e.target.value }))} />
                            <p className="text-[11px] text-muted-foreground">Se calcula sobre el precio y se suma en Comisiones proyectadas.</p>
@@ -1264,19 +1294,19 @@ export function CatalogClient({
                         </div>
                       </div>
                     </section>
-
-                    {form.tipo === "inmueble" && <section className="form-dialog-section space-y-4">
-                      <h4 className="form-dialog-section-title">Ubicación</h4>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="prod-ubicacion">Ubicación</Label>
-                        <Input
-                          id="prod-ubicacion"
-                          placeholder="Ej. Bosque Real, Huixquilucan"
-                          value={form.ubicacion}
-                          onChange={(e) => setForm((f) => ({ ...f, ubicacion: e.target.value }))}
-                        />
-                        <p className="text-xs text-muted-foreground">Colonia, ciudad o zona. Se usa en la tarjeta y en los filtros.</p>
-                      </div>
+                    {form.tipo === "inmueble" && form.operacion === "Venta" && <section className="form-dialog-section space-y-2">
+                      <h4 className="form-dialog-section-title">5. Tipo de financiamiento</h4>
+                      <select id="prod-financiamiento" aria-label="Tipo de financiamiento" className={SELECT_CLASS} value={form.financiamiento} onChange={(e) => setForm((f) => ({ ...f, financiamiento: e.target.value }))}>
+                        <option value="">Sin financiamiento</option>
+                        {PROPERTY_FINANCIAMIENTOS.map((finance) => <option key={finance} value={finance}>{finance}</option>)}
+                      </select>
+                      <p className="text-[11px] text-text-3">«Todos los créditos» queda disponible en los espacios de fichas de las propiedades.</p>
+                    </section>}
+                    {form.tipo === "inmueble" && <section className="form-dialog-section space-y-2">
+                      <h4 className="form-dialog-section-title">6. Título del anuncio</h4>
+                      <Label htmlFor="prod-name">Título generado automáticamente</Label>
+                      <Input id="prod-name" value={form.name} readOnly={!editingId} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Se genera al completar tipo, operación y ubicación" />
+                      {editingId && <p className="text-xs text-muted-foreground">Se conserva el título existente; puedes editarlo manualmente.</p>}
                     </section>}
                   </>
                 )}
@@ -1289,11 +1319,21 @@ export function CatalogClient({
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                           <div className="space-y-1.5"><Label htmlFor="prod-recamaras">Recámaras</Label><Input id="prod-recamaras" value={form.recamaras} onChange={(e) => setForm((f) => ({ ...f, recamaras: e.target.value }))} placeholder="Ej. 3" /></div>
                           <div className="space-y-1.5"><Label htmlFor="prod-banos">Baños</Label><Input id="prod-banos" value={form.banos} onChange={(e) => setForm((f) => ({ ...f, banos: e.target.value }))} placeholder="Ej. 2.5" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-medio-banos">Medios baños</Label><Input id="prod-medio-banos" value={form.medioBanos} onChange={(e) => setForm((f) => ({ ...f, medioBanos: e.target.value }))} placeholder="Ej. 1" /></div>
                           <div className="space-y-1.5"><Label htmlFor="prod-autos">Autos</Label><Input id="prod-autos" value={form.autos} onChange={(e) => setForm((f) => ({ ...f, autos: e.target.value }))} placeholder="Ej. 2" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-niveles">Niveles</Label><Input id="prod-niveles" value={form.niveles} onChange={(e) => setForm((f) => ({ ...f, niveles: e.target.value }))} placeholder="Ej. 2" /></div>
                           <div className="space-y-1.5"><Label htmlFor="prod-superficie">Superficie (m²)</Label><Input id="prod-superficie" value={form.superficie} onChange={(e) => setForm((f) => ({ ...f, superficie: e.target.value }))} placeholder="Ej. 180" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-terreno">Terreno (m²)</Label><Input id="prod-terreno" value={form.terreno} onChange={(e) => setForm((f) => ({ ...f, terreno: e.target.value }))} placeholder="Ej. 220" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-construccion">Construcción (m²)</Label><Input id="prod-construccion" value={form.construccion} onChange={(e) => setForm((f) => ({ ...f, construccion: e.target.value }))} placeholder="Ej. 165" /></div>
+                          <div className="space-y-1.5 sm:col-span-2 lg:col-span-3"><Label htmlFor="prod-amenidades">Amenidades</Label><Textarea id="prod-amenidades" rows={3} value={form.amenidades} onChange={(e) => setForm((f) => ({ ...f, amenidades: e.target.value }))} placeholder="Alberca, terraza, seguridad…" /></div>
                         </div>
                       </section>
                     )}
+                    <section className="form-dialog-section space-y-2">
+                      <h4 className="form-dialog-section-title">Descripción comercial</h4>
+                      <Label htmlFor="prod-description">Descripción del anuncio</Label>
+                      <Textarea id="prod-description" rows={5} placeholder="Describe la propiedad y lo que la hace destacar." value={form.descripcion} onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))} />
+                    </section>
                     <section className="form-dialog-section space-y-4">
                       <h4 className="form-dialog-section-title">{form.tipo === "producto" ? "Identificación del producto" : "Ficha técnica"}</h4>
                       <div className="grid gap-4 sm:grid-cols-2">
@@ -1301,37 +1341,20 @@ export function CatalogClient({
                           <Label htmlFor="prod-code">Código automático</Label>
                           <Input id="prod-code" value={form.code || "Se asigna al guardar"} readOnly aria-readonly="true" className="bg-subtle text-muted-foreground" />
                         </div>
-                        {form.tipo === "inmueble" && <div className="space-y-1.5"><Label htmlFor="prod-asesor">Asesor</Label>
-                          <select
-                            id="prod-asesor"
-                            aria-label="Asesor asignado"
-                            className={SELECT_CLASS}
-                            value={!form.asesor ? "__none" : members.some((m) => (m.name || m.email) === form.asesor) ? form.asesor : "__legacy"}
-                            onChange={(e) => {
-                              const value = e.target.value === "__legacy" ? form.asesor : e.target.value;
-                              const member = members.find((m) => (m.name || m.email) === value);
-                              setForm((f) => ({ ...f, asesor: value === "__none" ? "" : value, asesorId: member?.userId ?? "" }));
-                            }}
-                          >
-                            <option value="__none">Sin asesor</option>
-                            {members.map((member) => <option key={member.userId} value={member.name || member.email}>{member.name || member.email} · {teamRoleLabel(member.role ?? "member")}</option>)}
-                            {form.asesor && !members.some((m) => (m.name || m.email) === form.asesor) && <option value="__legacy">{form.asesor} (ficha anterior)</option>}
-                          </select>
-                        </div>}
                       </div>
                     </section>
-                    <section className="form-dialog-section space-y-1.5">
-                      <Label htmlFor="prod-caracteristicas">{form.tipo === "producto" ? "Especificaciones del producto" : "Características adicionales"}</Label>
+                    {form.tipo === "producto" && <section className="form-dialog-section space-y-1.5">
+                      <Label htmlFor="prod-caracteristicas">Especificaciones del producto</Label>
                       <Textarea
                         id="prod-caracteristicas"
-                        aria-label="Características adicionales"
+                        aria-label="Especificaciones del producto"
                         rows={6}
-                        placeholder={form.tipo === "producto" ? "Una especificación por línea: clave: valor\nEj. Garantía: 2 años" : "Una característica por línea: clave: valor\nEj. Piscina: Sí"}
+                        placeholder="Una especificación por línea: clave: valor\nEj. Garantía: 2 años"
                         value={form.caracteristicas}
                         onChange={(e) => setForm((f) => ({ ...f, caracteristicas: e.target.value }))}
                       />
                       <p className="text-xs text-muted-foreground">Se guardan tal cual y aparecen en la ficha PDF.</p>
-                    </section>
+                    </section>}
                   </>
                 )}
 
@@ -1388,11 +1411,28 @@ export function CatalogClient({
                   <>
                     <section className="form-dialog-section grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="prod-estado">Estado</Label>
+                        <Label htmlFor="prod-estado">Estatus comercial</Label>
                         <select id="prod-estado" aria-label="Estado de la ficha" className={SELECT_CLASS} value={form.estado} onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as typeof f.estado }))}>
-                          {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
+                          {form.tipo === "inmueble" ? <>
+                            {!(["disponible", "apartado", "rentado"] as string[]).includes(form.estado) && <option value={form.estado} disabled>{statusLabel(form.estado)} · No disponible</option>}
+                            <option value="disponible">Venta</option>
+                            <option value="apartado">Apartado</option>
+                            <option value="rentado">Rentado</option>
+                          </> : INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
                         </select>
                       </div>
+                      {form.tipo === "inmueble" && isAdmin && <div className="space-y-1.5">
+                        <Label htmlFor="prod-asesor">Asesor responsable</Label>
+                        <select id="prod-asesor" aria-label="Asesor asignado" className={SELECT_CLASS} value={form.asesorId || "__none"} onChange={(event) => {
+                          const value = event.target.value;
+                          const member = members.find((item) => item.userId === value);
+                          setForm((current) => ({ ...current, asesor: value === "__none" ? "" : (member?.name || member?.email || current.asesor), asesorId: member?.userId ?? "" }));
+                        }}>
+                          <option value="__none">Sin asesor</option>
+                          {members.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.email} · {teamRoleLabel(member.role ?? "member")}</option>)}
+                          {form.asesorId && !members.some((member) => member.userId === form.asesorId) && <option value={form.asesorId}>{form.asesor || "Asesor anterior"}</option>}
+                        </select>
+                      </div>}
                       {form.tipo === "producto" && (
                         <div className="space-y-1.5">
                           <Label htmlFor="prod-stock">Inventario (piezas)</Label>
@@ -1425,7 +1465,7 @@ export function CatalogClient({
                   <InventoryStatusPill estado={form.estado} />
                   {form.tipo === "inmueble" && form.financiamiento && <p className="text-muted-foreground">{form.financiamiento}</p>}
                    <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(Number(form.precio) * 100)) : "—"} {form.moneda}</p>
-                   {form.tipo === "inmueble" && <p className="font-semibold text-success-text">Comisión: {form.precio ? formatMXN(Math.round(Number(form.precio) * commissionRateBpsOf(form.comision) / 10_000 * 100)) : "—"} ({Number(form.comision || 0).toFixed(2)}%)</p>}
+                    {form.tipo === "inmueble" && isAdmin && <p className="font-semibold text-success-text">Comisión: {form.precio ? formatMXN(Math.round(Number(form.precio) * commissionRateBpsOf(form.comision) / 10_000 * 100)) : "—"} ({Number(form.comision || 0).toFixed(2)}%)</p>}
                   {form.tipo === "inmueble" && <p className="text-muted-foreground">{form.ubicacion || "Sin ubicación"}</p>}
                 </div>
                 {form.tipo === "inmueble" && <div className="grid grid-cols-4 gap-1 border-t pt-3 text-center text-[11px]">

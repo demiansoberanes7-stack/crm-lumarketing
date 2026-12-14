@@ -18,6 +18,8 @@ import {
   removeProductImageFilesByPath,
 } from "@/server/catalog/images";
 import { getCatalogProduct, updateCatalogProduct } from "@/server/catalog/service";
+import { canManageTeam } from "@/lib/auth/team-roles";
+import { validateProjectMember } from "@/server/projects/members";
 
 export const dynamic = "force-dynamic";
 
@@ -28,9 +30,9 @@ export const GET = withPermission("catalog:access", async (session, _req, { para
   await ensureCatalogFichaSchema();
   const { id } = await params;
   const product = await getCatalogProduct(session.organizationId, id);
-  if (!product) return apiError(404, "not_found", "Producto no encontrado");
+  if (!product || (!canManageTeam(session.role) && product.assignedUserId !== session.userId)) return apiError(404, "not_found", "Producto no encontrado");
   const images = await primaryImagesByProducts(session.organizationId, [id]);
-  return Response.json({ product: { ...product, primaryImage: images[id] ?? null } });
+  return Response.json({ product: { ...product, commissionRateBps: canManageTeam(session.role) ? product.commissionRateBps : null, primaryImage: images[id] ?? null } });
 });
 
 const patchSchema = z.object({
@@ -46,6 +48,7 @@ const patchSchema = z.object({
   commissionRateBps: productCommissionRateSchema.optional(),
   price: z.number().int().min(0).optional(),
   currency: z.string().length(3).optional(),
+  assignedUserId: z.string().min(1).max(255).nullable().optional(),
 });
 
 /** PATCH — actualizar producto */
@@ -54,10 +57,34 @@ export const PATCH = withPermission("catalog:access", async (session, req: Reque
   const { id } = await params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
+  if (!canManageTeam(session.role) && body.data.commissionRateBps !== undefined) {
+    return apiError(403, "forbidden", "Solo administración puede modificar comisiones.");
+  }
+  if (!canManageTeam(session.role) && body.data.assignedUserId !== undefined) {
+    return apiError(403, "forbidden", "Solo administración puede reasignar inventario.");
+  }
+  if (canManageTeam(session.role) && body.data.assignedUserId !== undefined) {
+    try { await validateProjectMember(session.organizationId, body.data.assignedUserId); }
+    catch { return apiError(422, "invalid_member", "El asesor debe pertenecer al equipo."); }
+  }
+  const current = await getCatalogProduct(session.organizationId, id);
+  if (!current || (!canManageTeam(session.role) && current.assignedUserId !== session.userId)) {
+    return apiError(404, "not_found", "Producto no encontrado");
+  }
+  if (!canManageTeam(session.role) && body.data.available !== undefined) {
+    return apiError(403, "forbidden", "Solo administración puede cambiar la disponibilidad del inventario.");
+  }
+  if (
+    !canManageTeam(session.role) &&
+    body.data.estado !== undefined &&
+    ["vendido", "rentado", "retirado", "borrador"].includes(current.estado) &&
+    body.data.estado !== current.estado
+  ) return apiError(403, "forbidden", "Solo administración puede reactivar una ficha no disponible.");
 
   // Misma fuente que el MCP (actions/catalog): una sola implementación.
   const result = await updateCatalogProduct({
     organizationId: session.organizationId,
+    actorUserId: session.userId,
     productId: id,
     ...body.data,
   });
@@ -68,6 +95,7 @@ export const PATCH = withPermission("catalog:access", async (session, req: Reque
 
 /** DELETE — eliminar producto */
 export const DELETE = withPermission("catalog:access", async (session, _req, { params }) => {
+  if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede eliminar inventario.");
   const { id } = await params;
   const db = getDb();
 

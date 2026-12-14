@@ -1,6 +1,7 @@
 import { withAuth } from "@/lib/api";
 import { CHANNEL_LABEL, isChannel, type Channel } from "@/lib/channels";
 import { listConversations } from "@/server/inbox/queries";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,8 @@ export const GET = withAuth(async (session, req: Request) => {
   const conversations = await listConversations(
     session.organizationId,
     since && !Number.isNaN(since.getTime()) ? since : undefined,
-    channelParam ? (channelParam as Channel) : undefined
+    channelParam ? (channelParam as Channel) : undefined,
+    { userId: session.userId, admin: canManageTeam(session.role) }
   );
   return Response.json({ conversations });
 });

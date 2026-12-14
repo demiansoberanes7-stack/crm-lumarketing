@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -38,6 +38,7 @@ import { InspectorPanel } from "@/components/inspector-panel";
 import { ScheduleMessageDialog } from "./schedule-message-dialog";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 const STAGE_TONE: Record<string, string> = {
   Customer: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -49,7 +50,8 @@ function stageTone(name: string | null): string {
   return STAGE_TONE[name] ?? "border-border bg-subtle text-text-2";
 }
 
-export function ContactsClient() {
+export function ContactsClient({ role }: { role: string }) {
+  const isAdmin = canManageTeam(role);
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [listFailed, setListFailed] = useState(false);
@@ -138,22 +140,26 @@ export function ContactsClient() {
               <UserPlus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               Nuevo cliente
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setImportando(true)}>
-              <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Importar
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                const params = new URLSearchParams();
-                if (query.trim()) params.set("q", query.trim());
-                window.open(`/api/contacts/export?${params}`, "_blank");
-              }}
-            >
-              <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Exportar
-            </Button>
+            {isAdmin && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => setImportando(true)}>
+                  <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+                  Importar
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const params = new URLSearchParams();
+                    if (query.trim()) params.set("q", query.trim());
+                    window.open(`/api/contacts/export?${params}`, "_blank");
+                  }}
+                >
+                  <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+                  Exportar
+                </Button>
+              </>
+            )}
           </>
         }
       >
@@ -250,13 +256,13 @@ export function ContactsClient() {
                         >
                           {c.archivedAt ? "Desarchivar" : "Archivar"}
                         </button>
-                        <button
+                        {isAdmin && <button
                           type="button"
                           onClick={() => { setMenuOpen(null); void deleteContact(c.id, c.name); }}
                           className="w-full px-3 py-1.5 text-left text-sm text-destructive hover:bg-accent"
                         >
                           Eliminar cliente
-                        </button>
+                        </button>}
                       </div>
                     )}
                   </div>
@@ -349,6 +355,7 @@ export function ContactsClient() {
       {editing && (
         <EditDialog
           contact={editing}
+          isAdmin={isAdmin}
           onClose={() => setEditing(null)}
           onSave={async (patchBody) => {
             if (!await patch(editing.id, patchBody)) throw new Error("No se pudo guardar el cliente.");
@@ -383,6 +390,7 @@ export function ContactsClient() {
 
       {creando && (
         <NewContactDialog
+          role={role}
           onClose={() => setCreando(false)}
           onCreated={() => {
             setCreando(false);
@@ -410,6 +418,7 @@ type ContactNoteEntry = {
   source: string;
   createdBy: string | null;
   createdAt: string | Date;
+  attachments?: { id: string; url: string; mimeType: string }[];
 };
 
 function noteSourceLabel(source: string): string {
@@ -443,12 +452,10 @@ function ContactDetailDialog({
   const [noteHistory, setNoteHistory] = useState<ContactNoteEntry[]>([]);
   const [notesLoading, setNotesLoading] = useState(true);
   const [newNote, setNewNote] = useState("");
+  const [noteImages, setNoteImages] = useState<File[]>([]);
   const [noteSaving, setNoteSaving] = useState(false);
   const [noteError, setNoteError] = useState("");
   const [error, setError] = useState("");
-  const [optInAt, setOptInAt] = useState<string | null>(initial.waMarketingOptInAt ?? null);
-  const [optInBusy, setOptInBusy] = useState(false);
-  const [optInError, setOptInError] = useState("");
   useEffect(() => {
     let active = true;
     fetch(`/api/contacts/${initial.id}`)
@@ -461,9 +468,6 @@ function ContactDetailDialog({
     return () => { active = false; };
   }, [initial.id]);
   useEffect(() => {
-    if (detail) setOptInAt(detail.contact.waMarketingOptInAt ?? null);
-  }, [detail]);
-  useEffect(() => {
     let active = true;
     fetch(`/api/contacts/${initial.id}/notes`)
       .then((res) => res.ok ? res.json() as Promise<{ notes: ContactNoteEntry[] }> : null)
@@ -474,33 +478,20 @@ function ContactDetailDialog({
   }, [initial.id]);
 
   const contact = detail?.contact ?? initial;
-
-  async function toggleOptIn(next: boolean) {
-    setOptInBusy(true);
-    setOptInError("");
-    const response = await fetch(`/api/contacts/${contact.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ waMarketingOptIn: next }),
-    }).catch(() => null);
-    setOptInBusy(false);
-    if (!response?.ok) {
-      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
-      setOptInError(data?.error?.message ?? "No se pudo actualizar el consentimiento.");
-      return;
-    }
-    setOptInAt(next ? new Date().toISOString() : null);
-  }
+  const noteImagePreviews = useMemo(() => noteImages.map((file) => URL.createObjectURL(file)), [noteImages]);
+  useEffect(() => () => noteImagePreviews.forEach((url) => URL.revokeObjectURL(url)), [noteImagePreviews]);
 
   async function agregarNota() {
     const body = newNote.trim();
-    if (!body || noteSaving) return;
+    if ((!body && noteImages.length === 0) || noteSaving) return;
     setNoteSaving(true);
     setNoteError("");
+    const form = new FormData();
+    form.set("body", body);
+    for (const file of noteImages) form.append("images", file);
     const response = await fetch(`/api/contacts/${contact.id}/notes`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ body }),
+      body: form,
     }).catch(() => null);
     setNoteSaving(false);
     if (!response?.ok) {
@@ -511,6 +502,7 @@ function ContactDetailDialog({
     const data = await response.json() as { note: ContactNoteEntry };
     setNoteHistory((current) => [...current, data.note].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
     setNewNote("");
+    setNoteImages([]);
     onNoteAdded();
   }
   const ficha = contact.ficha ?? {};
@@ -539,7 +531,6 @@ function ContactDetailDialog({
         : "positive";
   const sourceTone: InsightTone =
     contact.source?.source === "capturada" ? "positive" : contact.source ? "attention" : "neutral";
-  const consentTone: InsightTone = optInAt ? "positive" : "attention";
 
   return (
     <InspectorPanel open onClose={onClose} title={`Ficha de ${contact.name}`}>
@@ -593,39 +584,6 @@ function ContactDetailDialog({
         </dl>
         </section>
 
-        <div
-          className={cn(
-            "form-dialog-section mt-4",
-            optInAt ? "border-success-soft bg-success-tint" : "border-warning-soft bg-warning-tint"
-          )}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h3 className="text-xs font-semibold uppercase text-muted-foreground">
-                Consentimiento de WhatsApp
-              </h3>
-              <p className={cn("mt-1 text-sm font-medium", INSIGHT_TONES[consentTone].text)}>
-                {optInAt
-                  ? `Autorizó promociones por WhatsApp el ${new Date(optInAt).toLocaleDateString("es-MX")}${contact.waMarketingOptInSource ? ` · ${contact.waMarketingOptInSource}` : ""}.`
-                  : "Sin autorización para promociones por WhatsApp."}
-              </p>
-              <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                Se exige para plantillas de marketing fuera de la ventana de
-                24 h. Regístralo solo si el contacto lo autorizó.
-              </p>
-            </div>
-            <Button
-              variant={optInAt ? "outline" : "secondary"}
-              size="sm"
-              disabled={optInBusy}
-              onClick={() => void toggleOptIn(!optInAt)}
-            >
-              {optInBusy ? "Guardando…" : optInAt ? "Revocar" : "Registrar autorización"}
-            </Button>
-          </div>
-          {optInError && <p role="alert" className="mt-2 text-xs text-destructive">{optInError}</p>}
-        </div>
-
         <div className="form-dialog-section mt-4 space-y-3" data-contact-note-history>
           <h3 className="text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h3>
           <div className="space-y-2">
@@ -638,8 +596,30 @@ function ContactDetailDialog({
               onChange={(event) => setNewNote(event.target.value)}
               placeholder="Escribe una nota para agregarla al historial…"
             />
+            <label className="inline-flex cursor-pointer items-center rounded-md border px-3 py-2 text-xs font-medium hover:bg-accent">
+              Adjuntar imágenes
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple
+                className="sr-only"
+                onChange={(event) => {
+                  const selected = Array.from(event.target.files ?? []);
+                  setNoteImages((current) => [...current, ...selected].slice(0, 5));
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+            {noteImages.length > 0 && <div className="flex flex-wrap gap-2">
+              {noteImages.map((file, index) => <div key={`${file.name}-${file.lastModified}-${index}`} className="relative">
+                {/* Preview remains local until the authenticated note upload succeeds. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={noteImagePreviews[index]} alt={`Vista previa de ${file.name}`} className="h-20 w-20 rounded-md border object-cover" />
+                <button type="button" aria-label={`Quitar ${file.name}`} className="absolute -right-1 -top-1 rounded-full bg-card px-1.5 text-xs shadow" onClick={() => setNoteImages((current) => current.filter((_, i) => i !== index))}>×</button>
+              </div>)}
+            </div>}
             <div className="flex justify-end">
-              <Button type="button" size="sm" disabled={!newNote.trim() || noteSaving} onClick={() => void agregarNota()}>
+              <Button type="button" size="sm" disabled={(!newNote.trim() && noteImages.length === 0) || noteSaving} onClick={() => void agregarNota()}>
                 {noteSaving ? "Guardando nota…" : "Registrar nota"}
               </Button>
             </div>
@@ -656,6 +636,12 @@ function ContactDetailDialog({
                     <time dateTime={new Date(note.createdAt).toISOString()}>{noteDate(note.createdAt)}</time>
                   </div>
                   <p className="whitespace-pre-wrap text-sm text-foreground">{note.body}</p>
+                  {note.attachments && note.attachments.length > 0 && <div className="mt-2 flex flex-wrap gap-2">
+                    {note.attachments.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer" aria-label="Abrir evidencia adjunta">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={attachment.url} alt="Evidencia adjunta a la nota" className="h-24 w-24 rounded-md border object-cover" loading="lazy" />
+                    </a>)}
+                  </div>}
                 </li>
               ))}
             </ol>
@@ -700,20 +686,22 @@ function DetailField({ label, value, tone }: { label: string; value: string | nu
 
 function EditDialog({
   contact,
+  isAdmin,
   onClose,
   onSave,
 }: {
   contact: ContactDto;
+  isAdmin: boolean;
   onClose: () => void;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
 }) {
   const [name, setName] = useState(contact.name);
   const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.estado ?? "prospecto");
   const [priority, setPriority] = useState(contact.priority ?? "");
+  const [stageId, setStageId] = useState("");
+  const [stages, setStages] = useState<{ id: string; name: string; kind: string }[]>([]);
+  const [amount, setAmount] = useState(contact.amountCents == null ? "" : (contact.amountCents / 100).toFixed(2));
   const [customerStatus, setCustomerStatus] = useState<"activo" | "pausado" | "cerrado" | "perdido">(contact.customerStatus ?? "activo");
-  const [commissionPercent, setCommissionPercent] = useState(
-    contact.commissionRateBps == null ? "" : String(contact.commissionRateBps / 100)
-  );
   const [tab, setTab] = useState<"datos" | "contrato" | "seguimiento" | "detalle">("datos");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -750,6 +738,20 @@ function EditDialog({
   const compraInvalida = purchaseAmount.trim().length > 0 && compraParse === null;
   const listo = Boolean(name.trim()) && normalizeMedium({ medium, mediumDetail }).ok && !compraInvalida;
 
+  useEffect(() => {
+    let active = true;
+    const pipeline = tipo === "cliente" ? "clientes" : "prospectos";
+    fetch(`/api/pipeline/stages?pipeline=${pipeline}`)
+      .then((response) => response.ok ? response.json() as Promise<{ stages?: { id: string; name: string; kind: string }[] }> : null)
+      .then((data) => {
+        if (!active || !Array.isArray(data?.stages)) return;
+        setStages(data.stages);
+        setStageId(data.stages.find((stage) => stage.name === contact.stageName)?.id ?? "");
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [contact.stageName, tipo]);
+
   async function guardar(borrador = false) {
     if (!listo && !borrador) return;
     setSaving(true);
@@ -760,10 +762,15 @@ function EditDialog({
       priority: priority || null,
       isDraft: borrador,
     };
+    if (stageId) patch.stageId = stageId;
+    const amountCents = amount.trim() ? parseMoneyToCents(amount) : null;
+    if (amount.trim() && amountCents === null) {
+      setSaveError("Captura un monto válido.");
+      setSaving(false);
+      return;
+    }
+    if (amountCents !== contact.amountCents) patch.amountCents = amountCents;
     if (tipo === "cliente") patch.customerStatus = customerStatus;
-    patch.commissionRateBps = commissionPercent.trim()
-      ? Math.round(Math.max(0, Math.min(100, Number(commissionPercent))) * 100)
-      : null;
     if (phone !== (contact.phone ?? "")) patch.phone = phone || null;
     patch.rfc = rfc.trim() || null;
     patch.address = address.trim() || null;
@@ -888,18 +895,15 @@ function EditDialog({
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="edit-commission">Comisión honoraria del cliente (%)</label>
-            <Input
-              id="edit-commission"
-              type="number"
-              min={0}
-              max={100}
-              step={0.1}
-              value={commissionPercent}
-              onChange={(event) => setCommissionPercent(event.target.value)}
-              placeholder="Usar comisión general"
-            />
-            <p className="text-xs text-muted-foreground">Déjalo vacío para usar la comisión general configurada en Ajustes.</p>
+            <label className="text-sm font-medium" htmlFor="edit-stage">Etapa comercial</label>
+            <select id="edit-stage" value={stageId} onChange={(event) => setStageId(event.target.value)} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
+              <option value="">Conservar etapa actual</option>
+              {stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="edit-amount">Monto de oportunidad</label>
+            <Input id="edit-amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Sin monto" />
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-email">
@@ -954,12 +958,12 @@ function EditDialog({
           </div>
         </div>
         <div className={tab === "seguimiento" ? "space-y-3" : "hidden"}>
-          <MemberPicker
+          {isAdmin && <MemberPicker
             value={assignedUserId}
             onChange={setAssignedUserId}
             label="Responsable del cliente"
             emptyLabel="Sin asignar"
-          />
+          />}
           <MediumPicker
             idPrefix="edit"
             medium={medium}

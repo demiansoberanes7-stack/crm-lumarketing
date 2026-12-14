@@ -3,6 +3,7 @@ import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { assetViewHeaders } from "@/server/media-path";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import {
   ensureAssetAvailable,
   readMediaFile,
@@ -38,6 +39,20 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
     .limit(1);
   let asset = rows[0];
   if (!asset) return apiError(404, "not_found", "Adjunto no encontrado");
+
+  if (!canManageTeam(session.role)) {
+    const [ownedConversation] = await db.select({ id: schema.conversation.id })
+      .from(schema.message)
+      .innerJoin(schema.conversation, eq(schema.conversation.id, schema.message.conversationId))
+      .innerJoin(schema.contact, eq(schema.contact.id, schema.conversation.contactId))
+      .where(scoped(
+        schema.message.organizationId,
+        session.organizationId,
+        eq(schema.message.mediaAssetId, assetId),
+        eq(schema.contact.assignedUserId, session.userId)
+      )).limit(1);
+    if (!ownedConversation) return apiError(404, "not_found", "Adjunto no encontrado");
+  }
 
   if (asset.kind === "location" || asset.kind === "contacts") {
     // Sin binario: el payload viaja en el DTO del mensaje.

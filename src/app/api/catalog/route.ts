@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { intParam, parseBody, withPermission } from "@/lib/api";
+import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import {
   productCaracteristicasSchema,
   productDescriptionSchema,
@@ -10,6 +10,7 @@ import {
   productWebsiteUrlSchema,
 } from "@/lib/catalog-schema";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import { costSummariesByProducts } from "@/server/catalog/costs";
 import { linkedContactsForProperties } from "@/server/offers/service";
@@ -26,7 +27,10 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   const url = new URL(req.url);
   const limit = intParam(url, "limit", { fallback: 100, min: 1, max: 500 });
 
-  const products = await listCatalogProducts(session.organizationId, { limit });
+  const products = await listCatalogProducts(session.organizationId, {
+    limit,
+    assignedUserId: canManageTeam(session.role) ? undefined : session.userId,
+  });
   // Una sola consulta para toda la lista. Pedir la foto por producto eran 500
   // viajes al servidor en un catálogo grande, por pantalla.
   const images = await primaryImagesByProducts(
@@ -38,7 +42,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   // un error disfrazado de catálogo vacío no.
   const costs = await costSummariesByProducts(
     session.organizationId,
-    products.map((p) => p.id)
+    canManageTeam(session.role) ? products.map((p) => p.id) : []
   );
   const imagesByProduct = await galleryByProducts(
     session.organizationId,
@@ -46,15 +50,17 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   );
   const linkedContacts = await linkedContactsForProperties(
     session.organizationId,
-    products.filter((product) => product.tipo === "inmueble").map((product) => product.id)
+    products.filter((product) => product.tipo === "inmueble").map((product) => product.id),
+    canManageTeam(session.role) ? undefined : session.userId
   );
 
   return Response.json({
     products: products.map((p) => ({
       ...p,
+      commissionRateBps: canManageTeam(session.role) ? p.commissionRateBps : null,
       primaryImage: images[p.id] ?? null,
       images: imagesByProduct[p.id] ?? [],
-      costSummary: costs[p.id] ?? null,
+      costSummary: canManageTeam(session.role) ? costs[p.id] ?? null : null,
       linkedContactId: linkedContacts.get(p.id)?.contactId ?? null,
       linkedContactName: linkedContacts.get(p.id)?.contactName ?? null,
     })),
@@ -72,6 +78,7 @@ const postSchema = z.object({
   websiteUrl: productWebsiteUrlSchema.nullable().optional(),
   stock: productStockSchema.optional(),
   commissionRateBps: productCommissionRateSchema.optional(),
+  assignedUserId: z.string().min(1).max(255).nullable().optional(),
   price: z.number().int().min(0),
   currency: z.string().default("MXN"),
 });
@@ -81,14 +88,22 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   await ensureCatalogFichaSchema();
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
+  if (!canManageTeam(session.role) && body.data.commissionRateBps !== undefined) {
+    return apiError(403, "forbidden", "Solo administración puede configurar comisiones.");
+  }
+  if (!canManageTeam(session.role) && body.data.assignedUserId != null && body.data.assignedUserId !== session.userId) {
+    return apiError(403, "forbidden", "No puedes asignar inventario a otro asesor.");
+  }
 
   // Misma fuente que el MCP: alta idéntica venga de la UI o de ChatGPT.
   const { id } = await createCatalogProduct({
     organizationId: session.organizationId,
+    actorUserId: session.userId,
+    assignedUserId: canManageTeam(session.role) ? body.data.assignedUserId : session.userId,
     name: body.data.name,
     tipo: body.data.tipo,
     estado: body.data.estado,
-    available: body.data.available,
+    available: canManageTeam(session.role) ? body.data.available : undefined,
     description: body.data.description ?? null,
     caracteristicas: body.data.caracteristicas ?? null,
     shortDescription: body.data.shortDescription ?? null,

@@ -9,6 +9,7 @@ import { parseCsv } from "@/lib/csv";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
 import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,9 @@ function mapRow(row: Record<string, string>): { name: string; phone: string; not
 }
 
 export const POST = withAuth(async (session, req: Request) => {
+  if (!canManageTeam(session.role)) {
+    return apiError(403, "forbidden", "Solo administración puede importar clientes.");
+  }
   let raw: unknown;
   try {
     raw = await req.json();

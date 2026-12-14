@@ -109,9 +109,11 @@ export async function createLeadForContact(input: {
   /** Quién dio de alta: el webhook es `sistema`, la captura manual `dueno`. */
   source?: StageChangeSource;
   actorUserId?: string | null;
+  /** Rechaza oportunidades duplicadas activas en el mismo pipeline bajo el lock del contacto. */
+  preventDuplicate?: boolean;
 }): Promise<
   | { id: string; stageId: string; reused?: boolean }
-  | { blocked: true; reason: "custom_pipeline_conflict" }
+  | { blocked: true; reason: "custom_pipeline_conflict" | "duplicate_active" }
   | null
 > {
   await ensurePipelineSchema();
@@ -162,6 +164,28 @@ export async function createLeadForContact(input: {
         const reuse = { id: open.id, stageId: open.leadStageId, reused: true };
         await refreshLeadActivity(tx, open.id, input.at ?? new Date());
         return reuse;
+      }
+    }
+
+    if (input.preventDuplicate && stageId) {
+      const [targetStage] = await tx.select({ pipeline: schema.pipelineStage.pipeline })
+        .from(schema.pipelineStage)
+        .where(and(
+          eq(schema.pipelineStage.organizationId, input.organizationId),
+          eq(schema.pipelineStage.id, stageId)
+        )).limit(1);
+      if (targetStage) {
+        const [samePipeline] = await tx.select({ id: schema.lead.id })
+          .from(schema.lead)
+          .innerJoin(schema.pipelineStage, eq(schema.pipelineStage.id, schema.lead.stageId))
+          .where(and(
+            eq(schema.lead.organizationId, input.organizationId),
+            eq(schema.lead.contactId, input.contactId),
+            isNull(schema.lead.archivedAt),
+            eq(schema.pipelineStage.organizationId, input.organizationId),
+            eq(schema.pipelineStage.pipeline, targetStage.pipeline)
+          )).limit(1);
+        if (samePipeline) return { blocked: true as const, reason: "duplicate_active" as const };
       }
     }
 

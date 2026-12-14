@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 export default async function CatalogPage() {
   const session = await requireSession();
   const mode = await getInventoryMode(session.organizationId);
-  return <CatalogClient inventoryMode={mode} />;
+  return <CatalogClient inventoryMode={mode} role={session.role} />;
 }

@@ -95,6 +95,7 @@ export type BoardLead = {
     assignedUserId?: string | null;
     assignedUserName?: string | null;
     commissionRateBps: number | null;
+    estimatedCommissionCents: number;
   };
   conversationId: string | null;
   lastMessageAt: string | null;
@@ -104,13 +105,11 @@ export type BoardLead = {
   priority: PriorityValue | null;
 };
 
-const CHANNEL_FILTERS = [
-  { value: "all", label: "Todos" },
-  { value: "whatsapp", label: "WhatsApp" },
-  { value: "instagram", label: "Instagram" },
-  { value: "messenger", label: "Messenger" },
-  { value: "tiktok", label: "TikTok" },
-] as const;
+const CHANNEL_FILTER_LABELS: Record<string, string> = {
+  whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Messenger",
+  tiktok: "TikTok", webchat: "Chat web", email: "Email",
+  comments: "Comentarios", google_business: "Google Business",
+};
 
 export function PipelineClient({ role, userId }: { role: string; userId: string }) {
   const [pipeline, setPipeline] = useState<PipelineKey>("prospectos");
@@ -144,6 +143,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
 
   // Filtros del tablero
   const [channelFilter, setChannelFilter] = useState("all");
+  const [availableChannels, setAvailableChannels] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -220,6 +220,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   }).length;
   const ganados = leads.filter((lead) => stages.find((s) => s.id === lead.stageId)?.kind === "won").length;
   const comisiones = leads.reduce((total, lead) => {
+    if (!canManageTeam(role)) return total + lead.contact.estimatedCommissionCents;
     const rate = lead.contact.commissionRateBps ?? commissionRateBps;
     return total + Math.round((lead.amountCents ?? 0) * rate / 10000);
   }, 0);
@@ -242,9 +243,11 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
       leads: BoardLead[];
       currency?: string;
       commissionRateBps?: number;
+      availableChannels?: string[];
     };
     if (data.currency) setCurrency(data.currency);
     if (typeof data.commissionRateBps === "number") setCommissionRateBps(data.commissionRateBps);
+    setAvailableChannels(Array.isArray(data.availableChannels) ? data.availableChannels : []);
     setStages(data.stages);
     setLeads(data.leads);
     setLoadFailed(false);
@@ -504,16 +507,16 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               </Button>
             </div>
             <Button size="sm" onClick={() => setNuevoAbierto(true)}>
-              <Plus className="h-4 w-4" /> Agregar a pipeline
+              <Plus className="h-4 w-4" /> Agregar cliente
             </Button>
             {canManageTeam(role) && (
               <Button variant="outline" size="sm" onClick={() => setNuevoPipelineAbierto(true)}>
                 <Plus className="h-4 w-4" /> Nuevo pipeline
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
+            {canManageTeam(role) && <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
               <Settings2 className="h-4 w-4" /> Gestionar etapas
-            </Button>
+            </Button>}
           </div>
         }
       >
@@ -521,14 +524,14 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
           <Badge variant="success">Venta de Inmuebles</Badge>
           <Badge variant="outline">{formatMoneyCents(pipelineTotal, currency)} en juego</Badge>
         </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <div className="space-y-1">
+        <div className={cn("mt-3 grid gap-2", canManageTeam(role) ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+          {canManageTeam(role) && <div className="space-y-1">
             <label className="text-xs text-muted-foreground" htmlFor="pipe-asesor">Asesor</label>
             <select id="pipe-asesor" value={advisorFilter} onChange={(e) => setAdvisorFilter(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
               <option value="todos">Todos los asesores</option>
               {asesores.map((asesor) => <option key={asesor} value={asesor}>{asesor}</option>)}
             </select>
-          </div>
+          </div>}
           <div className="space-y-1">
             <label className="text-xs text-muted-foreground" htmlFor="pipe-origen">Origen</label>
             <select id="pipe-origen" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
@@ -562,7 +565,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
             <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones estimadas</CardTitle></CardHeader>
             <CardContent>
               <p className="text-xl font-bold tabular-nums">{formatMoneyCents(comisiones, currency)}</p>
-              <label className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+              {canManageTeam(role) && <label className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
                 Honorario general
                 <input
                   aria-label="Honorario comercial general en porcentaje"
@@ -578,7 +581,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
                   }}
                 />
                 % · cada cliente puede tener el suyo
-              </label>
+              </label>}
             </CardContent>
           </Card>
         </div>
@@ -590,7 +593,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
           <Filter className="h-3.5 w-3.5 text-muted-foreground" />
           <Input aria-label="Buscar en el pipeline" placeholder="Buscar nombre o teléfono…" value={query} onChange={(event) => setQuery(event.target.value)} className="h-8 w-52 text-xs" />
           <div className="flex flex-wrap gap-1">
-            {CHANNEL_FILTERS.map((cf) => (
+            {[{ value: "all", label: "Todos" }, ...availableChannels.map((channel) => ({ value: channel, label: CHANNEL_FILTER_LABELS[channel] ?? channel }))].map((cf) => (
               <button
                 key={cf.value}
                 onClick={() => setChannelFilter(cf.value)}

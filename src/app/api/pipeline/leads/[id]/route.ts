@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
+import { and, eq, isNull } from "drizzle-orm";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
+import { canAccessAssignedRecord } from "@/lib/auth/team-roles";
 import { firstPipelineStage, leadPipeline } from "@/server/leads/pipeline";
 import { archiveLeadFromPipeline, updateLead } from "@/server/leads/service";
 import { getVisiblePipeline } from "@/server/pipelines";
@@ -52,6 +56,24 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   if (!body.ok) return body.response;
 
   const currentPipeline = await leadPipeline(session.organizationId, id);
+  if (
+    body.data.pipeline &&
+    body.data.pipeline !== currentPipeline &&
+    session.role !== "owner" &&
+    session.role !== "admin"
+  ) return apiError(403, "forbidden", "Solo administración puede mover oportunidades entre pipelines.");
+  const [record] = await getDb()
+    .select({ assignedUserId: schema.contact.assignedUserId, createdBy: schema.contact.createdBy })
+    .from(schema.lead)
+    .innerJoin(schema.contact, eq(schema.contact.id, schema.lead.contactId))
+    .where(and(
+      scoped(schema.lead.organizationId, session.organizationId, eq(schema.lead.id, id), isNull(schema.lead.archivedAt)),
+      eq(schema.contact.organizationId, session.organizationId)
+    ))
+    .limit(1);
+  if (!record || !canAccessAssignedRecord(session.role, session.userId, record.assignedUserId, record.createdBy)) {
+    return apiError(404, "not_found", "Oportunidad no encontrada");
+  }
   let stageId = body.data.stageId;
   let position = body.data.position;
   if (body.data.pipeline && body.data.pipeline !== currentPipeline) {
@@ -97,6 +119,9 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
 /** Quitar del kanban conserva el cliente y el historial del lead. */
 export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
+  if (session.role !== "owner" && session.role !== "admin") {
+    return apiError(403, "forbidden", "Solo administración puede quitar oportunidades del pipeline.");
+  }
   const result = await archiveLeadFromPipeline({
     organizationId: session.organizationId,
     leadId: id,
