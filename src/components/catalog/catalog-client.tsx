@@ -34,7 +34,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ImportInventoryDialog } from "@/components/catalog/import-inventory-dialog";
 import { ProductCosts } from "@/components/catalog/product-costs";
-import { optimizeProductImage, ProductImages } from "@/components/catalog/product-images";
+import { createFichaVariant, optimizeProductImage, ProductImages } from "@/components/catalog/product-images";
 import { SendProductDialog } from "@/components/catalog/send-product-dialog";
 import { marginOf } from "@/lib/catalog/cost";
 import { inventoryCodeFromId } from "@/lib/catalog/code";
@@ -99,7 +99,7 @@ function ProductGallery({ product }: { product: Product }) {
       <div className="relative h-40 w-full overflow-hidden border-b bg-subtle">
         {/* eslint-disable-next-line @next/next/no-img-element -- la foto vive en MEDIA_DIR con dimensiones arbitrarias y el negocio la sube ya comprimida; pasarla por el optimizador recodifica en cada petición y invalida la caché cada vez que cambia la portada. */}
         <img
-          src={current.url}
+           src={current.fichaUrl ?? current.url}
           alt={current.altText ?? product.name}
           width={current.width ?? undefined}
           height={current.height ?? undefined}
@@ -131,7 +131,7 @@ function ProductGallery({ product }: { product: Product }) {
               className="h-8 w-8 shrink-0 overflow-hidden rounded-sm border"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- misma razón que la imagen principal. */}
-              <img src={image.url} alt="" className="h-full w-full object-cover" />
+               <img src={image.fichaUrl ?? image.url} alt="" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>
@@ -699,7 +699,9 @@ export function CatalogClient({
       if (pendingImages.length > 0) {
         for (const file of pendingImages) {
           const imageForm = new FormData();
-          imageForm.set("file", await optimizeProductImage(file));
+          const uploadFile = await optimizeProductImage(file);
+          imageForm.set("file", uploadFile);
+          imageForm.set("ficha", await createFichaVariant(uploadFile));
           const imageResponse = await fetch(`/api/catalog/${productId}/images`, {
             method: "POST",
             body: imageForm,
@@ -1418,12 +1420,12 @@ export function CatalogClient({
                       <Label>{form.tipo === "producto" ? "Fotos del producto" : "Fotos de la propiedad"}</Label>
                       {editingId ? (
                         <>
-                          <p className="text-xs text-muted-foreground">Las fotos se optimizan y suben solas, sin esperar a guardar la ficha. Las fichas PDF salen más ligeras.</p>
+                           <p className="text-xs text-muted-foreground">Se conserva la foto optimizada y se crea una versión vertical 1080 × 1350 para la ficha PDF. Puedes ajustar el encuadre después desde cada foto.</p>
                           <ProductImages productId={editingId} productName={form.name.trim() || (form.tipo === "producto" ? "producto" : "propiedad")} />
                         </>
                       ) : (
                         <div className="space-y-2">
-                          <p className="text-xs text-muted-foreground">Selecciona las fotos ahora; se subirán junto con la ficha al guardarla.</p>
+                           <p className="text-xs text-muted-foreground">Selecciona las fotos ahora; al guardar se conserva cada original optimizado y se crea su versión vertical 1080 × 1350 para ficha.</p>
                           <label htmlFor={`prod-pending-images-${compact ? "compact" : "full"}`} className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-outline-variant bg-surface-bright px-3 text-sm font-medium hover:bg-accent">
                             <Upload className="h-4 w-4" aria-hidden /> Añadir fotos
                           </label>

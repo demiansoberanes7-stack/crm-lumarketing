@@ -25,5 +25,10 @@ export default async function InboxPage() {
   const channels = CHANNEL_ORDER.filter((c) => !prefs.hiddenInboxChannels.includes(c));
   const active = channels.filter((c) => enabled.has(c));
 
-  return <UnifiedInbox channels={channels} enabledChannels={active} showEmail={!prefs.hiddenInboxChannels.includes("email")} />;
+  return <UnifiedInbox
+    channels={channels}
+    enabledChannels={active}
+    showEmail={!prefs.hiddenInboxChannels.includes("email")}
+    cacheScope={`${session.organizationId}:${session.userId}`}
+  />;
 }

@@ -12,6 +12,10 @@ export type ProductImageDto = {
   productId: string;
   /** URL servida por `/api/media/public/[orgId]/catalog/…`. */
   url: string;
+  /** Variante de descarga para la ficha comercial 1080×1350, si existe. */
+  fichaUrl?: string | null;
+  fichaWidth?: number | null;
+  fichaHeight?: number | null;
   mimeType: string;
   bytes: number;
   /** null cuando la cabecera del formato no se pudo leer al subir. */

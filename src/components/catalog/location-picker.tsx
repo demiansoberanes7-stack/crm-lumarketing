@@ -109,18 +109,12 @@ export function LocationPicker({
         </li>)}
       </ul>}
       {hasPoint && <iframe title="Mapa de la propiedad" src={mapSrc} className="h-48 w-full rounded-lg border" loading="lazy" />}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-1"><Label htmlFor="ub-pais">País</Label><Input id="ub-pais" value={value.pais} onChange={(e) => onChange({ ...value, pais: e.target.value })} /></div>
+      <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor="ub-estado">Estado</Label><Input id="ub-estado" value={value.estado} onChange={(e) => onChange({ ...value, estado: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-municipio">Municipio</Label><Input id="ub-municipio" value={value.municipio} onChange={(e) => onChange({ ...value, municipio: e.target.value })} /></div>
         <div className="space-y-1"><Label htmlFor="ub-ciudad">Ciudad</Label><Input id="ub-ciudad" value={value.ciudad} onChange={(e) => onChange({ ...value, ciudad: e.target.value })} /></div>
         <div className="space-y-1"><Label htmlFor="ub-colonia">Colonia / fraccionamiento</Label><Input id="ub-colonia" value={value.colonia} onChange={(e) => onChange({ ...value, colonia: e.target.value })} /></div>
         <div className="space-y-1"><Label htmlFor="ub-calle">Calle</Label><Input id="ub-calle" value={value.calle} onChange={(e) => onChange({ ...value, calle: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-exterior">Número exterior</Label><Input id="ub-exterior" value={value.numeroExterior} onChange={(e) => onChange({ ...value, numeroExterior: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-interior">Número interior</Label><Input id="ub-interior" value={value.numeroInterior} onChange={(e) => onChange({ ...value, numeroInterior: e.target.value })} /></div>
         <div className="space-y-1"><Label htmlFor="ub-cp">Código postal</Label><Input id="ub-cp" value={value.codigoPostal} onChange={(e) => onChange({ ...value, codigoPostal: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-lat">Latitud</Label><Input id="ub-lat" value={value.latitud} onChange={(e) => onChange({ ...value, latitud: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-lon">Longitud</Label><Input id="ub-lon" value={value.longitud} onChange={(e) => onChange({ ...value, longitud: e.target.value })} /></div>
       </div>
     </div>
   );

@@ -10,22 +10,26 @@ import { safeFichaText } from "@/lib/catalog/ficha-text";
 import { resolveMediaFile } from "@/server/media-path";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { getCatalogProduct } from "@/server/catalog/service";
+import { getBusinessSettings } from "@/server/business-settings";
+import { normalizeFichaDesign } from "@/lib/business-settings";
 
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-const HEADER = rgb(0.22, 0.25, 0.29);
-const ACCENT = rgb(0.42, 0.45, 0.5);
-const INK = rgb(0.07, 0.09, 0.13);
-const GRAY = rgb(0.42, 0.45, 0.5);
-const LIGHT = rgb(0.96, 0.97, 0.98);
-const LINE = rgb(0.85, 0.87, 0.9);
 const WHITE = rgb(1, 1, 1);
 
 /** Fotos enormes no caben en una ficha PDF sin inflarla o hacer fallar pdf-lib. */
 const MAX_PDF_IMAGE_SIDE = 6000;
 const MAX_PDF_IMAGE_PIXELS = 24_000_000;
+
+function hexToRgb(value: string) {
+  const clean = value.replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  return rgb(r, g, b);
+}
 
 function fichaSlug(name: string): string {
   return name
@@ -33,19 +37,48 @@ function fichaSlug(name: string): string {
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "producto";
 }
 
+function publicCharacteristics(value: Record<string, unknown>, design: ReturnType<typeof normalizeFichaDesign>) {
+  const privateKey = /(asesor.?id|comisi[oó]n|honorario|propietario|nota.?interna|observaci[oó]n.?interna|documento)/i;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => {
+    if (privateKey.test(key)) return false;
+    const normalized = key.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (!design.showAdvisor && /(asesor|advisor|agente)/.test(normalized)) return false;
+    if (!design.showLocation && /(ubicacion|colonia|ciudad|calle|codigo postal|estado|municipio)/.test(normalized)) return false;
+    if (!design.showRooms && /(recamara|recamaras)/.test(normalized)) return false;
+    if (!design.showBathrooms && /(bano|banos|medio bano)/.test(normalized)) return false;
+    if (!design.showParking && /(auto|estacionamiento|parking)/.test(normalized)) return false;
+    if (!design.showSurface && /(superficie|terreno|construccion|m2|m²)/.test(normalized)) return false;
+    if (!design.showFinancing && /(financiamiento|financing)/.test(normalized)) return false;
+    if (!design.showCode && /(codigo|code)/.test(normalized)) return false;
+    return true;
+  }));
+}
+
 export const GET = withPermission("catalog:access", async (session, req: Request, ctx: Context) => {
   await ensureCatalogFichaSchema();
   const { id } = await ctx.params;
   const product = await getCatalogProduct(session.organizationId, id);
   if (!product) return apiError(404, "not_found", "Ficha no encontrada");
+  const business = await getBusinessSettings(session.organizationId);
+  const design = normalizeFichaDesign(business.fichaDesign);
+  const HEADER = hexToRgb(design.headerColor);
+  const LINE = hexToRgb(design.secondaryColor);
+  const INK = hexToRgb(design.textColor);
+  const GRAY = hexToRgb(design.labelColor);
+  const LIGHT = hexToRgb(design.backgroundColor);
+  const PRIMARY = hexToRgb(design.primaryColor);
 
   const imageRows = await getDb()
     .select({
       storagePath: schema.productImage.storagePath,
       mimeType: schema.productImage.mimeType,
+      fichaStoragePath: schema.productImage.fichaStoragePath,
+      fichaMimeType: schema.productImage.fichaMimeType,
       altText: schema.productImage.altText,
       width: schema.productImage.width,
       height: schema.productImage.height,
+      fichaWidth: schema.productImage.fichaWidth,
+      fichaHeight: schema.productImage.fichaHeight,
     })
     .from(schema.productImage)
     .where(
@@ -64,21 +97,26 @@ export const GET = withPermission("catalog:access", async (session, req: Request
       nombre: product.name,
       tipo: product.tipo,
       estado: product.estado,
-      precio: {
+      precio: design.showPrice ? {
         centavos: product.price,
         moneda: product.currency ?? "MXN",
         formato: formatMoneyCents(product.price, product.currency ?? "MXN"),
-      },
-      resumen: product.shortDescription ?? null,
-      descripcion: product.description ?? null,
-      caracteristicas: product.caracteristicas ?? {},
-      fotos: imageRows.map((image) => ({
-        url: catalogImageUrl(session.organizationId, image.storagePath),
-        mimeType: image.mimeType,
+      } : null,
+      resumen: design.showDescription ? product.shortDescription ?? null : null,
+      descripcion: design.showDescription ? product.description ?? null : null,
+      caracteristicas: publicCharacteristics((product.caracteristicas ?? {}) as Record<string, unknown>, design),
+      fotos: design.showPhotos ? imageRows.map((image) => ({
+        url: catalogImageUrl(session.organizationId, image.fichaStoragePath ?? image.storagePath),
+        originalUrl: catalogImageUrl(session.organizationId, image.storagePath),
+        mimeType: image.fichaMimeType ?? image.mimeType,
         altText: image.altText ?? null,
-        ancho: image.width,
-        alto: image.height,
-      })),
+        ancho: image.fichaWidth ?? image.width,
+        alto: image.fichaHeight ?? image.height,
+      })) : [],
+      encabezado: design.headerText,
+      llamadaAccion: design.cta,
+      pie: design.footer,
+      aviso: design.notice || null,
       generado: new Date().toISOString(),
     };
     return Response.json(payload, {
@@ -105,21 +143,21 @@ export const GET = withPermission("catalog:access", async (session, req: Request
 
   function drawBand(target: typeof page) {
     target.drawRectangle({ x: 0, y: height - 62, width, height: 62, color: HEADER });
-    target.drawText("LUMARK PROPIEDADES", {
+    target.drawText(safeFichaText(design.headerText).slice(0, 80), {
       x: margin,
       y: height - 27,
       size: 10,
       font: bold,
       color: WHITE,
     });
-    target.drawText("Ficha tecnica de propiedad", {
+    target.drawText(safeFichaText(design.subtitle).slice(0, 100), {
       x: margin,
       y: height - 46,
       size: 14,
       font: bold,
       color: WHITE,
     });
-    target.drawRectangle({ x: 0, y: height - 66, width, height: 4, color: ACCENT });
+    target.drawRectangle({ x: 0, y: height - 66, width, height: 4, color: PRIMARY });
   }
 
   drawBand(page);
@@ -203,13 +241,17 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   async function loadImages() {
     const loaded: Array<{ image: Awaited<ReturnType<typeof doc.embedJpg>>; alt: string }> = [];
     for (const row of imageRows) {
-      const pixels = row.width && row.height ? row.width * row.height : null;
+      const storagePath = row.fichaStoragePath ?? row.storagePath;
+      const mimeType = row.fichaMimeType ?? row.mimeType;
+      const width = row.fichaWidth ?? row.width;
+      const height = row.fichaHeight ?? row.height;
+      const pixels = width && height ? width * height : null;
       if (
-        (row.width ?? 0) > MAX_PDF_IMAGE_SIDE ||
-        (row.height ?? 0) > MAX_PDF_IMAGE_SIDE ||
+        (width ?? 0) > MAX_PDF_IMAGE_SIDE ||
+        (height ?? 0) > MAX_PDF_IMAGE_SIDE ||
         (pixels ?? 0) > MAX_PDF_IMAGE_PIXELS
       ) continue;
-      const absolute = resolveMediaFile(session.organizationId, ...row.storagePath.split("/"));
+      const absolute = resolveMediaFile(session.organizationId, ...storagePath.split("/"));
       if (!absolute) continue;
       let bytes: Buffer;
       try {
@@ -219,9 +261,9 @@ export const GET = withPermission("catalog:access", async (session, req: Request
       }
       try {
         const image =
-          row.mimeType === "image/jpeg"
+          mimeType === "image/jpeg"
             ? await doc.embedJpg(bytes)
-            : row.mimeType === "image/png"
+            : mimeType === "image/png"
               ? await doc.embedPng(bytes)
               : null;
         if (image) loaded.push({ image, alt: row.altText ?? "" });
@@ -244,7 +286,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   y -= 4;
   drawTitle(product.name);
 
-  const photos = await loadImages();
+  const photos = design.showPhotos ? await loadImages() : [];
   if (photos.length > 0) {
     section("Galería fotográfica");
     const columns = photos.length === 1 ? 1 : 2;
@@ -267,23 +309,25 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     }
   }
 
-  const price = formatMoneyCents(product.price, product.currency ?? "MXN") ?? "—";
-  page.drawRectangle({ x: margin, y: y - 68, width: contentWidth, height: 68, color: LIGHT });
-  page.drawText("PRECIO", { x: margin + 14, y: y - 18, size: 8, font: bold, color: GRAY });
-  page.drawText(safeFichaText(price), { x: margin + 14, y: y - 46, size: 18, font: bold, color: INK });
-  y -= 84;
+  if (design.showPrice) {
+    const price = formatMoneyCents(product.price, product.currency ?? "MXN") ?? "—";
+    page.drawRectangle({ x: margin, y: y - 68, width: contentWidth, height: 68, color: LIGHT });
+    page.drawText("PRECIO", { x: margin + 14, y: y - 18, size: 8, font: bold, color: GRAY });
+    page.drawText(safeFichaText(price), { x: margin + 14, y: y - 46, size: 18, font: bold, color: INK });
+    y -= 84;
+  }
 
-  if (product.shortDescription) {
+  if (design.showDescription && product.shortDescription) {
     section("Resumen");
     wrap(product.shortDescription);
   }
 
-  if (product.description) {
+  if (design.showDescription && product.description) {
     section("Descripción");
     wrap(product.description, regular, 10.5, GRAY);
   }
 
-  const characteristics = (product.caracteristicas ?? {}) as Record<string, unknown>;
+  const characteristics = publicCharacteristics((product.caracteristicas ?? {}) as Record<string, unknown>, design);
   const entries = Object.entries(characteristics);
   if (entries.length > 0) {
     section("Características");
@@ -305,10 +349,23 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     });
   }
 
+  if (business.phone && design.showPhone) {
+    ensure(24);
+    text(`Contacto: ${business.phone}`, { font: bold, size: 10, color: HEADER });
+  }
+  if (design.cta) {
+    ensure(24);
+    text(design.cta, { font: bold, size: 10, color: PRIMARY });
+  }
+  if (design.notice) {
+    ensure(24);
+    wrap(design.notice, regular, 8, GRAY);
+  }
+
   const totalPages = doc.getPageCount();
   doc.getPages().forEach((target, index) => {
     target.drawText(
-      `Generado: ${new Date().toISOString().slice(0, 10)}`,
+      safeFichaText(design.footer || `Generado: ${new Date().toISOString().slice(0, 10)}`),
       { x: margin, y: 30, size: 8, font: regular, color: GRAY }
     );
     target.drawText(`Página ${index + 1} de ${totalPages}`, {

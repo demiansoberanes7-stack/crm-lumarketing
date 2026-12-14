@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { BusinessSettings } from "@/lib/business-settings";
+import { DEFAULT_FICHA_DESIGN, type BusinessSettings } from "@/lib/business-settings";
 
 export function BusinessSettingsClient() {
   const router = useRouter();
@@ -21,6 +21,7 @@ export function BusinessSettingsClient() {
     website: "",
     timezone: "America/Tijuana",
     commissionRateBps: 400,
+    fichaDesign: DEFAULT_FICHA_DESIGN,
   });
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);

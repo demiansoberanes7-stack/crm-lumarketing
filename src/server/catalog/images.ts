@@ -12,6 +12,7 @@ import {
   checkProductImageUpload,
   isProductImageMime,
   normalizeAltText,
+  sniffProductImage,
 } from "@/lib/product-images";
 import { resolveMediaFile } from "@/server/media-path";
 
@@ -34,6 +35,9 @@ function toDto(row: Row): ProductImageDto {
     id: row.id,
     productId: row.productId,
     url: catalogImageUrl(row.organizationId, row.storagePath),
+    fichaUrl: row.fichaStoragePath ? catalogImageUrl(row.organizationId, row.fichaStoragePath) : null,
+    fichaWidth: row.fichaWidth,
+    fichaHeight: row.fichaHeight,
     mimeType: row.mimeType,
     bytes: row.bytes,
     width: row.width,
@@ -181,6 +185,7 @@ export async function addProductImage(input: {
   productId: string;
   userId?: string;
   bytes: Uint8Array;
+  fichaBytes?: Uint8Array;
   altText?: string | null;
 }): Promise<ProductImageResult> {
   const db = getDb();
@@ -228,7 +233,16 @@ export async function addProductImage(input: {
 
     const storagePath = catalogImagePath(id, checked.image.mime);
     const absolute = resolveMediaFile(input.organizationId, ...storagePath.split("/"));
-    if (absolute === null) {
+    const variantBytes = input.fichaBytes;
+    const variant = variantBytes ? sniffProductImage(variantBytes) : null;
+    if (variantBytes && (!variant || variant.mime !== "image/jpeg" || variant.width !== 1080 || variant.height !== 1350)) {
+      return { ok: false, code: "invalid_image", message: "La versión de ficha debe medir exactamente 1080 × 1350 en JPEG." };
+    }
+    const fichaStoragePath = variantBytes ? `catalog/ficha-${id}.jpg` : null;
+    const fichaAbsolute = fichaStoragePath
+      ? resolveMediaFile(input.organizationId, ...fichaStoragePath.split("/"))
+      : null;
+    if (absolute === null || (variantBytes && fichaAbsolute === null)) {
       return {
         ok: false,
         code: "invalid_image",
@@ -239,7 +253,13 @@ export async function addProductImage(input: {
     try {
       await mkdir(dirname(absolute), { recursive: true });
       await writeFile(absolute, input.bytes);
+      if (variantBytes && fichaAbsolute) {
+        await mkdir(dirname(fichaAbsolute), { recursive: true });
+        await writeFile(fichaAbsolute, variantBytes);
+      }
     } catch {
+      await unlink(absolute).catch(() => undefined);
+      if (fichaAbsolute) await unlink(fichaAbsolute).catch(() => undefined);
       // `MEDIA_DIR` sin montar o disco lleno: se avisa, no se deja una fila huérfana.
       return {
         ok: false,
@@ -261,6 +281,11 @@ export async function addProductImage(input: {
           bytes: input.bytes.length,
           width: checked.image.width,
           height: checked.image.height,
+          fichaStoragePath,
+          fichaMimeType: variantBytes ? "image/jpeg" : null,
+          fichaBytes: variantBytes?.length ?? null,
+          fichaWidth: variantBytes ? 1080 : null,
+          fichaHeight: variantBytes ? 1350 : null,
           altText: normalizeAltText(input.altText),
           position: existingCount,
           // La primera foto del producto es la principal: sin esto, un catálogo
@@ -272,9 +297,58 @@ export async function addProductImage(input: {
       return { ok: true, image: toDto(row[0]!) };
     } catch (err) {
       await unlink(absolute).catch(() => undefined);
+      if (fichaAbsolute) await unlink(fichaAbsolute).catch(() => undefined);
       throw err;
     }
   });
+}
+
+export async function replaceFichaVariant(input: {
+  organizationId: string;
+  imageId: string;
+  bytes: Uint8Array;
+}): Promise<{ ok: true } | { ok: false; code: "not_found" | "invalid_image"; message: string }> {
+  const sniffed = sniffProductImage(input.bytes);
+  if (!sniffed || sniffed.mime !== "image/jpeg" || sniffed.width !== 1080 || sniffed.height !== 1350) {
+    return { ok: false, code: "invalid_image", message: "La variante de ficha debe medir 1080 × 1350 en JPEG." };
+  }
+  const [current] = await getDb().select({
+    oldPath: schema.productImage.fichaStoragePath,
+  }).from(schema.productImage).where(scoped(
+    schema.productImage.organizationId,
+    input.organizationId,
+    eq(schema.productImage.id, input.imageId)
+  )).limit(1);
+  if (!current) return { ok: false, code: "not_found", message: "Imagen no encontrada." };
+
+  const storagePath = `catalog/ficha-${input.imageId}-${newId("productImage")}.jpg`;
+  const absolute = resolveMediaFile(input.organizationId, ...storagePath.split("/"));
+  if (!absolute) return { ok: false, code: "invalid_image", message: "Ruta de almacenamiento inválida." };
+  await mkdir(dirname(absolute), { recursive: true });
+  try {
+    await writeFile(absolute, input.bytes, { flag: "wx", mode: 0o600 });
+    const [updated] = await getDb().update(schema.productImage).set({
+      fichaStoragePath: storagePath,
+      fichaMimeType: "image/jpeg",
+      fichaBytes: input.bytes.length,
+      fichaWidth: 1080,
+      fichaHeight: 1350,
+      updatedAt: new Date(),
+    }).where(scoped(
+      schema.productImage.organizationId,
+      input.organizationId,
+      eq(schema.productImage.id, input.imageId)
+    )).returning({ id: schema.productImage.id });
+    if (!updated) {
+      await unlink(absolute).catch(() => undefined);
+      return { ok: false, code: "not_found", message: "Imagen no encontrada." };
+    }
+  } catch {
+    await unlink(absolute).catch(() => undefined);
+    return { ok: false, code: "invalid_image", message: "No se pudo guardar la versión para ficha." };
+  }
+  if (current.oldPath) await removeFiles(input.organizationId, [current.oldPath]);
+  return { ok: true };
 }
 
 /**
@@ -373,6 +447,7 @@ export async function deleteProductImage(
       .select({
         productId: schema.productImage.productId,
         storagePath: schema.productImage.storagePath,
+        fichaStoragePath: schema.productImage.fichaStoragePath,
         isPrimary: schema.productImage.isPrimary,
       })
       .from(schema.productImage)
@@ -424,11 +499,11 @@ export async function deleteProductImage(
           );
       }
     }
-    return row.storagePath;
+    return [row.storagePath, row.fichaStoragePath].filter((path): path is string => Boolean(path));
   });
 
   if (!deleted) return { ok: false, code: "not_found", message: "Imagen no encontrada" };
-  await removeFiles(organizationId, [deleted]);
+  await removeFiles(organizationId, deleted);
   return { ok: true };
 }
 
@@ -452,7 +527,7 @@ export async function removeProductImageFiles(
   productId: string
 ): Promise<void> {
   const rows = await getDb()
-    .select({ storagePath: schema.productImage.storagePath })
+    .select({ storagePath: schema.productImage.storagePath, fichaStoragePath: schema.productImage.fichaStoragePath })
     .from(schema.productImage)
     .where(
       scoped(
@@ -461,7 +536,7 @@ export async function removeProductImageFiles(
         eq(schema.productImage.productId, productId)
       )
     );
-  await removeFiles(organizationId, rows.map((r) => r.storagePath));
+  await removeFiles(organizationId, rows.flatMap((r) => [r.storagePath, r.fichaStoragePath].filter((path): path is string => Boolean(path))));
 }
 
 async function removeFiles(organizationId: string, storagePaths: string[]): Promise<void> {

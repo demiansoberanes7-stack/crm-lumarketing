@@ -18,14 +18,16 @@ export function UnifiedInbox({
   channels,
   enabledChannels,
   showEmail,
+  cacheScope,
 }: {
   channels: readonly Channel[];
   enabledChannels: readonly Channel[];
   showEmail: boolean;
+  cacheScope: string;
 }) {
   const email = useSearchParams().get("channel") === "email";
   if (!email || !showEmail) {
-    return <InboxClient key={channels.join(":")} channels={channels} enabledChannels={enabledChannels} showEmail={showEmail} />;
+    return <InboxClient key={channels.join(":")} channels={channels} enabledChannels={enabledChannels} showEmail={showEmail} cacheScope={cacheScope} />;
   }
   return <EmailChatClient channels={enabledChannels} />;
 }

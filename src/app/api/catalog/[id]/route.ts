@@ -103,7 +103,7 @@ export const DELETE = withPermission("catalog:access", async (session, _req, { p
   // del commit para que el volumen no quede con archivos huérfanos.
   const imagePaths = await db.transaction(async (tx) => {
     const imageRows = await tx
-      .select({ storagePath: schema.productImage.storagePath })
+      .select({ storagePath: schema.productImage.storagePath, fichaStoragePath: schema.productImage.fichaStoragePath })
       .from(schema.productImage)
       .where(
         scoped(
@@ -122,7 +122,9 @@ export const DELETE = withPermission("catalog:access", async (session, _req, { p
         )
       )
       .returning({ id: schema.catalogProduct.id });
-    return deleted.length > 0 ? imageRows.map((row) => row.storagePath) : null;
+    return deleted.length > 0
+      ? imageRows.flatMap((row) => [row.storagePath, row.fichaStoragePath].filter((path): path is string => Boolean(path)))
+      : null;
   });
 
   if (imagePaths === null) {

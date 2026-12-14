@@ -224,8 +224,9 @@ export function DashboardClient({ userName }: { userName: string }) {
           kpis={{
             newProspects: data.contacts.prospectsNewThisPeriod,
             quotesSent: data.quotes.sent,
-            pipelineValue: data.quotes.pipelineValue,
             grossIncome: data.payments.grossIncome,
+            grossExpenses: data.expenses.total,
+            netIncome: data.profitability.netIncome,
             activeConversations: data.inbox.active,
             overdueTasks: data.tasks.overdue,
           }}

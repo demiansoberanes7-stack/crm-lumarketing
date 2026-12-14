@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { createExpense } from "@/server/finances/service";
+import { publishWebhook } from "@/server/webhooks/dispatcher";
 
 export const DEBT_STATUSES = ["pendiente", "pagada_parcial", "pagada", "vencida", "cancelada"] as const;
 export const DEBT_FREQUENCIES = ["once", "weekly", "biweekly", "monthly", "annual", "custom"] as const;
@@ -158,6 +158,8 @@ export async function payDebt(input: {
       return { error: { code: "amount_too_large", message: "El pago supera el saldo pendiente." } as const };
     }
     const paymentId = newId("companyDebtPayment");
+    const expenseId = newId("expense");
+    const paidAt = new Date();
     const inserted = await tx.insert(schema.companyDebtPayment).values({
       id: paymentId,
       organizationId: input.organizationId,
@@ -165,12 +167,28 @@ export async function payDebt(input: {
       amount: input.amount,
       method: input.method,
       notes: input.notes ?? null,
+      expenseId,
+      paidAt,
       requestId: input.requestId,
       recordedBy: input.actorUserId,
     }).onConflictDoNothing().returning({ id: schema.companyDebtPayment.id });
     if (!inserted[0]) {
       return { error: { code: "duplicate_payment", message: "Este pago ya fue registrado." } as const };
     }
+    await tx.insert(schema.expense).values({
+      id: expenseId,
+      organizationId: input.organizationId,
+      fecha: paidAt,
+      descripcion: `Pago de deuda: ${debt.concept}`,
+      categoria: "Deudas",
+      proveedor: debt.creditor,
+      monto: input.amount,
+      metodo: input.method,
+      referencia: `debt:${debt.id}`,
+      notas: input.notes ?? `Abono a deuda ${debt.concept}`,
+      createdBy: input.actorUserId,
+      createdAt: paidAt,
+    });
     const remaining = debt.remainingAmount - input.amount;
     const paymentsMade = debt.paymentsMade + 1;
     const status: DebtStatus = remaining === 0 ? "pagada" : "pagada_parcial";
@@ -184,31 +202,19 @@ export async function payDebt(input: {
       nextPaymentDate: remaining === 0 ? null : nextDate,
       updatedAt: new Date(),
     }).where(eq(schema.companyDebt.id, debt.id));
-    return { debt, paymentId, remaining };
+    return { debt, paymentId, expenseId, paidAt, remaining };
   });
 
   if ("error" in ledger && ledger.error) {
     return { ok: false, code: ledger.error.code, message: ledger.error.message };
   }
 
-  const expenseId = await createExpense(
-    input.organizationId,
-    {
-      descripcion: `Pago de deuda: ${ledger.debt.concept}`,
-      categoria: "Deudas",
-      proveedor: ledger.debt.creditor,
-      monto: input.amount,
-      metodo: input.method,
-      referencia: `debt:${input.debtId}`,
-      notas: input.notes ?? `Abono a deuda ${ledger.debt.concept}`,
-    },
-    input.actorUserId
-  );
-  await getDb().update(schema.companyDebtPayment)
-    .set({ expenseId })
-    .where(and(
-      scoped(schema.companyDebtPayment.organizationId, input.organizationId),
-      eq(schema.companyDebtPayment.id, ledger.paymentId)
-    ));
-  return { ok: true, paymentId: ledger.paymentId, expenseId };
+  publishWebhook(input.organizationId, "expense.created", {
+    expenseId: ledger.expenseId,
+    descripcion: `Pago de deuda: ${ledger.debt.concept}`,
+    categoria: "Deudas",
+    monto: input.amount,
+    proveedor: ledger.debt.creditor,
+  });
+  return { ok: true, paymentId: ledger.paymentId, expenseId: ledger.expenseId };
 }

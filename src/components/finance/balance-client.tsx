@@ -92,7 +92,6 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const [payingId, setPayingId] = useState<string | null>(null);
   const [goals, setGoals] = useState<FinancialGoal[] | null>(null);
   const [goalForm, setGoalForm] = useState({ name: "", targetAmount: "", targetDate: "" });
-  const [goalProgress, setGoalProgress] = useState<Record<string, string>>({});
   const [savingGoal, setSavingGoal] = useState(false);
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
 
@@ -109,7 +108,6 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
       const goalsJson = await goalsRes.json() as { goals?: FinancialGoal[] };
       const nextGoals = goalsJson.goals ?? [];
       setGoals(nextGoals);
-      setGoalProgress(Object.fromEntries(nextGoals.map((goal) => [goal.id, (goal.currentAmount / 100).toFixed(2)])));
     } else {
       setGoals(null);
       setError("No se pudieron leer las metas financieras.");
@@ -140,34 +138,6 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
     }
     setGoalForm({ name: "", targetAmount: "", targetDate: "" });
     setEditingGoalId(null);
-    void refetch();
-  }
-
-  async function saveGoalProgress(goal: FinancialGoal) {
-    const currentAmount = Math.round(Number(goalProgress[goal.id]) * 100);
-    if (!Number.isFinite(currentAmount) || currentAmount < 0 || currentAmount > goal.targetAmount) {
-      setError("El avance debe estar entre cero y el monto de la meta.");
-      return;
-    }
-    const response = await fetch(`/api/finances/goals/${goal.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ currentAmount }),
-    }).catch(() => null);
-    if (!response?.ok) {
-      setError("No se pudo actualizar el avance de la meta.");
-      return;
-    }
-    void refetch();
-  }
-
-  async function deleteGoal(goal: FinancialGoal) {
-    if (!confirm(`¿Eliminar la meta «${goal.name}»?`)) return;
-    const response = await fetch(`/api/finances/goals/${goal.id}`, { method: "DELETE" }).catch(() => null);
-    if (!response?.ok) {
-      setError("No se pudo eliminar la meta financiera.");
-      return;
-    }
     void refetch();
   }
 
@@ -246,48 +216,6 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
         </div>
         {error && <p role="alert" className="text-destructive">{error}</p>}
         {showReceivable && <NewReceivable onClose={() => setShowReceivable(false)} onSaved={() => { setShowReceivable(false); void refetch(); }} />}
-        <section id="financial-goals-management" className="mt-8 space-y-3" aria-labelledby="financial-goals-heading">
-          <div>
-            <h3 id="financial-goals-heading" className="text-sm font-semibold">Metas financieras mensuales</h3>
-            <p className="text-xs text-muted-foreground">Las metas se guardan por mes y año; el avance de la tarjeta usa el resultado neto cobrado menos egresos registrados.</p>
-          </div>
-          <Card>
-            <CardContent className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
-              <Input aria-label="Nombre de la meta" placeholder="Ej. Meta mensual" value={goalForm.name} onChange={(event) => setGoalForm((value) => ({ ...value, name: event.target.value }))} />
-              <Input aria-label="Monto objetivo" type="number" min="0.01" step="0.01" placeholder="Monto objetivo" value={goalForm.targetAmount} onChange={(event) => setGoalForm((value) => ({ ...value, targetAmount: event.target.value }))} />
-              <Input aria-label="Mes y año de la meta" type="month" value={goalForm.targetDate} onChange={(event) => setGoalForm((value) => ({ ...value, targetDate: event.target.value }))} />
-              <Button disabled={savingGoal || !goalForm.name.trim() || !goalForm.targetDate || Number(goalForm.targetAmount) <= 0} onClick={() => void createGoal()}>{savingGoal ? "Guardando…" : editingGoalId ? "Guardar meta" : "Crear meta"}</Button>
-            </CardContent>
-          </Card>
-          {goals === null ? <p className="text-xs text-muted-foreground">Metas no disponibles.</p> : goals.length === 0 ? <p className="text-xs text-muted-foreground">Aún no hay metas financieras.</p> : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {goals.map((goal) => {
-                const percent = Math.min(100, Math.round(goal.currentAmount / goal.targetAmount * 100));
-                return <Card key={goal.id}>
-                  <CardContent className="space-y-3 pt-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div><p className="font-medium">{goal.name}</p><p className="text-xs text-muted-foreground">Meta: {formatCurrency(goal.targetAmount)}{goal.targetDate ? ` · ${goal.targetDate}` : ""}</p></div>
-                      <div className="flex gap-1">
-                        <Button size="sm" variant="ghost" onClick={() => {
-                          setEditingGoalId(goal.id);
-                          setGoalForm({ name: goal.name, targetAmount: (goal.targetAmount / 100).toFixed(2), targetDate: goal.targetDate?.slice(0, 7) ?? "" });
-                          document.getElementById("financial-goals-management")?.scrollIntoView({ behavior: "smooth" });
-                        }}>Editar</Button>
-                        <Button size="sm" variant="ghost" onClick={() => void deleteGoal(goal)}>Eliminar</Button>
-                      </div>
-                    </div>
-                    <div role="progressbar" aria-label={`Avance de ${goal.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 overflow-hidden rounded-full bg-subtle"><div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} /></div>
-                    <div className="flex items-center gap-2">
-                      <Input aria-label={`Avance de ${goal.name} en moneda`} type="number" min="0" step="0.01" value={goalProgress[goal.id] ?? "0.00"} onChange={(event) => setGoalProgress((value) => ({ ...value, [goal.id]: event.target.value }))} />
-                      <span className="shrink-0 text-xs text-muted-foreground">/ {formatCurrency(goal.targetAmount)}</span>
-                      <Button size="sm" variant="outline" onClick={() => void saveGoalProgress(goal)}>Guardar avance</Button>
-                    </div>
-                  </CardContent>
-                </Card>;
-              })}
-            </div>
-          )}
-        </section>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader className="pb-2">
@@ -438,6 +366,21 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
             </div>
           )}
         </div>
+
+        <section id="financial-goals-management" className="mt-8 space-y-3" aria-labelledby="financial-goals-heading">
+          <div>
+            <h3 id="financial-goals-heading" className="text-sm font-semibold">Metas financieras mensuales</h3>
+            <p className="text-xs text-muted-foreground">Las metas se guardan por mes y año. El avance se consulta en la tarjeta «Meta mensual».</p>
+          </div>
+          <Card>
+            <CardContent className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
+              <Input aria-label="Nombre de la meta" placeholder="Ej. Meta mensual" value={goalForm.name} onChange={(event) => setGoalForm((value) => ({ ...value, name: event.target.value }))} />
+              <Input aria-label="Monto objetivo" type="number" min="0.01" step="0.01" placeholder="Monto objetivo" value={goalForm.targetAmount} onChange={(event) => setGoalForm((value) => ({ ...value, targetAmount: event.target.value }))} />
+              <Input aria-label="Mes y año de la meta" type="month" value={goalForm.targetDate} onChange={(event) => setGoalForm((value) => ({ ...value, targetDate: event.target.value }))} />
+              <Button disabled={savingGoal || !goalForm.name.trim() || !goalForm.targetDate || Number(goalForm.targetAmount) <= 0} onClick={() => void createGoal()}>{savingGoal ? "Guardando…" : editingGoalId ? "Guardar meta" : "Crear meta"}</Button>
+            </CardContent>
+          </Card>
+        </section>
       </div>
 
       {showPaymentDialog && (

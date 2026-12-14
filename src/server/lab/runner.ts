@@ -266,7 +266,19 @@ async function upsertTestContact(
   persona: Persona
 ): Promise<string> {
   const db = getDb();
-  const _inserted = await db
+  const identityFilter = and(
+    eq(schema.contact.organizationId, organizationId),
+    eq(schema.contact.channel, "whatsapp"),
+    eq(schema.contact.waIdentity, persona.phone)
+  );
+  const [existing] = await db
+    .select({ id: schema.contact.id })
+    .from(schema.contact)
+    .where(identityFilter)
+    .limit(1);
+  if (existing) return existing.id;
+
+  await db
     .insert(schema.contact)
     .values({
       id: newId("contact"),
@@ -276,27 +288,17 @@ async function upsertTestContact(
       name: persona.contactName,
       archivedAt: new Date(),
     })
-    // Ídem que en el alta manual: desde 014 el índice único incluye `channel`,
-    // y un ON CONFLICT que no lo nombra no corresponde a ningún índice. Sin
-    // esto, TODA corrida del Laboratorio muere antes de la primera persona.
-    .onConflictDoNothing({
-      target: [
-        schema.contact.organizationId,
-        schema.contact.channel,
-        schema.contact.waIdentity,
-      ],
-    });
-  const rows = await db
+    // Sin target explícito funciona con las versiones de esquema donde el
+    // índice de identidad se llama o se compone distinto; una repetición del
+    // mismo caso reutiliza el contacto sintético de la organización.
+    .onConflictDoNothing();
+  const [contact] = await db
     .select({ id: schema.contact.id })
     .from(schema.contact)
-    .where(
-      and(
-        eq(schema.contact.organizationId, organizationId),
-        eq(schema.contact.phone, persona.phone)
-      )
-    )
+    .where(identityFilter)
     .limit(1);
-  return rows[0]!.id;
+  if (!contact) throw new Error("No se pudo crear ni recuperar el contacto de prueba del Laboratorio.");
+  return contact.id;
 }
 
 async function failRun(

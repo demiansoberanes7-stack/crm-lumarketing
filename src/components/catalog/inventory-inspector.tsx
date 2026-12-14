@@ -108,7 +108,7 @@ export function InventoryInspector({
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.map((image, index) => (
                     <button key={image.id} type="button" aria-label={`Ver foto ${index + 1}`} onClick={() => setActiveImage(index)} className={`h-12 w-16 shrink-0 overflow-hidden rounded-md border ${activeImage === index ? "border-primary" : "opacity-60"}`}>
-                      <img src={image.url} alt="" className="h-full w-full object-cover" />
+                      <img src={image.fichaUrl ?? image.url} alt="" className="h-full w-full object-cover" />
                     </button>
                   ))}
                 </div>

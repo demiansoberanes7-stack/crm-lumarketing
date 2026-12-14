@@ -35,7 +35,10 @@ describe("Metas financieras", () => {
     const ui = read("src/components/finance/balance-client.tsx");
     const cleanup = read("src/server/data-cleanup.ts");
     expect(ui).toContain("/api/finances/goals");
-    expect(ui).toContain("Guardar avance");
+    expect(ui).toContain("Meta mensual");
+    expect(ui).toContain("financial-goals-management");
+    expect(ui).not.toContain("Guardar avance");
+    expect(ui).not.toContain("Eliminar meta");
     expect(cleanup).toContain("financialGoals: { table: schema.financialGoal");
   });
 });

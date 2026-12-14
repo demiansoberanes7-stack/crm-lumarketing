@@ -57,6 +57,16 @@ type ErrorResponse = {
   slots?: SlotDto[];
 };
 
+async function readFailure(response: Response | null, endpoint: string): Promise<string> {
+  if (!response) return `${endpoint}: sin respuesta del servidor (error de red o conexión).`;
+  const data = await response.clone().json().catch(() => null) as ErrorResponse | null;
+  const code = data?.error?.code ? ` · ${data.error.code}` : "";
+  const message = data?.error?.message ? `: ${data.error.message}` : "";
+  const correlationId = response.headers.get("x-correlation-id");
+  const reference = correlationId ? ` ID de diagnóstico: ${correlationId}.` : "";
+  return `${endpoint} respondió ${response.status}${code}${message}.${reference}`;
+}
+
 type CalendarTask = {
   id: string;
   projectId: string | null;
@@ -88,7 +98,10 @@ export function BookingsClient() {
   const [upcomingFailed, setUpcomingFailed] = useState(false);
   const [slots, setSlots] = useState<SlotDto[]>([]);
   const [listFailed, setListFailed] = useState(false);
+  const [listFailureDetail, setListFailureDetail] = useState("");
   const [availFailed, setAvailFailed] = useState(false);
+  const [availFailureDetail, setAvailFailureDetail] = useState("");
+  const [upcomingFailureDetail, setUpcomingFailureDetail] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [preset, setPreset] = useState<AgendaPreset>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -129,6 +142,7 @@ export function BookingsClient() {
       // Un 500 no es «no hay citas»: se dice, y la rejilla no se llena de vacíos.
       setBookings([]);
       setListFailed(true);
+      setListFailureDetail(await readFailure(listRes, "/api/bookings"));
     }
 
     if (upcomingRes?.ok) {
@@ -138,6 +152,7 @@ export function BookingsClient() {
     } else {
       setUpcomingBookings([]);
       setUpcomingFailed(true);
+      setUpcomingFailureDetail(await readFailure(upcomingRes, "/api/bookings?upcoming=1"));
     }
 
     if (availRes?.ok) {
@@ -149,6 +164,7 @@ export function BookingsClient() {
     } else {
       setSlots([]);
       setAvailFailed(true);
+      setAvailFailureDetail(await readFailure(availRes, "/api/calendar/availability"));
     }
 
     if (tasksRes?.ok) {
@@ -425,7 +441,7 @@ export function BookingsClient() {
           {listFailed && bookings?.length === 0 ? (
             <LoadError
               message="No se pudo leer la agenda."
-              detail="«Todavía no hay nada agendado» sería otra cosa: la lista de citas no llegó. Reintenta y, si sigue, avisa."
+              detail={`${listFailureDetail} El detalle completo queda en Configuración → Diagnósticos.`}
               onRetry={() => void refresh()}
             />
           ) : (
@@ -469,6 +485,7 @@ export function BookingsClient() {
               bookings={visibleUpcomingBookings}
               loading={upcomingBookings === null && !upcomingFailed}
               failed={upcomingFailed}
+              failureDetail={upcomingFailureDetail}
               timezone={timezone}
               onRetry={() => void refresh()}
               onSelect={(booking) => {
@@ -481,7 +498,7 @@ export function BookingsClient() {
           {availFailed && (
             <LoadError
               message="No se pudo leer la disponibilidad."
-              detail="La rejilla no puede pintar huecos libres: no es que no tengas, es que la consulta falló. Reintenta."
+              detail={`${availFailureDetail} El detalle completo queda en Configuración → Diagnósticos.`}
               onRetry={() => void refresh()}
             />
           )}
@@ -499,6 +516,7 @@ function UpcomingBookings({
   bookings,
   loading,
   failed,
+  failureDetail,
   timezone,
   onRetry,
   onSelect,
@@ -506,6 +524,7 @@ function UpcomingBookings({
   bookings: BookingDto[];
   loading: boolean;
   failed: boolean;
+  failureDetail: string;
   timezone: string;
   onRetry: () => void;
   onSelect: (booking: BookingDto) => void;
@@ -519,7 +538,7 @@ function UpcomingBookings({
       {failed ? (
         <LoadError
           message="No se pudieron cargar las próximas citas."
-          detail="La lista no está vacía: no se pudo consultar la agenda."
+          detail={`${failureDetail} El detalle completo queda en Configuración → Diagnósticos.`}
           onRetry={onRetry}
         />
       ) : loading ? (

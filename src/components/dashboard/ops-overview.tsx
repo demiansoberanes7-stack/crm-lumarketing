@@ -29,8 +29,9 @@ import { cn } from "@/lib/utils";
 export type OverviewKpis = {
   newProspects: number;
   quotesSent: number;
-  pipelineValue: number;
   grossIncome: number;
+  grossExpenses: number;
+  netIncome: number;
   activeConversations: number;
   overdueTasks: number;
 };
@@ -149,7 +150,7 @@ export function OpsOverview({
           icon={<Wallet className="h-4 w-4" />}
           label="Ingresos registrados"
           value={money(kpis.grossIncome)}
-          hint={`pipeline ${money(kpis.pipelineValue)}`}
+          hint={`Egresos ${money(kpis.grossExpenses)} · Neto ${money(kpis.netIncome)}`}
         />
       </div>
 

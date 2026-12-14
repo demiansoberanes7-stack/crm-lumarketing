@@ -162,8 +162,8 @@ function SupplierDialog({
               <Input value={form.tradeName} onChange={(e) => setForm({ ...form, tradeName: e.target.value })} placeholder="Alias" />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Contacto</label>
-              <Input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} placeholder="Persona de contacto" />
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Servicio o producto</label>
+              <Input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} placeholder="Ej. instalación de cámaras, diseño gráfico" />
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -444,7 +444,7 @@ function SupplierDetailDialog({
 }) {
   const fields: { label: string; value: string | null }[] = [
     { label: "Nombre comercial", value: supplier.tradeName },
-    { label: "Persona de contacto", value: supplier.contactName },
+    { label: "Servicio o producto", value: supplier.contactName },
     { label: "Teléfono", value: supplier.phone },
     { label: "Correo", value: supplier.email },
     { label: "RFC", value: supplier.rfc },

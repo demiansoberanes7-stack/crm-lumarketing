@@ -1710,6 +1710,11 @@ export const productImage = pgTable(
     /** null si el formato no permite leerlas sin decodificar. */
     width: integer("width"),
     height: integer("height"),
+    fichaStoragePath: varchar("ficha_storage_path", { length: 512 }),
+    fichaMimeType: varchar("ficha_mime_type", { length: 32 }),
+    fichaBytes: integer("ficha_bytes"),
+    fichaWidth: integer("ficha_width"),
+    fichaHeight: integer("ficha_height"),
     /** Descripción para lectores de pantalla y para la ficha del bot. */
     altText: varchar("alt_text", { length: 255 }),
     /** Orden en la tira de la ficha. Empieza en 0; sin unicidad: manda `created_at`. */

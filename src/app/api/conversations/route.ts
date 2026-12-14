@@ -24,11 +24,22 @@ export const GET = withAuth(async (session, req: Request) => {
     );
   }
 
-  const conversations = await listConversations(
-    session.organizationId,
-    since && !Number.isNaN(since.getTime()) ? since : undefined,
-    channelParam ? (channelParam as Channel) : undefined,
-    { userId: session.userId, admin: canManageTeam(session.role) }
-  );
-  return Response.json({ conversations });
+  try {
+    const conversations = await listConversations(
+      session.organizationId,
+      since && !Number.isNaN(since.getTime()) ? since : undefined,
+      channelParam ? (channelParam as Channel) : undefined,
+      { userId: session.userId, admin: canManageTeam(session.role) }
+    );
+    return Response.json({ conversations });
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error
+      ? String((error as { code?: unknown }).code ?? "unknown")
+      : "unknown";
+    console.error("[inbox] conversation list query failed", {
+      organizationId: session.organizationId,
+      databaseCode: code,
+    });
+    throw error;
+  }
 });

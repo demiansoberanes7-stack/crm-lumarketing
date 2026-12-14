@@ -47,7 +47,7 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   }
   const maxBytes = getEnv().PRODUCT_IMAGE_MAX_BYTES_MB * 1024 * 1024;
   const declaredLength = Number(req.headers.get("content-length"));
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes + 512 * 1024) {
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes + 3 * 1024 * 1024) {
     return apiError(413, "too_large", "La imagen supera el límite configurado");
   }
 
@@ -64,13 +64,19 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   if (!(file instanceof File)) {
     return apiError(422, "missing_file", "Falta el archivo.");
   }
+  const fichaFile = form.get("ficha");
+  if (fichaFile !== null && !(fichaFile instanceof File)) {
+    return apiError(422, "invalid_ficha_image", "La variante de ficha debe ser un archivo de imagen.");
+  }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
+  const fichaBytes = fichaFile instanceof File ? new Uint8Array(await fichaFile.arrayBuffer()) : undefined;
   const result = await addProductImage({
     organizationId: session.organizationId,
     productId: id,
     userId: session.userId,
     bytes,
+    fichaBytes,
     altText: normalizeAltText(form.get("altText") as string | null | undefined),
   });
 

@@ -40,6 +40,7 @@ export function DebtsClient() {
   const [debts, setDebts] = useState<Debt[]>([]);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
+  const [filters, setFilters] = useState({ creditor: "", status: "", frequency: "", from: "", to: "" });
   const [form, setForm] = useState({
     concept: "", creditor: "", originalAmount: "", paymentAmount: "",
     currency: "MXN", startDate: "", nextPaymentDate: "", dueDate: "",
@@ -49,12 +50,14 @@ export function DebtsClient() {
   const [payments, setPayments] = useState<Record<string, string>>({});
 
   const refetch = useCallback(async () => {
-    const res = await fetch("/api/debts").catch(() => null);
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    const res = await fetch(`/api/debts?${params}`).catch(() => null);
     if (!res?.ok) { setFailed(true); return; }
     const data = await res.json() as { debts?: Debt[] };
     setDebts(data.debts ?? []);
     setFailed(false);
-  }, []);
+  }, [filters]);
   useEffect(() => { void refetch(); }, [refetch]);
 
   async function createDebt() {
@@ -106,15 +109,23 @@ export function DebtsClient() {
     await refetch();
   }
 
-  const pending = debts.reduce((sum, debt) => sum + debt.remainingAmount, 0);
-  const paid = debts.reduce((sum, debt) => sum + debt.paidAmount, 0);
+  const groupedTotals = debts.reduce<Record<string, { pending: number; paid: number }>>((totals, debt) => {
+    const group = totals[debt.currency] ?? { pending: 0, paid: 0 };
+    group.pending += debt.remainingAmount;
+    group.paid += debt.paidAmount;
+    totals[debt.currency] = group;
+    return totals;
+  }, {});
+  const totalsText = (key: "pending" | "paid") => Object.entries(groupedTotals)
+    .map(([currency, amounts]) => money(amounts[key], currency))
+    .join(" · ") || money(0);
   const overdue = debts.filter((debt) => debt.isOverdue).length;
   const upcoming = debts.filter((debt) => debt.nextPaymentDate).length;
 
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Card><CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Deuda pendiente</CardTitle></CardHeader><CardContent className="text-xl font-bold">{money(pending)}</CardContent></Card>
-      <Card><CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Pagos realizados</CardTitle></CardHeader><CardContent className="text-xl font-bold">{money(paid)}</CardContent></Card>
+      <Card><CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Deuda pendiente</CardTitle></CardHeader><CardContent className="text-xl font-bold">{totalsText("pending")}</CardContent></Card>
+      <Card><CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Pagos realizados</CardTitle></CardHeader><CardContent className="text-xl font-bold">{totalsText("paid")}</CardContent></Card>
       <Card><CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Deudas vencidas</CardTitle></CardHeader><CardContent className="text-xl font-bold">{overdue}</CardContent></Card>
       <Card><CardHeader className="pb-2"><CardTitle className="text-xs text-muted-foreground">Próximos vencimientos</CardTitle></CardHeader><CardContent className="text-xl font-bold">{upcoming}</CardContent></Card>
     </div>
@@ -126,6 +137,9 @@ export function DebtsClient() {
         <Input aria-label="Acreedor" placeholder="Acreedor" value={form.creditor} onChange={(e) => setForm({ ...form, creditor: e.target.value })} />
         <Input aria-label="Importe original" type="number" step="0.01" placeholder="Importe original" value={form.originalAmount} onChange={(e) => setForm({ ...form, originalAmount: e.target.value })} />
         <Input aria-label="Abono por periodo" type="number" step="0.01" placeholder="Abono por periodo" value={form.paymentAmount} onChange={(e) => setForm({ ...form, paymentAmount: e.target.value })} />
+        <select aria-label="Moneda de la deuda" className="h-10 rounded-md border border-input bg-card px-3 text-sm" value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
+          <option value="MXN">MXN</option><option value="USD">USD</option>
+        </select>
         <Input aria-label="Fecha de inicio" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
         <Input aria-label="Próximo pago" type="date" value={form.nextPaymentDate} onChange={(e) => setForm({ ...form, nextPaymentDate: e.target.value })} />
         <Input aria-label="Vencimiento final" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
@@ -146,6 +160,17 @@ export function DebtsClient() {
     </Card>
 
     {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      <Input aria-label="Filtrar por acreedor" placeholder="Acreedor" value={filters.creditor} onChange={(e) => setFilters({ ...filters, creditor: e.target.value })} />
+      <select aria-label="Filtrar por estado" className="h-10 rounded-md border border-input bg-card px-3 text-sm" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
+        <option value="">Todos los estados</option>{Object.entries(STATUS_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+      <select aria-label="Filtrar por frecuencia" className="h-10 rounded-md border border-input bg-card px-3 text-sm" value={filters.frequency} onChange={(e) => setFilters({ ...filters, frequency: e.target.value })}>
+        <option value="">Todas las frecuencias</option><option value="once">Único</option><option value="weekly">Semanal</option><option value="biweekly">Quincenal</option><option value="monthly">Mensual</option><option value="annual">Anual</option><option value="custom">Personalizada</option>
+      </select>
+      <Input aria-label="Vencimiento desde" type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+      <Input aria-label="Vencimiento hasta" type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+    </div>
     {failed && debts.length === 0 ? <LoadError message="No se pudieron leer las deudas." onRetry={() => void refetch()} /> : debts.length === 0 ? (
       <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">Aún no hay deudas registradas.</p>
     ) : <div className="space-y-2">

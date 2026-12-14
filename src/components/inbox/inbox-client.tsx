@@ -37,23 +37,55 @@ const PANEL_MEDIA_QUERY = "(min-width: 1280px)";
 const isWideEnoughForPanel = () =>
   typeof window !== "undefined" && window.matchMedia(PANEL_MEDIA_QUERY).matches;
 
+const CACHE_MAX_AGE_MS = 30 * 60 * 1000;
+
+function readCache<T>(key: string): T | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const envelope = JSON.parse(raw) as { savedAt?: number; value?: T };
+    if (!envelope.savedAt || Date.now() - envelope.savedAt > CACHE_MAX_AGE_MS) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
+    return envelope.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(key: string, value: unknown): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), value }));
+  } catch {
+    return;
+  }
+}
+
 export function InboxClient({
   channels,
   enabledChannels,
   showEmail,
+  cacheScope,
 }: {
   channels: readonly Channel[];
   enabledChannels: readonly Channel[];
   showEmail: boolean;
+  cacheScope: string;
 }) {
+  const cachePrefix = `zorro.inbox.${cacheScope}`;
   const multiChannel = channels.length > 1;
   const [conversations, setConversations] = useState<ConversationDto[] | null>(
     null
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [listFailed, setListFailed] = useState(false);
+  const [listStale, setListStale] = useState(false);
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [messagesFailed, setMessagesFailed] = useState(false);
+  const [messagesStale, setMessagesStale] = useState(false);
   const [pending, setPending] = useState<PendingOut[]>([]);
   // Arranca cerrado: en pantallas angostas el panel de detalles es un cajón
   // ENCIMA del hilo, así que abrirlo por defecto taparía la conversación. El
@@ -78,49 +110,87 @@ export function InboxClient({
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
   const lastFetchRef = useRef<string | null>(null);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryAttemptRef = useRef(0);
   const tmpSeq = useRef(0);
   // Los envíos salen en fila: el compositor ya no espera, pero WhatsApp debe
   // recibir "hola" antes que el renglón siguiente. Sin esta cadena, dos POST
   // simultáneos pueden llegar a Meta en desorden.
   const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const refetchConversations = useCallback(async () => {
+  const refetchConversations = useCallback(async (force = false) => {
+    if (force) {
+      retryAttemptRef.current = 0;
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
     const res = await fetch("/api/conversations").catch(() => null);
     if (!res?.ok) {
-      // Lista que no llegó ≠ bandeja vacía. Sin esta bandera, un 500 se pinta
-      // como «Sin conversaciones todavía» y el dueño cree que no le escribió
-      // nadie cuando el chat sí está en la base.
-      setListFailed(true);
-      // `null` es el centinela de «cargando»: si el fallo lo deja en null, la
-      // lista no sale nunca de «Cargando…» y el aviso de error es inalcanzable.
-      setConversations((prev) => prev ?? []);
+      const cached = readCache<ConversationDto[]>(`${cachePrefix}.conversations`);
+      if (Array.isArray(cached) && cached.length > 0) {
+        setConversations(cached.filter((c) => channels.includes(c.channel as Channel)));
+        setListStale(true);
+        setListFailed(false);
+      } else {
+        setListFailed(true);
+        setListStale(false);
+        setConversations((prev) => prev ?? []);
+      }
+      if (!retryTimerRef.current && retryAttemptRef.current < 3) {
+        const delays = [1500, 4000, 10000];
+        const delay = delays[retryAttemptRef.current] ?? 10000;
+        retryAttemptRef.current += 1;
+        retryTimerRef.current = setTimeout(() => {
+          retryTimerRef.current = null;
+          void refetchConversations();
+        }, delay);
+      }
       return;
     }
     const data = (await res.json()) as { conversations: ConversationDto[] };
-    setConversations(data.conversations.filter(c => channels.includes(c.channel as Channel)));
+    const visible = data.conversations.filter((c) => channels.includes(c.channel as Channel));
+    setConversations(visible);
+    writeCache(`${cachePrefix}.conversations`, visible);
     setListFailed(false);
+    setListStale(false);
+    retryAttemptRef.current = 0;
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = null;
     lastFetchRef.current = new Date().toISOString();
-  }, [channels]);
+  }, [cachePrefix, channels]);
 
   const refetchMessages = useCallback(async (conversationId: string) => {
     const res = await fetch(
       `/api/conversations/${conversationId}/messages`
     ).catch(() => null);
     if (!res?.ok) {
-      // Hilo vacío por lectura fallida ≠ cliente que no ha escrito: sin esta
-      // bandera el operador respondía «no hay historial» con todo guardado.
-      setMessagesFailed(true);
+      const cached = readCache<MessageDto[]>(`${cachePrefix}.messages.${conversationId}`);
+      if (selectedIdRef.current === conversationId) {
+        if (Array.isArray(cached)) {
+          setMessages(cached);
+          setMessagesStale(true);
+          setMessagesFailed(false);
+        } else {
+          setMessagesFailed(true);
+          setMessagesStale(false);
+        }
+      }
       return;
     }
     const data = (await res.json()) as { messages: MessageDto[] };
+    writeCache(`${cachePrefix}.messages.${conversationId}`, data.messages);
     if (selectedIdRef.current === conversationId) {
       setMessages(data.messages);
       setMessagesFailed(false);
+      setMessagesStale(false);
     }
-  }, []);
+  }, [cachePrefix]);
 
   useEffect(() => {
     void refetchConversations();
+    return () => {
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    };
   }, [refetchConversations]);
 
   const select = useCallback(
@@ -129,6 +199,7 @@ export function InboxClient({
       setMessages([]);
       // El error del hilo anterior no debe seguir colgado en el nuevo.
       setMessagesFailed(false);
+      setMessagesStale(false);
       void refetchMessages(id);
       void fetch(`/api/conversations/${id}`, {
         method: "PATCH",
@@ -313,10 +384,16 @@ export function InboxClient({
           selected && "max-md:hidden"
         )}
       >
+        {listStale && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warning-soft bg-warning-tint px-3 py-2 text-xs text-warning-text">
+            <span>Sin conexión con la bandeja. Mostrando la última lectura guardada.</span>
+            <button type="button" onClick={() => void refetchConversations(true)} className="underline">Reintentar ahora</button>
+          </div>
+        )}
         <ConversationList
           conversations={conversations}
           loadFailed={listFailed}
-          onRetry={() => void refetchConversations()}
+          onRetry={() => void refetchConversations(true)}
           channels={channels}
           enabledChannels={enabledChannels}
           showEmail={showEmail}
@@ -384,6 +461,12 @@ export function InboxClient({
                 </button>
               )}
             </header>
+            {messagesStale && !messagesFailed && (
+              <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warning-soft bg-warning-tint px-3 py-2 text-xs text-warning-text">
+                <span>Sin conexión con el hilo. Mostrando mensajes guardados.</span>
+                <button type="button" onClick={() => selectedIdRef.current && void refetchMessages(selectedIdRef.current)} className="underline">Reintentar ahora</button>
+              </div>
+            )}
             {messagesFailed && thread.length === 0 ? (
               <div className="thread-bg flex flex-1 flex-col">
                 <LoadError

@@ -66,6 +66,38 @@ export async function optimizeProductImage(file: File): Promise<File> {
   }
 }
 
+/** Recorta una foto al formato vertical exacto que consumen las fichas. */
+export async function createFichaVariant(file: File, focusX = 50, focusY = 50): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const targetWidth = 1080;
+    const targetHeight = 1350;
+    const targetRatio = targetWidth / targetHeight;
+    let sourceX = 0;
+    let sourceY = 0;
+    let sourceWidth = bitmap.width;
+    let sourceHeight = bitmap.height;
+    if (bitmap.width / bitmap.height > targetRatio) {
+      sourceWidth = bitmap.height * targetRatio;
+      sourceX = (bitmap.width - sourceWidth) * Math.max(0, Math.min(100, focusX)) / 100;
+    } else {
+      sourceHeight = bitmap.width / targetRatio;
+      sourceY = (bitmap.height - sourceHeight) * Math.max(0, Math.min(100, focusY)) / 100;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No se pudo crear el recorte para ficha.");
+    context.drawImage(bitmap, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, targetWidth, targetHeight);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    if (!blob) throw new Error("No se pudo generar la imagen para ficha.");
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.ficha.jpg`, { type: "image/jpeg" });
+  } finally {
+    bitmap.close();
+  }
+}
+
 type Props = {
   productId: string | null;
   productName: string;
@@ -78,6 +110,8 @@ export function ProductImages({ productId, productName }: Props) {
   const [optimized, setOptimized] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState<ProductImageDto | null>(null);
+  const [focusX, setFocusX] = useState(50);
+  const [focusY, setFocusY] = useState(50);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const sensors = useSensors(
@@ -93,6 +127,7 @@ export function ProductImages({ productId, productName }: Props) {
     }
     const data = (await res.json()) as { images: ProductImageDto[] };
     setImages(data.images);
+    setZoom((current) => current ? data.images.find((image) => image.id === current.id) ?? current : null);
     setFailed(false);
   }, [productId]);
 
@@ -113,8 +148,17 @@ export function ProductImages({ productId, productName }: Props) {
     for (const file of Array.from(files)) {
       const uploadFile = await optimizeProductImage(file);
       if (uploadFile !== file) setOptimized((count) => count + 1);
+      let fichaFile: File;
+      try {
+        fichaFile = await createFichaVariant(uploadFile);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : `No se pudo preparar «${file.name}» para la ficha.`);
+        setBusy(false);
+        return;
+      }
       const form = new FormData();
       form.set("file", uploadFile);
+      form.set("ficha", fichaFile);
       const res = await fetch(`/api/catalog/${productId}/images`, {
         method: "POST",
         body: form,
@@ -172,6 +216,31 @@ export function ProductImages({ productId, productName }: Props) {
     }
     setImages((prev) => prev.filter((i) => i.id !== image.id));
     if (zoom?.id === image.id) setZoom(null);
+  }
+
+  async function saveCrop() {
+    if (!zoom) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(zoom.url);
+      if (!response.ok) throw new Error("No se pudo leer la foto original.");
+      const blob = await response.blob();
+      const mimeType = blob.type || zoom.mimeType;
+      const extension = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
+      const source = new File([blob], `foto.${extension}`, { type: mimeType });
+      const ficha = await createFichaVariant(source, focusX, focusY);
+      const form = new FormData();
+      form.set("ficha", ficha);
+      const result = await fetch(`/api/catalog/images/${zoom.id}/ficha`, { method: "POST", body: form });
+      const payload = await result.json().catch(() => null) as { error?: { message?: string } } | null;
+      if (!result.ok) throw new Error(payload?.error?.message ?? "No se pudo guardar el encuadre.");
+      await refetch();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo guardar el encuadre.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function onDragEnd(event: DragEndEvent) {
@@ -254,7 +323,7 @@ export function ProductImages({ productId, productName }: Props) {
                 image={image}
                 index={index}
                 alt={image.altText ?? productName}
-                onZoom={() => setZoom(image)}
+                onZoom={() => { setFocusX(50); setFocusY(50); setZoom(image); }}
                 onPrimary={() => {
                   setImages((current) => current.map((item) => ({ ...item, isPrimary: item.id === image.id })));
                   void patch({ primaryId: image.id });
@@ -281,13 +350,29 @@ export function ProductImages({ productId, productName }: Props) {
           aria-modal="true"
           aria-label={`Foto ampliada de ${productName}`}
         >
-          <figure className="max-h-full max-w-3xl overflow-auto rounded-xl border bg-card p-3 shadow-2xl">
+          <figure className="max-h-full max-w-3xl overflow-auto rounded-xl border bg-card p-3 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element -- la sube el negocio ya comprimida y vive en MEDIA_DIR; el optimizador la recodificaría en cada petición. */}
             <img
               src={zoom.url}
               alt={zoom.altText ?? productName}
               className="mx-auto max-h-[70dvh] w-auto rounded-md object-contain"
             />
+            <div className="mt-3 grid gap-3 rounded-lg border bg-subtle p-3 sm:grid-cols-[160px_1fr]">
+              <div className="aspect-[4/5] overflow-hidden rounded-md bg-card">
+                {/* eslint-disable-next-line @next/next/no-img-element -- preview local del encuadre que se enviará al servidor. */}
+                <img src={zoom.url} alt="Vista previa del recorte para ficha" className="h-full w-full object-cover" style={{ objectPosition: `${focusX}% ${focusY}%` }} />
+              </div>
+              <div className="space-y-3">
+                <p className="text-xs font-medium">Encuadre de ficha · 1080 × 1350</p>
+                <label className="block text-xs text-text-2">Horizontal: {focusX}%
+                  <input aria-label="Encuadre horizontal" type="range" min="0" max="100" value={focusX} onChange={(event) => setFocusX(Number(event.target.value))} className="mt-1 block w-full" />
+                </label>
+                <label className="block text-xs text-text-2">Vertical: {focusY}%
+                  <input aria-label="Encuadre vertical" type="range" min="0" max="100" value={focusY} onChange={(event) => setFocusY(Number(event.target.value))} className="mt-1 block w-full" />
+                </label>
+                <Button size="sm" onClick={() => void saveCrop()} disabled={busy}>{busy ? "Guardando…" : "Guardar encuadre"}</Button>
+              </div>
+            </div>
             <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-text-3">
               <span>
                 {zoom.width && zoom.height ? `${zoom.width}×${zoom.height} · ` : ""}
