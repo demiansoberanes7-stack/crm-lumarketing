@@ -182,6 +182,10 @@ export function OpsOverview({
               height={252}
             />
           )}
+          <dl className="mt-4 grid grid-cols-2 gap-2">
+            <Stat label="Citas pendientes" value={loading || failed || !ops ? "—" : String(ops.agent.pendingAppointments)} />
+            <Stat label="Citas agendadas" value={loading || failed || !ops ? "—" : String(ops.agent.scheduledAppointments)} />
+          </dl>
         </Panel>
 
         <Panel title="Agente de IA" subtitle="Estado real de esta organización">

@@ -74,9 +74,10 @@ describe("dashboard: fórmulas de negocio", () => {
       { projectId: "p", estado: "pendiente", dueDate: d("2026-09-21") },
       { projectId: "p", estado: "terminado", dueDate: d("2026-09-20") },
       { projectId: "archive", estado: "pendiente", dueDate: d("2026-09-21") },
+      { projectId: null, estado: "pendiente", dueDate: d("2026-09-20") },
     ].map((t) => ({ ...t, createdAt: d("2026-09-01"), updatedAt: now, assigneeId: null })) as DashboardInput["tasks"];
     const result = buildDashboard(input, "7d", now).tasks;
-    expect(result.total).toBe(3); expect(result.overdue).toBe(1); expect(result.pendingDueSoon).toBe(1); expect(result.unassigned).toBe(2);
+    expect(result.total).toBe(4); expect(result.overdue).toBe(2); expect(result.pendingDueSoon).toBe(1); expect(result.unassigned).toBe(3);
   });
   it("no inventa retención y excluye conversaciones de pruebas y actividad fuera del período", () => {
     const input = empty();

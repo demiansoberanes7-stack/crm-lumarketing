@@ -20,6 +20,8 @@ export type OpsAgent = {
   lastAiReplyAt: string | null;
   activeConversations: number;
   handoffs24h: number;
+  pendingAppointments: number;
+  scheduledAppointments: number;
 };
 
 export type OpsSeriesPoint = {
@@ -107,7 +109,7 @@ export async function queryOps(
   const m = schema.message;
   const c = schema.conversation;
 
-  const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, quoteRows, stageRows, agentRows] =
+  const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, appointmentRow, quoteRows, stageRows, agentRows] =
     await Promise.all([
       db
         .select({
@@ -182,6 +184,21 @@ export async function queryOps(
           desc(schema.projectTask.createdAt)
         )
         .limit(8),
+      db
+        .select({
+          // `agendada` is the only open booking status: past rows are still
+          // pending completion, while future rows are upcoming appointments.
+          pending: sql<number>`count(*) filter (where ${schema.booking.status} = 'agendada' and ${schema.booking.scheduledAt} < ${now.toISOString()}::timestamp)::int`,
+          scheduled: sql<number>`count(*) filter (where ${schema.booking.status} = 'agendada' and ${schema.booking.scheduledAt} >= ${now.toISOString()}::timestamp)::int`,
+        })
+        .from(schema.booking)
+        .where(
+          and(
+            eq(schema.booking.organizationId, orgId),
+            eq(schema.booking.kind, "session"),
+            eq(schema.booking.isTest, false)
+          )
+        ),
       db
         .select({
           id: schema.quoteEvent.id,
@@ -278,6 +295,8 @@ export async function queryOps(
       lastAiReplyAt: lastAi ? new Date(lastAi).toISOString() : null,
       activeConversations: Number(conversationRow[0]?.active ?? 0),
       handoffs24h: Number(conversationRow[0]?.handoffs ?? 0),
+      pendingAppointments: Number(appointmentRow[0]?.pending ?? 0),
+      scheduledAppointments: Number(appointmentRow[0]?.scheduled ?? 0),
     },
     series,
     scheduled: schedRows.map((row) => ({

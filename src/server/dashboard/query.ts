@@ -58,7 +58,7 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
       t as (
         select id, title, estado, updated_at, created_at, due_date, assignee_id, priority from project_task
         where ${scope(schema.projectTask)} and created_at <= ${to}
-          and project_id in (select id from p where archived_at is null)
+          and archived_at is null
       ),
       q_currency as (select id, currency from quote where ${scope(schema.quote)}),
       q_cohort as (
