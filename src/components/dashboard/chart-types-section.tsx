@@ -9,6 +9,7 @@ import {
   PieChartCard,
 } from "./charts";
 import { ChartCard } from "./chart-card";
+import { useDashboardCurrency } from "./currency-context";
 
 type NamedValue = { name: string; count: number };
 type MonthlyAmount = { month: string; amount: number };
@@ -28,7 +29,9 @@ export function ChartTypesSection({
   byPriority: NamedValue[];
   incomeByMonth: MonthlyAmount[];
 }) {
-  const areaData = incomeByMonth.map((d) => ({ ...d, MXN: d.amount / 100 }));
+  const { currency, usdMxnRate } = useDashboardCurrency();
+  const divisor = 100 * (currency === "USD" ? usdMxnRate ?? 1 : 1);
+  const areaData = incomeByMonth.map((d) => ({ ...d, [currency]: d.amount / divisor }));
 
   return (
     <section data-dashboard-chart-types className="space-y-3">
@@ -95,7 +98,7 @@ export function ChartTypesSection({
         </ChartCard>
 
         <ChartCard title="Gráfica de Área · resalta volumen">
-          <AreaChartCard data={areaData} xKey="month" yKeys={["MXN"]} labels={{ MXN: "Ingresos" }} height={190} />
+          <AreaChartCard data={areaData} xKey="month" yKeys={[currency]} labels={{ [currency]: `Ingresos (${currency})` }} height={190} />
           <p className="mt-1 text-[11px] text-muted-foreground">Útil para mostrar crecimiento o acumulado.</p>
         </ChartCard>
       </div>

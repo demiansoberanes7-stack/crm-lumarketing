@@ -13,6 +13,7 @@ export function BusinessSettingsClient() {
   const router = useRouter();
   const [settings, setSettings] = useState<BusinessSettings>({
     companyName: "",
+    legalRepresentativeName: "",
     rfc: "",
     address: "",
     phone: "",
@@ -21,6 +22,7 @@ export function BusinessSettingsClient() {
     website: "",
     timezone: "America/Tijuana",
     commissionRateBps: 400,
+    usdMxnRate: null,
     fichaDesign: DEFAULT_FICHA_DESIGN,
   });
   const [loaded, setLoaded] = useState(false);
@@ -169,6 +171,17 @@ export function BusinessSettingsClient() {
             className="max-w-md"
           />
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="bs-legal-representative">Representante legal</Label>
+          <Input
+            id="bs-legal-representative"
+            maxLength={200}
+            value={settings.legalRepresentativeName}
+            onChange={(e) => update("legalRepresentativeName", e.target.value)}
+            placeholder="Nombre completo; si no se captura, el contrato lo marcará pendiente"
+            className="max-w-md"
+          />
+        </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="bs-rfc">RFC</Label>
@@ -247,6 +260,21 @@ export function BusinessSettingsClient() {
             className="max-w-md"
           />
           <p className="text-xs text-muted-foreground">Se usa para los días por defecto de agenda, pagos, gastos y reportes. Debe ser un identificador IANA, por ejemplo America/Tijuana.</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="bs-usd-mxn-rate">Tipo de cambio de referencia (MXN por 1 USD)</Label>
+          <Input
+            id="bs-usd-mxn-rate"
+            type="number"
+            min="0.0001"
+            max="100000"
+            step="0.0001"
+            value={settings.usdMxnRate ?? ""}
+            onChange={(e) => update("usdMxnRate", e.target.value === "" ? null : Number(e.target.value))}
+            placeholder="Ej. 17.25"
+            className="max-w-48"
+          />
+          <p className="text-xs text-muted-foreground">Captura la tasa vigente que quieres usar. El dashboard divide los importes en MXN entre esta tasa; no consulta un servicio externo.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="bs-address">Dirección fiscal</Label>

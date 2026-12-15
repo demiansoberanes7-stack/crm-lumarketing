@@ -1,7 +1,8 @@
 "use client";
 
 import { Clock, AlertTriangle } from "lucide-react";
-import { KpiCard, formatCurrency, formatPercent } from "../kpi-card";
+import { KpiCard, formatPercent } from "../kpi-card";
+import { useDashboardCurrency } from "../currency-context";
 import { StackedBarChart, HorizontalBarChart } from "../charts";
 import { ChartCard } from "../chart-card";
 
@@ -15,6 +16,8 @@ interface Props {
 }
 
 export function ReceivablesSection({ data }: Props) {
+  const { formatCurrency, currency, usdMxnRate } = useDashboardCurrency();
+  const scale = currency === "USD" && usdMxnRate ? 100 * usdMxnRate : 100;
   return (
     <section>
       <h2 className="mb-3 text-sm font-semibold text-muted-foreground flex items-center gap-2">
@@ -25,12 +28,12 @@ export function ReceivablesSection({ data }: Props) {
         <KpiCard title="Monto Vencido" value={formatCurrency(data.overdueAmount)} icon={<AlertTriangle />} />
       </div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-        <ChartCard title="Aging de deuda (días vencida)">
-          <StackedBarChart
-            data={[{
-              bucket: "Vencido",
-              ...Object.fromEntries(data.aging.map((a) => [a.bucket, a.amount / 100])),
-            }]}
+        <ChartCard title={`Aging de deuda (${currency}, días vencida)`}>
+            <StackedBarChart
+             data={[{
+               bucket: "Vencido",
+               ...Object.fromEntries(data.aging.map((a) => [a.bucket, a.amount / scale])),
+             }]}
             xKey="bucket" yKeys={["1-30", "31-60", "61-90", "91+"]} height={200}
           />
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -40,10 +43,10 @@ export function ReceivablesSection({ data }: Props) {
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[var(--chart-4)]" /> 91+</span>
           </div>
         </ChartCard>
-        <ChartCard title="Cuentas con mayor saldo (MXN)">
+        <ChartCard title={`Cuentas con mayor saldo (${currency})`}>
           {data.topDebtors.length > 0 ? (
             <HorizontalBarChart
-              data={data.topDebtors.map((d) => ({ name: d.concept || d.id.slice(0, 12), amount: d.amount / 100 }))}
+              data={data.topDebtors.map((d) => ({ name: d.concept || d.id.slice(0, 12), amount: d.amount / scale }))}
               yKey="name" xKey="amount" height={200}
             />
           ) : (

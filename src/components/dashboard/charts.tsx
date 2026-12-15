@@ -327,7 +327,7 @@ export function StackedBarChart({ data, xKey, yKeys, height = 250 }: ChartProps 
 }
 
 /** Funnel chart (horizontal neon bars) with per-stage conversion %. */
-export function FunnelChart({ data, height = 200 }: { data: { stage: string; value: number }[]; height?: number }) {
+export function FunnelChart({ data, height = 200, formatValue = (value) => String(value) }: { data: { stage: string; value: number }[]; height?: number; formatValue?: (value: number) => string }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <div className="space-y-2" style={{ minHeight: height }}>
@@ -348,7 +348,7 @@ export function FunnelChart({ data, height = 200 }: { data: { stage: string; val
                 }}
               />
             </div>
-            <span className="w-8 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">{d.value}</span>
+            <span className="w-24 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">{formatValue(d.value)}</span>
             <span className="w-10 shrink-0 text-right text-[10px] font-semibold tabular-nums text-foreground">
               {conv != null ? `${conv.toFixed(0)}%` : "—"}
             </span>

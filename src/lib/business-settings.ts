@@ -63,6 +63,7 @@ export const DEFAULT_FICHA_DESIGN: FichaDesign = {
 
 export type BusinessSettings = {
   companyName: string;
+  legalRepresentativeName: string;
   rfc: string;
   address: string;
   phone: string;
@@ -72,11 +73,14 @@ export type BusinessSettings = {
   timezone: string;
   /** Honorario comercial general, en puntos base (400 = 4%). */
   commissionRateBps: number;
+  /** Pesos mexicanos por dólar estadounidense para conversiones del dashboard. */
+  usdMxnRate: number | null;
   fichaDesign: FichaDesign;
 };
 
 export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = {
   companyName: "",
+  legalRepresentativeName: "",
   rfc: "",
   address: "",
   phone: "",
@@ -85,6 +89,7 @@ export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = {
   website: "",
   timezone: "America/Tijuana",
   commissionRateBps: 400,
+  usdMxnRate: null,
   fichaDesign: DEFAULT_FICHA_DESIGN,
 };
 
@@ -134,6 +139,7 @@ export function normalizeBusinessSettings(
 ): BusinessSettings {
   return {
     companyName: input?.companyName?.trim().slice(0, 200) ?? DEFAULT_BUSINESS_SETTINGS.companyName,
+    legalRepresentativeName: input?.legalRepresentativeName?.trim().slice(0, 200) ?? DEFAULT_BUSINESS_SETTINGS.legalRepresentativeName,
     rfc: input?.rfc?.trim().slice(0, 20) ?? DEFAULT_BUSINESS_SETTINGS.rfc,
     address: input?.address?.trim().slice(0, 500) ?? DEFAULT_BUSINESS_SETTINGS.address,
     phone: input?.phone?.trim().slice(0, 30) ?? DEFAULT_BUSINESS_SETTINGS.phone,
@@ -146,6 +152,9 @@ export function normalizeBusinessSettings(
     commissionRateBps: Number.isFinite(input?.commissionRateBps)
       ? Math.max(0, Math.min(10000, Math.round(Number(input?.commissionRateBps))))
       : DEFAULT_BUSINESS_SETTINGS.commissionRateBps,
+    usdMxnRate: typeof input?.usdMxnRate === "number" && Number.isFinite(input.usdMxnRate) && input.usdMxnRate > 0 && input.usdMxnRate <= 100000
+      ? input.usdMxnRate
+      : null,
     fichaDesign: normalizeFichaDesign(input?.fichaDesign),
   };
 }

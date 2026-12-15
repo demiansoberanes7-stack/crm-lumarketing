@@ -163,7 +163,8 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
     negotiating: negotiatingOffers.length,
     accepted: offerRows.filter((offer) => offer.status === "aceptada").length,
     rejected: offerRows.filter((offer) => offer.status === "rechazada").length,
-    currentValue: sum(negotiatingOffers, (offer) => offer.currentAmountCents),
+    currentValue: sum(negotiatingOffers.filter((offer) => offer.currency === "MXN"), (offer) => offer.currentAmountCents),
+    excludedCurrency: negotiatingOffers.filter((offer) => offer.currency !== "MXN").length,
   };
   return {
     period: label, range: { from: from.toISOString(), to: to.toISOString(), timezone: "UTC" }, currency: "MXN",

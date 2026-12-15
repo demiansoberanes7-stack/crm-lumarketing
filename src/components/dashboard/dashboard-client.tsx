@@ -14,10 +14,11 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { KpiCard, formatCurrency, formatPercent } from "./kpi-card";
+import { KpiCard, formatPercent } from "./kpi-card";
 import { HealthSection } from "./health-section";
 import { AdsMetricsSection } from "./ads-section";
 import { OriginLegend, OriginGroup } from "./metric-badge";
+import { DashboardCurrencyProvider, dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
 
 // Todo lo que dibuja con recharts se pide aparte (ssr: false): el dashboard es
 // "use client" y sus hijos solo cargan datos en el navegador, así que el
@@ -66,6 +67,7 @@ function Department({ id, title, icon, defaultOpen = true, children }: {
 }
 
 interface DashboardData {
+  usdMxnRate: number | null;
   period: string;
   range: { from: string; to: string; timezone: string };
   projects: {
@@ -114,7 +116,7 @@ interface DashboardData {
     total: number; active: number; newThisPeriod: number; prospectsNewThisPeriod: number; activityRate: number | null;
     bySource: { name: string; count: number }[];
   };
-  offers: { total: number; negotiating: number; accepted: number; rejected: number; currentValue: number };
+  offers: { total: number; negotiating: number; accepted: number; rejected: number; currentValue: number; excludedCurrency: number };
   gantt: {
     projects: { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[];
     tasks: { id: string; title: string; status: string; priority: string | null; startDate: string; endDate: string | null }[];
@@ -142,9 +144,10 @@ const PERIODS = [
   { value: "1y", label: "1 año" },
 ];
 
-export function DashboardClient({ userName }: { userName: string }) {
+export function DashboardClient({ userName, organizationId }: { userName: string; organizationId: string }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [period, setPeriod] = useState("30d");
+  const [currency, setCurrency] = useState<DashboardCurrency>("MXN");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -161,6 +164,13 @@ export function DashboardClient({ userName }: { userName: string }) {
   }, [period]);
 
   useEffect(() => { const controller = new AbortController(); void fetchData(controller.signal); return () => controller.abort(); }, [fetchData]);
+
+  useEffect(() => {
+    try {
+      if (data?.usdMxnRate && window.localStorage.getItem(`dashboard.currency:${organizationId}`) === "USD") setCurrency("USD");
+      else if (!data?.usdMxnRate) setCurrency("MXN");
+    } catch { /* preferencia opcional */ }
+  }, [organizationId, data?.usdMxnRate]);
 
   if (loading) {
     return (
@@ -182,7 +192,9 @@ export function DashboardClient({ userName }: { userName: string }) {
 
   if (!data) return null;
 
+  const formatMoney = (cents: number) => dashboardCurrencyValue(cents, currency, data.usdMxnRate);
   return (
+    <DashboardCurrencyProvider value={{ currency, usdMxnRate: data.usdMxnRate, formatCurrency: formatMoney }}>
     <div className="flex h-full flex-col overflow-y-auto">
       {/* Cabecera discreta: contexto del módulo y el período. El saludo vive
           dentro del contenido, no aquí. */}
@@ -190,36 +202,34 @@ export function DashboardClient({ userName }: { userName: string }) {
         <div className="min-w-0">
           <p className="kicker">Inicio</p>
           <p className="truncate text-[12.5px] text-text-2">
-            {data.period} · {data.range.from.slice(0, 10)} a {data.range.to.slice(0, 10)} (UTC) · MXN
+            {data.period} · {data.range.from.slice(0, 10)} a {data.range.to.slice(0, 10)} (UTC) · {currency}
           </p>
         </div>
-        <div
-          role="group"
-          aria-label="Período del panel"
-          className="flex items-center gap-0.5 rounded-lg border border-border bg-subtle p-0.5"
-        >
-          {PERIODS.map((p) => (
-            <button
-              key={p.value}
-              type="button"
-              onClick={() => setPeriod(p.value)}
-              aria-pressed={period === p.value}
-              className={cn(
-                "min-h-9 rounded-md px-2.5 text-[12px] font-medium transition-colors duration-150",
-                period === p.value
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-text-2 hover:text-foreground"
-              )}
-            >
-              {p.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Período del panel" className="flex items-center gap-0.5 rounded-lg border border-border bg-subtle p-0.5">
+            {PERIODS.map((p) => (
+              <button key={p.value} type="button" onClick={() => setPeriod(p.value)} aria-pressed={period === p.value} className={cn("min-h-9 rounded-md px-2.5 text-[12px] font-medium transition-colors duration-150", period === p.value ? "bg-background text-foreground shadow-xs" : "text-text-2 hover:text-foreground")}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <label className="sr-only" htmlFor="dashboard-currency">Moneda de métricas</label>
+          <select id="dashboard-currency" aria-label="Moneda de métricas" value={currency} disabled={!data.usdMxnRate} onChange={(event) => {
+            const next = event.target.value as DashboardCurrency;
+            setCurrency(next);
+            try { window.localStorage.setItem(`dashboard.currency:${organizationId}`, next); } catch { /* preferencia opcional */ }
+          }} className="h-9 rounded-lg border border-border bg-background px-2 text-xs font-semibold">
+            <option value="MXN">MXN</option>
+            <option value="USD" disabled={!data.usdMxnRate}>USD</option>
+          </select>
         </div>
       </header>
 
       <div className="flex-1 space-y-4 p-4 sm:p-6">
         <OpsOverview
           period={period}
+          currency={currency}
+          usdMxnRate={data.usdMxnRate}
           userName={userName}
           kpis={{
             newProspects: data.contacts.prospectsNewThisPeriod,
@@ -242,13 +252,13 @@ export function DashboardClient({ userName }: { userName: string }) {
         {/* ── DIRECCIÓN / GENERAL ─────────────── */}
         <Department id="dir" title="Dirección · General" icon={<Building2 className="h-4 w-4" />}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <KpiCard title="Ingresos" value={formatCurrency(data.payments.grossIncome)} icon={<DollarSign />} />
-            <KpiCard title="Gastos" value={formatCurrency(data.expenses.total)} />
-            <KpiCard title="Resultado de caja" value={formatCurrency(data.profitability.netIncome)}
+            <KpiCard title="Ingresos" value={formatMoney(data.payments.grossIncome)} icon={<DollarSign />} />
+            <KpiCard title="Gastos" value={formatMoney(data.expenses.total)} />
+            <KpiCard title="Resultado de caja" value={formatMoney(data.profitability.netIncome)}
               trend={data.profitability.netIncome === 0 ? "neutral" : data.profitability.netIncome > 0 ? "up" : "down"}
               trendValue={`${formatPercent(data.profitability.margin)} margen`} />
-            <KpiCard title="Por Cobrar" value={formatCurrency(data.receivables.totalPending)} subtitle={`${data.receivables.overdueCount} vencidos`} />
-            <KpiCard title="Margen de contribución" value={formatCurrency(data.margin.contribution)}
+            <KpiCard title="Por Cobrar" value={formatMoney(data.receivables.totalPending)} subtitle={`${data.receivables.overdueCount} vencidos`} />
+            <KpiCard title="Margen de contribución" value={formatMoney(data.margin.contribution)}
               subtitle={data.margin.contributionPct != null ? `${formatPercent(data.margin.contributionPct)} tras costos de servicio` : "Sin costos de servicio"} />
             <KpiCard title="Proyectos activos" value={data.projects.active} subtitle={`${data.projects.archived} archivados`} />
           </div>
@@ -267,15 +277,15 @@ export function DashboardClient({ userName }: { userName: string }) {
         {/* ── COMERCIAL / VENTAS ───────────────── */}
         <Department id="com" title="Comercial · Ventas" icon={<ShoppingBag className="h-4 w-4" />} defaultOpen={false}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <KpiCard title="Ticket promedio" value={formatCurrency(data.quotes.avgTicket)} subtitle="cotizaciones aprobadas" />
+            <KpiCard title="Ticket promedio" value={formatMoney(data.quotes.avgTicket)} subtitle="cotizaciones aprobadas" />
             <KpiCard title="Tasa de aprobación" value={formatPercent(data.quotes.approvalRate)} subtitle={`${data.quotes.approved}/${data.quotes.sent} enviadas`} />
-            <KpiCard title="Pipeline vigente" value={formatCurrency(data.quotes.pipelineValue)} subtitle="borrador + enviadas" />
+            <KpiCard title="Pipeline vigente" value={formatMoney(data.quotes.pipelineValue)} subtitle="borrador + enviadas" />
             <KpiCard title="Velocidad de cierre" value={data.velocity.avgDaysToClose > 0 ? `${data.velocity.avgDaysToClose.toFixed(0)} d` : "N/D"}
               subtitle={data.velocity.closedThisPeriod > 0 ? `${data.velocity.closedThisPeriod} cerrados · (${data.velocity.fastestCloseDays.toFixed(0)}–${data.velocity.slowestCloseDays.toFixed(0)} d)` : "Sin cierres en el período"} />
             <KpiCard title="Ofertas en negociación" value={data.offers.negotiating} subtitle={`${data.offers.accepted} aceptadas · ${data.offers.rejected} rechazadas`} />
-            <KpiCard title="Monto en ofertas" value={formatCurrency(data.offers.currentValue)} subtitle={`${data.offers.total} ofertas registradas`} />
+            <KpiCard title="Monto en ofertas" value={formatMoney(data.offers.currentValue)} subtitle={`${data.offers.excludedCurrency} en otras monedas excluidas · ${data.offers.total} ofertas`} />
           </div>
-          <FunnelSection title="Embudo comercial" stages={data.funnels.commercial}
+          <FunnelSection title={`Embudo comercial (${currency})`} stages={data.funnels.commercial} formatValue={formatMoney}
             hint="De nuevos prospectos a cliente activo. Haz clic en una etapa para ver la caída." />
           <QuotesSection data={data.quotes} />
           <CommercialSection period={period} />
@@ -317,5 +327,6 @@ export function DashboardClient({ userName }: { userName: string }) {
         </Department>
       </div>
     </div>
+    </DashboardCurrencyProvider>
   );
 }

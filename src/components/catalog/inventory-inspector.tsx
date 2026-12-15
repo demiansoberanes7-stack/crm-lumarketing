@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bath, BedDouble, Car, Download, MapPin, Pencil, Ruler, Send, Trash2 } from "lucide-react";
+import { Bath, BedDouble, Car, Download, MapPin, Pencil, Ruler, Send, Trash2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { InspectorHeader, InspectorPanel } from "@/components/inspector-panel";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 import { inventoryCodeFromId } from "@/lib/catalog/code";
+import { MemberPicker, type CrmMember } from "@/components/member-picker";
 
 export type InventoryProduct = {
   id: string;
@@ -25,6 +26,7 @@ export type InventoryProduct = {
   stock: number | null;
   commissionRateBps: number | null;
   available: boolean;
+  assignedUserId: string | null;
   primaryImage: ProductImageDto | null;
   images: ProductImageDto[];
   costSummary: { totalCostCents: number; lineCount: number } | null;
@@ -56,6 +58,10 @@ export function InventoryInspector({
   onDownload,
   onDelete,
   onStatusChange,
+  members,
+  isAdmin,
+  onAdvisorChange,
+  error,
 }: {
   product: InventoryProduct | null;
   open: boolean;
@@ -65,8 +71,13 @@ export function InventoryInspector({
   onDownload: () => void;
   onDelete: () => void;
   onStatusChange: (status: (typeof INVENTARIO_ESTADOS)[number]) => void;
+  members: CrmMember[];
+  isAdmin: boolean;
+  onAdvisorChange: (userId: string | null) => void;
+  error: string;
 }) {
   const [activeImage, setActiveImage] = useState(0);
+  const [imageOpen, setImageOpen] = useState(false);
   if (!product) return null;
   const images = product.images.length ? product.images : product.primaryImage ? [product.primaryImage] : [];
   const currentImage = images[Math.min(activeImage, Math.max(images.length - 1, 0))];
@@ -75,7 +86,8 @@ export function InventoryInspector({
   const mapUrl = isProperty && location !== "—"
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
     : null;
-  const advisor = value(product, ["asesor", "advisor", "agente"]);
+  const assignedMember = members.find((member) => member.userId === product.assignedUserId);
+  const advisor = assignedMember ? assignedMember.name || assignedMember.email : value(product, ["asesor", "advisor", "agente"]);
   const operation = value(product, ["operación", "operacion", "operation"]);
   const propertySpecs: Array<{ Icon: LucideIcon; label: string; text: string }> = [
     { Icon: Ruler, label: "Superficie", text: value(product, ["m²", "m2", "superficie"]) },
@@ -101,9 +113,17 @@ export function InventoryInspector({
         <div className="space-y-5">
           {currentImage ? (
             <div className="space-y-2">
-              <div className="aspect-[16/10] overflow-hidden rounded-xl border bg-subtle">
+              <button type="button" onClick={() => setImageOpen(true)} aria-label={`Ampliar foto de ${product.name}`} className="block aspect-[108/190] w-full overflow-hidden rounded-xl border bg-subtle">
                 <img src={currentImage.url} alt={currentImage.altText ?? product.name} className="h-full w-full object-cover" />
-              </div>
+                <span className="sr-only">Abrir fotografía en grande</span>
+              </button>
+              {imageOpen && (
+                <div role="dialog" aria-modal="true" aria-label={`Fotografía de ${product.name}`} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4" onClick={() => setImageOpen(false)}>
+                  <button type="button" aria-label="Cerrar fotografía" onClick={() => setImageOpen(false)} className="absolute right-4 top-4 rounded-full bg-black/60 p-3 text-white hover:bg-black/80"><X className="h-6 w-6" /></button>
+                  <img src={currentImage.url} alt={currentImage.altText ?? product.name} className="max-h-full max-w-full object-contain" onClick={(event) => event.stopPropagation()} />
+                </div>
+              )}
+            </div>
               {images.length > 1 && (
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.map((image, index) => (
@@ -124,8 +144,10 @@ export function InventoryInspector({
             {!product.available && <Badge variant="secondary">Archivado</Badge>}
             <label className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground">
               Estatus
-                 <select aria-label="Cambiar estatus" value={product.estado} onChange={(event) => onStatusChange(event.target.value as (typeof INVENTARIO_ESTADOS)[number])} className="rounded-md border bg-card px-2 py-1 text-xs text-foreground">
-                {INVENTARIO_ESTADOS.map((status) => <option key={status} value={status}>{status}</option>)}
+              <select aria-label="Cambiar estatus" value={(["disponible", "reservado", "vendido"] as string[]).includes(product.estado) ? product.estado : "disponible"} onChange={(event) => onStatusChange(event.target.value as (typeof INVENTARIO_ESTADOS)[number])} className="rounded-md border bg-card px-2 py-1 text-xs text-foreground">
+                <option value="reservado">Apartado</option>
+                <option value="disponible">Disponible</option>
+                <option value="vendido">Vendido</option>
               </select>
             </label>
           </div>
@@ -151,7 +173,12 @@ export function InventoryInspector({
             <h3 className="text-sm font-semibold">Información</h3>
             {isProperty && <Detail label="Ubicación" value={location} icon={<MapPin className="h-4 w-4" />} />}
             {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline">Abrir ubicación en Google Maps</a>}
-            {isProperty && <Detail label="Asesor" value={advisor} icon={<ContactAvatar name={advisor} seed={product.id} size="sm" />} />}
+            {isProperty && (isAdmin ? (
+              <div className="space-y-1">
+                <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" emptyLabel="Sin asesor asignado" />
+                {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+              </div>
+            ) : <Detail label="Asesor" value={advisor} icon={<ContactAvatar name={advisor} seed={product.id} size="sm" />} />)}
             {product.linkedContactName && <Detail label="Contacto relacionado" value={product.linkedContactName} />}
             {product.websiteUrl && <Detail label="Sitio web" value={product.websiteUrl} />}
             <Detail label="Código" value={code(product)} />

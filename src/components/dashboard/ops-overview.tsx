@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { OpsData } from "@/server/dashboard/ops";
 import { cn } from "@/lib/utils";
+import type { DashboardCurrency } from "./currency-context";
 
 /**
  * Inicio al estilo panel de operaciones.
@@ -40,10 +41,14 @@ export function OpsOverview({
   period,
   kpis,
   userName,
+  currency = "MXN",
+  usdMxnRate = null,
 }: {
   period: string;
   kpis: OverviewKpis;
   userName: string;
+  currency?: DashboardCurrency;
+  usdMxnRate?: number | null;
 }) {
   const [ops, setOps] = useState<OpsData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -142,8 +147,8 @@ export function OpsOverview({
         <Metric
           icon={<Wallet className="h-4 w-4" />}
           label="Ingresos registrados"
-          value={money(kpis.grossIncome)}
-          hint={`Egresos ${money(kpis.grossExpenses)} · Neto ${money(kpis.netIncome)}`}
+          value={money(kpis.grossIncome, currency, usdMxnRate)}
+          hint={`Egresos ${money(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${money(kpis.netIncome, currency, usdMxnRate)}`}
         />
       </div>
 
@@ -485,12 +490,13 @@ function ListSkeleton() {
   );
 }
 
-function money(value: number) {
+function money(value: number, currency: DashboardCurrency, usdMxnRate: number | null) {
+  const converted = currency === "USD" && usdMxnRate ? value / usdMxnRate : value;
   return new Intl.NumberFormat("es-MX", {
     style: "currency",
-    currency: "MXN",
+    currency,
     maximumFractionDigits: 0,
-  }).format(value);
+  }).format(converted);
 }
 
 function timeAgo(iso: string) {

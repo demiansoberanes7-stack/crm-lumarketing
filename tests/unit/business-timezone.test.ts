@@ -13,3 +13,15 @@ describe("zona horaria de la empresa", () => {
       .toBe("America/Tijuana");
   });
 });
+
+describe("tasa de referencia USD/MXN", () => {
+  it("no inventa una tasa por defecto y conserva una tasa manual positiva", () => {
+    expect(DEFAULT_BUSINESS_SETTINGS.usdMxnRate).toBeNull();
+    expect(normalizeBusinessSettings({ usdMxnRate: 17.25 }).usdMxnRate).toBe(17.25);
+  });
+
+  it("rechaza tasas no positivas o fuera del límite", () => {
+    expect(normalizeBusinessSettings({ usdMxnRate: 0 }).usdMxnRate).toBeNull();
+    expect(normalizeBusinessSettings({ usdMxnRate: 100001 }).usdMxnRate).toBeNull();
+  });
+});

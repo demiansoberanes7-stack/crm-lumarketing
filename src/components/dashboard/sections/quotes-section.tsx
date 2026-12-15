@@ -1,7 +1,8 @@
 "use client";
 
 import { FileText } from "lucide-react";
-import { KpiCard, formatCurrency, formatPercent } from "../kpi-card";
+import { KpiCard, formatPercent } from "../kpi-card";
+import { useDashboardCurrency } from "../currency-context";
 import { FunnelChart, LineChartCard, PieChartCard } from "../charts";
 import { ChartCard } from "../chart-card";
 
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function QuotesSection({ data }: Props) {
+  const { formatCurrency, currency } = useDashboardCurrency();
   return (
     <section>
       <h2 className="mb-3 text-sm font-semibold text-muted-foreground flex items-center gap-2">
@@ -27,7 +29,7 @@ export function QuotesSection({ data }: Props) {
         <KpiCard title="Descuento Promedio" value={formatCurrency(data.avgDiscount)} />
         <KpiCard title="Enviadas" value={data.sent} />
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">Cohorte por fecha de creación, sin archivadas. Enviadas incluye aceptadas, rechazadas y expiradas. {data.excludedCurrency > 0 && `${data.excludedCurrency} cotizaciones en otras monedas excluidas de los KPIs MXN.`}</p>
+      <p className="mb-3 text-xs text-muted-foreground">Cohorte por fecha de creación, sin archivadas. Enviadas incluye aceptadas, rechazadas y expiradas. {data.excludedCurrency > 0 && `${data.excludedCurrency} cotizaciones en monedas distintas de MXN fueron excluidas del cálculo.`} {currency === "USD" && "Los importes MXN incluidos se convierten con la tasa de referencia del negocio."}</p>
       <div className="grid min-w-0 gap-4 lg:grid-cols-3">
         <ChartCard title="Embudo de conversión">
           <FunnelChart data={[

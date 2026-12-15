@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 import { Badge } from "@/components/ui/badge";
-import type { CrmMember } from "@/components/member-picker";
+import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
@@ -97,7 +97,7 @@ function ProductGallery({ product }: { product: Product }) {
 
   return (
     <div data-inventario-galeria>
-      <div className="relative h-40 w-full overflow-hidden border-b bg-subtle">
+      <div className="relative aspect-[108/190] w-full overflow-hidden border-b bg-subtle">
         {/* eslint-disable-next-line @next/next/no-img-element -- la foto vive en MEDIA_DIR con dimensiones arbitrarias y el negocio la sube ya comprimida; pasarla por el optimizador recodifica en cada petición y invalida la caché cada vez que cambia la portada. */}
         <img
            src={current.fichaUrl ?? current.url}
@@ -173,7 +173,9 @@ function productLocation(product: Product): string {
   return charValue(product, ["ubicación", "ubicacion", "location", "ciudad"]) ?? "Sin ubicación";
 }
 
-function productAdvisor(product: Product): string {
+function productAdvisor(product: Product, members: CrmMember[] = []): string {
+  const member = members.find((candidate) => candidate.userId === product.assignedUserId);
+  if (member) return member.name || member.email;
   return charValue(product, ["asesor", "advisor", "agente"]) ?? "Sin asesor asignado";
 }
 
@@ -207,6 +209,7 @@ function inventoryStatusStyle(estado: string): { color: string; backgroundColor:
 
 function statusLabel(estado: string): string {
   if (!estado) return "Sin estado";
+  if (estado.toLowerCase() === "reservado") return "Apartado";
   return estado.charAt(0).toUpperCase() + estado.slice(1);
 }
 
@@ -593,6 +596,7 @@ export function CatalogClient({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [inspectorError, setInspectorError] = useState("");
 
   const refetch = useCallback(async () => {
     const res = await fetch("/api/catalog").catch(() => null);
@@ -737,6 +741,7 @@ export function CatalogClient({
   }
 
   async function cambiarEstado(product: Product, estado: (typeof INVENTARIO_ESTADOS)[number]) {
+    setInspectorError("");
     const archivado = ["vendido", "rentado", "retirado", "borrador"].includes(estado);
     setProducts((current) => current.map((item) =>
       item.id === product.id ? { ...item, estado, available: !archivado } : item
@@ -746,11 +751,27 @@ export function CatalogClient({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ estado, available: !archivado }),
     }).catch(() => null);
-    if (!res?.ok) setFormError("No se pudo cambiar el estado. Intenta de nuevo.");
+    if (!res?.ok) setInspectorError("No se pudo cambiar el estado. Intenta de nuevo.");
+    await refetch();
+  }
+
+  async function cambiarAsesor(product: Product, assignedUserId: string | null) {
+    setInspectorError("");
+    const res = await fetch(`/api/catalog/${product.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ assignedUserId }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setInspectorError("No se pudo cambiar el asesor asignado. Intenta de nuevo.");
+      return;
+    }
+    setSelectedProduct((current) => current?.id === product.id ? { ...current, assignedUserId } : current);
     await refetch();
   }
 
   function selectProduct(product: Product) {
+    setInspectorError("");
     setSelectedProduct(product);
   }
 
@@ -790,7 +811,7 @@ export function CatalogClient({
       productSubtipo(product),
       productOperation(product),
       productFinanciamiento(product),
-      productAdvisor(product),
+      productAdvisor(product, members),
       statusLabel(product.estado),
       product.currency,
       String(Math.round(product.price / 100)),
@@ -808,7 +829,7 @@ export function CatalogClient({
       return false;
     }
     if (estatus !== "todos" && product.estado !== estatus) return false;
-    if (showProperties && asesor !== "todos" && productAdvisor(product) !== asesor) return false;
+    if (showProperties && asesor !== "todos" && productAdvisor(product, members) !== asesor) return false;
     const min = precioMin ? Number(precioMin) * 100 : null;
     const max = precioMax ? Number(precioMax) * 100 : null;
     if (min !== null && product.price < min) return false;
@@ -980,7 +1001,7 @@ export function CatalogClient({
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productOperation(p) : "—"}</td>}
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productLocation(p) : "—"}</td>}
                     <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
-                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productAdvisor(p) : "—"}</td>}
+                      {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productAdvisor(p, members) : "—"}</td>}
                       {showProperties && isAdmin && <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">{p.tipo === "inmueble" ? `${formatMXN(commissionCentsOf(p))} · ${((p.commissionRateBps ?? 0) / 100).toFixed(2)}%` : "—"}</td>}
                     {mode === "productos" && <td className="px-3 py-2 tabular-nums">{p.stock ?? "Consultar"}</td>}
                     <td className="px-3 py-2">
@@ -1140,9 +1161,9 @@ export function CatalogClient({
 
                    {p.tipo === "inmueble" ? <div className="mt-auto flex items-center justify-between gap-3 border-t pt-2">
                      <div className="flex min-w-0 items-center gap-2">
-                       <ContactAvatar name={productAdvisor(p)} seed={p.id} size="sm" />
+                       <ContactAvatar name={productAdvisor(p, members)} seed={p.id} size="sm" />
                        <div className="min-w-0">
-                         <p className="truncate text-xs font-medium">{productAdvisor(p)}</p>
+                         <p className="truncate text-xs font-medium">{productAdvisor(p, members)}</p>
                          <p className="text-[10px] text-muted-foreground">Asesor asignado</p>
                        </div>
                      </div>
@@ -1169,6 +1190,10 @@ export function CatalogClient({
         onSend={compact ? undefined : () => { if (selectedProduct) { setSendingProduct(selectedProduct); setSelectedProduct(null); } }}
         onDownload={() => { if (selectedProduct) void descargarFicha(selectedProduct); }}
         onDelete={() => { if (selectedProduct) void deleteProduct(selectedProduct.id); }}
+        members={members}
+        isAdmin={isAdmin}
+        error={inspectorError}
+        onAdvisorChange={(userId) => { if (selectedProduct) void cambiarAsesor(selectedProduct, userId); }}
         onStatusChange={(status) => {
           if (!selectedProduct) return;
           const next = status as (typeof INVENTARIO_ESTADOS)[number];
