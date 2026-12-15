@@ -97,7 +97,7 @@ function ProductGallery({ product }: { product: Product }) {
 
   return (
     <div data-inventario-galeria>
-      <div className="relative aspect-[108/190] w-full overflow-hidden border-b bg-subtle">
+      <div className="relative aspect-[16/9] w-full overflow-hidden border-b bg-subtle">
         {/* eslint-disable-next-line @next/next/no-img-element -- la foto vive en MEDIA_DIR con dimensiones arbitrarias y el negocio la sube ya comprimida; pasarla por el optimizador recodifica en cada petición y invalida la caché cada vez que cambia la portada. */}
         <img
            src={current.fichaUrl ?? current.url}
@@ -248,10 +248,10 @@ function InventoryStatusSelect({
         aria-label={`Cambiar estado de ${product.name}`}
         title="Cambiar estado"
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-        value={product.estado}
+        value={product.tipo === "inmueble" && !(["disponible", "reservado", "vendido"] as string[]).includes(product.estado) ? "disponible" : product.estado}
         onChange={(event) => onChange(event.target.value as (typeof INVENTARIO_ESTADOS)[number])}
       >
-        {INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{statusLabel(estado)}</option>)}
+        {(product.tipo === "inmueble" ? ["disponible", "reservado", "vendido"] : INVENTARIO_ESTADOS).map((estado) => <option key={estado} value={estado}>{estado === "disponible" ? "Venta" : statusLabel(estado)}</option>)}
       </select>
     </label>
   );
@@ -1501,8 +1501,8 @@ export function CatalogClient({
                           {form.tipo === "inmueble" ? <>
                             {!(["disponible", "apartado", "rentado"] as string[]).includes(form.estado) && <option value={form.estado} disabled>{statusLabel(form.estado)} · No disponible</option>}
                             <option value="disponible">Venta</option>
-                            <option value="apartado">Apartado</option>
-                            <option value="rentado">Rentado</option>
+                            <option value="reservado">Apartado</option>
+                            <option value="vendido">Vendido</option>
                           </> : INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
                         </select>
                       </div>

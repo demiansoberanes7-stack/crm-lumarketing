@@ -139,12 +139,42 @@ describe("Ajustes de operación", () => {
     expect(schemaGuard).toContain("CREATE TABLE IF NOT EXISTS contact_consent_event");
   });
 
-  it("ofrece avatares vectoriales, incluido el lobo", () => {
+  it("ofrece avatares vectoriales, incluido el oso, y conserva el lobo guardado", () => {
     const nav = read("src/components/app-nav.tsx");
     const route = read("src/app/api/settings/avatar/route.ts");
-    expect(nav).toContain('{ id: "wolf", Icon: WolfIcon, label: "Lobo" }');
+    expect(nav).toContain('{ id: "bear", Icon: BearIcon, label: "Osito" }');
+    expect(nav).toContain('value === "wolf" ? "bear" : value');
     expect(nav).toContain("<AvatarIcon className=");
     expect(nav).not.toContain("emoji:");
+    expect(route).toContain('"bear"');
     expect(route).toContain('"wolf"');
+  });
+
+  it("mantiene las tres opciones comerciales de inmuebles y fotos horizontales", () => {
+    const catalog = read("src/components/catalog/catalog-client.tsx");
+    const inspector = read("src/components/catalog/inventory-inspector.tsx");
+    expect(catalog).toContain('aspect-[16/9]');
+    expect(catalog).toContain('<option value="disponible">Venta</option>');
+    expect(catalog).toContain('<option value="reservado">Apartado</option>');
+    expect(catalog).toContain('<option value="vendido">Vendido</option>');
+    expect(catalog).not.toContain('<option value="rentado">Rentado</option>');
+    expect(inspector).toContain('aspect-[16/9]');
+    expect(read("src/components/inspector-panel.tsx")).toContain('max-w-[480px]');
+  });
+
+  it("muestra el conteo de ingresos y permite cambiar MXN/USD en su tarjeta", () => {
+    const overview = read("src/components/dashboard/ops-overview.tsx");
+    const dashboard = read("src/components/dashboard/dashboard-client.tsx");
+    expect(overview).toContain('aria-label="Moneda de ingresos registrados"');
+    expect(overview).toContain('kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"');
+    expect(dashboard).toContain('incomeCount: data.payments.count');
+  });
+
+  it("incluye los artículos en las cotizaciones para evitar un fallo al filtrar", () => {
+    const service = read("src/server/quotes/service.ts");
+    const client = read("src/components/quotes/quotes-client.tsx");
+    expect(service).toContain('itemsByQuote.get(row.id) ?? []');
+    expect(client).toContain('Array.isArray(quote.items) ? quote.items : []');
+    expect(client).toContain('Array.isArray(data?.quotes)');
   });
 });

@@ -49,11 +49,15 @@ export function tooltipTop(
   return item.top - aside.top + item.height / 2;
 }
 
-function WolfIcon({ className, strokeWidth = 1.8 }: { className?: string; strokeWidth?: number }) {
+function BearIcon({ className, strokeWidth = 1.8 }: { className?: string; strokeWidth?: number }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m4 4 5 3a8 8 0 0 1 6 0l5-3-1 7a8 8 0 0 1 1 3.5 8 8 0 0 1-16 0A8 8 0 0 1 5 11L4 4Z" />
-      <path d="M8.5 12.5h.01M15.5 12.5h.01M9.5 17c1.5 1 3.5 1 5 0M10 15l2 1 2-1" />
+      <circle cx="6.2" cy="7" r="2.5" />
+      <circle cx="17.8" cy="7" r="2.5" />
+      <path d="M4 13a8 8 0 1 1 16 0v1a8 8 0 0 1-16 0v-1Z" />
+      <path d="M9 12h.01M15 12h.01" />
+      <ellipse cx="12" cy="15" rx="3.5" ry="2.5" />
+      <path d="M11 14.5a1 1 0 0 1 2 0M10 17c1.2.8 2.8.8 4 0" />
     </svg>
   );
 }
@@ -63,13 +67,13 @@ const AVATARS = [
   { id: "fox", Icon: PawPrint, label: "Zorro" },
   { id: "lion", Icon: Crown, label: "León" },
   { id: "dog", Icon: Dog, label: "Perro" },
-  { id: "wolf", Icon: WolfIcon, label: "Lobo" },
+  { id: "bear", Icon: BearIcon, label: "Osito" },
 ] as const;
 
 type AvatarId = (typeof AVATARS)[number]["id"];
 
 function avatarOption(value: string | null | undefined) {
-  return AVATARS.find((option) => option.id === value) ?? null;
+  return AVATARS.find((option) => option.id === (value === "wolf" ? "bear" : value)) ?? null;
 }
 
 export function AppNav({

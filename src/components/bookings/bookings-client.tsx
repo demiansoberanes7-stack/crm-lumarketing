@@ -555,7 +555,7 @@ function UpcomingBookings({
             }).format(new Date(booking.scheduledAtUtc));
             const details = [booking.contact?.name, booking.assigneeName].filter(Boolean).join(" · ");
             const statusColor = booking.status === "agendada"
-              ? "bg-info-tint text-info"
+              ? "bg-warning-tint text-warning-text"
               : booking.status === "realizada"
                 ? "bg-success-tint text-success-text"
                 : booking.status === "no_show"
@@ -566,10 +566,10 @@ function UpcomingBookings({
                 <button
                   type="button"
                   onClick={() => onSelect(booking)}
-                  className="group flex w-full flex-col items-start gap-2 border-l-[3px] border-l-info py-4 pl-3 text-left transition-colors hover:bg-info-tint/40"
+                  className={`group flex w-full flex-col items-start gap-2 border-l-[3px] py-4 pl-3 text-left transition-colors ${booking.status === "agendada" ? "border-l-warning-soft hover:bg-warning-tint/40" : "border-l-info-soft hover:bg-info-tint/40"}`}
                 >
-                  <span className="rounded-full bg-info-tint px-2 py-1 text-xs font-semibold tabular-nums text-info">{date} · {booking.time}</span>
-                  <span className="text-sm font-semibold text-foreground group-hover:text-info">{booking.title ?? booking.contact?.name ?? "Cita"}</span>
+                  <span className={`rounded-full px-2 py-1 text-xs font-semibold tabular-nums ${booking.status === "agendada" ? "bg-warning-tint text-warning-text" : "bg-info-tint text-info"}`}>{date} · {booking.time}</span>
+                  <span className={`text-sm font-semibold text-foreground ${booking.status === "agendada" ? "group-hover:text-warning-text" : "group-hover:text-info"}`}>{booking.title ?? booking.contact?.name ?? "Cita"}</span>
                   {details && <span className="text-sm text-text-2">{details}</span>}
                   <Badge className={statusColor}>{STATUS_LABEL[booking.status]}</Badge>
                 </button>

@@ -33,6 +33,7 @@ export type OverviewKpis = {
   newProspects: number;
   quotesSent: number;
   grossIncome: number;
+  incomeCount: number;
   grossExpenses: number;
   netIncome: number;
   activeConversations: number;
@@ -55,6 +56,9 @@ export function OpsOverview({
   const [ops, setOps] = useState<OpsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [incomeCurrency, setIncomeCurrency] = useState<DashboardCurrency>(currency);
+
+  useEffect(() => setIncomeCurrency(currency), [currency]);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -149,8 +153,25 @@ export function OpsOverview({
         <Metric
           icon={<Wallet className="h-4 w-4" />}
           label="Ingresos registrados"
-          value={money(kpis.grossIncome, currency, usdMxnRate)}
-          hint={`Egresos ${money(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${money(kpis.netIncome, currency, usdMxnRate)}`}
+          value={money(kpis.grossIncome, incomeCurrency, usdMxnRate)}
+          hint={`Egresos ${money(kpis.grossExpenses, incomeCurrency, usdMxnRate)} · Neto ${money(kpis.netIncome, incomeCurrency, usdMxnRate)}`}
+          detail={`${kpis.incomeCount} ${kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"}`}
+          action={(
+            <label className="sr-only" htmlFor="overview-income-currency">Moneda de ingresos</label>
+          )}
+          control={(
+            <select
+              id="overview-income-currency"
+              aria-label="Moneda de ingresos registrados"
+              className="h-7 rounded-md border border-border bg-card px-1.5 text-[11px] font-medium text-text-2"
+              value={incomeCurrency}
+              disabled={!usdMxnRate}
+              onChange={(event) => setIncomeCurrency(event.target.value as DashboardCurrency)}
+            >
+              <option value="MXN">MXN</option>
+              <option value="USD" disabled={!usdMxnRate}>USD</option>
+            </select>
+          )}
         />
       </div>
 
@@ -184,14 +205,14 @@ export function OpsOverview({
                   <li key={appointment.id} className="flex items-start gap-3 py-3">
                     <span className={cn(
                       "grid h-9 w-9 shrink-0 place-items-center rounded-lg",
-                      appointment.status === "agendada" ? "bg-info-tint text-info" : appointment.status === "realizada" ? "bg-success-tint text-success-text" : appointment.status === "no_show" ? "bg-danger-tint text-danger-text" : "bg-subtle text-text-3"
+                      appointment.status === "agendada" ? "bg-warning-tint text-warning-text" : appointment.status === "realizada" ? "bg-success-tint text-success-text" : appointment.status === "no_show" ? "bg-danger-tint text-danger-text" : "bg-subtle text-text-3"
                     )}>
                       <CalendarDays className="h-4 w-4" strokeWidth={1.8} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-[13px] font-semibold">{appointment.title}</span>
-                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", appointment.status === "agendada" ? "bg-info-tint text-info" : appointment.status === "realizada" ? "bg-success-tint text-success-text" : appointment.status === "cancelada" ? "bg-subtle text-text-3" : "bg-warning-tint text-warning-text")}>{status}</span>
+                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", appointment.status === "agendada" ? "bg-warning-tint text-warning-text" : appointment.status === "realizada" ? "bg-success-tint text-success-text" : appointment.status === "cancelada" ? "bg-subtle text-text-3" : "bg-warning-tint text-warning-text")}>{status}</span>
                       </span>
                       <span className="mt-1 block text-[12px] font-medium text-text-2">{date} · {time} · {appointment.activityType.replace(/_/g, " ")}</span>
                       <span className="mt-0.5 block text-[11px] text-text-3">
@@ -342,24 +363,33 @@ function Metric({
   label,
   value,
   hint,
+  detail,
+  action,
+  control,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   hint: string;
+  detail?: string;
+  action?: React.ReactNode;
+  control?: React.ReactNode;
 }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4 shadow-xs transition-shadow duration-200 hover:shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <p className="truncate text-[12px] font-medium text-text-2">{label}</p>
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-subtle text-text-2">
-          {icon}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {action}
+          {control}
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-subtle text-text-2">{icon}</span>
+        </div>
       </div>
       <p className="mt-2 text-[24px] font-semibold tabular-nums leading-none tracking-[-0.02em]">
         {value}
       </p>
       <p className="mt-1.5 truncate text-[11.5px] text-text-3">{hint}</p>
+      {detail && <p className="mt-1 truncate text-[10.5px] text-text-3">{detail}</p>}
     </div>
   );
 }

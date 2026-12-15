@@ -858,9 +858,36 @@ export async function listQuotes(
     for (const contact of contacts) names.set(contact.id, contact.name);
   }
 
+  const itemRows = rows.length > 0
+    ? await db
+        .select({
+          quoteId: schema.quoteItem.quoteId,
+          productId: schema.quoteItem.productId,
+          name: schema.quoteItem.name,
+          description: schema.quoteItem.description,
+          quantity: schema.quoteItem.quantity,
+          unitPrice: schema.quoteItem.unitPrice,
+        })
+        .from(schema.quoteItem)
+        .where(
+          and(
+            scoped(schema.quoteItem.organizationId, organizationId),
+            inArray(schema.quoteItem.quoteId, rows.map((row) => row.id))
+          )
+        )
+        .orderBy(schema.quoteItem.position)
+    : [];
+  const itemsByQuote = new Map<string, typeof itemRows>();
+  for (const item of itemRows) {
+    const items = itemsByQuote.get(item.quoteId) ?? [];
+    items.push(item);
+    itemsByQuote.set(item.quoteId, items);
+  }
+
   return rows.map((row) => ({
     ...row,
     contactName: row.contactId ? names.get(row.contactId) ?? null : null,
+    items: itemsByQuote.get(row.id) ?? [],
   }));
 }
 

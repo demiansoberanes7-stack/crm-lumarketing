@@ -235,6 +235,7 @@ export function DashboardClient({ userName, organizationId }: { userName: string
             newProspects: data.contacts.prospectsNewThisPeriod,
             quotesSent: data.quotes.sent,
             grossIncome: data.payments.grossIncome,
+            incomeCount: data.payments.count,
             grossExpenses: data.expenses.total,
             netIncome: data.profitability.netIncome,
             activeConversations: data.inbox.active,

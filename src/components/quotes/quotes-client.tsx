@@ -21,7 +21,7 @@ interface Quote {
   status: string;
   total: number;
   currency: string;
-  items: QuoteItem[];
+  items?: QuoteItem[];
   discountType: string | null;
   discountValue: string | null;
   taxRate: number;
@@ -49,7 +49,11 @@ export function QuotesClient() {
       setListFailed(true);
       return;
     }
-    const data = (await res.json()) as { quotes: Quote[] };
+    const data = (await res.json().catch(() => null)) as { quotes?: Quote[] } | null;
+    if (!Array.isArray(data?.quotes)) {
+      setListFailed(true);
+      return;
+    }
     setQuotes(data.quotes);
     setListFailed(false);
   }, [activeTab]);
@@ -103,7 +107,7 @@ export function QuotesClient() {
       quote.createdAt,
       formatDate(quote.createdAt),
       quote.notes,
-      ...quote.items.flatMap((item) => [item.name, item.description, String(item.quantity)]),
+       ...(Array.isArray(quote.items) ? quote.items : []).flatMap((item) => [item.name, item.description, String(item.quantity)]),
     ],
   }));
 

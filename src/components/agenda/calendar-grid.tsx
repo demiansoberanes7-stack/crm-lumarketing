@@ -50,7 +50,7 @@ export type GridFreeSlot = {
 const HOUR_PX = 56;
 
 const TONE_CLASS: Record<BlockTone, string> = {
-  agendada: "bg-brand-tint border-brand-soft text-foreground",
+  agendada: "bg-warning-tint border-warning-soft text-warning-text",
   realizada: "bg-success-tint border-success-soft text-success-text",
   no_show: "bg-warning-tint border-warning-soft text-warning-text",
   cancelada: "bg-subtle border-border text-text-3 line-through",

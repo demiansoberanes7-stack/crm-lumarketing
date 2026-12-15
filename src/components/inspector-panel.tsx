@@ -69,7 +69,7 @@ export function InspectorPanel({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`pointer-events-auto absolute inset-y-0 right-0 flex w-full max-w-[560px] flex-col border-l bg-background shadow-2xl ${className}`}
+        className={`pointer-events-auto absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col border-l bg-background shadow-2xl ${className}`}
       >
         {children}
       </aside>

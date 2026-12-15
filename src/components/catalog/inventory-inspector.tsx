@@ -113,7 +113,7 @@ export function InventoryInspector({
         <div className="space-y-5">
           {currentImage ? (
             <div className="space-y-2">
-              <button type="button" onClick={() => setImageOpen(true)} aria-label={`Ampliar foto de ${product.name}`} className="block aspect-[108/190] w-full overflow-hidden rounded-xl border bg-subtle">
+              <button type="button" onClick={() => setImageOpen(true)} aria-label={`Ampliar foto de ${product.name}`} className="block aspect-[16/9] w-full overflow-hidden rounded-xl border bg-subtle">
                 <img src={currentImage.url} alt={currentImage.altText ?? product.name} className="h-full w-full object-cover" />
                 <span className="sr-only">Abrir fotografía en grande</span>
               </button>
@@ -145,8 +145,8 @@ export function InventoryInspector({
             <label className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground">
               Estatus
               <select aria-label="Cambiar estatus" value={(["disponible", "reservado", "vendido"] as string[]).includes(product.estado) ? product.estado : "disponible"} onChange={(event) => onStatusChange(event.target.value as (typeof INVENTARIO_ESTADOS)[number])} className="rounded-md border bg-card px-2 py-1 text-xs text-foreground">
+                <option value="disponible">Venta</option>
                 <option value="reservado">Apartado</option>
-                <option value="disponible">Disponible</option>
                 <option value="vendido">Vendido</option>
               </select>
             </label>
