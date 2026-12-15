@@ -61,9 +61,13 @@ describe("Ajustes de operación", () => {
   it("ejecuta las migraciones en el start Node y mantiene la ubicación del journal en el código", () => {
     const packageJson = JSON.parse(read("package.json")) as { scripts?: { start?: string } };
     const migration = read("scripts/migrate.mjs");
+    const nextConfig = read("next.config.ts");
+    const instrumentation = read("src/instrumentation.ts");
     expect(packageJson.scripts?.start).toContain("node scripts/migrate.mjs && next start");
     expect(migration).toContain('path.resolve(process.cwd(), "drizzle")');
     expect(migration).toContain("No se encontró drizzle/meta/_journal.json");
+    expect(nextConfig).toContain('"./drizzle/**/*"');
+    expect(instrumentation).toContain("await applyDatabaseMigrations()");
   });
 
   it("reemplaza el gráfico de rendimiento por citas con fecha, estado y datos relevantes", () => {

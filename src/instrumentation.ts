@@ -5,6 +5,12 @@
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Some managed Next hosts launch the traced standalone server directly and
+    // do not execute package.json's start script. Migrate in the awaited Next
+    // instrumentation hook too, before background workers or request traffic.
+    const { applyDatabaseMigrations } = await import("./server/database-migrations");
+    await applyDatabaseMigrations();
+
     // Un fallo de BD/configuración de un worker no debe impedir que Next levante:
     // de lo contrario Hostinger solo muestra un 500 del proxy y ni `/api/health`
     // queda disponible para diagnosticar la instancia.

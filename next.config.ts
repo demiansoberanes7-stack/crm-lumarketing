@@ -21,7 +21,8 @@ const nextConfig: NextConfig = {
   // no llegaba al despliegue standalone y el logo SVG reventaba la ruta de PDF.
   // Declararlo aquí lo copia junto al resto del paquete.
   outputFileTracingIncludes: {
-    "/api/**/*": ["./node_modules/@resvg/**/*"],
+    "/api/**/*": ["./node_modules/@resvg/**/*", "./drizzle/**/*"],
+    "/*": ["./drizzle/**/*"],
   },
   // Se congelan al construir: el binario lleva dentro de qué código salió, así
   // que no puede mentir en tiempo de ejecución. `SOURCE_COMMIT` lo inyecta
