@@ -48,7 +48,7 @@
     "mailparser": "^3.9.26",
     "nanoid": "^5.1.16",
     "next": "^15.5.29",
-    "nodemailer": "^10.1.4",
+    "nodemailer": "^10.6.7",
     "pdf-lib": "^1.17.1",
     "postgres": "^3.4.9",
     "react": "^19.2.7",
