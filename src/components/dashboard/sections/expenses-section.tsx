@@ -4,6 +4,7 @@ import { Wallet } from "lucide-react";
 import { KpiCard, formatPercent } from "../kpi-card";
 import { PieChartCard, AreaChartCard, GaugeChart, HorizontalBarChart } from "../charts";
 import { ChartCard } from "../chart-card";
+import { useDashboardCurrency } from "../currency-context";
 
 interface Props {
   data: {
@@ -15,6 +16,8 @@ interface Props {
 }
 
 export function ExpensesSection({ data }: Props) {
+  const { currency, usdMxnRate } = useDashboardCurrency();
+  const divisor = 100 * (currency === "USD" ? usdMxnRate ?? 1 : 1);
   return (
     <section>
       <h2 className="mb-3 text-sm font-semibold text-muted-foreground flex items-center gap-2">
@@ -29,15 +32,15 @@ export function ExpensesSection({ data }: Props) {
           {data.expenseVsIncome === null ? <p>N/D: sin ingresos en el período</p> : <GaugeChart value={data.expenseVsIncome} label="% gasto" />}
         </ChartCard>
         <ChartCard title="Por categoría">
-          <PieChartCard data={data.byCategory.map((d) => ({ ...d, amount: d.amount / 100 }))} nameKey="name" valueKey="amount" inner />
+          <PieChartCard data={data.byCategory.map((d) => ({ ...d, amount: d.amount / divisor }))} nameKey="name" valueKey="amount" inner />
         </ChartCard>
         <ChartCard title="Gastos por mes">
-          <AreaChartCard data={data.byMonth.map((d) => ({ ...d, MXN: d.amount / 100 }))} xKey="month" yKeys={["MXN"]} height={200} />
+          <AreaChartCard data={data.byMonth.map((d) => ({ ...d, [currency]: d.amount / divisor }))} xKey="month" yKeys={[currency]} height={200} />
         </ChartCard>
       </div>
       {data.bySupplier.length > 0 && (
         <ChartCard title="Top proveedores" className="mt-4">
-          <HorizontalBarChart data={data.bySupplier.map((d) => ({ ...d, amount: d.amount / 100 }))} yKey="name" xKey="amount" height={150} />
+          <HorizontalBarChart data={data.bySupplier.map((d) => ({ ...d, amount: d.amount / divisor }))} yKey="name" xKey="amount" height={150} />
         </ChartCard>
       )}
     </section>

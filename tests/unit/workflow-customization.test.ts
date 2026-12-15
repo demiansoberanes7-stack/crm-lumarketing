@@ -37,7 +37,7 @@ describe("Ajustes de operación", () => {
     const overview = read("src/components/dashboard/ops-overview.tsx");
     expect(dashboard).toContain("grossExpenses: data.expenses.total");
     expect(dashboard).toContain("netIncome: data.profitability.netIncome");
-    expect(overview).toContain("Egresos ${money(kpis.grossExpenses)} · Neto ${money(kpis.netIncome)}");
+    expect(overview).toContain("Egresos ${money(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${money(kpis.netIncome, currency, usdMxnRate)}");
     expect(overview).not.toContain("pipeline ${money(kpis.pipelineValue)}");
   });
 
@@ -88,6 +88,15 @@ describe("Ajustes de operación", () => {
     expect(pdf).toContain("fitColumnWidths(colWidths, CONTENT_W)");
     expect(pdf).toContain("wrapText(clean(value)");
     expect(layout).toContain("availableWidth / total");
+  });
+
+  it("mantiene el encabezado del expediente debajo de sus dos columnas", () => {
+    const projectPdf = read("src/server/projects/pdf.ts");
+    const balancePdf = read("src/server/finances/balance-pdf.ts");
+    expect(projectPdf).toContain("pdfHeaderRuleY(leftContentBottom, headerTop - 31, 10)");
+    expect(projectPdf).toContain("y = ruleY - 24");
+    expect(balancePdf).toContain("pdfHeaderRuleY(leftContentBottom, headerTop - date.size - 3, 12)");
+    expect(balancePdf).toContain("const company = fitText(bold, clean(companyName)");
   });
 
   it("reutiliza contactos sintéticos sin depender del nombre de un índice específico", () => {

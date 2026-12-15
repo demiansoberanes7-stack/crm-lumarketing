@@ -2,6 +2,8 @@ import { z } from "zod";
 import { parseBody, withPermission } from "@/lib/api";
 import { buildContractPdf, type PaperSize } from "@/server/contratos/export";
 import { buildContratoColaboracion, buildContratoCorretaje, type DatosContratoCorretaje } from "@/server/contratos/plantilla-corretaje";
+import { getBusinessSettings } from "@/server/business-settings";
+import { withTenantContractFields } from "@/server/contratos/tenant-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +21,10 @@ function filename(value: string | undefined): string {
 export const POST = withPermission("contratos:access", async (session, req: Request) => {
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
+  const tenantFields = withTenantContractFields(body.data.campos, await getBusinessSettings(session.organizationId));
   const contract = body.data.template === "colaboracion"
-    ? buildContratoColaboracion(body.data.campos as DatosContratoCorretaje)
-    : buildContratoCorretaje(body.data.campos as DatosContratoCorretaje);
+    ? buildContratoColaboracion(tenantFields as DatosContratoCorretaje)
+    : buildContratoCorretaje(tenantFields as DatosContratoCorretaje);
   const bytes = await buildContractPdf(contract, body.data.paperSize as PaperSize, session.userId);
   return new Response(Buffer.from(bytes), {
     status: 200,

@@ -254,6 +254,7 @@ export function ProjectsClient() {
                 key={p.id}
                 className="cursor-pointer transition-shadow hover:shadow-md"
                 role="button"
+                aria-label={`Abrir proyecto ${p.name}`}
                 tabIndex={0}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProject(p.id); } }}
                 onClick={() => openProject(p.id)}

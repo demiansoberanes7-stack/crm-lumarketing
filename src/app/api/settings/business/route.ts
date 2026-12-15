@@ -2,19 +2,21 @@ import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
 import { isValidTimeZone } from "@/lib/time/slots";
+import { requirePermission } from "@/lib/auth/permissions";
 
 export const dynamic = "force-dynamic";
 
 const isAdministrator = (role: string) => role === "owner" || role === "admin";
 
 export const GET = withAuth(async (session) => {
-  if (!isAdministrator(session.role)) return apiError(403, "forbidden", "Solo administración puede ver los datos de la empresa.");
+  if (!isAdministrator(session.role) && !requirePermission(session, "contratos:access")) return apiError(403, "forbidden", "No tienes permiso para consultar los datos de la empresa.");
   const settings = await getBusinessSettings(session.organizationId);
   return Response.json({ settings });
 });
 
 const putSchema = z.object({
   companyName: z.string().max(200).optional(),
+  legalRepresentativeName: z.string().max(200).optional(),
   rfc: z.string().max(20).optional(),
   address: z.string().max(500).optional(),
   phone: z.string().max(30).optional(),
@@ -23,6 +25,7 @@ const putSchema = z.object({
   website: z.string().max(254).optional(),
   timezone: z.string().max(64).refine(isValidTimeZone, "Zona horaria inválida").optional(),
   commissionRateBps: z.number().int().min(0).max(10000).optional(),
+  usdMxnRate: z.number().positive().max(100000).nullable().optional(),
 });
 
 export const PUT = withAuth(async (session, req: Request) => {

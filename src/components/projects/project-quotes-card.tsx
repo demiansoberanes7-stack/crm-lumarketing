@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Link2, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { CheckCircle2, Clock3, Link2, Send, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { STATUS_LABELS, STATUS_VARIANT, formatMXNCents } from "@/components/quotes/shared";
+import { STATUS_LABELS } from "@/components/quotes/shared";
 import { taskRequest } from "@/components/tasks/api";
 
 /**
@@ -36,7 +37,18 @@ type Candidate = {
   contactName: string | null;
 };
 
-export function ProjectQuotesCard({ projectId }: { projectId: string }) {
+function quoteTone(status: string): { card: string; badge: string; icon: ReactNode } {
+  if (status === "accepted") return { card: "border-success-soft bg-success-tint/50", badge: "bg-success-tint text-success-text", icon: <CheckCircle2 className="h-4 w-4 text-success-text" /> };
+  if (status === "rejected") return { card: "border-danger-soft bg-danger-tint/50", badge: "bg-danger-tint text-danger-text", icon: <XCircle className="h-4 w-4 text-danger-text" /> };
+  if (status === "sent") return { card: "border-info-soft bg-info-tint/50", badge: "bg-info-tint text-info", icon: <Send className="h-4 w-4 text-info" /> };
+  return { card: "border-warning-soft bg-warning-tint/50", badge: "bg-warning-tint text-warning-text", icon: <Clock3 className="h-4 w-4 text-warning-text" /> };
+}
+
+function formatAmount(amount: number, currency: string): string {
+  return new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(amount / 100);
+}
+
+export function ProjectQuotesCard({ projectId, canLink = true }: { projectId: string; canLink?: boolean }) {
   const [quotes, setQuotes] = useState<NestedQuote[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [picking, setPicking] = useState(false);
@@ -58,6 +70,7 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
   useEffect(() => { void load(); }, [load]);
 
   async function openPicker() {
+    if (!canLink) return;
     setPicking(true); setError("");
     try {
       const res = await taskRequest<{ quotes: Candidate[] }>("/api/quotes?forProject=1&limit=100");
@@ -69,7 +82,7 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
   }
 
   async function link() {
-    if (!picked) return;
+    if (!picked || !canLink) return;
     setBusy(true); setError("");
     try {
       await taskRequest(`/api/projects/${projectId}/quotes`, {
@@ -99,7 +112,7 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
     }
   }
 
-  const total = quotes.reduce((sum, q) => sum + q.total, 0);
+  const totals = [...quotes.reduce((sum, quote) => sum.set(quote.currency, (sum.get(quote.currency) ?? 0) + quote.total), new Map<string, number>())];
 
   return (
     <Card>
@@ -111,23 +124,21 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {!!quotes.length && <span className="text-sm font-semibold">{formatMXNCents(total)}</span>}
-          {!picking && (
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => void openPicker()}>
-              <Link2 className="mr-1.5 h-4 w-4" /> Anidar cotización
-            </Button>
-          )}
+          {!!quotes.length && <span className="flex flex-wrap justify-end gap-1.5">{totals.map(([currency, amount]) => <span key={currency} className="rounded-full bg-success-tint px-2.5 py-1 text-xs font-bold text-success-text">{formatAmount(amount, currency)}</span>)}</span>}
+          {!picking && canLink && <Button variant="outline" size="sm" disabled={busy} onClick={() => void openPicker()}><Link2 className="mr-1.5 h-4 w-4" /> Anidar cotización</Button>}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {!canLink && <p className="rounded-md border border-info-soft bg-info-tint px-3 py-2 text-xs text-info">Crea la primera tarea del proyecto para habilitar nuevas cotizaciones. Las cotizaciones ya vinculadas siguen visibles.</p>}
 
         {quotes.length ? (
           <ul className="space-y-2">
             {quotes.map((q) => (
-              <li key={q.quoteId} className="flex items-center gap-3 rounded-md border px-3 py-2 text-sm">
+              <li key={q.quoteId} className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm ${quoteTone(q.status).card}`}>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-background">{quoteTone(q.status).icon}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">
+                  <p className="font-semibold text-foreground">
                     {q.quoteNumber}
                     {q.contactName ? <span className="text-muted-foreground"> — {q.contactName}</span> : null}
                   </p>
@@ -135,10 +146,10 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
                     Anidada {new Date(q.linkedAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}
                   </p>
                 </div>
-                <Badge variant={STATUS_VARIANT[q.status] ?? "secondary"}>
+                <Badge className={quoteTone(q.status).badge}>
                   {STATUS_LABELS[q.status] ?? q.status}
                 </Badge>
-                <span className="font-semibold">{formatMXNCents(q.total)}</span>
+                <span className="whitespace-nowrap font-bold text-success-text">{formatAmount(q.total, q.currency)}</span>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -170,13 +181,13 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
                 {candidates.length === 0 && <option value="">No hay cotizaciones libres</option>}
                 {candidates.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.quoteNumber}
-                    {c.contactName ? ` — ${c.contactName}` : ""} · {formatMXNCents(c.total)}
+                    {c.quoteNumber} · {STATUS_LABELS[c.status] ?? c.status}
+                    {c.contactName ? ` — ${c.contactName}` : ""} · {formatAmount(c.total, c.currency)}
                   </option>
                 ))}
               </select>
             </div>
-            <Button variant="outline" size="sm" disabled={busy || !picked} onClick={() => void link()}>
+            <Button variant="outline" size="sm" disabled={busy || !picked || !canLink} onClick={() => void link()}>
               Anidar
             </Button>
             <Button

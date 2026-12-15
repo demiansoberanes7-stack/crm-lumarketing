@@ -72,7 +72,7 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
           and (valid_until is null or valid_until >= ${today})
       ),
       po as (
-        select status, current_amount_cents, created_at from property_offer
+        select status, current_amount_cents, currency, created_at from property_offer
         where organization_id = ${orgId} and created_at <= ${to}
       ),
       c as (
@@ -232,7 +232,8 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
           'negotiating', count(*) filter (where status = 'negociacion'),
           'accepted', count(*) filter (where status = 'aceptada'),
           'rejected', count(*) filter (where status = 'rechazada'),
-          'currentValue', coalesce(sum(current_amount_cents) filter (where status = 'negociacion'), 0)
+          'currentValue', coalesce(sum(current_amount_cents) filter (where status = 'negociacion' and currency = 'MXN'), 0),
+          'excludedCurrency', count(*) filter (where status = 'negociacion' and currency <> 'MXN')
         ) from po),
         'receivables', (select jsonb_build_object(
           'totalPending', coalesce(sum(amount), 0), 'overdueCount', count(*) filter (where due_date < ${today}),

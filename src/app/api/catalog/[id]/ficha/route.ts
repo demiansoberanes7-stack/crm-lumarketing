@@ -12,6 +12,7 @@ import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { getCatalogProduct } from "@/server/catalog/service";
 import { getBusinessSettings } from "@/server/business-settings";
 import { normalizeFichaDesign } from "@/lib/business-settings";
+import { fitText } from "@/server/documents/pdf";
 
 export const dynamic = "force-dynamic";
 
@@ -143,17 +144,19 @@ export const GET = withPermission("catalog:access", async (session, req: Request
 
   function drawBand(target: typeof page) {
     target.drawRectangle({ x: 0, y: height - 62, width, height: 62, color: HEADER });
-    target.drawText(safeFichaText(design.headerText).slice(0, 80), {
+    const heading = fitText(bold, safeFichaText(design.headerText), 10, contentWidth, 7);
+    const subtitle = fitText(bold, safeFichaText(design.subtitle), 14, contentWidth, 8);
+    target.drawText(heading.text, {
       x: margin,
       y: height - 27,
-      size: 10,
+      size: heading.size,
       font: bold,
       color: WHITE,
     });
-    target.drawText(safeFichaText(design.subtitle).slice(0, 100), {
+    target.drawText(subtitle.text, {
       x: margin,
       y: height - 46,
-      size: 14,
+      size: subtitle.size,
       font: bold,
       color: WHITE,
     });
@@ -178,6 +181,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   ) {
     const font = options.font ?? regular;
     const size = options.size ?? 10.5;
+    ensure(size + 8);
     page.drawText(safeFichaText(value), {
       x: options.x ?? margin,
       y,
@@ -310,10 +314,12 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   }
 
   if (design.showPrice) {
+    ensure(90);
     const price = formatMoneyCents(product.price, product.currency ?? "MXN") ?? "—";
     page.drawRectangle({ x: margin, y: y - 68, width: contentWidth, height: 68, color: LIGHT });
     page.drawText("PRECIO", { x: margin + 14, y: y - 18, size: 8, font: bold, color: GRAY });
-    page.drawText(safeFichaText(price), { x: margin + 14, y: y - 46, size: 18, font: bold, color: INK });
+    const fittedPrice = fitText(bold, safeFichaText(price), 18, contentWidth - 28, 8);
+    page.drawText(fittedPrice.text, { x: margin + 14, y: y - 46, size: fittedPrice.size, font: bold, color: INK });
     y -= 84;
   }
 
@@ -364,10 +370,8 @@ export const GET = withPermission("catalog:access", async (session, req: Request
 
   const totalPages = doc.getPageCount();
   doc.getPages().forEach((target, index) => {
-    target.drawText(
-      safeFichaText(design.footer || `Generado: ${new Date().toISOString().slice(0, 10)}`),
-      { x: margin, y: 30, size: 8, font: regular, color: GRAY }
-    );
+    const footer = fitText(regular, safeFichaText(design.footer || `Generado: ${new Date().toISOString().slice(0, 10)}`), 8, contentWidth - 80, 6);
+    target.drawText(footer.text, { x: margin, y: 30, size: footer.size, font: regular, color: GRAY });
     target.drawText(`Página ${index + 1} de ${totalPages}`, {
       x: width - margin - 70,
       y: 30,

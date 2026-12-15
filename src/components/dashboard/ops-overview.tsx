@@ -4,9 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
+  ArrowRightLeft,
   Bot,
   CalendarDays,
   CircleAlert,
+  FileText,
   Inbox,
   ListTodo,
   MessagesSquare,
@@ -15,6 +17,7 @@ import {
 } from "lucide-react";
 import type { OpsData } from "@/server/dashboard/ops";
 import { cn } from "@/lib/utils";
+import type { DashboardCurrency } from "./currency-context";
 
 /**
  * Inicio al estilo panel de operaciones.
@@ -40,10 +43,14 @@ export function OpsOverview({
   period,
   kpis,
   userName,
+  currency = "MXN",
+  usdMxnRate = null,
 }: {
   period: string;
   kpis: OverviewKpis;
   userName: string;
+  currency?: DashboardCurrency;
+  usdMxnRate?: number | null;
 }) {
   const [ops, setOps] = useState<OpsData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -142,8 +149,8 @@ export function OpsOverview({
         <Metric
           icon={<Wallet className="h-4 w-4" />}
           label="Ingresos registrados"
-          value={money(kpis.grossIncome)}
-          hint={`Egresos ${money(kpis.grossExpenses)} · Neto ${money(kpis.netIncome)}`}
+          value={money(kpis.grossIncome, currency, usdMxnRate)}
+          hint={`Egresos ${money(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${money(kpis.netIncome, currency, usdMxnRate)}`}
         />
       </div>
 
@@ -175,7 +182,10 @@ export function OpsOverview({
                 const status = appointment.status === "agendada" ? "Agendada" : appointment.status === "realizada" ? "Realizada" : appointment.status === "no_show" ? "No asistió" : "Cancelada";
                 return (
                   <li key={appointment.id} className="flex items-start gap-3 py-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text">
+                    <span className={cn(
+                      "grid h-9 w-9 shrink-0 place-items-center rounded-lg",
+                      appointment.status === "agendada" ? "bg-info-tint text-info" : appointment.status === "realizada" ? "bg-success-tint text-success-text" : appointment.status === "no_show" ? "bg-danger-tint text-danger-text" : "bg-subtle text-text-3"
+                    )}>
                       <CalendarDays className="h-4 w-4" strokeWidth={1.8} />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -238,16 +248,12 @@ export function OpsOverview({
                     href={item.href}
                     className="-mx-2 flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-subtle"
                   >
-                    <span
-                      className={cn(
-                        "mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
-                        item.kind === "agente"
-                          ? "bg-brand"
-                          : item.kind === "etapa"
-                            ? "bg-info"
-                            : "bg-success"
-                      )}
-                    />
+                    <span className={cn(
+                      "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
+                      item.kind === "agente" ? "bg-brand-tint text-brand-text" : item.kind === "etapa" ? "bg-info-tint text-info" : "bg-success-tint text-success-text"
+                    )}>
+                      {item.kind === "agente" ? <Sparkles className="h-4 w-4" /> : item.kind === "etapa" ? <ArrowRightLeft className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium">{item.title}</span>
                       {item.detail ? (
@@ -431,8 +437,17 @@ function Stat({ label, value }: { label: string; value: string }) {
 function TaskStatusPill({ status, priority }: { status: string; priority: string | null }) {
   const label = status === "no_empezado" ? "No empezada" : status === "pendiente" ? "Pendiente" : status;
   const priorityLabel = priority ? ` · ${priority}` : "";
+  const tone = priority === "alta"
+    ? "bg-danger-tint text-danger-text"
+    : priority === "media"
+      ? "bg-warning-tint text-warning-text"
+      : priority === "baja"
+        ? "bg-info-tint text-info"
+        : status === "terminado"
+          ? "bg-success-tint text-success-text"
+          : "bg-subtle text-text-2";
   return (
-    <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-[10.5px] font-semibold text-text-2">
+    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold", tone)}>
       {label}{priorityLabel}
     </span>
   );
@@ -485,12 +500,13 @@ function ListSkeleton() {
   );
 }
 
-function money(value: number) {
+function money(value: number, currency: DashboardCurrency, usdMxnRate: number | null) {
+  const converted = currency === "USD" && usdMxnRate ? value / usdMxnRate : value;
   return new Intl.NumberFormat("es-MX", {
     style: "currency",
-    currency: "MXN",
+    currency,
     maximumFractionDigits: 0,
-  }).format(value);
+  }).format(converted);
 }
 
 function timeAgo(iso: string) {

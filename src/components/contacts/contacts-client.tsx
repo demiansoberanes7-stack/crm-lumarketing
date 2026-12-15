@@ -531,6 +531,18 @@ function ContactDetailDialog({
         : "positive";
   const sourceTone: InsightTone =
     contact.source?.source === "capturada" ? "positive" : contact.source ? "attention" : "neutral";
+  const channelTone: InsightTone = /whatsapp/i.test(channelLabel ?? "")
+    ? "positive"
+    : /instagram|messenger|facebook/i.test(channelLabel ?? "")
+      ? "attention"
+      : /web|chat/i.test(channelLabel ?? "")
+        ? "positive"
+        : "neutral";
+  const mediumTone: InsightTone = /recomend|refer/i.test(medium ?? "")
+    ? "positive"
+    : /web|digital|red/i.test(medium ?? "")
+      ? "neutral"
+      : "attention";
 
   return (
     <InspectorPanel open onClose={onClose} title={`Ficha de ${contact.name}`}>
@@ -554,11 +566,11 @@ function ContactDetailDialog({
 
         <section className="form-dialog-section">
         <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
-          <DetailField label="Teléfono" value={contact.phone ? formatPhone(contact.phone) : null} />
-          <DetailField label="Correo" value={email} />
+          <DetailField label="Teléfono" value={contact.phone ? formatPhone(contact.phone) : null} tone="positive" />
+          <DetailField label="Correo" value={email} tone="neutral" />
           <DetailField label="Etapa" value={stageName || null} tone={stageTone} />
-          <DetailField label="Canal" value={channelLabel} />
-          <DetailField label="Medio de contacto" value={medium} />
+          <DetailField label="Canal" value={channelLabel} tone={channelTone} />
+          <DetailField label="Medio de contacto" value={medium} tone={mediumTone} />
           <DetailField label="Monto" value={money} tone={contact.amountCents != null ? "positive" : "neutral"} />
           <DetailField label="Fuente" value={contact.source ? `${SOURCE_LABELS[contact.source.value]} · ${contact.source.source === "capturada" ? "capturada" : "deducida"}` : null} tone={sourceTone} />
           {contact.source?.value === "compra" && (

@@ -6,7 +6,9 @@ import { pdfInkOn } from "@/lib/branding";
 import { fitColumnWidths } from "@/server/finances/balance-pdf-layout";
 import {
   clean,
+  fitText,
   money,
+  pdfHeaderRuleY,
   tryLoadLogo,
   wrapText,
   CONTENT_W,
@@ -69,48 +71,57 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
 
   const companyName = bs.companyName || "Zorro Tech";
 
-  // ─── HEADER: Logo (left) + Date (right) ───
+  // ─── HEADER: Logo/company (left) + Date (right) ───
+  const headerTop = y;
   const logoData = await tryLoadLogo(bs.logoUrl, organizationId);
-  let logoBottom = y;
+  const dateWidth = 150;
+  let leftContentBottom = headerTop - 24;
+  let logoDrawn = false;
   if (logoData && logoData.mime === "image/png") {
     try {
       const img = await doc.embedPng(logoData.data);
-      const maxH = 50;
-      const scale = maxH / img.height;
+      const scale = Math.min(210 / img.width, 50 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
-      page.drawImage(img, { x: MARGIN, y: y - h + 10, width: w, height: h });
-      logoBottom = y - h + 10;
+      const imageY = headerTop - h + 5;
+      page.drawImage(img, { x: MARGIN, y: imageY, width: w, height: h });
+      leftContentBottom = imageY;
+      logoDrawn = true;
     } catch { /* fall through */ }
   } else if (logoData && logoData.mime === "image/jpeg") {
     try {
       const img = await doc.embedJpg(logoData.data);
-      const maxH = 50;
-      const scale = maxH / img.height;
+      const scale = Math.min(210 / img.width, 50 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
-      page.drawImage(img, { x: MARGIN, y: y - h + 10, width: w, height: h });
-      logoBottom = y - h + 10;
+      const imageY = headerTop - h + 5;
+      page.drawImage(img, { x: MARGIN, y: imageY, width: w, height: h });
+      leftContentBottom = imageY;
+      logoDrawn = true;
     } catch { /* fall through */ }
-  } else {
-    page.drawText(clean(companyName).slice(0, 60), { x: MARGIN, y, size: 22, font: bold, color: DARK });
-    logoBottom = y - 8;
+  }
+  if (!logoDrawn) {
+    const company = fitText(bold, clean(companyName), 22, CONTENT_W - dateWidth - 20, 9);
+    page.drawText(company.text, { x: MARGIN, y: headerTop, size: company.size, font: bold, color: DARK });
+    leftContentBottom = headerTop - company.size - 3;
   }
 
   // Date on the right
   const now = new Date();
   const dateStr = now.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
-  page.drawText(clean(dateStr), { x: PAGE_W - MARGIN - 150, y, size: 11, font: regular, color: GRAY });
+  const date = fitText(regular, clean(dateStr), 11, dateWidth, 8);
+  const dateWidthUsed = regular.widthOfTextAtSize(date.text, date.size);
+  page.drawText(date.text, { x: PAGE_W - MARGIN - dateWidthUsed, y: headerTop, size: date.size, font: regular, color: GRAY });
 
-  // Filete de marca entre el encabezado y el título (mismo ritmo que expediente).
-  y = Math.min(logoBottom - 14, y - 30);
+  // El filete se dibuja bajo el contenido más bajo de ambas columnas.
+  const ruleY = pdfHeaderRuleY(leftContentBottom, headerTop - date.size - 3, 12);
   page.drawLine({
-    start: { x: MARGIN, y: y + 10 },
-    end: { x: PAGE_W - MARGIN, y: y + 10 },
+    start: { x: MARGIN, y: ruleY },
+    end: { x: PAGE_W - MARGIN, y: ruleY },
     color: ACCENT,
     thickness: 1,
   });
-  y -= 16;
+  y = ruleY - 22;
 
   // ─── TITLE ───
   page.drawText("BALANCE GENERAL", { x: MARGIN, y, size: 14, font: bold, color: DARK });
@@ -126,19 +137,22 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   // Card: Ingresos
   page.drawRectangle({ x: MARGIN, y: y - cardH + 10, width: cardW - 8, height: cardH, color: rgb(0.94, 0.98, 0.94) });
   page.drawText("INGRESOS", { x: MARGIN + 12, y, size: 9, font: bold, color: GREEN });
-  page.drawText(money(report.balance.ingresos), { x: MARGIN + 12, y: y - 20, size: 14, font: bold, color: GREEN });
+  const incomeLabel = fitText(bold, clean(money(report.balance.ingresos)), 14, cardW - 24, 7);
+  page.drawText(incomeLabel.text, { x: MARGIN + 12, y: y - 20, size: incomeLabel.size, font: bold, color: GREEN });
 
   // Card: Egresos
   page.drawRectangle({ x: MARGIN + cardW, y: y - cardH + 10, width: cardW - 8, height: cardH, color: rgb(1, 0.94, 0.94) });
   page.drawText("EGRESOS", { x: MARGIN + cardW + 12, y, size: 9, font: bold, color: RED });
-  page.drawText(money(report.balance.egresos), { x: MARGIN + cardW + 12, y: y - 20, size: 14, font: bold, color: RED });
+  const expenseLabel = fitText(bold, clean(money(report.balance.egresos)), 14, cardW - 24, 7);
+  page.drawText(expenseLabel.text, { x: MARGIN + cardW + 12, y: y - 20, size: expenseLabel.size, font: bold, color: RED });
 
   // Card: Balance
   const balanceColor = report.balance.balance >= 0 ? GREEN : RED;
   const balanceBg = report.balance.balance >= 0 ? rgb(0.94, 0.98, 0.94) : rgb(1, 0.94, 0.94);
   page.drawRectangle({ x: MARGIN + cardW * 2, y: y - cardH + 10, width: cardW - 8, height: cardH, color: balanceBg });
   page.drawText("BALANCE", { x: MARGIN + cardW * 2 + 12, y, size: 9, font: bold, color: balanceColor });
-  page.drawText(money(report.balance.balance), { x: MARGIN + cardW * 2 + 12, y: y - 20, size: 14, font: bold, color: balanceColor });
+  const balanceLabel = fitText(bold, clean(money(report.balance.balance)), 14, cardW - 24, 7);
+  page.drawText(balanceLabel.text, { x: MARGIN + cardW * 2 + 12, y: y - 20, size: balanceLabel.size, font: bold, color: balanceColor });
 
   y -= cardH + 30;
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, Pencil, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,6 @@ import {
   projectTypeLabel,
   type ProjectStatus,
 } from "@/lib/project-types";
-import Link from "next/link";
 
 interface Project {
   id: string; contactId: string | null; notas: string | null; code: string; name: string;
@@ -143,7 +142,7 @@ export function ProjectDetail({
   return <div className="flex h-full flex-col overflow-y-auto">
     <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3 sm:px-6">
       <Button variant="ghost" size="icon" aria-label="Volver a proyectos" onClick={onBack}><ArrowLeft className="h-4 w-4" /></Button>
-      <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{project.code}</p><h1 className="text-lg font-bold">{project.name}</h1><p className="text-sm">{project.service}</p></div>
+      <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{project.code}</p><h1 className="text-lg font-bold">{project.name}</h1><p className="text-sm">{project.service}</p><p className="mt-1 truncate text-xs text-muted-foreground">{report?.contact?.name ? `Contacto: ${report.contact.name}` : "Sin contacto"} · Responsable: {members.find((member) => member.userId === project.assignedUserId)?.name ?? "Sin asignar"} · {dateFmt(project.startDate)} – {dateFmt(project.endDate)}</p>{project.notas && <p className="mt-1 line-clamp-2 text-xs text-text-2">{project.notas}</p>}</div>
       <Badge variant="outline">{typeLabel}</Badge>
       <Badge variant={PROJECT_STATUS_BADGE[project.status] ?? "secondary"}>{PROJECT_STATUS_LABELS[project.status] ?? project.status}</Badge>
       <Button variant="outline" size="sm" disabled={busy} onClick={() => void handleArchive(!project.archivedAt)}>
@@ -157,6 +156,10 @@ export function ProjectDetail({
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}
 
+      {/* 1. Barra de avance */}
+      <Card className="border-info-soft bg-info-tint/30"><CardHeader className="pb-2"><CardTitle className="text-sm text-info">Avance del proyecto</CardTitle></CardHeader><CardContent><div className="flex items-center gap-3"><div role="progressbar" aria-label="Avance del proyecto" aria-valuenow={project.avance} aria-valuemin={0} aria-valuemax={100} className="h-3 flex-1 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-info transition-all" style={{ width: `${project.avance}%` }} /></div><span className="font-semibold tabular-nums text-info">{project.avance}%</span></div></CardContent></Card>
+
+      {/* 2. Kanban de tareas */}
       <Card><CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle className="text-sm">Kanban de tareas</CardTitle>
         <div className="flex gap-1 rounded-md border p-1" role="group" aria-label="Vista de tareas">
@@ -177,40 +180,16 @@ export function ProjectDetail({
           })}
           </div>}
         {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
-        <div id="nueva-tarea" className="scroll-mt-4">
-          <TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} />
-        </div>
       </CardContent></Card>
 
-      {/* Datos generales */}
-      <Card>
-        <CardHeader className="flex-row items-start justify-between gap-3">
-          <div>
-            <CardTitle className="text-sm">Datos generales</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Inicio: {dateFmt(project.startDate)} · Término: {dateFmt(project.endDate)}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => onOpenWizard?.(0)}>
-            <Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          <p>Contacto: {report?.contact ? <Link className="underline" href={`/contacts?q=${encodeURIComponent(report.contact.name ?? report.contact.phone ?? "")}`}>{report.contact.name ?? report.contact.phone ?? "Ver contacto"}</Link> : "Sin contacto asignado"}</p>
-          <p>Responsable del proyecto: {members.find((m) => m.userId === project.assignedUserId)?.name ?? "Sin asignar"}</p>
-          {project.notas && <p className="whitespace-pre-wrap text-muted-foreground">{project.notas}</p>}
-          {editing && <EditProject project={project} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice("Proyecto actualizado"); void refetch(); onUpdated(); }} />}
-        </CardContent>
-      </Card>
+      {/* 3. Partidas elegidas del inventario o captura manual */}
+      <ProjectItemsCard projectId={projectId} />
 
-      {/* Avance */}
-      <Card><CardHeader><CardTitle className="text-sm">Avance</CardTitle></CardHeader><CardContent><div className="flex items-center gap-3"><div role="progressbar" aria-label="Avance del proyecto" aria-valuenow={project.avance} aria-valuemin={0} aria-valuemax={100} className="h-3 flex-1 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary transition-all" style={{ width: `${project.avance}%` }} /></div><span>{project.avance}%</span></div></CardContent></Card>
-
-      {/* Expediente por pasos */}
+      {/* 4. Creador de etapas del proyecto */}
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <div>
-          <CardTitle className="text-sm">Etapas del proyecto</CardTitle>
+            <CardTitle className="text-sm">Etapas del proyecto</CardTitle>
             <p className="mt-1 text-xs text-muted-foreground">{completedSteps} de {steps.length} pasos completados</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -218,21 +197,9 @@ export function ProjectDetail({
               <FileText className="mr-1.5 h-4 w-4" />
               {completedSteps === steps.length ? "Revisar expediente" : "Continuar expediente"}
             </Button>
-            {!finalized && (
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void changeStatus("completado", "Proyecto finalizado")}>
-                Finalizar
-              </Button>
-            )}
-            {finalized && (
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void changeStatus("en_proceso", "Proyecto reabierto")}>
-                Reabrir
-              </Button>
-            )}
-            {!finalized && (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void changeStatus("cancelado", "Proyecto cancelado")}>
-                Cancelar
-              </Button>
-            )}
+            {!finalized && <Button size="sm" variant="outline" disabled={busy} onClick={() => void changeStatus("completado", "Proyecto finalizado")}>Finalizar</Button>}
+            {finalized && <Button size="sm" variant="outline" disabled={busy} onClick={() => void changeStatus("en_proceso", "Proyecto reabierto")}>Reabrir</Button>}
+            {!finalized && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void changeStatus("cancelado", "Proyecto cancelado")}>Cancelar</Button>}
           </div>
         </CardHeader>
         <CardContent>
@@ -240,39 +207,45 @@ export function ProjectDetail({
             {steps.map((step, i) => {
               const active = step.status === "en_proceso";
               const done = step.status === "completado";
-              return (
-                <li key={step.key}>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-current={active ? "step" : undefined}
-                    onClick={() => onOpenWizard?.(i)}
-                    className={`flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-accent disabled:cursor-default ${active ? "bg-primary/10 font-semibold" : ""}`}
-                  >
-                    {done ? <CheckCircle2 className="h-4 w-4 text-success-text" /> : <Circle className="h-4 w-4" />}
-                    <span className="flex-1">{i + 1}. {step.label}</span>
-                    <span className="text-xs text-muted-foreground">{STEP_LABEL[step.status]}</span>
-                  </button>
-                </li>
-              );
+              return <li key={step.key}><button type="button" disabled={busy} aria-current={active ? "step" : undefined} onClick={() => onOpenWizard?.(i)} className={`flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-accent disabled:cursor-default ${done ? "border-success-soft bg-success-tint/50" : active ? "border-info-soft bg-info-tint font-semibold" : ""}`}>
+                {done ? <CheckCircle2 className="h-4 w-4 text-success-text" /> : <Circle className={`h-4 w-4 ${active ? "text-info" : "text-muted-foreground"}`} />}
+                <span className="flex-1">{i + 1}. {step.label}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${done ? "bg-success-tint text-success-text" : active ? "bg-info-tint text-info" : "bg-subtle text-text-3"}`}>{STEP_LABEL[step.status]}</span>
+              </button></li>;
             })}
           </ol>
           {!steps.length && <p className="text-sm text-muted-foreground">Sin pasos todavía</p>}
           <form className="mt-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); void addStep(); }}>
             <Input value={newStepLabel} onChange={(event) => setNewStepLabel(event.target.value)} placeholder="Nueva etapa" maxLength={255} />
-            <Button type="submit" variant="outline" disabled={!newStepLabel.trim() || addingStep}>
-              <Plus className="mr-1.5 h-4 w-4" /> Agregar etapa
-            </Button>
+            <Button type="submit" variant="outline" disabled={!newStepLabel.trim() || addingStep}><Plus className="mr-1.5 h-4 w-4" /> Agregar etapa</Button>
           </form>
         </CardContent>
       </Card>
 
-      <ProjectItemsCard projectId={projectId} />
+      {/* 5. Creador de tareas */}
+      <Card id="nueva-tarea" className="scroll-mt-4"><CardHeader><CardTitle className="text-sm">Crear tarea</CardTitle></CardHeader><CardContent><TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} /></CardContent></Card>
 
-      <ProjectQuotesCard projectId={projectId} />
+      {/* 6. Resumen de tareas */}
+      <Card><CardHeader><CardTitle className="text-sm">Resumen de tareas</CardTitle></CardHeader><CardContent><div className="grid gap-2 sm:grid-cols-4">
+        <div className="rounded-lg border bg-subtle p-3"><p className="text-xs text-muted-foreground">Total</p><p className="text-lg font-bold tabular-nums">{tasks.length}</p></div>
+        <div className="rounded-lg border border-success-soft bg-success-tint p-3"><p className="text-xs font-medium text-success-text">Terminadas</p><p className="text-lg font-bold tabular-nums text-success-text">{completedTasks}</p></div>
+        <div className="rounded-lg border border-warning-soft bg-warning-tint p-3"><p className="text-xs font-medium text-warning-text">Pendientes</p><p className="text-lg font-bold tabular-nums text-warning-text">{tasks.filter((t) => t.estado === "pendiente").length}</p></div>
+        <div className="rounded-lg border border-info-soft bg-info-tint p-3"><p className="text-xs font-medium text-info">No empezadas</p><p className="text-lg font-bold tabular-nums text-info">{tasks.filter((t) => t.estado === "no_empezado").length}</p></div>
+      </div></CardContent></Card>
 
-      <Card><CardHeader><CardTitle className="text-sm">Resumen de tareas</CardTitle></CardHeader><CardContent><p>Total: {tasks.length} · Terminadas: {completedTasks} · Pendientes: {tasks.filter((t) => t.estado === "pendiente").length} · No empezadas: {tasks.filter((t) => t.estado === "no_empezado").length}</p></CardContent></Card>
-      {!!report?.stageHistory.length && <Card><CardHeader><CardTitle className="text-sm">Historial de etapas</CardTitle></CardHeader><CardContent><ul className="space-y-2 text-sm">{report.stageHistory.map((event) => <li key={event.id}>{event.fromStageName ?? "Inicio"} → {event.toStageName}{event.source === "completado" ? " (proyecto terminado)" : ""} · {new Date(event.createdAt).toLocaleString("es-MX")}</li>)}</ul></CardContent></Card>}
+      {/* 7. Historial de etapas */}
+      {!!report?.stageHistory.length && <Card><CardHeader><CardTitle className="text-sm">Historial de etapas</CardTitle></CardHeader><CardContent><ol className="space-y-3">
+        {report.stageHistory.map((event) => <li key={event.id} className="flex items-start gap-3 rounded-lg border border-info-soft bg-info-tint/50 p-3 text-sm">
+          <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-info text-white"><ArrowLeft className="h-3.5 w-3.5 rotate-180" /></span>
+          <div className="min-w-0 flex-1"><p className="font-semibold text-info">{event.fromStageName ?? "Inicio"} <span aria-hidden>→</span> {event.toStageName}{event.source === "completado" ? " · Proyecto terminado" : ""}</p><p className="mt-1 text-xs text-text-2">{new Date(event.createdAt).toLocaleString("es-MX")}</p></div>
+        </li>)}
+      </ol></CardContent></Card>}
+
+      {/* 8. Cotizaciones anidadas */}
+      <ProjectQuotesCard projectId={projectId} canLink={tasks.length > 0} />
+
+      {/* El flujo principal termina en cotizaciones; el formulario aparece solo al solicitar edición. */}
+      {editing && <Card><CardHeader><CardTitle className="text-sm">Editar proyecto</CardTitle></CardHeader><CardContent><EditProject project={project} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice("Proyecto actualizado"); void refetch(); onUpdated(); }} /></CardContent></Card>}
     </div>
   </div>;
 }

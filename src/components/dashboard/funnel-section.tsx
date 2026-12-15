@@ -10,7 +10,7 @@ interface Stage { stage: string; value: number }
  * Embudo interactivo con % de conversión y volumen de caída por etapa.
  * Al hacer clic en una etapa se resalta y muestra el detalle de la caída.
  */
-export function FunnelSection({ title, stages, hint }: { title: string; stages: Stage[]; hint?: string }) {
+export function FunnelSection({ title, stages, hint, formatValue }: { title: string; stages: Stage[]; hint?: string; formatValue?: (value: number) => string }) {
   const [selected, setSelected] = useState<number | null>(null);
 
   if (stages.length === 0) {
@@ -31,7 +31,7 @@ export function FunnelSection({ title, stages, hint }: { title: string; stages: 
   return (
     <ChartCard title={title}>
       {hint && <p className="mb-2 text-xs text-muted-foreground">{hint}</p>}
-      <FunnelChart data={stages} height={200} />
+      <FunnelChart data={stages} height={200} formatValue={formatValue} />
       {/* Conversión global y por etapa */}
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {stages.slice(0, -1).map((s, i) => {
@@ -55,12 +55,12 @@ export function FunnelSection({ title, stages, hint }: { title: string; stages: 
       {selectedStage && drop != null && (
         <p className="mt-2 rounded-md bg-subtle p-2 text-xs text-text-2">
           <span className="font-semibold text-foreground">{selectedStage.stage}</span>: se pierden{' '}
-          <span className="font-semibold tabular-nums">{drop}</span> ({dropPct != null ? `${dropPct.toFixed(0)}%` : "N/D"}) respecto a la etapa anterior.
+          <span className="font-semibold tabular-nums">{formatValue ? formatValue(drop) : drop}</span> ({dropPct != null ? `${dropPct.toFixed(0)}%` : "N/D"}) respecto a la etapa anterior.
         </p>
       )}
       {/* Volumen total vs. salida */}
       <p className="mt-2 text-[11px] text-muted-foreground">
-        Entrada: {stages[0]!.value} · Salida: {stages[stages.length - 1]!.value} · Conversión global:{" "}
+        Entrada: {formatValue ? formatValue(stages[0]!.value) : stages[0]!.value} · Salida: {formatValue ? formatValue(stages[stages.length - 1]!.value) : stages[stages.length - 1]!.value} · Conversión global:{" "}
         {stages[0]!.value > 0 ? `${((stages[stages.length - 1]!.value / stages[0]!.value) * 100).toFixed(1)}%` : "N/D"}
       </p>
     </ChartCard>

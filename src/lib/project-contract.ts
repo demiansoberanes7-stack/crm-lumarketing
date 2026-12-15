@@ -25,14 +25,16 @@ export const updateTaskSchema = z.object(taskFields).partial().extend({ archived
 
 /** Productos / servicios del expediente (los que imprime el PDF). */
 export const itemFields = {
+  productId: z.string().trim().min(1).max(255).nullable().optional(),
   name: z.string().trim().min(1).max(255),
   description: z.string().max(2000).nullable().optional(),
   quantity: z.number().int().min(1).max(100000),
   /** Centavos, como en quote_item. */
   unitPrice: z.number().int().min(0),
+  currency: z.string().trim().length(3).optional(),
 };
 export const createItemSchema = z.object(itemFields).strict();
-export const updateItemSchema = createItemSchema.partial().refine((v) => Object.keys(v).length > 0, "Indica al menos un cambio");
+export const updateItemSchema = createItemSchema.omit({ productId: true, currency: true }).partial().refine((v) => Object.keys(v).length > 0, "Indica al menos un cambio");
 
 /** Anidar una cotización existente a un proyecto ya creado. */
 export const linkQuoteSchema = z.object({ quoteId: z.string().trim().min(1).max(255) }).strict();

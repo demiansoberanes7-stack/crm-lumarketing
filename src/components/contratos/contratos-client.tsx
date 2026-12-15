@@ -31,6 +31,7 @@ type ContratoGuardado = {
 
 type Empresa = {
   companyName?: string | null;
+  legalRepresentativeName?: string | null;
   rfc?: string | null;
   address?: string | null;
   phone?: string | null;
@@ -187,7 +188,7 @@ const CLAVE_FORMULARIO: Record<string, keyof Formulario> = {
 
 const ESTADOS_CIVILES = ["Soltera", "Casada", "Divorciada", "Viuda", "Soltero", "Casado", "Divorciado", "Viudo"];
 
-export function ContratosClient() {
+export function ContratosClient({ organizationId }: { organizationId: string }) {
   const [contactos, setContactos] = useState<Contacto[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const [form, setForm] = useState<Formulario>(VACIO);
@@ -208,10 +209,10 @@ export function ContratosClient() {
 
   useEffect(() => {
     try {
-      const savedPaper = window.localStorage.getItem("contratos.paperSize");
+      const savedPaper = window.localStorage.getItem(`contratos.paperSize:${organizationId}`);
       if (savedPaper === "letter" || savedPaper === "oficio" || savedPaper === "a4") setPaperSize(savedPaper);
     } catch { /* almacenamiento privado no disponible: se conserva Carta */ }
-  }, []);
+  }, [organizationId]);
 
   useEffect(() => {
     cargarGuardados();
@@ -222,6 +223,7 @@ export function ContratosClient() {
       setForm((actual) => ({
         ...actual,
         contratista: empresa.companyName ?? actual.contratista,
+        representanteCorredora: empresa.legalRepresentativeName ?? actual.representanteCorredora,
         rfcContratista: empresa.rfc ?? actual.rfcContratista,
         domicilioCorredora: empresa.address ?? actual.domicilioCorredora,
         telefonosCorredora: empresa.phone ?? actual.telefonosCorredora,
@@ -311,7 +313,7 @@ export function ContratosClient() {
 
   function generarPdf() {
     if (!pendingExport) return;
-    try { window.localStorage.setItem("contratos.paperSize", paperSize); } catch { /* preferencia solo de esta sesión */ }
+    try { window.localStorage.setItem(`contratos.paperSize:${organizationId}`, paperSize); } catch { /* preferencia solo de esta sesión */ }
     const pending = pendingExport;
     setPaperModalOpen(false);
     setPendingExport(null);
@@ -541,7 +543,7 @@ export function ContratosClient() {
                 <label key={paper.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${paperSize === paper.id ? "border-brand-text bg-brand-tint" : "border-border hover:bg-accent"}`}>
                   <input type="radio" name="contract-paper-size" value={paper.id} checked={paperSize === paper.id} onChange={() => {
                     setPaperSize(paper.id);
-                    try { window.localStorage.setItem("contratos.paperSize", paper.id); } catch { /* preferencia disponible en el estado de la sesión */ }
+                    try { window.localStorage.setItem(`contratos.paperSize:${organizationId}`, paper.id); } catch { /* preferencia disponible en el estado de la sesión */ }
                   }} />
                   <span className="flex-1"><span className="block text-sm font-medium">{paper.label}</span><span className="block text-xs text-muted-foreground">{paper.dimensions}</span></span>
                 </label>

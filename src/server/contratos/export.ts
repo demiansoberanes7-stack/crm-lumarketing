@@ -132,9 +132,14 @@ export async function buildContractPdf(contract: ContractDocument, paperSize: Pa
   };
 
   const title = clean(contract.title);
-  const titleWidth = bold.widthOfTextAtSize(title, 14);
-  page.drawText(title, { x: Math.max(SIDE_MARGIN, (pageWidth - titleWidth) / 2), y: y - 14, size: 14, font: bold, color: INK });
-  y -= 14 * 1.5 + PARAGRAPH_AFTER * 2;
+  const titleLines = wrapRuns([{ text: title, bold: true }], regular, bold, 14, contentWidth);
+  for (const titleLine of titleLines) {
+    const text = titleLine.map((word) => word.text).join(" ");
+    const titleWidth = bold.widthOfTextAtSize(text, 14);
+    page.drawText(text, { x: Math.max(SIDE_MARGIN, (pageWidth - titleWidth) / 2), y: y - 14, size: 14, font: bold, color: INK });
+    y -= 14 * 1.5;
+  }
+  y -= PARAGRAPH_AFTER * 2;
 
   const closingIndex = contract.paragraphs.findIndex((paragraph) => paragraph.kind === "closing");
   const bodyParagraphs = closingIndex >= 0 ? contract.paragraphs.filter((_, index) => index !== closingIndex) : contract.paragraphs;
@@ -182,9 +187,14 @@ export async function buildContractPdf(contract: ContractDocument, paperSize: Pa
   for (const annex of contract.annexes) {
     newPage();
     const annexTitle = clean(annex.title);
-    const width = bold.widthOfTextAtSize(annexTitle, 14);
-    page.drawText(annexTitle, { x: (pageWidth - width) / 2, y: y - 14, size: 14, font: bold, color: INK });
-    y -= 30;
+    const annexTitleLines = wrapRuns([{ text: annexTitle, bold: true }], regular, bold, 14, contentWidth);
+    for (const annexLine of annexTitleLines) {
+      const text = annexLine.map((word) => word.text).join(" ");
+      const width = bold.widthOfTextAtSize(text, 14);
+      page.drawText(text, { x: (pageWidth - width) / 2, y: y - 14, size: 14, font: bold, color: INK });
+      y -= 21;
+    }
+    y -= 9;
     annex.paragraphs.forEach(drawParagraph);
   }
 

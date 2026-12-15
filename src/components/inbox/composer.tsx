@@ -596,7 +596,14 @@ export function Composer({
       )}
       <div className="mt-1.5 flex items-center justify-between">
         <span />
-        <p className="font-mono text-[10.5px] tracking-[0.04em] text-text-3">
+        <p className={cn(
+          "rounded-full px-2.5 py-1 font-mono text-[10.5px] font-medium tracking-[0.02em]",
+          conversation.humanAgentMode || conversation.channel === "google_business" || conversation.channel === "comments" || conversation.channel === "webchat"
+            ? "bg-info-tint text-info"
+            : conversation.windowRemainingMs > 0 || conversation.windowOpen
+              ? "bg-success-tint text-success-text"
+              : "bg-danger-tint text-danger-text"
+        )}>
           {conversation.humanAgentMode
             ? "Fuera de 24 h · respuesta con etiqueta de agente humano"
             : conversation.windowRemainingMs > 0
