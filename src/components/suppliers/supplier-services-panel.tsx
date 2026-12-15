@@ -146,54 +146,28 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
         {loading && <span className="text-xs text-muted-foreground">Cargando…</span>}
       </header>
 
-      {canManage && (
-        <div className="mb-4 rounded-lg border bg-muted/20 p-3">
-          <h4 className="mb-2 text-xs font-semibold">{editingId ? "Editar servicio" : "Agregar servicio"}</h4>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="space-y-1 text-xs text-muted-foreground">Título
-              <input className={inputClass} value={form.title} maxLength={255} onChange={(event) => setForm({ ...form, title: event.target.value })} />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">Descripción
-              <input className={inputClass} value={form.description} maxLength={4000} onChange={(event) => setForm({ ...form, description: event.target.value })} />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">Costo (MXN)
-              <input className={inputClass} inputMode="decimal" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} />
-            </label>
-            <label className="space-y-1 text-xs text-muted-foreground">Ganancia sobre costo (%)
-              <input className={inputClass} inputMode="decimal" value={form.profitPercent} onChange={(event) => setForm({ ...form, profitPercent: event.target.value })} />
-            </label>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">La ganancia se calcula sobre el costo; el asesor solo verá el precio sugerido.</p>
-          {error && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
-          <div className="mt-3 flex justify-end gap-2">
-            {editingId && <Button size="sm" variant="outline" onClick={resetForm}>Cancelar</Button>}
-            <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? "Guardando…" : editingId ? "Guardar" : "Agregar servicio"}</Button>
-          </div>
-        </div>
-      )}
-
       {!loading && services.length === 0 ? (
         <p className="text-xs text-muted-foreground">Aún no hay servicios registrados.</p>
       ) : (
         <ul className="space-y-2">
           {services.map((service) => (
-            <li key={service.id} className={`rounded-lg border p-3 ${service.active ? "" : "opacity-60"}`}>
+            <li key={service.id} className={`rounded-lg border p-3 ${service.active ? "border-success-soft bg-success-tint" : "border-border bg-subtle opacity-70"}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium">{service.title}</span>
-                    {!service.active && <span className="text-[10px] text-muted-foreground">Inactivo</span>}
+                    <span className={`text-sm font-semibold ${service.active ? "text-success-text" : "text-muted-foreground"}`}>{service.title}</span>
+                    {!service.active && <span className="rounded-full bg-subtle px-2 py-0.5 text-[10px] font-semibold text-text-3">Inactivo</span>}
                   </div>
                   {service.description && <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{service.description}</p>}
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-semibold">{money(service.suggestedPriceCents, service.currency)}</p>
-                  <p className="text-[10px] text-muted-foreground">Precio sugerido</p>
+                  <p className="text-sm font-bold text-success-text">{money(service.suggestedPriceCents, service.currency)}</p>
+                  <p className="text-[10px] font-medium text-success-text">Precio sugerido</p>
                 </div>
               </div>
               {canManage && service.costCents != null && service.profitCents != null && service.profitPercentBps != null && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Costo {money(service.costCents, service.currency)} · Ganancia {money(service.profitCents, service.currency)} ({(service.profitPercentBps / 100).toLocaleString("es-MX")}%)
+                <p className="mt-2 text-xs text-text-2">
+                  <span className="text-warning-text">Costo {money(service.costCents, service.currency)}</span> · <span className="text-success-text">Ganancia {money(service.profitCents, service.currency)} ({(service.profitPercentBps / 100).toLocaleString("es-MX")}%)</span>
                 </p>
               )}
               {canManage && (
@@ -206,6 +180,31 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
             </li>
           ))}
         </ul>
+      )}
+      {canManage && (
+        <div className="mt-4 rounded-lg border border-info-soft bg-info-tint p-3">
+          <h4 className="mb-2 text-xs font-semibold text-info">{editingId ? "Editar servicio" : "Agregar servicio"}</h4>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="space-y-1 text-xs font-medium text-brand-text">Título
+              <input className={inputClass} value={form.title} maxLength={255} onChange={(event) => setForm({ ...form, title: event.target.value })} />
+            </label>
+            <label className="space-y-1 text-xs font-medium text-info">Descripción
+              <input className={inputClass} value={form.description} maxLength={4000} onChange={(event) => setForm({ ...form, description: event.target.value })} />
+            </label>
+            <label className="space-y-1 text-xs font-medium text-success-text">Costo (MXN)
+              <input className={inputClass} inputMode="decimal" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} />
+            </label>
+            <label className="space-y-1 text-xs font-medium text-warning-text">Ganancia sobre costo (%)
+              <input className={inputClass} inputMode="decimal" value={form.profitPercent} onChange={(event) => setForm({ ...form, profitPercent: event.target.value })} />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-text-2">La ganancia se calcula sobre el costo; el asesor solo verá el precio sugerido.</p>
+          {error && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
+          <div className="mt-3 flex justify-end gap-2">
+            {editingId && <Button size="sm" variant="outline" onClick={resetForm}>Cancelar</Button>}
+            <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? "Guardando…" : editingId ? "Guardar" : "Agregar servicio"}</Button>
+          </div>
+        </div>
       )}
       {error && !canManage && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
     </section>

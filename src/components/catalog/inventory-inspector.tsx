@@ -123,7 +123,7 @@ export function InventoryInspector({
                   <img src={currentImage.url} alt={currentImage.altText ?? product.name} className="max-h-full max-w-full object-contain" onClick={(event) => event.stopPropagation()} />
                 </div>
               )}
-            </div>
+
               {images.length > 1 && (
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.map((image, index) => (

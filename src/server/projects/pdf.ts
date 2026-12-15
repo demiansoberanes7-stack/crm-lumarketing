@@ -314,11 +314,11 @@ export async function projectPdf(
     page.drawText("Total", { x: colTotal, y: headerY, size: 9, font: bold, color: HEADER_INK });
     y -= headerH + 4;
 
-    let subtotal = 0;
+    const subtotals = new Map<string, number>();
     for (let i = 0; i < items.length; i++) {
       const item = items[i]!;
       const amount = item.quantity * item.unitPrice;
-      subtotal += amount;
+      subtotals.set(item.currency, (subtotals.get(item.currency) ?? 0) + amount);
 
       const nameLines = wrapText(item.name, bold, 11, CONTENT_W - 170);
       const descLines = item.description
@@ -342,15 +342,16 @@ export async function projectPdf(
       }
 
       page.drawText(String(item.quantity), { x: colQty + 8, y, size: 10, font: regular, color: DARK });
-      page.drawText(money(item.unitPrice), { x: colUnit, y, size: 10, font: regular, color: DARK });
-      page.drawText(money(amount), { x: colTotal, y, size: 10, font: bold, color: DARK });
+      page.drawText(money(item.unitPrice, item.currency), { x: colUnit, y, size: 10, font: regular, color: DARK });
+      page.drawText(money(amount, item.currency), { x: colTotal, y, size: 10, font: bold, color: DARK });
       y -= rowH;
     }
 
     // Total de la sección
     y -= 6;
-    checkPage(34);
-    const totalBoxH = 24;
+    const totalRows = Math.max(1, subtotals.size);
+    const totalBoxH = 12 + totalRows * 14;
+    checkPage(totalBoxH + 10);
     const totalLabelX = MARGIN + 330;
     page.drawRectangle({
       x: totalLabelX - 8,
@@ -359,8 +360,12 @@ export async function projectPdf(
       height: totalBoxH,
       color: HEADER_BG,
     });
-    page.drawText("TOTAL:", { x: totalLabelX, y: y - 3, size: 11, font: bold, color: HEADER_INK });
-    page.drawText(money(subtotal), { x: MARGIN + 465, y: y - 3, size: 11, font: bold, color: HEADER_INK });
+    let totalY = y - 3;
+    for (const [currency, amount] of subtotals) {
+      page.drawText(subtotals.size > 1 ? `TOTAL ${currency}:` : "TOTAL:", { x: totalLabelX, y: totalY, size: 10, font: bold, color: HEADER_INK });
+      page.drawText(money(amount, currency), { x: MARGIN + 465, y: totalY, size: 10, font: bold, color: HEADER_INK });
+      totalY -= 14;
+    }
     y -= totalBoxH + 12;
   }
 

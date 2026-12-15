@@ -115,6 +115,18 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
     else await save({ ...(task.estado !== "terminado" ? { estado: "terminado" } : {}), archived: true });
     setExpanded(false);
   }
+  const stateTone = task.estado === "terminado"
+    ? "bg-success-tint text-success-text"
+    : task.estado === "pendiente"
+      ? "bg-warning-tint text-warning-text"
+      : "bg-info-tint text-info";
+  const priorityTone = task.priority === "alta"
+    ? "bg-danger-tint text-danger-text"
+    : task.priority === "media"
+      ? "bg-warning-tint text-warning-text"
+      : task.priority === "baja"
+        ? "bg-info-tint text-info"
+        : "bg-subtle text-text-3";
   return <li className={`space-y-3 rounded-md border p-3 ${archived ? "bg-subtle opacity-80" : ""}`} aria-label={`Tarea: ${task.title}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -133,10 +145,10 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
         : <span className="text-sm text-muted-foreground">Sin proyecto</span>)}
       <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Descripción</p><p className="whitespace-pre-wrap text-sm">{task.description || "Sin descripción capturada."}</p></div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado</p><p className="text-sm">{TASK_STATES[task.estado] ?? task.estado}</p></div>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Responsable</p><p className="text-sm">{task.assigneeName ?? "Sin asignar"}</p></div>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prioridad</p><p className="text-sm">{task.priority ?? "Sin prioridad"}</p></div>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fecha límite</p><p className="text-sm tabular-nums">{task.dueDate ? date(task.dueDate) : "Sin fecha"}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado</p><p className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${stateTone}`}>{TASK_STATES[task.estado] ?? task.estado}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Responsable</p><p className={`mt-1 text-sm font-medium ${task.assigneeName ? "text-info" : "text-text-3"}`}>{task.assigneeName ?? "Sin asignar"}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prioridad</p><p className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${priorityTone}`}>{task.priority ?? "Sin prioridad"}</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fecha límite</p><p className={`text-sm tabular-nums ${task.dueDate && task.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10) && task.estado !== "terminado" ? "font-semibold text-danger-text" : "text-text-2"}`}>{task.dueDate ? date(task.dueDate) : "Sin fecha"}</p></div>
         <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Horario</p><p className="text-sm tabular-nums">{task.startAt && task.endAt ? `${date(task.startAt)} – ${new Date(task.endAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}` : "Sin horario"}</p></div>
         <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Creada</p><p className="text-sm tabular-nums">{date(task.createdAt)}</p></div>
         <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Última actualización</p><p className="text-sm tabular-nums">{date(task.updatedAt)}</p></div>

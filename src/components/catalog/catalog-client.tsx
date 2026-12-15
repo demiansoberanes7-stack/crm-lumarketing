@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 import { Badge } from "@/components/ui/badge";
-import { MemberPicker, type CrmMember } from "@/components/member-picker";
+import type { CrmMember } from "@/components/member-picker";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";

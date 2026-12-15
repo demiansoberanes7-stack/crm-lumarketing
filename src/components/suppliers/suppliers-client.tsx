@@ -27,6 +27,27 @@ const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
   SUPPLIER_CATEGORIES.map((c) => [c.value, c.label])
 );
 
+function categoryColor(category: string | null): string {
+  switch (category) {
+    case "servicios": return "bg-info-tint text-info";
+    case "materiales": return "bg-warning-tint text-warning-text";
+    case "tecnologia": return "bg-brand-tint text-brand-text";
+    case "logistica": return "bg-success-tint text-success-text";
+    case "profesionales": return "bg-danger-tint text-danger-text";
+    default: return "bg-subtle text-text-2";
+  }
+}
+
+function supplierFieldColor(label: string): string {
+  if (label === "Teléfono" || label === "Sitio web") return "text-info";
+  if (label === "Correo") return "text-brand-text";
+  if (label === "RFC") return "text-warning-text";
+  if (label === "Categoría") return "text-brand-text";
+  if (label === "Condiciones de pago") return "text-success-text";
+  if (label === "Calificación") return "text-amber-600 dark:text-amber-400";
+  return "text-foreground";
+}
+
 function Stars({ rating, onChange }: { rating: number; onChange?: (r: number) => void }) {
   const [hover, setHover] = useState(0);
   return (
@@ -349,19 +370,19 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                   }}
                   className="flex min-w-[60%] flex-1 cursor-pointer items-center gap-x-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-w-0"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground">
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${categoryColor(s.category)}`}>
                     {s.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-sm font-medium">{s.name}</span>
                     {s.category && (
-                      <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${categoryColor(s.category)}`}>
                         {CATEGORY_LABELS[s.category] ?? s.category}
                       </span>
                     )}
                     {s.archivedAt && (
-                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                      <span className="inline-flex items-center rounded-full bg-warning-tint px-2 py-0.5 text-[10px] font-semibold text-warning-text">
                         Archivado
                       </span>
                     )}
@@ -371,7 +392,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                     {s.phone && <span>{s.phone}</span>}
                     {s.email && <span className="truncate">{s.email}</span>}
                     {s.rfc && <span className="font-mono">RFC: {s.rfc}</span>}
-                    {s.rating != null && s.rating > 0 && <span className="text-xs text-amber-500">{s.rating} ★</span>}
+                    {s.rating != null && s.rating > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-600 dark:bg-amber-950/40 dark:text-amber-400"><Star className="h-3 w-3 fill-current" />{s.rating} / 5</span>}
                   </div>
                   </div>
                 </div>
@@ -472,12 +493,12 @@ function SupplierDetailDialog({
           <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="rounded px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground">×</button>
         </header>
 
-        {supplier.archivedAt && <p className="mb-3 text-sm text-amber-700">Proveedor archivado</p>}
+        {supplier.archivedAt && <p className="mb-3 inline-flex rounded-full bg-warning-tint px-2.5 py-1 text-xs font-semibold text-warning-text">Proveedor archivado</p>}
         <dl className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
           {fields.map(({ label, value }) => (
             <div key={label} className="min-w-0">
               <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-              <dd className="break-words text-sm">
+              <dd className={`break-words text-sm font-medium ${supplierFieldColor(label)}`}>
                 {value
                   ? label === "Correo"
                     ? <a className="text-primary underline" href={mailtoHref(value) ?? undefined}>{value}</a>
@@ -492,7 +513,7 @@ function SupplierDetailDialog({
           ))}
         </dl>
         {supplier.notes && (
-          <div className="mt-4 rounded-lg border p-3">
+          <div className="mt-4 rounded-lg border border-info-soft bg-info-tint/20 p-3">
             <h3 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Notas</h3>
             <p className="whitespace-pre-wrap text-sm">{supplier.notes}</p>
           </div>

@@ -7,7 +7,7 @@ export const PAGE_H = 841.89;
 export const MARGIN = 50;
 export const CONTENT_W = PAGE_W - MARGIN * 2;
 
-export const money = (cents: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(cents / 100);
+export const money = (cents: number, currency = "MXN") => new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(cents / 100);
 
 /** Limpia saltos/caracteres fuera del rango Helvetica (guiones → ASCII). */
 export function clean(s: string): string {

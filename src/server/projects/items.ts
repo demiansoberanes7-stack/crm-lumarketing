@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -26,6 +26,19 @@ export async function createItem(
   projectId: string,
   input: z.infer<typeof createItemSchema>
 ) {
+  const product = input.productId
+    ? (await getDb()
+      .select({ id: schema.catalogProduct.id, name: schema.catalogProduct.name, shortDescription: schema.catalogProduct.shortDescription, description: schema.catalogProduct.description, tipo: schema.catalogProduct.tipo, price: schema.catalogProduct.price, currency: schema.catalogProduct.currency, stock: schema.catalogProduct.stock, available: schema.catalogProduct.available })
+      .from(schema.catalogProduct)
+      .where(and(
+        scoped(schema.catalogProduct.organizationId, organizationId),
+        eq(schema.catalogProduct.id, input.productId)
+      ))
+      .limit(1))[0]
+    : null;
+  if (input.productId && (!product || !product.available || (product.tipo === "producto" && product.stock !== null && product.stock <= 0))) {
+    throw new ProjectError(422, "El producto o propiedad ya no está disponible en el inventario");
+  }
   const id = newId("projectItem");
   // `position` al final: la sección del PDF es una lista, no un catálogo con
   // orden importado.
@@ -45,10 +58,12 @@ export async function createItem(
     id,
     organizationId,
     projectId,
-    name: input.name,
-    description: input.description ?? null,
+    productId: product?.id ?? null,
+    name: product?.name ?? input.name,
+    description: input.description ?? product?.shortDescription ?? product?.description ?? null,
     quantity: input.quantity,
-    unitPrice: input.unitPrice,
+    unitPrice: product?.price ?? input.unitPrice,
+    currency: product?.currency ?? input.currency ?? "MXN",
     position: (last?.position ?? -1) + 1,
   });
   return id;
