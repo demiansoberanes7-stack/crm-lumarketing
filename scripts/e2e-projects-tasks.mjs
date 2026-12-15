@@ -165,10 +165,12 @@ try {
   check("API de tareas requiere sesión", (await api("/api/tareas", "GET", undefined, false)).status === 401);
   const members = (await api("/api/members")).data.members;
   check("selector entrega userId de miembros de la organización", members.some((m) => m.userId === teamUser) && !members.some((m) => m.userId === foreignUser));
-  const created = await api("/api/projects", "POST", { name: `Proyecto pruebas ${suffix}`, assignedUserId: teamUser });
+  const created = await api("/api/projects", "POST", { name: `Proyecto pruebas ${suffix}`, projectType: "marketing", assignedUserId: teamUser });
   check("crear proyecto asignado", created.status === 201);
   projectId = created.data.projectId;
-  secondProjectId = (await api("/api/projects", "POST", { name: `Segundo proyecto ${suffix}` })).data.projectId;
+  // This fixture tests the Marketing wizard steps, so select its frozen
+  // process explicitly; custom projects intentionally start without a template.
+  secondProjectId = (await api("/api/projects", "POST", { name: `Segundo proyecto ${suffix}`, projectType: "marketing" })).data.projectId;
   let project = (await api(`/api/projects/${projectId}`)).data.project;
   const stages = project.stages;
   check("siete etapas propias con ID real", stages.length === 7 && project.stageId === stages[0].id && project.avance === 0);

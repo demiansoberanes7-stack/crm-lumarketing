@@ -12,12 +12,14 @@ import { pdfInkOn } from "@/lib/branding";
 import {
   clean,
   tryLoadLogo,
+  fitText,
   wrapText,
   money,
   PAGE_W,
   PAGE_H,
   MARGIN,
   CONTENT_W,
+  pdfHeaderRuleY,
 } from "@/server/documents/pdf";
 import {
   PROJECT_STATUS_LABELS,
@@ -141,106 +143,86 @@ export async function projectPdf(
   };
 
   // ─── HEADER ───
+  const headerTop = y;
   const companyName = bs.companyName || "Zorro Tech";
   // El nombre no debe invadir la columna derecha (EXPEDIENTE / código / fecha).
   const rightColX = PAGE_W - MARGIN - 160;
+  const headerRightWidth = PAGE_W - MARGIN - rightColX;
   const fit = (size: number): string => {
     const maxW = rightColX - MARGIN - 12;
     const t = clean(companyName);
-    if (bold.widthOfTextAtSize(t, size) <= maxW) return t;
-    let out = t;
-    while (out.length > 1 && bold.widthOfTextAtSize(`${out}...`, size) > maxW) out = out.slice(0, -1);
-    return `${out}...`;
+    return fitText(bold, t, size, maxW, 7).text;
   };
   const logoData = await tryLoadLogo(bs.logoUrl, organizationId);
   let logoDrawn = false;
+  let leftContentBottom = headerTop - 20;
   if (logoData && (logoData.mime === "image/png" || logoData.mime === "image/jpeg")) {
     try {
       const img =
         logoData.mime === "image/png"
           ? await doc.embedPng(logoData.data)
           : await doc.embedJpg(logoData.data);
-      const scale = 40 / img.height;
-      page.drawImage(img, {
-        x: MARGIN,
-        y: y - img.height * scale + 5,
+       const scale = Math.min(220 / img.width, 40 / img.height);
+       page.drawImage(img, {
+         x: MARGIN,
+         y: headerTop - img.height * scale + 5,
         width: img.width * scale,
         height: img.height * scale,
       });
       page.drawText(fit(14), {
         x: MARGIN,
-        y: y - 48,
+        y: headerTop - 48,
         size: 14,
         font: bold,
         color: DARK,
       });
+      leftContentBottom = headerTop - 52;
       logoDrawn = true;
     } catch {
       logoDrawn = false;
     }
   }
   if (!logoDrawn) {
-    page.drawText(fit(18), { x: MARGIN, y, size: 18, font: bold, color: DARK });
+    page.drawText(fit(18), { x: MARGIN, y: headerTop, size: 18, font: bold, color: DARK });
+    leftContentBottom = headerTop - 20;
   }
 
-  page.drawText("EXPEDIENTE DE PROYECTO", {
-    x: rightColX,
-    y,
-    size: 13,
-    font: bold,
-    color: DARK,
-  });
-  page.drawText(project.code, {
-    x: rightColX,
-    y: y - 14,
-    size: 9,
-    font: regular,
-    color: GRAY,
-  });
-  page.drawText(`Actualizado: ${dateStr(project.updatedAt)}`, {
-    x: rightColX,
-    y: y - 27,
-    size: 9,
-    font: regular,
-    color: GRAY,
-  });
-  y -= logoDrawn ? 66 : 34;
+  const headerRight = (value: string, baseline: number, font: typeof regular, size: number, color: typeof DARK) => {
+    const fitted = fitText(font, clean(value), size, headerRightWidth, 7);
+    page.drawText(fitted.text, { x: rightColX, y: baseline, size: fitted.size, font, color });
+  };
+  headerRight("EXPEDIENTE DE PROYECTO", headerTop, bold, 13, DARK);
+  headerRight(project.code, headerTop - 14, regular, 9, GRAY);
+  headerRight(`Actualizado: ${dateStr(project.updatedAt)}`, headerTop - 27, regular, 9, GRAY);
+  const ruleY = pdfHeaderRuleY(leftContentBottom, headerTop - 31, 10);
   page.drawLine({
-    start: { x: MARGIN, y: y + 8 },
-    end: { x: PAGE_W - MARGIN, y: y + 8 },
+    start: { x: MARGIN, y: ruleY },
+    end: { x: PAGE_W - MARGIN, y: ruleY },
     color: ACCENT,
     thickness: 1,
   });
-  // Respiro entre la línea de acento y el título (16pt) para que nunca se crucen.
-  y -= 22;
+  // Deja un margen real bajo el encabezado: el folio y la fecha no chocan con el filete.
+  y = ruleY - 24;
 
   // ─── TÍTULO + RESUMEN ───
-  checkPage(80);
-  for (const l of wrapText(project.name, bold, 16, CONTENT_W)) {
+  const projectTitleLines = wrapText(project.name, bold, 16, CONTENT_W);
+  checkPage(projectTitleLines.length * 20 + 34);
+  for (const l of projectTitleLines) {
     page.drawText(clean(l), { x: MARGIN, y, size: 16, font: bold, color: DARK });
     y -= 20;
   }
   y -= 4;
-  page.drawText(`Tipo: ${typeLabel}`, {
-    x: MARGIN,
-    y,
-    size: 10,
-    font: bold,
-    color: DARK,
-  });
-  page.drawText(`Estado: ${PROJECT_STATUS_LABELS[status] ?? status}`, {
-    x: MARGIN + 140,
-    y,
-    size: 10,
-    font: bold,
-    color: DARK,
-  });
-  page.drawText(`Avance: ${project.avance}%`, {
-    x: MARGIN + 320,
-    y,
-    size: 10,
-    font: bold,
-    color: DARK,
+  const summaryGap = 14;
+  const summaryColW = (CONTENT_W - summaryGap * 2) / 3;
+  const summary = [
+    `Tipo: ${typeLabel}`,
+    `Estado: ${PROJECT_STATUS_LABELS[status] ?? status}`,
+    `Avance: ${project.avance}%`,
+  ];
+  summary.forEach((value, index) => {
+    const x = MARGIN + index * (summaryColW + summaryGap);
+    const fitted = fitText(bold, clean(value), 10, summaryColW, 7);
+    page.drawText(fitted.text, { x, y, size: fitted.size, font: bold, color: DARK });
   });
   y -= 24;
 
@@ -261,25 +243,35 @@ export async function projectPdf(
     ["Inicio", dateStr(project.startDate)],
     ["Término", dateStr(project.endDate)],
   ] as [string, string][]).filter((entry) => entry[1].trim().length > 0 && entry[1] !== "—");
+  const leftWrapped = leftEntries.map(([key, value]) => ({
+    key,
+    lines: wrapText(value || "—", regular, 10, CONTENT_W / 2 - 20),
+  }));
+  const rightWrapped = rightEntries.map(([key, value]) => ({
+    key,
+    lines: wrapText(value || "—", regular, 10, CONTENT_W / 2 - 20),
+  }));
+  const entriesHeight = (entries: typeof leftWrapped) => entries.reduce((height, entry) => height + 12 + entry.lines.length * 13 + 4, 0);
+  checkPage(16 + Math.max(entriesHeight(leftWrapped), entriesHeight(rightWrapped)) + 8);
   if (leftEntries.length) page.drawText("DATOS GENERALES", { x: leftCol, y, size: 9, font: bold, color: DARK });
   if (rightEntries.length) page.drawText("PARTES Y FECHAS", { x: rightCol, y, size: 9, font: bold, color: DARK });
   y -= 16;
   const startY = y;
   let leftY = startY;
-  for (const [k, v] of leftEntries) {
-    page.drawText(clean(k), { x: leftCol, y: leftY, size: 8, font: bold, color: GRAY });
+  for (const entry of leftWrapped) {
+    page.drawText(clean(entry.key), { x: leftCol, y: leftY, size: 8, font: bold, color: GRAY });
     leftY -= 12;
-    for (const l of wrapText(v || "—", regular, 10, CONTENT_W / 2 - 20)) {
+    for (const l of entry.lines) {
       page.drawText(clean(l), { x: leftCol, y: leftY, size: 10, font: regular, color: DARK });
       leftY -= 13;
     }
     leftY -= 4;
   }
   y = startY;
-  for (const [k, v] of rightEntries) {
-    page.drawText(clean(k), { x: rightCol, y, size: 8, font: bold, color: GRAY });
+  for (const entry of rightWrapped) {
+    page.drawText(clean(entry.key), { x: rightCol, y, size: 8, font: bold, color: GRAY });
     y -= 12;
-    for (const l of wrapText(v || "—", regular, 10, CONTENT_W / 2 - 20)) {
+    for (const l of entry.lines) {
       page.drawText(clean(l), { x: rightCol, y, size: 10, font: regular, color: DARK });
       y -= 13;
     }
@@ -387,17 +379,21 @@ export async function projectPdf(
       height: 20,
       color: HEADER_BG,
     });
-    page.drawText(clean(`${index + 1}. ${step.label}`), {
-      x: MARGIN + 8,
+    const labelX = MARGIN + 8;
+    const statusText =
+      step.status === "completado" ? "Completado" : step.status === "en_proceso" ? "En proceso" : "Pendiente";
+    const statusWidth = regular.widthOfTextAtSize(statusText, 9);
+    const labelWidth = PAGE_W - MARGIN - 74 - labelX - 12;
+    const fittedLabel = fitText(bold, clean(`${index + 1}. ${step.label}`), 9, labelWidth, 6);
+    page.drawText(fittedLabel.text, {
+      x: labelX,
       y,
-      size: 9,
+      size: fittedLabel.size,
       font: bold,
       color: HEADER_INK,
     });
-    const statusText =
-      step.status === "completado" ? "Completado" : step.status === "en_proceso" ? "En proceso" : "Pendiente";
     page.drawText(statusText, {
-      x: PAGE_W - MARGIN - 74,
+      x: PAGE_W - MARGIN - statusWidth,
       y,
       size: 9,
       font: regular,
@@ -503,10 +499,11 @@ export async function projectPdf(
     if (bs.address) parts.push(bs.address);
     if (bs.website) parts.push(bs.website);
     if (parts.length) {
-      p.drawText(clean(parts.join("   |   ")).slice(0, 120), {
+      const footer = fitText(regular, clean(parts.join("   |   ")), 8, PAGE_W - MARGIN * 2 - 100, 5.5);
+      p.drawText(footer.text, {
         x: MARGIN,
         y: 30,
-        size: 8,
+        size: footer.size,
         font: regular,
         color: GRAY,
       });

@@ -7,6 +7,11 @@ export const PAGE_H = 841.89;
 export const MARGIN = 50;
 export const CONTENT_W = PAGE_W - MARGIN * 2;
 
+/** Baseline for a separator that clears both columns of a PDF header. */
+export function pdfHeaderRuleY(leftContentBottom: number, rightContentBottom: number, gap = 10): number {
+  return Math.min(leftContentBottom, rightContentBottom) - gap;
+}
+
 export const money = (cents: number, currency = "MXN") => new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(cents / 100);
 
 /** Limpia saltos/caracteres fuera del rango Helvetica (guiones → ASCII). */
@@ -130,7 +135,8 @@ export async function reportPdf(title: string, lines: string[]): Promise<Uint8Ar
   const clean = (s: string) => s.replace(/[\r\n\t]/g, " ").replace(/[–—]/g, "-").replace(/[^ -\u00ff]/g, "?");
   const header = () => {
     page.drawText("Zorro Tech", { x: 42, y: 795, size: 23, font: bold, color: rgb(.72, .59, .24) });
-    page.drawText(clean(title).slice(0, 85), { x: 42, y: 765, size: 12, font: bold });
+    const fittedTitle = fitText(bold, clean(title), 12, 511, 7);
+    page.drawText(fittedTitle.text, { x: 42, y: 765, size: fittedTitle.size, font: bold });
     page.drawLine({ start: { x: 42, y: 750 }, end: { x: 553, y: 750 }, color: rgb(.72, .59, .24), thickness: 1 });
   };
   header();
@@ -149,7 +155,10 @@ export async function reportPdf(title: string, lines: string[]): Promise<Uint8Ar
     }
   }
   const pages = doc.getPages();
-  pages.forEach((p, i) => p.drawText(`Zorro Tech | MXN | ${i + 1} / ${pages.length}`, { x: 42, y: 35, font: regular, size: 9, color: rgb(.4, .4, .4) }));
+  pages.forEach((p, i) => {
+    const footer = fitText(regular, `Zorro Tech | MXN | ${i + 1} / ${pages.length}`, 9, 511, 6);
+    p.drawText(footer.text, { x: 42, y: 35, font: regular, size: footer.size, color: rgb(.4, .4, .4) });
+  });
   return doc.save();
 }
 

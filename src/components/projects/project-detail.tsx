@@ -242,7 +242,7 @@ export function ProjectDetail({
       </ol></CardContent></Card>}
 
       {/* 8. Cotizaciones anidadas */}
-      <ProjectQuotesCard projectId={projectId} />
+      <ProjectQuotesCard projectId={projectId} canLink={tasks.length > 0} />
 
       {/* El flujo principal termina en cotizaciones; el formulario aparece solo al solicitar edición. */}
       {editing && <Card><CardHeader><CardTitle className="text-sm">Editar proyecto</CardTitle></CardHeader><CardContent><EditProject project={project} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice("Proyecto actualizado"); void refetch(); onUpdated(); }} /></CardContent></Card>}

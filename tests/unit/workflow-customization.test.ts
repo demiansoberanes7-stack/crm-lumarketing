@@ -90,6 +90,15 @@ describe("Ajustes de operación", () => {
     expect(layout).toContain("availableWidth / total");
   });
 
+  it("mantiene el encabezado del expediente debajo de sus dos columnas", () => {
+    const projectPdf = read("src/server/projects/pdf.ts");
+    const balancePdf = read("src/server/finances/balance-pdf.ts");
+    expect(projectPdf).toContain("pdfHeaderRuleY(leftContentBottom, headerTop - 31, 10)");
+    expect(projectPdf).toContain("y = ruleY - 24");
+    expect(balancePdf).toContain("pdfHeaderRuleY(leftContentBottom, headerTop - date.size - 3, 12)");
+    expect(balancePdf).toContain("const company = fitText(bold, clean(companyName)");
+  });
+
   it("reutiliza contactos sintéticos sin depender del nombre de un índice específico", () => {
     const source = read("src/server/lab/runner.ts");
     expect(source).toContain("eq(schema.contact.channel, \"whatsapp\")");

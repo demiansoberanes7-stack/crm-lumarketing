@@ -4,8 +4,19 @@ Este archivo distingue trabajo pendiente real de checklists históricos o planti
 
 ## Estado de validación del entorno actual
 
-- Node y pnpm vía Corepack están disponibles; `db:guard`, `typecheck`, `lint`,
-  la suite unitaria y `build` se ejecutaron en el worktree actual.
+- Node 24.22.3 y pnpm 11.5.0 vía Corepack están disponibles. En la revisión del
+  flujo de proyectos/PDFs pasaron `db:guard`, `typecheck`, `lint` y `build`; las
+  272 suites / 2369 pruebas pasan con `vitest run --maxWorkers=4`. `pnpm test`
+  sin límite de workers mostró timeouts intermitentes en pruebas de IA/cotizador;
+  las mismas pruebas afectadas pasan al ejecutarse aisladamente y el conjunto
+  completo pasa con cuatro workers.
+- La instancia local `http://localhost:3101` usa el servicio `postgres` y el
+  volumen `e2e_postgres_data` definidos en `docker-compose.test.yml`; `/api/health`
+  respondió 200. No es producción.
+- `scripts/e2e-projects-tasks.mjs` pasó las verificaciones de proyectos, tareas,
+  expedientes y PDF (incluidos encabezado, avance, IDs y logo) hasta la limpieza
+  final, donde falló la creación de una nota de contacto. No se considera una
+  ejecución E2E completa; esa falla queda pendiente de aislar.
 - Docker Desktop está disponible. El plugin 2.6.1 se instaló y activó en una
   instancia temporal WordPress/PHP 8.3 + MariaDB 11; la prueba multiinstancia
   contra dos organizaciones de CRM permanece pendiente.

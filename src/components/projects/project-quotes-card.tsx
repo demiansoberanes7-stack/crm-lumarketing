@@ -48,7 +48,7 @@ function formatAmount(amount: number, currency: string): string {
   return new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(amount / 100);
 }
 
-export function ProjectQuotesCard({ projectId }: { projectId: string }) {
+export function ProjectQuotesCard({ projectId, canLink = true }: { projectId: string; canLink?: boolean }) {
   const [quotes, setQuotes] = useState<NestedQuote[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [picking, setPicking] = useState(false);
@@ -70,6 +70,7 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
   useEffect(() => { void load(); }, [load]);
 
   async function openPicker() {
+    if (!canLink) return;
     setPicking(true); setError("");
     try {
       const res = await taskRequest<{ quotes: Candidate[] }>("/api/quotes?forProject=1&limit=100");
@@ -81,7 +82,7 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
   }
 
   async function link() {
-    if (!picked) return;
+    if (!picked || !canLink) return;
     setBusy(true); setError("");
     try {
       await taskRequest(`/api/projects/${projectId}/quotes`, {
@@ -124,15 +125,12 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
         </div>
         <div className="flex items-center gap-3">
           {!!quotes.length && <span className="flex flex-wrap justify-end gap-1.5">{totals.map(([currency, amount]) => <span key={currency} className="rounded-full bg-success-tint px-2.5 py-1 text-xs font-bold text-success-text">{formatAmount(amount, currency)}</span>)}</span>}
-          {!picking && (
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => void openPicker()}>
-              <Link2 className="mr-1.5 h-4 w-4" /> Anidar cotización
-            </Button>
-          )}
+          {!picking && canLink && <Button variant="outline" size="sm" disabled={busy} onClick={() => void openPicker()}><Link2 className="mr-1.5 h-4 w-4" /> Anidar cotización</Button>}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {!canLink && <p className="rounded-md border border-info-soft bg-info-tint px-3 py-2 text-xs text-info">Crea la primera tarea del proyecto para habilitar nuevas cotizaciones. Las cotizaciones ya vinculadas siguen visibles.</p>}
 
         {quotes.length ? (
           <ul className="space-y-2">
@@ -189,7 +187,7 @@ export function ProjectQuotesCard({ projectId }: { projectId: string }) {
                 ))}
               </select>
             </div>
-            <Button variant="outline" size="sm" disabled={busy || !picked} onClick={() => void link()}>
+            <Button variant="outline" size="sm" disabled={busy || !picked || !canLink} onClick={() => void link()}>
               Anidar
             </Button>
             <Button

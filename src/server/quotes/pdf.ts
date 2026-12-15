@@ -161,8 +161,7 @@ export async function quotePdf(organizationId: string, id: string) {
   if (logoData && logoData.mime === "image/png") {
     try {
       const img = await doc.embedPng(logoData.data);
-      const maxH = 40;
-      const scale = maxH / img.height;
+      const scale = Math.min(112 / img.width, 40 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
       page.drawImage(img, { x: MARGIN, y: y - h + 5, width: w, height: h });
@@ -173,8 +172,7 @@ export async function quotePdf(organizationId: string, id: string) {
   } else if (logoData && (logoData.mime === "image/jpeg" || logoData.mime === "image/jpg")) {
     try {
       const img = await doc.embedJpg(logoData.data);
-      const maxH = 40;
-      const scale = maxH / img.height;
+      const scale = Math.min(112 / img.width, 40 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
       page.drawImage(img, { x: MARGIN, y: y - h + 5, width: w, height: h });

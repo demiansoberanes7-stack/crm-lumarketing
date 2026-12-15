@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { PDFDocument, StandardFonts, type PDFFont } from "pdf-lib";
-import { CONTENT_W, MARGIN, PAGE_W, fitText, wrapText } from "@/server/documents/pdf";
+import { CONTENT_W, MARGIN, PAGE_W, fitText, pdfHeaderRuleY, wrapText } from "@/server/documents/pdf";
 import { QUOTE_COLS } from "@/server/quotes/pdf";
 
 let regular: PDFFont;
@@ -42,6 +44,37 @@ describe("fitText", () => {
     const out = fitText(regular, "X".repeat(500), 12, 10, 6);
     expect(out.text.length).toBeGreaterThan(0);
     expect(out.size).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe("separación de encabezados PDF", () => {
+  it("coloca el filete bajo la columna que termina más abajo, con el espacio pedido", () => {
+    expect(pdfHeaderRuleY(740, 755, 12)).toBe(728);
+    expect(pdfHeaderRuleY(755, 740, 12)).toBe(728);
+  });
+
+  it("aplica el mismo cálculo al expediente de proyecto y al balance", () => {
+    expect(readFileSync(path.resolve(process.cwd(), "src/server/projects/pdf.ts"), "utf8"))
+      .toContain("pdfHeaderRuleY(leftContentBottom, headerTop - 31, 10)");
+    expect(readFileSync(path.resolve(process.cwd(), "src/server/finances/balance-pdf.ts"), "utf8"))
+      .toContain("pdfHeaderRuleY(leftContentBottom, headerTop - date.size - 3, 12)");
+  });
+
+  it("mantiene límites de texto y saltos de página en cada generador PDF", () => {
+    const sources = [
+      ["src/server/projects/pdf.ts", ["pdfHeaderRuleY(", "wrapText(", "fitText(", "checkPage("]],
+      ["src/server/finances/balance-pdf.ts", ["pdfHeaderRuleY(", "fitText(", "fitColumnWidths(", "wrapText("]],
+      ["src/server/quotes/pdf.ts", ["fitText(", "wrapText(", "checkPage("]],
+      ["src/app/api/ofertas/[id]/pdf/route.ts", ["fitText(", "drawWrapped(", "ensure("]],
+      ["src/app/api/catalog/[id]/ficha/route.ts", ["fitText(", "wrappedLines(", "ensure("]],
+      ["src/server/contratos/export.ts", ["wrapRuns(", "newPage(", "TOP_BOTTOM_MARGIN"]],
+      ["src/server/documents/pdf.ts", ["pdfHeaderRuleY(", "fitText(", "wrapText("]],
+    ] as const;
+
+    for (const [file, markers] of sources) {
+      const source = readFileSync(path.resolve(process.cwd(), file), "utf8");
+      for (const marker of markers) expect(source, `${file} debe usar ${marker}`).toContain(marker);
+    }
   });
 });
 

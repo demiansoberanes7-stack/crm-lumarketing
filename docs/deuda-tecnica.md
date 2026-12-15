@@ -1742,3 +1742,23 @@ journal, `productCostLine` de `schema.ts`, el prefijo `pcst` de `ids.ts`,
 `src/lib/catalog/cost.ts`, `src/server/catalog/costs.ts`, la ruta, `product-costs.tsx` y lo que
 añade `catalog-client.tsx` (`costSummary`, la línea de la tarjeta, el bloque del modal y
 `priceCentsOf`). La lista completa está en §38.
+
+### 6.28 Proyectos con nombre manual y saneamiento de PDFs (15-12-2026, worktree)
+
+- El modal «Nuevo proyecto» ya no lee ni asocia cotizaciones. Exige un nombre escrito por la
+  persona; la asociación se hace desde el detalle del proyecto y queda deshabilitada hasta que
+  exista al menos una tarea. Las cotizaciones ya asociadas siguen visibles aunque luego se borren
+  todas las tareas.
+- La tarjeta del proyecto y los enlaces de tareas del rail abren directamente el detalle. La
+  tarjeta conserva teclado y etiqueta accesible.
+- En el PDF de proyecto el filete del encabezado se calcula debajo de las dos columnas, corrigiendo
+  el cruce que se veía entre «Actualizado» y la línea. También se acotan por ancho las columnas de
+  resumen, título de etapa y pie. El balance y la ficha de inventario aplican el mismo criterio de
+  ancho; cotización/oferta/contrato se auditan mediante helpers de ajuste y envoltura.
+- El PDF del expediente agrupa subtotales por moneda; no suma importes de divisas diferentes como
+  si fueran una sola.
+- Verificación: `db:guard`, `typecheck`, `lint` y `build` pasaron; ESLint solo conserva las tres
+  advertencias de `<img>` de la galería de inventario. `vitest run --maxWorkers=4`: **272 archivos /
+  2369 pruebas** en verde. El E2E de proyectos completó las aserciones de proyecto, tareas,
+  expediente y PDFs, y falló en el cierre, al crear una nota de contacto de limpieza; queda pendiente
+  investigar ese fixture/operación antes de marcar el E2E completo.

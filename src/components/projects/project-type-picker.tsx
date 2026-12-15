@@ -35,10 +35,8 @@ import { ContactPicker } from "@/components/contact-picker";
  * propias plantillas. El owner puede crear, editar y borrar desde aquí mismo;
  * los proyectos ya creados no cambian, porque congelan su definición al nacer.
  *
- * La cotización es opcional: al elegir una, el nombre pasa a ser
- * "COT-0042 — Contacto" y el proyecto queda relacionado con esa cotización
- * (project_quote). Para proyectos manuales también se captura cliente y notas
- * iniciales sin obligar al usuario a abrir el expediente completo.
+ * El nombre siempre lo captura manualmente quien crea el proyecto. Las
+ * cotizaciones se anidan más adelante, desde el detalle del proyecto.
  */
 
 const PROCESS_ICONS: Record<string, typeof Layers> = {
@@ -55,8 +53,6 @@ const PROCESS_ICONS: Record<string, typeof Layers> = {
   target: Target,
   sparkles: Sparkles,
 };
-
-type QuoteOption = { id: string; label: string };
 
 type Editing =
   | { mode: "new" }
@@ -78,11 +74,8 @@ export function ProjectTypePicker({
   const [loaded, setLoaded] = useState(false);
   const [selected, setSelected] = useState<ProjectTemplateSummary | null>(null);
   const [name, setName] = useState("");
-  const [quoteId, setQuoteId] = useState("");
   const [contactId, setContactId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
-  const [quotes, setQuotes] = useState<QuoteOption[]>([]);
-  const [quotesFailed, setQuotesFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
@@ -119,37 +112,9 @@ export function ProjectTypePicker({
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (manageOnly) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch("/api/quotes?forProject=1&limit=100", { cache: "no-store" });
-        const data = (await res.json().catch(() => null)) as {
-          quotes?: Array<{ id: string; quoteNumber: string; contactName: string | null }>;
-        } | null;
-        if (cancelled) return;
-        if (!res.ok || !Array.isArray(data?.quotes)) throw new Error("sin cotizaciones");
-        setQuotes(
-          data.quotes.map((q) => ({
-            id: q.id,
-            label: `${q.quoteNumber} — ${q.contactName?.trim() || "Sin contacto"}`,
-          }))
-        );
-      } catch {
-        if (!cancelled) setQuotesFailed(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [manageOnly]);
-
-  const selectedQuote = quotes.find((q) => q.id === quoteId) ?? null;
-  const finalName = selectedQuote ? selectedQuote.label : name.trim();
-
   async function crear() {
-    if (!finalName) return;
+    const projectName = name.trim();
+    if (!projectName) return;
     setSaving(true);
     setError(null);
     try {
@@ -157,9 +122,8 @@ export function ProjectTypePicker({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          name: finalName,
-          contactId: selectedQuote ? undefined : contactId || undefined,
-          quoteId: selectedQuote?.id || undefined,
+          name: projectName,
+          contactId: contactId || undefined,
           notas: notes.trim() || undefined,
         }),
       });
@@ -307,48 +271,19 @@ export function ProjectTypePicker({
 
         {!manageOnly && (
           <div className="mt-4 space-y-1.5">
-            <Label htmlFor="np-quote">Cotización (opcional)</Label>
-            <select
-              id="np-quote"
-              value={quoteId}
-              onChange={(e) => setQuoteId(e.target.value)}
-              className="w-full rounded border bg-background p-2 text-sm"
-            >
-              <option value="">Sin cotización (escribir nombre)</option>
-              {quotes.map((q) => (
-                <option key={q.id} value={q.id}>{q.label}</option>
-              ))}
-            </select>
-            {selectedQuote ? (
-              <p className="text-xs text-muted-foreground">
-                El proyecto llevará el nombre{" "}
-                <span className="font-medium text-foreground">{selectedQuote.label}</span>{" "}
-                y quedará vinculado a esta cotización.
-              </p>
-            ) : (
-              <>
-                <Input
-                  id="np-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Nombre del proyecto"
-                />
-                <div className="mt-2">
-                  <p className="mb-1.5 text-sm font-medium">Cliente (opcional)</p>
-                  <ContactPicker value={contactId} onChange={setContactId} />
-                </div>
-                {quotesFailed && (
-                  <p className="text-xs text-danger-text">
-                    No se pudieron cargar las cotizaciones; puedes crear el proyecto sin vincular.
-                  </p>
-                )}
-                {loaded && !quotesFailed && quotes.length === 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    No hay cotizaciones disponibles para vincular.
-                  </p>
-                )}
-              </>
-            )}
+            <Label htmlFor="np-name">Nombre del proyecto</Label>
+            <Input
+              id="np-name"
+              required
+              maxLength={255}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Escribe el nombre del proyecto"
+            />
+            <div className="mt-2">
+              <p className="mb-1.5 text-sm font-medium">Cliente (opcional)</p>
+              <ContactPicker value={contactId} onChange={setContactId} />
+            </div>
             <div className="mt-2">
               <Label htmlFor="np-notes">Descripción (opcional)</Label>
               <textarea
@@ -374,7 +309,7 @@ export function ProjectTypePicker({
             Cerrar
           </Button>
           {!manageOnly && (
-            <Button disabled={!finalName || saving} onClick={() => void crear()}>
+            <Button disabled={!name.trim() || saving} onClick={() => void crear()}>
               {saving ? "Creando…" : "Crear y continuar"}
               <ArrowRight className="ml-1.5 h-4 w-4" />
             </Button>
