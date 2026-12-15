@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Bot,
+  CalendarDays,
   CircleAlert,
   Inbox,
   ListTodo,
@@ -13,7 +14,6 @@ import {
   Wallet,
 } from "lucide-react";
 import type { OpsData } from "@/server/dashboard/ops";
-import { AreaChartCard } from "./charts";
 import { cn } from "@/lib/utils";
 
 /**
@@ -34,13 +34,6 @@ export type OverviewKpis = {
   netIncome: number;
   activeConversations: number;
   overdueTasks: number;
-};
-
-const PERIOD_LABEL: Record<string, string> = {
-  "7d": "últimos 7 días",
-  "30d": "últimos 30 días",
-  "90d": "últimos 90 días",
-  "1y": "último año",
 };
 
 export function OpsOverview({
@@ -154,51 +147,68 @@ export function OpsOverview({
         />
       </div>
 
-      {/* Gráfico + estado del agente */}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <Panel
-          title="Rendimiento del agente"
-          subtitle="Respuestas automáticas frente a humanas, por día"
-          action={
-            <span className="text-[11px] font-medium text-text-3">
-              {PERIOD_LABEL[period] ?? period}
-            </span>
-          }
-        >
+      {/* Historial de citas reemplaza el gráfico sin actividad del agente. */}
+      <Panel
+        title="Historial de citas"
+        subtitle="Fechas, contacto, responsable y detalles de cada cita"
+        action={
+          <Link href="/bookings" className="inline-flex items-center gap-1 text-[12px] font-medium text-text-2 hover:text-foreground">
+            Agenda <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        }
+      >
           {loading ? (
-            <ChartSkeleton />
+            <ListSkeleton />
           ) : failed ? (
             <InlineError onRetry={() => void load()} />
-          ) : ops && ops.series.every((p) => p.ai + p.manual + p.inbound === 0) ? (
+          ) : ops && ops.appointments.length === 0 ? (
             <EmptyState
-              title="Todavía no hay mensajes en este período"
-              hint="Cuando llegue el primer mensaje verás aquí la actividad diaria."
+              title="Todavía no hay citas registradas"
+              hint="Las citas de la agenda aparecerán aquí con su fecha y los datos relevantes."
             />
           ) : (
-            <AreaChartCard
-              data={ops?.series ?? []}
-              xKey="day"
-              yKeys={["ai", "manual"]}
-              labels={{ ai: "Agente", manual: "Equipo" }}
-              height={252}
-            />
+            <ol className="divide-y divide-border">
+              {ops?.appointments.map((appointment) => {
+                const scheduledAt = new Date(appointment.scheduledAt);
+                const date = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" }).format(scheduledAt);
+                const time = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(scheduledAt);
+                const status = appointment.status === "agendada" ? "Agendada" : appointment.status === "realizada" ? "Realizada" : appointment.status === "no_show" ? "No asistió" : "Cancelada";
+                return (
+                  <li key={appointment.id} className="flex items-start gap-3 py-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text">
+                      <CalendarDays className="h-4 w-4" strokeWidth={1.8} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-[13px] font-semibold">{appointment.title}</span>
+                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", appointment.status === "agendada" ? "bg-info-tint text-info" : appointment.status === "realizada" ? "bg-success-tint text-success-text" : appointment.status === "cancelada" ? "bg-subtle text-text-3" : "bg-warning-tint text-warning-text")}>{status}</span>
+                      </span>
+                      <span className="mt-1 block text-[12px] font-medium text-text-2">{date} · {time} · {appointment.activityType.replace(/_/g, " ")}</span>
+                      <span className="mt-0.5 block text-[11px] text-text-3">
+                        {[appointment.contactName, appointment.assigneeName ? `Responsable: ${appointment.assigneeName}` : null, appointment.location].filter(Boolean).join(" · ") || "Sin contacto, responsable o ubicación adicional"}
+                      </span>
+                      {appointment.notes && <span className="mt-1 block whitespace-pre-wrap break-words text-[11px] text-text-3">{appointment.notes}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
           )}
-          <dl className="mt-4 grid grid-cols-2 gap-2">
-            <Stat label="Citas pendientes" value={loading || failed || !ops ? "—" : String(ops.agent.pendingAppointments)} />
-            <Stat label="Citas agendadas" value={loading || failed || !ops ? "—" : String(ops.agent.scheduledAppointments)} />
-          </dl>
-        </Panel>
+        <dl className="mt-4 grid grid-cols-2 gap-2">
+          <Stat label="Pendientes de atender" value={loading || failed || !ops ? "—" : String(ops.agent.pendingAppointments)} />
+          <Stat label="Próximas citas" value={loading || failed || !ops ? "—" : String(ops.agent.scheduledAppointments)} />
+        </dl>
+      </Panel>
 
-        <Panel title="Agente de IA" subtitle="Estado real de esta organización">
-          {loading ? (
-            <ChartSkeleton />
-          ) : failed ? (
-            <InlineError onRetry={() => void load()} />
-          ) : ops ? (
-            <AgentCard data={ops.agent} />
-          ) : null}
-        </Panel>
-      </div>
+      <Panel title="Agente de IA" subtitle="Estado real de esta organización">
+        {loading ? (
+          <ChartSkeleton />
+        ) : failed ? (
+          <InlineError onRetry={() => void load()} />
+        ) : ops ? (
+          <AgentCard data={ops.agent} />
+        ) : null}
+      </Panel>
 
       {/* Actividad + programadas */}
       <div className="grid gap-4 xl:grid-cols-2">

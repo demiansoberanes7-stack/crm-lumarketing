@@ -8,21 +8,25 @@ describe("plantilla de contrato de corretaje", () => {
       RFC_COMPRADOR: "PEPJ800101ABC",
       DOMICILIO: "Calle 1, Colonia Centro, C.P. 22000",
       TELEFONO: "6641234567",
-      MONTO: "MXN 100,000",
+      MONEDA: "MXN",
+      MONTO: "100,000",
     });
     expect(texto).toContain("Juan Pérez");
     expect(texto).toContain("PEPJ800101ABC");
-    expect(texto).toContain("CIEN MIL PESOS 00/100 M.N.");
+    expect(texto).toContain("cien mil pesos 00/100 centavos");
     expect(texto).not.toContain("{{COMPRADOR}}");
     expect(texto).not.toContain("{{MONTO}}");
   });
 
   it("conserva la estructura de cláusulas de la plantilla", () => {
     const texto = renderContratoCorretaje({});
-    expect(texto).toContain("D E C L A R A C I O N E S");
-    expect(texto).toContain("C L A U S U L A S");
-    expect(texto).toContain("PRIMERA. OBJETO DEL CONTRATO");
-    expect(texto).toContain("NOVENA. RENUNCIA");
+    expect(texto).toContain("DECLARACIONES");
+    expect(texto).toContain("CLÁUSULAS");
+    expect(texto).toContain("PRIMERA. OBJETO.");
+    expect(texto).toContain("SEXTA. JURISDICCIÓN.");
+    expect(texto).toContain("[PENDIENTE: NOMBRE LEGAL DE LA CORREDORA]");
+    expect(texto).not.toContain("Tijuana");
+    expect(texto).not.toContain("GEORGINA LUGO");
   });
 
   it("expone apartados anidados con los campos de la plantilla", () => {
@@ -41,8 +45,8 @@ describe("plantilla de contrato de corretaje", () => {
       expect.arrayContaining(["RFC_COMPRADOR", "NACIMIENTO", "MONTO"])
     );
     const texto = renderContratoCorretaje(datos);
-    expect(texto).toContain("[FALTA: RFC DEL COMPRADOR]");
-    expect(texto).toContain("[FALTA: FECHA DE NACIMIENTO]");
+    expect(texto).toContain("[PENDIENTE: RFC DEL COMPRADOR]");
+    expect(texto).toContain("[PENDIENTE: FECHA DE NACIMIENTO]");
     expect(texto).not.toContain("nnnnnnnnnn");
   });
 
@@ -51,12 +55,13 @@ describe("plantilla de contrato de corretaje", () => {
       COMPRADOR: "Juan Pérez",
       RFC_COMPRADOR: "PEPJ800101ABC",
       NACIMIENTO: "1989-11-20",
+      MONEDA: "MXN",
       MONTO: "2300000",
       ENGANCHE: "138000",
       SALDO: "2162000",
     });
     expect(texto).toContain("20 de noviembre de 1989");
-    expect(texto).toContain("DOS MILLONES TRESCIENTOS MIL PESOS 00/100 M.N.");
+    expect(texto).toContain("dos millones trescientos mil pesos 00/100 centavos");
   });
 
   it("genera el convenio formal de colaboración con participantes y reparto", () => {
@@ -68,13 +73,15 @@ describe("plantilla de contrato de corretaje", () => {
       GIRO_OPERACION: "servicios inmobiliarios",
       DOMICILIO_OPERACION: "Tijuana, Baja California",
       CIUDAD: "Tijuana, Baja California",
-      FECHA_FIRMA: "10",
-      MES_FIRMA: "diciembre",
-      ANIO_FIRMA: "2026",
+      PORCENTAJE_VICTOR: "33.3333",
+      PORCENTAJE_EFRAIN: "33.3334",
+      PORCENTAJE_AXEL: "33.3333",
+      FECHA_FIRMA: "2026-12-10",
     });
     expect(texto).toContain("CONVENIO PRIVADO DE COLABORACIÓN EMPRESARIAL");
     expect(texto).toContain("Victor");
-    expect(texto).toContain("33.3333 %");
-    expect(camposPendientesColaboracion({})).toHaveLength(10);
+    expect(texto).toContain("33.3333%");
+    expect(texto).toContain("33.3334%");
+    expect(camposPendientesColaboracion({})).toHaveLength(11);
   });
 });

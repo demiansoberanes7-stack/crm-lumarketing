@@ -7,6 +7,7 @@ import { cn, formatPhone } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
 import type { ConversationDto, MessageDto } from "@/lib/types";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import { clientApiFailure } from "@/lib/client-api-failure";
 import { ChannelBadge } from "@/components/channel-badge";
 import { LoadError } from "@/components/load-error";
 import { useEvents } from "@/components/use-events";
@@ -82,6 +83,7 @@ export function InboxClient({
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [listFailed, setListFailed] = useState(false);
+  const [listFailureDetail, setListFailureDetail] = useState("");
   const [listStale, setListStale] = useState(false);
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [messagesFailed, setMessagesFailed] = useState(false);
@@ -126,6 +128,8 @@ export function InboxClient({
     }
     const res = await fetch("/api/conversations").catch(() => null);
     if (!res?.ok) {
+      const failureDetail = await clientApiFailure(res, "/api/conversations");
+      setListFailureDetail(failureDetail);
       const cached = readCache<ConversationDto[]>(`${cachePrefix}.conversations`);
       if (Array.isArray(cached) && cached.length > 0) {
         setConversations(cached.filter((c) => channels.includes(c.channel as Channel)));
@@ -152,6 +156,7 @@ export function InboxClient({
     setConversations(visible);
     writeCache(`${cachePrefix}.conversations`, visible);
     setListFailed(false);
+    setListFailureDetail("");
     setListStale(false);
     retryAttemptRef.current = 0;
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
@@ -386,13 +391,14 @@ export function InboxClient({
       >
         {listStale && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warning-soft bg-warning-tint px-3 py-2 text-xs text-warning-text">
-            <span>Sin conexión con la bandeja. Mostrando la última lectura guardada.</span>
+            <span className="min-w-0">Sin conexión con la bandeja. Mostrando la última lectura guardada. {listFailureDetail}</span>
             <button type="button" onClick={() => void refetchConversations(true)} className="underline">Reintentar ahora</button>
           </div>
         )}
         <ConversationList
           conversations={conversations}
           loadFailed={listFailed}
+          loadFailureDetail={listFailureDetail}
           onRetry={() => void refetchConversations(true)}
           channels={channels}
           enabledChannels={enabledChannels}

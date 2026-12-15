@@ -50,11 +50,24 @@ export type OpsActivityItem = {
   href: string;
 };
 
+export type OpsAppointment = {
+  id: string;
+  title: string;
+  scheduledAt: string;
+  status: string;
+  activityType: string;
+  contactName: string | null;
+  assigneeName: string | null;
+  location: string | null;
+  notes: string | null;
+};
+
 export type OpsData = {
   agent: OpsAgent;
   series: OpsSeriesPoint[];
   scheduled: OpsScheduledTask[];
   activity: OpsActivityItem[];
+  appointments: OpsAppointment[];
   /** Ventana del gráfico, para que el cliente rellene días sin actividad. */
   from: string;
   to: string;
@@ -109,7 +122,7 @@ export async function queryOps(
   const m = schema.message;
   const c = schema.conversation;
 
-  const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, appointmentRow, quoteRows, stageRows, agentRows] =
+  const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, appointmentRow, quoteRows, stageRows, agentRows, appointmentHistory] =
     await Promise.all([
       db
         .select({
@@ -240,6 +253,30 @@ export async function queryOps(
         )
         .orderBy(desc(m.createdAt))
         .limit(6),
+      db
+        .select({
+          id: schema.booking.id,
+          title: schema.booking.title,
+          scheduledAt: schema.booking.scheduledAt,
+          status: schema.booking.status,
+          activityType: schema.booking.activityType,
+          contactName: schema.contact.name,
+          assigneeName: schema.user.name,
+          location: schema.booking.location,
+          notes: schema.booking.notes,
+        })
+        .from(schema.booking)
+        .leftJoin(schema.contact, eq(schema.booking.contactId, schema.contact.id))
+        .leftJoin(schema.user, eq(schema.booking.userId, schema.user.id))
+        .where(
+          and(
+            eq(schema.booking.organizationId, orgId),
+            eq(schema.booking.kind, "session"),
+            eq(schema.booking.isTest, false)
+          )
+        )
+        .orderBy(desc(schema.booking.scheduledAt))
+        .limit(8),
     ]);
 
   const profile = profileRows[0];
@@ -309,6 +346,17 @@ export async function queryOps(
       dueDate: row.dueDate?.toISOString() ?? null,
     })),
     activity,
+    appointments: appointmentHistory.map((row) => ({
+      id: row.id,
+      title: row.title ?? "Cita",
+      scheduledAt: row.scheduledAt.toISOString(),
+      status: row.status,
+      activityType: row.activityType,
+      contactName: row.contactName ?? null,
+      assigneeName: row.assigneeName ?? null,
+      location: row.location ?? null,
+      notes: row.notes ?? null,
+    })),
     from: from.toISOString(),
     to: now.toISOString(),
   };

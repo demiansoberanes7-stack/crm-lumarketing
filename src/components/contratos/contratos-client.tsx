@@ -37,9 +37,20 @@ type Empresa = {
   email?: string | null;
 };
 
+type PaperSize = "letter" | "oficio" | "a4";
+type ExportFormat = "pdf" | "docx";
+type PendingExport = { campos: Record<string, string>; nombre: string; tipo: "corretaje" | "colaboracion" };
+
+const PAPER_CHOICES: { id: PaperSize; label: string; dimensions: string }[] = [
+  { id: "letter", label: "Carta", dimensions: "21.59 × 27.94 cm" },
+  { id: "oficio", label: "Oficio", dimensions: "21.59 × 34 cm" },
+  { id: "a4", label: "A4", dimensions: "21 × 29.7 cm" },
+];
+
 type Formulario = {
   contratante: string;
   rfcContratante: string;
+  representanteComprador: string;
   telefono: string;
   direccion: string;
   nacimiento: string;
@@ -48,6 +59,7 @@ type Formulario = {
   estadoCivil: string;
   contratista: string;
   rfcContratista: string;
+  representanteCorredora: string;
   domicilioCorredora: string;
   telefonosCorredora: string;
   objeto: string;
@@ -60,14 +72,22 @@ type Formulario = {
   inicio: string;
   fin: string;
   ciudad: string;
+  estadoJurisdiccion: string;
   mesFirma: string;
   anioFirma: string;
   testigoUno: string;
   testigoDos: string;
   clausulas: string;
+  anexos: string;
   participanteVictor: string;
+  representanteVictor: string;
   participanteEfrain: string;
+  representanteEfrain: string;
   participanteAxel: string;
+  representanteAxel: string;
+  porcentajeVictor: string;
+  porcentajeEfrain: string;
+  porcentajeAxel: string;
   nombreOperacion: string;
   giroOperacion: string;
   domicilioOperacion: string;
@@ -76,6 +96,7 @@ type Formulario = {
 const VACIO: Formulario = {
   contratante: "",
   rfcContratante: "",
+  representanteComprador: "",
   telefono: "",
   direccion: "",
   nacimiento: "",
@@ -84,26 +105,35 @@ const VACIO: Formulario = {
   estadoCivil: "",
   contratista: "",
   rfcContratista: "",
+  representanteCorredora: "",
   domicilioCorredora: "",
   telefonosCorredora: "",
   objeto: "",
   inmueble: "",
   monto: "",
-  moneda: "MXN",
+  moneda: "",
   enganche: "",
   saldo: "",
   fechaLimite: "",
   inicio: "",
   fin: "",
   ciudad: "",
+  estadoJurisdiccion: "",
   mesFirma: "",
   anioFirma: "",
   testigoUno: "",
   testigoDos: "",
   clausulas: "",
+  anexos: "",
   participanteVictor: "",
+  representanteVictor: "",
   participanteEfrain: "",
+  representanteEfrain: "",
   participanteAxel: "",
+  representanteAxel: "",
+  porcentajeVictor: "",
+  porcentajeEfrain: "",
+  porcentajeAxel: "",
   nombreOperacion: "",
   giroOperacion: "",
   domicilioOperacion: "",
@@ -112,6 +142,7 @@ const VACIO: Formulario = {
 const CLAVE_FORMULARIO: Record<string, keyof Formulario> = {
   COMPRADOR: "contratante",
   RFC_COMPRADOR: "rfcContratante",
+  REPRESENTANTE_COMPRADOR: "representanteComprador",
   DOMICILIO: "direccion",
   TELEFONO: "telefono",
   NACIMIENTO: "nacimiento",
@@ -120,25 +151,35 @@ const CLAVE_FORMULARIO: Record<string, keyof Formulario> = {
   ESTADO_CIVIL: "estadoCivil",
   CORREDORA: "contratista",
   RFC_CORREDORA: "rfcContratista",
+  REPRESENTANTE_CORREDORA: "representanteCorredora",
   DOMICILIO_CORREDORA: "domicilioCorredora",
   TELEFONOS_CORREDORA: "telefonosCorredora",
   EMPRESA: "objeto",
   INMUEBLE: "inmueble",
   MONTO: "monto",
+  MONEDA: "moneda",
   ENGANCHE: "enganche",
   SALDO: "saldo",
   FECHA_LIMITE: "fechaLimite",
   VIGENCIA: "fin",
   CIUDAD: "ciudad",
+  ESTADO_JURISDICCION: "estadoJurisdiccion",
   FECHA_FIRMA: "inicio",
   MES_FIRMA: "mesFirma",
   ANIO_FIRMA: "anioFirma",
   TESTIGO_UNO: "testigoUno",
   TESTIGO_DOS: "testigoDos",
   CLAUSULAS_ADICIONALES: "clausulas",
+  ANEXOS: "anexos",
   PARTICIPANTE_VICTOR: "participanteVictor",
+  REPRESENTANTE_VICTOR: "representanteVictor",
   PARTICIPANTE_EFRAIN: "participanteEfrain",
+  REPRESENTANTE_EFRAIN: "representanteEfrain",
   PARTICIPANTE_AXEL: "participanteAxel",
+  REPRESENTANTE_AXEL: "representanteAxel",
+  PORCENTAJE_VICTOR: "porcentajeVictor",
+  PORCENTAJE_EFRAIN: "porcentajeEfrain",
+  PORCENTAJE_AXEL: "porcentajeAxel",
   NOMBRE_OPERACION: "nombreOperacion",
   GIRO_OPERACION: "giroOperacion",
   DOMICILIO_OPERACION: "domicilioOperacion",
@@ -156,9 +197,20 @@ export function ContratosClient() {
   const [contactoId, setContactoId] = useState<string | null>(null);
   const [guardados, setGuardados] = useState<ContratoGuardado[]>([]);
   const [plantilla, setPlantilla] = useState<"corretaje" | "colaboracion">("corretaje");
+  const [formato, setFormato] = useState<ExportFormat>("pdf");
+  const [paperSize, setPaperSize] = useState<PaperSize>("letter");
+  const [paperModalOpen, setPaperModalOpen] = useState(false);
+  const [pendingExport, setPendingExport] = useState<PendingExport | null>(null);
 
   const cargarGuardados = useCallback(() => {
     void fetch("/api/contratos").then((r) => r.ok ? r.json() : null).then((d: { contracts?: ContratoGuardado[] } | null) => setGuardados(d?.contracts ?? [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    try {
+      const savedPaper = window.localStorage.getItem("contratos.paperSize");
+      if (savedPaper === "letter" || savedPaper === "oficio" || savedPaper === "a4") setPaperSize(savedPaper);
+    } catch { /* almacenamiento privado no disponible: se conserva Carta */ }
   }, []);
 
   useEffect(() => {
@@ -171,6 +223,8 @@ export function ContratosClient() {
         ...actual,
         contratista: empresa.companyName ?? actual.contratista,
         rfcContratista: empresa.rfc ?? actual.rfcContratista,
+        domicilioCorredora: empresa.address ?? actual.domicilioCorredora,
+        telefonosCorredora: empresa.phone ?? actual.telefonosCorredora,
       }));
     }).catch(() => {});
   }, [cargarGuardados]);
@@ -204,40 +258,68 @@ export function ContratosClient() {
       const valor = form[campo]?.trim();
       if (valor) valores[clave] = valor;
     }
-    if (form.monto.trim()) valores.MONTO = `${form.moneda} ${form.monto}`.trim();
+    if (form.monto.trim()) valores.MONTO = form.monto.trim();
     return valores;
   }, [form]);
 
   const borrador = useMemo(() => plantilla === "colaboracion" ? renderContratoColaboracion(campos) : renderContratoCorretaje(campos), [campos, plantilla]);
   const pendientes = useMemo(() => plantilla === "colaboracion" ? camposPendientesColaboracion(campos) : camposPendientes(campos), [campos, plantilla]);
 
-  async function descargarPdf(valores: Record<string, string>, nombre: string, tipo: "corretaje" | "colaboracion" = plantilla) {
+  async function descargarArchivo(
+    output: ExportFormat,
+    valores: Record<string, string>,
+    nombre: string,
+    tipo: "corretaje" | "colaboracion",
+    paper: PaperSize = "letter"
+  ) {
     setDescargando(true);
     setMensaje(null);
     try {
-      const res = await fetch("/api/contratos/pdf", {
+      const res = await fetch(output === "pdf" ? "/api/contratos/pdf" : "/api/contratos/docx", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ campos: valores, nombre, template: tipo }),
+        body: JSON.stringify({ campos: valores, nombre, template: tipo, ...(output === "pdf" ? { paperSize: paper } : {}) }),
       });
-      if (!res.ok) throw new Error("No se pudo generar el PDF.");
+      if (!res.ok) {
+        const data = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+        throw new Error(data?.error?.message ?? `No se pudo generar el archivo ${output === "pdf" ? "PDF" : "Word"}.`);
+      }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const enlace = document.createElement("a");
       enlace.href = url;
-      enlace.download = `contrato-${nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-") || "corretaje"}.pdf`;
+      enlace.download = `contrato-${nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "corretaje"}.${output}`;
       enlace.click();
-      URL.revokeObjectURL(url);
-       setMensaje(`PDF descargado con el formato de ${tipo === "colaboracion" ? "convenio de colaboración" : "contrato de corretaje"}.`);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMensaje(`${output === "pdf" ? "PDF" : "Word"} generado${output === "pdf" ? ` en papel ${PAPER_CHOICES.find((item) => item.id === paper)?.label ?? "Carta"}` : " en tamaño Carta"}.`);
     } catch (error) {
-      setMensaje(error instanceof Error ? error.message : "No se pudo generar el PDF.");
+      setMensaje(error instanceof Error ? error.message : "No se pudo generar el documento.");
     } finally {
       setDescargando(false);
     }
   }
 
+  function solicitarDescarga(valores: Record<string, string>, nombre: string, tipo: "corretaje" | "colaboracion" = plantilla, output: ExportFormat = formato) {
+    const pending = { campos: valores, nombre, tipo };
+    if (output === "pdf") {
+      setPendingExport(pending);
+      setPaperModalOpen(true);
+      return;
+    }
+    void descargarArchivo("docx", valores, nombre, tipo, "letter");
+  }
+
+  function generarPdf() {
+    if (!pendingExport) return;
+    try { window.localStorage.setItem("contratos.paperSize", paperSize); } catch { /* preferencia solo de esta sesión */ }
+    const pending = pendingExport;
+    setPaperModalOpen(false);
+    setPendingExport(null);
+    void descargarArchivo("pdf", pending.campos, pending.nombre, pending.tipo, paperSize);
+  }
+
   function descargar() {
-    void descargarPdf(campos, form.contratante || "corretaje");
+    solicitarDescarga(campos, form.contratante || (plantilla === "colaboracion" ? "convenio-colaboracion" : "corretaje"));
   }
 
   async function guardar() {
@@ -270,7 +352,13 @@ export function ContratosClient() {
       const siguiente = { ...actual };
       for (const [clave, campo] of Object.entries(CLAVE_FORMULARIO)) {
         if (contrato.campos[clave] !== undefined) {
-          (siguiente[campo] as string) = contrato.campos[clave] ?? "";
+          let stored = contrato.campos[clave] ?? "";
+          if (clave === "MONTO") {
+            const legacyCurrency = stored.match(/^([A-Z]{3})\s+/i)?.[1];
+            if (legacyCurrency) siguiente.moneda = legacyCurrency.toUpperCase();
+            stored = stored.replace(/^[A-Z]{3}\s+/i, "");
+          }
+          (siguiente[campo] as string) = stored;
         }
       }
       return siguiente;
@@ -324,8 +412,12 @@ export function ContratosClient() {
             <option value="corretaje">Contrato de corretaje</option>
             <option value="colaboracion">Convenio de colaboración</option>
           </select>
+          <select aria-label="Formato de salida" value={formato} onChange={(event) => setFormato(event.target.value as ExportFormat)} className="h-9 rounded-md border bg-background px-2 text-sm">
+            <option value="pdf">PDF</option>
+            <option value="docx">Word (.docx)</option>
+          </select>
           <Button variant="outline" disabled={guardando} onClick={() => void guardar()}><Save className="mr-2 h-4 w-4" /> {guardando ? "Guardando…" : "Guardar contrato"}</Button>
-          <Button disabled={descargando} onClick={() => void descargar()}><Download className="mr-2 h-4 w-4" /> {descargando ? "Generando PDF…" : "Descargar PDF"}</Button>
+          <Button disabled={descargando} onClick={() => void descargar()}><Download className="mr-2 h-4 w-4" /> {descargando ? "Generando…" : formato === "pdf" ? "Descargar PDF" : "Descargar Word"}</Button>
         </div>
       </header>
 
@@ -333,7 +425,7 @@ export function ContratosClient() {
 
       <div role="status" className={`rounded-md border p-3 text-sm ${pendientes.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
         {pendientes.length
-          ? `Faltan ${pendientes.length} campos por llenar: ${pendientes.map((campo) => campo.etiqueta).join(", ")}. El PDF los marca como [FALTA: ...].`
+          ? `Faltan ${pendientes.length} campos por llenar: ${pendientes.map((campo) => campo.etiqueta).join(", ")}. El documento los marcará como [PENDIENTE: campo].`
           : "Todos los campos del contrato están completos."}
       </div>
 
@@ -354,7 +446,8 @@ export function ContratosClient() {
                     <p className="text-xs text-muted-foreground">{new Date(contrato.createdAt).toLocaleString()} · {contrato.template}</p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => cargar(contrato)}>Cargar</Button>
-                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => void descargarPdf(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje")}><Download className="h-4 w-4" /> PDF</Button>
+                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "pdf")}><Download className="h-4 w-4" /> PDF</Button>
+                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "docx")}><Download className="h-4 w-4" /> Word</Button>
                   <Button size="sm" variant="destructive" onClick={() => void eliminar(contrato.id)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
@@ -388,9 +481,16 @@ export function ContratosClient() {
               <section className="space-y-3 rounded-lg border p-3">
                 <div><p className="text-xs font-semibold">1 · Participantes y operación</p><p className="text-[11px] text-muted-foreground">Estos datos aparecerán en el convenio formal y en la hoja de firmas.</p></div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {(["participanteVictor", "participanteEfrain", "participanteAxel", "nombreOperacion", "giroOperacion", "domicilioOperacion"] as const).map((campo) => (
-                    <label key={campo} className="space-y-1 text-xs text-muted-foreground">{({ participanteVictor: "Participante 1", participanteEfrain: "Participante 2", participanteAxel: "Participante 3", nombreOperacion: "Nombre comercial", giroOperacion: "Giro de la operación", domicilioOperacion: "Domicilio de oficina" })[campo]}<Input value={form[campo]} onChange={(event) => actualizar(campo, event.target.value)} /></label>
+                  {(["participanteVictor", "representanteVictor", "porcentajeVictor", "participanteEfrain", "representanteEfrain", "porcentajeEfrain", "participanteAxel", "representanteAxel", "porcentajeAxel", "nombreOperacion", "giroOperacion", "domicilioOperacion"] as const).map((campo) => (
+                    <label key={campo} className="space-y-1 text-xs text-muted-foreground">{({ participanteVictor: "Participante 1", representanteVictor: "Representante participante 1 (si aplica)", porcentajeVictor: "Participación participante 1 (%)", participanteEfrain: "Participante 2", representanteEfrain: "Representante participante 2 (si aplica)", porcentajeEfrain: "Participación participante 2 (%)", participanteAxel: "Participante 3", representanteAxel: "Representante participante 3 (si aplica)", porcentajeAxel: "Participación participante 3 (%)", nombreOperacion: "Nombre comercial", giroOperacion: "Giro de la operación", domicilioOperacion: "Domicilio de oficina" })[campo]}<Input type={campo.startsWith("porcentaje") ? "number" : "text"} min={campo.startsWith("porcentaje") ? 0 : undefined} max={campo.startsWith("porcentaje") ? 100 : undefined} step={campo.startsWith("porcentaje") ? "0.01" : undefined} value={form[campo]} onChange={(event) => actualizar(campo, event.target.value)} /></label>
                   ))}
+                  <label className="space-y-1 text-xs text-muted-foreground">Ciudad de firma<Input value={form.ciudad} onChange={(event) => actualizar("ciudad", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground">Estado de jurisdicción<Input value={form.estadoJurisdiccion} onChange={(event) => actualizar("estadoJurisdiccion", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground">Fecha de firma<Input type="date" value={form.inicio} onChange={(event) => actualizar("inicio", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground">Testigo 1 (opcional)<Input value={form.testigoUno} onChange={(event) => actualizar("testigoUno", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground">Testigo 2 (opcional)<Input value={form.testigoDos} onChange={(event) => actualizar("testigoDos", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Cláusulas adicionales (opcional)<Textarea rows={3} value={form.clausulas} onChange={(event) => actualizar("clausulas", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Anexos (opcional)<Textarea rows={3} value={form.anexos} onChange={(event) => actualizar("anexos", event.target.value)} placeholder="Título del anexo en la primera línea; contenido debajo. Separa anexos con una línea en blanco." /><span className="block text-[10px] text-text-3">Cada anexo se exporta en una página nueva.</span></label>
                 </div>
               </section>
             ) : null}
@@ -423,6 +523,37 @@ export function ContratosClient() {
           </CardContent>
         </Card>
       </div>
+
+      {paperModalOpen && (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-overlay p-4" onClick={() => { setPaperModalOpen(false); setPendingExport(null); }}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="contract-paper-title"
+            className="w-full max-w-md rounded-xl border bg-card p-5 shadow-pop"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="contract-paper-title" className="text-lg font-semibold">Tipo de papel para impresión</h2>
+            <p className="mt-1 text-sm text-muted-foreground">El tamaño elegido se aplica al archivo PDF y se recordará para la próxima exportación.</p>
+            <fieldset className="mt-4 space-y-2">
+              <legend className="sr-only">Selecciona tamaño de papel</legend>
+              {PAPER_CHOICES.map((paper) => (
+                <label key={paper.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${paperSize === paper.id ? "border-brand-text bg-brand-tint" : "border-border hover:bg-accent"}`}>
+                  <input type="radio" name="contract-paper-size" value={paper.id} checked={paperSize === paper.id} onChange={() => {
+                    setPaperSize(paper.id);
+                    try { window.localStorage.setItem("contratos.paperSize", paper.id); } catch { /* preferencia disponible en el estado de la sesión */ }
+                  }} />
+                  <span className="flex-1"><span className="block text-sm font-medium">{paper.label}</span><span className="block text-xs text-muted-foreground">{paper.dimensions}</span></span>
+                </label>
+              ))}
+            </fieldset>
+            <footer className="mt-5 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setPaperModalOpen(false); setPendingExport(null); }}>Cancelar</Button>
+              <Button disabled={!pendingExport || descargando} onClick={generarPdf}>{descargando ? "Generando…" : "Generar PDF"}</Button>
+            </footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

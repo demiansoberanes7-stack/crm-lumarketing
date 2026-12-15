@@ -21,6 +21,7 @@ import {
   type PipelineKey,
 } from "@/lib/pipeline";
 import { formatMoneyCents, sumable } from "@/lib/money";
+import { clientApiFailure } from "@/lib/client-api-failure";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { mediumLabel } from "@/lib/contact-medium";
 import { SOURCE_LABELS, isSourceValue } from "@/server/contact-source";
@@ -118,6 +119,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const [definitionsError, setDefinitionsError] = useState(false);
   const [stages, setStages] = useState<StageDto[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailureDetail, setLoadFailureDetail] = useState("");
   const [currency, setCurrency] = useState("MXN");
   const [commissionRateBps, setCommissionRateBps] = useState(400);
   const [leads, setLeads] = useState<BoardLead[]>([]);
@@ -236,6 +238,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     if (!res?.ok) {
       // Sin esto el tablero se quedaba en blanco puro: ni columnas ni aviso.
       setLoadFailed(true);
+      setLoadFailureDetail(await clientApiFailure(res, "/api/pipeline/board"));
       return;
     }
     const data = (await res.json()) as {
@@ -251,6 +254,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     setStages(data.stages);
     setLeads(data.leads);
     setLoadFailed(false);
+    setLoadFailureDetail("");
   }, [pipeline]);
 
   useEffect(() => {
@@ -639,7 +643,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               loadFailed ? (
                 <LoadError
                   message="No se pudo leer el pipeline."
-                  detail="El tablero no está vacío: no se pudo leer. Reintenta y, si sigue, avisa."
+                  detail={`${loadFailureDetail || "El tablero no se pudo leer."} El detalle interno está en Configuración → Diagnóstico.`}
                   onRetry={() => void refetch()}
                 />
               ) : (

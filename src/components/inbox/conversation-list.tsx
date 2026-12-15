@@ -66,6 +66,7 @@ function EmptyState({ onSeeded }: { onSeeded: () => void }) {
 export function ConversationList({
   conversations: conversationsProp,
   loadFailed = false,
+  loadFailureDetail = "",
   onRetry,
   channels,
   enabledChannels,
@@ -77,6 +78,7 @@ export function ConversationList({
   conversations: ConversationDto[] | null;
   /** La última lectura de la lista falló: no es lo mismo que «no hay chats». */
   loadFailed?: boolean;
+  loadFailureDetail?: string;
   onRetry?: () => void;
   /** Canales visibles para esta organización; los ocultos no llegan aquí. */
   channels: readonly Channel[];
@@ -377,7 +379,7 @@ export function ConversationList({
         ) : loadFailed && conversations.length === 0 ? (
           <LoadError
             message="No se pudo leer la bandeja."
-            detail="«Sin conversaciones» sería que nadie escribió; esto es otra cosa: la lista no llegó. Reintenta y, si sigue, avisa."
+            detail={`${loadFailureDetail || "La lista no llegó."} El detalle interno está en Configuración → Diagnóstico.`}
             onRetry={onRetry}
           />
         ) : conversations.length === 0 ? (

@@ -1,0 +1,34 @@
+import { z } from "zod";
+import { parseBody, withPermission } from "@/lib/api";
+import { buildContractDocx } from "@/server/contratos/export";
+import { buildContratoColaboracion, buildContratoCorretaje, type DatosContratoCorretaje } from "@/server/contratos/plantilla-corretaje";
+
+export const dynamic = "force-dynamic";
+
+const schema = z.object({
+  campos: z.record(z.string(), z.string().max(2000)).refine((value) => Object.keys(value).length <= 60, "Demasiados campos en el contrato"),
+  nombre: z.string().trim().max(120).optional(),
+  template: z.enum(["corretaje", "colaboracion"]).default("corretaje"),
+});
+
+function filename(value: string | undefined): string {
+  return (value || "contrato").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "contrato";
+}
+
+export const POST = withPermission("contratos:access", async (session, req: Request) => {
+  const body = await parseBody(req, schema);
+  if (!body.ok) return body.response;
+  const contract = body.data.template === "colaboracion"
+    ? buildContratoColaboracion(body.data.campos as DatosContratoCorretaje)
+    : buildContratoCorretaje(body.data.campos as DatosContratoCorretaje);
+  const bytes = buildContractDocx(contract, "letter");
+  return new Response(Buffer.from(bytes), {
+    status: 200,
+    headers: {
+      "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "content-disposition": `attachment; filename="contrato-${filename(body.data.nombre)}.docx"`,
+      "x-content-type-options": "nosniff",
+      "cache-control": "private, no-store",
+    },
+  });
+});

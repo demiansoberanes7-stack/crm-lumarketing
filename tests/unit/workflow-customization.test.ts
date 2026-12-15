@@ -48,6 +48,44 @@ describe("Ajustes de operación", () => {
     expect(source).toContain("Configuración → Diagnósticos");
   });
 
+  it("expone detalles de respuesta para las tres listas reportadas", () => {
+    const inbox = read("src/components/inbox/inbox-client.tsx");
+    const catalog = read("src/components/catalog/catalog-client.tsx");
+    const pipeline = read("src/components/pipeline/pipeline-client.tsx");
+    for (const client of [inbox, catalog, pipeline]) expect(client).toContain("clientApiFailure");
+    expect(inbox).toContain("listFailureDetail");
+    expect(catalog).toContain("listFailureDetail");
+    expect(pipeline).toContain("loadFailureDetail");
+  });
+
+  it("ejecuta las migraciones en el start Node y mantiene la ubicación del journal en el código", () => {
+    const packageJson = JSON.parse(read("package.json")) as { scripts?: { start?: string } };
+    const migration = read("scripts/migrate.mjs");
+    expect(packageJson.scripts?.start).toContain("node scripts/migrate.mjs && next start");
+    expect(migration).toContain('path.resolve(process.cwd(), "drizzle")');
+    expect(migration).toContain("No se encontró drizzle/meta/_journal.json");
+  });
+
+  it("reemplaza el gráfico de rendimiento por citas con fecha, estado y datos relevantes", () => {
+    const overview = read("src/components/dashboard/ops-overview.tsx");
+    const ops = read("src/server/dashboard/ops.ts");
+    expect(overview).toContain('title="Historial de citas"');
+    expect(overview).not.toContain('title="Rendimiento del agente"');
+    expect(overview).toContain("appointment.scheduledAt");
+    expect(overview).toContain("appointment.contactName");
+    expect(overview).toContain("appointment.assigneeName");
+    expect(ops).toContain("appointments: appointmentHistory.map");
+    expect(ops).toContain("eq(schema.booking.isTest, false)");
+  });
+
+  it("ajusta y envuelve texto de tablas PDF dentro del ancho imprimible", () => {
+    const pdf = read("src/server/finances/balance-pdf.ts");
+    const layout = read("src/server/finances/balance-pdf-layout.ts");
+    expect(pdf).toContain("fitColumnWidths(colWidths, CONTENT_W)");
+    expect(pdf).toContain("wrapText(clean(value)");
+    expect(layout).toContain("availableWidth / total");
+  });
+
   it("reutiliza contactos sintéticos sin depender del nombre de un índice específico", () => {
     const source = read("src/server/lab/runner.ts");
     expect(source).toContain("eq(schema.contact.channel, \"whatsapp\")");

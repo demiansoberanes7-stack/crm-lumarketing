@@ -1,327 +1,26 @@
-export const PLANTILLA_CORRETAJE = `CONTRATO DE CORRETAJE DE CESION DE DERECHOS DE CREDITO HIPOTECARIO Y LITIGIOSOS QUE CELEBRAN POR UNA PARTE {{CORREDORA}}, A QUIEN EN LO SUCESIVO SE LE DENOMINARA "LA CORREDORA" Y POR LA OTRA PARTE {{COMPRADOR}}, CON RFC {{RFC_COMPRADOR}}, A QUIEN EN LO SUCESIVO SE LE DENOMINARA "EL COMPRADOR", EN APEGO A LAS SIGUIENTES:
-
-D E C L A R A C I O N E S
-
-DECLARA "EL COMPRADOR":
-
-Que para los efectos de este contrato señala como su domicilio {{DOMICILIO}}, con número telefónico {{TELEFONO}}, que nació {{NACIMIENTO}}, {{OCUPACION}} y de estado civil {{ESTADO_CIVIL}}, originario de {{LUGAR_NACIMIENTO}}.
-
-Que previamente a la celebración de este contrato ha encargado los servicios que aquí formaliza con "LA CORREDORA", consistentes en la búsqueda de una inversión inmobiliaria o de adquisición de un crédito o hipoteca que pueda convertirse en un cobro mayor al precio de su adquisición o bien en la adjudicación de un bien inmueble con el que se garantiza dicho crédito, en lo sucesivo, para efectos de este contrato se denominará como "EL CORRETAJE".
-
-Que después del trabajo que ha realizado "LA CORREDORA" en su búsqueda, análisis y estudio, y después de haberle ofrecido varias opciones, de las cuales, ambas partes contratantes están de acuerdo en que una de las mejores opciones para los fines mencionados en la declaración anterior, es la adquisición del crédito identificado con la propiedad actual de la empresa {{EMPRESA}}, manifiesta que conoce y entiende los derechos de crédito hipotecario y litigiosos que está decidida a adquirir por conducto de "LA CORREDORA". Así mismo sabe que la garantía para la falta de pago de dicho crédito es el inmueble identificado como {{INMUEBLE}}, de esta ciudad, que está decidida adquirir por conducto de la CORREDORA.
-
-"EL COMPRADOR" manifiesta que los recursos con los que va a pagar las contraprestaciones que se estipulan en la cláusula segunda de este instrumento, son de procedencia lícita y que son de su peculio y que cuenta con plena disponibilidad de dicho importe.
-
-DECLARA "LA CORREDORA":
-
-Que cuenta con las facultades suficientes para celebrar este contrato, que está inscrito en el Registro Federal de Contribuyentes con el Número {{RFC_CORREDORA}}, que su domicilio es el ubicado en {{DOMICILIO_CORREDORA}}, que nació {{NACIMIENTO_CORREDORA}}, {{OCUPACION_CORREDORA}} y con teléfonos {{TELEFONOS_CORREDORA}}.
-
-Que conoce el crédito que a "EL COMPRADOR" pretende adquirir, así como la ubicación del inmueble en garantía de dicho crédito, y que estuvo de acuerdo llevar a cabo "EL CORRETAJE".
-
-Que cuenta con los elementos técnicos, humanos, conocimientos y equipos suficientes para llevar a cabo "EL CORRETAJE" y que se encuentra autorizado para instruir "LA CESION".
-
-III. DECLARAN AMBAS PARTES: En virtud de lo señalado en las declaraciones que anteceden, las partes están de acuerdo en celebrar el presente contrato sujetándose a las siguientes:
-
-C L A U S U L A S
-
-PRIMERA. OBJETO DEL CONTRATO. Por medio del presente contrato "EL COMPRADOR" formaliza "EL CORRETAJE" con "LA CORREDORA" y ésta a su vez se obliga a que "EL COMPRADOR" lleve a cabo "LA CESION" objeto de este contrato, para lo cual una vez que "EL COMPRADOR" realice los pagos mencionados en la cláusula segunda de este instrumento, mediante instrucción formal, se ratifique ante Notario Público.
-
-SEGUNDA. CONTRAPRESTACIONES. Se establece que "EL COMPRADOR" deberá pagar en un plazo no mayor al día {{FECHA_LIMITE}}, la cantidad de {{MONTO}}, cantidad que deberá ser pagada de la siguiente manera:
-
-Un pago a la firma de este instrumento por la cantidad de {{ENGANCHE}}, que "EL CORREDOR" manifiesta haber recibido con anterioridad en efectivo de completa conformidad, como forma de apartado y a su vez, sea parte del valor total de la cesión, sirviendo el presente instrumento como el recibo más eficaz que en derecho procede, por concepto de enganche de la operación o comisiones del corretaje.
-
-En caso de que durante el lapso de tiempo que transcurra entre la firma de este contrato y el ingreso de la oferta de compra ante la empresa dueña de los derechos objeto de este instrumento, llegara a no estar disponible para su venta por cualquier razón imputable a dicha empresa, sea porque la hayan vendido por conducto de otro intermediario, que haya pagado el deudor o pase cualquier eventualidad por la que no se pueda llevar a cabo esta operación, este enganche deberá ser devuelto íntegramente a "EL COMPRADOR".
-
-El pago del saldo por la cantidad de {{SALDO}} que "EL CORREDOR" manifiesta haber recibido para la liquidación de la cesión.
-
-En caso de realizar los depósitos con cheques, estos deberán ser cheques certificados o bien, en caso de ser cheques de caja, estos no deberán ser adquiridos en efectivo, solamente con cargo a una cuenta bancaria, por efectos de la legislación mexicana actual de protección contra el lavado de dinero.
-
-TERCERA. OBLIGACIONES Y DERECHOS. CREDITOS FISCALES, DERECHOS Y HONORARIOS. "EL COMPRADOR" se obliga a pagar de manera adicional a las contraprestaciones mencionadas en la cláusula inmediata anterior, los honorarios notariales de "LA CESION", los derechos de inscripción en el Registro Público de la Propiedad, el pago de los créditos fiscales que resulten (impuesto predial, agua, cuotas de mantenimiento del régimen en condominio, energía eléctrica y en fin, cualquier otro servicio se tenga contratado y que el deudor del crédito no haya cumplido), los honorarios de su abogado, todos los trámites en general, los gastos judiciales que resulten, impuestos, derechos y honorarios notariales en caso de que se adjudique el bien inmueble garantía del crédito que adquiere, aunque le hayan correspondido al deudor del crédito, y en general cualquier costo que resulte, en base al presupuesto de gastos que le fue proporcionado y que se adjunta a este instrumento, de manera enunciativa mas no limitativa. NO PROMOCION. "LA CORREDORA" se obliga a abstenerse de ofertar "LA CESION" con otros posibles compradores, mientras esté vigente este contrato.
-
-CUARTA. PLAZO DEL CONTRATO. Este contrato tendrá una vigencia hasta {{VIGENCIA}}, considerándose que "EL CORRETAJE" es contratado de forma exclusiva con "LA CORREDORA". Una vez transcurrido este plazo, "LA CORREDORA" podrá promover "LA CESION" con otro comprador o bien de común acuerdo con "LA COMPRADORA" ampliar el plazo de este contrato, para lo cual bastará la comunicación por escrito mediante una agenda a este contrato.
-
-QUINTA. EXCLUSIVIDAD. "LA COMPRADORA" no podrá adquirir "LA CESION" por cuenta propia ni por cuenta de terceros distintos a la intermediación de "LA CORREDORA" dentro del plazo establecido en la cláusula inmediata anterior. Ahora bien, en caso de que así lo hiciera, entonces "LA COMPRADORA" tendrá una penalidad equivalente al 50% (cincuenta por ciento) del monto estipulado en la cláusula segunda (enganche) de este instrumento en su punto 1 al CORREDOR por daños, perjuicios y gastos de corretaje. De igual manera esta penalidad aplicará en caso de que "EL COMPRADOR" rescinda este contrato por propia decisión o por causas que le sean imputables, por lo que no aplicará ninguna penalidad cuando las causas sean imputables a "LA CORREDORA" o la parte vendedora.
-
-SEXTA. RESPONSABILIDAD. "LA CORREDORA" no se responsabilizará con "LA COMPRADORA" por ningún problema de ninguna índole que deriven de "LA CESION" ya que "LA CORREDORA" solo actúa como intermediario y su trabajo culmina con la firma de "LA CESION" ante el Notario Público designado, pero "LA CORREDORA" sí se responsabilizará para brindar la asesoría necesaria, la devolución íntegra de su dinero por causas ajenas al COMPRADOR en caso de que no se firme ante el Notario designado "LA CESION" y para el apoyo que necesite éste o su abogado para cualquier duda, información o apoyo profesional inmobiliario y fiscal consecuente a la firma de "LA CESION".
-
-SEPTIMA. INTERVENCION DE TERCEROS. "EL COMPRADOR" autoriza a "LA CORREDORA" para que si lo considera conveniente, realice contratos con otros corredores o con terceros con el objeto de realizar "EL CORRETAJE" y/o agilizarlo y/o conseguir el monto de la contraprestación de "LA CESION", quedando "LA CORREDORA" en libertad de elegir a los que mejor convenga a sus intereses, en el entendido de que la relación y contraprestaciones con dichos corredores o terceros serán únicamente entre estos y "LA CORREDORA" y por lo tanto "LA COMPRADORA" no estará obligado a pagar ninguna contraprestación extra a lo estipulado en este contrato.
-
-OCTAVA. JURISDICCION. Para todo lo relativo a la interpretación, cumplimiento y ejecución de este contrato, las partes se someten a la jurisdicción de los Tribunales de la Ciudad de Tijuana, Baja California, por lo que las partes renuncian expresamente a cualquier otra jurisdicción que pudiera corresponderles por razón de sus domicilios presentes o futuros o por cualquier otra razón.
-
-NOVENA. RENUNCIA. Las partes declaran que han celebrado este contrato sin que existan vicios de voluntad o mala fe, por lo que renuncian a la acción de nulidad que derive de esas causas.
-
-{{CLAUSULAS_ADICIONALES}}
-
-Este contrato se firma por duplicado en la Ciudad de {{CIUDAD}}, a los {{FECHA_FIRMA}} días del mes de {{MES_FIRMA}} de {{ANIO_FIRMA}}.
-
-"LA CORREDORA"                                   "EL COMPRADOR"
-
-_____________________________                   _____________________________
-{{CORREDORA}}                                     {{COMPRADOR}}
-
-TESTIGOS
-
-_____________________________                   _____________________________
-{{TESTIGO_UNO}}                                   {{TESTIGO_DOS}}
-`;
-
-const CORREDORA_PREDETERMINADA = "CASAS ADJUDICADAS TIJUANA O GEORGINA LUGO ARGUELLES";
-const RFC_CORREDORA_PREDETERMINADO = "LUAG630328MSLGRR06";
-const DOMICILIO_CORREDORA_PREDETERMINADO = "Calle Manuel Acuña 19365-B-30, Colonia Otay, Tijuana, B.C., C.P. 22435";
-const TELEFONOS_CORREDORA_PREDETERMINADOS = "664-430-1100 y 664-879-9694";
-
 export type DatosContratoCorretaje = Record<string, string>;
+export type ContractKind = "corretaje" | "colaboracion";
 
-const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const UNIDADES = ["", "UN", "DOS", "TRES", "CUATRO", "CINCO", "SEIS", "SIETE", "OCHO", "NUEVE", "DIEZ", "ONCE", "DOCE", "TRECE", "CATORCE", "QUINCE", "DIECISÉIS", "DIECISIETE", "DIECIOCHO", "DIECINUEVE"];
-const DECENAS = ["", "", "VEINTE", "TREINTA", "CUARENTA", "CINCUENTA", "SESENTA", "SETENTA", "OCHENTA", "NOVENTA"];
+export type ContractParagraph = {
+  kind: "section" | "declaration" | "clause" | "body" | "closing";
+  runs: { text: string; bold?: boolean }[];
+};
 
-function fechaLegible(valor: string): string {
-  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(valor) ? new Date(`${valor}T12:00:00`) : new Date(valor);
-  if (Number.isNaN(fecha.getTime())) return valor;
-  return `${fecha.getDate()} de ${MESES[fecha.getMonth()]} de ${fecha.getFullYear()}`;
-}
-
-const CIENTOS = ["", "CIEN", "DOSCIENTOS", "TRESCIENTOS", "CUATROCIENTOS", "QUINIENTOS", "SEISCIENTOS", "SETECIENTOS", "OCHOCIENTOS", "NOVECIENTOS"];
-
-function menorMil(valor: number): string {
-  const cientos = Math.floor(valor / 100);
-  const resto = valor % 100;
-  const prefijo = cientos ? `${CIENTOS[cientos]} ` : "";
-  if (resto < 20) return `${prefijo}${UNIDADES[resto] ?? ""}`.trim();
-  const decena = DECENAS[Math.floor(resto / 10)] ?? "";
-  const unidad = UNIDADES[resto % 10] ?? "";
-  return `${prefijo}${unidad ? `${decena} Y ${unidad}` : decena}`.trim();
-}
-
-function numeroEnLetras(valor: number): string {
-  if (valor === 0) return "CERO";
-  if (valor < 1000) return menorMil(valor);
-  if (valor >= 1_000_000) {
-    const millones = Math.floor(valor / 1_000_000);
-    const resto = valor % 1_000_000;
-    const prefijo = millones === 1 ? "UN MILLÓN" : `${menorMil(millones)} MILLONES`;
-    if (!resto) return prefijo;
-    return `${prefijo} ${resto >= 1000 ? numeroEnLetras(resto) : menorMil(resto)}`;
-  }
-  const miles = Math.floor(valor / 1000);
-  const resto = valor % 1000;
-  const prefijo = `${miles === 1 ? "UN MIL" : `${menorMil(miles)} MIL`}`;
-  return resto ? `${prefijo} ${menorMil(resto)}` : prefijo;
-}
-
-
-function pesosEnLetras(valor: string): string {
-  const limpio = valor.replace(/[^\d.]/g, "");
-  const numero = Number.parseFloat(limpio);
-  if (!Number.isFinite(numero)) return valor;
-  const pesos = Math.floor(numero);
-  const centavos = Math.round((numero - pesos) * 100);
-  const cantidad = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(numero);
-  return `$${cantidad} (${numeroEnLetras(pesos)} PESOS ${String(centavos).padStart(2, "0")}/100 M.N.)`;
-}
-
-function esVacio(clave: string, valor: string | undefined): boolean {
-  if (!valor || !valor.trim() || /^_{2,}$/.test(valor.trim()) || /^[nN]{5,}$/.test(valor.trim())) return true;
-  if (clave === "RFC_COMPRADOR" && !/^[A-ZÑ&0-9]{12,13}$/i.test(valor.trim())) return true;
-  return false;
-}
-
-export function camposPendientes(datos: DatosContratoCorretaje): { clave: string; etiqueta: string }[] {
-  const pendientes: { clave: string; etiqueta: string }[] = [];
-  for (const seccion of SECCIONES_CONTRATO) {
-    for (const campo of seccion.campos) {
-      if (campo.origen === "negocio") continue;
-      if (esVacio(campo.clave, datos[campo.clave])) pendientes.push({ clave: campo.clave, etiqueta: campo.etiqueta });
-    }
-  }
-  return pendientes;
-}
-
-export function renderContratoCorretaje(datos: DatosContratoCorretaje): string {
-  const valores: Record<string, string> = {
-    CORREDORA: CORREDORA_PREDETERMINADA,
-    RFC_CORREDORA: RFC_CORREDORA_PREDETERMINADO,
-    DOMICILIO_CORREDORA: DOMICILIO_CORREDORA_PREDETERMINADO,
-    TELEFONOS_CORREDORA: TELEFONOS_CORREDORA_PREDETERMINADOS,
-    NACIMIENTO_CORREDORA: "28 de marzo de 1963",
-    OCUPACION_CORREDORA: "administradora y agente inmobiliario",
-    COMPRADOR: "________________",
-    RFC_COMPRADOR: "________________",
-    DOMICILIO: "________________",
-    TELEFONO: "________________",
-    NACIMIENTO: "________________",
-    LUGAR_NACIMIENTO: "________________",
-    OCUPACION: "________________",
-    ESTADO_CIVIL: "________________",
-    EMPRESA: "________________",
-    INMUEBLE: "________________",
-    MONTO: "$ ________________",
-    ENGANCHE: "$ ________________",
-    SALDO: "$ ________________",
-    FECHA_LIMITE: "________________",
-    VIGENCIA: "________________",
-    CIUDAD: "Tijuana, Baja California",
-    FECHA_FIRMA: "________________",
-    MES_FIRMA: "________________",
-    ANIO_FIRMA: "________________",
-    TESTIGO_UNO: "",
-    TESTIGO_DOS: "",
-    CLAUSULAS_ADICIONALES: "",
-  };
-  for (const [clave, valor] of Object.entries(datos)) {
-    if (!valor || !valor.trim()) continue;
-    if (["MONTO", "ENGANCHE", "SALDO"].includes(clave)) valores[clave] = pesosEnLetras(valor);
-    else if (["NACIMIENTO", "FECHA_LIMITE", "VIGENCIA"].includes(clave)) valores[clave] = fechaLegible(valor);
-    else valores[clave] = valor;
-  }
-  for (const pendiente of camposPendientes(datos)) {
-    valores[pendiente.clave] = `[FALTA: ${pendiente.etiqueta.toUpperCase()}]`;
-  }
-  return PLANTILLA_CORRETAJE.replace(/\{\{([A-Z_]+)\}\}/g, (_, clave: string) => valores[clave] ?? "[FALTA: CAMPO]");
-}
-
-const COLABORACION_REQUIRED = [
-  ["PARTICIPANTE_VICTOR", "Participante 1"],
-  ["PARTICIPANTE_EFRAIN", "Participante 2"],
-  ["PARTICIPANTE_AXEL", "Participante 3"],
-  ["NOMBRE_OPERACION", "Nombre comercial"],
-  ["GIRO_OPERACION", "Giro de la operación"],
-  ["DOMICILIO_OPERACION", "Domicilio de oficina"],
-  ["CIUDAD", "Ciudad de firma"],
-  ["FECHA_FIRMA", "Día de firma"],
-  ["MES_FIRMA", "Mes de firma"],
-  ["ANIO_FIRMA", "Año de firma"],
-] as const;
-
-export function camposPendientesColaboracion(datos: DatosContratoCorretaje): { clave: string; etiqueta: string }[] {
-  return COLABORACION_REQUIRED
-    .filter(([clave]) => esVacio(clave, datos[clave]))
-    .map(([clave, etiqueta]) => ({ clave, etiqueta }));
-}
-
-/** Convenio formal de tres participantes, con la misma estructura del documento de referencia. */
-export function renderContratoColaboracion(datos: DatosContratoCorretaje): string {
-  const value = (key: string, fallback = "________________") => datos[key]?.trim() || fallback;
-  const participant = (key: string) => value(key);
-  const operation = value("NOMBRE_OPERACION");
-  const giro = value("GIRO_OPERACION");
-  const domicilio = value("DOMICILIO_OPERACION");
-  const fecha = `${value("FECHA_FIRMA")} de ${value("MES_FIRMA")} de ${value("ANIO_FIRMA")}`;
-  const additional = value("CLAUSULAS_ADICIONALES", "").trim();
-
-  return `CONVENIO PRIVADO DE COLABORACIÓN EMPRESARIAL
-PARTICIPACIÓN OPERATIVA Y DISTRIBUCIÓN EQUITATIVA DE COMISIONES
-
-CONVENIO PRIVADO DE COLABORACIÓN EMPRESARIAL QUE CELEBRAN, POR SU PROPIO DERECHO,
-${participant("PARTICIPANTE_VICTOR")}, ${participant("PARTICIPANTE_EFRAIN")} Y ${participant("PARTICIPANTE_AXEL")},
-A QUIENES EN LO SUCESIVO SE LES DENOMINARÁ INDIVIDUALMENTE COMO “EL PARTICIPANTE”
-Y CONJUNTAMENTE COMO “LOS PARTICIPANTES”, AL TENOR DE LAS SIGUIENTES:
-
-DECLARACIONES
-
-I. Declaran LOS PARTICIPANTES que es su voluntad colaborar conjuntamente en el desarrollo,
-administración y operación de ${operation}, cuyo giro consiste en ${giro}, con domicilio de oficina
-en ${domicilio}.
-
-II. Declaran que cuentan con capacidad jurídica para contratar y obligarse, que reconocen la
-personalidad con la que comparecen y que celebran este convenio de manera libre y voluntaria,
-sin error, dolo, mala fe, violencia o cualquier otro vicio del consentimiento.
-
-III. Declaran que este instrumento constituye un convenio privado de colaboración de carácter
-civil. No sustituye la constitución formal de una sociedad civil o mercantil, no crea una persona
-moral distinta de los participantes ni modifica las obligaciones legales, fiscales, laborales o
-administrativas que resulten aplicables.
-
-CLÁUSULAS
-
-PRIMERA.- DEFINICIONES. Para efectos del presente convenio, “La Operación” significa las
-actividades empresariales que desarrollan conjuntamente LOS PARTICIPANTES bajo el nombre
-comercial ${operation}. “Comisiones” son las cantidades efectivamente cobradas por La Operación.
-
-SEGUNDA.- OBJETO. El presente convenio establece las condiciones de colaboración para:
-a) distribuir equitativamente las actividades operativas;
-b) organizar horarios y responsabilidades;
-c) administrar transparentemente ingresos y egresos;
-d) distribuir igualitariamente las comisiones efectivamente cobradas; y
-e) controlar, resguardar y actualizar la documentación administrativa y operativa.
-
-TERCERA.- DISTRIBUCIÓN DE LA PARTICIPACIÓN ECONÓMICA.
-
-PARTICIPANTE                         PORCENTAJE
-${participant("PARTICIPANTE_VICTOR")}                         33.3333 %
-${participant("PARTICIPANTE_EFRAIN")}                         33.3334 %
-${participant("PARTICIPANTE_AXEL")}                         33.3333 %
-TOTAL                                 100.0000 %
-
-La distribución se calculará sobre la bolsa de comisiones efectivamente cobradas, una vez
-identificadas las operaciones correspondientes y descontados los ajustes y devoluciones aprobados.
-Ningún participante podrá modificar unilateralmente estos porcentajes.
-
-CUARTA.- PERIODICIDAD Y CONTROL DE COMISIONES. LOS PARTICIPANTES mantendrán un
-registro que identifique la operación, fecha de generación, importe, fecha efectiva de cobro,
-comprobantes, importe disponible y cantidad correspondiente a cada participante. Las
-liquidaciones se realizarán conforme al acuerdo escrito vigente entre LOS PARTICIPANTES.
-
-QUINTA.- DISTRIBUCIÓN EQUITATIVA DEL TRABAJO. Las actividades de atención, administración,
-seguimiento, control, documentación, supervisión y ejecución se distribuirán de manera equilibrada.
-Ningún participante trasladará permanentemente sus obligaciones sin autorización escrita.
-
-SEXTA.- DISPONIBILIDAD Y SEGUIMIENTO. Cada participante deberá mantenerse disponible y
-localizable durante los horarios que acuerden, informar avances e incidencias y entregar pendientes
-al siguiente responsable para garantizar la continuidad de La Operación.
-
-SÉPTIMA.- CONTROL Y RESGUARDO DOCUMENTAL. Los comprobantes, expedientes de clientes,
-contratos, convenios, facturas, CFDI, evidencias de pagos y reportes deberán conservarse de manera
-organizada, accesible y verificable. Ningún participante podrá ocultar, destruir o alterar documentos.
-
-OCTAVA.- ADMINISTRACIÓN DE INGRESOS Y EGRESOS. Los ingresos y egresos se registrarán
-de forma clara, completa y comprobable. Los gastos extraordinarios requerirán aprobación unánime.
-
-NOVENA.- AUSENCIA DE SALARIO FIJO. No se establece salario fijo ni remuneración garantizada.
-La participación económica dependerá de las comisiones efectivamente cobradas y distribuidas.
-
-DÉCIMA.- TRANSPARENCIA Y RENDICIÓN DE CUENTAS. Cada participante podrá consultar los
-registros de operaciones, comisiones, ingresos, egresos, documentos e incidencias de La Operación.
-
-DÉCIMA PRIMERA.- TOMA DE DECISIONES. Las decisiones que afecten la estructura económica,
-la distribución de comisiones, compromisos financieros o responsabilidades requerirán aprobación
-unánime y por escrito.
-
-DÉCIMA SEGUNDA.- CONFIDENCIALIDAD Y DATOS PERSONALES. Los participantes protegerán
-la información empresarial, financiera, comercial y personal a la que tengan acceso y la tratarán
-conforme a la legislación aplicable.
-
-DÉCIMA TERCERA.- VIGENCIA Y TERMINACIÓN. El convenio entrará en vigor al firmarse y tendrá
-duración indefinida. Terminará por acuerdo unánime, separación de participantes o causa legal.
-
-DÉCIMA CUARTA.- SOLUCIÓN DE CONTROVERSIAS Y JURISDICCIÓN. Las partes buscarán primero
-una solución documentada y, de ser necesario, se someterán a la jurisdicción de los tribunales
-competentes de ${value("CIUDAD")}.
-
-DÉCIMA QUINTA.- ANEXOS. Podrán formar parte del convenio el reparto de actividades, horarios,
-registro de comisiones y control de ingresos, egresos y documentación.
-${additional}
-
-LEÍDO EL PRESENTE CONVENIO, LOS PARTICIPANTES LO RATIFICAN Y FIRMAN EN
-${value("CIUDAD")}, A LOS ${fecha}.
-
-LOS PARTICIPANTES
-
-${participant("PARTICIPANTE_VICTOR")}                 ${participant("PARTICIPANTE_EFRAIN")}                 ${participant("PARTICIPANTE_AXEL")}
-_________________________                 _________________________                 _________________________
-
-TESTIGOS
-
-${value("TESTIGO_UNO")}                                           ${value("TESTIGO_DOS")}
-_________________________                 _________________________`;
-}
+export type ContractSignature = { role: string; name: string };
+export type ContractSignatureGroup = ContractSignature[];
+export type ContractDocument = {
+  title: string;
+  paragraphs: ContractParagraph[];
+  signatures: ContractSignatureGroup[];
+  annexes: { title: string; paragraphs: ContractParagraph[] }[];
+};
 
 export type CampoContrato = {
   clave: string;
   etiqueta: string;
   origen: "cliente" | "negocio" | "contrato";
   tipo?: "texto" | "fecha" | "area";
+  required?: boolean;
 };
 
 export type SeccionContrato = {
@@ -335,35 +34,37 @@ export const SECCIONES_CONTRATO: SeccionContrato[] = [
   {
     id: "partes",
     titulo: "Partes",
-    descripcion: "Quiénes firman y con qué datos fiscales.",
+    descripcion: "Identificación y representación de quienes firman.",
     campos: [
-      { clave: "COMPRADOR", etiqueta: "Comprador", origen: "cliente" },
-      { clave: "RFC_COMPRADOR", etiqueta: "RFC del comprador", origen: "cliente" },
-      { clave: "CORREDORA", etiqueta: "Corredora", origen: "negocio" },
+      { clave: "CORREDORA", etiqueta: "Nombre legal de la corredora", origen: "negocio" },
       { clave: "RFC_CORREDORA", etiqueta: "RFC de la corredora", origen: "negocio" },
+      { clave: "REPRESENTANTE_CORREDORA", etiqueta: "Representante legal de la corredora", origen: "negocio", required: false },
       { clave: "DOMICILIO_CORREDORA", etiqueta: "Domicilio de la corredora", origen: "negocio" },
-      { clave: "TELEFONOS_CORREDORA", etiqueta: "Teléfonos de la corredora", origen: "negocio" },
+      { clave: "TELEFONOS_CORREDORA", etiqueta: "Teléfono de la corredora", origen: "negocio" },
+      { clave: "COMPRADOR", etiqueta: "Nombre completo del comprador", origen: "cliente" },
+      { clave: "RFC_COMPRADOR", etiqueta: "RFC del comprador", origen: "cliente" },
+      { clave: "REPRESENTANTE_COMPRADOR", etiqueta: "Representante legal del comprador", origen: "cliente", required: false },
+      { clave: "DOMICILIO", etiqueta: "Domicilio del comprador", origen: "cliente" },
+      { clave: "TELEFONO", etiqueta: "Teléfono del comprador", origen: "cliente" },
     ],
   },
   {
-    id: "declaraciones-comprador",
-    titulo: "Declaraciones del comprador",
-    descripcion: "Se llenan solas con los datos guardados del cliente.",
+    id: "declaraciones",
+    titulo: "Declaraciones",
+    descripcion: "Datos personales y descripción de la operación.",
     campos: [
-      { clave: "DOMICILIO", etiqueta: "Domicilio", origen: "cliente" },
-      { clave: "TELEFONO", etiqueta: "Teléfono", origen: "cliente" },
       { clave: "NACIMIENTO", etiqueta: "Fecha de nacimiento", origen: "cliente", tipo: "fecha" },
       { clave: "LUGAR_NACIMIENTO", etiqueta: "Lugar de nacimiento", origen: "cliente" },
       { clave: "OCUPACION", etiqueta: "Ocupación", origen: "cliente" },
       { clave: "ESTADO_CIVIL", etiqueta: "Estado civil", origen: "cliente" },
-      { clave: "EMPRESA", etiqueta: "Empresa dueña del crédito", origen: "contrato" },
+      { clave: "EMPRESA", etiqueta: "Empresa titular del crédito", origen: "contrato" },
       { clave: "INMUEBLE", etiqueta: "Inmueble en garantía", origen: "contrato" },
     ],
   },
   {
     id: "contraprestaciones",
     titulo: "Contraprestaciones",
-    descripcion: "Montos, enganche y saldo de la cesión.",
+    descripcion: "Importes y fechas pactadas.",
     campos: [
       { clave: "MONTO", etiqueta: "Monto total", origen: "contrato" },
       { clave: "ENGANCHE", etiqueta: "Enganche", origen: "contrato" },
@@ -372,25 +73,289 @@ export const SECCIONES_CONTRATO: SeccionContrato[] = [
     ],
   },
   {
-    id: "plazo-y-firma",
+    id: "plazo-firma",
     titulo: "Plazo y firma",
-    descripcion: "Vigencia, ciudad y fecha de firma.",
+    descripcion: "Vigencia, lugar y fecha de firma.",
     campos: [
       { clave: "VIGENCIA", etiqueta: "Vigencia hasta", origen: "contrato", tipo: "fecha" },
-      { clave: "CIUDAD", etiqueta: "Ciudad de firma", origen: "contrato" },
-      { clave: "FECHA_FIRMA", etiqueta: "Día de firma", origen: "contrato" },
-      { clave: "MES_FIRMA", etiqueta: "Mes de firma", origen: "contrato" },
-      { clave: "ANIO_FIRMA", etiqueta: "Año de firma", origen: "contrato" },
+      { clave: "CIUDAD", etiqueta: "Ciudad de firma y jurisdicción", origen: "contrato" },
+      { clave: "ESTADO_JURISDICCION", etiqueta: "Estado de jurisdicción", origen: "contrato" },
+      { clave: "FECHA_FIRMA", etiqueta: "Fecha de firma", origen: "contrato", tipo: "fecha" },
     ],
   },
   {
-    id: "testigos",
-    titulo: "Testigos y cláusulas",
-    descripcion: "Datos de los testigos y cláusulas adicionales.",
+    id: "firmas",
+    titulo: "Firmas y cláusulas adicionales",
+    descripcion: "Testigos y términos adicionales acordados.",
     campos: [
       { clave: "TESTIGO_UNO", etiqueta: "Testigo 1", origen: "contrato" },
       { clave: "TESTIGO_DOS", etiqueta: "Testigo 2", origen: "contrato" },
-      { clave: "CLAUSULAS_ADICIONALES", etiqueta: "Cláusulas adicionales", origen: "contrato", tipo: "area" },
+      { clave: "CLAUSULAS_ADICIONALES", etiqueta: "Cláusulas adicionales", origen: "contrato", tipo: "area", required: false },
+      { clave: "ANEXOS", etiqueta: "Anexos", origen: "contrato", tipo: "area", required: false },
     ],
   },
 ];
+
+const COLABORACION_REQUIRED = [
+  ["PARTICIPANTE_VICTOR", "Participante 1"],
+  ["PARTICIPANTE_EFRAIN", "Participante 2"],
+  ["PARTICIPANTE_AXEL", "Participante 3"],
+  ["NOMBRE_OPERACION", "Nombre comercial"],
+  ["GIRO_OPERACION", "Giro de la operación"],
+  ["DOMICILIO_OPERACION", "Domicilio de oficina"],
+  ["PORCENTAJE_VICTOR", "Porcentaje del participante 1"],
+  ["PORCENTAJE_EFRAIN", "Porcentaje del participante 2"],
+  ["PORCENTAJE_AXEL", "Porcentaje del participante 3"],
+  ["CIUDAD", "Ciudad de firma"],
+  ["FECHA_FIRMA", "Fecha de firma"],
+] as const;
+
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const UNITS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve"];
+const TENS: Record<number, string> = { 20: "veinte", 30: "treinta", 40: "cuarenta", 50: "cincuenta", 60: "sesenta", 70: "setenta", 80: "ochenta", 90: "noventa" };
+const HUNDREDS = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos"];
+
+function missing(label: string) { return `[PENDIENTE: ${label.toLocaleUpperCase("es-MX")}]`; }
+function value(data: DatosContratoCorretaje, key: string, label: string) {
+  const raw = data[key]?.trim();
+  if (!raw) return missing(label);
+  if (key.startsWith("RFC_") && !/^[A-ZÑ&0-9]{12,13}$/i.test(raw)) return missing(label);
+  if (["NACIMIENTO", "FECHA_LIMITE", "VIGENCIA", "FECHA_FIRMA"].includes(key) && !validDate(raw)) return missing(label);
+  return raw;
+}
+function validDate(value: string | undefined): boolean {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T12:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function fechaLegible(value: string): string {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return value;
+  const [, year, month, day] = match;
+  return `${Number(day)} de ${MONTHS[Number(month) - 1] ?? missing("mes")} de ${year}`;
+}
+
+function numeroEnLetras(n: number): string {
+  if (!Number.isFinite(n) || n < 0 || n >= 1_000_000_000) return "";
+  if (n < 20) return UNITS[n] ?? "";
+  if (n < 100) {
+    const tens = Math.floor(n / 10) * 10;
+    const unit = n % 10;
+    if (tens === 20 && unit) return `veinti${UNITS[unit]}`;
+    return `${TENS[tens] ?? ""}${unit ? ` y ${UNITS[unit]}` : ""}`;
+  }
+  if (n === 100) return "cien";
+  if (n < 1000) return `${HUNDREDS[Math.floor(n / 100)]} ${n % 100 ? numeroEnLetras(n % 100) : ""}`.trim();
+  if (n < 1_000_000) {
+    const thousands = Math.floor(n / 1000);
+    const rest = n % 1000;
+    return `${thousands === 1 ? "mil" : `${numeroEnLetras(thousands)} mil`}${rest ? ` ${numeroEnLetras(rest)}` : ""}`;
+  }
+  const millions = Math.floor(n / 1_000_000);
+  const rest = n % 1_000_000;
+  return `${millions === 1 ? "un millón" : `${numeroEnLetras(millions)} millones`}${rest ? ` ${numeroEnLetras(rest)}` : ""}`;
+}
+
+function amountInWords(raw: string, currency: string): string {
+  const normalized = raw.trim().replace(/,/g, "");
+  const numeric = normalized.match(/-?\d+(?:\.\d+)?/)?.[0];
+  const amount = numeric ? Number.parseFloat(numeric) : Number.NaN;
+  if (!Number.isFinite(amount) || amount < 0) return missing("importe válido");
+  const totalCents = Math.round(amount * 100);
+  const whole = Math.floor(totalCents / 100);
+  const cents = totalCents % 100;
+  const code = currency.trim().toUpperCase();
+  if (!code || code.startsWith("[PENDIENTE:")) {
+    return `${numeric} (${numeroEnLetras(whole)} ${String(cents).padStart(2, "0")}/100) ${missing("moneda")}`;
+  }
+  const unit = code === "USD" ? "dólares" : code === "EUR" ? "euros" : code === "MXN" ? "pesos" : code;
+  const centUnit = code === "USD" ? "centavos de dólar" : code === "EUR" ? "céntimos de euro" : "centavos";
+  const formattedNumeric = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+  return `${code} ${formattedNumeric} (${numeroEnLetras(whole)} ${unit} ${String(cents).padStart(2, "0")}/100 ${centUnit})`;
+}
+
+function nonEmpty(data: DatosContratoCorretaje, key: string, label: string) {
+  return data[key]?.trim() ? data[key]!.trim() : missing(label);
+}
+
+function fieldIsMissing(field: CampoContrato, data: DatosContratoCorretaje): boolean {
+  const raw = data[field.clave]?.trim();
+  if (!raw) return true;
+  if (field.tipo === "fecha" && !validDate(raw)) return true;
+  if (field.clave.startsWith("RFC_") && !/^[A-ZÑ&0-9]{12,13}$/i.test(raw)) return true;
+  if (["MONTO", "ENGANCHE", "SALDO"].includes(field.clave)) {
+    const numeric = Number.parseFloat(raw.replace(/,/g, "").match(/-?\d+(?:\.\d+)?/)?.[0] ?? "NaN");
+    if (!Number.isFinite(numeric) || numeric < 0) return true;
+  }
+  return false;
+}
+
+export function camposPendientes(data: DatosContratoCorretaje): { clave: string; etiqueta: string }[] {
+  const fields = SECCIONES_CONTRATO.flatMap((section) => section.campos)
+    .filter((field) => field.required !== false && fieldIsMissing(field, data))
+    .map((field) => ({ clave: field.clave, etiqueta: field.etiqueta }));
+  if (!data.MONEDA?.trim()) fields.push({ clave: "MONEDA", etiqueta: "Moneda" });
+  return fields;
+}
+
+export function camposPendientesColaboracion(data: DatosContratoCorretaje): { clave: string; etiqueta: string }[] {
+  const missingFields: { clave: string; etiqueta: string }[] = COLABORACION_REQUIRED.filter(([key]) => {
+    if (!data[key]?.trim()) return true;
+    if (key === "FECHA_FIRMA") return !validDate(data[key]);
+    if (key.startsWith("PORCENTAJE_")) {
+      const percent = Number(data[key]);
+      return !Number.isFinite(percent) || percent < 0 || percent > 100;
+    }
+    return false;
+  }).map(([clave, etiqueta]) => ({ clave, etiqueta }));
+  const percentages = ["PORCENTAJE_VICTOR", "PORCENTAJE_EFRAIN", "PORCENTAJE_AXEL"]
+    .map((key) => Number(data[key]));
+  const allPercentagesPresent = ["PORCENTAJE_VICTOR", "PORCENTAJE_EFRAIN", "PORCENTAJE_AXEL"].every((key) => Boolean(data[key]?.trim()));
+  if (allPercentagesPresent && percentages.every(Number.isFinite) && Math.abs(percentages.reduce((sum, value) => sum + value, 0) - 100) > 0.01) {
+    missingFields.push({ clave: "PORCENTAJES_TOTAL", etiqueta: "Porcentajes que sumen 100%" });
+  }
+  return missingFields;
+}
+
+const section = (text: string): ContractParagraph => ({ kind: "section", runs: [{ text, bold: true }] });
+const plainBody = (text: string): ContractParagraph => ({ kind: "body", runs: [{ text }] });
+function definitions(text: string, terms: string[]): ContractParagraph {
+  const runs: ContractParagraph["runs"] = [];
+  let cursor = 0;
+  const pending = new Set(terms);
+  while (pending.size) {
+    let match: { term: string; index: number } | null = null;
+    for (const term of pending) {
+      const index = text.indexOf(term, cursor);
+      if (index >= 0 && (!match || index < match.index)) match = { term, index };
+    }
+    if (!match) break;
+    if (match.index > cursor) runs.push({ text: text.slice(cursor, match.index) });
+    runs.push({ text: match.term, bold: true });
+    cursor = match.index + match.term.length;
+    pending.delete(match.term);
+  }
+  if (cursor < text.length) runs.push({ text: text.slice(cursor) });
+  return { kind: "body", runs };
+}
+const declaration = (number: string, text: string): ContractParagraph => ({ kind: "declaration", runs: [{ text: `${number}. `, bold: true }, { text }] });
+const clause = (number: string, title: string, text: string): ContractParagraph => ({ kind: "clause", runs: [{ text: `${number}. ${title.toUpperCase()}. `, bold: true }, { text }] });
+const closing = (text: string): ContractParagraph => ({ kind: "closing", runs: [{ text }] });
+
+function annexesFromText(raw: string | undefined): ContractDocument["annexes"] {
+  if (!raw?.trim()) return [];
+  return raw.trim().split(/\r?\n\s*\r?\n/).map((block, index) => {
+    const lines = block.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const first = lines[0] ?? "";
+    const titled = /^t[ií]tulo\s*:\s*/i.test(first);
+    const title = titled ? first.replace(/^t[ií]tulo\s*:\s*/i, "").trim() : first.startsWith("ANEXO ") ? first : first || `ANEXO ${index + 1}`;
+    const content = lines.slice(1);
+    return { title, paragraphs: content.map((line) => ({ kind: "body" as const, runs: [{ text: line }] })) };
+  });
+}
+
+export function buildContratoCorretaje(data: DatosContratoCorretaje): ContractDocument {
+  const date = validDate(data.FECHA_FIRMA) ? fechaLegible(data.FECHA_FIRMA!) : missing("fecha de firma");
+  const birthDate = validDate(data.NACIMIENTO) ? fechaLegible(data.NACIMIENTO!) : missing("fecha de nacimiento");
+  const deadline = validDate(data.FECHA_LIMITE) ? fechaLegible(data.FECHA_LIMITE!) : missing("fecha límite de pago");
+  const expiry = validDate(data.VIGENCIA) ? fechaLegible(data.VIGENCIA!) : missing("vigencia");
+  const currency = data.MONEDA?.trim() || missing("moneda");
+  const repBuyer = data.REPRESENTANTE_COMPRADOR?.trim();
+  const repBroker = data.REPRESENTANTE_CORREDORA?.trim();
+  const amount = (key: string, label: string) => data[key]?.trim() ? amountInWords(data[key]!, currency) : missing(label);
+  const extra = data.CLAUSULAS_ADICIONALES?.trim();
+  const paragraphs: ContractParagraph[] = [
+    definitions(`En ${value(data, "CIUDAD", "ciudad de firma")}, ${date}, comparecen ${value(data, "CORREDORA", "nombre legal de la corredora")}, RFC ${value(data, "RFC_CORREDORA", "RFC de la corredora")}${repBroker ? `, representada por ${repBroker}` : ""}, con domicilio en ${value(data, "DOMICILIO_CORREDORA", "domicilio de la corredora")}, en adelante "LA CORREDORA"; y ${value(data, "COMPRADOR", "nombre completo del comprador")}, RFC ${value(data, "RFC_COMPRADOR", "RFC del comprador")}${repBuyer ? `, representado por ${repBuyer}` : ""}, con domicilio en ${value(data, "DOMICILIO", "domicilio del comprador")}, en adelante "EL COMPRADOR"; conjuntamente, "LAS PARTES".`, ["LA CORREDORA", "EL COMPRADOR", "LAS PARTES"]),
+    section("DECLARACIONES"),
+    declaration("I", `Declara LA CORREDORA que sus datos de identificación, domicilio y contacto son los indicados en la comparecencia${repBroker ? ` y actúa representada por ${repBroker}` : ""}.`),
+    declaration("II", `Declara EL COMPRADOR que sus datos de identificación, domicilio y contacto son los indicados en la comparecencia; su fecha de nacimiento es ${birthDate}, su lugar de nacimiento es ${value(data, "LUGAR_NACIMIENTO", "lugar de nacimiento")}, su ocupación es ${value(data, "OCUPACION", "ocupación")} y su estado civil es ${value(data, "ESTADO_CIVIL", "estado civil")}.`),
+    declaration("III", `Declaran LAS PARTES que celebran este contrato de manera voluntaria y que desean documentar el servicio de corretaje relacionado con ${value(data, "EMPRESA", "empresa titular del crédito")} y el inmueble descrito como ${value(data, "INMUEBLE", "inmueble en garantía")}.`),
+    section("CLÁUSULAS"),
+    clause("PRIMERA", "Objeto", `LA CORREDORA prestará los servicios de corretaje acordados por LAS PARTES para la operación descrita en las declaraciones. El alcance específico es: ${value(data, "EMPRESA", "empresa titular del crédito")} y ${value(data, "INMUEBLE", "inmueble en garantía")}.`),
+    clause("SEGUNDA", "Contraprestación", `El monto total pactado es ${amount("MONTO", "monto total")}. El enganche es ${amount("ENGANCHE", "enganche")} y el saldo es ${amount("SALDO", "saldo")}. La fecha límite de pago es ${deadline}.`),
+    clause("TERCERA", "Vigencia", `El contrato tendrá vigencia hasta ${expiry}, salvo modificación escrita firmada por LAS PARTES.`),
+    clause("CUARTA", "Obligaciones", "LAS PARTES cumplirán las obligaciones que hayan aceptado en este instrumento y conservarán los comprobantes y comunicaciones relacionados con la operación."),
+    clause("QUINTA", "Modificaciones", "Toda modificación deberá constar por escrito y contar con la aceptación de LAS PARTES."),
+    clause("SEXTA", "Jurisdicción", `Para la interpretación y cumplimiento de este contrato, LAS PARTES señalan como lugar y jurisdicción ${value(data, "CIUDAD", "ciudad de jurisdicción")}${data.ESTADO_JURISDICCION?.trim() ? `, ${data.ESTADO_JURISDICCION.trim()}` : ""}.`),
+  ];
+  if (extra) {
+    const [first, ...rest] = extra.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    paragraphs.push(clause("SÉPTIMA", "Cláusulas adicionales", first ?? extra));
+    paragraphs.push(...rest.map(plainBody));
+  }
+  paragraphs.push(closing(`Leído el presente contrato, LAS PARTES lo firman en ${value(data, "CIUDAD", "ciudad de firma")}, el ${date}.`));
+
+  const signatures: ContractSignatureGroup[] = [
+    [
+      { role: repBroker ? "Representante legal de LA CORREDORA" : "LA CORREDORA", name: nonEmpty(data, repBroker ? "REPRESENTANTE_CORREDORA" : "CORREDORA", repBroker ? "representante de la corredora" : "nombre de la corredora") },
+      { role: repBuyer ? "Representante legal de EL COMPRADOR" : "EL COMPRADOR", name: nonEmpty(data, repBuyer ? "REPRESENTANTE_COMPRADOR" : "COMPRADOR", repBuyer ? "representante del comprador" : "nombre del comprador") },
+    ],
+    [
+      { role: "TESTIGO 1", name: nonEmpty(data, "TESTIGO_UNO", "nombre del testigo 1") },
+      { role: "TESTIGO 2", name: nonEmpty(data, "TESTIGO_DOS", "nombre del testigo 2") },
+    ],
+  ];
+  return { title: "CONTRATO DE CORRETAJE", paragraphs, signatures, annexes: annexesFromText(data.ANEXOS) };
+}
+
+export function buildContratoColaboracion(data: DatosContratoCorretaje): ContractDocument {
+  const people = [
+    ["PARTICIPANTE_VICTOR", "REPRESENTANTE_VICTOR", "PORCENTAJE_VICTOR", "Participante 1"],
+    ["PARTICIPANTE_EFRAIN", "REPRESENTANTE_EFRAIN", "PORCENTAJE_EFRAIN", "Participante 2"],
+    ["PARTICIPANTE_AXEL", "REPRESENTANTE_AXEL", "PORCENTAJE_AXEL", "Participante 3"],
+  ] as const;
+  const city = value(data, "CIUDAD", "ciudad de firma");
+  const date = validDate(data.FECHA_FIRMA) ? fechaLegible(data.FECHA_FIRMA!) : missing("fecha de firma");
+  const operation = value(data, "NOMBRE_OPERACION", "nombre comercial");
+  const business = value(data, "GIRO_OPERACION", "giro de la operación");
+  const address = value(data, "DOMICILIO_OPERACION", "domicilio de oficina");
+  const percentages = people.map(([, , percentage]) => Number(data[percentage]));
+  const percentageTotal = people.every(([, , key]) => Boolean(data[key]?.trim())) && percentages.every(Number.isFinite)
+    ? `${percentages.reduce((sum, percentage) => sum + percentage, 0)}%`
+    : missing("porcentajes completos");
+  const paragraphs: ContractParagraph[] = [
+    definitions(`En ${city}, a ${date}, comparecen ${people.map(([name, representative]) => `${value(data, name, "nombre del participante")}${data[representative]?.trim() ? `, representado por ${data[representative]!.trim()}` : ""}`).join(", ")}, a quienes en lo sucesivo se denominará "LOS PARTICIPANTES".`, ["LOS PARTICIPANTES"]),
+    section("DECLARACIONES"),
+    declaration("I", `Declaran LOS PARTICIPANTES que desean colaborar en ${operation}, cuyo giro es ${business}, con domicilio de operación en ${address}.`),
+    declaration("II", "Declaran que los porcentajes y responsabilidades establecidos en este convenio son los acordados por ellos y que las cantidades se distribuirán conforme a los registros de operaciones y cobros."),
+    section("CLÁUSULAS"),
+    clause("PRIMERA", "Objeto", `El presente convenio establece las condiciones de colaboración para ${operation} y la operación descrita por LOS PARTICIPANTES.`),
+    clause("SEGUNDA", "Participación económica", `La participación de cada persona será la indicada en la tabla de firmas: ${people.map(([name, , percentage]) => `${value(data, name, "participante")} ${value(data, percentage, "porcentaje de participación")}%`).join("; ")}. El total registrado es ${percentageTotal}.`),
+    clause("TERCERA", "Registro y rendición de cuentas", "Los ingresos, egresos, comprobantes y distribuciones deberán registrarse y estar disponibles para revisión de LOS PARTICIPANTES."),
+    clause("CUARTA", "Modificaciones", "Toda modificación a este convenio deberá constar por escrito y ser aceptada por LOS PARTICIPANTES."),
+    clause("QUINTA", "Jurisdicción", `Para su interpretación y cumplimiento, LOS PARTICIPANTES señalan la jurisdicción de ${city}${data.ESTADO_JURISDICCION?.trim() ? `, ${data.ESTADO_JURISDICCION.trim()}` : ""}.`),
+    closing(`Leído el presente convenio, LOS PARTICIPANTES lo firman en ${city}, el ${date}.`),
+  ];
+  if (data.CLAUSULAS_ADICIONALES?.trim()) {
+    const [first, ...rest] = data.CLAUSULAS_ADICIONALES.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    paragraphs.splice(paragraphs.length - 1, 0, clause("SEXTA", "Cláusulas adicionales", first ?? data.CLAUSULAS_ADICIONALES.trim()), ...rest.map(plainBody));
+  }
+  const signatures: ContractSignatureGroup[] = [
+    people.map(([name, representative, percentage, role]) => ({
+      role: `${data[representative]?.trim() ? `Representante legal de ${value(data, name, role)}` : role} · ${value(data, percentage, "porcentaje de participación")}%`,
+      name: nonEmpty(data, representative, role) === missing(role) ? nonEmpty(data, name, role) : nonEmpty(data, representative, role),
+    })),
+  ];
+  const witnesses = [
+    ...(data.TESTIGO_UNO?.trim() ? [{ role: "TESTIGO 1", name: data.TESTIGO_UNO.trim() }] : []),
+    ...(data.TESTIGO_DOS?.trim() ? [{ role: "TESTIGO 2", name: data.TESTIGO_DOS.trim() }] : []),
+  ];
+  if (witnesses.length) signatures.push(witnesses);
+  return { title: "CONVENIO PRIVADO DE COLABORACIÓN EMPRESARIAL", paragraphs, signatures, annexes: annexesFromText(data.ANEXOS) };
+}
+
+export function renderContractText(document: ContractDocument): string {
+  const paragraphs = document.paragraphs.map((paragraph) => paragraph.runs.map((run) => run.text).join(""));
+  const signatures = document.signatures.flatMap((group) => group.map((signature) => `${signature.role}\n_______________________________\n${signature.name}`));
+  const annexes = document.annexes.flatMap((annex) => [annex.title, ...annex.paragraphs.map((paragraph) => paragraph.runs.map((run) => run.text).join(""))]);
+  return [document.title, ...paragraphs, "FIRMAS", ...signatures, ...annexes].join("\n\n");
+}
+
+export function renderContratoCorretaje(data: DatosContratoCorretaje): string {
+  return renderContractText(buildContratoCorretaje(data));
+}
+
+export function renderContratoColaboracion(data: DatosContratoCorretaje): string {
+  return renderContractText(buildContratoColaboracion(data));
+}

@@ -55,4 +55,11 @@ describe("diagnóstico técnico seguro", () => {
     expect(json).not.toContain("private-value");
     expect(json).not.toContain("query-secret");
   });
+
+  it("recupera SQLSTATE aunque el ORM lo envuelva en cause", () => {
+    const error = Object.assign(new Error("query failed"), {
+      cause: Object.assign(new Error("column does not exist"), { code: "42703" }),
+    });
+    expect(errorCode(error)).toBe("42703");
+  });
 });

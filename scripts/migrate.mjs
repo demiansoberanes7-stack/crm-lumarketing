@@ -1,13 +1,13 @@
 /**
- * Migraciones al ARRANQUE del contenedor (no en pre-deploy: el pre-deploy de
- * plataformas como Coolify corre en el contenedor viejo). Se bundlea con
- * esbuild dentro de la imagen y corre antes de `node server.js`.
+ * Migraciones antes de servir Next en Docker y en el start de Node administrado.
+ * No correr en el build/pre-deploy: puede ejecutarse con una versión anterior
+ * y fallar antes de que el despliegue nuevo quede activo.
  */
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,8 +18,19 @@ if (!url) {
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const migrationsFolder =
-  process.env.MIGRATIONS_DIR ?? path.join(here, "drizzle");
+const migrationCandidates = [
+  process.env.MIGRATIONS_DIR,
+  path.resolve(process.cwd(), "drizzle"),
+  path.resolve(here, "drizzle"),
+  path.resolve(here, "../drizzle"),
+].filter(Boolean);
+const migrationsFolder = migrationCandidates.find((candidate) =>
+  existsSync(path.join(candidate, "meta", "_journal.json"))
+);
+if (!migrationsFolder) {
+  console.error("[migrate] No se encontró drizzle/meta/_journal.json junto a la aplicación");
+  process.exit(1);
+}
 
 function readMigrationManifest() {
   const journalPath = path.join(migrationsFolder, "meta", "_journal.json");

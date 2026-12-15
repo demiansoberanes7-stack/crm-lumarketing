@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
+import { errorCode } from "@/server/diagnostics/redact";
 import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
 import { requirePermission, type Permission } from "@/lib/auth/permissions";
 
@@ -56,6 +57,12 @@ export function withAuth<Args extends unknown[]>(
           code: "api_failed",
           error: err,
           metadata: { operation: requestOperation(args) },
+        });
+        console.error("[api] request failed", {
+          operation: requestOperation(args) ?? "unknown",
+          correlationId,
+          errorCode: errorCode(err),
+          errorType: err instanceof Error ? err.name : typeof err,
         });
         const response = apiError(500, "internal", "Error interno");
         response.headers.set("x-correlation-id", correlationId);

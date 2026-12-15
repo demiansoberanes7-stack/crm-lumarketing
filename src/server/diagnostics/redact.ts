@@ -76,10 +76,20 @@ export function diagnosticError(error: unknown, depth = 0): Record<string, unkno
   return Object.keys(result).length > 0 ? result : { type: Object.prototype.toString.call(error) };
 }
 
-export function errorCode(error: unknown): string {
-  if (!error || typeof error !== "object") return "unknown";
-  const value = "code" in error ? error.code : "status" in error ? error.status : "statusCode" in error ? error.statusCode : undefined;
-  // Do not forward arbitrary strings from third-party responses.
-  return typeof value === "number" || (typeof value === "string" && /^[A-Z0-9_]{2,30}$/.test(value))
-    ? String(value) : "unknown";
+export function errorCode(error: unknown, depth = 0): string {
+  if (!error || typeof error !== "object" || depth > 4) return "unknown";
+  const source = error as Record<string, unknown>;
+  for (const key of ["code", "statusCode", "status", "errno"] as const) {
+    const value = source[key];
+    if (typeof value === "number" || (typeof value === "string" && /^[A-Z0-9_]{2,30}$/.test(value))) {
+      return String(value);
+    }
+  }
+  // ORM wrappers (notably DrizzleError) keep SQLSTATE on their nested cause.
+  for (const key of ["cause", "originalError", "error", "details"] as const) {
+    const nested = source[key];
+    const code = nested && typeof nested === "object" ? errorCode(nested, depth + 1) : "unknown";
+    if (code !== "unknown") return code;
+  }
+  return "unknown";
 }

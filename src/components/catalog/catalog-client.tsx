@@ -30,6 +30,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { webHref } from "@/lib/safe-url";
 import { matchesAllTerms } from "@/lib/search";
+import { clientApiFailure } from "@/lib/client-api-failure";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ImportInventoryDialog } from "@/components/catalog/import-inventory-dialog";
@@ -532,6 +533,7 @@ export function CatalogClient({
   const showProperties = mode !== "productos";
   const [products, setProducts] = useState<Product[]>([]);
   const [listFailed, setListFailed] = useState(false);
+  const [listFailureDetail, setListFailureDetail] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -596,11 +598,13 @@ export function CatalogClient({
     const res = await fetch("/api/catalog").catch(() => null);
     if (!res?.ok) {
       setListFailed(true);
+      setListFailureDetail(await clientApiFailure(res, "/api/catalog"));
       return;
     }
     const data = (await res.json()) as { products: Product[] };
     setProducts(data.products);
     setListFailed(false);
+    setListFailureDetail("");
   }, []);
 
   useEffect(() => { void refetch(); }, [refetch]);
@@ -935,7 +939,7 @@ export function CatalogClient({
         {listFailed && products.length === 0 ? (
           <LoadError
             message="No se pudo leer el inventario."
-            detail="«Sin productos» sería otra cosa: la lista no llegó y el bot sí puede tener catálogo. Reintenta."
+            detail={`${listFailureDetail || "La lista no llegó."} El detalle interno está en Configuración → Diagnóstico.`}
             onRetry={() => void refetch()}
           />
         ) : scopedProducts.length === 0 ? (

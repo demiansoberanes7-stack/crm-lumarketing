@@ -2,6 +2,7 @@ import { withAuth } from "@/lib/api";
 import { CHANNEL_LABEL, isChannel, type Channel } from "@/lib/channels";
 import { listConversations } from "@/server/inbox/queries";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { errorCode } from "@/server/diagnostics/redact";
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +34,7 @@ export const GET = withAuth(async (session, req: Request) => {
     );
     return Response.json({ conversations });
   } catch (error) {
-    const code = error && typeof error === "object" && "code" in error
-      ? String((error as { code?: unknown }).code ?? "unknown")
-      : "unknown";
+    const code = errorCode(error);
     console.error("[inbox] conversation list query failed", {
       organizationId: session.organizationId,
       databaseCode: code,

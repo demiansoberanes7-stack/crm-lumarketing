@@ -3,10 +3,12 @@ import { financialReport } from "./report";
 import { getBusinessSettings } from "@/server/business-settings";
 import { getBranding } from "@/server/branding";
 import { pdfInkOn } from "@/lib/branding";
+import { fitColumnWidths } from "@/server/finances/balance-pdf-layout";
 import {
   clean,
   money,
   tryLoadLogo,
+  wrapText,
   CONTENT_W,
   MARGIN,
   PAGE_H,
@@ -141,6 +143,18 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   y -= cardH + 30;
 
   // ─── TABLE HELPER ───
+  // Cada celda se envuelve según el ancho real de su columna; el PDF anterior
+  // usaba suma de anchos mayor al área imprimible y dibujaba texto encimado.
+  function fitToWidth(text: string, font: typeof regular, size: number, maxWidth: number): string {
+    const cleanText = clean(text).replace(/\s+/g, " ").trim();
+    if (font.widthOfTextAtSize(cleanText, size) <= maxWidth) return cleanText;
+    let result = cleanText;
+    while (result.length > 1 && font.widthOfTextAtSize(`${result}...`, size) > maxWidth) {
+      result = result.slice(0, -1);
+    }
+    return `${result.trimEnd()}...`;
+  }
+
   function drawTable(
     title: string,
     headers: string[],
@@ -149,6 +163,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
     columnColors?: ((val: string) => RGB)[],
   ) {
     if (rows.length === 0) return;
+    const widths = fitColumnWidths(colWidths, CONTENT_W);
 
     checkPage(40);
     page.drawText(title, { x: MARGIN, y, size: 11, font: bold, color: DARK });
@@ -158,27 +173,33 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
     page.drawRectangle({ x: MARGIN, y: y - 4, width: CONTENT_W, height: 20, color: HEADER_BG });
     let xOff = MARGIN;
     for (let i = 0; i < headers.length; i++) {
-      page.drawText(clean(headers[i]!), { x: xOff + 8, y: y + 2, size: 9, font: bold, color: HEADER_INK });
-      xOff += colWidths[i]!;
+      const available = widths[i]! - 16;
+      page.drawText(fitToWidth(headers[i]!, bold, 9, available), { x: xOff + 8, y: y + 2, size: 9, font: bold, color: HEADER_INK });
+      xOff += widths[i]!;
     }
     y -= 20;
 
     // Rows
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r]!;
-      checkPage(18);
+      const cellLines = row.map((value, index) => wrapText(clean(value).replace(/\s+/g, " ").trim(), regular, 8, widths[index]! - 16));
+      const rowHeight = Math.max(16, Math.min(3, Math.max(...cellLines.map((lines) => lines.length))) * 11 + 5);
+      checkPage(rowHeight + 2);
       if (r % 2 === 0) {
-        page.drawRectangle({ x: MARGIN, y: y - 4, width: CONTENT_W, height: 16, color: ROW_ALT });
+        page.drawRectangle({ x: MARGIN, y: y - 4, width: CONTENT_W, height: rowHeight, color: ROW_ALT });
       }
       xOff = MARGIN;
       for (let c = 0; c < row.length; c++) {
-        const val = row[c]!;
         const colorFn = columnColors?.[c] ?? null;
-        const color = colorFn ? colorFn(val) : DARK;
-        page.drawText(clean(val).slice(0, 60), { x: xOff + 8, y, size: 9, font: regular, color });
-        xOff += colWidths[c]!;
+        const color = colorFn ? colorFn(row[c]!) : DARK;
+        const lines = cellLines[c]!.slice(0, 3);
+        if (cellLines[c]!.length > 3 && lines.length) lines[2] = fitToWidth(`${lines[2]}...`, regular, 8, widths[c]! - 16);
+        lines.forEach((line, lineIndex) => {
+          page.drawText(fitToWidth(line, regular, 8, widths[c]! - 16), { x: xOff + 8, y: y - lineIndex * 11, size: 8, font: regular, color });
+        });
+        xOff += widths[c]!;
       }
-      y -= 16;
+      y -= rowHeight;
     }
     y -= 16;
   }
@@ -194,7 +215,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   drawTable(
     "INGRESOS",
     ["Fecha", "Monto", "Método", "Referencia", "Notas"],
-    [90, 100, 110, 110, 110],
+    [72, 78, 85, 130, 130],
     ingresoRows,
     [NEUTRAL, () => GREEN, NEUTRAL, NEUTRAL, NEUTRAL],
   );
@@ -210,7 +231,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   drawTable(
     "EGRESOS",
     ["Fecha", "Monto", "Descripción", "Categoría", "Método"],
-    [90, 100, 130, 90, 100],
+    [75, 78, 130, 95, 117],
     egresoRows,
     [NEUTRAL, () => RED, NEUTRAL, NEUTRAL, NEUTRAL],
   );
@@ -226,7 +247,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   drawTable(
     "CUENTAS POR COBRAR",
     ["Concepto", "Total", "Pagado", "Pendiente", "Estado"],
-    [140, 100, 100, 100, 80],
+    [135, 90, 90, 95, 85],
     cxcRows,
     [NEUTRAL, NEUTRAL, NEUTRAL, (v) => (v === "$0.00" ? GREEN : RED), (v) => (v === "Pagado" ? GREEN : RED)],
   );
