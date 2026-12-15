@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { intParam, parseBody, withPermission } from "@/lib/api";
-import { createExpense, getRecentExpenses } from "@/server/finances/service";
+import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
+import { canManageTeam } from "@/lib/auth/team-roles";
+import { createExpense, deleteExpense, getRecentExpenses } from "@/server/finances/service";
 
 export const dynamic = "force-dynamic";
 
@@ -46,4 +47,14 @@ export const POST = withPermission("expenses:access", async (session, req: Reque
   );
 
   return Response.json({ ok: true, expenseId: id }, { status: 201 });
+});
+
+/** DELETE — remove a gasto for admins, undoing any related debt-payment ledger row. */
+export const DELETE = withPermission("expenses:access", async (session, req: Request) => {
+  if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede eliminar gastos.");
+  const expenseId = new URL(req.url).searchParams.get("id")?.trim();
+  if (!expenseId) return apiError(422, "missing_expense_id", "Indica el gasto que quieres eliminar.");
+  const result = await deleteExpense(session.organizationId, expenseId);
+  if (!result.ok) return apiError(404, result.code, result.message);
+  return Response.json({ ok: true });
 });

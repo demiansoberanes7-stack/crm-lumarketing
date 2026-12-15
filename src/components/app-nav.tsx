@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { Cat, Crown, Dog, PanelLeftClose, PanelLeftOpen, PawPrint, X } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import { cn, initials } from "@/lib/utils";
 import { signOut } from "@/lib/auth/client";
@@ -49,11 +49,21 @@ export function tooltipTop(
   return item.top - aside.top + item.height / 2;
 }
 
+function WolfIcon({ className, strokeWidth = 1.8 }: { className?: string; strokeWidth?: number }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m4 4 5 3a8 8 0 0 1 6 0l5-3-1 7a8 8 0 0 1 1 3.5 8 8 0 0 1-16 0A8 8 0 0 1 5 11L4 4Z" />
+      <path d="M8.5 12.5h.01M15.5 12.5h.01M9.5 17c1.5 1 3.5 1 5 0M10 15l2 1 2-1" />
+    </svg>
+  );
+}
+
 const AVATARS = [
-  { id: "cat", emoji: "🐱", label: "Gato" },
-  { id: "fox", emoji: "🦊", label: "Zorro" },
-  { id: "lion", emoji: "🦁", label: "León" },
-  { id: "dog", emoji: "🐶", label: "Perro" },
+  { id: "cat", Icon: Cat, label: "Gato" },
+  { id: "fox", Icon: PawPrint, label: "Zorro" },
+  { id: "lion", Icon: Crown, label: "León" },
+  { id: "dog", Icon: Dog, label: "Perro" },
+  { id: "wolf", Icon: WolfIcon, label: "Lobo" },
 ] as const;
 
 type AvatarId = (typeof AVATARS)[number]["id"];
@@ -112,6 +122,7 @@ export function AppNav({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [savingAvatar, setSavingAvatar] = useState<AvatarId | "reset" | null>(null);
   const selectedAvatar = avatarOption(avatar);
+  const SelectedAvatarIcon = selectedAvatar?.Icon;
   const asideRef = useRef<HTMLElement>(null);
   /**
    * Etiqueta del renglón bajo el cursor y su centro vertical. Vive en el
@@ -269,8 +280,8 @@ export function AppNav({
           )}
           onClick={() => setPickerOpen((v) => !v)}
         >
-          {selectedAvatar ? (
-            <span className="leading-none" aria-hidden>{selectedAvatar.emoji}</span>
+          {SelectedAvatarIcon ? (
+            <SelectedAvatarIcon className="h-[19px] w-[19px]" strokeWidth={1.8} />
           ) : (
             <span className="text-xs">{initials(userName)}</span>
           )}
@@ -297,8 +308,10 @@ export function AppNav({
               className="absolute bottom-full left-0 z-50 mb-2 w-60 rounded-xl border bg-popover p-3 shadow-pop"
             >
               <p className="text-[11px] font-semibold uppercase tracking-wide text-text-3">Tu avatar</p>
-              <div className="mt-2 grid grid-cols-4 gap-1.5">
-                {AVATARS.map((option) => (
+              <div className="mt-2 grid grid-cols-5 gap-1.5">
+                {AVATARS.map((option) => {
+                  const AvatarIcon = option.Icon;
+                  return (
                   <button
                     key={option.id}
                     type="button"
@@ -309,15 +322,16 @@ export function AppNav({
                     disabled={savingAvatar !== null}
                     onClick={() => void chooseAvatar(option.id)}
                     className={cn(
-                      "flex h-11 items-center justify-center rounded-lg border text-xl transition-colors",
+                      "flex h-11 items-center justify-center rounded-lg border text-text-2 transition-colors",
                       avatar === option.id
                         ? "border-brand-text bg-brand-tint"
                         : "border-border hover:bg-accent"
                     )}
                   >
-                    {savingAvatar === option.id ? "…" : option.emoji}
+                    {savingAvatar === option.id ? <span className="text-xs">…</span> : <AvatarIcon className="h-5 w-5" strokeWidth={1.8} />}
                   </button>
-                ))}
+                  );
+                })}
               </div>
               <button
                 type="button"

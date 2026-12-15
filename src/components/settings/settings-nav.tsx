@@ -17,7 +17,7 @@ const GENERAL_TABS: Tab[] = [
 const MODULES_TAB: Tab = { href: "/settings/modules", label: "Módulos del panel" };
 const INVENTORY_TAB: Tab = { href: "/settings/inventory", label: "Inventario" };
 const SHEET_DESIGN_TAB: Tab = { href: "/settings/ficha", label: "Diseño de fichas comerciales" };
-const CONSENTS_TAB: Tab = { href: "/settings/consents", label: "Consentimientos de comunicación" };
+const CONSENTS_TAB: Tab = { href: "/settings/consents", label: "Consentimientos" };
 
 const ROLES_TABS: Tab[] = [
   { href: "/settings/roles", label: "Roles y Permisos" },
@@ -125,7 +125,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false }: { 
               data-settings-tab={t.label}
               ref={pathname.startsWith(t.href) ? activeTabRef : undefined}
               className={cn(
-                "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm px-3 text-[13.5px] font-semibold transition-colors",
+                "flex min-h-11 min-w-0 shrink-0 items-center whitespace-nowrap rounded-sm px-3 text-[13.5px] font-semibold leading-snug transition-colors sm:w-full sm:whitespace-normal sm:break-words",
                 pathname.startsWith(t.href)
                   ? "bg-brand-tint text-brand-text"
                   : "text-text-2 hover:bg-accent hover:text-foreground"

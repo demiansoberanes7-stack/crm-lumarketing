@@ -63,6 +63,40 @@ export function nextPaymentDate(
   }
 }
 
+/** Reverse one scheduled interval when undoing a legacy payment without a stored snapshot. */
+export function previousPaymentDate(
+  frequency: DebtFrequency,
+  fromIso: string,
+  customInterval?: number | null,
+  customUnit?: "days" | "weeks" | "months" | null,
+  paymentDay?: number | null
+): string {
+  const from = new Date(`${fromIso}T00:00:00.000Z`);
+  if (Number.isNaN(from.getTime())) return fromIso;
+  const addDays = (days: number) => new Date(from.getTime() + days * DAY_MS).toISOString().slice(0, 10);
+  const addMonths = (months: number) => {
+    const targetMonth = from.getUTCMonth() - months;
+    const targetYear = from.getUTCFullYear() + Math.floor(targetMonth / 12);
+    const normalizedMonth = ((targetMonth % 12) + 12) % 12;
+    const lastDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
+    const currentLastDay = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 0)).getUTCDate();
+    const intendedDay = paymentDay ?? (from.getUTCDate() === currentLastDay ? lastDay : from.getUTCDate());
+    return new Date(Date.UTC(targetYear, normalizedMonth, Math.min(intendedDay, lastDay))).toISOString().slice(0, 10);
+  };
+  switch (frequency) {
+    case "once": return fromIso;
+    case "weekly": return addDays(-7);
+    case "biweekly": return addDays(-14);
+    case "monthly": return addMonths(1);
+    case "annual": return addMonths(12);
+    case "custom": {
+      const amount = customInterval ?? 1;
+      if (customUnit === "months") return addMonths(amount);
+      return addDays(-amount * (customUnit === "weeks" ? 7 : 1));
+    }
+  }
+}
+
 export async function listDebts(organizationId: string, filters: {
   status?: string;
   creditor?: string;
@@ -168,6 +202,7 @@ export async function payDebt(input: {
       method: input.method,
       notes: input.notes ?? null,
       expenseId,
+      nextPaymentDateBefore: debt.nextPaymentDate,
       paidAt,
       requestId: input.requestId,
       recordedBy: input.actorUserId,

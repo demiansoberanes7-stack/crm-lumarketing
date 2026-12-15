@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextPaymentDate } from "@/server/finances/debts";
+import { nextPaymentDate, previousPaymentDate } from "@/server/finances/debts";
 
 describe("recurrencia de deudas", () => {
   it("avanza las frecuencias calendarizadas desde la fecha de vencimiento", () => {
@@ -16,5 +16,12 @@ describe("recurrencia de deudas", () => {
 
   it("mantiene el pago único en su misma fecha", () => {
     expect(nextPaymentDate("once", "2026-12-01")).toBe("2026-12-01");
+  });
+
+  it("revierte el intervalo para restaurar la fecha de pago al deshacer un abono", () => {
+    expect(previousPaymentDate("weekly", "2026-12-08")).toBe("2026-12-01");
+    expect(previousPaymentDate("monthly", "2027-02-28")).toBe("2027-01-31");
+    expect(previousPaymentDate("monthly", "2027-03-10", undefined, undefined, 10)).toBe("2027-02-10");
+    expect(previousPaymentDate("custom", "2026-12-15", 2, "weeks")).toBe("2026-12-01");
   });
 });

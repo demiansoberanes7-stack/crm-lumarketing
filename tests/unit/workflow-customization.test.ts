@@ -54,4 +54,46 @@ describe("Ajustes de operación", () => {
     expect(source).toContain(".onConflictDoNothing();");
     expect(source).not.toContain(".onConflictDoNothing({");
   });
+
+  it("limita el borrado financiero a owner/admin y lo muestra solo en Balance para ellos", () => {
+    const charges = read("src/app/api/charges/route.ts");
+    const expenses = read("src/app/api/expenses/route.ts");
+    const client = read("src/components/finance/balance-client.tsx");
+    for (const route of [charges, expenses]) {
+      expect(route).toContain("canManageTeam(session.role)");
+      expect(route).toContain("export const DELETE = withPermission");
+    }
+    expect(client).toContain("data?.canManageRecords && <Button");
+    expect(client).toContain('deleteLedgerRecord("payment"');
+    expect(client).toContain('deleteLedgerRecord("expense"');
+  });
+
+  it("mantiene el balance de deuda y el calendario de pagos al eliminar el egreso vinculado", () => {
+    const service = read("src/server/finances/service.ts");
+    const debts = read("src/server/finances/debts.ts");
+    expect(service).toContain("tx.delete(schema.companyDebtPayment)");
+    expect(service).toContain("remainingAmount,");
+    expect(service).toContain("nextPaymentDate: debt.status === \"cancelada\" ? debt.nextPaymentDate : nextDate");
+    expect(debts).toContain("nextPaymentDateBefore: debt.nextPaymentDate");
+  });
+
+  it("acorta la navegación de Consentimientos y limita su lectura al tenant", () => {
+    const navigation = read("src/components/settings/settings-nav.tsx");
+    const route = read("src/app/api/settings/consents/route.ts");
+    const schemaGuard = read("src/server/consents/schema.ts");
+    expect(navigation).toContain('label: "Consentimientos"');
+    expect(navigation).toContain("sm:whitespace-normal");
+    expect(route).toContain(".where(scoped(schema.contact.organizationId, session.organizationId))");
+    expect(route).toContain("await ensureConsentSchema()");
+    expect(schemaGuard).toContain("CREATE TABLE IF NOT EXISTS contact_consent_event");
+  });
+
+  it("ofrece avatares vectoriales, incluido el lobo", () => {
+    const nav = read("src/components/app-nav.tsx");
+    const route = read("src/app/api/settings/avatar/route.ts");
+    expect(nav).toContain('{ id: "wolf", Icon: WolfIcon, label: "Lobo" }');
+    expect(nav).toContain("<AvatarIcon className=");
+    expect(nav).not.toContain("emoji:");
+    expect(route).toContain('"wolf"');
+  });
 });

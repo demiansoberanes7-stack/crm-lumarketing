@@ -23,14 +23,26 @@ export function ConsentsClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [failed, setFailed] = useState(false);
+  const [loadFailure, setLoadFailure] = useState("");
 
   const refetch = useCallback(async () => {
     const response = await fetch("/api/settings/consents").catch(() => null);
-    if (!response?.ok) { setFailed(true); return; }
+    if (!response?.ok) {
+      setFailed(true);
+      const data = await response?.clone().json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+      const correlationId = response?.headers.get("x-correlation-id");
+      setLoadFailure([
+        response ? `HTTP ${response.status}${data?.error?.code ? ` · ${data.error.code}` : ""}` : "Sin respuesta del servidor",
+        data?.error?.message,
+        correlationId ? `ID de diagnóstico: ${correlationId}` : null,
+      ].filter(Boolean).join(" · "));
+      return;
+    }
     const data = await response.json() as { consents?: Consent[]; history?: Event[] };
     setContacts(data.consents ?? []);
     setHistory(data.history ?? []);
     setFailed(false);
+    setLoadFailure("");
   }, []);
   useEffect(() => { void refetch(); }, [refetch]);
 
@@ -54,11 +66,11 @@ export function ConsentsClient() {
     setContactId(""); setSource(""); await refetch();
   }
 
-  if (failed && contacts.length === 0) return <LoadError message="No se pudo cargar el registro de consentimientos." onRetry={() => void refetch()} />;
+  if (failed && contacts.length === 0) return <LoadError message="No se pudo cargar el registro de Consentimientos." detail={loadFailure ? `${loadFailure}. Consulta Configuración → Diagnóstico para revisar el evento.` : "Consulta Configuración → Diagnóstico para revisar el error."} onRetry={() => void refetch()} />;
 
   return <div className="mx-auto max-w-4xl space-y-6">
     <header>
-      <h2 className="text-lg font-semibold">Consentimientos de comunicación</h2>
+      <h2 className="text-lg font-semibold">Consentimientos</h2>
       <p className="mt-1 text-sm text-muted-foreground">Consulta la autorización vigente y el historial de concesiones y revocaciones. Registra una autorización solo si el contacto la otorgó explícitamente.</p>
     </header>
     <section className="rounded-lg border bg-card p-4">

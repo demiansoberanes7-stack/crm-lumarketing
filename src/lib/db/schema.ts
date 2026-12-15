@@ -2368,6 +2368,7 @@ export const companyDebtPayment = pgTable(
     method: varchar("method", { length: 50 }).notNull().default("transferencia"),
     notes: text("notes"),
     expenseId: varchar("expense_id", { length: 255 }).references(() => expense.id, { onDelete: "set null" }),
+    nextPaymentDateBefore: date("next_payment_date_before"),
     requestId: varchar("request_id", { length: 255 }).notNull(),
     recordedBy: varchar("recorded_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),

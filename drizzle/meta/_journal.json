@@ -918,6 +918,13 @@
       "when": 1796922000000,
       "tag": "0132_product_image_ficha_variant",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1796923000000,
+      "tag": "0133_company_debt_payment_schedule_snapshot",
+      "breakpoints": true
     }
   ]
 }

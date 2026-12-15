@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseBody, withPermission, apiError } from "@/lib/api";
-import { createPayment, getAccountsReceivable } from "@/server/finances/service";
+import { canManageTeam } from "@/lib/auth/team-roles";
+import { createPayment, deletePayment, getAccountsReceivable } from "@/server/finances/service";
 
 export const dynamic = "force-dynamic";
 
@@ -46,4 +47,14 @@ export const POST = withPermission("charges:access", async (session, req: Reques
 
   return Response.json({ ok: true, paymentId: id }, { status: 201 });
   } catch (e) { return apiError(422, "payment_failed", e instanceof Error ? e.message : "No se pudo registrar el pago"); }
+});
+
+/** DELETE — remove a payment and recalculate the linked receivable for admins. */
+export const DELETE = withPermission("charges:access", async (session, req: Request) => {
+  if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede eliminar pagos.");
+  const paymentId = new URL(req.url).searchParams.get("id")?.trim();
+  if (!paymentId) return apiError(422, "missing_payment_id", "Indica el pago que quieres eliminar.");
+  const result = await deletePayment(session.organizationId, paymentId);
+  if (!result.ok) return apiError(404, result.code, result.message);
+  return Response.json({ ok: true });
 });

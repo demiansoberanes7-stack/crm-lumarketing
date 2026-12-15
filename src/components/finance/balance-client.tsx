@@ -7,6 +7,7 @@ import {
   TrendingUp,
   Plus,
   CheckCircle,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,6 +66,7 @@ interface BalanceData {
   pagosRecientes: Pago[];
   gastosRecientes: Gasto[];
   timezone: string;
+  canManageRecords?: boolean;
 }
 
 function formatCurrency(amount: number): string {
@@ -90,6 +92,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   const [period, setPeriod] = useState("");
   const [error, setError] = useState("");
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [deletingRecordId, setDeletingRecordId] = useState<string | null>(null);
   const [goals, setGoals] = useState<FinancialGoal[] | null>(null);
   const [goalForm, setGoalForm] = useState({ name: "", targetAmount: "", targetDate: "" });
   const [savingGoal, setSavingGoal] = useState(false);
@@ -182,6 +185,22 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
     } finally {
       setPayingId(null);
     }
+  }
+
+  async function deleteLedgerRecord(kind: "payment" | "expense", id: string, label: string) {
+    if (!data?.canManageRecords || deletingRecordId) return;
+    if (!window.confirm(`¿Eliminar ${label}? Esta acción actualizará los totales financieros.`)) return;
+    setDeletingRecordId(id);
+    setError("");
+    const endpoint = kind === "payment" ? "/api/charges" : "/api/expenses";
+    const response = await fetch(`${endpoint}?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    const result = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+    setDeletingRecordId(null);
+    if (!response?.ok) {
+      setError(result?.error?.message ?? `No se pudo eliminar ${label}.`);
+      return;
+    }
+    await refetch();
   }
 
   return (
@@ -320,7 +339,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
               {data?.pagosRecientes.map((pago) => (
                 <div
                   key={pago.id}
-                  className="flex items-center gap-4 rounded-lg border bg-card px-4 py-3"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
                 >
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
                     <p className="text-xs text-muted-foreground">
@@ -334,6 +353,18 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   {pago.referencia && (
                     <span className="text-xs text-muted-foreground">{pago.referencia}</span>
                   )}
+                  {data?.canManageRecords && <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    disabled={deletingRecordId !== null}
+                    aria-label="Eliminar pago"
+                    title="Eliminar pago"
+                    className="ml-auto text-destructive hover:text-destructive"
+                    onClick={() => void deleteLedgerRecord("payment", pago.id, "este pago")}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>}
                 </div>
               ))}
             </div>
@@ -349,7 +380,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
               {data?.gastosRecientes.map((gasto) => (
                 <div
                   key={gasto.id}
-                  className="flex items-center gap-4 rounded-lg border bg-card px-4 py-3"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
                 >
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
                     <span className="text-sm font-medium">{gasto.descripcion}</span>
@@ -361,6 +392,18 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                     {formatCurrency(gasto.monto)}
                   </span>
                   <span className="text-xs text-muted-foreground">{gasto.metodo}</span>
+                  {data?.canManageRecords && <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    disabled={deletingRecordId !== null}
+                    aria-label="Eliminar gasto"
+                    title="Eliminar gasto"
+                    className="ml-auto text-destructive hover:text-destructive"
+                    onClick={() => void deleteLedgerRecord("expense", gasto.id, "este gasto")}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>}
                 </div>
               ))}
             </div>

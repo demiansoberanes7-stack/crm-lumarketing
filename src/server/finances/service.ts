@@ -11,6 +11,7 @@ import { zonedMonthBounds } from "@/lib/dates";
 import { scoped } from "@/lib/db/tenant";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { createHash } from "node:crypto";
+import { nextPaymentDate, previousPaymentDate } from "@/server/finances/debts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TransactionDb = any;
@@ -257,6 +258,164 @@ export async function createExpense(
   });
 
   return id;
+}
+
+export type FinanceDeleteResult =
+  | { ok: true }
+  | { ok: false; code: "not_found"; message: string };
+
+/** Delete an income and restore the linked receivable balance in the same transaction. */
+export async function deletePayment(organizationId: string, paymentId: string): Promise<FinanceDeleteResult> {
+  return getDb().transaction(async (tx) => {
+    const [payment] = await tx.select().from(schema.payment).where(scoped(
+      schema.payment.organizationId,
+      organizationId,
+      eq(schema.payment.id, paymentId)
+    )).limit(1).for("update");
+    if (!payment) return { ok: false, code: "not_found", message: "Pago no encontrado." };
+
+    if (payment.chargeId) {
+      const [charge] = await tx.select().from(schema.charge).where(scoped(
+        schema.charge.organizationId,
+        organizationId,
+        eq(schema.charge.id, payment.chargeId)
+      )).limit(1).for("update");
+      if (charge) {
+        await tx.delete(schema.payment).where(scoped(
+          schema.payment.organizationId,
+          organizationId,
+          eq(schema.payment.id, paymentId)
+        ));
+        const [totals] = await tx.select({
+          paid: sql<number>`coalesce(sum(${schema.payment.monto}), 0)::int`,
+        }).from(schema.payment).where(scoped(
+          schema.payment.organizationId,
+          organizationId,
+          eq(schema.payment.chargeId, charge.id)
+        ));
+        const paidAmount = Math.max(0, Math.min(charge.totalAmount, Number(totals?.paid ?? 0)));
+        const status = charge.status === "cancelado"
+          ? "cancelado"
+          : paidAmount >= charge.totalAmount
+            ? "pagado"
+            : paidAmount > 0
+              ? "parcial"
+              : "pendiente";
+        await tx.update(schema.charge).set({ paidAmount, status, updatedAt: new Date() }).where(scoped(
+          schema.charge.organizationId,
+          organizationId,
+          eq(schema.charge.id, charge.id)
+        ));
+        return { ok: true };
+      }
+    }
+
+    await tx.delete(schema.payment).where(scoped(
+      schema.payment.organizationId,
+      organizationId,
+      eq(schema.payment.id, paymentId)
+    ));
+    return { ok: true };
+  });
+}
+
+/** Delete an expense; debt-linked expenses also unwind their payment ledger atomically. */
+export async function deleteExpense(organizationId: string, expenseId: string): Promise<FinanceDeleteResult> {
+  return getDb().transaction(async (tx) => {
+    const [expense] = await tx.select().from(schema.expense).where(scoped(
+      schema.expense.organizationId,
+      organizationId,
+      eq(schema.expense.id, expenseId)
+    )).limit(1).for("update");
+    if (!expense) return { ok: false, code: "not_found", message: "Gasto no encontrado." };
+
+    const [debtPayment] = await tx.select().from(schema.companyDebtPayment).where(scoped(
+      schema.companyDebtPayment.organizationId,
+      organizationId,
+      eq(schema.companyDebtPayment.expenseId, expenseId)
+    )).limit(1).for("update");
+    if (debtPayment) {
+      const [debt] = await tx.select().from(schema.companyDebt).where(scoped(
+        schema.companyDebt.organizationId,
+        organizationId,
+        eq(schema.companyDebt.id, debtPayment.debtId)
+      )).limit(1).for("update");
+      if (debt) {
+        await tx.delete(schema.companyDebtPayment).where(scoped(
+          schema.companyDebtPayment.organizationId,
+          organizationId,
+          eq(schema.companyDebtPayment.id, debtPayment.id)
+        ));
+        const [totals] = await tx.select({
+          paid: sql<number>`coalesce(sum(${schema.companyDebtPayment.amount}), 0)::int`,
+          count: sql<number>`count(*)::int`,
+        }).from(schema.companyDebtPayment).where(scoped(
+          schema.companyDebtPayment.organizationId,
+          organizationId,
+          eq(schema.companyDebtPayment.debtId, debt.id)
+        ));
+        const paidAmount = Math.max(0, Number(totals?.paid ?? 0));
+        const remainingAmount = Math.max(0, debt.originalAmount - paidAmount);
+        const [latestPayment] = await tx.select().from(schema.companyDebtPayment).where(scoped(
+          schema.companyDebtPayment.organizationId,
+          organizationId,
+          eq(schema.companyDebtPayment.debtId, debt.id)
+        )).orderBy(desc(schema.companyDebtPayment.paidAt)).limit(1);
+        const removedWasLatest = !latestPayment || debtPayment.paidAt >= latestPayment.paidAt;
+        let nextDate = debt.nextPaymentDate;
+        if (remainingAmount === 0) {
+          nextDate = null;
+        } else if (removedWasLatest) {
+          if (latestPayment) {
+            nextDate = debt.frequency === "once"
+              ? null
+              : latestPayment.nextPaymentDateBefore
+                ? nextPaymentDate(
+                  debt.frequency as Parameters<typeof nextPaymentDate>[0],
+                  latestPayment.nextPaymentDateBefore,
+                  debt.customInterval,
+                  debt.customIntervalUnit as "days" | "weeks" | "months" | null
+                )
+                : debt.nextPaymentDate
+                  ? previousPaymentDate(
+                      debt.frequency as Parameters<typeof previousPaymentDate>[0],
+                      debt.nextPaymentDate,
+                      debt.customInterval,
+                      debt.customIntervalUnit as "days" | "weeks" | "months" | null,
+                      debt.paymentDay
+                    )
+                  : debt.dueDate ?? debt.startDate ?? debtPayment.paidAt.toISOString().slice(0, 10);
+          } else {
+            nextDate = debtPayment.nextPaymentDateBefore ?? debt.dueDate ?? debt.startDate ?? debtPayment.paidAt.toISOString().slice(0, 10);
+          }
+        }
+        const overdue = Boolean((debt.dueDate ?? nextDate) && (debt.dueDate ?? nextDate)! < new Date().toISOString().slice(0, 10));
+        const status = debt.status === "cancelada"
+          ? "cancelada"
+          : remainingAmount === 0
+            ? "pagada"
+            : paidAmount > 0
+              ? "pagada_parcial"
+              : overdue
+                ? "vencida"
+                : "pendiente";
+        await tx.update(schema.companyDebt).set({
+          remainingAmount,
+          paymentsMade: Number(totals?.count ?? 0),
+          status,
+          nextPaymentDate: debt.status === "cancelada" ? debt.nextPaymentDate : nextDate,
+          updatedAt: new Date(),
+        }).where(scoped(schema.companyDebt.organizationId, organizationId, eq(schema.companyDebt.id, debt.id)));
+      }
+    }
+
+    await tx.delete(schema.expense).where(scoped(
+      schema.expense.organizationId,
+      organizationId,
+      eq(schema.expense.id, expenseId)
+    ));
+    return { ok: true };
+  });
 }
 
 /** Crear cuenta por cobrar desde cotización aceptada (idempotente) */

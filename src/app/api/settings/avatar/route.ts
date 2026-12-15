@@ -7,13 +7,13 @@ export const dynamic = "force-dynamic";
 
 /**
  * Avatar del usuario de la barra lateral. Se guarda en `user.image` como
- * identificador del icono (gato, zorro, león o perro); null vuelve a las
+ * identificador del icono (gato, zorro, león, perro o lobo); null vuelve a las
  * iniciales. No hay subida de archivos: son cuatro iconos fijos.
  */
 export const PATCH = withOwner(async (session, req: Request) => {
   const body = await parseBody(
     req,
-    z.object({ avatar: z.enum(["cat", "fox", "lion", "dog"]).nullable() })
+    z.object({ avatar: z.enum(["cat", "fox", "lion", "dog", "wolf"]).nullable() })
   );
   if (!body.ok) return body.response;
 

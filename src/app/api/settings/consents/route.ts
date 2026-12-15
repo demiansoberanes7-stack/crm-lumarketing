@@ -5,11 +5,13 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { ensureConsentSchema } from "@/server/consents/schema";
 
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session) => {
   if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede gestionar consentimientos.");
+  await ensureConsentSchema();
   const rows = await getDb().select({
     id: schema.contact.id,
     name: schema.contact.name,
@@ -20,6 +22,7 @@ export const GET = withAuth(async (session) => {
     consentBy: schema.user.name,
   }).from(schema.contact)
     .leftJoin(schema.user, eq(schema.user.id, schema.contact.waMarketingOptInBy))
+    .where(scoped(schema.contact.organizationId, session.organizationId))
     .orderBy(asc(schema.contact.name))
     .limit(1000);
   const events = await getDb().select({
@@ -51,6 +54,7 @@ const consentSchema = z.object({
 
 export const POST = withAuth(async (session, req: Request) => {
   if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede gestionar consentimientos.");
+  await ensureConsentSchema();
   const body = await parseBody(req, consentSchema);
   if (!body.ok) return body.response;
   const db = getDb();
