@@ -7,6 +7,7 @@ import type {
   ConversationRow,
   ClosedOfferRow,
   CustomerValueRow,
+  ExperimentAssignmentRow,
   LeadFeatureRow,
   MonthlyPoint,
   PropertyRow,
@@ -584,6 +585,34 @@ export async function queryLeadFeatures(
       gte(schema.lead.createdAt, window.from),
       lt(schema.lead.createdAt, window.to),
       admin ? undefined : eq(schema.contact.assignedUserId, userId)
+    ))
+    .limit(ROW_LIMIT);
+}
+
+/** Fase 6 — asignaciones y resultados de experimentos. */
+export async function queryExperimentAssignments(
+  organizationId: string,
+  admin: boolean,
+  userId: string
+): Promise<ExperimentAssignmentRow[]> {
+  return getDb()
+    .select({
+      experimentId: schema.analyticsExperiment.id,
+      experimentName: schema.analyticsExperiment.name,
+      metric: schema.analyticsExperiment.metric,
+      variantId: schema.analyticsExperimentVariant.id,
+      label: schema.analyticsExperimentVariant.label,
+      isControl: schema.analyticsExperimentVariant.isControl,
+      entityId: schema.analyticsExperimentAssignment.entityId,
+      outcome: schema.analyticsExperimentAssignment.outcome,
+      outcomeCents: schema.analyticsExperimentAssignment.outcomeCents,
+    })
+    .from(schema.analyticsExperimentAssignment)
+    .innerJoin(schema.analyticsExperimentVariant, eq(schema.analyticsExperimentAssignment.variantId, schema.analyticsExperimentVariant.id))
+    .innerJoin(schema.analyticsExperiment, eq(schema.analyticsExperimentAssignment.experimentId, schema.analyticsExperiment.id))
+    .where(and(
+      scoped(schema.analyticsExperimentAssignment.organizationId, organizationId),
+      admin ? undefined : eq(schema.analyticsExperiment.createdBy, userId)
     ))
     .limit(ROW_LIMIT);
 }

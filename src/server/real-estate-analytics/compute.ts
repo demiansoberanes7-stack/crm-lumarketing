@@ -539,3 +539,59 @@ export function recommendProperties(
   }
   return results;
 }
+
+/** Fase 6 — resultados de experimentos con aviso explícito de muestra pequeña. */
+export function analyzeExperiments(
+  rows: import("./types").ExperimentAssignmentRow[],
+  requiredPerVariant = 100
+): import("./types").ExperimentResult[] {
+  const byExperiment = new Map<string, import("./types").ExperimentAssignmentRow[]>();
+  for (const row of rows) {
+    const bucket = byExperiment.get(row.experimentId) ?? [];
+    bucket.push(row);
+    byExperiment.set(row.experimentId, bucket);
+  }
+  return [...byExperiment.entries()].map(([experimentId, assignments]) => {
+    const sample = assignments[0]!;
+    const byVariant = new Map<string, import("./types").ExperimentAssignmentRow[]>();
+    for (const row of assignments) {
+      const bucket = byVariant.get(row.variantId) ?? [];
+      bucket.push(row);
+      byVariant.set(row.variantId, bucket);
+    }
+    const control = [...byVariant.values()].find((group) => group.some((row) => row.isControl));
+    const controlRate = control && control.length
+      ? safePercent(control.filter((row) => row.outcome === true).length, control.length)
+      : null;
+    const variants = [...byVariant.entries()].map(([variantId, group]) => {
+      const conversions = group.filter((row) => row.outcome === true).length;
+      const ratePct = safePercent(conversions, group.length);
+      const withCents = group.filter((row) => row.outcomeCents != null);
+      return {
+        label: group[0]!.label,
+        samples: group.length,
+        conversions,
+        ratePct,
+        avgOutcomeCents: withCents.length
+          ? Math.round(withCents.reduce((sum, row) => sum + (row.outcomeCents ?? 0), 0) / withCents.length)
+          : null,
+        liftPct: controlRate != null && ratePct != null && controlRate > 0
+          ? safePercent(ratePct - controlRate, controlRate)
+          : null,
+        variantId,
+      };
+    }).map(({ variantId: _variantId, ...rest }) => rest);
+    const reliable = variants.every((variant) => variant.samples >= requiredPerVariant);
+    return {
+      experimentId,
+      name: sample.experimentName,
+      metric: sample.metric,
+      variants,
+      reliable,
+      requiredPerVariant,
+      warning: reliable
+        ? null
+        : `Muestra insuficiente: se requieren ${requiredPerVariant} asignaciones por variante antes de concluir.`,
+    };
+  });
+}

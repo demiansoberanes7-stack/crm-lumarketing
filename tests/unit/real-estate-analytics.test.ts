@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  analyzeExperiments,
   buildCustomerValues,
   buildDaysOnMarket,
   buildForecast,
@@ -302,5 +303,31 @@ describe("fase 5 — puntaje y recomendaciones", () => {
     const recommendations = recommendProperties([client], properties);
     expect(recommendations).toHaveLength(3);
     expect(recommendations[0]?.reason).toContain("precio acorde");
+  });
+});
+
+describe("fase 6 — experimentación", () => {
+  const assignment = (over: Partial<import("@/server/real-estate-analytics/types").ExperimentAssignmentRow> = {}) => ({
+    experimentId: "e1", experimentName: "Mensaje WhatsApp", metric: "respuesta",
+    variantId: "v1", label: "Control", isControl: true, entityId: "l1",
+    outcome: false, outcomeCents: 0, ...over,
+  });
+
+  it("avisa cuando la muestra es demasiado pequeña", () => {
+    const result = analyzeExperiments([assignment(), assignment({ variantId: "v2", label: "Nuevo", isControl: false })]);
+    expect(result[0]?.reliable).toBe(false);
+    expect(result[0]?.warning).toContain("Muestra insuficiente");
+  });
+
+  it("calcula lift contra control solo cuando hay muestra suficiente", () => {
+    const rows = Array.from({ length: 100 }, (_, index) => [
+      assignment({ entityId: `c${index}` }),
+      assignment({ entityId: `t${index}`, variantId: "v2", label: "Nuevo", isControl: false, outcome: index < 40 }),
+    ]).flat();
+    const result = analyzeExperiments(rows);
+    expect(result[0]?.reliable).toBe(true);
+    expect(result[0]?.variants.find((variant) => variant.label === "Nuevo")?.liftPct).toBeNull();
+    const withControlWins = rows.map((row) => row.isControl ? { ...row, outcome: row.entityId === "c1" } : row);
+    expect(analyzeExperiments(withControlWins)[0]?.variants.find((variant) => variant.label === "Nuevo")?.liftPct).toBe(3900);
   });
 });

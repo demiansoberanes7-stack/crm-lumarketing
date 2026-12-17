@@ -2369,6 +2369,60 @@ export const expense = pgTable(
 );
 
 /** Objetivos financieros manuales por organización. El progreso se captura en centavos. */
+export const analyticsExperiment = pgTable(
+  "analytics_experiment",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull().references(() => organization.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    metric: varchar("metric", { length: 60 }).notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("borrador"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("analytics_experiment_org_idx").on(t.organizationId, t.createdAt)]
+);
+
+export const analyticsExperimentVariant = pgTable(
+  "analytics_experiment_variant",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull().references(() => organization.id, { onDelete: "cascade" }),
+    experimentId: varchar("experiment_id", { length: 255 })
+      .notNull().references(() => analyticsExperiment.id, { onDelete: "cascade" }),
+    label: varchar("label", { length: 80 }).notNull(),
+    config: jsonb("config").notNull().default({}),
+    isControl: boolean("is_control").notNull().default(false),
+  },
+  (t) => [index("analytics_experiment_variant_exp_idx").on(t.organizationId, t.experimentId)]
+);
+
+export const analyticsExperimentAssignment = pgTable(
+  "analytics_experiment_assignment",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull().references(() => organization.id, { onDelete: "cascade" }),
+    experimentId: varchar("experiment_id", { length: 255 })
+      .notNull().references(() => analyticsExperiment.id, { onDelete: "cascade" }),
+    variantId: varchar("variant_id", { length: 255 })
+      .notNull().references(() => analyticsExperimentVariant.id, { onDelete: "cascade" }),
+    entityType: varchar("entity_type", { length: 40 }).notNull(),
+    entityId: varchar("entity_id", { length: 255 }).notNull(),
+    assignedAt: timestamp("assigned_at").notNull().defaultNow(),
+    outcome: boolean("outcome"),
+    outcomeCents: integer("outcome_cents"),
+    recordedAt: timestamp("recorded_at"),
+  },
+  (t) => [
+    uniqueIndex("analytics_experiment_assignment_uq").on(t.organizationId, t.experimentId, t.entityType, t.entityId),
+    index("analytics_experiment_assignment_org_exp_idx").on(t.organizationId, t.experimentId),
+  ]
+);
+
 export const analyticsTarget = pgTable(
   "analytics_target",
   {

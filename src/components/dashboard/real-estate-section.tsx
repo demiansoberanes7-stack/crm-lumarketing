@@ -179,6 +179,14 @@ export function RealEstateSection({ period }: { period: string }) {
     puntaje: row.score,
     razon: row.reason,
   }));
+  const experimentRows = data.phase6.experiments.flatMap((experiment) => experiment.variants.map((variant) => ({
+    experimento: experiment.name,
+    variante: variant.label,
+    muestras: variant.samples,
+    "tasa %": variant.ratePct == null ? "sin dato" : Math.round(variant.ratePct * 10) / 10,
+    "lift %": variant.liftPct == null ? "sin dato" : Math.round(variant.liftPct * 10) / 10,
+    aviso: experiment.warning ?? "muestra suficiente",
+  })));
 
   return (
     <div className="space-y-4 p-4 sm:p-5">
@@ -202,6 +210,7 @@ export function RealEstateSection({ period }: { period: string }) {
       <MiniTable title="Meta vs avance proyectado" rows={goalRows} />
       <MiniTable title="A qué lead dar seguimiento hoy" rows={scoreRows} />
       <MiniTable title="Recomendación de propiedades" rows={recommendationRows} />
+      <MiniTable title="Experimentos y tamaño de muestra" rows={experimentRows} />
     </div>
   );
 }

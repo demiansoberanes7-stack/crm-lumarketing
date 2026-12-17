@@ -283,6 +283,37 @@ export type Phase5Data = {
   modelVersion: string;
 };
 
+export type ExperimentAssignmentRow = {
+  experimentId: string;
+  experimentName: string;
+  metric: string;
+  variantId: string;
+  label: string;
+  isControl: boolean;
+  entityId: string;
+  outcome: boolean | null;
+  outcomeCents: number | null;
+};
+
+export type ExperimentResult = {
+  experimentId: string;
+  name: string;
+  metric: string;
+  variants: Array<{
+    label: string;
+    samples: number;
+    conversions: number;
+    ratePct: number | null;
+    avgOutcomeCents: number | null;
+    liftPct: number | null;
+  }>;
+  reliable: boolean;
+  requiredPerVariant: number;
+  warning: string | null;
+};
+
+export type Phase6Data = { experiments: ExperimentResult[] };
+
 export type RealEstateAnalytics = {
   period: Period;
   window: Window;
@@ -294,5 +325,6 @@ export type RealEstateAnalytics = {
   phase3: Phase3Data;
   phase4: Phase4Data;
   phase5: Phase5Data;
+  phase6: Phase6Data;
   limitations: string[];
 };

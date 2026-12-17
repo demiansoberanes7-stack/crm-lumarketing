@@ -2,6 +2,7 @@ import { safeDivide, safePercent } from "@/server/metrics/compute";
 import {
   buildAlerts,
   buildCustomerValues,
+  analyzeExperiments,
   evaluateModel,
   recommendProperties,
   buildDaysOnMarket,
@@ -24,6 +25,7 @@ import {
   queryClosedOffers,
   queryConversations,
   queryCustomerValue,
+  queryExperimentAssignments,
   queryHeadlines,
   queryLeadFeatures,
   queryMonthlyPerformance,
@@ -63,7 +65,7 @@ export async function getRealEstateAnalytics(
   const window = buildWindow(period, now);
   const { admin, userId } = scope;
 
-  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers, monthly, targets, leadFeatures] = await Promise.all([
+  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers, monthly, targets, leadFeatures, experimentRows] = await Promise.all([
     queryStageEvents(organizationId, window, admin, userId),
     querySourceLeads(organizationId, window, admin, userId),
     queryConversations(organizationId, window, admin, userId),
@@ -78,6 +80,7 @@ export async function getRealEstateAnalytics(
     queryMonthlyPerformance(organizationId, admin, userId),
     queryTargets(organizationId, admin, userId),
     queryLeadFeatures(organizationId, window, admin, userId),
+    queryExperimentAssignments(organizationId, admin, userId),
   ]);
 
   const funnel = buildFunnel(events);
@@ -97,6 +100,7 @@ export async function getRealEstateAnalytics(
   const evaluation = evaluateModel(scoredLeads, baselineRate);
   const followUpToday = [...scoredLeads].filter((lead) => !lead.won).sort((a, b) => b.expectedValueCents - a.expectedValueCents).slice(0, 20);
   const recommendations = recommendProperties(customerRows, propertyRows);
+  const experiments = analyzeExperiments(experimentRows);
 
   const closeRate = safePercent(current.wins, current.leads);
   const previousCloseRate = safePercent(previous.wins, previous.leads);
@@ -362,6 +366,22 @@ export async function getRealEstateAnalytics(
         source: "lead, lead_stage_event, property_offer",
         phase: 5,
       }),
+      card({
+        id: "experimentos_activos",
+        title: "Experimentos con muestra suficiente",
+        definition: "Experimentos donde todas las variantes alcanzaron el mínimo de asignaciones.",
+        decision: "Saber cuándo una comparación permite tomar decisión.",
+        value: experiments.filter((experiment) => experiment.reliable).length,
+        unit: "count",
+        previous: null,
+        action: experiments.some((experiment) => !experiment.reliable)
+          ? "No concluyas sobre experimentos con muestra insuficiente; sigue asignando."
+          : "Compara lift contra la variante control antes de adoptar una variante.",
+        available: experiments.length > 0,
+        reason: "Sin experimentos registrados",
+        source: "analytics_experiment, analytics_experiment_assignment",
+        phase: 6,
+      }),
     ],
     phase1: {
       funnel,
@@ -388,6 +408,7 @@ export async function getRealEstateAnalytics(
       evaluation,
       modelVersion: "rule-logistic-v1",
     },
+    phase6: { experiments },
     limitations: [
       "Histogramas y agregados son del proceso actual; se recalculan por periodo.",
       "La tasa de cierre usa etapas ganadas dentro del periodo, no fecha de cierre persistida.",
@@ -396,6 +417,7 @@ export async function getRealEstateAnalytics(
       "Vista de asesor filtra por contact.assigned_user_id y booking.user_id; no muestra otros asesores.",
       "Pronóstico usa media móvil de 3 meses; con menos de 6 meses de historia el rango es una suposición amplia, no una predicción calibrada.",
       "Puntaje de cierre es un modelo logístico transparente con pesos fijos; requiere ≥100 leads para evaluar mejora y no usa datos personales adicionales a los ya autorizados.",
+      "Experimentos requieren 100 asignaciones por variante; con menos se muestra advertencia, nunca una conclusión.",
     ],
   };
 }

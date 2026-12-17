@@ -123,3 +123,17 @@ Los factores son contadores y tiempos ya presentes en el CRM; no se usan mensaje
 ### Cambios de esquema de la Fase 5
 
 Ninguno. La versión del modelo se reporta como `rule-logistic-v1` y se registrará en la Fase 7.
+
+## Fase 6 — Experimentación
+
+| Métrica | Definición y decisión | Fórmula | Origen / frecuencia | Asesor | Administrador | Acción sugerida | Límite |
+|---|---|---|---|---|---|---|---|
+| **Resultado por variante** | Tasa de éxito y valor medio por variante de un experimento. Decide adoptar o descartar una variante. | `conversiones ÷ asignaciones × 100` por variante; `avg(outcome_cents)` | `analytics_experiment*`; cada petición | Solo experimentos creados por él | Todos | Adoptar solo la variante con lift positivo y muestra suficiente | Métrica primaria se registra al crear el experimento |
+| **Lift contra control** | Diferencia relativa frente a la variante control. Decide si el cambio vale la pena. | `safePercent(tasa_variante − tasa_control, tasa_control)` | Igual que arriba | Igual que arriba | Igual que arriba | Comparar también el valor medio, no solo la tasa | Sin variante control no se calcula lift |
+| **Aviso de muestra** | Alerta cuando alguna variante tiene <100 asignaciones. Evita conclusiones prematuras. | `reliable = todas las variantes con samples ≥ 100` | Agregado en memoria; cada petición | Igual que arriba | Igual que arriba | Seguir asignando; no reportar ganador todavía | Umbral fijo de 100, configurable en `analyzeExperiments` |
+
+### Cambios de esquema de la Fase 6
+
+Migración `drizzle/0145_real_estate_phase6.sql`: `analytics_experiment`, `analytics_experiment_variant` y `analytics_experiment_assignment` con unicidad por organización/experimento/entidad para evitar doble asignación. Captura: `POST /api/analytics/real-estate/experiments` con `action=create` o `action=assign`, restringido a `contacts:write`.
+
+No se usa inferencia estadística avanzada: el aviso de muestra es una regla explícita y visible.
