@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bath, BedDouble, Car, Download, MapPin, Pencil, Ruler, Send, Trash2, X } from "lucide-react";
+import { Bath, BedDouble, Car, MapPin, Pencil, Ruler, Send, Trash2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import type { ProductImageDto } from "@/lib/catalog/dto";
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 import { inventoryCodeFromId } from "@/lib/catalog/code";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
+import { DownloadMenu } from "@/components/catalog/download-menu";
 
 export type InventoryProduct = {
   id: string;
@@ -56,6 +57,7 @@ export function InventoryInspector({
   onEdit,
   onSend,
   onDownload,
+  onFlyer,
   onDelete,
   onStatusChange,
   members,
@@ -69,6 +71,7 @@ export function InventoryInspector({
   onEdit: () => void;
   onSend?: () => void;
   onDownload: () => void;
+  onFlyer: () => void;
   onDelete: () => void;
   onStatusChange: (status: (typeof INVENTARIO_ESTADOS)[number]) => void;
   members: CrmMember[];
@@ -105,7 +108,7 @@ export function InventoryInspector({
         actions={
           <>
             <Button variant="ghost" size="icon" aria-label="Editar" title="Editar" onClick={onEdit}><Pencil className="h-4 w-4" /></Button>
-            <Button variant="ghost" size="icon" aria-label="Descargar ficha" title="Descargar ficha" onClick={onDownload}><Download className="h-4 w-4" /></Button>
+            <DownloadMenu onFicha={onDownload} onFlyer={onFlyer} compact label="Descargar" />
           </>
         }
       />

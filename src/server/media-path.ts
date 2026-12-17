@@ -37,9 +37,9 @@ function safeRealpath(target: string): string | undefined {
 /**
  * Lo que se puede servir **sin sesión**.
  *
- * El volumen de media es plano por negocio y ahí conviven dos cosas con grados
- * de secreto opuestos: el logo (`logo-*` en la raíz) y las fotos del catálogo
- * (`catalog/…`) son públicas; los adjuntos del buzón se guardan en la raíz con
+ * El volumen de media es plano por negocio y ahí conviven archivos con grados
+ * de secreto opuestos: los logos (`logo-*`), las fotos del asesor (`advisor/…`)
+ * y las del catálogo (`catalog/…`) son públicas; los adjuntos del buzón se guardan en la raíz con
  * su `media_asset.id` y **son de quien escribió al negocio**. Antes esta ruta no
  * distinguía: `GET /api/media/public/{org}/{assetId}` sin cookies devolvía la
  * foto que mandó un cliente, porque el id del asset aparece en URLs de mensaje,
@@ -53,6 +53,9 @@ export function isPublicMediaPath(segments: string[]): boolean {
   if (segments.length === 0) return false;
   if (segments[0] === CATALOG_DIR) {
     return segments.length === 2;
+  }
+  if (segments[0] === "advisor") {
+    return segments.length === 2 && segments[1]!.startsWith("photo-");
   }
   return segments.length === 1 && segments[0]!.startsWith("logo-");
 }

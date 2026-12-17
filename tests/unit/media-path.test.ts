@@ -105,6 +105,8 @@ describe("mediaHeaders", () => {
 describe("isPublicMediaPath", () => {
   it("publica el catálogo y el logo", () => {
     expect(isPublicMediaPath(["catalog", "abc123.png"])).toBe(true);
+    expect(isPublicMediaPath(["advisor", "photo-advisor-abc123.jpg"])).toBe(true);
+    expect(isPublicMediaPath(["advisor", "logo-advisor-abc123.jpg"])).toBe(false);
     expect(isPublicMediaPath(["logo-zorro.png"])).toBe(true);
     expect(isPublicMediaPath(["logo-zorro.svg"])).toBe(true);
   });
@@ -183,4 +185,3 @@ describe("publicMediaResponse", () => {
     expect(readFileSync(join(root, ORG, "catalog", "abc123.png"), "utf8")).toBe("png-falso");
   });
 });
-

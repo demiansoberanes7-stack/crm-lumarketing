@@ -9,7 +9,6 @@ import {
   ChevronDown,
   Download,
   ImageOff,
-  Loader2,
   MapPin,
   Package,
   Pencil,
@@ -46,6 +45,8 @@ import { ModuleSearch } from "@/components/module-search";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import { cn } from "@/lib/utils";
 import { InventoryInspector } from "@/components/catalog/inventory-inspector";
+import { DownloadMenu } from "@/components/catalog/download-menu";
+import { FlyerDialog } from "@/components/catalog/flyer-dialog";
 import { LocationPicker, type PropertyLocation } from "@/components/catalog/location-picker";
 
 interface Product {
@@ -596,6 +597,7 @@ export function CatalogClient({
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [flyerProduct, setFlyerProduct] = useState<Product | null>(null);
   const [inspectorError, setInspectorError] = useState("");
 
   const refetch = useCallback(async () => {
@@ -1005,15 +1007,7 @@ export function CatalogClient({
                       {showProperties && isAdmin && <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">{p.tipo === "inmueble" ? `${formatMXN(commissionCentsOf(p))} · ${((p.commissionRateBps ?? 0) / 100).toFixed(2)}%` : "—"}</td>}
                     {mode === "productos" && <td className="px-3 py-2 tabular-nums">{p.stock ?? "Consultar"}</td>}
                     <td className="px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={() => void descargarFicha(p)}
-                        disabled={downloadingId === p.id}
-                        className="inline-flex items-center gap-1 underline disabled:opacity-50"
-                      >
-                        {downloadingId === p.id && <Loader2 className="h-3 w-3 animate-spin" />}
-                        Descargar
-                      </button>
+                      <DownloadMenu onFicha={() => void descargarFicha(p)} onFlyer={() => setFlyerProduct(p)} disabled={downloadingId === p.id} />
                     </td>
                   </tr>
                 ))}
@@ -1072,18 +1066,7 @@ export function CatalogClient({
                     <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
                       <InventoryStatusSelect product={p} onChange={(estado) => void cambiarEstado(p, estado)} />
                       {!p.available && <span className="rounded-md bg-secondary px-1.5 py-1 text-[10px] text-muted-foreground" title="Archivado: no se publica">Archivado</span>}
-                      <button
-                        type="button"
-                        aria-label={`Descargar ficha de ${p.name}`}
-                        title="Descargar ficha PDF"
-                        disabled={downloadingId === p.id}
-                        onClick={() => void descargarFicha(p)}
-                        className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-                      >
-                        {downloadingId === p.id
-                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          : <Download className="h-3.5 w-3.5" />}
-                      </button>
+                      <DownloadMenu onFicha={() => void descargarFicha(p)} onFlyer={() => setFlyerProduct(p)} disabled={downloadingId === p.id} compact label={`Descargar ficha de ${p.name}`} />
                       {!compact && (
                         <Button
                           variant="ghost"
@@ -1189,6 +1172,7 @@ export function CatalogClient({
         onEdit={() => { if (selectedProduct) editProduct(selectedProduct); }}
         onSend={compact ? undefined : () => { if (selectedProduct) { setSendingProduct(selectedProduct); setSelectedProduct(null); } }}
         onDownload={() => { if (selectedProduct) void descargarFicha(selectedProduct); }}
+        onFlyer={() => { if (selectedProduct) setFlyerProduct(selectedProduct); }}
         onDelete={() => { if (selectedProduct) void deleteProduct(selectedProduct.id); }}
         members={members}
         isAdmin={isAdmin}
@@ -1201,6 +1185,8 @@ export function CatalogClient({
           void cambiarEstado(selectedProduct, next);
         }}
       />
+
+      <FlyerDialog key={flyerProduct?.id ?? "none"} product={flyerProduct} onClose={() => setFlyerProduct(null)} />
 
       {showNew && (
         <div
