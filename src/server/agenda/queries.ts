@@ -98,6 +98,7 @@ export async function listBookings(
       kind: r.booking.kind as "session" | "block",
       activityType: r.booking.activityType as BookingDto["activityType"],
       status: r.booking.status as "agendada" | "realizada" | "no_show" | "cancelada",
+      visitOutcome: r.booking.visitOutcome as BookingDto["visitOutcome"],
       source: r.booking.source as BookingDto["source"],
       scheduledAtUtc,
       endsAtUtc: new Date(

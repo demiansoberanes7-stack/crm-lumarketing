@@ -266,6 +266,30 @@ export function BookingDetail({
         </div>
       )}
 
+      {booking.activityType === "visita" && (booking.status === "realizada" || booking.status === "no_show") && (
+        <div className="space-y-1 border-t pt-3">
+          <Label htmlFor="visit-outcome">Resultado de la visita</Label>
+          <select
+            id="visit-outcome"
+            aria-label="Resultado de la visita"
+            value={booking.visitOutcome ?? ""}
+            disabled={busy}
+            onChange={(event) => {
+              const outcome = event.target.value;
+              if (outcome) void onAct({ action: "visit_outcome", outcome });
+            }}
+            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+          >
+            <option value="">Selecciona un resultado…</option>
+            <option value="interesado">Interesado</option>
+            <option value="oferta">Solicitó oferta</option>
+            <option value="seguimiento">Requiere seguimiento</option>
+            <option value="sin_interes">Sin interés</option>
+            <option value="no_show">No asistió</option>
+          </select>
+        </div>
+      )}
+
       {rescheduling && (
         <div className="space-y-2 rounded-sm bg-subtle p-2">
           <p className="text-xs text-text-3">

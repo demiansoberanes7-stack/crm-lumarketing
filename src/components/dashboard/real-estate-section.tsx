@@ -72,6 +72,10 @@ export function RealEstateSection({ period }: { period: string }) {
   const [data, setData] = useState<RealEstateAnalytics | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [targetMonth, setTargetMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [targetAmount, setTargetAmount] = useState("");
+  const [targetAdvisor, setTargetAdvisor] = useState("");
+  const [targetNotice, setTargetNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const controller = new AbortController();
@@ -90,6 +94,27 @@ export function RealEstateSection({ period }: { period: string }) {
   }, [period]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function saveTarget(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setTargetNotice(null);
+    const response = await fetch("/api/analytics/real-estate/targets", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        month: targetMonth,
+        targetCents: Math.round(Number(targetAmount) * 100),
+        userId: targetAdvisor || null,
+      }),
+    }).catch(() => null);
+    if (!response?.ok) {
+      setTargetNotice("No se pudo guardar la meta. Verifica el permiso y el monto.");
+      return;
+    }
+    setTargetNotice("Meta guardada.");
+    setTargetAmount("");
+    void load();
+  }
 
   if (loading && !data) return <p className="p-4 text-sm text-muted-foreground">Cargando analítica inmobiliaria…</p>;
   if (error) return <p className="p-4 text-sm text-amber-600">{error}</p>;
@@ -228,6 +253,27 @@ export function RealEstateSection({ period }: { period: string }) {
       <MiniTable title="Rentabilidad por operación" rows={profitabilityRows} />
       <MiniTable title="Pronóstico con rango de incertidumbre" rows={forecastRows} />
       <MiniTable title="Meta vs avance proyectado" rows={goalRows} />
+      {data.scope.admin && (
+        <form onSubmit={saveTarget} className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4 shadow-sm">
+          <label className="space-y-1 text-xs">
+            <span className="block font-medium">Mes de la meta</span>
+            <input type="month" required value={targetMonth} onChange={(event) => setTargetMonth(event.target.value)} className="h-9 rounded-md border bg-background px-2" />
+          </label>
+          <label className="space-y-1 text-xs">
+            <span className="block font-medium">Alcance</span>
+            <select value={targetAdvisor} onChange={(event) => setTargetAdvisor(event.target.value)} className="h-9 rounded-md border bg-background px-2">
+              <option value="">Equipo</option>
+              {data.phase1.advisors.map((advisor) => <option key={advisor.userId} value={advisor.userId}>{advisor.userName}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-xs">
+            <span className="block font-medium">Meta MXN</span>
+            <input type="number" min="1" step="1" required value={targetAmount} onChange={(event) => setTargetAmount(event.target.value)} className="h-9 w-32 rounded-md border bg-background px-2" />
+          </label>
+          <button type="submit" className="h-9 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">Guardar meta</button>
+          {targetNotice && <span role="status" className="text-xs text-muted-foreground">{targetNotice}</span>}
+        </form>
+      )}
       <MiniTable title="A qué lead dar seguimiento hoy" rows={scoreRows} />
       <MiniTable title="Recomendación de propiedades" rows={recommendationRows} />
       <MiniTable title="Experimentos y tamaño de muestra" rows={experimentRows} />

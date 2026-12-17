@@ -616,7 +616,13 @@ export async function markBookingStatus(input: {
   try {
     await db
       .update(schema.booking)
-      .set({ status: input.status, updatedAt: new Date() })
+      .set({
+        status: input.status,
+        ...(booking.activityType === "visita" && input.status === "no_show"
+          ? { visitOutcome: "no_show" }
+          : {}),
+        updatedAt: new Date(),
+      })
       .where(eq(schema.booking.id, booking.id));
   } catch (err) {
     // Reactivar a `realizada` un instante que otra cita ya ocupa.
@@ -625,6 +631,27 @@ export async function markBookingStatus(input: {
     }
     throw err;
   }
+  publish(input.organizationId, {
+    type: "booking.updated",
+    data: { bookingId: booking.id },
+  });
+}
+
+/** Registra el resultado comercial de una visita inmobiliaria. */
+export async function recordVisitOutcome(input: {
+  organizationId: string;
+  bookingId: string;
+  outcome: "interesado" | "oferta" | "sin_interes" | "seguimiento" | "no_show";
+}): Promise<void> {
+  const booking = await getOwnBooking(input.organizationId, input.bookingId);
+  if (booking.activityType !== "visita") {
+    throw new BookingError("invalid", "El resultado solo se registra en actividades de tipo visita");
+  }
+  await getDb().update(schema.booking).set({
+    visitOutcome: input.outcome,
+    status: input.outcome === "no_show" ? "no_show" : "realizada",
+    updatedAt: new Date(),
+  }).where(scoped(schema.booking.organizationId, input.organizationId, eq(schema.booking.id, booking.id)));
   publish(input.organizationId, {
     type: "booking.updated",
     data: { bookingId: booking.id },

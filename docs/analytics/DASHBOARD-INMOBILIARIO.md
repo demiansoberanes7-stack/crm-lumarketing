@@ -42,7 +42,7 @@ Migración `drizzle/0142_real_estate_phase1.sql`:
 |---|---|---|
 | `conversation` | `first_inbound_at` | `src/server/inbox/ingest.ts`: `LEAST` del timestamp entrante; resiste webhooks fuera de orden. |
 | `conversation` | `first_response_at` | `src/server/inbox/send.ts`: `coalesce` en el primer mensaje saliente persistido. |
-| `booking` | `visit_outcome` | Formulario de agenda (Fase 2); hoy se inicializa vacío para marcar visitas pendientes. |
+| `booking` | `visit_outcome` | En el detalle de una visita marcada realizada, selector “Resultado de la visita” (`src/components/agenda/booking-detail.tsx` → `PATCH /api/bookings/[id]`). “No asistió” desde el estado de la cita también captura `no_show`. |
 
 Además se añadió `visita` a `src/lib/agenda/activity-types.ts` para no depender de nombres de etapa en español.
 

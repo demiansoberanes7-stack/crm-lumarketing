@@ -35,6 +35,7 @@ export type BookingDto = {
   kind: "session" | "block";
   activityType: ActivityTypeId;
   status: BookingStatus;
+  visitOutcome: "interesado" | "oferta" | "sin_interes" | "seguimiento" | "no_show" | null;
   source: "manual" | "ai" | "google";
   scheduledAtUtc: string;
   /** Fin de la cita en UTC: la vista necesita el intervalo, no solo el inicio. */

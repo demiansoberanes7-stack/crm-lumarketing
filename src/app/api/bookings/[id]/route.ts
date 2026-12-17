@@ -6,6 +6,7 @@ import {
   markBookingStatus,
   rescheduleBooking,
   retryMeetingLink,
+  recordVisitOutcome,
   updateBooking,
 } from "@/server/agenda/service";
 import { bookingErrorResponse } from "@/server/agenda/http";
@@ -20,6 +21,10 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("status"),
     status: z.enum(["realizada", "no_show"]),
+  }),
+  z.object({
+    action: z.literal("visit_outcome"),
+    outcome: z.enum(["interesado", "oferta", "sin_interes", "seguimiento", "no_show"]),
   }),
   z.object({ action: z.literal("retry_link") }),
   // Editar lo que la cita ES, sin mover su instante. Los campos que no llegan
@@ -65,6 +70,14 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
           organizationId: session.organizationId,
           bookingId: id,
           status: body.data.status,
+        });
+        return Response.json({ ok: true });
+      }
+      case "visit_outcome": {
+        await recordVisitOutcome({
+          organizationId: session.organizationId,
+          bookingId: id,
+          outcome: body.data.outcome,
         });
         return Response.json({ ok: true });
       }
