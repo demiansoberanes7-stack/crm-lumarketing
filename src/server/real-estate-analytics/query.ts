@@ -404,11 +404,13 @@ export async function queryRentals(
   admin: boolean,
   userId: string
 ): Promise<RentalRow[]> {
+  // Alias explícitos: en SQL crudo Drizzle no califica las columnas de la
+  // subconsulta, y `id` existe tanto en payment como en charge.
   const lastPayment = sql<Date | null>`(
-    select max(${schema.payment.fecha})
-    from ${schema.payment}
-    inner join ${schema.charge} on ${schema.charge.id} = ${schema.payment.chargeId}
-    where ${schema.charge.rentalContractId} = ${schema.rentalContract.id}
+    select max(p."fecha")
+    from "payment" p
+    inner join "charge" c on c."id" = p."charge_id"
+    where c."rental_contract_id" = "rental_contract"."id"
   )`;
   return getDb()
     .select({
