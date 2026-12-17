@@ -416,3 +416,126 @@ export function buildForecast(
     method: "media_movil_3 + factor_estacional + rango MAD; sin modelos complejos hasta mejora demostrable",
   };
 }
+
+/** Fase 5 — modelo transparente y auditable: regresión logística de factores observables. */
+const SCORE_WEIGHTS = {
+  intercept: -1.2,
+  fastResponse: 0.8,
+  hasVisit: 1.1,
+  hasOffer: 0.9,
+  stageEvents: 0.25,
+  amount: 0.000002,
+  stale: -0.3,
+} as const;
+
+function logistic(z: number): number {
+  return 1 / (1 + Math.exp(-z));
+}
+
+export function scoreLeads(
+  rows: import("./types").LeadFeatureRow[],
+  now = new Date()
+): import("./types").ScoredLead[] {
+  return rows.map((row) => {
+    const factors: Array<{ name: string; contribution: number }> = [];
+    let z = SCORE_WEIGHTS.intercept;
+    factors.push({ name: "base", contribution: SCORE_WEIGHTS.intercept });
+    const add = (name: string, value: number) => {
+      z += value;
+      factors.push({ name, contribution: Math.round(value * 1000) / 1000 });
+    };
+    if (row.firstResponseMinutes != null && row.firstResponseMinutes <= 60) add("respuesta_en_1h", SCORE_WEIGHTS.fastResponse);
+    if (row.hasVisit) add("visita_registrada", SCORE_WEIGHTS.hasVisit);
+    if (row.hasOffer) add("oferta_registrada", SCORE_WEIGHTS.hasOffer);
+    add("avance_etapas", Math.min(4, row.stageEvents) * SCORE_WEIGHTS.stageEvents);
+    add("monto", Math.min(1, (row.amountCents ?? 0) * SCORE_WEIGHTS.amount));
+    const ageDays = (now.getTime() - row.createdAt.getTime()) / DAY_MS;
+    if (ageDays > 30) add("antiguedad", SCORE_WEIGHTS.stale);
+    const probability = Math.round(logistic(z) * 1000) / 1000;
+    const commission = Math.round(((row.amountCents ?? 0) * (row.rateBps ?? 0)) / 10_000);
+    return { ...row, probability, factors, expectedValueCents: Math.round(probability * commission) };
+  });
+}
+
+/** Regla simple de línea base: todos los leads con la tasa histórica global. */
+export function evaluateModel(
+  scored: import("./types").ScoredLead[],
+  baselineRate: number | null
+): import("./types").ModelEvaluation {
+  const sampleSize = scored.length;
+  if (!sampleSize || baselineRate == null) {
+    return {
+      baselineRate, scoredWinRate: null, topQuartileWinRate: null,
+      baselineExpectedValue: null, scoredExpectedValue: null, liftPct: null,
+      sampleSize, reliable: false,
+    };
+  }
+  const wins = scored.filter((row) => row.won).length;
+  const scoredWinRate = (wins / sampleSize) * 100;
+  const sorted = [...scored].sort((a, b) => b.probability - a.probability);
+  const topSize = Math.max(1, Math.ceil(sampleSize * 0.25));
+  const top = sorted.slice(0, topSize);
+  const topWins = top.filter((row) => row.won).length;
+  const baselineExpectedValue = scored.reduce((sum, row) => {
+    const commission = row.rateBps ? Math.round(((row.amountCents ?? 0) * row.rateBps) / 10_000) : 0;
+    return sum + baselineRate * commission;
+  }, 0) / 100;
+  const scoredExpectedValue = scored.reduce((sum, row) => sum + row.expectedValueCents, 0);
+  return {
+    baselineRate: Math.round(baselineRate * 1000) / 1000,
+    scoredWinRate: Math.round(scoredWinRate * 10) / 10,
+    topQuartileWinRate: Math.round(safePercent(topWins, topSize) ?? 0),
+    baselineExpectedValue: Math.round(baselineExpectedValue),
+    scoredExpectedValue,
+    liftPct: safePercent(scoredExpectedValue - baselineExpectedValue, baselineExpectedValue),
+    sampleSize,
+    reliable: sampleSize >= 100,
+  };
+}
+
+/** Recomendación explicable por zona/tipo/precio, sin modelos ocultos. */
+export function recommendProperties(
+  clients: import("./types").CustomerValueRow[],
+  properties: import("./types").PropertyRow[],
+  maxPerClient = 3
+): import("./types").PropertyRecommendation[] {
+  const results: import("./types").PropertyRecommendation[] = [];
+  for (const client of clients) {
+    const candidates = properties
+      .filter((property) => property.status === "disponible")
+      .map((property) => {
+        const idealPrice = client.mrrCents * 12 + client.purchaseCents;
+        let score = 0;
+        const reasons: string[] = [];
+        if (property.priceCents > 0 && idealPrice > 0) {
+          const ratio = idealPrice / property.priceCents;
+          if (ratio >= 0.6 && ratio <= 1.5) {
+            score += 2;
+            reasons.push("precio acorde a su historial");
+          }
+        }
+        if (client.rentals > 0 && property.operation === "renta") {
+          score += 1;
+          reasons.push("perfil de renta");
+        }
+        if (client.purchases > 0 && property.operation === "venta") {
+          score += 1;
+          reasons.push("perfil de compra");
+        }
+        return { property, score, reason: reasons.join(", ") || "sin señal suficiente" };
+      })
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, maxPerClient);
+    for (const item of candidates) {
+      results.push({
+        contactId: client.contactId,
+        propertyId: item.property.id,
+        propertyName: item.property.name,
+        score: item.score,
+        reason: item.reason,
+      });
+    }
+  }
+  return results;
+}

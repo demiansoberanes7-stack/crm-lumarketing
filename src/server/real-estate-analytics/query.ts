@@ -7,6 +7,7 @@ import type {
   ConversationRow,
   ClosedOfferRow,
   CustomerValueRow,
+  LeadFeatureRow,
   MonthlyPoint,
   PropertyRow,
   TargetRow,
@@ -532,6 +533,57 @@ export async function queryTargets(
     .where(and(
       scoped(schema.analyticsTarget.organizationId, organizationId),
       admin ? undefined : or(isNull(schema.analyticsTarget.userId), eq(schema.analyticsTarget.userId, userId))
+    ))
+    .limit(ROW_LIMIT);
+}
+
+/** Fase 5 — factores observables del lead para la puntuación. */
+export async function queryLeadFeatures(
+  organizationId: string,
+  window: Window,
+  admin: boolean,
+  userId: string
+): Promise<LeadFeatureRow[]> {
+  const stageCount = sql<number>`(select count(*)::int from ${schema.leadStageEvent} where ${schema.leadStageEvent.leadId} = ${schema.lead.id})`;
+  const visitCount = sql<number>`(select count(*)::int from ${schema.booking} where ${schema.booking.leadId} = ${schema.lead.id} and ${schema.booking.activityType} = 'visita')`;
+  const offerCount = sql<number>`(select count(*)::int from ${schema.propertyOffer} where ${schema.propertyOffer.contactId} = ${schema.lead.contactId})`;
+  const responseMinutes = sql<number | null>`(
+    select extract(epoch from (${schema.conversation.firstResponseAt} - ${schema.conversation.firstInboundAt})) / 60
+    from ${schema.conversation}
+    where ${schema.conversation.contactId} = ${schema.lead.contactId}
+      and ${schema.conversation.firstResponseAt} is not null
+      and ${schema.conversation.firstInboundAt} is not null
+    order by ${schema.conversation.firstResponseAt} asc
+    limit 1
+  )::float8`;
+  return getDb()
+    .select({
+      leadId: schema.lead.id,
+      contactId: schema.lead.contactId,
+      source: schema.contact.source,
+      channel: schema.conversation.channel,
+      createdAt: schema.lead.createdAt,
+      firstResponseMinutes: responseMinutes,
+      stageEvents: stageCount,
+      hasVisit: sql<boolean>`${visitCount} > 0`,
+      hasOffer: sql<boolean>`${offerCount} > 0`,
+      amountCents: schema.lead.amountCents,
+      won: sql<boolean>`${schema.pipelineStage.kind} = 'won'`,
+      rateBps: schema.catalogProduct.commissionRateBps,
+    })
+    .from(schema.lead)
+    .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
+    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
+    .leftJoin(schema.conversation, and(
+      eq(schema.conversation.contactId, schema.contact.id),
+      eq(schema.conversation.isTest, false)
+    ))
+    .leftJoin(schema.catalogProduct, eq(schema.catalogProduct.assignedUserId, schema.contact.assignedUserId))
+    .where(and(
+      scoped(schema.lead.organizationId, organizationId),
+      gte(schema.lead.createdAt, window.from),
+      lt(schema.lead.createdAt, window.to),
+      admin ? undefined : eq(schema.contact.assignedUserId, userId)
     ))
     .limit(ROW_LIMIT);
 }

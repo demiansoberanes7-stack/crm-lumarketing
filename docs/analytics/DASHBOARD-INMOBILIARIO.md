@@ -104,3 +104,22 @@ Migración `drizzle/0143_real_estate_phase3.sql`:
 Migración `drizzle/0144_real_estate_phase4.sql`: tabla `analytics_target` con `organization_id`, `user_id` (null = equipo), `month` (YYYY-MM) y `target_cents`. Captura: `POST /api/analytics/real-estate/targets`, restringido a `finances:write` (administración). Un asesor ve la meta de equipo y la suya, nunca las de los demás.
 
 El método es deliberadamente simple (media móvil + estacionalidad). No se incorpora un modelo más complejo porque no hay evidencia de que mejore sobre esta línea base con el volumen actual.
+
+## Fase 5 — Modelos predictivos y recomendaciones
+
+| Métrica | Definición y decisión | Fórmula | Origen / frecuencia | Asesor | Administrador | Acción sugerida | Límite |
+|---|---|---|---|---|---|---|---|
+| **Probabilidad de cierre** | Puntaje logístico transparente con factores observables. Prioriza seguimiento. | `sigmoid(−1.2 + 0.8·respuesta≤1h + 1.1·visita + 0.9·oferta + 0.25·min(avance,4) + 0.000002·monto − 0.3·antiguedad>30d)` | `lead`, `lead_stage_event`, `conversation`, `booking`, `property_offer`; cada petición | Solo sus leads | Todos | Revisar primero los factores con contribución negativa | Pesos fijos, no entrenados; requiere validación con volumen |
+| **Valor esperado** | Probabilidad × comisión estimada. Ordena la agenda diaria. | `probability × (amount_cents × commission_rate_bps ÷ 10000)` | Igual que arriba; cada petición | Solo sus leads | Todos | Llamar primero al mayor valor esperado | No incluye cobranza ni probabilidad de pago |
+| **Recomendación de propiedades** | Inventario acorde al historial de compra/renta y precio del cliente. Sugiere siguiente oferta. | Reglas explicables: precio dentro de 0.6–1.5× valor histórico (+2), perfil renta/venta (+1) | `customer_value`, `catalog_product`; cada petición | Solo sus clientes | Todos | Enviar máximo 3 propiedades por cliente con la razón mostrada | No usa búsquedas de portal ni UTM por cliente todavía |
+| **Lift del modelo** | Mejora del valor esperado frente a regla simple (tasa histórica para todos). Decide conservar o reemplazar regla. | `safePercent(valor_modelo − valor_base, valor_base)` | `lead`, `lead_stage_event`, `property_offer`; cada petición | Solo sus leads | Todos | Si lift ≤0 o muestra <100, mantener la regla simple | Sin inferencia causal; evaluación in-sample, no validación temporal |
+
+La línea base es deliberadamente simple y se muestra junto al modelo. No se usa `exactly-once`, predicciones ocultas ni servicios externos.
+
+### Factores y privacidad
+
+Los factores son contadores y tiempos ya presentes en el CRM; no se usan mensajes, notas, teléfonos ni datos fiscales. La tarjeta de cada lead expone la contribución de cada factor para que el asesor pueda cuestionarla.
+
+### Cambios de esquema de la Fase 5
+
+Ninguno. La versión del modelo se reporta como `rule-logistic-v1` y se registrará en la Fase 7.

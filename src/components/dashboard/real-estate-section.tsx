@@ -166,6 +166,19 @@ export function RealEstateSection({ period }: { period: string }) {
     "proyectado MXN": Math.round(row.projectedCents / 100),
     "avance %": row.projectedPct == null ? "sin dato" : Math.round(row.projectedPct * 10) / 10,
   }));
+  const scoreRows = data.phase5.followUpToday.map((row) => ({
+    lead: row.leadId,
+    "prob %": Math.round(row.probability * 100),
+    "valor esperado MXN": Math.round(row.expectedValueCents / 100),
+    visitas: row.hasVisit ? "sí" : "no",
+    oferta: row.hasOffer ? "sí" : "no",
+  }));
+  const recommendationRows = data.phase5.recommendations.slice(0, 20).map((row) => ({
+    cliente: row.contactId,
+    propiedad: row.propertyName,
+    puntaje: row.score,
+    razon: row.reason,
+  }));
 
   return (
     <div className="space-y-4 p-4 sm:p-5">
@@ -187,6 +200,8 @@ export function RealEstateSection({ period }: { period: string }) {
       <MiniTable title="Rentabilidad por operación" rows={profitabilityRows} />
       <MiniTable title="Pronóstico con rango de incertidumbre" rows={forecastRows} />
       <MiniTable title="Meta vs avance proyectado" rows={goalRows} />
+      <MiniTable title="A qué lead dar seguimiento hoy" rows={scoreRows} />
+      <MiniTable title="Recomendación de propiedades" rows={recommendationRows} />
     </div>
   );
 }

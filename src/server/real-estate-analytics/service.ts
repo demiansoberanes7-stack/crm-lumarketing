@@ -1,7 +1,9 @@
-import { safePercent } from "@/server/metrics/compute";
+import { safeDivide, safePercent } from "@/server/metrics/compute";
 import {
   buildAlerts,
   buildCustomerValues,
+  evaluateModel,
+  recommendProperties,
   buildDaysOnMarket,
   buildForecast,
   buildOperationProfitability,
@@ -12,6 +14,7 @@ import {
   buildResponseSummary,
   buildRentalPortfolio,
   buildSourceCloseRates,
+  scoreLeads,
   buildWindow,
   card,
 } from "./compute";
@@ -22,6 +25,7 @@ import {
   queryConversations,
   queryCustomerValue,
   queryHeadlines,
+  queryLeadFeatures,
   queryMonthlyPerformance,
   queryProperties,
   queryRentals,
@@ -59,7 +63,7 @@ export async function getRealEstateAnalytics(
   const window = buildWindow(period, now);
   const { admin, userId } = scope;
 
-  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers, monthly, targets] = await Promise.all([
+  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers, monthly, targets, leadFeatures] = await Promise.all([
     queryStageEvents(organizationId, window, admin, userId),
     querySourceLeads(organizationId, window, admin, userId),
     queryConversations(organizationId, window, admin, userId),
@@ -73,6 +77,7 @@ export async function getRealEstateAnalytics(
     queryClosedOffers(organizationId, admin, userId),
     queryMonthlyPerformance(organizationId, admin, userId),
     queryTargets(organizationId, admin, userId),
+    queryLeadFeatures(organizationId, window, admin, userId),
   ]);
 
   const funnel = buildFunnel(events);
@@ -87,6 +92,11 @@ export async function getRealEstateAnalytics(
   const pricePerM2 = buildPricePerM2(propertyRows);
   const operations = buildOperationProfitability(closedOffers);
   const forecast = buildForecast(monthly, targets, now);
+  const scoredLeads = scoreLeads(leadFeatures, now);
+  const baselineRate = safeDivide(scoredLeads.filter((lead) => lead.won).length, scoredLeads.length);
+  const evaluation = evaluateModel(scoredLeads, baselineRate);
+  const followUpToday = [...scoredLeads].filter((lead) => !lead.won).sort((a, b) => b.expectedValueCents - a.expectedValueCents).slice(0, 20);
+  const recommendations = recommendProperties(customerRows, propertyRows);
 
   const closeRate = safePercent(current.wins, current.leads);
   const previousCloseRate = safePercent(previous.wins, previous.leads);
@@ -322,6 +332,36 @@ export async function getRealEstateAnalytics(
         source: "analytics_target",
         phase: 4,
       }),
+      card({
+        id: "valor_esperado_hoy",
+        title: "Seguimiento de mayor valor hoy",
+        definition: "Leads abiertos ordenados por probabilidad de cierre × comisión estimada.",
+        decision: "Elegir a qué lead llamar primero hoy.",
+        value: followUpToday.reduce((sum, lead) => sum + lead.expectedValueCents, 0),
+        unit: "currency",
+        previous: null,
+        action: followUpToday.length ? `Trabajar primero los ${followUpToday.length} leads de la lista.` : "No hay leads abiertos con valor computable.",
+        available: followUpToday.length > 0,
+        reason: "Sin leads abiertos en la ventana",
+        source: "lead, lead_stage_event, conversation, booking, property_offer",
+        phase: 5,
+      }),
+      card({
+        id: "lift_modelo",
+        title: "Mejora del modelo contra línea base",
+        definition: "Incremento de valor esperado frente a asignar la tasa histórica a todos los leads.",
+        decision: "Decidir si el puntaje merece reemplazar a la regla simple.",
+        value: evaluation.liftPct,
+        unit: "percent",
+        previous: null,
+        action: evaluation.reliable
+          ? "Si la mejora es positiva y estable, usar el puntaje; si no, conservar la regla simple."
+          : "Muestra insuficiente (<100 leads): usar la regla simple hasta acumular volumen.",
+        available: evaluation.liftPct != null,
+        reason: "Sin muestra suficiente para comparar",
+        source: "lead, lead_stage_event, property_offer",
+        phase: 5,
+      }),
     ],
     phase1: {
       funnel,
@@ -341,6 +381,13 @@ export async function getRealEstateAnalytics(
       operations,
     },
     phase4: forecast,
+    phase5: {
+      scoredLeads: scoredLeads.slice(0, 50),
+      followUpToday,
+      recommendations,
+      evaluation,
+      modelVersion: "rule-logistic-v1",
+    },
     limitations: [
       "Histogramas y agregados son del proceso actual; se recalculan por periodo.",
       "La tasa de cierre usa etapas ganadas dentro del periodo, no fecha de cierre persistida.",
@@ -348,6 +395,7 @@ export async function getRealEstateAnalytics(
       "Comisión y precio de cierre se capturan desde la fase 3; operaciones anteriores pueden no tenerlos.",
       "Vista de asesor filtra por contact.assigned_user_id y booking.user_id; no muestra otros asesores.",
       "Pronóstico usa media móvil de 3 meses; con menos de 6 meses de historia el rango es una suposición amplia, no una predicción calibrada.",
+      "Puntaje de cierre es un modelo logístico transparente con pesos fijos; requiere ≥100 leads para evaluar mejora y no usa datos personales adicionales a los ya autorizados.",
     ],
   };
 }

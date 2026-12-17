@@ -5,6 +5,8 @@ import {
   buildDaysOnMarket,
   buildForecast,
   buildFunnel,
+  evaluateModel,
+  recommendProperties,
   buildOperationProfitability,
   buildPricePerM2,
   buildPriceVsClose,
@@ -12,6 +14,7 @@ import {
   buildRentalPortfolio,
   buildSourceCloseRates,
   buildWindow,
+  scoreLeads,
   card,
   changePct,
   median,
@@ -255,5 +258,49 @@ describe("fase 4 — pronósticos", () => {
     const result = buildForecast([], [], new Date("2026-06-15T00:00:00.000Z"));
     expect(result.forecast[0]?.baseCents).toBe(0);
     expect(result.forecast[0]?.projectedPct).toBeNull();
+  });
+});
+
+describe("fase 5 — puntaje y recomendaciones", () => {
+  const feature = (over: Partial<import("@/server/real-estate-analytics/types").LeadFeatureRow> = {}) => ({
+    leadId: "l1", contactId: "c1", source: "referido", channel: "whatsapp",
+    createdAt: new Date("2026-06-01T00:00:00.000Z"), firstResponseMinutes: 20,
+    stageEvents: 2, hasVisit: true, hasOffer: false, amountCents: 1_000_000,
+    won: false, rateBps: 400, ...over,
+  });
+
+  it("el puntaje explica sus factores y el valor esperado", () => {
+    const scored = scoreLeads([feature()], new Date("2026-06-05T00:00:00.000Z"));
+    expect(scored[0]?.probability).toBeGreaterThan(0);
+    expect(scored[0]?.factors.some((factor) => factor.name === "visita_registrada")).toBe(true);
+    expect(scored[0]?.expectedValueCents).toBe(Math.round(scored[0]!.probability * 40_000));
+  });
+
+  it("una respuesta lenta reduce la probabilidad", () => {
+    const now = new Date("2026-06-05T00:00:00.000Z");
+    const fast = scoreLeads([feature()], now)[0]!;
+    const slow = scoreLeads([feature({ firstResponseMinutes: 2000 })], now)[0]!;
+    expect(slow.probability).toBeLessThan(fast.probability);
+  });
+
+  it("la evaluación marca muestra insuficiente", () => {
+    const result = evaluateModel(scoreLeads([feature(), feature({ leadId: "l2" })], new Date("2026-06-05T00:00:00.000Z")), 0.2);
+    expect(result.reliable).toBe(false);
+    expect(result.sampleSize).toBe(2);
+  });
+
+  it("las recomendaciones explican la razón y limitan el número", () => {
+    const client = {
+      contactId: "c1", name: "Cliente", purchases: 1, purchaseCents: 1_000_000,
+      commissionCents: 0, rentals: 0, mrrCents: 0, referrals: 0, lastActivityAt: null,
+    };
+    const properties = Array.from({ length: 5 }, (_, index) => ({
+      id: `p${index}`, name: `Propiedad ${index}`, type: "inmueble", zone: "Norte",
+      surfaceM2: 100, operation: "venta", priceCents: 900_000, status: "disponible",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    }));
+    const recommendations = recommendProperties([client], properties);
+    expect(recommendations).toHaveLength(3);
+    expect(recommendations[0]?.reason).toContain("precio acorde");
   });
 });

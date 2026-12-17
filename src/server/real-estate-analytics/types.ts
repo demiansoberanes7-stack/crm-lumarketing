@@ -235,6 +235,54 @@ export type Phase4Data = {
   method: string;
 };
 
+export type LeadFeatureRow = {
+  leadId: string;
+  contactId: string;
+  source: string | null;
+  channel: string | null;
+  createdAt: Date;
+  firstResponseMinutes: number | null;
+  stageEvents: number;
+  hasVisit: boolean;
+  hasOffer: boolean;
+  amountCents: number | null;
+  won: boolean;
+  rateBps: number | null;
+};
+
+export type ScoredLead = LeadFeatureRow & {
+  probability: number;
+  factors: Array<{ name: string; contribution: number }>;
+  expectedValueCents: number;
+};
+
+export type PropertyRecommendation = {
+  contactId: string;
+  propertyId: string;
+  propertyName: string;
+  score: number;
+  reason: string;
+};
+
+export type ModelEvaluation = {
+  baselineRate: number | null;
+  scoredWinRate: number | null;
+  topQuartileWinRate: number | null;
+  baselineExpectedValue: number | null;
+  scoredExpectedValue: number | null;
+  liftPct: number | null;
+  sampleSize: number;
+  reliable: boolean;
+};
+
+export type Phase5Data = {
+  scoredLeads: ScoredLead[];
+  followUpToday: ScoredLead[];
+  recommendations: PropertyRecommendation[];
+  evaluation: ModelEvaluation;
+  modelVersion: string;
+};
+
 export type RealEstateAnalytics = {
   period: Period;
   window: Window;
@@ -245,5 +293,6 @@ export type RealEstateAnalytics = {
   phase2: Phase2Data;
   phase3: Phase3Data;
   phase4: Phase4Data;
+  phase5: Phase5Data;
   limitations: string[];
 };
