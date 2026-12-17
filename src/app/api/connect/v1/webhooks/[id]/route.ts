@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { apiError } from "@/lib/api";
+import { withHttpObservation } from "@/server/observability/metrics";
 import { decryptSecret } from "@/lib/crypto";
 import { hashSecret, verifyWebhookSignature } from "@/server/connect/auth";
 import { CONNECT_EVENTS, type ConnectEvent } from "@/lib/connect/contract";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
  * llamadas cruzadas entre sitios) y valida además la firma HMAC del cuerpo.
  * Los eventos se deduplican por `X-Lumark-Delivery`.
  */
-export async function POST(
+export const POST = withHttpObservation(async function POST(
   req: Request,
   ctx: { params: Promise<{ id: string }> }
 ): Promise<Response> {
@@ -81,10 +82,10 @@ export async function POST(
     { ok: true, duplicate: result.duplicate, deliveryId },
     { status: result.duplicate ? 200 : 202 }
   );
-}
+});
 
 /** GET /api/connect/v1/webhooks/[id] — estado de entregas (solo con sesión de CRM). */
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+export const GET = withHttpObservation(async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await ctx.params;
   const { requireSession } = await import("@/lib/auth/session");
   const session = await requireSession().catch(() => null);
@@ -106,4 +107,4 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     else summary.pendientes += 1;
   }
   return Response.json({ events: summary });
-}
+});

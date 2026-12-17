@@ -1,4 +1,5 @@
 import { publishPendingOutboxEvents } from "@/lib/events/business";
+import { beginWorkerCycle, finishWorkerCycle, recordJobTiming, registerWorker } from "@/server/observability/metrics";
 
 /**
  * Worker del outbox de eventos de negocio.
@@ -25,13 +26,25 @@ export async function publishBusinessEventOutboxOnce(): Promise<{
 }> {
   if (state.__businessEventOutboxTick) return { published: 0, failed: 0 };
   state.__businessEventOutboxTick = true;
+  const cycleStartedAt = beginWorkerCycle("business_outbox");
+  let cycleOk = true;
+  let result = { published: 0, failed: 0 };
   try {
-    return await publishPendingOutboxEvents(BATCH_SIZE);
+    result = await publishPendingOutboxEvents(BATCH_SIZE, (observation) => {
+      recordJobTiming("business_outbox", observation.queueMs, observation.executionMs, observation.outcome);
+    });
+    return result;
   } catch (error) {
+    cycleOk = false;
     console.error("[business-events] falló el ciclo del outbox:", error);
-    return { published: 0, failed: 0 };
+    return result;
   } finally {
     state.__businessEventOutboxTick = false;
+    finishWorkerCycle("business_outbox", cycleStartedAt, {
+      ok: cycleOk,
+      processed: result.published,
+      failed: result.failed,
+    });
   }
 }
 
@@ -41,6 +54,7 @@ export function businessEventOutboxWorkerReady(): boolean {
 
 export async function startBusinessEventOutboxWorker(): Promise<void> {
   if (state.__businessEventOutboxPoll) return;
+  registerWorker("business_outbox", POLL_MS);
   // Un primer barrido inmediato recupera eventos pendientes de un reinicio,
   // igual que el worker de automatizaciones.
   await publishBusinessEventOutboxOnce();

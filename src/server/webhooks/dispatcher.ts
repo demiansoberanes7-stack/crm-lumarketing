@@ -10,6 +10,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret } from "@/lib/crypto";
 import { signHmacSha256 } from "@/lib/integrations/outbound";
+import { observeExternalCall } from "@/server/observability/metrics";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { validateWebhookUrl } from "./url";
 
@@ -149,13 +150,16 @@ export async function deliverWebhook(
 
       // `manual`: un 3xx no se sigue. Sin esto, un destino aparentemente
       // público podría redirigirnos a la red interna y burlar la validación.
-      const res = await fetch(webhook.url, {
-        method: "POST",
-        headers,
-        body,
-        redirect: "manual",
-        signal: AbortSignal.timeout(10000),
-      });
+      const { res, responseText } = await observeExternalCall("outbound_webhook", async () => {
+        const response = await fetch(webhook.url, {
+          method: "POST",
+          headers,
+          body,
+          redirect: "manual",
+          signal: AbortSignal.timeout(10000),
+        });
+        return { res: response, responseText: response.ok ? "" : await response.text().catch(() => "") };
+      }, (result) => result.res.status);
 
       lastStatusCode = res.status;
 
@@ -179,7 +183,7 @@ export async function deliverWebhook(
         });
       }
 
-      lastError = `HTTP ${res.status}: ${await res.text().catch(() => "")}`;
+      lastError = `HTTP ${res.status}: ${responseText}`;
     } catch (err) {
       lastError = String(err);
     }

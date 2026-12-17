@@ -1,4 +1,5 @@
 import { publicMediaResponse } from "@/server/media-path";
+import { withHttpObservation } from "@/server/observability/metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -10,10 +11,10 @@ export const dynamic = "force-dynamic";
  * `publicMediaResponse()`, así que el tipo de archivo y el permiso público se
  * deciden una sola vez.
  */
-export async function GET(
+export const GET = withHttpObservation(async function GET(
   _req: Request,
   { params }: { params: Promise<{ orgId: string; filename: string }> }
-) {
+){
   const { orgId, filename } = await params;
   return publicMediaResponse(orgId, [filename]);
-}
+});

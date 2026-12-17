@@ -11,6 +11,8 @@ const globalForDb = globalThis as unknown as {
   __zorroSql?: postgres.Sql;
 };
 
+export const DATABASE_POOL_MAX = 5;
+
 function createClient() {
   const env = getEnv();
   // El pooler de Supabase (modo sesión) corta en 15 clientes por proyecto y el
@@ -21,9 +23,13 @@ function createClient() {
   // `idle_timeout` corto devuelve al pooler las que quedan ociosas entre
   // navegaciones, en vez de retenerlas hasta que expira la sesión.
   return postgres(env.DATABASE_URL, {
-    max: 5,
+    max: DATABASE_POOL_MAX,
     idle_timeout: 20,
     connect_timeout: 10,
+    // Postgres.js v4 defaults to server-inferred parameter types. Keep v3's
+    // client-side Date/bool/number inference while upgrading for its public
+    // diagnostics-channel query and pool tracing.
+    infer: true,
   });
 }
 

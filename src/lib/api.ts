@@ -3,6 +3,7 @@ import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/au
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { errorCode } from "@/server/diagnostics/redact";
 import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
+import { withHttpObservation } from "@/server/observability/metrics";
 import { requirePermission, type Permission } from "@/lib/auth/permissions";
 
 /** Respuesta de error estándar de la API interna (contrato api.md). */
@@ -35,7 +36,7 @@ function requestOperation(args: unknown[]): string | undefined {
 export function withAuth<Args extends unknown[]>(
   handler: (session: SessionContext, ...args: Args) => Promise<Response>
 ): (...args: Args) => Promise<Response> {
-  return async (...args: Args) => {
+  return withHttpObservation(async (...args: Args) => {
     let session: SessionContext;
     try {
       session = await requireSession();
@@ -69,7 +70,7 @@ export function withAuth<Args extends unknown[]>(
         return response;
       }
     });
-  };
+  });
 }
 
 /**

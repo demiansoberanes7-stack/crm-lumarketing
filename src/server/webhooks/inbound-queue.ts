@@ -7,6 +7,7 @@ import { safeDiagnosticText } from "@/server/diagnostics/redact";
 import { processInboundWebhookEvent } from "@/server/webhooks/inbound-dispatch";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
+import { beginWorkerCycle, finishWorkerCycle, recordJobTiming, registerWorker } from "@/server/observability/metrics";
 
 /** A single provider adapter and tenant-scoped envelope. */
 export type InboundWebhookProvider =
@@ -359,12 +360,16 @@ export async function runInboundWebhookWorkerOnce(
   const result: InboundWebhookWorkerResult = { processed: 0, retried: 0, failed: 0 };
   if (workerState.__inboundWebhookTick || workerState.__inboundWebhookPausedForTest) return result;
   workerState.__inboundWebhookTick = true;
+  const cycleStartedAt = beginWorkerCycle("inbound_webhook");
+  let cycleOk = true;
   try {
     await ensureInboundSchema();
     await maybePrune(now);
     for (let index = 0; index < BATCH_SIZE; index++) {
       const event = await claimInboundWebhookEvent(now);
       if (!event) break;
+      const jobStartedAt = performance.now();
+      const queueWaitMs = Math.max(0, now.getTime() - event.receivedAt.getTime());
       const heartbeat = setInterval(() => {
         void renewLease(event).catch((error) => {
           console.error(
@@ -381,9 +386,16 @@ export async function runInboundWebhookWorkerOnce(
           event.id
         );
         await finishProcessed(event);
+        recordJobTiming("inbound_webhook", queueWaitMs, performance.now() - jobStartedAt, "success");
         result.processed++;
       } catch (error) {
         const terminal = await finishFailed(event, error);
+        recordJobTiming(
+          "inbound_webhook",
+          queueWaitMs,
+          performance.now() - jobStartedAt,
+          terminal ? "failed" : "retry"
+        );
         await recordDiagnostic({
           organizationId: event.organizationId,
           source: "webhook",
@@ -409,6 +421,7 @@ export async function runInboundWebhookWorkerOnce(
     }
     return result;
   } catch (error) {
+    cycleOk = false;
     // Leave any claimed row leased; if this process dies, another worker can
     // recover it when `locked_until` expires. Never turn a poll exception into
     // an unhandled rejection from the interval.
@@ -419,6 +432,12 @@ export async function runInboundWebhookWorkerOnce(
     return result;
   } finally {
     workerState.__inboundWebhookTick = false;
+    finishWorkerCycle("inbound_webhook", cycleStartedAt, {
+      ok: cycleOk,
+      processed: result.processed,
+      retried: result.retried,
+      failed: result.failed,
+    });
   }
 }
 
@@ -435,6 +454,7 @@ export async function startInboundWebhookWorker(): Promise<void> {
   if (workerState.__inboundWebhookPoll) return;
   // The app instrumentation runs after migrations. Process existing pending
   // receipts immediately, then poll at one-second intervals for low latency.
+  registerWorker("inbound_webhook", POLL_MS);
   void runInboundWebhookWorkerOnce();
   workerState.__inboundWebhookPoll = setInterval(() => {
     void runInboundWebhookWorkerOnce();

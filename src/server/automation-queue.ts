@@ -7,6 +7,7 @@ import { findAutomationRule, type AutomationTrigger } from "@/server/automation-
 import { getIntegration } from "@/server/integrations";
 import { triggerAiFollowUp } from "@/server/temporal/activities/follow-up";
 import { SendError } from "@/server/inbox/send";
+import { beginWorkerCycle, finishWorkerCycle, recordJobTiming, registerWorker } from "@/server/observability/metrics";
 
 const POLL_MS = 5_000;
 const SCAN_MS = 60_000;
@@ -135,6 +136,7 @@ export async function startAutomationWorker(): Promise<void> {
   // terminado de compilar las rutas y no se despacha un lote de seguimientos
   // mientras el proceso todavía está arrancando.
   workerState.__automationLastScan = Date.now();
+  registerWorker("automation", POLL_MS);
   workerState.__automationPoll = setInterval(() => {
     void runAutomationWorkerOnce();
   }, POLL_MS);
@@ -146,6 +148,11 @@ export async function startAutomationWorker(): Promise<void> {
 export async function runAutomationWorkerOnce(): Promise<void> {
   if (workerState.__automationTick) return;
   workerState.__automationTick = true;
+  const cycleStartedAt = beginWorkerCycle("automation");
+  let cycleOk = true;
+  let processed = 0;
+  let retried = 0;
+  let failed = 0;
   try {
     const db = getDb();
     const now = new Date();
@@ -178,7 +185,15 @@ export async function runAutomationWorkerOnce(): Promise<void> {
           )
         )
         .returning();
-      if (claimed) await processExecution(claimed);
+      if (claimed) {
+        const jobStartedAt = performance.now();
+        const queueWaitMs = Math.max(0, now.getTime() - claimed.scheduledAt.getTime());
+        const outcome = await processExecution(claimed);
+        recordJobTiming("automation", queueWaitMs, performance.now() - jobStartedAt, outcome);
+        if (outcome === "success" || outcome === "cancelled") processed++;
+        else if (outcome === "retry") retried++;
+        else failed++;
+      }
     }
 
     // Barrido de "sin actividad N horas": los demás triggers se encolan desde
@@ -193,17 +208,19 @@ export async function runAutomationWorkerOnce(): Promise<void> {
       await scanInactivity();
     }
   } catch (err) {
+    cycleOk = false;
     console.error("[automations] Falló el ciclo del programador:", err);
   } finally {
     workerState.__automationTick = false;
+    finishWorkerCycle("automation", cycleStartedAt, { ok: cycleOk, processed, retried, failed });
   }
 }
 
-async function processExecution(execution: Execution): Promise<void> {
+async function processExecution(execution: Execution): Promise<"success" | "cancelled" | "retry" | "failed"> {
   const db = getDb();
   if (!execution.conversationId) {
     await finishExecution(execution.id, "cancelled", "La ejecución no tiene conversación");
-    return;
+    return "cancelled";
   }
   try {
     const [conversation] = await db
@@ -219,7 +236,7 @@ async function processExecution(execution: Execution): Promise<void> {
       .limit(1);
     if (!conversation) {
       await finishExecution(execution.id, "cancelled", "La conversación ya no existe");
-      return;
+      return "cancelled";
     }
 
     const [inbound] = await db
@@ -255,7 +272,7 @@ async function processExecution(execution: Execution): Promise<void> {
       : [];
     if (inbound || emailInbound) {
       await finishExecution(execution.id, "cancelled", "El contacto respondió antes del seguimiento");
-      return;
+      return "cancelled";
     }
 
     const integration = await getIntegration(execution.organizationId, "automation_rules");
@@ -264,7 +281,7 @@ async function processExecution(execution: Execution): Promise<void> {
     // apagada; todo lo automático obedece el interruptor de la tarjeta.
     if (execution.triggeredBy !== "manual" && rule?.enabled === false) {
       await finishExecution(execution.id, "cancelled", "La regla fue desactivada antes de ejecutarse");
-      return;
+      return "cancelled";
     }
 
     // El seguimiento solo sale si el canal de la regla coincide con el de la
@@ -276,7 +293,7 @@ async function processExecution(execution: Execution): Promise<void> {
         "cancelled",
         `La conversación está en «${CHANNEL_LABEL[conversation.channel as Channel]}» pero la regla apunta a «${CHANNEL_LABEL[ruleChannel as Channel]}»`
       );
-      return;
+      return "cancelled";
     }
 
     await triggerAiFollowUp(execution.conversationId, execution.organizationId, execution.ruleId);
@@ -298,6 +315,7 @@ async function processExecution(execution: Execution): Promise<void> {
     } catch (err) {
       console.error("[automations] No se pudo encadenar el segundo seguimiento:", err);
     }
+    return "success";
   } catch (err) {
     const message = (err instanceof Error ? err.message : String(err)).slice(0, 1000);
     // La ventana de 24 h de WhatsApp no se abre sola: reintentar solo deja la
@@ -319,6 +337,7 @@ async function processExecution(execution: Execution): Promise<void> {
       })
       .where(eq(schema.automationExecution.id, execution.id));
     console.error(`[automations] Seguimiento ${execution.id} falló:`, message);
+    return retry ? "retry" : "failed";
   }
 }
 

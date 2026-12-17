@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { getEnv, isAiConfigured, resolveAiToken } from "@/lib/env";
 import { getAiDbToken } from "@/server/ai/credentials";
+import { observeExternalCall } from "@/server/observability/metrics";
 
 /**
  * Adaptador LLM OpenRouter-compatible — ÚNICA frontera con el proveedor de IA
@@ -197,18 +198,20 @@ async function callProvider(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${baseUrl}/v1/chat/completions`, {
-      method: "POST",
-      headers: {
-        // El token jamás se loguea; solo viaja en este header.
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ model, messages }),
-      signal: controller.signal,
-    });
+    const { res, text } = await observeExternalCall("llm", async () => {
+      const response = await fetch(`${baseUrl}/v1/chat/completions`, {
+        method: "POST",
+        headers: {
+          // El token jamás se loguea; solo viaja en este header.
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ model, messages }),
+        signal: controller.signal,
+      });
+      return { res: response, text: await response.text() };
+    }, (result) => result.res.status);
     if (!res.ok) {
-      const text = await res.text().catch(() => "");
       const providerMessage = text || res.statusText || "sin detalle";
       console.error("[LLM] HTTP error", { status: res.status, body: providerMessage });
       throw new ProviderHttpError(
@@ -217,7 +220,7 @@ async function callProvider(
         parseRetryAfterMs(res, providerMessage)
       );
     }
-    const json = (await res.json()) as {
+    const json = JSON.parse(text) as {
       choices?: { message?: { content?: string } }[];
     };
     const content = json.choices?.[0]?.message?.content;

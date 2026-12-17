@@ -3,6 +3,7 @@ import { readLimitedBody, requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit, WEBHOOK_RATE_LIMIT } from "@/lib/rate-limit";
 import { persistWahaPayload } from "@/server/webhooks/inbound-ingress";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
+import { withHttpObservation } from "@/server/observability/metrics";
 
 /**
  * Webhook público de WAHA (WhatsApp HTTP API).
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ token: string }> };
 
-export async function POST(req: NextRequest, { params }: Params) {
+export const POST = withHttpObservation(async function POST(req: NextRequest, { params }: Params) {
   // Lee el stream una vez y conserva el JSON exacto para persistirlo antes del ACK.
   const { token } = await params;
   const rate = await checkDistributedRateLimit(
@@ -43,4 +44,4 @@ export async function POST(req: NextRequest, { params }: Params) {
   }
 
   return Response.json({ ok: true });
-}
+});

@@ -6,6 +6,7 @@ import {
   mcpAuthorizationCode,
   mcpOauthClient,
 } from "@/lib/db/schema";
+import { beginWorkerCycle, finishWorkerCycle, registerWorker, setWorkerDisabled } from "@/server/observability/metrics";
 
 /**
  * Mantenimiento MCP in-process: barre lo que caducó para que en la BD no
@@ -31,7 +32,11 @@ function auditRetentionMs(): number {
 
 export function startMcpMaintenance(): Promise<void> {
   if (workerState.__mcpMaintenance) return Promise.resolve();
-  if (process.env.MCP_MAINTENANCE_ENABLED === "false") return Promise.resolve();
+  if (process.env.MCP_MAINTENANCE_ENABLED === "false") {
+    setWorkerDisabled("mcp_maintenance", SWEEP_MS);
+    return Promise.resolve();
+  }
+  registerWorker("mcp_maintenance", SWEEP_MS);
   // Barrido inmediato diferido: el proceso todavía está compilando rutas.
   setTimeout(() => void runMcpMaintenanceOnce(), 120_000).unref?.();
   workerState.__mcpMaintenance = setInterval(() => {
@@ -45,6 +50,9 @@ export function startMcpMaintenance(): Promise<void> {
 export async function runMcpMaintenanceOnce(): Promise<void> {
   if (workerState.__mcpMaintenanceTick) return;
   workerState.__mcpMaintenanceTick = true;
+  const cycleStartedAt = beginWorkerCycle("mcp_maintenance");
+  let cycleOk = true;
+  let processed = 0;
   try {
     const db = getDb();
     const now = new Date();
@@ -96,6 +104,7 @@ export async function runMcpMaintenanceOnce(): Promise<void> {
       .returning({ id: mcpOauthClient.id });
 
     const total = codes.length + tokens.length + audits.length + clients.length;
+    processed = total;
     if (total > 0) {
       console.log(
         `[mcp] mantenimiento: ${codes.length} código(s), ${tokens.length} token(s), ` +
@@ -103,9 +112,11 @@ export async function runMcpMaintenanceOnce(): Promise<void> {
       );
     }
   } catch (err) {
+    cycleOk = false;
     // La BD puede no estar lista aún (migraciones corren antes del server).
     console.error("[mcp] mantenimiento falló:", err);
   } finally {
     workerState.__mcpMaintenanceTick = false;
+    finishWorkerCycle("mcp_maintenance", cycleStartedAt, { ok: cycleOk, processed });
   }
 }

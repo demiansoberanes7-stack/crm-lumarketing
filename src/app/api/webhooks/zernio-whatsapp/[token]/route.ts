@@ -5,8 +5,9 @@ import { readLimitedBody, requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit, WEBHOOK_RATE_LIMIT } from "@/lib/rate-limit";
 import { persistZernioWhatsAppPayload } from "@/server/webhooks/inbound-ingress";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
+import { withHttpObservation } from "@/server/observability/metrics";
 
-export async function POST(req: Request, ctx: { params: Promise<{ token: string }> }) {
+export const POST = withHttpObservation(async function POST(req: Request, ctx: { params: Promise<{ token: string }> }) {
   if (!zernioWhatsappEnabled()) return new Response(null, { status: 404 });
   const { token } = await ctx.params;
   const rate = await checkDistributedRateLimit(
@@ -37,4 +38,4 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
     return Response.json({ error: "No se pudo persistir el evento" }, { status: 503 });
   }
   return Response.json({ ok: true });
-}
+});

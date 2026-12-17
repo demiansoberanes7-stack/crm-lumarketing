@@ -5,6 +5,7 @@ import { listGoogleCalendars } from "@/server/agenda/connectors/google-credentia
 import { syncPendingBookings } from "@/server/agenda/bookings-sync";
 import { syncGoogleCalendarEvents } from "@/server/agenda/google-events-import";
 import { syncPendingTasks } from "@/server/agenda/tasks-sync";
+import { beginWorkerCycle, enableWorker, finishWorkerCycle, registerWorker, setWorkerDisabled } from "@/server/observability/metrics";
 
 /**
  * Poller in-process de Google Calendar (B1d).
@@ -54,6 +55,7 @@ export function agendaWorkerReady(): boolean {
 
 export async function startAgendaWorker(): Promise<void> {
   if (workerState.__agendaPoll) return;
+  registerWorker("agenda", POLL_MS);
   // Barrido inmediato diferido: el proceso todavía está compilando rutas.
   setTimeout(() => void runAgendaWorkerOnce(), 60_000).unref?.();
   workerState.__agendaPoll = setInterval(() => {
@@ -76,8 +78,17 @@ export async function runAgendaWorkerOnce(): Promise<AgendaTickResult> {
     tasks: 0,
     failed: 0,
   };
-  if (!agendaEnabled() || workerState.__agendaTick) return empty;
+  if (!agendaEnabled()) {
+    setWorkerDisabled("agenda", POLL_MS);
+    return empty;
+  }
+  if (workerState.__agendaTick) return empty;
+  enableWorker("agenda", POLL_MS);
   workerState.__agendaTick = true;
+  const cycleStartedAt = beginWorkerCycle("agenda");
+  let cycleOk = true;
+  let cycleFailures = 0;
+  let processed = 0;
   try {
     const calendars = await listGoogleCalendars();
     // Las citas van al calendario del negocio (`userId` null); las tareas al de
@@ -112,6 +123,7 @@ export async function runAgendaWorkerOnce(): Promise<AgendaTickResult> {
         }
       } catch (err) {
         // Un fallo aquí no puede matar el intervalo: el siguiente tick vuelve.
+        cycleFailures++;
         await record(organizationId, "error", String(err), {
           bookings: bookings.synced,
           googleEvents: googleEvents.imported + googleEvents.updated + googleEvents.cancelled,
@@ -138,9 +150,19 @@ export async function runAgendaWorkerOnce(): Promise<AgendaTickResult> {
         }
       );
     }
+    cycleFailures += result.failed;
+    processed = result.bookings + result.googleEvents + result.tasks;
     return result;
+  } catch (err) {
+    cycleOk = false;
+    throw err;
   } finally {
     workerState.__agendaTick = false;
+    finishWorkerCycle("agenda", cycleStartedAt, {
+      ok: cycleOk && cycleFailures === 0,
+      processed,
+      failed: cycleFailures,
+    });
   }
 }
 

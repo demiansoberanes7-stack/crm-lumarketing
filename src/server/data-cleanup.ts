@@ -1,4 +1,5 @@
 import { getDb, schema } from "@/lib/db";
+import { beginWorkerCycle, finishWorkerCycle, registerWorker } from "@/server/observability/metrics";
 import { encryptSecret } from "@/lib/crypto";
 import { and, eq, getTableColumns, gte, isNull, lt, lte, or } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
@@ -189,20 +190,36 @@ export async function sealLegacyCleanupBackups(organizationId: string): Promise<
 
 const cleanupWorkerGlobal = globalThis as typeof globalThis & {
   __lumarkCleanupBackupPruner?: ReturnType<typeof setInterval>;
+  __lumarkCleanupBackupPrunerTick?: boolean;
 };
 
 /** Removes expired encrypted payloads regularly on the long-lived Node server. */
 export async function startCleanupBackupPruner(): Promise<void> {
   if (cleanupWorkerGlobal.__lumarkCleanupBackupPruner) return;
-  const prune = async () => {
-    await getDb().delete(schema.dataCleanupBackup).where(lt(schema.dataCleanupBackup.expiresAt, new Date()));
-  };
+  registerWorker("cleanup_backup", 60 * 60_000);
+  const prune = async () => runCleanupBackupPrunerOnce();
   const timer = setInterval(() => {
     void prune().catch((error) => console.error("[data-cleanup] no se pudieron purgar respaldos expirados:", error));
   }, 60 * 60 * 1000);
   timer.unref?.();
   cleanupWorkerGlobal.__lumarkCleanupBackupPruner = timer;
   await prune().catch((error) => console.error("[data-cleanup] purga inicial de respaldos falló; se reintentará:", error));
+}
+
+export async function runCleanupBackupPrunerOnce(): Promise<void> {
+  if (cleanupWorkerGlobal.__lumarkCleanupBackupPrunerTick) return;
+  cleanupWorkerGlobal.__lumarkCleanupBackupPrunerTick = true;
+  const cycleStartedAt = beginWorkerCycle("cleanup_backup");
+  let cycleOk = true;
+  try {
+    await getDb().delete(schema.dataCleanupBackup).where(lt(schema.dataCleanupBackup.expiresAt, new Date()));
+  } catch (error) {
+    cycleOk = false;
+    throw error;
+  } finally {
+    cleanupWorkerGlobal.__lumarkCleanupBackupPrunerTick = false;
+    finishWorkerCycle("cleanup_backup", cycleStartedAt, { ok: cycleOk });
+  }
 }
 
 export type CleanupPlan = {

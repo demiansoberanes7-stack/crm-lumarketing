@@ -8,6 +8,7 @@ import { normalizeEmail } from "@/server/email-campaigns/recipients";
 import { personalizeEmail, personalizeHtml } from "@/server/email-campaigns/personalize";
 import { SendError, sendTemplate, sendText } from "@/server/inbox/send";
 import { templateRequiresOptIn } from "@/server/whatsapp/templates";
+import { beginWorkerCycle, finishWorkerCycle, registerWorker } from "@/server/observability/metrics";
 
 const POLL_MS = 2_000;
 const BATCH_SIZE = 5;
@@ -50,6 +51,7 @@ export async function startBroadcastWorker(): Promise<void> {
     .where(and(eq(schema.broadcastRecipient.status, "sending"), lte(schema.broadcastRecipient.updatedAt, staleBefore)));
   for (const row of stale) await refreshBroadcastCampaign(row.organizationId, row.campaignId);
 
+  registerWorker("broadcast", POLL_MS);
   workerState.__broadcastPoll = setInterval(() => void runBroadcastWorkerOnce(), POLL_MS);
   workerState.__broadcastPoll.unref?.();
   void runBroadcastWorkerOnce();
@@ -58,6 +60,9 @@ export async function startBroadcastWorker(): Promise<void> {
 export async function runBroadcastWorkerOnce(): Promise<void> {
   if (workerState.__broadcastTick) return;
   workerState.__broadcastTick = true;
+  const cycleStartedAt = beginWorkerCycle("broadcast");
+  let cycleOk = true;
+  let processed = 0;
   try {
     const db = getDb();
     const now = new Date();
@@ -114,12 +119,15 @@ export async function runBroadcastWorkerOnce(): Promise<void> {
         .returning({ id: schema.broadcastRecipient.id });
       if (!claimed) continue;
       await deliver(recipient);
+      processed++;
     }
   } catch (error) {
+    cycleOk = false;
     console.error("[broadcasts] Falló el ciclo de envíos masivos:", error);
   } finally {
     dailyLimitWarned.clear();
     workerState.__broadcastTick = false;
+    finishWorkerCycle("broadcast", cycleStartedAt, { ok: cycleOk, processed });
   }
 }
 

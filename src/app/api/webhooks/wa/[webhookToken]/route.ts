@@ -7,6 +7,7 @@ import { readLimitedBody, requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit, WEBHOOK_RATE_LIMIT } from "@/lib/rate-limit";
 import { persistMetaWhatsAppPayload } from "@/server/webhooks/inbound-ingress";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
+import { withHttpObservation } from "@/server/observability/metrics";
 
 /**
  * Webhook público de WhatsApp (contrato webhook.md).
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ webhookToken: string }> };
 
-export async function GET(req: Request, { params }: Params) {
+export const GET = withHttpObservation(async function GET(req: Request, { params }: Params) {
   const { webhookToken } = await params;
   const env = getEnv();
   if (!isValidWebhookToken(webhookToken, env.META_WEBHOOK_VERIFY_TOKEN)) {
@@ -34,9 +35,9 @@ export async function GET(req: Request, { params }: Params) {
     return new Response(challenge ?? "", { status: 200 });
   }
   return new Response(null, { status: 403 });
-}
+});
 
-export async function POST(req: Request, { params }: Params) {
+export const POST = withHttpObservation(async function POST(req: Request, { params }: Params) {
   const { webhookToken } = await params;
   const env = getEnv();
   if (!isValidWebhookToken(webhookToken, env.META_WEBHOOK_VERIFY_TOKEN)) {
@@ -71,4 +72,4 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   return Response.json({ received: true });
-}
+});

@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { observeExternalCall } from "@/server/observability/metrics";
 import { getEnv } from "@/lib/env";
 import { isSafeMediaSegment, resolveMediaFile } from "@/server/media-path";
 import { graphRequest, MetaApiError } from "@/lib/meta/client";
@@ -154,15 +155,22 @@ export async function downloadGraphMedia(
     throw new MediaFetchError("Meta no entregó la metadata del adjunto", gone);
   }
   if (!meta.url) throw new MediaFetchError("Meta no entregó URL del adjunto");
+  const mediaUrl = meta.url;
   if (meta.file_size && meta.file_size > maxBytes) {
     throw new MediaFetchError("El adjunto excede el límite de tamaño", true);
   }
 
   let res: Response;
+  let downloaded: ArrayBuffer | null;
   try {
-    res = await fetch(meta.url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const result = await observeExternalCall("media", async () => {
+      const response = await fetch(mediaUrl, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return { response, data: response.ok ? await response.arrayBuffer() : null };
+    }, (result) => result.response.status);
+    res = result.response;
+    downloaded = result.data;
   } catch {
     throw new MediaFetchError("No se pudo descargar el adjunto");
   }
@@ -172,7 +180,7 @@ export async function downloadGraphMedia(
       res.status === 404 || res.status === 410
     );
   }
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = Buffer.from(downloaded ?? new ArrayBuffer(0));
   if (buf.byteLength > maxBytes) {
     throw new MediaFetchError("El adjunto excede el límite de tamaño", true);
   }
@@ -210,19 +218,25 @@ export async function ensureAssetAvailable(
         const [, accountId, mediaId] = asset.waMediaId!.split(":");
         const creds = await getWhatsappZernio(organizationId);
         if (!creds || creds.accountId !== accountId || !mediaId) throw new MediaFetchError("Reconecta la cuenta Zernio de este adjunto");
-        const res = await fetch(`${ZERNIO_BASE}/whatsapp/media/${encodeURIComponent(mediaId)}?accountId=${encodeURIComponent(accountId)}`, { headers: { Authorization: `Bearer ${creds.token}` }, redirect: "error", signal: AbortSignal.timeout(30000) });
-        if (!res.ok || !res.body) throw new MediaFetchError(`No se pudo descargar el adjunto Zernio (HTTP ${res.status})`);
-        const reader = res.body.getReader();
-        const chunks: Uint8Array[] = [];
-        let size = 0;
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          size += value.byteLength;
-          if (size > MEDIA_LIMITS.document.maxBytes) { await reader.cancel(); throw new MediaFetchError("Adjunto demasiado grande", true); }
-          chunks.push(value);
+        const result = await observeExternalCall("media", async () => {
+          const response = await fetch(`${ZERNIO_BASE}/whatsapp/media/${encodeURIComponent(mediaId)}?accountId=${encodeURIComponent(accountId)}`, { headers: { Authorization: `Bearer ${creds.token}` }, redirect: "error", signal: AbortSignal.timeout(30000) });
+          if (!response.ok || !response.body) return { response, data: null, mimeType: null, fileSize: 0 };
+          const reader = response.body.getReader();
+          const chunks: Uint8Array[] = [];
+          let size = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            size += value.byteLength;
+            if (size > MEDIA_LIMITS.document.maxBytes) { await reader.cancel(); throw new MediaFetchError("Adjunto demasiado grande", true); }
+            chunks.push(value);
+          }
+          return { response, data: Buffer.concat(chunks), mimeType: response.headers.get("content-type"), fileSize: size };
+        }, (value) => value.response.status);
+        if (!result.response.ok || !result.response.body || !result.data) {
+          throw new MediaFetchError(`No se pudo descargar el adjunto Zernio (HTTP ${result.response.status})`);
         }
-        return { data: Buffer.concat(chunks), mimeType: res.headers.get("content-type"), fileSize: size };
+        return { data: result.data, mimeType: result.mimeType, fileSize: result.fileSize };
       }
       const creds = await getCredentialsByOrg(organizationId);
       if (!creds) throw new MediaFetchError("WhatsApp no configurado");

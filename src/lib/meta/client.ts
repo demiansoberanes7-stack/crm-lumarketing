@@ -1,5 +1,6 @@
 import { getEnv } from "@/lib/env";
 import { normalizeMx } from "@/modules/contacts/domain/phone";
+import { observeExternalCall } from "@/server/observability/metrics";
 
 export { normalizeMx } from "@/modules/contacts/domain/phone";
 
@@ -54,23 +55,27 @@ export async function graphRequest<T>(
   const signal = AbortSignal.timeout(20_000);
   try {
     const formData = typeof FormData !== "undefined" && opts.body instanceof FormData;
-    res = await fetch(url, {
-      signal,
-      method: opts.method ?? "GET",
-      headers: {
-        Authorization: `Bearer ${opts.token}`,
-        ...(opts.body !== undefined && !formData
-          ? { "Content-Type": "application/json" }
-          : {}),
-      },
-      body: opts.body === undefined
-        ? undefined
-        : formData
-          ? opts.body as FormData
-          : JSON.stringify(opts.body),
-    });
-    // The deadline also covers a provider that sends headers but stalls its body.
-    text = await res.text();
+    const result = await observeExternalCall("meta_graph", async () => {
+      const response = await fetch(url, {
+        signal,
+        method: opts.method ?? "GET",
+        headers: {
+          Authorization: `Bearer ${opts.token}`,
+          ...(opts.body !== undefined && !formData
+            ? { "Content-Type": "application/json" }
+            : {}),
+        },
+        body: opts.body === undefined
+          ? undefined
+          : formData
+            ? opts.body as FormData
+            : JSON.stringify(opts.body),
+      });
+      // The deadline also covers a provider that sends headers but stalls its body.
+      return { response, text: await response.text() };
+    }, (response) => response.response.status);
+    res = result.response;
+    text = result.text;
   } catch (cause) {
     throw new MetaApiError(signal.aborted ? "La API de Meta tardó demasiado en responder" : "No se pudo contactar la API de Meta", {
       status: 0,

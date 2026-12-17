@@ -1,4 +1,5 @@
 import { listOrganizationsWithMetaAds, syncMetaAdsInsights } from "@/server/ads/sync";
+import { beginWorkerCycle, finishWorkerCycle, registerWorker } from "@/server/observability/metrics";
 
 /**
  * Poller in-process de insights de Meta Ads (patrón google-business/poller):
@@ -24,6 +25,7 @@ export function metaAdsWorkerReady(): boolean {
 
 export async function startMetaAdsWorker(): Promise<void> {
   if (workerState.__metaAdsPoll) return;
+  registerWorker("meta_ads", POLL_MS);
   // Barrido inmediato diferido: el proceso todavía está compilando rutas.
   setTimeout(() => void runMetaAdsWorkerOnce(), 90_000).unref?.();
   workerState.__metaAdsPoll = setInterval(() => {
@@ -36,19 +38,27 @@ export async function startMetaAdsWorker(): Promise<void> {
 export async function runMetaAdsWorkerOnce(): Promise<void> {
   if (workerState.__metaAdsTick) return;
   workerState.__metaAdsTick = true;
+  const cycleStartedAt = beginWorkerCycle("meta_ads");
+  let cycleOk = true;
+  let processed = 0;
+  let failed = 0;
   try {
     const orgIds = await listOrganizationsWithMetaAds();
     for (const organizationId of orgIds) {
       try {
         await syncMetaAdsInsights(organizationId);
+        processed++;
       } catch (err) {
+        failed++;
         console.error("[ads] sync falló para", organizationId, err);
       }
     }
   } catch (err) {
+    cycleOk = false;
     // La BD puede no estar lista al arrancar.
     console.error("[ads] barrido falló:", err);
   } finally {
     workerState.__metaAdsTick = false;
+    finishWorkerCycle("meta_ads", cycleStartedAt, { ok: cycleOk, processed, failed });
   }
 }

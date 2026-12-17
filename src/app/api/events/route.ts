@@ -1,5 +1,6 @@
 import { requireSession, UnauthorizedError } from "@/lib/auth/session";
 import { subscribe } from "@/server/events/bus";
+import { recordSseConnection, withHttpObservation } from "@/server/observability/metrics";
 
 /**
  * Canal SSE de la bandeja (contrato sse.md).
@@ -21,7 +22,7 @@ const encoder = new TextEncoder();
 /** Active SSE connections per org — to enforce the concurrency limit */
 const activeConnections = new Map<string, number>();
 
-export async function GET(req: Request) {
+export const GET = withHttpObservation(async function GET(req: Request) {
   let session;
   try {
     session = await requireSession();
@@ -41,6 +42,7 @@ export async function GET(req: Request) {
     );
   }
   activeConnections.set(organizationId, current + 1);
+  recordSseConnection(1);
 
   let cleanup: (() => void) | null = null;
   // abort + catch de send pueden disparar el cleanup dos veces: sin la
@@ -77,6 +79,7 @@ export async function GET(req: Request) {
         const c = activeConnections.get(organizationId) ?? 1;
         if (c <= 1) activeConnections.delete(organizationId);
         else activeConnections.set(organizationId, c - 1);
+        recordSseConnection(-1);
         try {
           controller.close();
         } catch {
@@ -99,4 +102,4 @@ export async function GET(req: Request) {
       Connection: "keep-alive",
     },
   });
-}
+});

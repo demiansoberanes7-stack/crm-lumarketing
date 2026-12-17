@@ -6,6 +6,7 @@ import { currentDiagnosticCorrelationId, withDiagnosticCorrelation } from "@/ser
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { recordUnifiedAudit } from "@/server/audit/unified";
 import { runAgentTurn } from "@/server/ai/pipeline";
+import { beginWorkerCycle, finishWorkerCycle, recordJobTiming, registerWorker } from "@/server/observability/metrics";
 
 const POLL_MS = 1_000;
 const LEASE_MS = 5 * 60_000;
@@ -78,7 +79,11 @@ export async function recoverPendingAgentTurns(now = new Date()): Promise<void> 
 async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
   if (workerState.__agentTurnTick) return;
   workerState.__agentTurnTick = true;
+  const cycleStartedAt = beginWorkerCycle("agent_turn");
+  let cycleOk = true;
   let claimedId: string | null = null;
+  let jobStartedAt: number | null = null;
+  let queueWaitMs = 0;
   try {
     const db = getDb();
     const [candidate] = await db.select().from(schema.agentTurn)
@@ -96,6 +101,8 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
       .returning();
     if (!claimed) return;
     claimedId = claimed.id;
+    jobStartedAt = performance.now();
+    queueWaitMs = Math.max(0, now.getTime() - candidate.runAt.getTime());
 
     const existingResponse = await db.select({ id: schema.message.id })
       .from(schema.message)
@@ -110,6 +117,7 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
       .limit(1);
     if (existingResponse[0]) {
       await finishAgentTurn(claimed.id, "completed");
+      recordJobTiming("agent_turn", queueWaitMs, performance.now() - jobStartedAt, "success");
       return;
     }
 
@@ -144,8 +152,13 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
         sourceMessageId: latestInbound.id,
       });
     }
+    recordJobTiming("agent_turn", queueWaitMs, performance.now() - jobStartedAt, "success");
   } catch (error) {
+    cycleOk = false;
     if (claimedId) {
+      if (jobStartedAt !== null) {
+        recordJobTiming("agent_turn", queueWaitMs, performance.now() - jobStartedAt, "retry");
+      }
       await getDb().update(schema.agentTurn).set({
         status: "queued",
         lockedUntil: null,
@@ -184,6 +197,7 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
     console.error("[agente] recuperación de turno falló:", error);
   } finally {
     workerState.__agentTurnTick = false;
+    finishWorkerCycle("agent_turn", cycleStartedAt, { ok: cycleOk });
   }
 }
 
@@ -203,6 +217,7 @@ export function agentTurnWorkerReady(): boolean {
 export async function startAgentTurnWorker(): Promise<void> {
   if (workerState.__agentTurnPoll) return;
   await recoverPendingAgentTurns();
+  registerWorker("agent_turn", POLL_MS);
   void runAgentTurnWorkerOnce();
   workerState.__agentTurnPoll = setInterval(() => void runAgentTurnWorkerOnce(), POLL_MS);
   workerState.__agentTurnPoll.unref?.();

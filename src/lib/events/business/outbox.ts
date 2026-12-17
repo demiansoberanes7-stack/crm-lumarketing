@@ -8,6 +8,11 @@ import { ensureBusinessEventOutboxSchema } from "./outbox-schema";
 export type OutboxAggregate = { type: string; id: string };
 export type OutboxInsertValues = typeof schema.businessEventOutbox.$inferInsert;
 export type OutboxRow = typeof schema.businessEventOutbox.$inferSelect;
+export type OutboxObservation = {
+  queueMs: number;
+  executionMs: number;
+  outcome: "success" | "failed";
+};
 
 export function retryDelayMs(attempts: number): number {
   return Math.min(1000 * 2 ** Math.max(0, attempts - 1), 60_000);
@@ -84,7 +89,10 @@ export async function markOutboxFailed(
     .where(eq(schema.businessEventOutbox.id, id));
 }
 
-export async function publishPendingOutboxEvents(limit = 50): Promise<{
+export async function publishPendingOutboxEvents(
+  limit = 50,
+  observe?: (observation: OutboxObservation) => void
+): Promise<{
   published: number;
   failed: number;
 }> {
@@ -92,6 +100,18 @@ export async function publishPendingOutboxEvents(limit = 50): Promise<{
   let published = 0;
   let failed = 0;
   for (const row of rows) {
+    const startedAt = Date.now();
+    const notify = (outcome: OutboxObservation["outcome"]) => {
+      try {
+        observe?.({
+          queueMs: Math.max(0, startedAt - row.createdAt.getTime()),
+          executionMs: Math.max(0, Date.now() - startedAt),
+          outcome,
+        });
+      } catch {
+        // Observability is best-effort; it must never affect delivery.
+      }
+    };
     try {
       const event = validateBusinessEvent({
         eventId: row.eventId,
@@ -106,9 +126,11 @@ export async function publishPendingOutboxEvents(limit = 50): Promise<{
       publishBusinessEvent(event);
       await markOutboxPublished(row.id);
       published++;
+      notify("success");
     } catch (error) {
       await markOutboxFailed(row.id, error, row.attempts + 1);
       failed++;
+      notify("failed");
     }
   }
   return { published, failed };

@@ -10,6 +10,7 @@ import { readLimitedBody, requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit, WEBHOOK_RATE_LIMIT } from "@/lib/rate-limit";
 import { persistMetaInstagramPayload, persistZernioPayload } from "@/server/webhooks/inbound-ingress";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
+import { withHttpObservation } from "@/server/observability/metrics";
 
 /**
  * 014 — Webhook público del canal de Instagram.
@@ -24,7 +25,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ webhookToken: string }> };
 
-export async function GET(req: Request, { params }: Params) {
+export const GET = withHttpObservation(async function GET(req: Request, { params }: Params) {
   if (!isChannelEnabled("instagram")) return channelDisabledResponse();
   const { webhookToken } = await params;
   const env = getEnv();
@@ -42,9 +43,9 @@ export async function GET(req: Request, { params }: Params) {
     return new Response(challenge ?? "", { status: 200 });
   }
   return new Response(null, { status: 403 });
-}
+});
 
-export async function POST(req: Request, { params }: Params) {
+export const POST = withHttpObservation(async function POST(req: Request, { params }: Params) {
   if (!isChannelEnabled("instagram")) return channelDisabledResponse();
   const { webhookToken } = await params;
   const env = getEnv();
@@ -106,4 +107,4 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   return Response.json({ received: true });
-}
+});

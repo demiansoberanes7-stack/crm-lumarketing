@@ -2,10 +2,11 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { APP_VERSION, resolveBuildCommit } from "@/lib/version";
 import { getEnv } from "@/lib/env";
+import { withHttpObservation } from "@/server/observability/metrics";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = withHttpObservation(async (_req: Request) => {
   try {
     await getDb().execute(sql`select 1`);
     const commit = resolveBuildCommit();
@@ -24,4 +25,4 @@ export async function GET() {
       { status: 503 }
     );
   }
-}
+});

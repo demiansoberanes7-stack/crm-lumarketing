@@ -4,6 +4,7 @@ import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { apiError } from "@/lib/api";
+import { withHttpObservation } from "@/server/observability/metrics";
 import { readLimitedBody, requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit, checkRateLimit } from "@/lib/rate-limit";
 import {
@@ -63,7 +64,7 @@ function originAllowed(settings: { allowedOrigins: string[] }, req: Request): bo
   return origin !== null && settings.allowedOrigins.includes(origin);
 }
 
-export async function POST(req: Request, { params }: Params) {
+export const POST = withHttpObservation(async function POST(req: Request, { params }: Params) {
   const { publicKey } = await params;
   const found = await findWebchatOrganization(publicKey);
   if (!found || !found.settings.enabled) {
@@ -132,14 +133,14 @@ export async function POST(req: Request, { params }: Params) {
   after(() => maybeRunAgentTurn(ingested.conversationId));
 
   return Response.json({ ok: true }, { status: 202 });
-}
+});
 
 /**
  * Hilo del visitante. Devuelve siempre la última página en vez de aceptar un
  * cursor: el widget la pide cada pocos segundos y fusiona por id, así que un
  * mensaje perdido por una respuesta cortada reaparece en la siguiente vuelta.
  */
-export async function GET(req: Request, { params }: Params) {
+export const GET = withHttpObservation(async function GET(req: Request, { params }: Params) {
   const { publicKey } = await params;
   const found = await findWebchatOrganization(publicKey);
   if (!found || !found.settings.enabled) {
@@ -202,4 +203,4 @@ export async function GET(req: Request, { params }: Params) {
     },
     { headers: { "cache-control": "no-store" } }
   );
-}
+});
