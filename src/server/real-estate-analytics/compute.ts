@@ -176,3 +176,69 @@ export function money(cents: number | null): string {
   if (cents == null) return "sin dato";
   return `$${Math.round(cents / 100).toLocaleString("es-MX")}`;
 }
+
+/** Fase 2 — valor del cliente. El valor es estimado: comisión + rentas anualizadas. */
+export function buildCustomerValues(
+  rows: import("./types").CustomerValueRow[],
+  now = new Date(),
+  highValueThresholdCents?: number
+): import("./types").CustomerValue[] {
+  const positive = rows.map((row) => row.purchaseCents + row.commissionCents + row.mrrCents * 12)
+    .filter((value) => value > 0)
+    .sort((a, b) => a - b);
+  const threshold = highValueThresholdCents ?? (positive.length
+    ? positive[Math.min(positive.length - 1, Math.floor(positive.length * 0.75))]!
+    : 0);
+  return rows
+    .map((row) => {
+      const lifetimeValueCents = row.purchaseCents + row.commissionCents + row.mrrCents * 12;
+      const dormant = row.lastActivityAt != null
+        ? now.getTime() - row.lastActivityAt.getTime() > 90 * DAY_MS
+        : false;
+      const segment = dormant && lifetimeValueCents > 0
+        ? "dormido_potencial"
+        : row.purchases >= 2
+          ? "inversionista_recurrente"
+          : lifetimeValueCents >= threshold && threshold > 0
+            ? "alto_valor"
+            : "estandar";
+      return {
+        ...row,
+        lifetimeValueCents,
+        segment,
+        priority: segment === "alto_valor" || segment === "dormido_potencial",
+      } as import("./types").CustomerValue;
+    })
+    .sort((a, b) => b.lifetimeValueCents - a.lifetimeValueCents);
+}
+
+/** Fase 2 — cartera de rentas: MRR, vencimientos y riesgo de no renovación. */
+export function buildRentalPortfolio(
+  rows: import("./types").RentalRow[],
+  now = new Date()
+): import("./types").RentalPortfolio {
+  const active = rows.filter((row) => row.status === "vigente");
+  const soon = active.filter((row) => {
+    if (!row.endDate) return false;
+    const diff = new Date(row.endDate).getTime() - now.getTime();
+    return diff >= 0 && diff <= 60 * DAY_MS;
+  });
+  const customers = active.map((row) => {
+    const paymentAge = row.lastPaymentAt ? now.getTime() - row.lastPaymentAt.getTime() : Infinity;
+    const expiring = soon.some((item) => item.contractId === row.contractId);
+    return {
+      contractId: row.contractId,
+      contactId: row.contactId,
+      monthlyRentCents: row.monthlyRentCents,
+      endDate: row.endDate ?? null,
+      risk: expiring && paymentAge > 45 * DAY_MS,
+    };
+  });
+  return {
+    activeContracts: active.length,
+    mrrCents: active.reduce((sum, row) => sum + row.monthlyRentCents, 0),
+    expiringSoon: soon.length,
+    renewalRisk: customers.filter((item) => item.risk).length,
+    customers,
+  };
+}

@@ -107,6 +107,53 @@ export type Phase1Data = {
   alerts: AlertRow[];
 };
 
+export type CustomerValueRow = {
+  contactId: string;
+  name: string;
+  purchases: number;
+  purchaseCents: number;
+  commissionCents: number;
+  rentals: number;
+  mrrCents: number;
+  referrals: number;
+  lastActivityAt: Date | null;
+};
+
+export type CustomerValue = CustomerValueRow & {
+  lifetimeValueCents: number;
+  segment: "alto_valor" | "inversionista_recurrente" | "dormido_potencial" | "estandar";
+  priority: boolean;
+};
+
+export type RentalRow = {
+  contractId: string;
+  contactId: string | null;
+  propertyId: string | null;
+  monthlyRentCents: number;
+  endDate: string | null;
+  status: string;
+  lastPaymentAt: Date | null;
+};
+
+export type RentalPortfolio = {
+  activeContracts: number;
+  mrrCents: number;
+  expiringSoon: number;
+  renewalRisk: number;
+  customers: Array<{
+    contractId: string;
+    contactId: string | null;
+    monthlyRentCents: number;
+    endDate: string | null;
+    risk: boolean;
+  }>;
+};
+
+export type Phase2Data = {
+  customers: CustomerValue[];
+  rentals: RentalPortfolio;
+};
+
 export type RealEstateAnalytics = {
   period: Period;
   window: Window;
@@ -114,5 +161,6 @@ export type RealEstateAnalytics = {
   generatedAt: string;
   cards: MetricCard[];
   phase1: Phase1Data;
+  phase2: Phase2Data;
   limitations: string[];
 };

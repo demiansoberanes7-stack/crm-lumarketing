@@ -1,10 +1,12 @@
-import { and, eq, gte, isNull, lt, notInArray } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type {
   AdvisorRow,
   AlertRow,
   ConversationRow,
+  CustomerValueRow,
+  RentalRow,
   SourceLeadRow,
   StageEventRow,
   Window,
@@ -297,4 +299,124 @@ export async function queryHeadlines(
     wins: rows.filter((row) => row.kind === "won").length,
     revenueCents: rows.filter((row) => row.kind === "won").reduce((sum, row) => sum + (row.amountCents ?? 0), 0),
   };
+}
+
+/** Fase 2 — insumos de valor por cliente. Todo agregado en TS para no mezclar monedas. */
+export async function queryCustomerValue(
+  organizationId: string,
+  admin: boolean,
+  userId: string
+): Promise<CustomerValueRow[]> {
+  const offers = await getDb()
+    .select({
+      contactId: schema.propertyOffer.contactId,
+      amountCents: schema.propertyOffer.currentAmountCents,
+      rateBps: schema.catalogProduct.commissionRateBps,
+    })
+    .from(schema.propertyOffer)
+    .innerJoin(schema.contact, eq(schema.propertyOffer.contactId, schema.contact.id))
+    .innerJoin(schema.catalogProduct, eq(schema.propertyOffer.propertyId, schema.catalogProduct.id))
+    .where(and(
+      scoped(schema.propertyOffer.organizationId, organizationId),
+      eq(schema.propertyOffer.status, "aceptada"),
+      admin ? undefined : eq(schema.contact.assignedUserId, userId)
+    ))
+    .limit(ROW_LIMIT);
+
+  const rentals = await getDb()
+    .select({
+      contactId: schema.rentalContract.contactId,
+      monthlyRentCents: schema.rentalContract.monthlyRent,
+      status: schema.rentalContract.status,
+    })
+    .from(schema.rentalContract)
+    .where(and(
+      scoped(schema.rentalContract.organizationId, organizationId),
+      admin ? undefined : eq(schema.rentalContract.assignedUserId, userId)
+    ))
+    .limit(ROW_LIMIT);
+
+  const contacts = await getDb()
+    .select({ id: schema.contact.id, name: schema.contact.name, updatedAt: schema.contact.updatedAt })
+    .from(schema.contact)
+    .where(and(
+      scoped(schema.contact.organizationId, organizationId),
+      admin ? undefined : eq(schema.contact.assignedUserId, userId)
+    ))
+    .limit(ROW_LIMIT);
+
+  const referrals = await getDb()
+    .select({ contactId: schema.attributionEvent.contactId })
+    .from(schema.attributionEvent)
+    .where(and(
+      scoped(schema.attributionEvent.organizationId, organizationId),
+      eq(schema.attributionEvent.source, "referido")
+    ))
+    .limit(ROW_LIMIT);
+
+  const referralCounts = new Map<string, number>();
+  for (const row of referrals) {
+    if (!row.contactId) continue;
+    referralCounts.set(row.contactId, (referralCounts.get(row.contactId) ?? 0) + 1);
+  }
+  const byContact = new Map<string, CustomerValueRow>();
+  for (const contact of contacts) {
+    byContact.set(contact.id, {
+      contactId: contact.id,
+      name: contact.name,
+      purchases: 0,
+      purchaseCents: 0,
+      commissionCents: 0,
+      rentals: 0,
+      mrrCents: 0,
+      referrals: referralCounts.get(contact.id) ?? 0,
+      lastActivityAt: contact.updatedAt,
+    });
+  }
+  for (const offer of offers) {
+    if (!offer.contactId) continue;
+    const row = byContact.get(offer.contactId);
+    if (!row) continue;
+    row.purchases++;
+    row.purchaseCents += offer.amountCents ?? 0;
+    row.commissionCents += Math.round(((offer.amountCents ?? 0) * (offer.rateBps ?? 0)) / 10_000);
+  }
+  for (const rental of rentals) {
+    if (!rental.contactId) continue;
+    const row = byContact.get(rental.contactId);
+    if (!row || rental.status !== "vigente") continue;
+    row.rentals++;
+    row.mrrCents += rental.monthlyRentCents ?? 0;
+  }
+  return [...byContact.values()];
+}
+
+/** Fase 2 — contratos de renta con último pago conocido. */
+export async function queryRentals(
+  organizationId: string,
+  admin: boolean,
+  userId: string
+): Promise<RentalRow[]> {
+  const lastPayment = sql<Date | null>`(
+    select max(${schema.payment.fecha})
+    from ${schema.payment}
+    inner join ${schema.charge} on ${schema.charge.id} = ${schema.payment.chargeId}
+    where ${schema.charge.rentalContractId} = ${schema.rentalContract.id}
+  )`;
+  return getDb()
+    .select({
+      contractId: schema.rentalContract.id,
+      contactId: schema.rentalContract.contactId,
+      propertyId: schema.rentalContract.inventoryId,
+      monthlyRentCents: schema.rentalContract.monthlyRent,
+      endDate: schema.rentalContract.endDate,
+      status: schema.rentalContract.status,
+      lastPaymentAt: lastPayment,
+    })
+    .from(schema.rentalContract)
+    .where(and(
+      scoped(schema.rentalContract.organizationId, organizationId),
+      admin ? undefined : eq(schema.rentalContract.assignedUserId, userId)
+    ))
+    .limit(ROW_LIMIT);
 }

@@ -119,6 +119,20 @@ export function RealEstateSection({ period }: { period: string }) {
     id: alert.id,
     "días": alert.ageDays,
   }));
+  const customerRows = data.phase2.customers.slice(0, 20).map((customer) => ({
+    cliente: customer.name,
+    compras: customer.purchases,
+    rentas: customer.rentals,
+    "valor MXN": Math.round(customer.lifetimeValueCents / 100),
+    segmento: customer.segment,
+    prioridad: customer.priority ? "sí" : "no",
+  }));
+  const rentalRows = data.phase2.rentals.customers.slice(0, 20).map((rental) => ({
+    contrato: rental.contractId,
+    "renta MXN": Math.round(rental.monthlyRentCents / 100),
+    vencimiento: rental.endDate ? new Date(rental.endDate).toLocaleDateString("es-MX") : "sin fecha",
+    riesgo: rental.risk ? "alto" : "bajo",
+  }));
 
   return (
     <div className="space-y-4 p-4 sm:p-5">
@@ -133,6 +147,8 @@ export function RealEstateSection({ period }: { period: string }) {
       <MiniTable title="Leads por fuente y tasa de cierre" rows={sourceRows} />
       <MiniTable title="Rendimiento por asesor" rows={advisorRows} />
       <MiniTable title="Alertas operativas" rows={alertRows} />
+      <MiniTable title="Valor del cliente y segmentación" rows={customerRows} />
+      <MiniTable title="Cartera de rentas" rows={rentalRows} />
     </div>
   );
 }

@@ -1,9 +1,11 @@
 import { safePercent } from "@/server/metrics/compute";
 import {
   buildAlerts,
+  buildCustomerValues,
   buildAdvisorScorecards,
   buildFunnel,
   buildResponseSummary,
+  buildRentalPortfolio,
   buildSourceCloseRates,
   buildWindow,
   card,
@@ -12,7 +14,9 @@ import {
   queryAdvisors,
   queryAlerts,
   queryConversations,
+  queryCustomerValue,
   queryHeadlines,
+  queryRentals,
   querySourceLeads,
   queryStageEvents,
 } from "./query";
@@ -46,7 +50,7 @@ export async function getRealEstateAnalytics(
   const window = buildWindow(period, now);
   const { admin, userId } = scope;
 
-  const [events, sourceLeads, conversations, advisors, alerts, current, previous] = await Promise.all([
+  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows] = await Promise.all([
     queryStageEvents(organizationId, window, admin, userId),
     querySourceLeads(organizationId, window, admin, userId),
     queryConversations(organizationId, window, admin, userId),
@@ -54,6 +58,8 @@ export async function getRealEstateAnalytics(
     queryAlerts(organizationId, now, admin, userId),
     queryHeadlines(organizationId, window, admin, userId),
     queryHeadlines(organizationId, { ...window, from: window.prevFrom, to: window.prevTo }, admin, userId),
+    queryCustomerValue(organizationId, admin, userId),
+    queryRentals(organizationId, admin, userId),
   ]);
 
   const funnel = buildFunnel(events);
@@ -61,6 +67,8 @@ export async function getRealEstateAnalytics(
   const response = buildResponseSummary(dedupe(conversations));
   const scorecards = buildAdvisorScorecards(advisors, new Map());
   const operationalAlerts = buildAlerts(alerts);
+  const customers = buildCustomerValues(customerRows, now);
+  const rentals = buildRentalPortfolio(rentalRows, now);
 
   const closeRate = safePercent(current.wins, current.leads);
   const previousCloseRate = safePercent(previous.wins, previous.leads);
@@ -166,6 +174,62 @@ export async function getRealEstateAnalytics(
         source: "catalog_product, property_offer",
         phase: 1,
       }),
+      card({
+        id: "mrr",
+        title: "Ingreso recurrente mensual",
+        definition: "Suma de rentas mensuales de contratos vigentes.",
+        decision: "Conocer la base estable de ingresos antes de invertir en adquisición.",
+        value: rentals.mrrCents,
+        unit: "currency",
+        previous: null,
+        action: rentals.mrrCents > 0
+          ? "Proteger la cartera vigente: revisar vencimientos y riesgo de renovación."
+          : "Aún no hay contratos vigentes; esta métrica se activa al capturar rentas.",
+        available: rentals.activeContracts > 0,
+        reason: rentals.activeContracts === 0 ? "Sin contratos vigentes" : undefined,
+        source: "rental_contract.monthly_rent, rental_contract.status",
+        phase: 2,
+      }),
+      card({
+        id: "contratos_por_vencer",
+        title: "Contratos por vencer (60 días)",
+        definition: "Contratos vigentes con fin en los próximos 60 días.",
+        decision: "Anticipar renovaciones y evitar vacancia.",
+        value: rentals.expiringSoon,
+        unit: "count",
+        previous: null,
+        action: rentals.expiringSoon > 0 ? "Iniciar conversación de renovación con esos inquilinos." : "Sin vencimientos próximos.",
+        available: true,
+        source: "rental_contract.end_date",
+        phase: 2,
+      }),
+      card({
+        id: "riesgo_renovacion",
+        title: "Riesgo de no renovación",
+        definition: "Contratos por vencer sin pago registrado en los últimos 45 días.",
+        decision: "Priorizar gestiones de cobro y renovación.",
+        value: rentals.renewalRisk,
+        unit: "count",
+        previous: null,
+        action: rentals.renewalRisk > 0 ? "Contactar primero estos contratos: vencen pronto y no hay pago reciente." : "Sin riesgo detectado en la ventana.",
+        available: true,
+        source: "rental_contract, charge, payment",
+        phase: 2,
+      }),
+      card({
+        id: "clientes_prioritarios",
+        title: "Clientes con atención prioritaria",
+        definition: "Clientes de alto valor o dormidos con valor acumulado.",
+        decision: "Repartir la agenda diaria de seguimiento.",
+        value: customers.filter((customer) => customer.priority).length,
+        unit: "count",
+        previous: null,
+        action: "Llamar primero a clientes de alto valor y reactivar los dormidos.",
+        available: customers.length > 0,
+        reason: customers.length === 0 ? "Sin clientes con valor computable" : undefined,
+        source: "property_offer, rental_contract, contact, attribution_event",
+        phase: 2,
+      }),
     ],
     phase1: {
       funnel,
@@ -173,6 +237,10 @@ export async function getRealEstateAnalytics(
       response,
       advisors: scorecards,
       alerts: operationalAlerts,
+    },
+    phase2: {
+      customers,
+      rentals,
     },
     limitations: [
       "Histogramas y agregados son del proceso actual; se recalculan por periodo.",

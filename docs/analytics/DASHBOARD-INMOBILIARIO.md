@@ -51,3 +51,20 @@ Además se añadió `visita` a `src/lib/agenda/activity-types.ts` para no depend
 ### Cómo se actualiza
 
 Cada petición consulta PostgreSQL directamente (sin caché) y devuelve `{period, window, scope, generatedAt, cards, phase1, limitations}`. No se mezclan periodos: la comparación usa una ventana previa de la misma longitud.
+
+## Fase 2 — Valor del cliente
+
+| Métrica | Definición y decisión | Fórmula | Origen / frecuencia | Asesor | Administrador | Acción sugerida | Límite |
+|---|---|---|---|---|---|---|---|
+| **Valor del cliente** | Comisión estimada por compras + 12 × renta mensual. Prioriza la agenda de atención. | `purchaseCents + commissionCents + 12 × mrrCents`; comisión = `current_amount_cents × commission_rate_bps ÷ 10000` | `property_offer`, `catalog_product`, `rental_contract`, `contact`; cada petición | Solo sus clientes | Todos | Llamar primero a los de mayor valor | Comisión **estimada**, no liquidada; no hay tabla de comisiones |
+| **Inversionista recurrente** | Cliente con ≥2 compras aceptadas. Detecta perfil para ofrecer nuevas propiedades. | `purchases >= 2` | `property_offer`; cada petición | Solo sus clientes | Todos | Ofrecer inventario nuevo antes que a clientes ocasionales | Requiere ofertas en estado `aceptada` |
+| **Cliente dormido con potencial** | Cliente con valor >0 y sin actividad en 90 días. Decide reactivación. | `lifetimeValue > 0 && now − contact.updated_at > 90d` | `contact.updated_at`; cada petición | Solo sus clientes | Todos | Reactivar con una propiedad acorde a su historial | `contact.updated_at` es proxy de actividad; no registra visitas ni mensajes |
+| **Alto valor** | Cliente en el cuartil superior de valor. Define quién merece trato preferente. | `lifetimeValue >= percentil 75 de valores positivos` | Agregado en memoria; cada petición | Solo sus clientes | Todos | Asignar seguimiento nominal del dueño del negocio | Con <4 clientes con valor, el umbral se considera no aplicable |
+| **Ingreso recurrente mensual (MRR)** | Suma de rentas de contratos vigentes. Mide base ingresos estable. | `sum(monthly_rent) WHERE status='vigente'` | `rental_contract`; cada petición | Solo sus contratos | Todos | Proteger la cartera vigente | Moneda única MXN; no se mezclan currencies |
+| **Vencimientos próximos** | Contratos vigentes que terminan en ≤60 días. Anticipa vacancia. | `0 <= end_date − now <= 60d` | `rental_contract.end_date`; cada petición | Solo sus contratos | Todos | Iniciar renovación | Sin fecha = no computable, se reporta "sin fecha" |
+| **Riesgo de no renovación** | Contrato por vencer sin pago en 45 días. Prioriza cobranza. | `expiring && (now − max(payment.fecha) > 45d)` | `rental_contract`, `charge`, `payment`; cada petición | Solo sus contratos | Todos | Contactar al inquilino y al responsable | Sin pagos registrados se marca riesgo, no "sin dato" |
+| **Atención prioritaria** | Unión de alto valor y dormidos con valor. Ordena la agenda diaria. | `priority = alto_valor || dormido_potencial` | Agregado en memoria; cada petición | Solo sus clientes | Todos | Trabajar primero esta lista | No considera urgencia de obra ni tenga deuda |
+
+### Cambios de esquema de la Fase 2
+
+Ninguno. Se usan columnas existentes: `property_offer.current_amount_cents`, `catalog_product.commission_rate_bps`, `rental_contract.*`, `payment.fecha`, `contact.updated_at` y `attribution_event.source='referido'`.

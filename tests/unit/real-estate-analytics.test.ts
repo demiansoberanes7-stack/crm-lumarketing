@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  buildCustomerValues,
   buildFunnel,
   buildResponseSummary,
+  buildRentalPortfolio,
   buildSourceCloseRates,
   buildWindow,
   card,
@@ -103,5 +105,66 @@ describe("fase 1 — analítica descriptiva", () => {
     expect(source).toContain("withBusinessContext");
     expect(source).toContain("authorizationScope");
     expect(source).toContain("admin: readScope.mode === \"all\"");
+  });
+});
+
+describe("fase 2 — valor del cliente y rentas", () => {
+  const now = new Date("2026-06-01T00:00:00.000Z");
+  const base = {
+    name: "Cliente",
+    purchases: 0,
+    purchaseCents: 0,
+    commissionCents: 0,
+    rentals: 0,
+    mrrCents: 0,
+    referrals: 0,
+    lastActivityAt: now,
+  };
+
+  it("el valor del cliente suma comisión estimada y doce meses de renta", () => {
+    const rows = [
+      { ...base, contactId: "c1", purchases: 2, purchaseCents: 1_000_000, commissionCents: 40_000, mrrCents: 15_000 },
+      { ...base, contactId: "c2", purchases: 1, purchaseCents: 500_000, commissionCents: 20_000 },
+    ];
+    const values = buildCustomerValues(rows, now);
+    expect(values[0]).toMatchObject({
+      contactId: "c1",
+      lifetimeValueCents: 1_220_000,
+      segment: "inversionista_recurrente",
+      priority: false,
+    });
+  });
+
+  it("marca dormido con valor y cliente de alto valor por cuartil", () => {
+    const rows = Array.from({ length: 5 }, (_, index) => ({
+      ...base,
+      contactId: `c${index}`,
+      purchaseCents: (index + 1) * 100_000,
+      commissionCents: 0,
+      lastActivityAt: index === 0 ? new Date("2025-01-01T00:00:00.000Z") : now,
+    }));
+    const values = buildCustomerValues(rows, now);
+    expect(values.find((item) => item.contactId === "c0")).toMatchObject({
+      segment: "dormido_potencial",
+      priority: true,
+    });
+    expect(values.some((item) => item.segment === "alto_valor")).toBe(true);
+  });
+
+  it("el riesgo de renovación exige vencimiento cercano y pago ausente", () => {
+    const portfolio = buildRentalPortfolio([
+      {
+        contractId: "rc1", contactId: "c1", propertyId: "p1", monthlyRentCents: 15_000,
+        endDate: "2026-06-15", status: "vigente",
+        lastPaymentAt: new Date("2026-05-01T00:00:00.000Z"),
+      },
+      {
+        contractId: "rc2", contactId: "c2", propertyId: "p2", monthlyRentCents: 20_000,
+        endDate: "2026-06-15", status: "vigente",
+        lastPaymentAt: null,
+      },
+    ], now);
+    expect(portfolio).toMatchObject({ activeContracts: 2, mrrCents: 35_000, expiringSoon: 2, renewalRisk: 1 });
+    expect(portfolio.customers.find((item) => item.contractId === "rc2")?.risk).toBe(true);
   });
 });
