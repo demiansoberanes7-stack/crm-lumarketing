@@ -1,58 +1,29 @@
 import { z } from "zod";
-import { apiError, parseBody, withPermission } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
+import { authorizeContact, authorizeResource } from "@/lib/auth/resource-access";
+import { withBusinessContext } from "@/lib/tenant/request-context";
 import {
   deleteContact,
   getContactById,
-  getContactStage,
-  serializeContact,
+  getContactDetail,
+  ensureContactInPipeline,
+  moveContactToStage,
   updateContact,
-} from "@/server/contacts";
-import { ensureContactInPipeline } from "@/server/leads/contact-pipeline";
-import { getDb, schema } from "@/lib/db";
-import { and, eq } from "drizzle-orm";
-import { scoped } from "@/lib/db/tenant";
-import { canManageTeam } from "@/lib/auth/team-roles";
-import { updateLead } from "@/server/leads/service";
+} from "@/modules/contacts/public";
+import {
+  contactUpdateStatus,
+  leadMoveStatus,
+} from "@/modules/contacts/presentation/contact-http";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export const GET = withPermission("contacts:access", async (session, _req: Request, ctx: Params) => {
+export const GET = withBusinessContext("contacts:access", async (tenant, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
-  const contact = await getContactById(session.organizationId, id);
-  if (
-    !contact ||
-    (!canManageTeam(session.role) && contact.assignedUserId !== session.userId)
-  ) return apiError(404, "not_found", "Contacto no encontrado");
-  const stageRow = await getContactStage(session.organizationId, id);
-  const [assigned] = contact.assignedUserId
-    ? await getDb().select({ name: schema.user.name })
-      .from(schema.member)
-      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
-      .where(and(
-        scoped(schema.member.organizationId, session.organizationId),
-        eq(schema.member.userId, contact.assignedUserId)
-      )).limit(1)
-    : [];
-  return Response.json({
-    contact: serializeContact(
-      contact,
-      stageRow?.stage.name ?? null,
-      (stageRow?.lead.priority ?? null) as "alta" | "media" | "baja" | null,
-      stageRow?.lead.amountCents ?? null,
-      assigned?.name ?? null
-    ),
-    stage: stageRow
-      ? {
-          id: stageRow.stage.id,
-          name: stageRow.stage.name,
-          position: stageRow.stage.position,
-          kind: stageRow.stage.kind,
-        }
-      : null,
-    lead: stageRow ? { id: stageRow.lead.id } : null,
-  });
+  const detail = await getContactDetail(tenant, id);
+  if (!detail) return apiError(404, "not_found", "Contacto no encontrado");
+  return Response.json(detail);
 });
 
 const patchSchema = z.object({
@@ -97,18 +68,27 @@ const patchSchema = z.object({
   stageId: z.string().min(1).optional(),
 });
 
-export const PATCH = withPermission("contacts:access", async (session, req: Request, ctx: Params) => {
+export const PATCH = withBusinessContext("contacts:access", async (tenant, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
-  const current = await getContactById(session.organizationId, id);
-  if (
-    !current ||
-    (!canManageTeam(session.role) && current.assignedUserId !== session.userId)
-  ) return apiError(404, "not_found", "Contacto no encontrado");
-  if (!canManageTeam(session.role) && body.data.assignedUserId !== undefined) {
-    return apiError(403, "forbidden", "Solo administración puede reasignar clientes.");
+  const current = await getContactById(tenant.organizationId, id);
+  const access = authorizeContact(tenant, "update", {
+    organizationId: tenant.organizationId,
+    assignedUserId: current?.assignedUserId ?? null,
+  });
+  if (!current || !access.allowed) return apiError(404, "not_found", "Contacto no encontrado");
+  if (body.data.assignedUserId !== undefined) {
+    const reassignment = authorizeResource(tenant, {
+      permission: "contacts:write",
+      resource: { organizationId: tenant.organizationId, assignedUserId: body.data.assignedUserId },
+      managersOnly: true,
+      deniedMessage: "Solo administración puede reasignar clientes.",
+    });
+    if (!reassignment.allowed) {
+      return apiError(403, "forbidden", reassignment.message);
+    }
   }
   if (body.data.commissionRateBps !== undefined) {
     return apiError(422, "field_retired", "La comisión se configura desde el inventario.");
@@ -120,52 +100,32 @@ export const PATCH = withPermission("contacts:access", async (session, req: Requ
   const { estado, stageId, ...contactPatch } = body.data;
 
   // Misma fuente que el MCP: identidad, ficha, compra y la nota derivada de
-  // cambios en notas viven en un solo lugar (server/contacts.ts).
-  const result = await updateContact({
-    organizationId: session.organizationId,
-    actorUserId: session.userId,
+  // cambios en notas viven en un solo caso de uso.
+  const result = await updateContact(tenant, {
     contactId: id,
     ...contactPatch,
     isCustomer: estado === undefined ? undefined : estado === "cliente",
   });
   if (!result.ok) {
-    const status = result.code === "not_found" ? 404 : result.code === "duplicate" ? 409 : 422;
-    return apiError(status, result.code, result.message);
+    return apiError(contactUpdateStatus(result.code), result.code, result.message);
   }
 
   if (estado && !result.contact.isDraft) {
-    const pipeline = await ensureContactInPipeline({
-      organizationId: session.organizationId,
-      actorUserId: session.userId,
-      contactId: id,
-      pipeline: estado === "cliente" ? "clientes" : "prospectos",
-    });
+    const pipeline = await ensureContactInPipeline(
+      tenant,
+      id,
+      estado === "cliente" ? "clientes" : "prospectos"
+    );
     if (!pipeline.ok) {
       return apiError(422, "pipeline_sync_failed", pipeline.message);
     }
   }
 
   if (stageId && !result.contact.isDraft) {
-    const db = getDb();
     const desiredPipeline = (estado ?? result.contact.estado) === "cliente" ? "clientes" : "prospectos";
-    const [lead] = await db.select({ id: schema.lead.id })
-      .from(schema.lead)
-      .innerJoin(schema.pipelineStage, eq(schema.pipelineStage.id, schema.lead.stageId))
-      .where(and(
-        scoped(schema.lead.organizationId, session.organizationId,
-          eq(schema.lead.contactId, id), eq(schema.lead.isPrimary, true)),
-        eq(schema.pipelineStage.pipeline, desiredPipeline)
-      )).limit(1);
-    if (!lead) return apiError(422, "no_primary_opportunity", "El cliente no tiene una oportunidad principal en ese pipeline.");
-    const moved = await updateLead({
-      organizationId: session.organizationId,
-      actorUserId: session.userId,
-      leadId: lead.id,
-      stageId,
-    });
+    const moved = await moveContactToStage(tenant, id, desiredPipeline, stageId);
     if (!moved.ok) {
-      const status = moved.code === "not_found" ? 404 : moved.code === "invalid_stage" ? 422 : 409;
-      return apiError(status, moved.code, moved.message);
+      return apiError(leadMoveStatus(moved.code), moved.code, moved.message);
     }
   }
 
@@ -173,10 +133,16 @@ export const PATCH = withPermission("contacts:access", async (session, req: Requ
 });
 
 /** DELETE — eliminar contacto permanentemente */
-export const DELETE = withPermission("contacts:access", async (session, _req: Request, ctx: Params) => {
-  if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede eliminar clientes.");
+export const DELETE = withBusinessContext("contacts:access", async (tenant, _req: Request, ctx: Params) => {
+  const access = authorizeContact(
+    tenant,
+    "delete",
+    { organizationId: tenant.organizationId },
+    "Solo administración puede eliminar clientes."
+  );
+  if (!access.allowed) return apiError(403, "forbidden", access.message);
   const { id } = await ctx.params;
-  const result = await deleteContact(session.organizationId, id);
+  const result = await deleteContact(tenant, id);
   if (!result.ok) return apiError(404, result.code, result.message);
   return Response.json({ deleted: true });
 });

@@ -4,6 +4,7 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 import { getDb, schema } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
 import { scoped } from "@/lib/db/tenant";
+import { notifyConnectCatalogChange } from "@/server/connect/catalog-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -33,5 +34,6 @@ export const DELETE = withPermission("catalog:access", async (session, _req: Req
   }
   const result = await deleteProductImage(session.organizationId, imageId);
   if (!result.ok) return apiError(404, result.code, result.message);
+  if (result.productId) void notifyConnectCatalogChange(session.organizationId, result.productId, "fotos.cambiadas");
   return Response.json({ ok: true });
 });

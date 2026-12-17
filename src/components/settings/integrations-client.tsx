@@ -214,7 +214,7 @@ export function IntegrationsClient() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-text-3">Integraciones · WordPress</p>
-          <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold">Lumark Connect <ShieldCheck size={20} className="text-brand-text" /></h1>
+          <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold">Conexión a WordPress <ShieldCheck size={20} className="text-brand-text" /></h1>
           <p className="mt-1 max-w-2xl text-sm text-text-2">Escribe la URL de tu sitio WordPress y genera una clave. Pega esa clave en el plugin y listo.</p>
         </div>
         {state?.plugin.downloadUrl ? (
@@ -278,7 +278,7 @@ export function IntegrationsClient() {
               </button>
             </div>
             <p className="mt-2 text-xs text-text-3">
-              Permisos: lectura de inventario, fotos y precios; sin escritura. Campos públicos: {CONNECT_DEFAULT_FIELDS.length}. Permisos concedidos: {CONNECT_DEFAULT_PERMISSIONS.length}.
+              El plugin solo lee propiedades autorizadas. «Crear prospectos» recibe solicitudes de formularios con consentimiento y no permite editar propiedades. Campos públicos: {CONNECT_DEFAULT_FIELDS.length}. Permisos concedidos al conectar: {CONNECT_DEFAULT_PERMISSIONS.length}.
             </p>
           </section>
 

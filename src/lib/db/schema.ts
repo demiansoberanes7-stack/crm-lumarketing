@@ -10,6 +10,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -260,6 +261,11 @@ export const contact = pgTable(
     maritalStatus: varchar("marital_status", { length: 30 }),
     ficha: jsonb("ficha"),
     source: varchar("source", { length: 20 }),
+    /** Formulario de la landing (Portafolio Propiedades). */
+    email: varchar("email", { length: 255 }),
+    creditType: varchar("creditType", { length: 50 }),
+    budget: varchar("budget", { length: 255 }),
+    zoneOfInterest: varchar("zoneOfInterest", { length: 255 }),
     /** Producto comprado, solo cuando `source = 'compra'`. */
     purchaseProduct: varchar("purchase_product", { length: 255 }),
     /** Fecha de la compra, solo cuando `source = 'compra'`. */
@@ -689,6 +695,66 @@ export const automationExecution = pgTable(
     uniqueIndex("automation_execution_active_uq")
       .on(t.organizationId, sql`coalesce(${t.conversationId}, '')`, t.ruleId)
       .where(sql`${t.status} IN ('queued', 'running')`),
+  ]
+);
+
+/** Workflow definition owned by one tenant; versions live in automation_workflow_version. */
+export const automationWorkflow = pgTable(
+  "automation_workflow",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Stable ID already used by the visual editor and legacy flow JSON. */
+    workflowKey: varchar("workflow_key", { length: 80 }).notNull(),
+    name: varchar("name", { length: 120 }).notNull(),
+    state: varchar("state", { length: 20 }).notNull().default("draft"),
+    draftVersion: integer("draft_version"),
+    publishedVersion: integer("published_version"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    updatedBy: varchar("updated_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("automation_workflow_org_key_uq").on(t.organizationId, t.workflowKey),
+    uniqueIndex("automation_workflow_org_id_uq").on(t.organizationId, t.id),
+    index("automation_workflow_org_state_idx").on(t.organizationId, t.state, t.updatedAt),
+    check("automation_workflow_state_check", sql`${t.state} IN ('draft', 'active', 'paused', 'archived')`),
+    check("automation_workflow_draft_version_check", sql`${t.draftVersion} IS NULL OR ${t.draftVersion} > 0`),
+    check("automation_workflow_published_version_check", sql`${t.publishedVersion} IS NULL OR ${t.publishedVersion} > 0`),
+  ]
+);
+
+/** Immutable published graph snapshots and the single editable draft per workflow. */
+export const automationWorkflowVersion = pgTable(
+  "automation_workflow_version",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    workflowId: varchar("workflow_id", { length: 255 }).notNull(),
+    version: integer("version").notNull(),
+    state: varchar("state", { length: 20 }).notNull(),
+    definition: jsonb("definition").$type<Record<string, unknown>>().notNull(),
+    definitionSha256: varchar("definition_sha256", { length: 64 }).notNull(),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    publishedAt: timestamp("published_at"),
+  },
+  (t) => [
+    foreignKey({
+      name: "automation_workflow_version_tenant_fk",
+      columns: [t.organizationId, t.workflowId],
+      foreignColumns: [automationWorkflow.organizationId, automationWorkflow.id],
+    }).onDelete("cascade"),
+    uniqueIndex("automation_workflow_version_org_flow_version_uq").on(t.organizationId, t.workflowId, t.version),
+    uniqueIndex("automation_workflow_version_single_draft_uq").on(t.organizationId, t.workflowId).where(sql`${t.state} = 'draft'`),
+    index("automation_workflow_version_org_state_idx").on(t.organizationId, t.state, t.createdAt),
+    check("automation_workflow_version_positive_check", sql`${t.version} > 0`),
+    check("automation_workflow_version_state_check", sql`${t.state} IN ('draft', 'published', 'superseded')`),
   ]
 );
 
@@ -1649,6 +1715,10 @@ export const catalogProduct = pgTable(
     index("catalog_product_org_idx").on(t.organizationId),
     index("catalog_product_org_tipo_idx").on(t.organizationId, t.tipo),
     index("catalog_product_org_assigned_idx").on(t.organizationId, t.assignedUserId),
+    check(
+      "catalog_product_estado_check",
+      sql`${t.estado} IN ('disponible', 'reservado', 'vendido', 'rentado', 'retirado', 'borrador')`
+    ),
   ]
 );
 
@@ -4047,6 +4117,28 @@ export const connectIntegration = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
     lastSyncAt: timestamp("last_sync_at"),
+    /** Estado verificable de la conexión para el Integration Hub. */
+    connectionState: jsonb("connection_state").$type<{
+      connectedAt?: string | null;
+      lastCheckedAt?: string | null;
+      status: "connected" | "disconnected" | "error" | "pending";
+      details?: { error?: string; responseTimeMs?: number; lastEvent?: string } | null;
+    }>().notNull().default({ connectedAt: null, lastCheckedAt: null, status: "pending", details: null }),
+    /** Algoritmo de firma para validación de webhooks. */
+    signatureAlgorithm: varchar("signature_algorithm", { length: 32 }).notNull().default("hmac-sha256"),
+    /** Configuración de normalización de payloads entrantes. */
+    payloadNormalization: jsonb("payload_normalization").$type<{
+      normalizeNumbers: boolean;
+      normalizeEmails: boolean;
+      dateFormat: string;
+      excludeFields: string[];
+    }>().notNull().default({ normalizeNumbers: true, normalizeEmails: true, dateFormat: "YYYY-MM-DD", excludeFields: [] }),
+    /** Momento en que se recibió el último evento. */
+    lastEventAt: timestamp("last_event_at"),
+    /** Contador de eventos totales recibidos. */
+    eventCount: integer("event_count").notNull().default(0),
+    /** Contador de eventos duplicados filtrados. */
+    duplicateEventsFiltered: integer("duplicate_events_filtered").notNull().default(0),
   },
   (t) => [
     uniqueIndex("connect_integration_org_public_uq").on(t.organizationId, t.publicId),
@@ -4151,4 +4243,148 @@ export const contractDocument = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [index("contract_document_org_created_idx").on(t.organizationId, t.createdAt)]
+);
+
+/**
+ * Bitácora de auditoría empresarial: quién (persona, agente o sistema) hizo
+ * qué sobre qué recurso, cuándo, con qué resultado y bajo qué correlación.
+ * `metadata` solo lleva contexto saneado; nunca contraseñas, tokens ni
+ * credenciales completas.
+ */
+export const businessAuditLog = pgTable(
+  "business_audit_log",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** user | agent | system */
+    actorType: varchar("actor_type", { length: 20 }).notNull().default("system"),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    /** Nombre del agente o etiqueta del actor cuando no es un usuario. */
+    actorLabel: varchar("actor_label", { length: 255 }),
+    action: varchar("action", { length: 120 }).notNull(),
+    resourceType: varchar("resource_type", { length: 60 }).notNull(),
+    resourceId: varchar("resource_id", { length: 255 }),
+    /** success | failure | denied */
+    result: varchar("result", { length: 20 }).notNull().default("success"),
+    correlationId: varchar("correlation_id", { length: 255 }),
+    metadata: jsonb("metadata"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("business_audit_log_org_created_idx").on(t.organizationId, t.createdAt),
+    index("business_audit_log_org_resource_idx").on(t.organizationId, t.resourceType, t.resourceId),
+    index("business_audit_log_correlation_idx").on(t.correlationId),
+  ]
+);
+
+/**
+ * Outbox transaccional: el evento se inserta en la MISMA transacción que
+ * modifica la entidad. Un worker separado lo publica y registra el resultado.
+ */
+export const businessEventOutbox = pgTable(
+  "business_event_outbox",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    eventId: varchar("event_id", { length: 255 }).notNull(),
+    type: varchar("type", { length: 80 }).notNull(),
+    version: integer("version").notNull(),
+    source: varchar("source", { length: 20 }).notNull(),
+    correlationId: varchar("correlation_id", { length: 255 }),
+    occurredAt: timestamp("occurred_at").notNull(),
+    aggregateType: varchar("aggregate_type", { length: 60 }).notNull(),
+    aggregateId: varchar("aggregate_id", { length: 255 }).notNull(),
+    payload: jsonb("payload").notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    errorClass: varchar("error_class", { length: 20 }),
+    lockedAt: timestamp("locked_at"),
+    lockedUntil: timestamp("locked_until"),
+    workerId: varchar("worker_id", { length: 255 }),
+    lastAttemptAt: timestamp("last_attempt_at"),
+    nextAttemptAt: timestamp("next_attempt_at"),
+    publishedAt: timestamp("published_at"),
+    deadLetteredAt: timestamp("dead_lettered_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("business_event_outbox_org_event_uq").on(t.organizationId, t.eventId),
+    index("business_event_outbox_pending_idx").on(t.organizationId, t.status, t.nextAttemptAt),
+    index("business_event_outbox_aggregate_idx").on(t.organizationId, t.aggregateType, t.aggregateId),
+    index("business_event_outbox_lease_idx").on(t.status, t.lockedUntil),
+  ]
+);
+
+export const businessEventOutboxAttempt = pgTable(
+  "business_event_outbox_attempt",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    outboxId: varchar("outbox_id", { length: 255 })
+      .notNull()
+      .references(() => businessEventOutbox.id, { onDelete: "cascade" }),
+    attempt: integer("attempt").notNull(),
+    status: varchar("status", { length: 20 }).notNull(),
+    errorClass: varchar("error_class", { length: 20 }),
+    error: text("error"),
+    workerId: varchar("worker_id", { length: 255 }),
+    startedAt: timestamp("started_at").notNull().defaultNow(),
+    finishedAt: timestamp("finished_at"),
+  },
+  (t) => [
+    index("business_event_attempt_org_idx").on(t.organizationId, t.startedAt),
+    uniqueIndex("business_event_attempt_uq").on(t.outboxId, t.attempt),
+  ]
+);
+
+export const businessEventConsumerCursor = pgTable(
+  "business_event_consumer_cursor",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    consumerId: varchar("consumer_id", { length: 80 }).notNull(),
+    eventId: varchar("event_id", { length: 255 }).notNull(),
+    processedAt: timestamp("processed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("business_event_consumer_uq").on(t.organizationId, t.consumerId, t.eventId),
+    index("business_event_consumer_org_idx").on(t.organizationId, t.consumerId),
+  ]
+);
+
+export const businessEventOutboxDeadLetter = pgTable(
+  "business_event_outbox_dead_letter",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    outboxId: varchar("outbox_id", { length: 255 })
+      .notNull()
+      .references(() => businessEventOutbox.id, { onDelete: "cascade" }),
+    eventId: varchar("event_id", { length: 255 }).notNull(),
+    type: varchar("type", { length: 80 }).notNull(),
+    version: integer("version").notNull(),
+    payload: jsonb("payload").notNull(),
+    errorClass: varchar("error_class", { length: 20 }).notNull(),
+    error: text("error").notNull(),
+    attempts: integer("attempts").notNull(),
+    failedAt: timestamp("failed_at").notNull().defaultNow(),
+    retriedAt: timestamp("retried_at"),
+  },
+  (t) => [
+    uniqueIndex("business_event_dead_letter_uq").on(t.organizationId, t.outboxId),
+    index("business_event_dead_letter_org_idx").on(t.organizationId, t.failedAt),
+  ]
 );

@@ -4,6 +4,7 @@ import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
 import { currentDiagnosticCorrelationId, withDiagnosticCorrelation } from "@/server/diagnostics/context";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
+import { recordUnifiedAudit } from "@/server/audit/unified";
 import { runAgentTurn } from "@/server/ai/pipeline";
 
 const POLL_MS = 1_000;
@@ -116,6 +117,15 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
       async () => runAgentTurn(claimed.conversationId),
       claimed.correlationId ?? claimed.id
     );
+    await recordUnifiedAudit({
+      organizationId: claimed.organizationId,
+      actor: { type: "agent", id: claimed.id, label: "agente" },
+      action: "agent.turn_completed",
+      resourceType: "agent_turn",
+      resourceId: claimed.id,
+      correlationId: claimed.correlationId ?? claimed.id,
+      metadata: { conversationId: claimed.conversationId, sourceMessageId: claimed.sourceMessageId },
+    });
     await finishAgentTurn(claimed.id, "completed");
     const [latestInbound] = await db.select({ id: schema.message.id })
       .from(schema.message)
@@ -145,6 +155,19 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
       }).where(and(eq(schema.agentTurn.id, claimedId), eq(schema.agentTurn.status, "running")));
       const [failedTurn] = await getDb().select().from(schema.agentTurn).where(eq(schema.agentTurn.id, claimedId)).limit(1);
       if (failedTurn) {
+        await recordUnifiedAudit({
+          organizationId: failedTurn.organizationId,
+          actor: { type: "agent", id: failedTurn.id, label: "agente" },
+          action: "agent.turn_failed",
+          resourceType: "agent_turn",
+          resourceId: failedTurn.id,
+          result: "failure",
+          correlationId: failedTurn.correlationId ?? failedTurn.id,
+          metadata: {
+            conversationId: failedTurn.conversationId,
+            error: error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300),
+          },
+        });
         await withDiagnosticCorrelation(() => recordDiagnostic({
           organizationId: failedTurn.organizationId,
           source: "ai",

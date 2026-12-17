@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiError, withOwner } from "@/lib/api";
+import { isMarketingIntegrationProvider } from "@/lib/integrations/registry";
 import { getIntegration, type IntegrationProvider } from "@/server/integrations";
 import {
   testGa4ConnectionState,
@@ -29,9 +30,6 @@ const Body = z.object({
   serviceAccountJson: z.string().max(100_000).optional(),
 });
 
-const PROVIDERS = ["google_ads", "meta_ads", "ga4"] as const;
-type Provider = (typeof PROVIDERS)[number];
-
 /** Solo lo no vacío del body manda: un campo en blanco no pisa lo guardado. */
 function merge(
   stored: Record<string, unknown>,
@@ -49,8 +47,8 @@ function merge(
 
 export const POST = withOwner(
   async (session, req: Request, { params }: { params: Promise<{ provider: string }> }) => {
-    const provider = (await params).provider as Provider;
-    if (!PROVIDERS.includes(provider)) {
+    const provider = (await params).provider;
+    if (!isMarketingIntegrationProvider(provider)) {
       return apiError(404, "not_found", "Proveedor no soportado");
     }
 

@@ -11,8 +11,8 @@ import {
   WEBCHAT_TEXT_MAX,
   WEBCHAT_VISITOR_PATTERN,
 } from "@/lib/webchat";
-import { ingestInboundMessage } from "@/server/inbox/ingest";
-import { WEB_PREFIX } from "@/server/inbox/identity";
+import { ingestInboundMessage } from "@/modules/conversations/public";
+import { WEB_PREFIX } from "@/modules/conversations/public";
 import { maybeRunAgentTurn } from "@/server/ai/trigger";
 import { findWebchatOrganization } from "@/server/webchat/settings";
 

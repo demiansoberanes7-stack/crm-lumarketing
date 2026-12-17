@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret, encryptSecret, sealSecret, unsealSecret } from "@/lib/crypto";
+import { secretLast4 as vaultLast4 } from "@/lib/credentials/vault";
 import { pickUnambiguousOrgRow } from "@/server/zernio/account-ref";
 
 /**
@@ -138,7 +139,7 @@ export async function markInstagramReconnectRequired(
 }
 
 export function tokenLast4(token: string): string {
-  return token.slice(-4);
+  return vaultLast4(token);
 }
 
 /** Elimina las credenciales de Instagram de una organización. */

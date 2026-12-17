@@ -1499,7 +1499,7 @@ export function CatalogClient({
                         <Label htmlFor="prod-estado">Estatus comercial</Label>
                         <select id="prod-estado" aria-label="Estado de la ficha" className={SELECT_CLASS} value={form.estado} onChange={(e) => setForm((f) => ({ ...f, estado: e.target.value as typeof f.estado }))}>
                           {form.tipo === "inmueble" ? <>
-                            {!(["disponible", "apartado", "rentado"] as string[]).includes(form.estado) && <option value={form.estado} disabled>{statusLabel(form.estado)} · No disponible</option>}
+                            {!(["disponible", "reservado", "vendido"] as string[]).includes(form.estado) && <option value={form.estado} disabled>{statusLabel(form.estado)} · No disponible</option>}
                             <option value="disponible">Venta</option>
                             <option value="reservado">Apartado</option>
                             <option value="vendido">Vendido</option>

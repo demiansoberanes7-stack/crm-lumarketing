@@ -28,7 +28,10 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 vi.mock("@/lib/db/tenant", () => ({ scoped: mocks.scoped }));
-vi.mock("@/server/contacts", () => ({ getContactById: mocks.getContactById }));
+vi.mock("@/modules/contacts/public", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/contacts/public")>()),
+  getContactById: mocks.getContactById,
+}));
 vi.mock("@/server/inbox/lead-activity", () => ({ createLeadForContact: mocks.createLeadForContact }));
 vi.mock("@/server/leads/service", () => ({
   updateLead: mocks.updateLead,

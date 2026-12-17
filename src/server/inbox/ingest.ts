@@ -690,13 +690,37 @@ export async function ingestInboundMessage(input: {
   }
 
   if (!isDuplicate && automationText) {
-    void import("@/server/automation-flows/service")
-      .then(({ runFlowsForMessage }) => runFlowsForMessage({
-        organizationId,
-        conversationId: conversation.id,
-        contactId: contact.id,
-        text: automationText,
-      }))
+    // Prompt 38: el disparo se prepara contra el catálogo versionado. El motor
+    // solo ejecuta flujos publicados activos del tenant del evento; el camino
+    // legacy queda intacto salvo por este filtro/tenant + dedupe explícitos.
+    void Promise.all([
+      import("@/server/automation-flows/service"),
+      import("@/lib/events/business"),
+      import("@/server/automation-triggers"),
+    ])
+      .then(async ([{ runFlowsForMessage }, { createBusinessEvent }, { prepareAutomationTrigger }]) => {
+        const event = createBusinessEvent({
+          type: "message.received",
+          organizationId,
+          source: "webhook",
+          correlationId: null,
+          payload: {
+            messageId: message.id,
+            conversationId: conversation.id,
+            channel: conversation.channel,
+            contactId: contact.id,
+            text: automationText,
+          },
+        });
+        const dispatch = prepareAutomationTrigger(event, organizationId);
+        if (!dispatch || dispatch.duplicate || dispatch.registration.status !== "executable") return;
+        return runFlowsForMessage({
+          organizationId,
+          conversationId: conversation.id,
+          contactId: contact.id,
+          text: automationText,
+        });
+      })
       .catch((err) => console.error("[automation-flows] falló la evaluación del mensaje:", err));
   }
 

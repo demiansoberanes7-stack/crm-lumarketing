@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
-import { canManageTeam } from "@/lib/auth/team-roles";
-import { archiveUserPipeline, createUserPipeline, listVisiblePipelines } from "@/server/pipelines";
+import { authorizeManagerRole } from "@/lib/auth/resource-access";
+import { archiveUserPipeline, createUserPipeline, listVisiblePipelines } from "@/modules/leads/public";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +30,9 @@ const createSchema = z.object({
 
 /** Solo administradores crean pipelines; sin `stages` nace con las etapas sugeridas. */
 export const POST = withAuth(async (session, req: Request) => {
-  if (!canManageTeam(session.role)) {
-    return apiError(403, "forbidden", "Solo los administradores pueden crear pipelines");
+  const createAccess = authorizeManagerRole(session.role, "Solo los administradores pueden crear pipelines");
+  if (!createAccess.allowed) {
+    return apiError(403, "forbidden", createAccess.message);
   }
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
@@ -47,8 +48,9 @@ export const POST = withAuth(async (session, req: Request) => {
 
 /** Archiva un pipeline personal; los pipelines del sistema nunca se eliminan. */
 export const DELETE = withAuth(async (session, req: Request) => {
-  if (!canManageTeam(session.role)) {
-    return apiError(403, "forbidden", "Solo los administradores pueden eliminar pipelines");
+  const deleteAccess = authorizeManagerRole(session.role, "Solo los administradores pueden eliminar pipelines");
+  if (!deleteAccess.allowed) {
+    return apiError(403, "forbidden", deleteAccess.message);
   }
 
   const key = new URL(req.url).searchParams.get("pipeline")?.trim();

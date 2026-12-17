@@ -1,12 +1,13 @@
-import { withAuth } from "@/lib/api";
+import { apiError } from "@/lib/api";
 import { CHANNEL_LABEL, isChannel, type Channel } from "@/lib/channels";
-import { listConversations } from "@/server/inbox/queries";
-import { canManageTeam } from "@/lib/auth/team-roles";
+import { listConversations } from "@/modules/conversations/public";
+import { authorizationScope } from "@/lib/auth/resource-access";
+import { withBusinessContext } from "@/lib/tenant/request-context";
 import { errorCode } from "@/server/diagnostics/redact";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withBusinessContext("conversations:access", async (tenant, req: Request) => {
   const url = new URL(req.url);
   const sinceParam = url.searchParams.get("since");
   const since = sinceParam ? new Date(sinceParam) : undefined;
@@ -14,29 +15,26 @@ export const GET = withAuth(async (session, req: Request) => {
   // 053: el desplegable de envío de cotizaciones pide sólo un canal.
   const channelParam = url.searchParams.get("channel");
   if (channelParam !== null && !isChannel(channelParam)) {
-    return Response.json(
-      {
-        error: {
-          code: "invalid_channel",
-          message: `Canal desconocido: ${channelParam}. Usa uno de ${Object.keys(CHANNEL_LABEL).join(", ")}`,
-        },
-      },
-      { status: 400 }
+    return apiError(
+      400,
+      "invalid_channel",
+      `Canal desconocido: ${channelParam}. Usa uno de ${Object.keys(CHANNEL_LABEL).join(", ")}`
     );
   }
+  const readScope = authorizationScope(tenant, "conversations:read");
 
   try {
     const conversations = await listConversations(
-      session.organizationId,
+      tenant.organizationId,
       since && !Number.isNaN(since.getTime()) ? since : undefined,
       channelParam ? (channelParam as Channel) : undefined,
-      { userId: session.userId, admin: canManageTeam(session.role) }
+      { userId: tenant.userId, admin: readScope.mode === "all" }
     );
     return Response.json({ conversations });
   } catch (error) {
     const code = errorCode(error);
     console.error("[inbox] conversation list query failed", {
-      organizationId: session.organizationId,
+      organizationId: tenant.organizationId,
       databaseCode: code,
     });
     throw error;

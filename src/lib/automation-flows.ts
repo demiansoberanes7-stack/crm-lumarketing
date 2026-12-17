@@ -1,13 +1,13 @@
 export const FLOW_NODE_TYPES = ["trigger", "condition", "action"] as const;
 export type FlowNodeType = (typeof FLOW_NODE_TYPES)[number];
 
-export const FLOW_TRIGGERS = ["message_keyword", "new_lead", "stage_change"] as const;
+export const FLOW_TRIGGERS = ["message_keyword", "new_lead", "contact_created", "stage_change"] as const;
 export type FlowTrigger = (typeof FLOW_TRIGGERS)[number];
 
 export const FLOW_CONDITIONS = ["keyword", "status", "stage"] as const;
 export type FlowCondition = (typeof FLOW_CONDITIONS)[number];
 
-export const FLOW_ACTIONS = ["send_product", "reply", "set_status", "add_note", "move_stage", "send_email"] as const;
+export const FLOW_ACTIONS = ["send_product", "reply", "set_status", "assign_owner", "add_note", "move_stage", "send_email"] as const;
 export type FlowAction = (typeof FLOW_ACTIONS)[number];
 
 export type FlowNodeConfig = {
@@ -15,6 +15,7 @@ export type FlowNodeConfig = {
   text?: string;
   productId?: string;
   status?: "activo" | "pausado" | "cerrado" | "perdido" | null;
+  assignedUserId?: string | null;
   stageId?: string;
   delayMinutes?: number;
   emailAccountId?: string;

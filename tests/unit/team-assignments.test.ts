@@ -8,11 +8,15 @@ const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "ut
 describe("responsables de clientes y registros relacionados", () => {
   it("asigna el contacto a un miembro válido y muestra su responsable en la cartera", () => {
     const api = read("src", "app", "api", "contacts", "route.ts");
-    const service = read("src", "server", "contacts.ts");
+    const service = [
+      read("src", "modules", "contacts", "application", "create-contact.ts"),
+      read("src", "modules", "contacts", "application", "update-contact.ts"),
+      read("src", "modules", "contacts", "application", "serialize-contact.ts"),
+    ].join("\n");
     const client = read("src", "components", "contacts", "contacts-client.tsx");
     const pipeline = read("src", "app", "api", "pipeline", "board", "route.ts");
     expect(api).toContain("assignedUserId");
-    expect(service).toContain("validateProjectMember(input.organizationId, input.assignedUserId)");
+    expect(service).toContain("validateMember(ctx.organizationId, input.assignedUserId)");
     expect(service).toContain("assignedUserName");
     expect(client).toContain("Responsable del cliente");
     expect(client).toContain("<ModuleSearch");

@@ -6,7 +6,8 @@ Este archivo distingue trabajo pendiente real de checklists históricos o planti
 
 - Node 24.22.3 y pnpm 11.5.0 vía Corepack están disponibles. En la revisión del
   flujo de proyectos/PDFs pasaron `db:guard`, `typecheck`, `lint` y `build`; las
-  272 suites / 2369 pruebas pasan con `vitest run --maxWorkers=4`. `pnpm test`
+  272 suites / 2369 pruebas pasan con `vitest run --maxWorkers=4`. Tras el trabajo
+  de arquitectura el conjunto creció a 284 suites / 2437 pruebas. `pnpm test`
   sin límite de workers mostró timeouts intermitentes en pruebas de IA/cotizador;
   las mismas pruebas afectadas pasan al ejecutarse aisladamente y el conjunto
   completo pasa con cuatro workers.
@@ -16,7 +17,10 @@ Este archivo distingue trabajo pendiente real de checklists históricos o planti
 - `scripts/e2e-projects-tasks.mjs` pasó las verificaciones de proyectos, tareas,
   expedientes y PDF (incluidos encabezado, avance, IDs y logo) hasta la limpieza
   final, donde falló la creación de una nota de contacto. No se considera una
-  ejecución E2E completa; esa falla queda pendiente de aislar.
+  ejecución E2E completa. El trabajo posterior tocó notas de contacto, así que
+  debe re-ejecutarse antes de cerrar o descartar la falla (`specs/025`).
+  Reintento posterior: el guard rechazó la ejecución porque `DATABASE_URL` no
+  apunta a la base aislada `zorro_test`; no se tocó ninguna base.
 - Docker Desktop está disponible. El plugin 2.6.1 se instaló y activó en una
   instancia temporal WordPress/PHP 8.3 + MariaDB 11; la prueba multiinstancia
   contra dos organizaciones de CRM permanece pendiente.

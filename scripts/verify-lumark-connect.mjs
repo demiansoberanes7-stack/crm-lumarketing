@@ -9,6 +9,33 @@ const root = path.resolve(import.meta.dirname, "..");
 const pluginDir = path.join(root, "plugin", "lumark-connect");
 const zip = path.join(root, "public", "plugin", "lumark-connect.zip");
 const failures = [];
+function phpBraceBalance(source) {
+  let state = "code";
+  let quote = "";
+  let escaped = false;
+  let balance = 0;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    const next = source[i + 1];
+    if (state === "code") {
+      if (char === "/" && next === "/") { state = "line"; i++; }
+      else if (char === "#") state = "line";
+      else if (char === "/" && next === "*") { state = "block"; i++; }
+      else if (char === "'" || char === '"' || char === "`") { state = "string"; quote = char; escaped = false; }
+      else if (char === "{") balance++;
+      else if (char === "}") balance--;
+    } else if (state === "line") {
+      if (char === "\n") state = "code";
+    } else if (state === "block") {
+      if (char === "*" && next === "/") { state = "code"; i++; }
+    } else if (state === "string") {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === quote) state = "code";
+    }
+  }
+  return balance;
+}
 const files = [
   "lumark-connect.php",
   "admin/class-lumark-admin.php",
@@ -29,9 +56,8 @@ for (const file of files) {
 }
 for (const file of files.filter((f) => f.endsWith(".php"))) {
   const source = readFileSync(path.join(pluginDir, file), "utf8");
-  const opens = (source.match(/\{/g) ?? []).length;
-  const closes = (source.match(/\}/g) ?? []).length;
-  if (opens !== closes) failures.push(`${file}: llaves ${opens}/${closes}`);
+  const balance = phpBraceBalance(source);
+  if (balance !== 0) failures.push(`${file}: balance de llaves ${balance}`);
   if (!source.startsWith("<?php")) failures.push(`${file}: falta apertura PHP`);
 }
 const all = files.filter((f) => f.endsWith(".php"))

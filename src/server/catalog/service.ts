@@ -4,6 +4,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { hasInventoryCode, inventoryCodeFromId } from "@/lib/catalog/code";
 import type { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
+import { notifyConnectCatalogChange } from "@/server/connect/catalog-sync";
 
 type CatalogEstado = (typeof INVENTARIO_ESTADOS)[number];
 
@@ -71,6 +72,7 @@ export async function createCatalogProduct(
     assignedUserId: input.assignedUserId,
     changedBy: input.actorUserId ?? null,
   });
+  void notifyConnectCatalogChange(input.organizationId, id, "propiedad.creada");
   return { id };
 }
 
@@ -159,6 +161,7 @@ export async function updateCatalogProduct(
     assignedUserId: input.assignedUserId ?? null,
     changedBy: input.actorUserId ?? null,
   });
+  void notifyConnectCatalogChange(input.organizationId, input.productId, "propiedad.actualizada");
   return { ok: true };
 }
 

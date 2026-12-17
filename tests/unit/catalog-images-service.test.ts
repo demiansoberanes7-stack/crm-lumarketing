@@ -257,15 +257,16 @@ describe("setPrimaryProductImage", () => {
     // índice único parcial revienta la operación con un 23505 falso.
     state.selects = [[{ productId: PRODUCT }]];
     expect(await setPrimaryProductImage(ORG, "pimg_2")).toEqual({ ok: true });
-    expect(state.updates).toHaveLength(2);
+    expect(state.updates).toHaveLength(3);
     expect(state.updates[0]).toEqual({ isPrimary: false });
     expect(state.updates[1]).toMatchObject({ isPrimary: true });
+    expect(state.updates[2]).toMatchObject({ updatedAt: expect.any(Date) });
   });
 
   it("acepta el producto de la ruta para no tocar la tira de otro ficha", async () => {
     state.selects = [[{ productId: PRODUCT }]];
     expect(await setPrimaryProductImage(ORG, "pimg_2", PRODUCT)).toEqual({ ok: true });
-    expect(state.updates).toHaveLength(2);
+    expect(state.updates).toHaveLength(3);
   });
 
   it("una imagen de otro negocio no mueve nada", async () => {
@@ -305,7 +306,7 @@ describe("deleteProductImage", () => {
     ], []];
     mkdirSync(join(root, ORG, "catalog"), { recursive: true });
     writeFileSync(join(root, ORG, "catalog", "pimg_1.png"), "foto");
-    expect(await deleteProductImage(ORG, "pimg_1")).toEqual({ ok: true });
+    expect(await deleteProductImage(ORG, "pimg_1")).toEqual({ ok: true, productId: PRODUCT });
     expect(filesEnCatalogo()).toEqual([]);
   });
 

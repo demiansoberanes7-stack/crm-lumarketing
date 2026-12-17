@@ -6,6 +6,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { recordAuditEvent } from "@/server/audit/service";
 
 export const dynamic = "force-dynamic";
 
@@ -79,15 +80,25 @@ export const POST = withOwner(async (session, req: Request) => {
   }
 
   const db = getDb();
+  const memberId = newId("member");
   await db
     .insert(schema.member)
     .values({
-      id: newId("member"),
+      id: memberId,
       organizationId: session.organizationId,
       userId: newUserId,
       role: body.data.role,
     })
     .onConflictDoNothing();
+
+  await recordAuditEvent({
+    organizationId: session.organizationId,
+    actor: { userId: session.userId },
+    action: "permission.member_added",
+    resourceType: "member",
+    resourceId: memberId,
+    metadata: { targetUserId: newUserId, role: body.data.role },
+  });
 
   return Response.json({ ok: true }, { status: 201 });
 });
@@ -133,8 +144,9 @@ export const DELETE = withOwner(async (session, req: Request) => {
     .from(schema.member)
     .where(eq(schema.member.userId, target.userId));
 
+  const accountDeleted = (memberships?.count ?? 0) <= 1;
   try {
-    if ((memberships?.count ?? 0) > 1) {
+    if (!accountDeleted) {
       await db.delete(schema.member).where(eq(schema.member.id, target.id));
     } else {
       await db.delete(schema.user).where(eq(schema.user.id, target.userId));
@@ -143,6 +155,15 @@ export const DELETE = withOwner(async (session, req: Request) => {
     console.error("[settings/team] Baja de miembro falló:", err);
     return apiError(409, "member_delete_failed", "No se pudo eliminar el miembro. Vuelve a intentarlo.");
   }
+
+  await recordAuditEvent({
+    organizationId: session.organizationId,
+    actor: { userId: session.userId },
+    action: "permission.member_removed",
+    resourceType: "member",
+    resourceId: target.id,
+    metadata: { targetUserId: target.userId, role: target.role, accountDeleted },
+  });
 
   return Response.json({ ok: true });
 });

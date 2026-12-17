@@ -1,8 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
-import { withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { canManageTeam } from "@/lib/auth/team-roles";
+import { authorizationScope } from "@/lib/auth/resource-access";
+import { withBusinessContext } from "@/lib/tenant/request-context";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
  * necesitan la cifra: antes se descargaba la lista entera de conversaciones
  * solo para sumarla en el cliente.
  */
-export const GET = withAuth(async (session) => {
+export const GET = withBusinessContext("conversations:access", async (tenant) => {
+  const readScope = authorizationScope(tenant, "conversations:read");
   const db = getDb();
   const rows = await db
     .select({
@@ -22,10 +23,10 @@ export const GET = withAuth(async (session) => {
     .where(and(
       scoped(
         schema.conversation.organizationId,
-        session.organizationId,
+        tenant.organizationId,
         eq(schema.conversation.isTest, false)
       ),
-      canManageTeam(session.role) ? undefined : eq(schema.contact.assignedUserId, session.userId)
+      readScope.mode === "all" ? undefined : eq(schema.contact.assignedUserId, tenant.userId)
     ));
   return Response.json({ unread: rows[0]?.unread ?? 0 });
 });

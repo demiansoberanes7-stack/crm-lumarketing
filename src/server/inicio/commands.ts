@@ -8,7 +8,7 @@ import { scoped } from "@/lib/db/tenant";
 import { buildCopilotContext } from "@/server/copilot-context";
 import { queryDashboard } from "@/server/dashboard/query";
 import { addContactNote, createContact, updateContact } from "@/server/contacts";
-import { moveLeadToStage } from "@/server/leads/stage-history";
+import { moveLeadToStage } from "@/modules/leads/public";
 import { sendText } from "@/server/inbox/send";
 import { sendProductToConversation } from "@/server/catalog/send";
 import { createQuote, sendQuote } from "@/server/quotes/service";

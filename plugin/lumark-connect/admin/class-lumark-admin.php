@@ -6,7 +6,7 @@ final class Lumark_Connect_Admin {
 
     private const TABS = [
         'inicio' => 'Inicio',
-        'conexion' => 'Conexión',
+        'conexion' => 'Conexión a WordPress',
         'permisos' => 'Permisos y campos',
         'inventario' => 'Inventario',
         'diseno' => 'Diseño',
@@ -29,7 +29,7 @@ final class Lumark_Connect_Admin {
     }
 
     public function menu(): void {
-        add_menu_page(__('Lumark Connect', 'lumark-connect'), __('Lumark Connect', 'lumark-connect'),
+        add_menu_page(__('Conexión a WordPress', 'lumark-connect'), __('Conexión a WordPress', 'lumark-connect'),
             'manage_options', self::SLUG, [$this, 'page'], 'dashicons-admin-links', 58);
     }
 
@@ -37,6 +37,9 @@ final class Lumark_Connect_Admin {
         if (!str_contains($hook, self::SLUG)) return;
         wp_enqueue_style('lumark-connect-admin', LUMARK_CONNECT_URL . 'assets/lumark-admin.css', [], LUMARK_CONNECT_VERSION);
         wp_enqueue_script('lumark-connect-admin', LUMARK_CONNECT_URL . 'assets/lumark-admin.js', [], LUMARK_CONNECT_VERSION, true);
+        if (sanitize_key(wp_unslash($_GET['tab'] ?? '')) === 'diseno') {
+            wp_add_inline_style('lumark-connect-admin', Lumark_Connect_Render::scoped_styles());
+        }
     }
 
     public function handle(): void {
@@ -125,20 +128,28 @@ final class Lumark_Connect_Admin {
         }
 
         $changes = [];
-        foreach (['timeout' => 15, 'sync_interval' => 300, 'columns' => 3] as $key => $default) {
+        foreach (['timeout' => 15, 'sync_interval' => 300] as $key => $default) {
             if (isset($_POST[$key])) $changes[$key] = max(1, min(86400, (int) wp_unslash($_POST[$key])));
         }
-        foreach (['button_text', 'font_family', 'title_font_family', 'font_size', 'image_ratio', 'border_radius', 'box_shadow', 'spacing'] as $key) {
+        foreach (['columns' => [1, 6], 'tablet_columns' => [1, 4], 'mobile_columns' => [1, 2]] as $key => [$min, $max]) {
+            if (isset($_POST[$key])) $changes[$key] = max($min, min($max, (int) wp_unslash($_POST[$key])));
+        }
+        foreach (['button_text', 'font_family', 'title_font_family', 'font_size', 'image_ratio', 'border_radius', 'box_shadow', 'spacing', 'style_mode', 'card_border_style'] as $key) {
             if (isset($_POST[$key])) $changes[$key] = sanitize_text_field(wp_unslash($_POST[$key]));
         }
-        foreach (['primary_color', 'secondary_color', 'price_color', 'title_color', 'text_color', 'button_text_color'] as $key) {
+        foreach (['primary_color', 'secondary_color', 'price_color', 'title_color', 'text_color', 'button_text_color', 'card_border_color'] as $key) {
             if (!isset($_POST[$key])) continue;
             $color = sanitize_hex_color(wp_unslash($_POST[$key]));
             if ($color) $changes[$key] = $color;
         }
-        foreach (['font_size' => [12, 22], 'border_radius' => [0, 32], 'spacing' => [8, 48]] as $key => [$min, $max]) {
+        foreach ([
+            'font_size' => [12, 22], 'border_radius' => [0, 32], 'spacing' => [8, 48],
+            'card_border_width' => [0, 8], 'card_padding' => [8, 40], 'content_width' => [800, 1600],
+        ] as $key => [$min, $max]) {
             if (isset($_POST[$key])) $changes[$key] = max($min, min($max, (int) wp_unslash($_POST[$key]))) . 'px';
         }
+        if (isset($changes['style_mode']) && !in_array($changes['style_mode'], ['theme', 'custom'], true)) unset($changes['style_mode']);
+        if (isset($changes['card_border_style']) && !in_array($changes['card_border_style'], ['solid', 'dashed', 'none'], true)) unset($changes['card_border_style']);
         $fontFamilies = ['Poppins, sans-serif', 'inherit', 'Arial, Helvetica, sans-serif', 'Inter, Arial, sans-serif', 'Georgia, serif', 'Verdana, sans-serif', 'system-ui, sans-serif'];
         if (isset($changes['font_family']) && !in_array($changes['font_family'], $fontFamilies, true)) unset($changes['font_family']);
         if (isset($changes['title_font_family']) && !in_array($changes['title_font_family'], $fontFamilies, true)) unset($changes['title_font_family']);
@@ -229,7 +240,7 @@ final class Lumark_Connect_Admin {
             return;
         }
         echo '<header class="lumark-header">';
-        echo '<div><p class="lumark-eyebrow">INTEGRACIÓN OFICIAL · LUMARK CRM</p><h1>Lumark Connect</h1>'
+        echo '<div><p class="lumark-eyebrow">INTEGRATION HUB · WORDPRESS</p><h1>Conexión a WordPress</h1>'
             . '<p class="lumark-lead">Los catálogos seleccionados de cada instancia Lumark CRM, sincronizados de forma segura.</p></div>';
         echo '<span class="lumark-pill">' . esc_html($this->status_label()) . '</span></header>';
         echo '<nav class="lumark-tabs">';
@@ -279,8 +290,8 @@ final class Lumark_Connect_Admin {
     }
 
     private function welcome(): void {
-        echo '<header class="lumark-header"><div><p class="lumark-eyebrow">LUMARK CONNECT</p>'
-            . '<h1>Conecta tu sitio con Lumark CRM</h1>'
+        echo '<header class="lumark-header"><div><p class="lumark-eyebrow">INTEGRATION HUB · WORDPRESS</p>'
+            . '<h1>Conexión a WordPress</h1>'
             . '<p class="lumark-lead">Conecta los inventarios que cada dueño haya autorizado para publicar en tu sitio.</p></div></header>';
         if (isset($_GET['lc_notice'])) {
             printf('<div class="notice notice-%s is-dismissible"><p>%s</p></div>',
@@ -436,8 +447,10 @@ final class Lumark_Connect_Admin {
 
     private function tab_diseno(): void {
         $s = Lumark_Connect_Permissions::settings();
-        echo '<h2>Diseño</h2><p class="lumark-hint">Ajusta colores, tipografía y medidas del inventario.</p><div class="lumark-design">';
+        echo '<h2>Diseño del catálogo</h2><p class="lumark-hint">Configura tarjetas y fichas; los cambios se limitan al contenedor de Lumark Connect y no alteran los estilos del tema.</p><div class="lumark-design">';
         echo '<div class="lumark-design-form">';
+        echo '<label class="lumark-field"><span>' . esc_html__('Estilos', 'lumark-connect') . '</span><select name="style_mode" data-design-setting="style_mode"><option value="theme" ' . selected((string) ($s['style_mode'] ?? 'custom'), 'theme', false) . '>' . esc_html__('Heredar estilos del tema activo', 'lumark-connect') . '</option><option value="custom" ' . selected((string) ($s['style_mode'] ?? 'custom'), 'custom', false) . '>' . esc_html__('Usar estilos personalizados', 'lumark-connect') . '</option></select></label>';
+        echo '<div class="lumark-custom-style-settings" data-custom-style-settings>';
         foreach ([
             'primary_color' => ['label' => __('Color primario', 'lumark-connect'), 'default' => '#0f3d3e'],
             'secondary_color' => ['label' => __('Color secundario', 'lumark-connect'), 'default' => '#b98a4b'],
@@ -445,6 +458,7 @@ final class Lumark_Connect_Admin {
             'title_color' => ['label' => __('Color de títulos', 'lumark-connect'), 'default' => '#0f3d3e'],
             'text_color' => ['label' => __('Color del texto', 'lumark-connect'), 'default' => '#5b6670'],
             'button_text_color' => ['label' => __('Color del texto del botón de contacto', 'lumark-connect'), 'default' => '#b98a4b'],
+            'card_border_color' => ['label' => __('Color de borde', 'lumark-connect'), 'default' => '#e7e9ed'],
         ] as $key => $setting) {
             $color = sanitize_hex_color((string) ($s[$key] ?? $setting['default'])) ?: $setting['default'];
             printf('<label class="lumark-field"><span>%s</span><span class="lumark-color-control"><input type="color" name="%s" data-design-color="%s" value="%s"><input type="text" data-color-text="%s" value="%s" maxlength="7" aria-label="%s HEX"></span></label>',
@@ -480,16 +494,39 @@ final class Lumark_Connect_Admin {
         $this->range('font_size', __('Tamaño de texto', 'lumark-connect'), (int) ($s['font_size'] ?? 15), 12, 22, 'px');
         $this->range('spacing', __('Espacio entre tarjetas y secciones', 'lumark-connect'), (int) ($s['spacing'] ?? 16), 8, 48, 'px');
         $this->range('border_radius', __('Redondeo de tarjetas y botones', 'lumark-connect'), (int) ($s['border_radius'] ?? 12), 0, 32, 'px');
+        $this->range('card_border_width', __('Grosor del borde', 'lumark-connect'), (int) ($s['card_border_width'] ?? 1), 0, 8, 'px');
+        $this->range('card_padding', __('Espaciado interior de tarjetas', 'lumark-connect'), (int) ($s['card_padding'] ?? 20), 8, 40, 'px');
+        $this->range('content_width', __('Ancho máximo de la ficha', 'lumark-connect'), (int) ($s['content_width'] ?? 1240), 800, 1600, 'px');
+        echo '<label class="lumark-field"><span>' . esc_html__('Estilo del borde', 'lumark-connect') . '</span><select name="card_border_style" data-design-setting="card_border_style">';
+        foreach (['solid' => __('Continuo', 'lumark-connect'), 'dashed' => __('Discontinuo', 'lumark-connect'), 'none' => __('Sin borde', 'lumark-connect')] as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['card_border_style'] ?? 'solid'), $value, false), esc_html($label));
+        echo '</select></label>';
         echo '<label class="lumark-field"><span>' . esc_html__('Proporción de fotografías', 'lumark-connect') . '</span><select name="image_ratio" data-design-setting="image_ratio">';
         foreach (['4 / 3' => 'Horizontal 4:3', '1 / 1' => 'Cuadrada 1:1', '3 / 2' => 'Horizontal 3:2', '16 / 9' => 'Panorámica 16:9'] as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['image_ratio'] ?? '4 / 3'), $value, false), esc_html($label));
         echo '</select></label>';
         echo '<label class="lumark-field"><span>' . esc_html__('Sombra', 'lumark-connect') . '</span><select name="box_shadow" data-design-setting="box_shadow">';
         foreach (['none' => 'Sin sombra', '0 2px 12px rgba(0,0,0,.08)' => 'Suave', '0 8px 28px rgba(18,30,48,.12)' => 'Media', '0 14px 38px rgba(18,30,48,.16)' => 'Pronunciada'] as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['box_shadow'] ?? '0 2px 12px rgba(0,0,0,.08)'), $value, false), esc_html($label));
         echo '</select></label>';
+        echo '</div>';
+        $this->number('tablet_columns', __('Columnas en tablet', 'lumark-connect'), (int) ($s['tablet_columns'] ?? 2));
+        $this->number('mobile_columns', __('Columnas en móvil', 'lumark-connect'), (int) ($s['mobile_columns'] ?? 1));
         printf('<label class="lumark-field"><span>%s</span><input name="button_text" data-design-setting="button_text" value="%s" maxlength="40"></label>', esc_html__('Texto del botón de contacto', 'lumark-connect'), esc_attr((string) ($s['button_text'] ?? __('Consultar por WhatsApp', 'lumark-connect'))));
         $this->number('columns', __('Columnas', 'lumark-connect'), (int) ($s['columns'] ?? 3));
-        echo '<label class="lumark-field"><span>' . esc_html__('CSS personalizado', 'lumark-connect') . '</span><textarea name="custom_css" rows="5">' . esc_textarea((string) ($s['custom_css'] ?? '')) . '</textarea></label>';
-        echo '</div></div>';
+        echo '<label class="lumark-field lumark-custom-css" data-custom-style-settings><span>' . esc_html__('CSS personalizado (se limita al plugin)', 'lumark-connect') . '</span><textarea name="custom_css" rows="5">' . esc_textarea((string) ($s['custom_css'] ?? '')) . '</textarea></label>';
+        echo '</div><aside class="lumark-preview-panel"><h3>' . esc_html__('Vista previa del catálogo', 'lumark-connect') . '</h3><p class="lumark-hint">';
+        $previewItems = Lumark_Connect_Sync::items();
+        $preview = $previewItems[0] ?? null;
+        echo $preview ? esc_html__('Vista previa con una ficha sincronizada desde el CRM.', 'lumark-connect') : esc_html__('Aún no hay una ficha sincronizada; mostramos una demostración visual.', 'lumark-connect');
+        echo '</p><div class="lumark-preview-devices" role="group" aria-label="' . esc_attr__('Tamaño de vista previa', 'lumark-connect') . '">';
+        foreach (['desktop' => __('Escritorio', 'lumark-connect'), 'tablet' => __('Tablet', 'lumark-connect'), 'mobile' => __('Móvil', 'lumark-connect')] as $device => $label) {
+            printf('<button type="button" class="button" data-preview-device-button="%s" aria-pressed="%s">%s</button>', esc_attr($device), $device === 'desktop' ? 'true' : 'false', esc_html($label));
+        }
+        echo '</div><div class="lumark-preview-frame" data-preview-frame data-preview-device="desktop"><div class="lumark-root" data-lumark-preview-root style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '"><div class="lumark-inventory lumark-cols-' . (int) max(1, min(6, (int) ($s['columns'] ?? 3))) . '">';
+        if ($preview) {
+            echo Lumark_Connect_Render::card((array) $preview);
+        } else {
+            echo '<article class="lumark-card"><div class="lumark-card__media"><div class="lumark-card__placeholder"><span aria-hidden="true">▧</span><span>Vista demostrativa</span></div></div><div class="lumark-card__body"><h3 class="lumark-card__title">Casa demostrativa</h3><p class="lumark-card__description">La vista previa refleja proporciones, colores y espaciado.</p><p class="lumark-card__price">$4,250,000 MXN</p><ul class="lumark-card__highlights"><li>Recámaras <strong>3</strong></li><li>Baños <strong>2</strong></li></ul><a class="lumark-card__link" href="#">Consultar</a></div></article>';
+        }
+        echo '</div></div></div></aside></div>';
     }
 
     private function tab_whatsapp(): void {

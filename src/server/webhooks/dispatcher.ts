@@ -9,6 +9,7 @@ import { eq, and } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret } from "@/lib/crypto";
+import { signHmacSha256 } from "@/lib/integrations/outbound";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { validateWebhookUrl } from "./url";
 
@@ -48,29 +49,6 @@ export type WebhookEvent =
   | "email.sent"
   /** Prueba manual desde Ajustes · Webhooks · "Probar envío". */
   | "webhook.test";
-
-/** Firma HMAC-SHA256 */
-function signPayload(
-  payload: string,
-  secret: string
-): Promise<string> {
-  const encoder = new TextEncoder();
-  const keyData = encoder.encode(secret);
-  const data = encoder.encode(payload);
-
-  // Usar crypto.subtle para HMAC-SHA256
-  return crypto.subtle
-    .importKey("raw", keyData, { name: "HMAC", hash: "SHA-256" }, false, [
-      "sign",
-    ])
-    .then((key) => crypto.subtle.sign("HMAC", key, data))
-    .then((sig) => {
-      const arr = new Uint8Array(sig);
-      return Array.from(arr)
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-    });
-}
 
 export type DeliveryResult = {
   deliveryId: string;
@@ -151,7 +129,7 @@ export async function deliverWebhook(
       iv: webhook.secretIv,
       tag: webhook.secretTag,
     });
-    signature = await signPayload(body, secret);
+    signature = await signHmacSha256(body, secret);
   }
 
   // Intentar entregar con reintentos

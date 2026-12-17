@@ -20,6 +20,7 @@ import {
 import { getCatalogProduct, updateCatalogProduct } from "@/server/catalog/service";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { validateProjectMember } from "@/server/projects/members";
+import { notifyConnectCatalogChange } from "@/server/connect/catalog-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -136,6 +137,8 @@ export const DELETE = withPermission("catalog:access", async (session, _req, { p
       imagePaths
     );
   }
+
+  void notifyConnectCatalogChange(session.organizationId, id, "propiedad.eliminada");
 
   return Response.json({ ok: true });
 });

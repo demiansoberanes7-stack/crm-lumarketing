@@ -5,6 +5,7 @@ import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
 import { parseBody, withOwner, apiError } from "@/lib/api";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
+import { openSecretOrNull, publicSecretSummary } from "@/lib/credentials/vault";
 import {
   CONNECT_PERMISSIONS,
   CONNECT_PUBLIC_FIELDS,
@@ -31,7 +32,7 @@ import { CONNECT_INVENTORY_TYPES, connectCatalogCategory } from "@/lib/connect/c
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 
 export const dynamic = "force-dynamic";
-const LUMARK_CONNECT_PLUGIN_VERSION = "2.6.1";
+const LUMARK_CONNECT_PLUGIN_VERSION = "2.7.0";
 
 const createSchema = z.object({
   siteUrl: z.string().min(3).max(1024),
@@ -305,6 +306,10 @@ export const PATCH = withOwner(async (session, req: Request) => {
   }
   await getDb().update(schema.connectIntegration).set(set)
     .where(scoped(schema.connectIntegration.organizationId, session.organizationId, eq(schema.connectIntegration.id, current.id)));
+  if (d.permissions) {
+    await getDb().update(schema.connectApiKey).set({ permissions: normalizePermissions(d.permissions) })
+      .where(scoped(schema.connectApiKey.organizationId, session.organizationId, eq(schema.connectApiKey.integrationId, current.id)));
+  }
   const updated = (await getDb().select().from(schema.connectIntegration).where(eq(schema.connectIntegration.id, current.id)).limit(1))[0]!;
   if ((d.publishRules !== undefined || d.permissions !== undefined || d.fields !== undefined)
     && updated.webhookUrl
@@ -322,7 +327,18 @@ export const PATCH = withOwner(async (session, req: Request) => {
       }),
     });
   }
-  return Response.json({ integration: publicIntegration(updated), webhookSecret: d.webhookUrl ? decryptSecret({ cipher: updated.webhookSecretCipher!, iv: updated.webhookSecretIv!, tag: updated.webhookSecretTag! }) : null });
+  return Response.json({
+    integration: publicIntegration(updated),
+    webhookSecret: publicSecretSummary(
+      d.webhookUrl
+        ? openSecretOrNull({
+            cipher: updated.webhookSecretCipher!,
+            iv: updated.webhookSecretIv!,
+            tag: updated.webhookSecretTag!,
+          })
+        : null
+    ),
+  });
 });
 
 const keySchema = z.object({

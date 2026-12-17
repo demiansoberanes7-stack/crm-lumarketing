@@ -178,7 +178,7 @@ export const contactsActions = [
     destructive: true,
     input: contactsDelete,
     handler: async (principal, input) => {
-      const result = await deleteContact(principal.organizationId, input.contactId);
+      const result = await deleteContact(principal.organizationId, input.contactId, principal.userId);
       if (!result.ok) throw new Error(result.message);
       return {
         text: `Contacto ${input.contactId} eliminado.`,

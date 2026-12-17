@@ -94,6 +94,11 @@ export async function GET(req: Request): Promise<Response> {
   if (ctx instanceof Response) return ctx;
   const url = new URL(req.url);
   const order = url.searchParams.get("order");
+  const updatedAfterText = url.searchParams.get("updatedAfter");
+  const updatedAfter = updatedAfterText ? new Date(updatedAfterText) : undefined;
+  if (updatedAfterText && (!updatedAfter || Number.isNaN(updatedAfter.getTime()))) {
+    return apiError(400, "invalid_updated_after", "updatedAfter debe ser una fecha ISO 8601 válida");
+  }
   const limit = intParam(url, "limit", 24, 1, 100);
   const offset = intParam(url, "offset", 0, 0, 100_000);
   const result = await getPublicInventory(ctx.auth, ctx.integration, {
@@ -102,6 +107,7 @@ export async function GET(req: Request): Promise<Response> {
     operation: url.searchParams.get("operation") ?? undefined,
     tipo: url.searchParams.get("tipo") ?? undefined,
     featured: url.searchParams.get("featured") === "true" ? true : undefined,
+    updatedAfter,
     order: order === "precio_asc" || order === "precio_desc" || order === "recientes" ? order : "recientes",
   });
   await getDb().insert(schema.connectAudit).values({
@@ -118,6 +124,13 @@ export async function GET(req: Request): Promise<Response> {
   return Response.json({
     data: result.items,
     pagination: { total: result.total, limit, offset, hasMore: result.hasMore },
+    sync: {
+      protocolVersion: "1.2.0",
+      mode: result.mode,
+      cursor: new Date().toISOString(),
+      removedIds: result.removedIds,
+      complete: !result.hasMore,
+    },
     meta: { integration: ctx.auth.integrationName, permissions: [...ctx.auth.permissions] },
   });
 }

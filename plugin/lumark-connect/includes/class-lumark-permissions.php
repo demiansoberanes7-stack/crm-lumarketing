@@ -11,7 +11,7 @@ final class Lumark_Connect_Permissions {
         'features.read' => 'Consultar características',
         'availability.read' => 'Consultar disponibilidad',
         'advisor.read' => 'Información pública de asesores',
-        'lead.create' => 'Crear prospectos (no habilitado en WordPress)',
+        'lead.create' => 'Recibir solicitudes de propiedades desde formularios de WordPress',
         'record.update' => 'Actualizar registros (no habilitado)',
         'record.delete' => 'Eliminar registros (no habilitado)',
         'webhook.receive' => 'Recibir eventos firmados',
@@ -24,6 +24,7 @@ final class Lumark_Connect_Permissions {
         'features.read' => 'Muestra recámaras, baños, superficie y amenidades.',
         'availability.read' => 'Muestra la disponibilidad de cada elemento del inventario.',
         'webhook.receive' => 'Permite al CRM notificar cambios al sitio.',
+        'lead.create' => 'Envía al CRM la solicitud, sus datos de atribución y la propiedad consultada tras aceptar el aviso de privacidad.',
     ];
 
     /** Identificadores exactos de la API. Nunca se normalizan a minúsculas. */
@@ -81,6 +82,7 @@ final class Lumark_Connect_Permissions {
             'total' => (int) (get_option('lumark_connect_inventory', [])['total'] ?? count($items)),
             'synced_at' => (int) (get_option('lumark_connect_inventory', [])['synced_at'] ?? 0),
             'api_version' => (string) ($legacy['api_version'] ?? ''),
+            'capabilities' => (array) ($legacy['capabilities'] ?? []),
         ], false);
         delete_option('lumark_connect_inventory');
 

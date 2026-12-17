@@ -4,6 +4,7 @@ import { parseBody, withOwner, apiError } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { AVAILABLE_EVENTS } from "@/lib/webhook-events";
+import { sealSecretValue } from "@/lib/credentials/vault";
 import { validateWebhookUrl } from "@/server/webhooks/url";
 
 export const dynamic = "force-dynamic";
@@ -44,8 +45,7 @@ export const PATCH = withOwner(async (session, req: Request, { params }: Params)
 
   if (body.data.secret !== undefined) {
     if (body.data.secret) {
-      const { encryptSecret } = await import("@/lib/crypto");
-      const enc = encryptSecret(body.data.secret);
+      const enc = sealSecretValue(body.data.secret);
       set.secretCipher = enc.cipher;
       set.secretIv = enc.iv;
       set.secretTag = enc.tag;

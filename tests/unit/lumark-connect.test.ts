@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { CONNECT_DEFAULT_PERMISSIONS } from "@/lib/connect/contract";
 import { absoluteConnectAssetUrl } from "@/lib/connect/catalog";
 import { connectInventoryTypesForRules, matchesConnectPublicationRules } from "@/lib/connect/publication-rules";
 import { availableForEstado } from "@/server/catalog/service";
@@ -88,7 +89,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.6.1"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.7.0"');
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
   });
 
@@ -120,18 +121,44 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(css).toContain(".lumark-card__property-stats svg");
   });
 
-  it("deja los controles en Diseño y elimina la vista previa de tarjetas", () => {
+  it("ofrece una vista previa real adaptable desde Diseño", () => {
     const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
     const script = read("plugin", "lumark-connect", "assets", "lumark-admin.js");
     const css = read("plugin", "lumark-connect", "assets", "lumark-admin.css");
     expect(admin).toContain("data-design-color");
     expect(admin).toContain('name="font_family"');
-    expect(admin).not.toContain('id="lumark-preview"');
-    expect(admin).not.toContain('data-device="');
-    expect(script).not.toContain("setPreviewSetting");
-    expect(script).not.toContain("data-device");
-    expect(css).not.toContain(".lumark-preview");
-    expect(css).not.toContain(".lumark-devices");
+    expect(admin).toContain("Vista previa del catálogo");
+    expect(admin).toContain("data-preview-frame");
+    expect(script).toContain("data-preview-device-button");
+    expect(script).toContain("function updatePreview()");
+    expect(css).toContain(".lumark-preview-frame");
+    expect(css).toContain("data-preview-device=mobile");
+  });
+
+  it("usa el CRM como autoridad de publicación y ofrece contratos incrementales/formularios", () => {
+    const contactsRoute = read("src", "app", "api", "lumark-connect", "v1", "contacts", "route.ts");
+    const leadService = read("src", "server", "lumark-connect", "service.ts");
+    const pluginWebhooks = read("plugin", "lumark-connect", "includes", "class-lumark-webhooks.php");
+    const pluginRender = read("plugin", "lumark-connect", "includes", "class-lumark-render.php");
+    const businessEvents = read("src", "lib", "events", "business", "catalog.ts");
+    expect(contract).toContain('"inventory.incremental"');
+    expect(contract).toContain('"leads.capture.v1"');
+    expect(contract).toContain('"catalog.crm-authoritative"');
+    expect(CONNECT_DEFAULT_PERMISSIONS).toContain("lead.create");
+    expect(publicApi).toContain("updatedAfter");
+    expect(inventory).toContain("removedIds");
+    expect(contactsRoute).toContain('privacyConsent: z.literal(true)');
+    expect(contactsRoute).toContain("findPublishableProduct");
+    expect(contactsRoute).toContain("idempotencyKey");
+    expect(leadService).toContain("contactRepository.searchIdentities");
+    expect(leadService).toContain('contactEffects.createLead');
+    expect(leadService).toContain('"wordpress.lead.request.received"');
+    expect(businessEvents).toContain('type: z.literal("wordpress.lead.request.received")');
+    expect(pluginWebhooks).toContain("function receive_lead");
+    expect(pluginWebhooks).toContain("Lumark_Connect_Client::submit_lead");
+    expect(pluginWebhooks).toContain("lumark_lead_rate_");
+    expect(pluginRender).toContain("data-lumark-lead-form");
+    expect(pluginRender).toContain("privacy_consent");
   });
 
   it("permite configurar el color del texto del botón de contacto", () => {
@@ -210,7 +237,7 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
 
   it("reporta el total sincronizado sin variables indefinidas", () => {
     const sync = read("plugin", "lumark-connect", "includes", "class-lumark-sync.php");
-    expect(sync).toContain("self::report($settings, count($items), $now);");
+    expect(sync).toContain("self::report($settings, count($syncedItems), $now);");
     expect(sync).not.toContain("self::report($count, time());");
   });
 

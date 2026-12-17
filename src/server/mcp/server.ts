@@ -24,7 +24,7 @@ import { contactsCreateShape } from "@/server/mcp/actions/contacts";
 import { emailSendShape } from "@/server/mcp/actions/email";
 import { messagesSendShape } from "@/server/mcp/actions/messages";
 import { quotesCreateShape, quotesSendShape } from "@/server/mcp/actions/quotes";
-import { serializeContact } from "@/server/contacts";
+import { serializeContact } from "@/modules/contacts/public";
 
 const SERVER_NAME = "zorro-tech-crm";
 const SERVER_VERSION = "1.3.0";

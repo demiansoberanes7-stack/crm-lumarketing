@@ -10,6 +10,7 @@ import { normalizeAltText } from "@/lib/product-images";
 import { getEnv } from "@/lib/env";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { getCatalogProduct } from "@/server/catalog/service";
+import { notifyConnectCatalogChange } from "@/server/connect/catalog-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +84,7 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   if (!result.ok) {
     return apiError(result.code === "not_found" ? 404 : 422, result.code, result.message);
   }
+  void notifyConnectCatalogChange(session.organizationId, id, "fotos.cambiadas");
   return Response.json({ ok: true, image: result.image }, { status: 201 });
 });
 
@@ -113,5 +115,6 @@ export const PATCH = withPermission("catalog:access", async (session, req: Reque
       return apiError(404, result.code, "La imagen elegida no es de este producto.");
     }
   }
+  void notifyConnectCatalogChange(session.organizationId, id, "fotos.cambiadas");
   return Response.json({ ok: true, images: await listProductImages(session.organizationId, id) });
 });

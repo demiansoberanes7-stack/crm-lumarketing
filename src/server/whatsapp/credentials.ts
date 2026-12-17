@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { secretLast4 as vaultLast4 } from "@/lib/credentials/vault";
 import { scoped } from "@/lib/db/tenant";
 
 export type Credentials = {
@@ -116,5 +117,5 @@ export async function markReconnectRequired(
 
 /** Últimos 4 caracteres del token para mostrar en UI (jamás el token). */
 export function tokenLast4(token: string): string {
-  return token.slice(-4);
+  return vaultLast4(token);
 }

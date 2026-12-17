@@ -56,9 +56,60 @@
     if (output) output.textContent = parts.join(" ");
   }
 
+  function updatePreview() {
+    var root = document.querySelector("[data-lumark-preview-root]");
+    if (!root) return;
+    function value(name, fallback) {
+      var control = document.querySelector('[name="' + name + '"]');
+      return control ? control.value : fallback;
+    }
+    var theme = value("style_mode", "custom") === "theme";
+    document.querySelectorAll("[data-custom-style-settings]").forEach(function (panel) {
+      panel.hidden = theme;
+    });
+    var colors = {
+      primary_color: "--lm-primary", secondary_color: "--lm-secondary", price_color: "--lm-price",
+      title_color: "--lm-title-color", text_color: "--lm-text", button_text_color: "--lm-button-text",
+      card_border_color: "--lm-border-color"
+    };
+    Object.keys(colors).forEach(function (name) {
+      var fallback = theme ? "inherit" : "";
+      var control = document.querySelector('[name="' + name + '"]');
+      if (control) root.style.setProperty(colors[name], theme && name === "primary_color" ? "currentColor" : (theme && name !== "card_border_color" ? fallback : control.value));
+    });
+    root.style.setProperty("--lm-card-bg", theme ? "transparent" : "#ffffff");
+    root.style.setProperty("--lm-card-text", theme ? "inherit" : "#17202b");
+    root.style.setProperty("--lm-font", theme ? "inherit" : value("font_family", "inherit"));
+    root.style.setProperty("--lm-title-font", theme ? "inherit" : value("title_font_family", "inherit"));
+    root.style.setProperty("--lm-size", value("font_size", "15") + "px");
+    root.style.setProperty("--lm-gap", value("spacing", "16") + "px");
+    root.style.setProperty("--lm-radius", value("border_radius", "8") + "px");
+    root.style.setProperty("--lm-shadow", value("box_shadow", "none"));
+    root.style.setProperty("--lm-ratio", value("image_ratio", "4 / 3"));
+    root.style.setProperty("--lm-border-width", value("card_border_width", "1") + "px");
+    root.style.setProperty("--lm-border-style", value("card_border_style", "solid"));
+    root.style.setProperty("--lm-card-padding", value("card_padding", "20") + "px");
+    root.style.setProperty("--lm-content-width", value("content_width", "1240") + "px");
+    root.style.setProperty("--lm-cols-tablet", value("tablet_columns", "2"));
+    root.style.setProperty("--lm-cols-mobile", value("mobile_columns", "1"));
+    var inventory = root.querySelector(".lumark-inventory");
+    if (inventory) {
+      inventory.className = inventory.className.replace(/\blumark-cols-\d\b/g, "").trim() + " lumark-cols-" + value("columns", "3");
+    }
+  }
+
   document.addEventListener("click", function (event) {
+    var device = event.target.closest("[data-preview-device-button]");
+    if (device) {
+      var frame = document.querySelector("[data-preview-frame]");
+      if (frame) frame.setAttribute("data-preview-device", device.getAttribute("data-preview-device-button"));
+      document.querySelectorAll("[data-preview-device-button]").forEach(function (button) {
+        button.setAttribute("aria-pressed", button === device ? "true" : "false");
+      });
+      return;
+    }
     var palette = event.target.closest("[data-design-palette]");
-    if (palette) { applyPalette(palette.getAttribute("data-design-palette")); return; }
+    if (palette) { applyPalette(palette.getAttribute("data-design-palette")); updatePreview(); return; }
     var button = event.target.closest(".lumark-action");
     if (!button) return;
     var action = button.getAttribute("data-action");
@@ -86,6 +137,7 @@
   document.addEventListener("input", function (event) {
     var input = event.target;
     if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement)) return;
+    updatePreview();
     if (input.matches("[data-design-color]")) {
       var key = input.getAttribute("data-design-color");
       var text = document.querySelector('[data-color-text="' + key + '"]');
@@ -97,6 +149,7 @@
       if (!/^#[0-9a-fA-F]{6}$/.test(input.value)) return;
       var picker = document.querySelector('[data-design-color="' + colorKey + '"]');
       if (picker) picker.value = input.value;
+      updatePreview();
       return;
     }
     var rangeKey = input.getAttribute("data-design-range");
@@ -112,4 +165,6 @@
       if (link) link.href = number ? "https://wa.me/" + number : "#";
     }
   });
+  document.addEventListener("change", updatePreview);
+  document.addEventListener("DOMContentLoaded", updatePreview);
 })();

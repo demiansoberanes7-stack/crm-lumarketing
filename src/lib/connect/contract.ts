@@ -57,6 +57,7 @@ export const CONNECT_DEFAULT_PERMISSIONS = [
   "price.read",
   "features.read",
   "availability.read",
+  "lead.create",
   "webhook.receive",
 ] as const;
 
@@ -103,17 +104,24 @@ export const CONNECT_MAX_RETRIES = 3;
 export const CONNECT_RETRY_DELAYS_MS = [5_000, 30_000, 120_000] as const;
 
 /** Contrato versionado: el plugin descubre todo desde /integrations. */
-export const CONNECT_API_VERSION = "1.1.0";
+export const CONNECT_API_VERSION = "1.2.0";
 export const CONNECT_ENDPOINTS = {
   handshake: "/api/connect/v1/integrations",
   inventory: "/api/connect/v1/inventory",
   property: "/api/connect/v1/inventory/{id}",
   webhookRegister: "/api/connect/v1/webhooks/register",
   report: "/api/connect/v1/report",
+  leads: "/api/connect/v1/contacts",
 } as const;
 export const CONNECT_CAPABILITIES = [
   "inventory.paged",
+  "inventory.incremental",
+  "inventory.authoritative-snapshot",
+  "inventory.removed-identifiers",
   "property.detail",
+  "leads.capture.v1",
+  "leads.privacy-consent.v1",
+  "catalog.crm-authoritative",
   "webhooks.register",
   "webhooks.signed",
   "permissions.discovery",

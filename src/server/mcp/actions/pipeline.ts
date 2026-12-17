@@ -1,5 +1,5 @@
 import { z } from "zod/v3";
-import { updateLead } from "@/server/leads/service";
+import { updateLead } from "@/modules/leads/public";
 import { defineAction } from "@/server/mcp/registry";
 
 const lossReasonEnum = z.enum([

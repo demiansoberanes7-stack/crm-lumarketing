@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret, encryptSecret, sealSecret, unsealSecret } from "@/lib/crypto";
+import { secretLast4 as vaultLast4 } from "@/lib/credentials/vault";
 import { pickUnambiguousOrgRow } from "@/server/zernio/account-ref";
 
 /**
@@ -145,5 +146,5 @@ export async function deleteMessengerCredentials(
 }
 
 export function tokenLast4(token: string): string {
-  return token.slice(-4);
+  return vaultLast4(token);
 }

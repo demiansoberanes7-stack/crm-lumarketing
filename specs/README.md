@@ -14,6 +14,16 @@ producto** — y saberlo antes de leerla ahorra una confusión.
 | `015-motor-agenda-universal` | Ciclo completo | spec, plan, research, data-model, 2 contratos, quickstart, checklist, tasks + la enmienda constitucional que habilitó los conectores |
 | `016-atribucion-capi` | Ciclo completo | spec, plan, research, data-model, 2 contratos, quickstart, checklist, tasks |
 | `017-canal-messenger` | Ciclo completo | spec (sobre los cimientos de 014: mismo adaptador-por-canal y bandera) |
+| `025-monolito-modular-base` | Ligero, **a posteriori** | spec, plan, tasks — contexto, permisos y shared kernel (R-01/R-02 parciales) |
+| `026-credenciales-vault` | Ligero, **a posteriori** | spec, plan, tasks — vault de secretos (R-08 parcial) |
+| `027-auditoria-empresarial` | Ligero, **a posteriori** | spec, plan, tasks — bitácora de negocio (R-10 parcial) |
+| `028-modulo-contacts` | Ligero, en curso | spec, plan, tasks — migración del dominio Contactos |
+| `029-catalog-estado-borrador` | Ligero | spec, plan, tasks — R-12, CHECK de catálogo con `borrador` |
+| `030-lumark-connect-landing` | Ligero | spec, plan, tasks — API para la landing de Portafolio Propiedades |
+| `031-leads-pipeline-module` | Ligero | spec, tasks — módulo de leads y pipelines sin cambio de datos |
+| `032-conversations-module` | Ligero | spec, tasks — módulo de conversaciones e inbox sin tocar IA |
+| `033-business-events-catalog` | Ligero | spec, tasks — catálogo tipado y versionado de eventos empresariales |
+| `034-automation-workflow-model` | Ligero | spec, plan, tasks — modelo tenant-scoped con borradores y versiones publicadas (Prompt 37) |
 
 Los tres carriles —ciclo completo, ligero y exento— están definidos en el
 [Principio VI de la constitución](../.specify/memory/constitution.md). El

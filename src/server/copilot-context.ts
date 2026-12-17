@@ -3,7 +3,7 @@ import { enabledCopilotDataSources, COPILOT_DATA_SOURCES, type CopilotDataSource
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { queryDashboard } from "@/server/dashboard/query";
-import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
+import { ensurePipelineSchema } from "@/modules/leads/public";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { ensureRentasSchema } from "@/server/rentas/schema";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";

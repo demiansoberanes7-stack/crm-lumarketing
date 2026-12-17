@@ -1,16 +1,10 @@
 import { eq, and } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
-import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { openCredentialsJson, sealCredentialsJson } from "@/lib/credentials/vault";
+import type { IntegrationProvider } from "@/lib/integrations/registry";
 
-export type IntegrationProvider =
-  | "google_ads"
-  | "meta_ads"
-  | "ga4"
-  /** Reglas del motor de automatizaciones (reglas editables desde la UI). */
-  | "automation_rules"
-  /** Flujos visuales tipo n8n, evaluados sobre mensajes entrantes. */
-  | "automation_flows";
+export type { IntegrationProvider } from "@/lib/integrations/registry";
 
 export interface Integration {
   id: string;
@@ -37,15 +31,14 @@ function rowToIntegration(row: IntegrationRow): Integration {
     // debe tumbar el GET/POST de integraciones ni a las reglas de
     // automatización: se trata como "sin credenciales" y el dueño vuelve a
     // guardarlas. Mismo criterio que whatsapp/credentials.ts.
-    try {
-      credentials = JSON.parse(decryptSecret({
+    credentials = openCredentialsJson<Record<string, unknown>>(
+      {
         cipher: row.credentialsCipher,
         iv: row.credentialsIv,
         tag: row.credentialsTag,
-      })) as Record<string, unknown>;
-    } catch {
-      credentials = {};
-    }
+      },
+      () => ({})
+    );
   } else {
     credentials = (row.credentials ?? {}) as Record<string, unknown>;
   }
@@ -93,7 +86,7 @@ export async function saveIntegration(
   credentials: Record<string, unknown>
 ): Promise<void> {
   const db = getDb();
-  const encrypted = encryptSecret(JSON.stringify(credentials));
+  const encrypted = sealCredentialsJson(credentials);
   const values = {
     credentials: {},
     credentialsCipher: encrypted.cipher,

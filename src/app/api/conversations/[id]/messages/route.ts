@@ -1,24 +1,26 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
-import { getConversation, listMessages } from "@/server/inbox/queries";
-import { serializeMessage } from "@/server/inbox/ingest";
-import { SendError, sendStructured, sendText } from "@/server/inbox/send";
-import { canManageTeam } from "@/lib/auth/team-roles";
+import { apiError, parseBody } from "@/lib/api";
+import { getConversation, listMessages } from "@/modules/conversations/public";
+import { serializeMessage } from "@/modules/conversations/public";
+import { SendError, sendStructured, sendText } from "@/modules/conversations/public";
+import { authorizeResource, authorizationScope } from "@/lib/auth/resource-access";
+import { withBusinessContext } from "@/lib/tenant/request-context";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export const GET = withAuth(async (session, req: Request, ctx: Params) => {
+export const GET = withBusinessContext("conversations:access", async (tenant,req: Request, ctx: Params) => {
   const { id } = await ctx.params;
-  const row = await getConversation(session.organizationId, id, { userId: session.userId, admin: canManageTeam(session.role) });
+  const readScope = authorizationScope(tenant, "conversations:read");
+  const row = await getConversation(tenant.organizationId, id, { userId: tenant.userId, admin: readScope.mode === "all" });
   if (!row) return apiError(404, "not_found", "Conversación no encontrada");
 
   const url = new URL(req.url);
   const sinceParam = url.searchParams.get("since");
   const since = sinceParam ? new Date(sinceParam) : undefined;
   const messages = await listMessages(
-    session.organizationId,
+    tenant.organizationId,
     id,
     since && !Number.isNaN(since.getTime()) ? since : undefined
   );
@@ -69,10 +71,20 @@ const SEND_ERROR_STATUS: Record<SendError["code"], number> = {
   upload_failed: 502,
 };
 
-export const POST = withAuth(async (session, req: Request, ctx: Params) => {
+export const POST = withBusinessContext("conversations:access", async (tenant,req: Request, ctx: Params) => {
   const { id } = await ctx.params;
-  const row = await getConversation(session.organizationId, id, { userId: session.userId, admin: canManageTeam(session.role) });
+  const readScope = authorizationScope(tenant, "conversations:read");
+  const row = await getConversation(tenant.organizationId, id, { userId: tenant.userId, admin: readScope.mode === "all" });
   if (!row) return apiError(404, "not_found", "Conversación no encontrada");
+  const writeAccess = authorizeResource(tenant, {
+    permission: "conversations:write",
+    resource: {
+      organizationId: tenant.organizationId,
+      assignedUserId: row.contact?.assignedUserId ?? null,
+      createdBy: row.contact?.createdBy ?? null,
+    },
+  });
+  if (!writeAccess.allowed) return apiError(404, "not_found", "Conversación no encontrada");
   const body = await parseBody(req, sendSchema);
   if (!body.ok) return body.response;
 
@@ -82,7 +94,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
       "text" in data
         ? await sendText({
             conversationId: id,
-            organizationId: session.organizationId,
+            organizationId: tenant.organizationId,
             text: data.text,
             // Respuesta escrita por el operador desde la bandeja: puede usar
             // HUMAN_AGENT dentro de los 7 días.
@@ -91,13 +103,13 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
         : data.type === "location"
           ? await sendStructured({
               conversationId: id,
-              organizationId: session.organizationId,
+              organizationId: tenant.organizationId,
               kind: "location",
               location: data.location,
             })
           : await sendStructured({
               conversationId: id,
-              organizationId: session.organizationId,
+              organizationId: tenant.organizationId,
               kind: "contacts",
               contacts: data.contacts,
             });

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   BadgeCheck, Filter, Flag, LayoutGrid, Link2, Mail, MessageSquare, MoveRight, Package, Play,
-  RefreshCw, Save, Send, StickyNote, Trash2, Workflow,
+  RefreshCw, Save, Send, StickyNote, Trash2, UserPlus, Workflow,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,11 +17,14 @@ const NODE_HEIGHT = 84;
 
 const PALETTE = [
   { type: "trigger", subtype: "message_keyword", label: "Mensaje con palabras clave", icon: MessageSquare, tone: "bg-emerald-500/15 text-emerald-600" },
+  { type: "trigger", subtype: "new_lead", label: "Lead nuevo", icon: UserPlus, tone: "bg-emerald-500/15 text-emerald-600" },
+  { type: "trigger", subtype: "contact_created", label: "Contacto nuevo", icon: UserPlus, tone: "bg-emerald-500/15 text-emerald-600" },
   { type: "trigger", subtype: "stage_change", label: "Mover a etapa específica", icon: Flag, tone: "bg-emerald-500/15 text-emerald-600" },
   { type: "condition", subtype: "keyword", label: "Si contiene palabra", icon: Filter, tone: "bg-amber-500/15 text-amber-600" },
   { type: "action", subtype: "send_product", label: "Enviar ficha", icon: Package, tone: "bg-blue-500/15 text-blue-600" },
   { type: "action", subtype: "reply", label: "Responder", icon: Send, tone: "bg-blue-500/15 text-blue-600" },
   { type: "action", subtype: "set_status", label: "Registrar estatus", icon: BadgeCheck, tone: "bg-blue-500/15 text-blue-600" },
+  { type: "action", subtype: "assign_owner", label: "Asignar responsable", icon: UserPlus, tone: "bg-blue-500/15 text-blue-600" },
   { type: "action", subtype: "add_note", label: "Agregar nota", icon: StickyNote, tone: "bg-blue-500/15 text-blue-600" },
   { type: "action", subtype: "move_stage", label: "Mover etapa", icon: MoveRight, tone: "bg-blue-500/15 text-blue-600" },
   { type: "action", subtype: "send_email", label: "Enviar correo", icon: Mail, tone: "bg-blue-500/15 text-blue-600" },
@@ -56,6 +59,7 @@ type Execution = {
   createdAt: string;
   conversationId: string;
 };
+type WorkflowMeta = { state: "draft" | "active" | "paused" | "archived"; draftVersion: number; publishedVersion: number | null };
 
 const EXECUTION_STATUS: Record<string, { label: string; tone: string }> = {
   sent: { label: "Completado", tone: "text-success-text" },
@@ -133,6 +137,9 @@ function acomodar(flow: AutomationFlow): AutomationFlow {
 
 export function problemasFlujo(flow: AutomationFlow): string[] {
   const problemas: string[] = [];
+  if (flow.nodes.filter((node) => node.type === "trigger").length !== 1) {
+    problemas.push("El flujo debe tener exactamente un disparador.");
+  }
   const disparo = flow.nodes.find((node) => node.type === "trigger");
   if (!disparo) {
     problemas.push(`Agrega un bloque de disparo: «${DISPARADOR?.label ?? "Mensaje con palabras clave"}».`);
@@ -146,6 +153,8 @@ export function problemasFlujo(flow: AutomationFlow): string[] {
   for (const nodo of acciones) {
     if (nodo.subtype === "send_product" && !nodo.config?.productId) problemas.push(`Elige el producto en «${nodo.label}».`);
     if ((nodo.subtype === "reply" || nodo.subtype === "add_note") && !nodo.config?.text?.trim()) problemas.push(`Escribe el texto en «${nodo.label}».`);
+    if (nodo.subtype === "set_status" && !nodo.config?.status) problemas.push(`Elige el estatus en «${nodo.label}».`);
+    if (nodo.subtype === "assign_owner" && !nodo.config?.assignedUserId) problemas.push(`Elige el responsable en «${nodo.label}».`);
     if (nodo.subtype === "move_stage" && !nodo.config?.stageId) problemas.push(`Elige la etapa en «${nodo.label}».`);
     if (nodo.subtype === "send_email") {
       if (!nodo.config?.emailAccountId) problemas.push(`Elige la cuenta de correo en «${nodo.label}».`);
@@ -161,6 +170,7 @@ export function problemasFlujo(flow: AutomationFlow): string[] {
 export function AutomationFlowsClient() {
   const [flow, setFlow] = useState<AutomationFlow>(emptyFlow);
   const [flows, setFlows] = useState<AutomationFlow[]>([]);
+  const [workflowMeta, setWorkflowMeta] = useState<Record<string, WorkflowMeta>>({});
   const [selectedId, setSelectedId] = useState<string>("action-1");
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [wire, setWire] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -193,8 +203,11 @@ export function AutomationFlowsClient() {
 
   const loadFlows = useCallback(async () => {
     const res = await fetch("/api/automation-flows").catch(() => null);
-    const data = await res?.json().catch(() => null) as { flows?: AutomationFlow[] } | null;
-    if (res?.ok) setFlows(data?.flows ?? []);
+    const data = await res?.json().catch(() => null) as { flows?: AutomationFlow[]; workflowMeta?: Record<string, WorkflowMeta> } | null;
+    if (res?.ok) {
+      setFlows(data?.flows ?? []);
+      setWorkflowMeta(data?.workflowMeta ?? {});
+    }
   }, []);
 
   useEffect(() => {
@@ -350,10 +363,30 @@ export function AutomationFlowsClient() {
     setSaving(false);
     if (!res?.ok) { setError(data?.error?.message ?? "No se pudo guardar el flujo."); return false; }
     if (data?.flow) setFlow(acomodar(data.flow));
-    setMessage("Flujo guardado.");
+    setMessage("Borrador guardado. Sigue activa la última versión publicada.");
     await loadFlows();
     await loadExecutions();
     return true;
+  }
+
+  async function publish(): Promise<void> {
+    if (!await save()) return;
+    setSaving(true);
+    setError(null);
+    const res = await fetch("/api/automation-flows/publish", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ flowId: flow.id }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null) as { flow?: AutomationFlow; error?: { message?: string } } | null;
+    setSaving(false);
+    if (!res?.ok) {
+      setError(data?.error?.message ?? "No se pudo publicar la versión.");
+      return;
+    }
+    if (data?.flow) setFlow(acomodar(data.flow));
+    await loadFlows();
+    setMessage("Versión publicada. La revisión editable quedó como borrador.");
   }
 
   function newFlow() {
@@ -372,7 +405,7 @@ export function AutomationFlowsClient() {
       if (!await save()) return;
       const recorrido = simular(flow, testMessage);
       setSimulacion(recorrido.nodos.length ? { ...recorrido, indice: 0 } : null);
-      setMessage("Flujo guardado. Mueve un lead a la etapa elegida en el pipeline para activarlo.");
+       setMessage("Borrador guardado. Publícalo para que el cambio de etapa active esta versión.");
       void loadExecutions();
       return;
     }
@@ -398,7 +431,9 @@ export function AutomationFlowsClient() {
     if (!res?.ok) { setError(data?.error?.message ?? "No se pudo ejecutar la prueba."); return; }
     const recorrido = simular(flow, testMessage);
     setSimulacion(recorrido.nodos.length ? { ...recorrido, indice: 0 } : null);
-    setMessage(data?.executed ? `Flujos ejecutados: ${data.executed}. ${data.steps?.join(" · ") ?? ""}` : "Ningún flujo coincide con ese mensaje.");
+     setMessage(data?.executed
+       ? `Flujo publicado ejecutado: ${data.executed}. ${data.steps?.join(" · ") ?? ""}. La revisión draft no se ejecuta.`
+       : "Ningún flujo publicado coincide con ese mensaje. El borrador no se ejecuta hasta publicarlo.");
     void loadExecutions();
   }
 
@@ -428,9 +463,10 @@ export function AutomationFlowsClient() {
         <Button size="sm" variant="outline" onClick={newFlow}>Nuevo flujo</Button>
         <Button size="sm" variant="outline" title="Acomodar los bloques en orden de ejecución" onClick={() => { setFlow((current) => acomodar(current)); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}><LayoutGrid className="mr-1 h-4 w-4" /> Acomodar</Button>
         <Button size="sm" variant="outline" onClick={() => setFlow((current) => ({ ...current, enabled: !current.enabled }))}>
-          {flow.enabled ? "Activo" : "Pausado"}
+           {flow.enabled ? "Borrador: activo" : "Borrador: pausado"}
         </Button>
-        <Button size="sm" disabled={saving} onClick={() => void save()}><Save className="mr-1 h-4 w-4" /> Guardar</Button>
+        <Button size="sm" variant="outline" disabled={saving} onClick={() => void save()}><Save className="mr-1 h-4 w-4" /> Guardar borrador</Button>
+        <Button size="sm" disabled={saving || problemas.length > 0} onClick={() => void publish()}><BadgeCheck className="mr-1 h-4 w-4" /> Publicar versión</Button>
         <div className="ml-auto flex items-center gap-2">
           <select value={testConversationId} onChange={(event) => setTestConversationId(event.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
             <option value="">Chat de prueba…</option>
@@ -469,7 +505,11 @@ export function AutomationFlowsClient() {
                <button type="button" className="w-full truncate text-left font-medium" onClick={() => { setFlow(acomodar(item)); setSelectedId(item.nodes[0]?.id ?? ""); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}>{item.name}</button>
                <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-text-3">
                  <span>{item.updatedAt ? `Actualizado ${executionDate(item.updatedAt)}` : "Sin fecha de actualización"}</span>
-                 <span className={item.enabled ? "text-success-text" : "text-text-3"}>{item.enabled ? "Activo" : "Pausado"}</span>
+                  <span className={workflowMeta[item.id]?.state === "active" ? "text-success-text" : "text-text-3"}>
+                    {workflowMeta[item.id]?.publishedVersion
+                      ? `v${workflowMeta[item.id]!.publishedVersion} publicada · borrador v${workflowMeta[item.id]!.draftVersion}`
+                      : "Sin publicar"}
+                  </span>
                </div>
                <button type="button" className="mt-1 text-danger-text" onClick={() => void fetch(`/api/automation-flows?id=${item.id}`, { method: "DELETE" }).then(loadFlows)}>Eliminar</button>
              </div>
@@ -623,8 +663,16 @@ export function AutomationFlowsClient() {
                       </select>
                     </label>
                   )}
-                  {selected.subtype === "move_stage" && (
-                    <label className="space-y-1 text-xs text-text-2">Etapa destino
+                   {selected.subtype === "assign_owner" && (
+                     <label className="space-y-1 text-xs text-text-2">Responsable
+                       <select value={selected.config?.assignedUserId ?? ""} onChange={(event) => updateConfig({ assignedUserId: event.target.value || null })} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
+                         <option value="">Sin responsable</option>
+                         {teamMembers.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+                       </select>
+                     </label>
+                   )}
+                   {selected.subtype === "move_stage" && (
+                     <label className="space-y-1 text-xs text-text-2">Etapa destino
                       <select value={selected.config?.stageId ?? ""} onChange={(event) => updateConfig({ stageId: event.target.value })} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
                         <option value="">Elige una etapa…</option>
                         {stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}

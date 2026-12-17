@@ -1,62 +1,40 @@
-import { z } from "zod";
-import { apiError, withAuth } from "@/lib/api";
-import { FLOW_ACTIONS, FLOW_CONDITIONS, FLOW_NODE_TYPES, FLOW_TRIGGERS, type AutomationFlow } from "@/lib/automation-flows";
-import { deleteAutomationFlow, getAutomationFlows, saveAutomationFlow } from "@/server/automation-flows/service";
+import { apiError, parseBody, withPermission } from "@/lib/api";
+import { automationFlowDefinitionSchema } from "@/lib/automation-workflows";
+import type { AutomationFlow } from "@/lib/automation-flows";
+import {
+  deleteAutomationFlow,
+  getAutomationWorkflowDrafts,
+  saveAutomationFlow,
+} from "@/server/automation-flows/service";
 
 export const dynamic = "force-dynamic";
 
-const configSchema = z.object({
-  keywords: z.array(z.string().max(120)).max(30).optional(),
-  text: z.string().max(4000).optional(),
-  productId: z.string().max(120).optional(),
-  status: z.enum(["activo", "pausado", "cerrado", "perdido"]).nullable().optional(),
-  stageId: z.string().max(120).optional(),
-  delayMinutes: z.number().int().min(0).max(10080).optional(),
-  emailAccountId: z.string().max(120).optional(),
-  teamMemberIds: z.array(z.string().max(120)).max(50).optional(),
-  manualEmails: z.array(z.string().email().max(320)).max(50).optional(),
-  includeContactEmail: z.boolean().optional(),
-  subject: z.string().max(998).optional(),
-  body: z.string().max(10000).optional(),
+export const GET = withPermission("settings:read", async (session) => {
+  const drafts = await getAutomationWorkflowDrafts(session.organizationId);
+  return Response.json({
+    flows: drafts.map((entry) => entry.flow),
+    workflowMeta: Object.fromEntries(drafts.map((entry) => [entry.flow.id, {
+      state: entry.workflowState,
+      draftVersion: entry.draftVersion,
+      publishedVersion: entry.publishedVersion,
+    }])),
+  });
 });
 
-const nodeSchema = z.object({
-  id: z.string().min(1).max(80),
-  type: z.enum(FLOW_NODE_TYPES),
-  subtype: z.enum([...FLOW_TRIGGERS, ...FLOW_CONDITIONS, ...FLOW_ACTIONS] as [string, ...string[]]),
-  label: z.string().min(1).max(120),
-  x: z.number().min(0).max(4000),
-  y: z.number().min(0).max(4000),
-  config: configSchema.optional(),
+export const PUT = withPermission("settings:write", async (session, req: Request) => {
+  const body = await parseBody(req, automationFlowDefinitionSchema);
+  if (!body.ok) return body.response;
+  try {
+    const flow = await saveAutomationFlow(session.organizationId, body.data as AutomationFlow, session.userId);
+    return Response.json({ flow });
+  } catch (error) {
+    return apiError(422, "invalid_flow", error instanceof Error ? error.message : "Flujo inválido");
+  }
 });
 
-const flowSchema = z.object({
-  id: z.string().min(1).max(80),
-  name: z.string().trim().min(1).max(120),
-  enabled: z.boolean().default(true),
-  nodes: z.array(nodeSchema).min(1).max(60),
-  edges: z.array(z.object({
-    id: z.string().min(1).max(80),
-    from: z.string().min(1).max(80),
-    to: z.string().min(1).max(80),
-    sourceHandle: z.enum(["yes", "no"]).optional(),
-  })).max(120).default([]),
-});
-
-export const GET = withAuth(async (session) => {
-  return Response.json({ flows: await getAutomationFlows(session.organizationId) });
-});
-
-export const PUT = withAuth(async (session, req: Request) => {
-  const body = await flowSchema.safeParseAsync(await req.json().catch(() => null));
-  if (!body.success) return apiError(422, "invalid_flow", "Flujo inválido");
-  const flow = await saveAutomationFlow(session.organizationId, body.data as AutomationFlow);
-  return Response.json({ flow });
-});
-
-export const DELETE = withAuth(async (session, req: Request) => {
+export const DELETE = withPermission("settings:write", async (session, req: Request) => {
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return apiError(422, "invalid_flow", "Falta el id");
-  await deleteAutomationFlow(session.organizationId, id);
+  await deleteAutomationFlow(session.organizationId, id, session.userId);
   return Response.json({ ok: true });
 });

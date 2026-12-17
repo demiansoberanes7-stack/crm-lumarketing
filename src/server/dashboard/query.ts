@@ -4,7 +4,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { dashboardRange, type DashboardData } from "./metrics";
 import { ensurePropertyOffersSchema } from "@/server/offers/schema";
-import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
+import { ensurePipelineSchema } from "@/modules/leads/public";
 
 // Aggregate before transferring data to Node. No row caps: financial totals must
 // remain exact regardless of the number of contacts, events or transactions.

@@ -2,11 +2,11 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { descNullsLast } from "@/lib/db/order";
-import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
+import { ensurePipelineSchema } from "@/modules/leads/public";
 import { apiError, parseBody } from "@/lib/api";
 import { requireBotKey, resolveInstanceOrg } from "@/server/bot/auth";
 import { publish } from "@/server/events/bus";
-import { moveLeadToStage } from "@/server/leads/stage-history";
+import { moveLeadToStage } from "@/modules/leads/public";
 
 export const dynamic = "force-dynamic";
 

@@ -5,7 +5,7 @@ import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
 import { labelInTz } from "@/lib/time/slots";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
-import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
+import { ensurePipelineSchema } from "@/modules/leads/public";
 import { CONNECTOR_META, type ConnectorId } from "@/lib/agenda-connectors";
 import {
   computeAvailability,
@@ -33,7 +33,7 @@ import {
   bookingSummary,
   syncBookingEvent,
 } from "@/server/agenda/bookings-sync";
-import { moveLeadToStage } from "@/server/leads/stage-history";
+import { moveLeadToStage } from "@/modules/leads/public";
 import { publish } from "@/server/events/bus";
 
 /**

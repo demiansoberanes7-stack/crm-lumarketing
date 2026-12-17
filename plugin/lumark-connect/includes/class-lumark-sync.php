@@ -3,16 +3,16 @@ if (!defined('ABSPATH')) exit;
 
 final class Lumark_Connect_Sync {
     const OPTION = 'lumark_connect_inventory';
-    const MAX_PAGES = 50;
+    const MAX_PAGES = 100;
 
     /** Sincroniza todos los catálogos conectados o uno identificado explícitamente. */
     public static function run(bool $manual = false, ?string $connectionId = null): array {
-        if ($connectionId !== null) return self::sync_connection($connectionId);
+        if ($connectionId !== null) return self::sync_connection($connectionId, $manual);
 
         $results = [];
         foreach (Lumark_Connect_Permissions::connections() as $id => $connection) {
             if (($connection['connection_status'] ?? '') !== 'connected') continue;
-            $results[] = self::sync_connection((string) $id);
+            $results[] = self::sync_connection((string) $id, $manual);
         }
         if (!$results) return ['ok' => false, 'message' => __('No hay inventarios conectados.', 'lumark-connect'), 'count' => 0];
 
@@ -28,10 +28,14 @@ final class Lumark_Connect_Sync {
         ];
     }
 
-    private static function sync_connection(string $connectionId): array {
+    private static function sync_connection(string $connectionId, bool $forceSnapshot = false): array {
         $settings = Lumark_Connect_Client::connection_settings($connectionId);
         if (!$settings || ($settings['connection_status'] ?? '') !== 'connected') {
             return ['ok' => false, 'connection_id' => $connectionId, 'message' => __('El inventario no está conectado.', 'lumark-connect'), 'count' => 0];
+        }
+        $nextSyncAt = (int) ($settings['next_sync_at'] ?? 0);
+        if (!$forceSnapshot && $nextSyncAt > time()) {
+            return ['ok' => true, 'connection_id' => $connectionId, 'message' => __('Sincronización pospuesta por reintento automático.', 'lumark-connect'), 'count' => 0, 'deferred' => true];
         }
         if (!Lumark_Connect_Permissions::can('inventory.read', $connectionId)) {
             $message = __('Sin permiso de lectura de inventario.', 'lumark-connect');
@@ -49,18 +53,32 @@ final class Lumark_Connect_Sync {
         }
         set_transient($lock, 1, 5 * MINUTE_IN_SECONDS);
 
+        $optionName = self::option_for($connectionId);
+        $cached = get_option($optionName, []);
+        $capabilities = array_map('strval', (array) ($settings['capabilities'] ?? []));
+        $lastFullSync = (int) ($cached['last_full_sync'] ?? 0);
+        $fullSyncDue = $lastFullSync < 1 || (time() - $lastFullSync) >= DAY_IN_SECONDS;
+        $fullSnapshot = $forceSnapshot || empty($cached['items']) || $fullSyncDue
+            || !in_array('inventory.incremental', $capabilities, true);
+        $cursor = (string) ($cached['sync_cursor'] ?? $settings['sync_cursor'] ?? '');
+        if (!$fullSnapshot && (!$cursor || !strtotime($cursor))) $fullSnapshot = true;
+        $sinceCursor = $cursor;
+
         $items = [];
+        $removedIds = [];
         $offset = 0;
         $limit = 100;
         $total = 0;
         $error = '';
         $errorStatus = 0;
         for ($page = 0; $page < self::MAX_PAGES; $page++) {
-            $result = Lumark_Connect_Client::request('api/connect/v1/inventory', [
+            $query = [
                 'limit' => $limit,
                 'offset' => $offset,
                 'order' => 'recientes',
-            ], true, (string) $settings['crm_base_url'], (string) $settings['api_key']);
+            ];
+            if (!$fullSnapshot) $query['updatedAfter'] = $sinceCursor;
+            $result = Lumark_Connect_Client::request('api/connect/v1/inventory', $query, true, (string) $settings['crm_base_url'], (string) $settings['api_key']);
             if (!$result['ok']) {
                 $error = (string) $result['message'];
                 $errorStatus = (int) ($result['status'] ?? 0);
@@ -68,6 +86,11 @@ final class Lumark_Connect_Sync {
             }
             $pageItems = (array) ($result['body']['data'] ?? []);
             $pagination = (array) ($result['body']['pagination'] ?? []);
+            $sync = (array) ($result['body']['sync'] ?? []);
+            if (!empty($sync['cursor'])) $cursor = (string) $sync['cursor'];
+            foreach ((array) ($sync['removedIds'] ?? []) as $removedId) {
+                if (is_string($removedId) && $removedId !== '') $removedIds[] = $removedId;
+            }
             $total = (int) ($pagination['total'] ?? count($pageItems));
             foreach ($pageItems as $item) {
                 if (!is_array($item)) continue;
@@ -94,28 +117,54 @@ final class Lumark_Connect_Sync {
         }
 
         $now = time();
+        $merged = [];
+        if (!$fullSnapshot) {
+            foreach ((array) ($cached['items'] ?? []) as $oldItem) {
+                if (!is_array($oldItem)) continue;
+                $id = (string) ($oldItem['id'] ?? '');
+                if ($id !== '' && !in_array($id, $removedIds, true)) $merged[$id] = $oldItem;
+            }
+        }
+        foreach ($items as $item) {
+            $id = (string) ($item['id'] ?? '');
+            if ($id !== '') $merged[$id] = $item;
+        }
+        $syncedItems = array_values($merged);
+        // A one-minute overlap prevents changes committed while paging from falling
+        // between requests; merging by CRM identifier makes the overlap harmless.
+        if (!$fullSnapshot && $cursor !== '') {
+            $cursorTimestamp = strtotime($cursor);
+            if ($cursorTimestamp !== false) $cursor = gmdate('c', max(0, $cursorTimestamp - 60));
+        }
         update_option(self::option_for($connectionId), [
             'connection_id' => $connectionId,
-            'items' => $items,
-            'total' => $total,
+            'items' => $syncedItems,
+            'total' => $fullSnapshot ? $total : count($syncedItems),
             'synced_at' => $now,
             'api_version' => (string) ($settings['api_version'] ?? ''),
+            'sync_cursor' => $cursor,
+            'last_full_sync' => $fullSnapshot ? $now : $lastFullSync,
+            'mode' => $fullSnapshot ? 'snapshot' : 'incremental',
         ], false);
-        self::report($settings, count($items), $now);
+        self::report($settings, count($syncedItems), $now);
         Lumark_Connect_Permissions::update_connection($connectionId, [
             'connection_status' => 'connected',
             'last_sync' => $now,
             'last_success' => $now,
             'last_error' => '',
             'status_reason' => '',
+            'sync_cursor' => $cursor,
+            'next_sync_at' => 0,
+            'failure_count' => 0,
         ]);
         delete_transient($lock);
         return [
             'ok' => true,
             'connection_id' => $connectionId,
-            'count' => count($items),
-            'total' => $total,
-            'message' => sprintf(__('Inventario sincronizado: %d elementos.', 'lumark-connect'), count($items)),
+            'count' => count($syncedItems),
+            'total' => $fullSnapshot ? $total : count($syncedItems),
+            'mode' => $fullSnapshot ? 'snapshot' : 'incremental',
+            'message' => sprintf(__('Inventario sincronizado (%s): %d elementos.', 'lumark-connect'), $fullSnapshot ? __('completo', 'lumark-connect') : __('incremental', 'lumark-connect'), count($syncedItems)),
         ];
     }
 
@@ -130,6 +179,7 @@ final class Lumark_Connect_Sync {
                 'Content-Type' => 'application/json',
                 'X-API-Key' => (string) $settings['api_key'],
                 'User-Agent' => 'LumarkConnect/' . LUMARK_CONNECT_VERSION,
+                'X-Lumark-Protocol-Version' => '1.2.0',
             ],
             'body' => wp_json_encode([
                 'pluginVersion' => LUMARK_CONNECT_VERSION,
@@ -153,9 +203,14 @@ final class Lumark_Connect_Sync {
     }
 
     private static function fail(string $connectionId, string $message): void {
+        $connection = Lumark_Connect_Permissions::connection($connectionId) ?? [];
+        $failures = min(10, (int) ($connection['failure_count'] ?? 0) + 1);
+        $backoff = min(3600, 30 * (2 ** min(7, $failures - 1)));
         Lumark_Connect_Permissions::update_connection($connectionId, [
             'last_error' => $message,
             'status_reason' => 'sync_error',
+            'failure_count' => $failures,
+            'next_sync_at' => time() + $backoff,
         ]);
     }
 

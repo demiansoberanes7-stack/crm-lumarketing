@@ -3,11 +3,11 @@ import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { getContactById } from "@/server/contacts";
+import { getContactById } from "@/modules/contacts/public";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
-import { firstPipelineStage } from "@/server/leads/pipeline";
-import { updateLead } from "@/server/leads/service";
-import { getVisiblePipeline } from "@/server/pipelines";
+import { firstPipelineStage } from "@/modules/leads/public";
+import { updateLead } from "@/modules/leads/public";
+import { getVisiblePipeline } from "@/modules/leads/public";
 import { canAccessAssignedRecord } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";

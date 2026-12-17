@@ -30,6 +30,7 @@ final class Lumark_Connect_Client {
             'Accept' => 'application/json',
             'Content-Type' => 'application/json',
             'User-Agent' => 'LumarkConnect/' . LUMARK_CONNECT_VERSION,
+            'X-Lumark-Protocol-Version' => '1.2.0',
         ];
         if ($useKey) $headers['X-API-Key'] = $key;
         $headers['X-Lumark-Site-Url'] = home_url('/');
@@ -64,6 +65,51 @@ final class Lumark_Connect_Client {
         $host = strtolower((string) $parts['host']);
         if ($parts['scheme'] === 'https') return true;
         return $parts['scheme'] === 'http' && in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+    }
+
+    /** Envío servidor-a-servidor: la API Key nunca llega al navegador público. */
+    public static function submit_lead(string $connectionId, array $payload): array {
+        $settings = self::connection_settings($connectionId);
+        if (($settings['connection_status'] ?? '') !== 'connected'
+            || !Lumark_Connect_Permissions::can('lead.create', $connectionId)) {
+            return self::error(__('Esta conexión no tiene permiso para recibir solicitudes.', 'lumark-connect'));
+        }
+        $base = rtrim((string) ($settings['crm_base_url'] ?? ''), '/');
+        $key = (string) ($settings['api_key'] ?? '');
+        $endpoint = (string) ($settings['endpoints']['leads'] ?? '/api/connect/v1/contacts');
+        if ($base === '' || $key === '' || !self::valid_url($base)) {
+            return self::error(__('La conexión con el CRM necesita atención.', 'lumark-connect'));
+        }
+        $response = wp_remote_post($base . '/' . ltrim($endpoint, '/'), [
+            'headers' => [
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+                'X-API-Key' => $key,
+                'X-Lumark-Site-Url' => home_url('/'),
+                'X-Lumark-Protocol-Version' => '1.2.0',
+                'User-Agent' => 'LumarkConnect/' . LUMARK_CONNECT_VERSION,
+                'X-Lumark-Protocol-Version' => '1.2.0',
+            ],
+            'body' => wp_json_encode($payload),
+            'timeout' => max(5, min(30, (int) ($settings['timeout'] ?? 15))),
+            'redirection' => 0,
+        ]);
+        if (is_wp_error($response)) {
+            Lumark_Connect_Permissions::update_connection($connectionId, [
+                'last_error' => __('No se pudo comunicar con el CRM al enviar una solicitud.', 'lumark-connect'),
+            ]);
+            return self::error(__('No pudimos enviar tu solicitud. Inténtalo de nuevo.', 'lumark-connect'));
+        }
+        $status = (int) wp_remote_retrieve_response_code($response);
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+        if ($status < 200 || $status >= 300 || !is_array($body) || empty($body['ok'])) {
+            Lumark_Connect_Permissions::update_connection($connectionId, [
+                'last_error' => sprintf(__('El CRM rechazó una solicitud (HTTP %d).', 'lumark-connect'), $status),
+            ]);
+            return self::error(__('No pudimos enviar tu solicitud. Comprueba tus datos e inténtalo de nuevo.', 'lumark-connect'));
+        }
+        Lumark_Connect_Permissions::update_connection($connectionId, ['last_error' => '']);
+        return ['ok' => true, 'status' => $status, 'body' => $body, 'message' => ''];
     }
 
     /**
@@ -140,6 +186,7 @@ final class Lumark_Connect_Client {
             'crm_organization_name' => sanitize_text_field((string) ($body['crm']['organizationName'] ?? '')),
             'crm_business_name' => sanitize_text_field((string) ($body['crm']['businessName'] ?? '')),
             'api_version' => (string) $body['apiVersion'],
+            'capabilities' => array_values(array_map('strval', (array) ($body['capabilities'] ?? []))),
             'endpoints' => (array) ($body['endpoints'] ?? []),
             'granted_permissions' => $granted,
             'enabled_permissions' => $enabled,
@@ -171,6 +218,7 @@ final class Lumark_Connect_Client {
                 'crm_business_name' => $connection['crm_business_name'],
                 'integration_public_id' => $publicId,
                 'api_version' => (string) $body['apiVersion'],
+                'capabilities' => array_values(array_map('strval', (array) ($body['capabilities'] ?? []))),
                 'endpoints' => (array) ($body['endpoints'] ?? []),
                 'granted_permissions' => $granted,
                 'remote_fields' => $fields,

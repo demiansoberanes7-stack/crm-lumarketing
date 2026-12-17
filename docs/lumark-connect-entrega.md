@@ -224,6 +224,70 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 - No se generaron capturas nuevas de la interfaz del CRM por falta de sesión de navegador; se usó la evidencia proporcionada para detectar el problema original.
 - La verificación de webhooks en E2E usa un sink HTTP local autorizado; en producción el destino es el receptor HTTPS del plugin.
 
-## Estado Git
+## Estado Git al cierre de la entrega anterior
 
-Rama `feature/lumark-wordpress-connect`. No se realizó push. Los cambios están preparados localmente para revisión.
+En esa entrega se trabajó en `feature/lumark-wordpress-connect` y no se realizó push; el trabajo quedó preparado localmente para revisión.
+
+---
+
+# Auditoría y actualización 2.7.0 — Conexión a WordPress
+
+**Fecha:** 16 de diciembre de 2026
+**Panel CRM:** Integration Hub → **Conexión a WordPress**.
+**Compatibilidad:** conserva el slug `lumark-connect`, opciones `lumark_connect_*`, IDs de integración y catálogo, shortcodes `[lumark_inventory]` / `[lumark_property]`, clave `lmk1`, API `/api/connect/v1` y endpoint firmado del webhook.
+
+## Auditoría del plugin y la comunicación
+
+- El plugin ya guardaba una caché local por conexión y hacía paginación, pero reemplazaba el catálogo completo en cada ciclo; sus errores conservaban en general la caché previa y los webhooks disparaban reconciliación.
+- Las reglas de seguridad del CRM excluyen `vendido`, `rentado`, `retirado`, `borrador`, `available=false`, tipos no autorizados y registros fuera de las reglas de publicación.
+- Se encontró que el panel anterior no tenía vista previa y que `custom_css` se inyectaba sin acotar los selectores a un root. La versión actual previsualiza fichas y reescribe reglas CSS dentro de `.lumark-root`.
+- Antes de esta actualización no había formulario de propiedad a CRM desde las fichas: el CTA era solo WhatsApp. La nueva captación está protegida por la API Key del lado servidor y el permiso específico `lead.create`.
+
+## Contratos versionados
+
+`GET /api/connect/v1/integrations` anuncia `apiVersion: 1.2.0` y los capabilities. Se preservan los endpoints v1 y el protocolo anterior:
+
+| Contrato | Ruta | Comportamiento |
+|---|---|---|
+| Autenticación | `GET /api/connect/v1/integrations` | `X-API-Key`, protocolo/versiones y permisos efectivos; acepta claves `lmk1` de instalaciones existentes. |
+| Snapshot/delta | `GET /api/connect/v1/inventory` | Paginación anterior; `updatedAfter` ISO optativo devuelve cambios y `sync.removedIds`; sin `updatedAfter` es snapshot autoritativo. |
+| Ficha | `GET /api/connect/v1/inventory/{id}` | Solo devuelve una ficha actualmente publicable para esa integración. |
+| Formulario | `POST /api/connect/v1/contacts` | `lead.create`, consentimiento, propiedad, contacto, mensaje, atribución e idempotency key; requiere que la ficha siga autorizada. |
+| Receptor WP | `POST /api/connect/v1/webhooks/register` → `POST /wp-json/lumark-connect/v1/receive` | Mantiene HMAC-SHA256, anti-replay, deduplicación e integración aislada. |
+
+El webhook únicamente comunica IDs de fichas/cambios y provoca una sincronización autoritativa; no envía precios ni campos internos al sitio.
+
+## Sincronización y autoridad
+
+- El CRM genera valores de precio, imágenes, descripción, características, disponibilidad y estado. WordPress los representa desde el caché CRM; no los edita ni los sustituye con datos propios.
+- WordPress conserva el snapshot local, después combina deltas por el ID CRM exacto. Una instantánea completa corre al menos diariamente y en los webhooks de cambios para retirar fichas eliminadas o que dejaron de ser públicas.
+- Si falla una solicitud, la caché previa se mantiene y se aplica backoff creciente. Si se revocan credenciales/permisos, se desconecta y borra el catálogo de esa conexión.
+- Cambios de producto e imágenes invalidan los sitios registrados. Las reglas de publicación del CRM siguen siendo la última barrera: el endpoint de ficha y el de captación rechazan una propiedad que se retiró, privatizó o dejó de estar permitida.
+
+## Presentación WordPress
+
+En **Conexión a WordPress → Diseño** ahora se puede elegir heredar del tema activo o personalizar. Se controlan columnas escritorio/tablet/móvil, dimensiones del detalle, espaciado, padding, bordes, tipografía, colores, sombras y proporción de imagen. La vista previa admite los tres tamaños y utiliza una ficha sincronizada; si no hay inventario, la muestra es de demostración. El CSS personalizado y el CSS del plugin se limitan a `.lumark-root`.
+
+Las fichas individuales muestran galería, precio, ubicación, características, disponibilidad, descripción y contacto. Imágenes principales tienen prioridad en la ficha; miniaturas/tarjetas usan carga diferida, `decoding=async`, `sizes` y texto alternativo del CRM.
+
+## Captación y privacidad
+
+El formulario transmite nombre, teléfono o correo, mensaje, ID de propiedad, fuente WordPress y parámetros UTM disponibles; añade consentimiento afirmativo y una clave idempotente. WordPress valida campos, honeypot, tiempo de llenado y límite temporal por una clave HMAC de la IP (no almacena IP sin pseudonimizar ni la remite al CRM). La API vuelve a comprobar el permiso y la publicación de la propiedad.
+
+El CRM busca la identidad por teléfono/correo, actualiza el contacto encontrado o lo crea, reutiliza/crea la oportunidad abierta de prospectos cuando existe etapa y registra `wordpress.lead.request.received` en el catálogo de eventos/outbox. WordPress muestra confirmación o error genérico sin incluir la clave CRM en HTML/JavaScript.
+
+## Instalación/configuración actualizada
+
+1. En WordPress, instala el ZIP **2.7.0** desde Plugins → Añadir nuevo → Subir plugin y activa **Conexión a WordPress**.
+2. Configura la página de privacidad del sitio en Ajustes → Privacidad para que el formulario pueda enlazar el aviso legal.
+3. En el CRM, abre Configuración → Integration Hub → Conexión a WordPress; registra el dominio y copia la clave de conexión (se muestra una vez).
+4. Pega la clave en WordPress → Conexión a WordPress → Conexión. Selecciona el catálogo y deja que se registre el webhook y el snapshot inicial.
+5. En el Integration Hub, activa **Permitir formularios de prospectos** si quieres recibir consultas; al guardar, CRM actualiza los permisos efectivos de las claves de esa integración.
+6. En WordPress → Permisos y campos, confirma que `lead.create` esté concedido y habilitado localmente. El permiso solo captura prospectos; no concede escritura del catálogo.
+7. Ajusta publicación desde el CRM y diseño/vista previa desde WordPress. Los shortcodes existentes no cambian.
+
+La ruta pública de descarga sigue siendo `/plugin/lumark-connect.zip`; el ZIP debe regenerarse desde `plugin/lumark-connect/` después de cada cambio.
+
+## Verificación de esta actualización
+
+La suite unitaria de Lumark Connect cubre la versión de contrato, delta/remociones, permisos del formulario, vista previa y receptor; la verificación estática del ZIP y `php -l` se ejecutan al cerrar el cambio. Una prueba con un WordPress real del usuario no se considera hecha salvo que se ejecute con ese sitio/instancia; el flujo CRM→plugin se comprueba localmente con el harness disponible.

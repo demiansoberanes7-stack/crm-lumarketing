@@ -1,11 +1,8 @@
-import { normalizeMedium } from "@/lib/contact-medium";
+import { normalizeMedium } from "@/modules/contacts/domain/medium";
+
+export { normalizeContactPhone } from "@/modules/contacts/domain/phone";
 
 export type ContactStageStatus = "loading" | "ready" | "empty" | "failed";
-
-/** El formulario permite espacios y signos; la identidad WhatsApp siempre va en dígitos. */
-export function normalizeContactPhone(value: string): string {
-  return value.trim().replace(/\D/g, "");
-}
 
 export function contactCreationBlockers(input: {
   name: string;

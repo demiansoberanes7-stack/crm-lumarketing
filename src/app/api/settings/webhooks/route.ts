@@ -4,6 +4,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
 import { AVAILABLE_EVENTS, EVENT_LABELS } from "@/lib/webhook-events";
+import { sealSecretValue } from "@/lib/credentials/vault";
 import { validateWebhookUrl } from "@/server/webhooks/url";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ export const GET = withOwner(async (session) => {
       events: w.events,
       active: w.active,
       createdAt: w.createdAt,
+      hasSecret: Boolean(w.secretCipher && w.secretIv && w.secretTag),
     })),
     availableEvents: AVAILABLE_EVENTS,
     eventLabels: EVENT_LABELS,
@@ -60,8 +62,7 @@ export const POST = withOwner(async (session, req: Request) => {
   let secretTag: string | null = null;
 
   if (body.data.secret) {
-    const { encryptSecret } = await import("@/lib/crypto");
-    const enc = encryptSecret(body.data.secret);
+    const enc = sealSecretValue(body.data.secret);
     secretCipher = enc.cipher;
     secretIv = enc.iv;
     secretTag = enc.tag;

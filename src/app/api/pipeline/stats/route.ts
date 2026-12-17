@@ -2,7 +2,7 @@ import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { getVisiblePipeline } from "@/server/pipelines";
+import { getVisiblePipeline } from "@/modules/leads/public";
 
 export const dynamic = "force-dynamic";
 

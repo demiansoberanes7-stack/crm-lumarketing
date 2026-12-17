@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getEnv } from "@/lib/env";
@@ -50,6 +50,7 @@ export type InventoryQuery = {
   tipo?: string;
   featured?: boolean;
   id?: string;
+  updatedAfter?: Date;
   order?: "recientes" | "precio_asc" | "precio_desc";
 };
 
@@ -92,11 +93,16 @@ export async function getPublicInventory(
   auth: ConnectAuth,
   integration: typeof schema.connectIntegration.$inferSelect,
   query: InventoryQuery
-): Promise<{ items: PublicProperty[]; total: number; hasMore: boolean }> {
+): Promise<{ items: PublicProperty[]; total: number; hasMore: boolean; removedIds: string[]; mode: "snapshot" | "incremental" }> {
   const fields = allowedFields(integration, auth);
   const rules = integration.publishRules ?? {};
   const inventoryTypes = connectInventoryTypesForRules(rules);
-  if (inventoryTypes.length === 0) return { items: [], total: 0, hasMore: false };
+  const mode = query.updatedAfter ? "incremental" : "snapshot";
+  if (inventoryTypes.length === 0) return { items: [], total: 0, hasMore: false, removedIds: [], mode };
+  const conditions = [
+    ...(mode === "snapshot" ? [inArray(schema.catalogProduct.tipo, inventoryTypes)] : []),
+    ...(query.updatedAfter ? [gte(schema.catalogProduct.updatedAt, query.updatedAfter)] : []),
+  ];
   const rows = await getDb()
     .select()
     .from(schema.catalogProduct)
@@ -104,13 +110,21 @@ export async function getPublicInventory(
       scoped(
         schema.catalogProduct.organizationId,
         auth.organizationId,
-        inArray(schema.catalogProduct.tipo, inventoryTypes)
+        and(...conditions)
       )
     )
-    .orderBy(desc(schema.catalogProduct.createdAt))
-    .limit(1000);
+    .orderBy(desc(schema.catalogProduct.updatedAt), desc(schema.catalogProduct.createdAt))
+    .limit(mode === "incremental" ? 5000 : 10_000);
 
-  let filtered = rows.filter((p) => matchesConnectPublicationRules(p, rules));
+  const eligibleTypes = new Set<string>(inventoryTypes);
+  const eligible = rows.filter((p) =>
+    eligibleTypes.has(p.tipo) && matchesConnectPublicationRules(p, rules)
+  );
+  const eligibleIds = new Set(eligible.map((product) => product.id));
+  const removedIds = mode === "incremental"
+    ? rows.filter((product) => !eligibleIds.has(product.id)).map((product) => product.id)
+    : [];
+  let filtered = eligible;
   if (query.id) filtered = filtered.filter((p) => p.id === query.id);
   if (query.operation) {
     filtered = filtered.filter((p) =>
@@ -126,7 +140,7 @@ export async function getPublicInventory(
   const total = filtered.length;
   const page = filtered.slice(query.offset, query.offset + query.limit);
   const items = await toPublic(page, auth.organizationId, fields);
-  return { items, total, hasMore: query.offset + page.length < total };
+  return { items, total, hasMore: query.offset + page.length < total, removedIds, mode };
 }
 
 export async function findPublishableProduct(

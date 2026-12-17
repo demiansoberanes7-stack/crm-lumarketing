@@ -49,7 +49,7 @@ describe("Mejoras de UI y auditoría", () => {
   it("permite editar prioridad y estado del cliente y conserva fichas alineadas", () => {
     const contacts = read("src", "components", "contacts", "contacts-client.tsx");
     const route = read("src", "app", "api", "contacts", "[id]", "route.ts");
-    const service = read("src", "server", "contacts.ts");
+    const service = read("src", "modules", "contacts", "application", "update-contact.ts");
     const migration = read("drizzle", "0103_customer_status_task_archive.sql");
     for (const status of ["activo", "pausado", "cerrado", "perdido"]) {
       expect(contacts).toContain(`value="${status}"`);

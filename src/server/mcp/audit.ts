@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { mcpActionAudit } from "@/lib/db/schema";
+import { recordUnifiedAudit } from "@/server/audit/unified";
 import type { McpActionKind, McpPrincipal } from "@/server/mcp/oauth";
 
 /**
@@ -52,6 +53,24 @@ export async function recordMcpAction(entry: McpAuditEntry): Promise<void> {
         input: safeJson(entry.input, MAX_INPUT_CHARS),
         resultSummary: entry.resultSummary?.slice(0, MAX_SUMMARY_CHARS) ?? null,
       });
+    await recordUnifiedAudit({
+      organizationId: entry.principal.organizationId,
+      actor: {
+        type: "agent",
+        id: entry.principal.userId,
+        label: entry.principal.clientId,
+      },
+      action: `mcp.${entry.action}`,
+      resourceType: `mcp:${entry.domain}`,
+      resourceId: entry.principal.clientId,
+      result: entry.status === "ok" ? "success" : "failure",
+      metadata: {
+        kind: entry.kind,
+        scope: entry.scope,
+        status: entry.status,
+        principalId: entry.principal.userId,
+      },
+    });
   } catch (error) {
     console.error("[mcp] no se pudo auditar la acción", entry.action, error);
   }

@@ -1,65 +1,95 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createBusinessEvent } from "@/lib/events/business";
 import {
-  AUTOMATION_TRIGGERS,
-  listAutomationRules,
-  resolveAutomationTriggers,
-} from "@/server/automation-rules";
+  AUTOMATION_TRIGGER_REGISTRY,
+  executableAutomationEvents,
+  prepareAutomationTrigger,
+  resetAutomationTriggerDedupe,
+} from "@/server/automation-triggers";
 
-describe("disparos automáticos de las reglas", () => {
-  it("traduce los textos de las tarjetas a claves que el worker compara", () => {
-    expect(resolveAutomationTriggers({ trigger: "Lead pasa a etapa «Cotizado» o no hay actividad" }))
-      .toEqual(["stage_change", "inactivity"]);
-    expect(resolveAutomationTriggers({ trigger: "Sin respuesta tras primer seguimiento" }))
-      .toEqual(["no_reply"]);
-    expect(resolveAutomationTriggers({ trigger: "Nuevo lead entra al pipeline" }))
-      .toEqual(["new_lead"]);
+describe("registro de disparadores del motor (Prompt 38)", () => {
+  beforeEach(() => resetAutomationTriggerDedupe());
+
+  it("registra los cuatro eventos exigidos contra el catálogo existente", () => {
+    for (const type of [
+      "contact.created",
+      "message.received",
+      "lead.created",
+      "lead.stage.changed",
+    ] as const) {
+      expect(AUTOMATION_TRIGGER_REGISTRY[type].eventType).toBe(type);
+    }
+    expect(executableAutomationEvents()).toEqual([
+      "contact.created",
+      "message.received",
+      "lead.created",
+      "lead.stage.changed",
+    ]);
   });
 
-  it("una regla sin texto reconocible queda solo con el disparo manual", () => {
-    expect(resolveAutomationTriggers({})).toEqual([]);
-    expect(resolveAutomationTriggers({ trigger: " " })).toEqual([]);
-    expect(resolveAutomationTriggers({ trigger: "Imprimir factura" })).toEqual([]);
+  it("prepara un disparo ejecutable y extrae el asunto del payload", () => {
+    const event = createBusinessEvent({
+      type: "message.received",
+      organizationId: "org_1",
+      source: "webhook",
+      payload: {
+        messageId: "msg_1",
+        conversationId: "cv_1",
+        channel: "whatsapp",
+        text: "Hola, quiero información",
+      },
+    });
+    const dispatch = prepareAutomationTrigger(event, "org_1");
+    expect(dispatch).toMatchObject({
+      registration: { status: "executable", handler: "runFlowsForMessage" },
+      subject: "Hola, quiero información",
+      duplicate: false,
+    });
   });
 
-  it("las claves guardadas mandan sobre el texto y no se repiten", () => {
-    expect(resolveAutomationTriggers({
-      trigger: "Lead pasa a etapa «Cotizado» o no hay actividad",
-      triggers: ["no_reply", "no_reply", "new_lead"],
-    })).toEqual(["no_reply", "new_lead"]);
-    // Claves inválidas se descartan y, si no queda ninguna, vuelve al texto.
-    expect(resolveAutomationTriggers({ trigger: "Nuevo lead entra al pipeline", triggers: ["vuela"] }))
-      .toEqual(["new_lead"]);
+  it("rechaza el evento de otro tenant", () => {
+    const event = createBusinessEvent({
+      type: "lead.stage.changed",
+      organizationId: "org_2",
+      source: "user",
+      payload: {
+        leadId: "ld_1",
+        contactId: "ct_1",
+        fromStageId: null,
+        toStageId: "stg_1",
+        source: "dueno",
+      },
+    });
+    expect(prepareAutomationTrigger(event, "org_1")).toBeNull();
   });
 
-  it("normaliza acentos y mayúsculas en el texto heredado", () => {
-    expect(resolveAutomationTriggers({ trigger: "INACTIVIDAD durante 3 días" }))
-      .toEqual(["inactivity"]);
-    expect(resolveAutomationTriggers({ trigger: "Llega un Lead NUEVO al Pipeline" }))
-      .toEqual(["new_lead"]);
+  it("marca duplicados por tenant y eventId", () => {
+    const event = createBusinessEvent({
+      type: "message.received",
+      organizationId: "org_1",
+      source: "webhook",
+      payload: {
+        messageId: "msg_dup",
+        conversationId: "cv_1",
+        channel: "whatsapp",
+      },
+    });
+    expect(prepareAutomationTrigger(event, "org_1")?.duplicate).toBe(false);
+    expect(prepareAutomationTrigger(event, "org_1")?.duplicate).toBe(true);
+    const sameIdOtherTenant = { ...event, organizationId: "org_2", eventId: event.eventId };
+    expect(prepareAutomationTrigger(sameIdOtherTenant, "org_2")?.duplicate).toBe(false);
   });
 
-  it("parsea las claves y la etapa objetivo que ahora guarda la API", () => {
-    expect(listAutomationRules([{
-      id: "followup-3d",
-      triggers: ["stage_change", "inactivity"],
-      stageId: "stage_abc",
-    }])).toEqual([{
-      id: "followup-3d",
-      triggers: ["stage_change", "inactivity"],
-      stageId: "stage_abc",
-    }]);
-
-    // Claves desconocidas y etapa vacía no contaminan la regla.
-    expect(listAutomationRules([{
-      id: "followup-3d",
-      triggers: ["stage_change", "telepatia"],
-      stageId: "",
-    }])).toEqual([{ id: "followup-3d", triggers: ["stage_change"] }]);
-  });
-
-  it("el catálogo de claves es el que la cola y los hooks usan", () => {
-    expect([...AUTOMATION_TRIGGERS]).toEqual(["stage_change", "inactivity", "new_lead", "no_reply"]);
-    // `triggered_by` es varchar(20): ninguna clave puede pasarse de largo.
-    for (const key of AUTOMATION_TRIGGERS) expect(key.length).toBeLessThanOrEqual(20);
+  it("conecta las altas a sus triggers visuales y deja fuera eventos no soportados", () => {
+    expect(AUTOMATION_TRIGGER_REGISTRY["contact.created"]).toMatchObject({
+      status: "executable",
+      handler: "runFlowsForContactCreated",
+    });
+    expect(AUTOMATION_TRIGGER_REGISTRY["lead.created"]).toMatchObject({
+      status: "executable",
+      handler: "runFlowsForNewLead",
+    });
+    expect(AUTOMATION_TRIGGER_REGISTRY["contact.updated"].status).toBe("pending");
+    expect(AUTOMATION_TRIGGER_REGISTRY["wordpress.lead.request.received"].status).toBe("pending");
   });
 });

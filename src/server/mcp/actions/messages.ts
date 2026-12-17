@@ -1,8 +1,8 @@
 import { z } from "zod/v3";
 import { isChannel } from "@/lib/channels";
-import { serializeMessage } from "@/server/inbox/ingest";
-import { listConversations, listMessages } from "@/server/inbox/queries";
-import { sendText } from "@/server/inbox/send";
+import { serializeMessage } from "@/modules/conversations/public";
+import { listConversations, listMessages } from "@/modules/conversations/public";
+import { sendText } from "@/modules/conversations/public";
 import { sendActionError } from "./send-errors";
 import { defineAction } from "@/server/mcp/registry";
 

@@ -1,7 +1,7 @@
 .lumark-inventory{display:grid;align-items:stretch;gap:var(--lm-gap,24px);font-family:var(--lm-font,inherit);font-size:var(--lm-size,16px)}
 .lumark-inventory .lumark-card__title,.lumark-property .lumark-property__title,.lumark-property .lumark-property__description h2,.lumark-property .lumark-property__specs h2,.lumark-inventory .lumark-related-title{font-family:var(--lm-title-font,"Poppins",sans-serif)!important;color:var(--lm-title-color,var(--lm-primary,#0f3d3e))}
 .lumark-inventory.lumark-cols-1{grid-template-columns:1fr}.lumark-inventory.lumark-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.lumark-inventory.lumark-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.lumark-inventory.lumark-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.lumark-inventory.lumark-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}.lumark-inventory.lumark-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}
-.lumark-card{display:flex;min-width:0;min-height:100%;flex-direction:column;overflow:hidden;border:1px solid #e7e9ed;border-radius:var(--lm-radius,16px);background:#fff;color:#17202b;box-shadow:var(--lm-shadow,0 8px 28px rgba(18,30,48,.09));transition:transform .2s ease,box-shadow .2s ease}
+.lumark-card{display:flex;min-width:0;min-height:100%;flex-direction:column;overflow:hidden;border:var(--lm-border-width,1px) var(--lm-border-style,solid) var(--lm-border-color,#e7e9ed);border-radius:var(--lm-radius,16px);background:var(--lm-card-bg,#fff);color:var(--lm-card-text,#17202b);box-shadow:var(--lm-shadow,0 8px 28px rgba(18,30,48,.09));transition:transform .2s ease,box-shadow .2s ease}
 .lumark-card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(18,30,48,.14)}
 .lumark-card__media{position:relative;flex:none;aspect-ratio:var(--lm-ratio,4/3);overflow:hidden;background:#eef1f4}
 .lumark-card__media-link{display:block;width:100%;height:100%}
@@ -19,7 +19,7 @@
 .lumark-badge{display:inline-flex;align-items:center;border-radius:999px;background:var(--lm-primary,#0f3d3e);padding:5px 10px;color:#fff;font-size:.72em;font-weight:700;letter-spacing:.02em;text-transform:capitalize}
 .lumark-badge--soft{background:rgba(255,255,255,.94);color:#26343e;backdrop-filter:blur(8px)}
 .lumark-badge--status{margin-left:auto;background:rgba(255,255,255,.94);color:#26343e;backdrop-filter:blur(8px)}
-.lumark-card__body{display:flex;flex:1;flex-direction:column;gap:10px;padding:clamp(16px,2vw,22px)}
+.lumark-card__body{display:flex;flex:1;flex-direction:column;gap:10px;padding:var(--lm-card-padding,20px)}
 .lumark-card__title{display:-webkit-box;overflow:hidden;margin:0;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:clamp(1.1em,1.5vw,1.35em);font-weight:700;line-height:1.3;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .lumark-card__title-link{color:inherit;text-decoration:none}
 .lumark-card__title-link:hover{color:var(--lm-primary,#0f3d3e);text-decoration:underline;text-underline-offset:3px}
@@ -46,7 +46,7 @@
 .lumark-filters button{min-height:40px;border:0;border-radius:8px;background:var(--lm-primary,#0f3d3e);padding:8px 16px;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .lumark-pagination{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
 .lumark-pagination a{display:grid;min-width:38px;height:38px;place-items:center;border:1px solid #e0e4e8;border-radius:8px;color:var(--lm-primary,#0f3d3e);text-decoration:none}
-.lumark-property{display:grid;max-width:1240px;grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr);align-items:start;gap:clamp(24px,4vw,56px);margin:clamp(24px,5vw,64px) auto;border:1px solid #e7e9ed;border-radius:20px;background:#fff;padding:clamp(18px,3vw,36px);color:#26313b;box-shadow:0 12px 38px rgba(18,30,48,.1)}
+.lumark-property{display:grid;max-width:var(--lm-content-width,1240px);grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr);align-items:start;gap:clamp(24px,4vw,56px);margin:clamp(24px,5vw,64px) auto;border:var(--lm-border-width,1px) var(--lm-border-style,solid) var(--lm-border-color,#e7e9ed);border-radius:20px;background:var(--lm-card-bg,#fff);padding:clamp(18px,3vw,36px);color:var(--lm-card-text,#26313b);box-shadow:var(--lm-shadow,0 12px 38px rgba(18,30,48,.1))}
 .lumark-property__content{display:flex;min-width:0;flex-direction:column;gap:18px}
 .lumark-property__badges{display:flex;flex-wrap:wrap;gap:8px}
 .lumark-property__title{margin:0;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:clamp(1.8em,3.2vw,2.7em);font-weight:800;line-height:1.12;letter-spacing:-.035em}
@@ -75,5 +75,21 @@
 .lumark-property .lumark-card__highlights li{font-size:.92em;padding:9px 13px}
 .lumark-related-title{grid-column:1/-1;margin:18px 0 0;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:1.4em}
 .lumark-error{border:1px solid #edc2bd;border-radius:10px;background:#fff6f5;padding:14px;color:#8a2b23}
-@media(max-width:900px){.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:repeat(2,minmax(0,1fr))}.lumark-property{grid-template-columns:1fr}}
-@media(max-width:600px){.lumark-inventory.lumark-cols-2,.lumark-inventory.lumark-cols-3,.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:1fr}.lumark-property{margin:20px auto;padding:14px}.lumark-property__specs dl{grid-template-columns:1fr 1fr}.lumark-card__body{padding:16px}}
+.lumark-lead{margin-top:24px;border-top:1px solid #e7e9ed;padding-top:22px}
+.lumark-lead h2{margin:0 0 6px;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-family:var(--lm-title-font,inherit);font-size:1.35em}
+.lumark-lead>p{margin:0 0 16px;color:var(--lm-text,#5b6670);line-height:1.6}
+.lumark-lead-form{display:grid;gap:13px}
+.lumark-lead-form label{display:grid;gap:5px;color:var(--lm-text,#34404a);font-size:.92em;font-weight:600}
+.lumark-lead-form input:not([type=checkbox]),.lumark-lead-form textarea{width:100%;min-height:44px;box-sizing:border-box;border:1px solid #cbd2d8;border-radius:var(--lm-radius,8px);background:#fff;padding:10px 12px;color:#17202b;font:inherit}
+.lumark-lead-form textarea{min-height:104px;resize:vertical}
+.lumark-lead-form input:focus,.lumark-lead-form textarea:focus,.lumark-lead-form button:focus-visible{outline:3px solid color-mix(in srgb,var(--lm-primary,#0f3d3e) 35%,transparent);outline-offset:2px}
+.lumark-lead-form__contact-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lumark-lead-form__hint{margin:-8px 0 0;color:var(--lm-text,#5b6670);font-size:.84em}
+.lumark-lead-form__consent{display:flex!important;grid-template-columns:auto 1fr;align-items:start;gap:9px!important;font-size:.84em!important;line-height:1.5}
+.lumark-lead-form__consent input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--lm-primary,#0f3d3e)}
+.lumark-lead-form__submit{min-height:48px;border:0;border-radius:var(--lm-radius,8px);background:var(--lm-primary,#0f3d3e);padding:12px 18px;color:var(--lm-button-text,#fff);font:inherit;font-weight:700;cursor:pointer}
+.lumark-lead-form__submit:disabled{cursor:wait;opacity:.65}
+.lumark-lead-form__status{min-height:1.4em;margin:0;color:var(--lm-text,#34404a)}
+.lumark-honeypot{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+@media(max-width:900px){.lumark-inventory.lumark-cols-2,.lumark-inventory.lumark-cols-3,.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:repeat(var(--lm-cols-tablet,2),minmax(0,1fr))}.lumark-property{grid-template-columns:1fr}}
+@media(max-width:600px){.lumark-inventory.lumark-cols-2,.lumark-inventory.lumark-cols-3,.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:repeat(var(--lm-cols-mobile,1),minmax(0,1fr))}.lumark-property{margin:20px auto;padding:14px}.lumark-property__specs dl{grid-template-columns:1fr 1fr}.lumark-card__body{padding:var(--lm-card-padding,16px)}.lumark-lead-form__contact-fields{grid-template-columns:1fr}}

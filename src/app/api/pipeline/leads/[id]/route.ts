@@ -4,9 +4,10 @@ import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { canAccessAssignedRecord } from "@/lib/auth/team-roles";
-import { firstPipelineStage, leadPipeline } from "@/server/leads/pipeline";
-import { archiveLeadFromPipeline, updateLead } from "@/server/leads/service";
-import { getVisiblePipeline } from "@/server/pipelines";
+import { authorizeManagerRole } from "@/lib/auth/resource-access";
+import { firstPipelineStage, leadPipeline } from "@/modules/leads/public";
+import { archiveLeadFromPipeline, updateLead } from "@/modules/leads/public";
+import { getVisiblePipeline } from "@/modules/leads/public";
 
 export const dynamic = "force-dynamic";
 
@@ -56,12 +57,10 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   if (!body.ok) return body.response;
 
   const currentPipeline = await leadPipeline(session.organizationId, id);
-  if (
-    body.data.pipeline &&
-    body.data.pipeline !== currentPipeline &&
-    session.role !== "owner" &&
-    session.role !== "admin"
-  ) return apiError(403, "forbidden", "Solo administración puede mover oportunidades entre pipelines.");
+  if (body.data.pipeline && body.data.pipeline !== currentPipeline) {
+    const moveAccess = authorizeManagerRole(session.role, "Solo administración puede mover oportunidades entre pipelines.");
+    if (!moveAccess.allowed) return apiError(403, "forbidden", moveAccess.message);
+  }
   const [record] = await getDb()
     .select({ assignedUserId: schema.contact.assignedUserId, createdBy: schema.contact.createdBy })
     .from(schema.lead)
@@ -119,8 +118,9 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
 /** Quitar del kanban conserva el cliente y el historial del lead. */
 export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
-  if (session.role !== "owner" && session.role !== "admin") {
-    return apiError(403, "forbidden", "Solo administración puede quitar oportunidades del pipeline.");
+  const archiveAccess = authorizeManagerRole(session.role, "Solo administración puede quitar oportunidades del pipeline.");
+  if (!archiveAccess.allowed) {
+    return apiError(403, "forbidden", archiveAccess.message);
   }
   const result = await archiveLeadFromPipeline({
     organizationId: session.organizationId,

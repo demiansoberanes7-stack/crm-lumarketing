@@ -1,4 +1,4 @@
-# Lumark Connect 2.6.1
+# Lumark Connect 2.7.0
 
 Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
 Cada instancia se conecta con la **clave de conexión de su dueño**, que incluye la URL del CRM y limita el inventario a lo autorizado por ese dueño.
@@ -11,9 +11,9 @@ Cada instancia se conecta con la **clave de conexión de su dueño**, que incluy
 
 ## Flujo de conexión
 
-1. En el CRM: Configuración → Integraciones → WordPress → Lumark Connect → Conectar sitio web.
+1. En el CRM: Configuración → Integration Hub → Conexión a WordPress → Conectar sitio web.
 2. Descargar el ZIP e instalarlo en WordPress.
-3. En WordPress: Lumark Connect → Conexión → pegar la clave → Conectar inventario.
+3. En WordPress: Conexión a WordPress → Conexión → pegar la clave → Conectar inventario.
 4. Repite con cada instancia cuyo dueño te haya autorizado.
 5. Marca en el panel qué catálogos quieres mostrar en tu sitio.
 6. El plugin descubre permisos y campos de cada instancia, registra sus webhooks y sincroniza cada catálogo por separado.
@@ -26,12 +26,15 @@ protocolo, versión API, identidad del CRM, permisos concedidos, campos
 públicos, eventos, endpoints y capabilities. El plugin no pide al usuario
 configurar endpoints, headers ni secretos de firma.
 
-## Sincronización
+## Sincronización y fuente de datos
 
-- WP-Cron periódico con intervalo configurable.
-- Sincronización manual y por webhook, aislada por instancia (vía `wp_schedule_single_event`).
-- Paginación completa (100 por página) y sustitución atómica del inventario.
-- El frontend renderiza desde datos locales: ninguna visita pública consulta al CRM.
+- Lumark CRM es la fuente principal de precios, imágenes, características, estado y disponibilidad. WordPress no modifica estos datos.
+- Contrato REST `/api/connect/v1` con protocolo 1.2.0; el handshake descubre versión, permisos, campos, endpoints y capabilities.
+- WP-Cron periódico con intervalo configurable. Las páginas públicas renderizan el caché local y nunca llaman al CRM.
+- Después de la instantánea inicial, usa `updatedAfter` para sincronizar cambios incrementales y eliminar IDs que dejaron de estar autorizados.
+- Ejecuta una instantánea autoritativa diaria y otra al recibir eventos firmados: también retira productos borrados o despublicados que ya no aparecen en un delta.
+- Paginación de 100 elementos y hasta 100 páginas; los cambios se combinan por el ID exacto del CRM, sin renumerarlos.
+- Si falla la red, conserva la última caché utilizable y aplica reintentos con backoff. Las claves revocadas o los permisos retirados eliminan el caché de esa conexión.
 - Desmarcar un catálogo lo oculta del frontend sin desconectarlo; revocar una clave en su CRM elimina solo esa instancia.
 
 ## Seguridad
@@ -41,6 +44,21 @@ configurar endpoints, headers ni secretos de firma.
 - Registro automático de webhook con evento de prueba firmado.
 - Permisos efectivos = concedidos por CRM ∩ habilitados en WordPress.
 - Campos privados (costos, comisiones, propietarios, documentos) nunca se sincronizan.
+- El dueño del CRM concede «Crear prospectos» en el Integration Hub y el administrador de WordPress puede habilitarlo localmente en Permisos y campos; no permite editar propiedades.
+- El formulario envía datos al CRM desde el servidor de WordPress, por HTTPS y sin exponer la API Key al navegador.
+- Honeypot, tiempo mínimo de llenado y límite por IP pseudonimizada reducen spam; no se registra la IP en claro.
+- Nombre y al menos un dato de contacto son obligatorios, junto con mensaje y consentimiento. La URL de privacidad se toma de la página de privacidad configurada en WordPress.
+- El CRM vuelve a comprobar que la ficha siga publicada para esa integración, deduplica por teléfono/correo, actualiza la identidad, crea/reutiliza la oportunidad y registra `wordpress.lead.request.received`.
+
+## Catálogo, diseño y fichas
+
+- Shortcodes compatibles: `[lumark_inventory]` y `[lumark_property id="..."]`; los IDs y rutas anteriores se conservan.
+- En **Diseño** hay una vista previa de fichas reales sincronizadas y controles de escritorio, tablet y móvil.
+- Se pueden ajustar columnas, breakpoints, ancho máximo, espaciado, padding, bordes, radios, sombras, tipografías, colores y proporción de imagen.
+- «Heredar estilos del tema activo» usa tipografía y tokens del tema; «Usar estilos personalizados» aplica los controles seleccionados.
+- Todas las reglas CSS, incluidas las personalizadas, se limitan al contenedor `.lumark-root`.
+- Las fichas incorporan galería, precio, ubicación, características, disponibilidad y formulario de consulta, únicamente con datos sincronizados del CRM.
+- Las imágenes usan `loading`, `fetchpriority`, `decoding` y `sizes` para priorizar la imagen de detalle y diferir miniaturas.
 
 ## Shortcodes
 
@@ -59,6 +77,12 @@ configurar endpoints, headers ni secretos de firma.
 ### 2.6.1
 - Añade paletas rápidas (Lumark clásico, Océano y Olivo) que rellenan los colores configurables del inventario.
 - Sincroniza cada paleta con los selectores HEX y elimina el separador bajo las pestañas del panel.
+
+### 2.7.0
+- Muestra Conexión a WordPress como una configuración del Integration Hub, sin cambiar identificadores ni shortcodes existentes.
+- Añade contrato incremental 1.2.0, reconciliación de propiedades retiradas y caché local con backoff.
+- Añade controles de presentación responsive, herencia de estilos del tema, vista previa y CSS aislado en `.lumark-root`.
+- Añade formulario de prospectos con consentimiento, validaciones, antispam e identidad unificada del CRM.
 
 ### 2.6.0
 - Permite conectar varias instancias con la clave autorizada de cada dueño y elegir qué catálogos publicar desde el panel.

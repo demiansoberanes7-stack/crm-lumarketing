@@ -5,7 +5,13 @@ import { scoped } from "@/lib/db/tenant";
 import type { LossReason, StageChangeSource, StageKind } from "@/lib/types";
 import { reportStageChange } from "@/server/attribution/conversions";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
+import { recordAuditEvent } from "@/server/audit/service";
 import { ensurePipelineSchema } from "./pipeline-schema";
+import {
+  createBusinessEvent,
+  ensureBusinessEventOutboxSchema,
+  toOutboxValues,
+} from "@/lib/events/business";
 
 /**
  * La ÚNICA puerta que escribe `lead.stage_id`.
@@ -69,6 +75,9 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
   // Meta piensa, y una conversión jamás vale una transacción larga.
   let toStageKind: StageKind | null = null;
   let movingArchivedLead = false;
+  const stageAuditRef: {
+    value: { fromStageName: string | null; toStageName: string; contactId: string } | null;
+  } = { value: null };
 
   const result = await db.transaction(async (tx) => {
     const leadRows = await tx
@@ -184,6 +193,11 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
     if (!leadRow) return { ok: false as const, reason: "lead_not_found" as const };
 
     if (changed) {
+      stageAuditRef.value = {
+        fromStageName: current.stage?.name ?? null,
+        toStageName: target.name,
+        contactId: leadRow.contactId,
+      };
       await tx.insert(schema.leadStageEvent).values({
         id: newId("leadStageEvent"),
         organizationId: input.organizationId,
@@ -231,6 +245,29 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
       toStageName: target.name,
     };
   });
+
+  const stageAudit = stageAuditRef.value;
+  if (result.ok && result.changed && stageAudit) {
+    await recordAuditEvent({
+      organizationId: input.organizationId,
+      actor: {
+        type: input.actorUserId ? "user" : "system",
+        userId: input.actorUserId ?? null,
+        label: input.actorUserId ? null : input.source,
+      },
+      action: "lead.stage_changed",
+      resourceType: "lead",
+      resourceId: result.lead.id,
+      metadata: {
+        contactId: stageAudit.contactId,
+        fromStageName: stageAudit.fromStageName,
+        toStageName: stageAudit.toStageName,
+        toStageKind,
+        source: input.source,
+        archived: movingArchivedLead,
+      },
+    });
+  }
 
   // 016 — Atribución: si esta instancia la tiene encendida, entrar a la etapa
   // que el negocio marcó como "lead calificado" o a una etapa ganada se le
@@ -293,15 +330,40 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
         )
         .limit(1);
       if (result.lead.contactId && result.lead.stageId) {
-        const { runFlowsForStageChange } = await import("@/server/automation-flows/service");
-        await runFlowsForStageChange({
+        // Prompt 38: disparo preparado contra el catálogo versionado. El motor
+        // solo ejecuta la versión publicada activa del tenant; se conserva el
+        // mismo handler y el mismo contenido que en el camino legacy.
+        const [{ runFlowsForStageChange }, { createBusinessEvent }, { prepareAutomationTrigger }] =
+          await Promise.all([
+            import("@/server/automation-flows/service"),
+            import("@/lib/events/business"),
+            import("@/server/automation-triggers"),
+          ]);
+        const event = createBusinessEvent({
+          type: "lead.stage.changed",
           organizationId: input.organizationId,
-          conversationId: conversation?.id ?? null,
-          contactId: result.lead.contactId,
-          actorUserId: input.actorUserId ?? undefined,
-          toStageId: result.lead.stageId,
-          toStageName: result.toStageName,
+          source: "user",
+          payload: {
+            leadId: result.lead.id,
+            contactId: result.lead.contactId,
+            fromStageId: result.fromStageId ?? null,
+            toStageId: result.lead.stageId,
+            source: "dueno",
+            actorUserId: input.actorUserId ?? null,
+            lossReason: input.lossReason ?? null,
+          },
         });
+        const dispatch = prepareAutomationTrigger(event, input.organizationId);
+        if (dispatch && !dispatch.duplicate && dispatch.registration.status === "executable") {
+          await runFlowsForStageChange({
+            organizationId: input.organizationId,
+            conversationId: conversation?.id ?? null,
+            contactId: result.lead.contactId,
+            actorUserId: input.actorUserId ?? undefined,
+            toStageId: result.lead.stageId,
+            toStageName: result.toStageName,
+          });
+        }
       }
     } catch (err) {
       console.error("[automation-flows] No se pudo evaluar el cambio de etapa:", err);
@@ -335,6 +397,7 @@ export async function recordLeadCreated(input: {
       id: schema.pipelineStage.id,
       name: schema.pipelineStage.name,
       kind: schema.pipelineStage.kind,
+      pipeline: schema.pipelineStage.pipeline,
     })
     .from(schema.pipelineStage)
     .where(
@@ -349,24 +412,48 @@ export async function recordLeadCreated(input: {
   const s = stage[0];
   if (!s) return;
 
-  await db.insert(schema.leadStageEvent).values({
-    id: newId("leadStageEvent"),
+  const occurredAt = input.occurredAt ?? new Date();
+  // El nacimiento del lead entra al catálogo versionado en la MISMA transacción
+  // que su bitácora. El worker del outbox lo publica al bus y el registro de
+  // disparadores ejecuta el trigger visual `new_lead`.
+  const event = createBusinessEvent({
+    type: "lead.created",
     organizationId: input.organizationId,
-    leadId: input.leadId,
-    contactId: input.contactId,
-    fromStageId: null,
-    fromStageName: null,
-    toStageId: s.id,
-    toStageName: s.name,
-    toStageKind: s.kind as StageKind,
-    occurredAt: input.occurredAt ?? new Date(),
-    actorUserId: input.actorUserId ?? null,
-    source: input.source ?? "sistema",
-    approximate: false,
-    // Un lead no puede nacer perdido: el CHECK de la base lo permitiría solo
-    // con motivo, y aquí nunca hay uno que capturar.
-    lossReason: null,
-    lossNote: null,
+    source: "system",
+    occurredAt: occurredAt.toISOString(),
+    payload: {
+      leadId: input.leadId,
+      contactId: input.contactId,
+      stageId: s.id,
+      pipeline: s.pipeline === "clientes" ? "clientes" : "prospectos",
+      source: input.source ?? "sistema",
+      actorUserId: input.actorUserId ?? null,
+    },
+  });
+  await ensureBusinessEventOutboxSchema();
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.leadStageEvent).values({
+      id: newId("leadStageEvent"),
+      organizationId: input.organizationId,
+      leadId: input.leadId,
+      contactId: input.contactId,
+      fromStageId: null,
+      fromStageName: null,
+      toStageId: s.id,
+      toStageName: s.name,
+      toStageKind: s.kind as StageKind,
+      occurredAt,
+      actorUserId: input.actorUserId ?? null,
+      source: input.source ?? "sistema",
+      approximate: false,
+      // Un lead no puede nacer perdido: el CHECK de la base lo permitiría solo
+      // con motivo, y aquí nunca hay uno que capturar.
+      lossReason: null,
+      lossNote: null,
+    });
+    await tx.insert(schema.businessEventOutbox).values(
+      toOutboxValues(event, { type: "lead", id: input.leadId })
+    );
   });
 }
 

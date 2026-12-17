@@ -7,7 +7,7 @@ import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { ensureRentasSchema } from "@/server/rentas/schema";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 import { ensurePropertyOffersSchema } from "@/server/offers/schema";
-import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
+import { ensurePipelineSchema } from "@/modules/leads/public";
 
 export const dynamic = "force-dynamic";
 

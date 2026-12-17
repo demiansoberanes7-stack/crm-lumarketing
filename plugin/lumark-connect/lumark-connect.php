@@ -3,7 +3,7 @@
  * Plugin Name: Lumark Connect
  * Plugin URI: https://lumarkpropiedades.com/
  * Description: Conecta varios inventarios Lumark CRM autorizados por sus dueños, con sincronización, webhooks firmados y diseño configurable.
- * Version: 2.6.1
+ * Version: 2.7.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * License: MIT
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('LUMARK_CONNECT_VERSION', '2.6.1');
+define('LUMARK_CONNECT_VERSION', '2.7.0');
 define('LUMARK_CONNECT_FILE', __FILE__);
 define('LUMARK_CONNECT_PATH', plugin_dir_path(__FILE__));
 define('LUMARK_CONNECT_URL', plugin_dir_url(__FILE__));
@@ -38,8 +38,9 @@ function lumark_connect_upgrade_settings(): void {
     $settings = get_option('lumark_connect_settings', null);
     if (!is_array($settings)) return;
     $version = (string) ($settings['lumark_connect_settings_version'] ?? '');
-    if (version_compare($version, '2.5.0', '>=')) return;
-    if (($settings['price_color'] ?? '') === '#0f3d3e') $settings['price_color'] = '#9a7134';
+    if (version_compare($version, '2.7.0', '>=')) return;
+    if (version_compare($version, '2.5.0', '<')) {
+        if (($settings['price_color'] ?? '') === '#0f3d3e') $settings['price_color'] = '#9a7134';
 
     $cardFields = array_values(array_filter((array) ($settings['card_fields'] ?? []), 'is_string'));
     foreach (['fotoPrincipal', 'galeria', 'caracteristicas', 'estado'] as $field) {
@@ -58,11 +59,26 @@ function lumark_connect_upgrade_settings(): void {
     if (in_array((string) ($settings['button_text'] ?? ''), ['', 'Ver propiedad', 'Ver producto'], true)) {
         $settings['button_text'] = __('Consultar por WhatsApp', 'lumark-connect');
     }
-    $settings['card_fields'] = $cardFields;
-    $settings['detail_fields'] = $detailFields;
-    $settings['remote_fields'] = $remoteFields;
-    $settings['visible_fields'] = $visibleFields;
-    $settings['lumark_connect_settings_version'] = '2.5.0';
+        $settings['card_fields'] = $cardFields;
+        $settings['detail_fields'] = $detailFields;
+        $settings['remote_fields'] = $remoteFields;
+        $settings['visible_fields'] = $visibleFields;
+    }
+    $defaults = [
+        'style_mode' => 'custom',
+        'card_border_color' => '#e7e9ed',
+        'card_border_width' => '1px',
+        'card_border_style' => 'solid',
+        'card_padding' => '20px',
+        'content_width' => '1240px',
+        'tablet_columns' => 2,
+        'mobile_columns' => 1,
+        'lumark_connect_settings_version' => '2.7.0',
+    ];
+    foreach ($defaults as $key => $value) {
+        if (!array_key_exists($key, $settings)) $settings[$key] = $value;
+    }
+    $settings['lumark_connect_settings_version'] = '2.7.0';
     update_option('lumark_connect_settings', $settings);
 }
 
@@ -116,13 +132,21 @@ function lumark_connect_activate(): void {
         'font_family' => 'inherit',
         'title_font_family' => 'Poppins, sans-serif',
         'font_size' => '15px',
+        'style_mode' => 'custom',
         'columns' => 3,
+        'tablet_columns' => 2,
+        'mobile_columns' => 1,
         'image_ratio' => '4 / 3',
         'border_radius' => '8px',
+        'card_border_color' => '#e7e9ed',
+        'card_border_width' => '1px',
+        'card_border_style' => 'solid',
+        'card_padding' => '20px',
+        'content_width' => '1240px',
         'box_shadow' => '0 2px 12px rgba(0,0,0,.08)',
         'spacing' => '16px',
         'custom_css' => '',
-        'lumark_connect_settings_version' => '2.5.0',
+        'lumark_connect_settings_version' => '2.7.0',
     ]);
     add_option(Lumark_Connect_Permissions::CONNECTIONS_OPTION, []);
     add_option('lumark_connect_inventory', ['items' => [], 'total' => 0, 'synced_at' => 0]);

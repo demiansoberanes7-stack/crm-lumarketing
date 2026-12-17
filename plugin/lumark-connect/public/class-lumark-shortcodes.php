@@ -4,6 +4,7 @@ if (!defined('ABSPATH')) exit;
 final class Lumark_Connect_Shortcodes {
     const PRESETS = 'lumark_connect_presets';
     private static ?array $current = null;
+    private static bool $assetsLoaded = false;
 
     public static function instance(): self {
         static $instance = null;
@@ -19,16 +20,25 @@ final class Lumark_Connect_Shortcodes {
     }
 
     private static function assets(): void {
-        if (!wp_style_is('lumark-poppins', 'registered')) {
-            wp_register_style('lumark-poppins', 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap', [], null);
+        if (self::$assetsLoaded) return;
+        self::$assetsLoaded = true;
+        $settings = Lumark_Connect_Permissions::settings();
+        $fontDeps = [];
+        if (($settings['style_mode'] ?? 'custom') === 'custom'
+            && (str_contains((string) ($settings['font_family'] ?? ''), 'Poppins') || str_contains((string) ($settings['title_font_family'] ?? ''), 'Poppins'))) {
+            if (!wp_style_is('lumark-poppins', 'registered')) {
+                wp_register_style('lumark-poppins', 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap', [], null);
+            }
+            $fontDeps[] = 'lumark-poppins';
         }
         if (!wp_style_is('lumark-connect', 'registered')) {
-            wp_register_style('lumark-connect', LUMARK_CONNECT_URL . 'assets/lumark-connect.css', ['lumark-poppins'], LUMARK_CONNECT_VERSION);
+            wp_register_style('lumark-connect', false, $fontDeps, LUMARK_CONNECT_VERSION);
         }
         if (!wp_script_is('lumark-connect-frontend', 'registered')) {
             wp_register_script('lumark-connect-frontend', LUMARK_CONNECT_URL . 'assets/lumark-connect.js', [], LUMARK_CONNECT_VERSION, true);
         }
         wp_enqueue_style('lumark-connect');
+        wp_add_inline_style('lumark-connect', Lumark_Connect_Render::scoped_styles());
         wp_enqueue_script('lumark-connect-frontend');
     }
 
@@ -51,9 +61,10 @@ final class Lumark_Connect_Shortcodes {
 
     /** El frontend nunca llama al CRM: renderiza solo datos sincronizados. */
     public function inventory($atts): string {
+        $settings = Lumark_Connect_Permissions::settings();
         $atts = shortcode_atts([
             'operation' => '', 'tipo' => '', 'categoria' => '', 'featured' => '', 'limit' => 24,
-            'columns' => 3, 'filters' => '', 'order' => 'recientes', 'preset' => '',
+            'columns' => (int) ($settings['columns'] ?? 3), 'filters' => '', 'order' => 'recientes', 'preset' => '',
         ], $atts, 'lumark_inventory');
         if ($atts['preset'] !== '') {
             $presets = (array) get_option(self::PRESETS, []);
@@ -87,7 +98,7 @@ final class Lumark_Connect_Shortcodes {
         $pages = (int) ceil(count($filtered) / $limit);
 
         self::assets();
-        $html = '<style>' . Lumark_Connect_Render::styles() . '</style>';
+        $html = '<div class="lumark-root">';
         if ($atts['filters'] === 'true') {
             $html .= '<form class="lumark-filters" method="get">'
                 . '<label>' . esc_html__('Operación', 'lumark-connect') . ' <input name="lm_operacion" value="' . esc_attr($operation) . '"></label>'
@@ -105,7 +116,7 @@ final class Lumark_Connect_Shortcodes {
             }
             $html .= '</nav>';
         }
-        return $html;
+        return $html . '</div>';
     }
 
     private static function category(array $item): string {
@@ -133,8 +144,8 @@ final class Lumark_Connect_Shortcodes {
         }
         self::$current = $property;
         self::assets();
-        return '<style>' . Lumark_Connect_Render::styles() . '</style><div style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">'
-            . Lumark_Connect_Render::detail($property) . '</div>' . self::related($property);
+        return '<div class="lumark-root" style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">'
+            . Lumark_Connect_Render::detail($property) . self::related($property) . '</div>';
     }
 
     public function property_from_rewrite(string $content): string {

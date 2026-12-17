@@ -3,9 +3,10 @@ import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
-import { relocateLeadsFromStage } from "@/server/leads/stage-history";
-import { getVisiblePipeline } from "@/server/pipelines";
+import { ensurePipelineSchema } from "@/modules/leads/public";
+import { authorizeManagerRole } from "@/lib/auth/resource-access";
+import { relocateLeadsFromStage } from "@/modules/leads/public";
+import { getVisiblePipeline } from "@/modules/leads/public";
 
 export const dynamic = "force-dynamic";
 
@@ -62,8 +63,9 @@ async function loadContext(session: Viewer, id: string) {
 }
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
-  if (session.role !== "owner" && session.role !== "admin") {
-    return apiError(403, "forbidden", "Solo administración puede configurar etapas.");
+  const stageAccess = authorizeManagerRole(session.role, "Solo administración puede configurar etapas.");
+  if (!stageAccess.allowed) {
+    return apiError(403, "forbidden", stageAccess.message);
   }
   const { id } = await ctx.params;
   const context = await loadContext(session, id);
@@ -131,8 +133,9 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
 });
 
 export const DELETE = withAuth(async (session, req: Request, ctx: Params) => {
-  if (session.role !== "owner" && session.role !== "admin") {
-    return apiError(403, "forbidden", "Solo administración puede configurar etapas.");
+  const stageAccess = authorizeManagerRole(session.role, "Solo administración puede configurar etapas.");
+  if (!stageAccess.allowed) {
+    return apiError(403, "forbidden", stageAccess.message);
   }
   const { id } = await ctx.params;
   const context = await loadContext(session, id);

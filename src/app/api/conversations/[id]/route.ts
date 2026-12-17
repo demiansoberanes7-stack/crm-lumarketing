@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
 import { publish } from "@/server/events/bus";
-import { serializeConversation, getConversation, updateConversation } from "@/server/inbox/queries";
+import { serializeConversation, getConversation, updateConversation } from "@/modules/conversations/public";
 import { disabledChannelsFor } from "@/server/ai/channel-policy";
 import type { Channel } from "@/lib/channels";
-import { canManageTeam } from "@/lib/auth/team-roles";
+import { authorizeResource, authorizationScope } from "@/lib/auth/resource-access";
+import { withBusinessContext } from "@/lib/tenant/request-context";
 
 export const dynamic = "force-dynamic";
 
@@ -16,20 +17,30 @@ const patchSchema = z.object({
 
 type Params = { params: Promise<{ id: string }> };
 
-export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
+export const PATCH = withBusinessContext("conversations:access", async (tenant, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
-  const access = { userId: session.userId, admin: canManageTeam(session.role) };
-  const row = await getConversation(session.organizationId, id, access);
+  const readScope = authorizationScope(tenant, "conversations:read");
+  const access = { userId: tenant.userId, admin: readScope.mode === "all" };
+  const row = await getConversation(tenant.organizationId, id, access);
   if (!row) return apiError(404, "not_found", "Conversación no encontrada");
-  const updated = await updateConversation(session.organizationId, id, body.data);
+  const writeAccess = authorizeResource(tenant, {
+    permission: "conversations:write",
+    resource: {
+      organizationId: tenant.organizationId,
+      assignedUserId: row.contact?.assignedUserId ?? null,
+      createdBy: row.contact?.createdBy ?? null,
+    },
+  });
+  if (!writeAccess.allowed) return apiError(404, "not_found", "Conversación no encontrada");
+  const updated = await updateConversation(tenant.organizationId, id, body.data);
   if (!updated) return apiError(404, "not_found", "Conversación no encontrada");
 
-  const updatedRow = await getConversation(session.organizationId, id, access);
+  const updatedRow = await getConversation(tenant.organizationId, id, access);
   if (updatedRow) {
-    const disabledChannels = await disabledChannelsFor(session.organizationId);
+    const disabledChannels = await disabledChannelsFor(tenant.organizationId);
     const dto = serializeConversation(
       updatedRow.conversation,
       updatedRow.contact,
@@ -37,7 +48,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
       null,
       !disabledChannels.includes(updatedRow.conversation.channel as Channel)
     );
-    publish(session.organizationId, {
+    publish(tenant.organizationId, {
       type: "conversation.updated",
       data: { conversation: dto },
     });

@@ -64,6 +64,8 @@ const prefixes = {
   supplierService: "sps",
   integration: "int",
   automationExecution: "aex",
+  automationWorkflow: "awf",
+  automationWorkflowVersion: "afv",
   // Ciclo 1 — modelo comercial, atribución, métricas
   acquisitionChannel: "ach",
   campaign: "cmp",
@@ -142,6 +144,11 @@ const prefixes = {
   inboundWebhookEvent: "whev",
   agentTurn: "atrn",
   dataCleanupBackup: "dcb",
+  auditLog: "aud",
+  businessEventOutbox: "obx",
+  businessEventOutboxAttempt: "obxa",
+  businessEventConsumerCursor: "obc",
+  businessEventOutboxDeadLetter: "obdl",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

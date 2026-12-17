@@ -63,11 +63,29 @@ describe("flujos visuales de automatización", () => {
     expect(executionsRoute).toContain("schema.automationExecution.error");
   });
 
-  it("refleja la versión persistida y la fecha de actualización en flujos guardados", () => {
+  it("refleja borrador y versión publicada sin reemplazar la activa al guardar", () => {
     const client = leer("src", "components", "automations", "automation-flows-client.tsx");
+    const route = leer("src", "app", "api", "automation-flows", "route.ts");
+    const publishRoute = leer("src", "app", "api", "automation-flows", "publish", "route.ts");
     expect(client).toContain("if (data?.flow) setFlow(acomodar(data.flow));");
-    expect(client).toContain("Actualizado ${executionDate(item.updatedAt)}");
-    expect(client).toContain('item.enabled ? "Activo" : "Pausado"');
+    expect(client).toContain("Guardar borrador");
+    expect(client).toContain("Publicar versión");
+    expect(client).toContain("publishedVersion");
+    expect(route).toContain("getAutomationWorkflowDrafts");
+    expect(publishRoute).toContain("publishAutomationFlow");
+    expect(leer("src", "server", "automation-flows", "service.ts")).toContain('eq(schema.automationWorkflow.state, "active")');
+  });
+
+  it("valida grafos antes de guardar y publica una versión en un endpoint separado", () => {
+    const route = leer("src", "app", "api", "automation-flows", "route.ts");
+    const publish = leer("src", "app", "api", "automation-flows", "publish", "route.ts");
+    const client = leer("src", "components", "automations", "automation-flows-client.tsx");
+    expect(route).toContain("automationFlowDefinitionSchema");
+    expect(route).toContain("saveAutomationFlow(session.organizationId, body.data as AutomationFlow, session.userId)");
+    expect(publish).toContain("publishAutomationFlow(session.organizationId, body.data.flowId");
+    expect(client).toContain("Guardar borrador");
+    expect(client).toContain("Publicar versión");
+    expect(client).toContain("La revisión draft no se ejecuta.");
   });
 
   it("diferencia disparadores, condiciones y acciones y nombra el disparo en el error", () => {

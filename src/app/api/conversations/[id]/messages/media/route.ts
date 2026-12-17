@@ -1,8 +1,9 @@
-import { apiError, withAuth } from "@/lib/api";
-import { getConversation } from "@/server/inbox/queries";
-import { SendError, sendMediaMessage } from "@/server/inbox/send";
+import { apiError } from "@/lib/api";
+import { getConversation } from "@/modules/conversations/public";
+import { SendError, sendMediaMessage } from "@/modules/conversations/public";
 import { MediaValidationError } from "@/server/whatsapp/media";
-import { canManageTeam } from "@/lib/auth/team-roles";
+import { authorizeResource, authorizationScope } from "@/lib/auth/resource-access";
+import { withBusinessContext } from "@/lib/tenant/request-context";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +24,20 @@ const SEND_ERROR_STATUS: Record<SendError["code"], number> = {
  * `file` (binario, requerido) + `caption` (opcional). La validación de tipo y
  * tamaño ocurre ANTES de tocar Graph (413/415 con el límite en el mensaje).
  */
-export const POST = withAuth(async (session, req: Request, ctx: Params) => {
+export const POST = withBusinessContext("conversations:access", async (tenant, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
-  const conv = await getConversation(session.organizationId, id, { userId: session.userId, admin: canManageTeam(session.role) });
+  const readScope = authorizationScope(tenant, "conversations:read");
+  const conv = await getConversation(tenant.organizationId, id, { userId: tenant.userId, admin: readScope.mode === "all" });
   if (!conv) return apiError(404, "not_found", "Conversación no encontrada");
+  const writeAccess = authorizeResource(tenant, {
+    permission: "conversations:write",
+    resource: {
+      organizationId: tenant.organizationId,
+      assignedUserId: conv.contact?.assignedUserId ?? null,
+      createdBy: conv.contact?.createdBy ?? null,
+    },
+  });
+  if (!writeAccess.allowed) return apiError(404, "not_found", "Conversación no encontrada");
 
   const declaredLength = Number(req.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > 100 * 1024 * 1024 + 512 * 1024) {
@@ -52,7 +63,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
   try {
     const result = await sendMediaMessage({
       conversationId: id,
-      organizationId: session.organizationId,
+      organizationId: tenant.organizationId,
       file: {
         data,
         mimeType: file.type || "application/octet-stream",

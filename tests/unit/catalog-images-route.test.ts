@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => {
     setPrimaryProductImage: vi.fn(),
     reorderProductImages: vi.fn(),
     deleteProductImage: vi.fn(),
+    notifyConnectCatalogChange: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -42,6 +43,9 @@ vi.mock("@/server/catalog/images", () => ({
 }));
 vi.mock("@/lib/env", () => ({
   getEnv: () => ({ PRODUCT_IMAGE_MAX_BYTES_MB: 10 }),
+}));
+vi.mock("@/server/connect/catalog-sync", () => ({
+  notifyConnectCatalogChange: mocks.notifyConnectCatalogChange,
 }));
 
 import { GET, PATCH, POST } from "@/app/api/catalog/[id]/images/route";

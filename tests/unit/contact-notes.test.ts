@@ -9,8 +9,9 @@ describe("notas de clientes como historial", () => {
   it("agrega cada nota como una fila independiente y lee en orden cronológico", () => {
     const route = leer("src", "app", "api", "contacts", "[id]", "notes", "route.ts");
     expect(route).toContain("export const POST");
-    expect(route).toContain("tx.insert(schema.contactNote)");
-    expect(route).toContain("asc(schema.contactNote.createdAt)");
+    const repo = leer("src", "modules", "contacts", "infrastructure", "contact-note-repository.ts");
+    expect(repo).toContain("tx.insert(schema.contactNote)");
+    expect(repo).toContain("asc(schema.contactNote.createdAt)");
   });
 
   it("registra notas desde la ficha, junto al historial, sin editar el contacto", () => {

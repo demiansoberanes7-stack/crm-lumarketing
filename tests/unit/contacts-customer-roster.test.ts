@@ -50,8 +50,8 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   getDb: mocks.getDb,
 }));
-vi.mock("@/server/contacts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/server/contacts")>()),
+vi.mock("@/modules/contacts/public", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/contacts/public")>()),
   createContact: mocks.createContact,
 }));
 
@@ -61,6 +61,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   state.filters = [];
   state.rowsByTable = {
+    // El contexto empresarial confirma la membresía en BD antes de servir contactos.
+    member: [[{ organizationId: "org_1", role: "owner" }]],
     lead: [[]],
     contact: [[{
       id: "contact_1",
@@ -126,7 +128,7 @@ describe("Clientes: cartera persistente", () => {
     }));
 
     expect(response.status).toBe(201);
-    expect(mocks.createContact).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.createContact).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       name: "",
       phone: "",
       isCustomer: true,

@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { secretLast4 as vaultLast4 } from "@/lib/credentials/vault";
 import { scoped } from "@/lib/db/tenant";
 
 /**
@@ -222,7 +223,7 @@ export async function markGoogleError(
 }
 
 export function secretLast4(secret: string): string {
-  return secret.slice(-4);
+  return vaultLast4(secret);
 }
 
 /** Enciende o apaga la sincronización de Pendientes y tareas de proyecto. */

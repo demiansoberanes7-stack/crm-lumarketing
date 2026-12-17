@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withOwner, apiError } from "@/lib/api";
+import { isMarketingIntegrationProvider } from "@/lib/integrations/registry";
 import { getIntegration, saveIntegration, deleteIntegration, type IntegrationProvider } from "@/server/integrations";
 
 export const dynamic = "force-dynamic";
@@ -34,8 +35,8 @@ const PROVIDER_SCHEMAS = {
 type MarketingProvider = keyof typeof PROVIDER_SCHEMAS;
 
 function resolveProvider(raw: string): MarketingProvider | null {
-  return (Object.keys(PROVIDER_SCHEMAS) as string[]).includes(raw)
-    ? (raw as MarketingProvider)
+  return isMarketingIntegrationProvider(raw) && raw in PROVIDER_SCHEMAS
+    ? raw
     : null;
 }
 

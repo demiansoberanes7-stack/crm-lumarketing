@@ -8,19 +8,29 @@ final class Lumark_Connect_Render {
 
     public static function css_vars(): string {
         $s = Lumark_Connect_Permissions::settings();
-        return '--lm-primary:' . esc_attr($s['primary_color'] ?? '#0f3d3e') . ';'
-            . '--lm-secondary:' . esc_attr($s['secondary_color'] ?? '#b98a4b') . ';'
-            . '--lm-price:' . esc_attr($s['price_color'] ?? '#9a7134') . ';'
-            . '--lm-title-color:' . esc_attr($s['title_color'] ?? ($s['primary_color'] ?? '#0f3d3e')) . ';'
-            . '--lm-text:' . esc_attr($s['text_color'] ?? '#5b6670') . ';'
-            . '--lm-button-text:' . esc_attr($s['button_text_color'] ?? ($s['secondary_color'] ?? '#b98a4b')) . ';'
-            . '--lm-font:' . esc_attr($s['font_family'] ?? 'inherit') . ';'
-            . '--lm-title-font:' . esc_attr($s['title_font_family'] ?? 'Poppins, sans-serif') . ';'
+        $themeMode = ($s['style_mode'] ?? 'custom') === 'theme';
+        return '--lm-primary:' . esc_attr($themeMode ? 'var(--wp--preset--color--primary, #1d2327)' : ($s['primary_color'] ?? '#0f3d3e')) . ';'
+            . '--lm-secondary:' . esc_attr($themeMode ? 'var(--wp--preset--color--secondary, currentColor)' : ($s['secondary_color'] ?? '#b98a4b')) . ';'
+            . '--lm-price:' . esc_attr($themeMode ? 'currentColor' : ($s['price_color'] ?? '#9a7134')) . ';'
+            . '--lm-title-color:' . esc_attr($themeMode ? 'inherit' : ($s['title_color'] ?? ($s['primary_color'] ?? '#0f3d3e'))) . ';'
+            . '--lm-text:' . esc_attr($themeMode ? 'inherit' : ($s['text_color'] ?? '#5b6670')) . ';'
+            . '--lm-button-text:' . esc_attr($themeMode ? 'var(--wp--preset--color--background, #ffffff)' : ($s['button_text_color'] ?? ($s['secondary_color'] ?? '#b98a4b'))) . ';'
+            . '--lm-card-bg:' . esc_attr($themeMode ? 'var(--wp--preset--color--background, transparent)' : '#ffffff') . ';'
+            . '--lm-card-text:' . esc_attr($themeMode ? 'inherit' : '#17202b') . ';'
+            . '--lm-font:' . esc_attr($themeMode ? 'inherit' : ($s['font_family'] ?? 'inherit')) . ';'
+            . '--lm-title-font:' . esc_attr($themeMode ? 'inherit' : ($s['title_font_family'] ?? 'Poppins, sans-serif')) . ';'
             . '--lm-size:' . esc_attr($s['font_size'] ?? '15px') . ';'
             . '--lm-gap:' . esc_attr($s['spacing'] ?? '16px') . ';'
             . '--lm-radius:' . esc_attr($s['border_radius'] ?? '8px') . ';'
             . '--lm-shadow:' . esc_attr($s['box_shadow'] ?? '0 2px 12px rgba(0,0,0,.08)') . ';'
-            . '--lm-ratio:' . esc_attr($s['image_ratio'] ?? '4 / 3') . ';';
+            . '--lm-ratio:' . esc_attr($s['image_ratio'] ?? '4 / 3') . ';'
+            . '--lm-border-color:' . esc_attr($themeMode ? 'currentColor' : ($s['card_border_color'] ?? '#e7e9ed')) . ';'
+            . '--lm-border-width:' . esc_attr($s['card_border_width'] ?? '1px') . ';'
+            . '--lm-border-style:' . esc_attr($s['card_border_style'] ?? 'solid') . ';'
+            . '--lm-card-padding:' . esc_attr($s['card_padding'] ?? '20px') . ';'
+            . '--lm-content-width:' . esc_attr($s['content_width'] ?? '1240px') . ';'
+            . '--lm-cols-tablet:' . esc_attr((string) ($s['tablet_columns'] ?? 2)) . ';'
+            . '--lm-cols-mobile:' . esc_attr((string) ($s['mobile_columns'] ?? 1)) . ';';
     }
 
     public static function card(array $property, array $atts = []): string {
@@ -128,7 +138,7 @@ final class Lumark_Connect_Render {
             return '<div class="lumark-card__placeholder" role="img" aria-label="' . esc_attr__('Foto no disponible', 'lumark-connect') . '"><span aria-hidden="true">▧</span><span>' . esc_html__('Foto no disponible', 'lumark-connect') . '</span></div>';
         }
         $html = '<div class="lumark-card__carousel" data-lumark-carousel role="group" aria-label="' . esc_attr(sprintf(__('Fotos de %s', 'lumark-connect'), $alt)) . '">';
-        $image = '<img class="lumark-card__image" data-lumark-main src="' . esc_url($images[0]) . '" alt="' . esc_attr($alt) . '" loading="lazy" itemprop="image">';
+        $image = '<img class="lumark-card__image" data-lumark-main src="' . esc_url($images[0]) . '" alt="' . esc_attr($alt) . '" loading="lazy" decoding="async" sizes="(max-width: 600px) 100vw, (max-width: 900px) 50vw, 33vw" itemprop="image">';
         $html .= $url !== '' ? '<a class="lumark-card__media-link" href="' . esc_url($url) . '">' . $image . '</a>' : $image;
         if (count($images) > 1) {
             $html .= '<button type="button" class="lumark-carousel__arrow lumark-carousel__arrow--prev" data-lumark-step="-1" aria-label="' . esc_attr__('Foto anterior', 'lumark-connect') . '">‹</button>';
@@ -267,7 +277,7 @@ final class Lumark_Connect_Render {
         }
         $name = (string) ($property['name'] ?? '');
         $html = '<div class="lumark-carousel" data-lumark-carousel role="group" aria-label="' . esc_attr(sprintf(__('Fotos de %s', 'lumark-connect'), $name)) . '">';
-        $html .= '<div class="lumark-carousel__stage"><img class="lumark-carousel__main" data-lumark-main src="' . esc_url($images[0]) . '" alt="' . esc_attr($name) . '" loading="eager">';
+        $html .= '<div class="lumark-carousel__stage"><img class="lumark-carousel__main" data-lumark-main src="' . esc_url($images[0]) . '" alt="' . esc_attr($name) . '" loading="eager" fetchpriority="high" decoding="async" sizes="(max-width: 900px) 100vw, 55vw">';
         if (count($images) > 1) {
             $html .= '<button type="button" class="lumark-carousel__arrow lumark-carousel__arrow--prev" data-lumark-step="-1" aria-label="' . esc_attr__('Foto anterior', 'lumark-connect') . '">‹</button>';
             $html .= '<button type="button" class="lumark-carousel__arrow lumark-carousel__arrow--next" data-lumark-step="1" aria-label="' . esc_attr__('Foto siguiente', 'lumark-connect') . '">›</button>';
@@ -277,7 +287,7 @@ final class Lumark_Connect_Render {
             $html .= '<div class="lumark-carousel__thumbs" aria-label="' . esc_attr__('Seleccionar foto', 'lumark-connect') . '">';
             foreach ($images as $index => $image) {
                 $html .= '<button type="button" class="lumark-carousel__thumb" data-lumark-index="' . (int) $index . '" data-lumark-src="' . esc_url($image) . '" data-lumark-alt="' . esc_attr($name . ' · ' . ($index + 1)) . '" aria-label="' . esc_attr(sprintf(__('Ver foto %d', 'lumark-connect'), $index + 1)) . '" aria-pressed="' . ($index === 0 ? 'true' : 'false') . '">'
-                    . '<img src="' . esc_url($image) . '" alt="" loading="lazy"></button>';
+                    . '<img src="' . esc_url($image) . '" alt="" loading="lazy" decoding="async"></button>';
             }
             $html .= '</div>';
         }
@@ -351,10 +361,87 @@ final class Lumark_Connect_Render {
             if ($buttonText === '') $buttonText = __('Consultar por WhatsApp', 'lumark-connect');
             $html .= '<a class="lumark-card__link" target="_blank" rel="noopener" href="' . esc_url($whatsapp) . '">' . esc_html($buttonText) . '</a>';
         }
+        if (Lumark_Connect_Permissions::can('lead.create', $connectionId ?: null)) {
+            $html .= self::lead_form($property, $connectionId);
+        }
         return $html . '</div></article>';
     }
 
+    private static function lead_form(array $property, string $connectionId): string {
+        $privacyUrl = function_exists('get_privacy_policy_url') ? get_privacy_policy_url() : '';
+        $html = '<section class="lumark-lead" aria-labelledby="lumark-lead-title-' . esc_attr(sanitize_html_class((string) ($property['id'] ?? 'property'))) . '">';
+        $html .= '<h2 id="lumark-lead-title-' . esc_attr(sanitize_html_class((string) ($property['id'] ?? 'property'))) . '">' . esc_html__('Solicita información', 'lumark-connect') . '</h2>';
+        $html .= '<p>' . esc_html__('El CRM recibirá tu consulta junto con la propiedad que estás viendo.', 'lumark-connect') . '</p>';
+        $html .= '<form class="lumark-lead-form" data-lumark-lead-form data-endpoint="' . esc_url(rest_url('lumark-connect/v1/leads')) . '" novalidate>';
+        $html .= '<input type="hidden" name="connection_id" value="' . esc_attr($connectionId) . '">';
+        $html .= '<input type="hidden" name="property_id" value="' . esc_attr((string) ($property['id'] ?? '')) . '">';
+        $html .= '<input type="hidden" name="form_started_at" value="0" data-lumark-form-started>';
+        $html .= '<input type="hidden" name="idempotency_key" value="" data-lumark-idempotency>';
+        $html .= '<label class="lumark-honeypot" aria-hidden="true">' . esc_html__('Dejar vacío', 'lumark-connect') . '<input type="text" name="website" value="" tabindex="-1" autocomplete="off"></label>';
+        $html .= '<label>' . esc_html__('Nombre', 'lumark-connect') . '<input name="name" type="text" autocomplete="name" maxlength="255" required></label>';
+        $html .= '<div class="lumark-lead-form__contact-fields">';
+        $html .= '<label>' . esc_html__('Teléfono', 'lumark-connect') . '<input name="phone" type="tel" autocomplete="tel" maxlength="20" inputmode="tel"></label>';
+        $html .= '<label>' . esc_html__('Correo electrónico', 'lumark-connect') . '<input name="email" type="email" autocomplete="email" maxlength="255"></label>';
+        $html .= '</div><p class="lumark-lead-form__hint">' . esc_html__('Indica al menos un teléfono o correo.', 'lumark-connect') . '</p>';
+        $html .= '<label>' . esc_html__('Mensaje', 'lumark-connect') . '<textarea name="message" rows="4" maxlength="2000" required></textarea></label>';
+        $html .= '<label class="lumark-lead-form__consent"><input name="privacy_consent" type="checkbox" value="1" required> <span>';
+        $html .= esc_html__('Acepto que mis datos se envíen al CRM para atender esta solicitud.', 'lumark-connect');
+        if ($privacyUrl) $html .= ' <a href="' . esc_url($privacyUrl) . '" target="_blank" rel="noopener">' . esc_html__('Aviso de privacidad', 'lumark-connect') . '</a>';
+        $html .= '</span></label>';
+        $html .= '<button type="submit" class="lumark-lead-form__submit">' . esc_html__('Enviar solicitud', 'lumark-connect') . '</button>';
+        $html .= '<p class="lumark-lead-form__status" data-lumark-form-status role="status" aria-live="polite"></p></form></section>';
+        return $html;
+    }
+
     public static function styles(): string {
-        return (string) (Lumark_Connect_Permissions::settings()['custom_css'] ?? '');
+        $settings = Lumark_Connect_Permissions::settings();
+        if (($settings['style_mode'] ?? 'custom') !== 'custom') return '';
+        $css = (string) ($settings['custom_css'] ?? '');
+        if ($css === '') return '';
+        $css = preg_replace('~/\*.*?\*/~s', '', $css) ?? '';
+        $css = preg_replace('/@import\b|url\s*\([^)]*\)|expression\s*\(|javascript\s*:/i', '', $css) ?? '';
+        return self::scopeCss($css);
+    }
+
+    /** Frontend CSS is emitted inline only after every selector is rooted here. */
+    public static function scoped_styles(): string {
+        $path = LUMARK_CONNECT_PATH . 'assets/lumark-connect.css';
+        $css = is_readable($path) ? (string) file_get_contents($path) : '';
+        $css = preg_replace('~/\*.*?\*/~s', '', $css) ?? '';
+        return self::scopeCss($css) . "\n" . self::styles();
+    }
+
+    private static function scopeCss(string $css): string {
+        $result = '';
+        $length = strlen($css);
+        $offset = 0;
+        while ($offset < $length) {
+            $open = strpos($css, '{', $offset);
+            if ($open === false) break;
+            $selector = trim(substr($css, $offset, $open - $offset));
+            $depth = 1;
+            $close = $open + 1;
+            while ($close < $length && $depth > 0) {
+                if ($css[$close] === '{') $depth++;
+                elseif ($css[$close] === '}') $depth--;
+                $close++;
+            }
+            if ($depth !== 0) break;
+            $body = substr($css, $open + 1, $close - $open - 2);
+            if (str_starts_with($selector, '@media') || str_starts_with($selector, '@supports') || str_starts_with($selector, '@container')) {
+                $result .= $selector . '{' . self::scopeCss($body) . '}';
+            } elseif ($selector !== '' && $selector[0] !== '@'
+                && !preg_match('/(^|[\s>+~,])(html|body)([\s.#:\[>+~,]|$)/i', $selector)) {
+                $scoped = [];
+                foreach (explode(',', $selector) as $part) {
+                    $part = trim($part);
+                    if ($part === '') continue;
+                    $scoped[] = str_starts_with($part, '.lumark-root') ? $part : '.lumark-root ' . $part;
+                }
+                if ($scoped) $result .= implode(',', $scoped) . '{' . $body . '}';
+            }
+            $offset = $close;
+        }
+        return $result;
     }
 }

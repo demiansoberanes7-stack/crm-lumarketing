@@ -294,6 +294,9 @@ export async function addProductImage(input: {
           uploadedBy: input.userId ?? null,
         })
         .returning();
+      await tx.update(schema.catalogProduct)
+        .set({ updatedAt: new Date() })
+        .where(scoped(schema.catalogProduct.organizationId, input.organizationId, eq(schema.catalogProduct.id, input.productId)));
       return { ok: true, image: toDto(row[0]!) };
     } catch (err) {
       await unlink(absolute).catch(() => undefined);
@@ -314,6 +317,7 @@ export async function replaceFichaVariant(input: {
   }
   const [current] = await getDb().select({
     oldPath: schema.productImage.fichaStoragePath,
+    productId: schema.productImage.productId,
   }).from(schema.productImage).where(scoped(
     schema.productImage.organizationId,
     input.organizationId,
@@ -343,6 +347,11 @@ export async function replaceFichaVariant(input: {
       await unlink(absolute).catch(() => undefined);
       return { ok: false, code: "not_found", message: "Imagen no encontrada." };
     }
+    await getDb().update(schema.catalogProduct).set({ updatedAt: new Date() }).where(scoped(
+      schema.catalogProduct.organizationId,
+      input.organizationId,
+      eq(schema.catalogProduct.id, current.productId)
+    ));
   } catch {
     await unlink(absolute).catch(() => undefined);
     return { ok: false, code: "invalid_image", message: "No se pudo guardar la versión para ficha." };
@@ -401,6 +410,9 @@ export async function setPrimaryProductImage(
           eq(schema.productImage.organizationId, organizationId)
         )
       );
+    await tx.update(schema.catalogProduct)
+      .set({ updatedAt: new Date() })
+      .where(scoped(schema.catalogProduct.organizationId, organizationId, eq(schema.catalogProduct.id, rowProductId)));
     return { ok: true } as const;
   });
 }
@@ -434,6 +446,9 @@ export async function reorderProductImages(
          AND "product_id" = ${productId}
          AND "id" IN (${sql.join(uniqueIds.map((id) => sql`${id}`), sql`, `)})
     `);
+    await tx.update(schema.catalogProduct)
+      .set({ updatedAt: new Date() })
+      .where(scoped(schema.catalogProduct.organizationId, organizationId, eq(schema.catalogProduct.id, productId)));
   });
 }
 
@@ -441,7 +456,7 @@ export async function reorderProductImages(
 export async function deleteProductImage(
   organizationId: string,
   imageId: string
-): Promise<{ ok: true } | { ok: false; code: "not_found"; message: string }> {
+): Promise<{ ok: true; productId: string } | { ok: false; code: "not_found"; message: string }> {
   const deleted = await getDb().transaction(async (tx) => {
     const rows = await tx
       .select({
@@ -473,6 +488,10 @@ export async function deleteProductImage(
         )
       );
 
+    await tx.update(schema.catalogProduct)
+      .set({ updatedAt: new Date() })
+      .where(scoped(schema.catalogProduct.organizationId, organizationId, eq(schema.catalogProduct.id, row.productId)));
+
     if (row.isPrimary) {
       const [next] = await tx
         .select({ id: schema.productImage.id })
@@ -499,12 +518,15 @@ export async function deleteProductImage(
           );
       }
     }
-    return [row.storagePath, row.fichaStoragePath].filter((path): path is string => Boolean(path));
+    return {
+      productId: row.productId,
+      storagePaths: [row.storagePath, row.fichaStoragePath].filter((path): path is string => Boolean(path)),
+    };
   });
 
   if (!deleted) return { ok: false, code: "not_found", message: "Imagen no encontrada" };
-  await removeFiles(organizationId, deleted);
-  return { ok: true };
+  await removeFiles(organizationId, deleted.storagePaths);
+  return { ok: true, productId: deleted.productId };
 }
 
 /** Borra archivos cuyos metadatos ya se eliminaron en una operación de BD. */

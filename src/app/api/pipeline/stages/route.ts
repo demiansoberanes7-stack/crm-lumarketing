@@ -4,8 +4,9 @@ import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { listPipelineStages } from "@/server/leads/pipeline";
-import { getVisiblePipeline } from "@/server/pipelines";
+import { listPipelineStages } from "@/modules/leads/public";
+import { authorizeManagerRole } from "@/lib/auth/resource-access";
+import { getVisiblePipeline } from "@/modules/leads/public";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +37,9 @@ const createSchema = z.object({
 });
 
 export const POST = withAuth(async (session, req: Request) => {
-  if (session.role !== "owner" && session.role !== "admin") {
-    return apiError(403, "forbidden", "Solo administración puede configurar etapas.");
+  const stageAccess = authorizeManagerRole(session.role, "Solo administración puede configurar etapas.");
+  if (!stageAccess.allowed) {
+    return apiError(403, "forbidden", stageAccess.message);
   }
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;

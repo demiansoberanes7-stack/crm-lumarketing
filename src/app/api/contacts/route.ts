@@ -1,27 +1,23 @@
-import { and, desc, eq, inArray, isNull, isNotNull, or, sql, type AnyColumn } from "drizzle-orm";
 import { z } from "zod";
-import { parseBody, withPermission } from "@/lib/api";
-import { getDb, schema } from "@/lib/db";
-import { scoped } from "@/lib/db/tenant";
+import { apiError, parseBody } from "@/lib/api";
+import {
+  authorizeContact,
+  authorizeResource,
+  authorizationScope,
+} from "@/lib/auth/resource-access";
+import { withBusinessContext } from "@/lib/tenant/request-context";
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
-import { digitsOnly, normalizeForSearch } from "@/lib/search";
-import { createContact, serializeContact } from "@/server/contacts";
-import { ensureReadSchema } from "@/server/read-schema";
-import { canManageTeam } from "@/lib/auth/team-roles";
+import {
+  createContact,
+  listContacts,
+  type ContactListFilters,
+  type ContactReadScope,
+} from "@/modules/contacts/public";
+import { contactCreateStatus } from "@/modules/contacts/presentation/contact-http";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Búsqueda tolerante en SQL, espejo de `matchesQuery` del cliente:
- * - nombre sin acentos ni mayúsculas (`translate`, sin depender de la
- *   extensión `unaccent`, que exigiría privilegios en la BD);
- * - teléfono por DÍGITOS, para poder teclearlo como se ve ("+52 462 134…").
- */
-const UNACCENT_FROM = "áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ";
-const UNACCENT_TO = "aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC";
-
-export const GET = withPermission("contacts:access", async (session, req: Request) => {
-  await ensureReadSchema();
+export const GET = withBusinessContext("contacts:access", async (tenant, req: Request) => {
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
   const stage = url.searchParams.get("stage")?.trim();
@@ -37,133 +33,28 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
   const includeArchived = url.searchParams.get("archived") === "true";
   const onlyDrafts = url.searchParams.get("draft") === "true";
 
-  const db = getDb();
+  const scope = authorizationScope(tenant, "contacts:read");
+  if (scope.mode === "denied") {
+    return apiError(403, "forbidden", "No tienes permiso para consultar contactos");
+  }
+  const readScope: ContactReadScope =
+    scope.mode === "all"
+      ? { mode: "all" }
+      : { mode: "assigned", userId: tenant.userId };
+  const filters: Omit<ContactListFilters, "readScope"> = {
+    q,
+    stage,
+    assignedUserId,
+    contactId,
+    soloClientes,
+    soloProspectos,
+    customerStatus,
+    includeArchived,
+    onlyDrafts,
+  };
 
-  // Etapa de cada contacto en una consulta aparte: una subconsulta
-  // correlacionada aquí choca con el `id` de `lead` ("column reference id is
-  // ambiguous"), y un join duplicaría contactos con más de un lead.
-  const leadStages = await db
-    .select({
-        contactId: schema.lead.contactId,
-        isPrimary: schema.lead.isPrimary,
-      stageName: schema.pipelineStage.name,
-      stageKind: schema.pipelineStage.kind,
-      priority: schema.lead.priority,
-      amountCents: schema.lead.amountCents,
-    })
-    .from(schema.lead)
-    .innerJoin(
-      schema.pipelineStage,
-      eq(schema.pipelineStage.id, schema.lead.stageId)
-    )
-    .where(
-      scoped(
-        schema.lead.organizationId,
-        session.organizationId,
-        isNull(schema.lead.archivedAt),
-        eq(schema.lead.isPrimary, true)
-      )
-    );
-  const stageByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.stageName])
-  );
-  const priorityByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.priority])
-  );
-  const amountByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.amountCents])
-  );
-
-  const qDigits = q ? digitsOnly(q) : "";
-  // El patrón viaja normalizado igual que la columna, y con los comodines de
-  // LIKE escapados para que un "%" tecleado no liste todo.
-  const qNormalized = q ? normalizeForSearch(q) : "";
-  const qLike = qNormalized.replace(/[\\%_]/g, "\\$&");
-  const normalized = (column: AnyColumn) =>
-    sql`lower(translate(${column}, ${UNACCENT_FROM}, ${UNACCENT_TO}))`;
-  const statusTerms = [
-    { value: "cliente", condition: isNotNull(schema.contact.customerSince) },
-    { value: "prospecto", condition: isNull(schema.contact.customerSince) },
-    ...(["activo", "pausado", "cerrado", "perdido"] as const).map((value) => ({
-      value,
-      condition: eq(schema.contact.customerStatus, value),
-    })),
-  ];
-  const search =
-    q && q.length > 0
-      ? or(
-          sql`${normalized(schema.contact.name)} like ${`%${qLike}%`}`,
-          sql`${normalized(schema.contact.notes)} like ${`%${qLike}%`}`,
-          sql`${normalized(schema.contact.rfc)} like ${`%${qLike}%`}`,
-          sql`${normalized(schema.contact.address)} like ${`%${qLike}%`}`,
-          // Un dígito suelto barrería el directorio entero: mínimo 3.
-          qDigits.length >= 3
-            ? sql`regexp_replace(coalesce(${schema.contact.phone}, ''), '\\D', '', 'g')
-                  like ${`%${qDigits}%`}`
-            : undefined,
-          ...statusTerms
-            .filter((term) => qNormalized.includes(term.value))
-            .map((term) => term.condition)
-        )
-      : undefined;
-
-  // El filtro de etapa se aplica ANTES del límite: si no, un contacto de la
-  // etapa buscada podría quedar fuera por el corte de 200. Las oportunidades
-  // archivadas no son etapa actual. La misma regla sirve para buscar la etapa
-  // por texto, ahora que el único filtro visible es el buscador.
-  const explicitStageIds = stage
-    ? leadStages.filter((r) => r.stageName === stage).map((r) => r.contactId)
-    : null;
-  const textStageIds = !stage && qNormalized
-    ? leadStages.filter((r) => normalizeForSearch(r.stageName ?? "").includes(qNormalized)).map((r) => r.contactId)
-    : [];
-  const stageContactIds = explicitStageIds ?? (textStageIds.length > 0 ? textStageIds : null);
-  if (explicitStageIds?.length === 0) return Response.json({ contacts: [] });
-
-  const rows = await db
-    .select()
-    .from(schema.contact)
-    .where(
-      scoped(
-        schema.contact.organizationId,
-        session.organizationId,
-        search,
-        stageContactIds ? inArray(schema.contact.id, stageContactIds) : undefined,
-        contactId ? eq(schema.contact.id, contactId) : undefined,
-        canManageTeam(session.role)
-          ? (assignedUserId ? eq(schema.contact.assignedUserId, assignedUserId) : undefined)
-          : eq(schema.contact.assignedUserId, session.userId),
-        soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
-        soloProspectos ? isNull(schema.contact.customerSince) : undefined,
-        onlyDrafts ? eq(schema.contact.isDraft, true) : undefined,
-        customerStatus ? eq(schema.contact.customerStatus, customerStatus) : undefined
-      )
-    )
-    .orderBy(desc(schema.contact.updatedAt))
-    .limit(200);
-
-  const contacts = rows.filter((c) => includeArchived || Boolean(contactId) || !c.archivedAt);
-  const assignedIds = [...new Set(contacts.flatMap((c) => c.assignedUserId ? [c.assignedUserId] : []))];
-  const assignedRows = assignedIds.length
-    ? await db.select({ userId: schema.member.userId, name: schema.user.name })
-      .from(schema.member)
-      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
-      .where(and(
-        scoped(schema.member.organizationId, session.organizationId),
-        inArray(schema.member.userId, assignedIds)
-      ))
-    : [];
-  const assignedNames = new Map(assignedRows.map((row) => [row.userId, row.name]));
-  const serializedContacts = contacts.map((c) =>
-    serializeContact(
-      c,
-      stageByContact.get(c.id) ?? null,
-      (priorityByContact.get(c.id) ?? null) as "alta" | "media" | "baja" | null,
-      amountByContact.get(c.id) ?? null,
-      c.assignedUserId ? assignedNames.get(c.assignedUserId) ?? null : null
-    )
-  );
-  return Response.json({ contacts: serializedContacts });
+  const contacts = await listContacts(tenant, filters, readScope);
+  return Response.json({ contacts });
 });
 
 const createSchema = z.object({
@@ -196,42 +87,49 @@ const createSchema = z.object({
   }
 });
 
-export const POST = withPermission("contacts:access", async (session, req: Request) => {
+export const POST = withBusinessContext("contacts:access", async (tenant, req: Request) => {
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 
-  if (
-    !canManageTeam(session.role) &&
-    body.data.assignedUserId != null &&
-    body.data.assignedUserId !== session.userId
-  ) {
-    return Response.json(
-      { error: { code: "forbidden", message: "No puedes asignar clientes a otro asesor." } },
-      { status: 403 }
-    );
+  const writeScope = authorizationScope(tenant, "contacts:write");
+  if (body.data.assignedUserId !== undefined) {
+    const assignment = authorizeResource(tenant, {
+      permission: "contacts:write",
+      resource: { organizationId: tenant.organizationId, assignedUserId: body.data.assignedUserId },
+      managersOnly: writeScope.mode !== "all",
+      deniedMessage: "No puedes asignar clientes a otro asesor.",
+    });
+    if (!assignment.allowed) {
+      return apiError(403, "forbidden", assignment.message);
+    }
+  }
+  const assignedUserId = writeScope.mode === "all"
+    ? body.data.assignedUserId
+    : tenant.userId;
+  const creation = authorizeContact(tenant, "create", {
+    organizationId: tenant.organizationId,
+    assignedUserId,
+  });
+  if (!creation.allowed) {
+    return apiError(403, "forbidden", creation.message);
   }
 
-  // Toda la alta (lead + webhook + normalización) vive en el servicio para que
-  // la UI y el MCP creen contactos idénticos; aquí solo se traduce a HTTP.
+  // Toda la alta (lead + webhook + normalización) vive en el caso de uso para
+  // que la UI y el MCP creen contactos idénticos; aquí solo se traduce a HTTP.
   const { draft, ...contactInput } = body.data;
-  const result = await createContact({
-    organizationId: session.organizationId,
-    actorUserId: session.userId,
+  const result = await createContact(tenant, {
     ...contactInput,
-    assignedUserId: canManageTeam(session.role)
-      ? contactInput.assignedUserId
-      : session.userId,
+    assignedUserId,
     phone: contactInput.phone ?? "",
     isDraft: draft,
   });
   if (!result.ok) {
-    const status = result.code === "duplicate" ? 409 : 422;
     return Response.json(
       {
         error: { code: result.code, message: result.message },
         ...(result.contact ? { contact: result.contact } : {}),
       },
-      { status }
+      { status: contactCreateStatus(result.code) }
     );
   }
   return Response.json(
