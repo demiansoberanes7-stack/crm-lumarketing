@@ -925,6 +925,13 @@
       "when": 1796923000000,
       "tag": "0133_company_debt_payment_schedule_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1797498600890,
+      "tag": "0134_advisor_portals",
+      "breakpoints": true
     }
   ]
 }

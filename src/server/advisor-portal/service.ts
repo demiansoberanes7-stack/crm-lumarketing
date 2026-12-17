@@ -1,0 +1,51 @@
+import { asc, eq } from "drizzle-orm";
+import { getDb, schema } from "@/lib/db";
+import { newId } from "@/lib/db/ids";
+import { scoped } from "@/lib/db/tenant";
+import type { AdvisorPortalInput } from "@/lib/advisor-portal";
+
+export async function listAdvisorPortals(organizationId: string) {
+  return getDb().select().from(schema.advisorPortal)
+    .where(scoped(schema.advisorPortal.organizationId, organizationId))
+    .orderBy(asc(schema.advisorPortal.slug));
+}
+
+export async function getAdvisorPortal(organizationId: string, userId: string) {
+  const rows = await getDb().select().from(schema.advisorPortal)
+    .where(scoped(schema.advisorPortal.organizationId, organizationId, eq(schema.advisorPortal.userId, userId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getAdvisorPortalBySlug(organizationId: string, slug: string) {
+  const rows = await getDb().select().from(schema.advisorPortal)
+    .where(scoped(schema.advisorPortal.organizationId, organizationId, eq(schema.advisorPortal.slug, slug), eq(schema.advisorPortal.enabled, true)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function saveAdvisorPortal(organizationId: string, input: AdvisorPortalInput) {
+  const values = {
+    ...input,
+    id: newId("advisorPortal"),
+    organizationId,
+    updatedAt: new Date(),
+  };
+  await getDb().insert(schema.advisorPortal).values(values).onConflictDoUpdate({
+    target: [schema.advisorPortal.organizationId, schema.advisorPortal.userId],
+    set: {
+      slug: input.slug,
+      enabled: input.enabled,
+      headline: input.headline,
+      subtitle: input.subtitle,
+      description: input.description,
+      photoPath: input.photoPath,
+      logoPath: input.logoPath,
+      whatsappNumber: input.whatsappNumber,
+      whatsappMessage: input.whatsappMessage,
+      showProperties: input.showProperties,
+      showProducts: input.showProducts,
+      updatedAt: new Date(),
+    },
+  });
+}

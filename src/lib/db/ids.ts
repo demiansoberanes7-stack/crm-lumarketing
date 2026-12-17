@@ -84,6 +84,7 @@ const prefixes = {
   contactAssignmentHistory: "cah",
   contactNoteAttachment: "cna",
   catalogAssignmentHistory: "cahp",
+  advisorPortal: "ap",
   contactConsentEvent: "cce",
   broadcastCampaign: "bcm",
   broadcastRecipient: "bcr",

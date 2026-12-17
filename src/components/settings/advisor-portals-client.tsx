@@ -1,0 +1,130 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { advisorPortalPath, advisorPortalSlug, type AdvisorPortalInput } from "@/lib/advisor-portal";
+
+type Advisor = { userId: string; name: string; email: string; role: string; portal: AdvisorPortalInput | null };
+const emptyPortal = (member: Advisor): AdvisorPortalInput => ({
+  userId: member.userId,
+  slug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6).toLowerCase()}`,
+  enabled: false,
+  headline: "ELEVA TU PATRIMONIO",
+  subtitle: "Encuentra tu próxima propiedad con asesoría personalizada.",
+  description: "Explora las propiedades disponibles y contáctame para conocer más.",
+  photoPath: null,
+  logoPath: null,
+  whatsappNumber: "",
+  whatsappMessage: "Hola, me interesa {producto} ({codigo}).",
+  showProperties: true,
+  showProducts: false,
+});
+
+export function AdvisorPortalsClient({ organizationId }: { organizationId: string }) {
+  const [advisors, setAdvisors] = useState<Advisor[]>([]);
+  const [userId, setUserId] = useState("");
+  const [portal, setPortal] = useState<AdvisorPortalInput | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [origin, setOrigin] = useState("");
+  const selected = advisors.find((member) => member.userId === userId);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+    fetch("/api/settings/advisor-portals").then(async (response) => {
+      if (!response.ok) throw new Error("No se pudo cargar el equipo.");
+      const data = await response.json() as { members: Advisor[] };
+      setAdvisors(data.members);
+      if (data.members[0]) {
+        setUserId(data.members[0].userId);
+        setPortal(data.members[0].portal ?? emptyPortal(data.members[0]));
+      }
+    }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "No se pudo cargar la configuración."));
+  }, []);
+
+  function selectAdvisor(nextId: string) {
+    setUserId(nextId);
+    const member = advisors.find((item) => item.userId === nextId);
+    setPortal(member ? member.portal ?? emptyPortal(member) : null);
+    setNotice(""); setError("");
+  }
+
+  function update<K extends keyof AdvisorPortalInput>(key: K, value: AdvisorPortalInput[K]) {
+    setPortal((current) => current ? { ...current, [key]: value } : current);
+  }
+
+  async function upload(kind: "photo" | "logo", file: File | undefined) {
+    if (!file || !portal) return;
+    setBusy(true); setError(""); setNotice("");
+    const form = new FormData(); form.set("kind", kind); form.set("file", file);
+    const response = await fetch("/api/settings/advisor-portals/media", { method: "POST", body: form }).catch(() => null);
+    const data = await response?.json().catch(() => null) as { path?: string; error?: { message?: string } } | null;
+    setBusy(false);
+    if (!response?.ok || !data?.path) { setError(data?.error?.message ?? "No se pudo subir la imagen."); return; }
+    update(kind === "photo" ? "photoPath" : "logoPath", data.path);
+    setNotice("Imagen cargada. Guarda la configuración para publicarla.");
+  }
+
+  async function save() {
+    if (!portal) return;
+    setBusy(true); setError(""); setNotice("");
+    const response = await fetch("/api/settings/advisor-portals", {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(portal),
+    }).catch(() => null);
+    const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+    setBusy(false);
+    if (!response?.ok) { setError(data?.error?.message ?? "No se pudo guardar el catálogo."); return; }
+    setAdvisors((current) => current.map((member) => member.userId === userId ? { ...member, portal } : member));
+    setNotice("Catálogo guardado.");
+  }
+
+  if (!portal) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
+  const displayPath = selected ? advisorPortalPath(organizationId, portal.slug) : "";
+
+  return <div className="space-y-4">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div><h2 className="text-lg font-semibold">Catálogos digitales por asesor</h2><p className="text-sm text-muted-foreground">Configura una página pública con el inventario asignado al asesor.</p></div>
+      <Button onClick={() => void save()} disabled={busy}>{busy ? "Guardando…" : "Guardar catálogo"}</Button>
+    </header>
+    {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
+    {notice && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-3 text-sm text-success-text">{notice}</p>}
+    {!advisors.length ? <p className="rounded-md border p-4 text-sm">No hay miembros en el equipo.</p> : <>
+      <div className="max-w-md space-y-1"><Label htmlFor="portal-advisor">Asesor</Label><select id="portal-advisor" value={userId} onChange={(event) => selectAdvisor(event.target.value)} className="h-10 w-full rounded-md border bg-card px-3 text-sm">{advisors.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.email} · {member.role}</option>)}</select></div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-4">
+          <Card><CardHeader><CardTitle className="text-sm">Página y marca</CardTitle></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1"><Label htmlFor="portal-slug">URL corta</Label><Input id="portal-slug" value={portal.slug} onChange={(event) => update("slug", advisorPortalSlug(event.target.value))} /></div>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={portal.enabled} onChange={(event) => update("enabled", event.target.checked)} /> Publicar catálogo</label>
+            <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-headline">Título principal</Label><Input id="portal-headline" maxLength={120} value={portal.headline} onChange={(event) => update("headline", event.target.value)} /></div>
+            <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-subtitle">Subtítulo</Label><Input id="portal-subtitle" maxLength={240} value={portal.subtitle} onChange={(event) => update("subtitle", event.target.value)} /></div>
+            <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-description">Presentación</Label><Textarea id="portal-description" maxLength={1200} rows={3} value={portal.description} onChange={(event) => update("description", event.target.value)} /></div>
+            <div className="space-y-1"><Label htmlFor="portal-photo">Foto del asesor</Label><Input id="portal-photo" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void upload("photo", event.target.files?.[0])} /></div>
+            <div className="space-y-1"><Label htmlFor="portal-logo">Logotipo</Label><Input id="portal-logo" type="file" accept="image/png,image/jpeg" onChange={(event) => void upload("logo", event.target.files?.[0])} /></div>
+          </CardContent></Card>
+          <Card><CardHeader><CardTitle className="text-sm">Inventario y contacto</CardTitle></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={portal.showProperties} onChange={(event) => update("showProperties", event.target.checked)} /> Mostrar propiedades asignadas</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={portal.showProducts} onChange={(event) => update("showProducts", event.target.checked)} /> Mostrar productos asignados</label>
+            <div className="space-y-1"><Label htmlFor="portal-whatsapp">WhatsApp (incluye país)</Label><Input id="portal-whatsapp" inputMode="tel" placeholder="52 664 123 4567" value={portal.whatsappNumber} onChange={(event) => update("whatsappNumber", event.target.value)} /></div>
+            <div className="space-y-1"><Label htmlFor="portal-wa-message">Mensaje inicial</Label><Input id="portal-wa-message" maxLength={300} value={portal.whatsappMessage} onChange={(event) => update("whatsappMessage", event.target.value)} /></div>
+            <p className="text-xs text-muted-foreground sm:col-span-2">Puedes usar <code>{"{producto}"}</code> y <code>{"{codigo}"}</code> en el mensaje.</p>
+          </CardContent></Card>
+          {portal.enabled && <p className="text-sm">URL pública: <a className="text-primary underline" href={`${origin}${displayPath}`} target="_blank" rel="noreferrer">{origin}{displayPath}</a></p>}
+        </div>
+        <Card className="h-fit overflow-hidden"><CardHeader><CardTitle className="text-sm">Vista previa</CardTitle></CardHeader><CardContent>
+          <div className="rounded-xl bg-[#efe9de] p-5 text-[#1b2923]">
+            {portal.logoPath && <Image src={`/api/media/public/${organizationId}/${portal.logoPath}`} alt="Logotipo" width={128} height={32} unoptimized className="mb-4 h-8 max-w-32 object-contain" />}
+            <div className="flex items-center gap-3">{portal.photoPath && <Image src={`/api/media/public/${organizationId}/${portal.photoPath}`} alt="Foto del asesor" width={56} height={56} unoptimized className="h-14 w-14 rounded-full object-cover" />}<p className="text-xs uppercase tracking-[.2em]">Catálogo personal</p></div>
+            <h3 className="mt-5 text-2xl font-semibold">{portal.headline}</h3><p className="mt-2 text-sm">{portal.subtitle}</p><p className="mt-3 text-xs leading-relaxed">{portal.description}</p>
+            <div className="mt-5 rounded-lg bg-white/70 p-3 text-xs">El inventario público se carga desde las fichas asignadas a este asesor.</div>
+          </div>
+        </CardContent></Card>
+      </div>
+    </>}
+  </div>;
+}

@@ -7,6 +7,7 @@ import { scoped } from "@/lib/db/tenant";
 import { catalogImageUrl } from "@/lib/product-images";
 import { formatMoneyCents } from "@/lib/money";
 import { safeFichaText } from "@/lib/catalog/ficha-text";
+import { publicCharacteristics } from "@/lib/catalog/public-characteristics";
 import { resolveMediaFile } from "@/server/media-path";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { getCatalogProduct } from "@/server/catalog/service";
@@ -36,23 +37,6 @@ function fichaSlug(name: string): string {
   return name
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "producto";
-}
-
-function publicCharacteristics(value: Record<string, unknown>, design: ReturnType<typeof normalizeFichaDesign>) {
-  const privateKey = /(asesor.?id|comisi[oó]n|honorario|propietario|nota.?interna|observaci[oó]n.?interna|documento)/i;
-  return Object.fromEntries(Object.entries(value).filter(([key]) => {
-    if (privateKey.test(key)) return false;
-    const normalized = key.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    if (!design.showAdvisor && /(asesor|advisor|agente)/.test(normalized)) return false;
-    if (!design.showLocation && /(ubicacion|colonia|ciudad|calle|codigo postal|estado|municipio)/.test(normalized)) return false;
-    if (!design.showRooms && /(recamara|recamaras)/.test(normalized)) return false;
-    if (!design.showBathrooms && /(bano|banos|medio bano)/.test(normalized)) return false;
-    if (!design.showParking && /(auto|estacionamiento|parking)/.test(normalized)) return false;
-    if (!design.showSurface && /(superficie|terreno|construccion|m2|m²)/.test(normalized)) return false;
-    if (!design.showFinancing && /(financiamiento|financing)/.test(normalized)) return false;
-    if (!design.showCode && /(codigo|code)/.test(normalized)) return false;
-    return true;
-  }));
 }
 
 export const GET = withPermission("catalog:access", async (session, req: Request, ctx: Context) => {

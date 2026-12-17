@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS advisor_portal (
+  id varchar(255) PRIMARY KEY,
+  organization_id varchar(255) NOT NULL REFERENCES organization(id) ON DELETE CASCADE,
+  user_id varchar(255) NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  slug varchar(80) NOT NULL,
+  enabled boolean NOT NULL DEFAULT false,
+  headline varchar(120) NOT NULL DEFAULT 'Propiedades seleccionadas para ti',
+  subtitle varchar(240) NOT NULL DEFAULT 'Encuentra tu próximo hogar',
+  description text NOT NULL DEFAULT '',
+  photo_path varchar(255),
+  logo_path varchar(255),
+  whatsapp_number varchar(24) NOT NULL DEFAULT '',
+  whatsapp_message varchar(300) NOT NULL DEFAULT 'Hola, me interesa {producto} ({codigo}).',
+  show_properties boolean NOT NULL DEFAULT true,
+  show_products boolean NOT NULL DEFAULT false,
+  created_at timestamp NOT NULL DEFAULT now(),
+  updated_at timestamp NOT NULL DEFAULT now(),
+  CONSTRAINT advisor_portal_org_user_uq UNIQUE (organization_id, user_id),
+  CONSTRAINT advisor_portal_org_slug_uq UNIQUE (organization_id, slug)
+);

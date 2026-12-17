@@ -1666,6 +1666,33 @@ export const catalogAssignmentHistory = pgTable(
   (t) => [index("catalog_assignment_history_org_product_idx").on(t.organizationId, t.productId, t.changedAt)]
 );
 
+/** Configuración del catálogo público individual de cada asesor. */
+export const advisorPortal = pgTable(
+  "advisor_portal",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 }).notNull().references(() => user.id, { onDelete: "cascade" }),
+    slug: varchar("slug", { length: 80 }).notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    headline: varchar("headline", { length: 120 }).notNull().default("Propiedades seleccionadas para ti"),
+    subtitle: varchar("subtitle", { length: 240 }).notNull().default("Encuentra tu próximo hogar"),
+    description: text("description").notNull().default(""),
+    photoPath: varchar("photo_path", { length: 255 }),
+    logoPath: varchar("logo_path", { length: 255 }),
+    whatsappNumber: varchar("whatsapp_number", { length: 24 }).notNull().default(""),
+    whatsappMessage: varchar("whatsapp_message", { length: 300 }).notNull().default("Hola, me interesa {producto} ({codigo})."),
+    showProperties: boolean("show_properties").notNull().default(true),
+    showProducts: boolean("show_products").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("advisor_portal_org_user_uq").on(t.organizationId, t.userId),
+    uniqueIndex("advisor_portal_org_slug_uq").on(t.organizationId, t.slug),
+  ]
+);
+
 /**
  * Foto de un producto del catálogo.
  *
