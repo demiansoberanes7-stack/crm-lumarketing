@@ -2,6 +2,10 @@ import { safePercent } from "@/server/metrics/compute";
 import {
   buildAlerts,
   buildCustomerValues,
+  buildDaysOnMarket,
+  buildOperationProfitability,
+  buildPricePerM2,
+  buildPriceVsClose,
   buildAdvisorScorecards,
   buildFunnel,
   buildResponseSummary,
@@ -13,9 +17,11 @@ import {
 import {
   queryAdvisors,
   queryAlerts,
+  queryClosedOffers,
   queryConversations,
   queryCustomerValue,
   queryHeadlines,
+  queryProperties,
   queryRentals,
   querySourceLeads,
   queryStageEvents,
@@ -50,7 +56,7 @@ export async function getRealEstateAnalytics(
   const window = buildWindow(period, now);
   const { admin, userId } = scope;
 
-  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows] = await Promise.all([
+  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers] = await Promise.all([
     queryStageEvents(organizationId, window, admin, userId),
     querySourceLeads(organizationId, window, admin, userId),
     queryConversations(organizationId, window, admin, userId),
@@ -60,6 +66,8 @@ export async function getRealEstateAnalytics(
     queryHeadlines(organizationId, { ...window, from: window.prevFrom, to: window.prevTo }, admin, userId),
     queryCustomerValue(organizationId, admin, userId),
     queryRentals(organizationId, admin, userId),
+    queryProperties(organizationId, admin, userId),
+    queryClosedOffers(organizationId, admin, userId),
   ]);
 
   const funnel = buildFunnel(events);
@@ -69,6 +77,10 @@ export async function getRealEstateAnalytics(
   const operationalAlerts = buildAlerts(alerts);
   const customers = buildCustomerValues(customerRows, now);
   const rentals = buildRentalPortfolio(rentalRows, now);
+  const priceVsClose = buildPriceVsClose(closedOffers);
+  const daysOnMarket = buildDaysOnMarket(propertyRows, now);
+  const pricePerM2 = buildPricePerM2(propertyRows);
+  const operations = buildOperationProfitability(closedOffers);
 
   const closeRate = safePercent(current.wins, current.leads);
   const previousCloseRate = safePercent(previous.wins, previous.leads);
@@ -230,6 +242,50 @@ export async function getRealEstateAnalytics(
         source: "property_offer, rental_contract, contact, attribution_event",
         phase: 2,
       }),
+      card({
+        id: "descuento_promedio",
+        title: "Descuento promedio (lista → cierre)",
+        definition: "Promedio de (precio de lista − precio de cierre) ÷ precio de lista por tipo y zona.",
+        decision: "Calibrar precios de lista y detectar zonas donde se negocia demasiado.",
+        value: priceVsClose.length
+          ? Math.round((priceVsClose.reduce((sum, row) => sum + (row.avgDiscountPct ?? 0), 0) / priceVsClose.length) * 10) / 10
+          : null,
+        unit: "percent",
+        previous: null,
+        action: "Si el descuento supera 10 %, revisar precios de lista antes de bajar comisión.",
+        available: priceVsClose.some((row) => row.avgDiscountPct != null),
+        reason: "Sin cierres con precio registrado",
+        source: "property_offer.asking_price_cents, property_offer.closed_price_cents",
+        phase: 3,
+      }),
+      card({
+        id: "sobreprecio_senal",
+        title: "Propiedades sobre el promedio de su zona",
+        definition: "Inmuebles disponibles con más días en mercado que 1.3× el promedio de su zona.",
+        decision: "Detectar sobreprecio antes de bajar precio o cambiar difusión.",
+        value: daysOnMarket.filter((row) => row.overpricedSignal).length,
+        unit: "count",
+        previous: null,
+        action: "Revisar precio por m² y calidad de fotos de esas propiedades.",
+        available: propertyRows.length > 0,
+        reason: "Sin inventario disponible",
+        source: "catalog_product.created_at, catalog_product.zone",
+        phase: 3,
+      }),
+      card({
+        id: "comision_neta",
+        title: "Comisión neta acumulada",
+        definition: "Comisión estimada de cierres menos costos directos de la propiedad.",
+        decision: "Evaluar rentabilidad real de cada operación.",
+        value: operations.reduce((sum, row) => sum + row.netCommissionCents, 0),
+        unit: "currency",
+        previous: null,
+        action: "Priorizar operaciones con comisión neta positiva; revisar costos de las negativas.",
+        available: operations.length > 0,
+        reason: "Sin cierres registrados",
+        source: "property_offer, catalog_product.commission_rate_bps, product_cost_line",
+        phase: 3,
+      }),
     ],
     phase1: {
       funnel,
@@ -242,11 +298,17 @@ export async function getRealEstateAnalytics(
       customers,
       rentals,
     },
+    phase3: {
+      priceVsClose,
+      daysOnMarket,
+      pricePerM2,
+      operations,
+    },
     limitations: [
       "Histogramas y agregados son del proceso actual; se recalculan por periodo.",
       "La tasa de cierre usa etapas ganadas dentro del periodo, no fecha de cierre persistida.",
       "La primera respuesta requiere datos capturados tras la migración 0142.",
-      "Comisión real y precio de cierre tipado se incorporan en fases posteriores.",
+      "Comisión y precio de cierre se capturan desde la fase 3; operaciones anteriores pueden no tenerlos.",
       "Vista de asesor filtra por contact.assigned_user_id y booking.user_id; no muestra otros asesores.",
     ],
   };

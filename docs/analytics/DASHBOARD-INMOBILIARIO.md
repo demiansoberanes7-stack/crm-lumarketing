@@ -68,3 +68,24 @@ Cada petición consulta PostgreSQL directamente (sin caché) y devuelve `{period
 ### Cambios de esquema de la Fase 2
 
 Ninguno. Se usan columnas existentes: `property_offer.current_amount_cents`, `catalog_product.commission_rate_bps`, `rental_contract.*`, `payment.fecha`, `contact.updated_at` y `attribution_event.source='referido'`.
+
+## Fase 3 — Precios y valor de propiedades
+
+| Métrica | Definición y decisión | Fórmula | Origen / frecuencia | Asesor | Administrador | Acción sugerida | Límite |
+|---|---|---|---|---|---|---|---|
+| **Lista vs cierre** | Diferencia entre precio publicado y precio cerrado por tipo y zona. Calibra precios de lista. | `safePercent(promedio lista − promedio cierre, promedio lista)` | `property_offer.asking_price_cents`, `closed_price_cents`, `catalog_product.tipo/zone`; cada petición | Solo sus propiedades | Todo el inventario | Si descuento >10 %, ajustar lista antes de recortar comisión | Sin `closed_price_cents` la fila cuenta para lista pero no para descuento |
+| **Días en mercado** | Días desde alta de la propiedad. Detecta inventario estancado. | `now − catalog_product.created_at` | `catalog_product`; cada petición | Solo sus propiedades | Todas | Revisar ficha y difusión de las de más días | `created_at` es alta en CRM, no fecha de listado real |
+| **Señal de sobreprecio** | Propiedad disponible con días >1.3× promedio de su zona. Decide revisar precio. | `days > zoneAvgDays × 1.3` | Agregado en memoria; cada petición | Solo sus propiedades | Todas | Comparar precio por m² con inventario similar antes de bajar | Zona nueva aparece como `sin_zona`; la media se vuelve frágil |
+| **Precio por m²** | Mediana de `price ÷ surface_m2` por zona y tipo. Compara contra inventario propio. | `median(precio/superficie)` del grupo | `catalog_product.price`, `surface_m2`, `zone`, `tipo`; cada petición | Solo sus propiedades | Todo el inventario | Ajustar precio de quien esté por encima de la mediana | Sin superficie tipada se excluye la propiedad; datos anteriores a 0143 no la tienen |
+| **Comisión neta por operación** | Comisión estimada menos costos directos. Evalúa rentabilidad real. | `closed_price × commission_rate_bps ÷ 10000 − sum(quantity × unit_price_cents)` | `property_offer`, `catalog_product`, `product_cost_line`; cada petición | Solo sus operaciones | Todas | Priorizar operaciones con neta positiva; revisar costos de las negativas | Comisión no está liquidada; costo directo no incluye gastos indirectos |
+
+### Cambios de esquema de la Fase 3
+
+Migración `drizzle/0143_real_estate_phase3.sql`:
+
+| Tabla | Columna | Captura |
+|---|---|---|
+| `catalog_product` | `zone`, `surface_m2`, `operation` | Formulario/carga de inventario; se inicializan vacías para inventario anterior. |
+| `property_offer` | `closed_price_cents`, `closed_at` | `src/server/offers/service.ts` al registrar evento `aceptada`. |
+
+`ensurePropertyOffersSchema()` añade las columnas en imágenes anteriores. No se migraron valores de `caracteristicas` jsonb: se conservan como fuente legada y la nueva lectura prefiere las columnas tipadas.

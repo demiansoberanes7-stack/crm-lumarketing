@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   buildCustomerValues,
+  buildDaysOnMarket,
   buildFunnel,
+  buildOperationProfitability,
+  buildPricePerM2,
+  buildPriceVsClose,
   buildResponseSummary,
   buildRentalPortfolio,
   buildSourceCloseRates,
@@ -166,5 +170,53 @@ describe("fase 2 — valor del cliente y rentas", () => {
     ], now);
     expect(portfolio).toMatchObject({ activeContracts: 2, mrrCents: 35_000, expiringSoon: 2, renewalRisk: 1 });
     expect(portfolio.customers.find((item) => item.contractId === "rc2")?.risk).toBe(true);
+  });
+});
+
+describe("fase 3 — precios y valor de propiedades", () => {
+  const now = new Date("2026-06-01T00:00:00.000Z");
+  const offer = (over: Partial<import("@/server/real-estate-analytics/types").ClosedOfferRow> = {}) => ({
+    offerId: "of1", propertyId: "p1", propertyName: "Casa", type: "inmueble", zone: "Norte",
+    askingCents: 1_000_000, closedCents: 900_000, closedAt: now, rateBps: 400,
+    directCostCents: 5_000, ...over,
+  });
+  const property = (over: Partial<import("@/server/real-estate-analytics/types").PropertyRow> = {}) => ({
+    id: "p1", name: "Casa", type: "inmueble", zone: "Norte", surfaceM2: 200,
+    operation: "venta", priceCents: 1_000_000, status: "disponible", createdAt: now, ...over,
+  });
+
+  it("el descuento usa el precio de cierre y no inventa uno", () => {
+    const groups = buildPriceVsClose([
+      offer(),
+      offer({ offerId: "of2", askingCents: 500_000, closedCents: null }),
+      offer({ offerId: "of3", zone: "Sur", askingCents: 800_000, closedCents: 800_000 }),
+    ]);
+    expect(groups[0]).toMatchObject({ group: "inmueble|Norte", samples: 2, avgClosedCents: 900_000 });
+    expect(buildPriceVsClose([offer({ closedCents: null })])[0]?.avgDiscountPct).toBeNull();
+  });
+
+  it("la señal de sobreprecio compara contra el promedio de la zona", () => {
+    const rows = buildDaysOnMarket([
+      property({ id: "p1", createdAt: new Date("2025-08-05T00:00:00.000Z") }),
+      property({ id: "p2", createdAt: new Date("2026-05-22T00:00:00.000Z") }),
+      property({ id: "p3", zone: "Sur", createdAt: new Date("2026-01-20T00:00:00.000Z") }),
+    ], now);
+    expect(rows[0]?.overpricedSignal).toBe(true);
+    expect(rows.find((row) => row.propertyId === "p3")?.zoneAvgDays).toBe(132);
+  });
+
+  it("el precio por m² usa la mediana del inventario comparable", () => {
+    const rows = buildPricePerM2([
+      property({ id: "p1", priceCents: 1_000_000, surfaceM2: 200 }),
+      property({ id: "p2", priceCents: 1_200_000, surfaceM2: 200 }),
+      property({ id: "p3", priceCents: 1_400_000, surfaceM2: 200 }),
+    ]);
+    expect(rows[0]).toMatchObject({ zone: "Norte", type: "inmueble", samples: 3, medianPricePerM2: 6000 });
+  });
+
+  it("la comisión neta descuenta costos directos", () => {
+    expect(buildOperationProfitability([offer()])[0]).toMatchObject({
+      revenueCents: 36_000, costCents: 5_000, netCommissionCents: 31_000,
+    });
   });
 });

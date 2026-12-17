@@ -154,6 +154,62 @@ export type Phase2Data = {
   rentals: RentalPortfolio;
 };
 
+export type PropertyRow = {
+  id: string;
+  name: string;
+  type: string;
+  zone: string | null;
+  surfaceM2: number | null;
+  operation: string | null;
+  priceCents: number;
+  status: string;
+  createdAt: Date;
+};
+
+export type ClosedOfferRow = {
+  offerId: string;
+  propertyId: string;
+  propertyName: string;
+  type: string;
+  zone: string | null;
+  askingCents: number;
+  closedCents: number | null;
+  closedAt: Date | null;
+  rateBps: number;
+  directCostCents: number;
+};
+
+export type Phase3Data = {
+  priceVsClose: Array<{
+    group: string;
+    samples: number;
+    avgAskingCents: number;
+    avgClosedCents: number;
+    avgDiscountPct: number | null;
+  }>;
+  daysOnMarket: Array<{
+    propertyId: string;
+    name: string;
+    zone: string | null;
+    days: number;
+    zoneAvgDays: number | null;
+    overpricedSignal: boolean;
+  }>;
+  pricePerM2: Array<{
+    zone: string | null;
+    type: string;
+    samples: number;
+    medianPricePerM2: number | null;
+  }>;
+  operations: Array<{
+    offerId: string;
+    propertyName: string;
+    revenueCents: number;
+    costCents: number;
+    netCommissionCents: number;
+  }>;
+};
+
 export type RealEstateAnalytics = {
   period: Period;
   window: Window;
@@ -162,5 +218,6 @@ export type RealEstateAnalytics = {
   cards: MetricCard[];
   phase1: Phase1Data;
   phase2: Phase2Data;
+  phase3: Phase3Data;
   limitations: string[];
 };

@@ -206,6 +206,7 @@ export async function addPropertyOfferEvent(input: {
     await tx.update(schema.propertyOffer).set({
       status,
       currentAmountCents: input.kind === "nota" ? offer.currentAmountCents : amount,
+      ...(input.kind === "aceptada" ? { closedPriceCents: amount, closedAt: now } : {}),
       updatedAt: now,
     }).where(scoped(schema.propertyOffer.organizationId, input.organizationId, eq(schema.propertyOffer.id, offer.id)));
   });

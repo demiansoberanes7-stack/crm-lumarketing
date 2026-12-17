@@ -53,6 +53,21 @@ export function ensurePropertyOffersSchema(): Promise<void> {
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS property_offer_event_org_offer_created_idx ON property_offer_event (organization_id, offer_id, created_at)
       `);
+      await db.execute(sql`
+        ALTER TABLE property_offer ADD COLUMN IF NOT EXISTS closed_price_cents integer
+      `);
+      await db.execute(sql`
+        ALTER TABLE property_offer ADD COLUMN IF NOT EXISTS closed_at timestamp
+      `);
+      await db.execute(sql`
+        ALTER TABLE catalog_product ADD COLUMN IF NOT EXISTS zone varchar(255)
+      `);
+      await db.execute(sql`
+        ALTER TABLE catalog_product ADD COLUMN IF NOT EXISTS surface_m2 integer
+      `);
+      await db.execute(sql`
+        ALTER TABLE catalog_product ADD COLUMN IF NOT EXISTS operation varchar(20)
+      `);
     })().catch((error) => {
       ready = null;
       throw error;

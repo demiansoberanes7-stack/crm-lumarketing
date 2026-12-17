@@ -133,6 +133,25 @@ export function RealEstateSection({ period }: { period: string }) {
     vencimiento: rental.endDate ? new Date(rental.endDate).toLocaleDateString("es-MX") : "sin fecha",
     riesgo: rental.risk ? "alto" : "bajo",
   }));
+  const priceRows = data.phase3.priceVsClose.slice(0, 20).map((row) => ({
+    "tipo|zona": row.group,
+    "lista MXN": Math.round(row.avgAskingCents / 100),
+    "cierre MXN": Math.round(row.avgClosedCents / 100),
+    "descuento %": row.avgDiscountPct == null ? "sin dato" : Math.round(row.avgDiscountPct * 10) / 10,
+  }));
+  const marketRows = data.phase3.daysOnMarket.slice(0, 20).map((row) => ({
+    propiedad: row.name,
+    zona: row.zone ?? "sin zona",
+    "días": row.days,
+    "promedio zona": row.zoneAvgDays ?? "sin dato",
+    sobreprecio: row.overpricedSignal ? "señal" : "no",
+  }));
+  const profitabilityRows = data.phase3.operations.slice(0, 20).map((row) => ({
+    propiedad: row.propertyName,
+    "comisión MXN": Math.round(row.revenueCents / 100),
+    "costo MXN": Math.round(row.costCents / 100),
+    "neta MXN": Math.round(row.netCommissionCents / 100),
+  }));
 
   return (
     <div className="space-y-4 p-4 sm:p-5">
@@ -149,6 +168,9 @@ export function RealEstateSection({ period }: { period: string }) {
       <MiniTable title="Alertas operativas" rows={alertRows} />
       <MiniTable title="Valor del cliente y segmentación" rows={customerRows} />
       <MiniTable title="Cartera de rentas" rows={rentalRows} />
+      <MiniTable title="Lista vs cierre por tipo y zona" rows={priceRows} />
+      <MiniTable title="Días en mercado y señal de sobreprecio" rows={marketRows} />
+      <MiniTable title="Rentabilidad por operación" rows={profitabilityRows} />
     </div>
   );
 }

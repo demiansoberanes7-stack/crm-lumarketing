@@ -5,7 +5,9 @@ import type {
   AdvisorRow,
   AlertRow,
   ConversationRow,
+  ClosedOfferRow,
   CustomerValueRow,
+  PropertyRow,
   RentalRow,
   SourceLeadRow,
   StageEventRow,
@@ -417,6 +419,66 @@ export async function queryRentals(
     .where(and(
       scoped(schema.rentalContract.organizationId, organizationId),
       admin ? undefined : eq(schema.rentalContract.assignedUserId, userId)
+    ))
+    .limit(ROW_LIMIT);
+}
+
+/** Fase 3 — inventario con zona y superficie tipadas. */
+export async function queryProperties(
+  organizationId: string,
+  admin: boolean,
+  userId: string
+): Promise<PropertyRow[]> {
+  return getDb()
+    .select({
+      id: schema.catalogProduct.id,
+      name: schema.catalogProduct.name,
+      type: schema.catalogProduct.tipo,
+      zone: schema.catalogProduct.zone,
+      surfaceM2: schema.catalogProduct.surfaceM2,
+      operation: schema.catalogProduct.operation,
+      priceCents: schema.catalogProduct.price,
+      status: schema.catalogProduct.estado,
+      createdAt: schema.catalogProduct.createdAt,
+    })
+    .from(schema.catalogProduct)
+    .where(and(
+      scoped(schema.catalogProduct.organizationId, organizationId),
+      admin ? undefined : eq(schema.catalogProduct.assignedUserId, userId)
+    ))
+    .limit(ROW_LIMIT);
+}
+
+/** Fase 3 — ofertas aceptadas con costo directo acumulado de la propiedad. */
+export async function queryClosedOffers(
+  organizationId: string,
+  admin: boolean,
+  userId: string
+): Promise<ClosedOfferRow[]> {
+  const directCost = sql<number>`coalesce((
+    select sum(${schema.productCostLine.quantity} * ${schema.productCostLine.unitPriceCents})
+    from ${schema.productCostLine}
+    where ${schema.productCostLine.productId} = ${schema.catalogProduct.id}
+  ), 0)::int`;
+  return getDb()
+    .select({
+      offerId: schema.propertyOffer.id,
+      propertyId: schema.propertyOffer.propertyId,
+      propertyName: schema.catalogProduct.name,
+      type: schema.catalogProduct.tipo,
+      zone: schema.catalogProduct.zone,
+      askingCents: schema.propertyOffer.askingPriceCents,
+      closedCents: schema.propertyOffer.closedPriceCents,
+      closedAt: schema.propertyOffer.closedAt,
+      rateBps: schema.catalogProduct.commissionRateBps,
+      directCostCents: directCost,
+    })
+    .from(schema.propertyOffer)
+    .innerJoin(schema.catalogProduct, eq(schema.propertyOffer.propertyId, schema.catalogProduct.id))
+    .where(and(
+      scoped(schema.propertyOffer.organizationId, organizationId),
+      eq(schema.propertyOffer.status, "aceptada"),
+      admin ? undefined : eq(schema.catalogProduct.assignedUserId, userId)
     ))
     .limit(ROW_LIMIT);
 }

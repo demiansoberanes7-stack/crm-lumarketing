@@ -242,3 +242,97 @@ export function buildRentalPortfolio(
     customers,
   };
 }
+
+/** Fase 3 — precio de lista contra precio de cierre, agrupado por tipo y zona. */
+export function buildPriceVsClose(
+  offers: import("./types").ClosedOfferRow[]
+): import("./types").Phase3Data["priceVsClose"] {
+  const groups = new Map<string, import("./types").ClosedOfferRow[]>();
+  for (const offer of offers) {
+    const key = `${offer.type}|${offer.zone ?? "sin_zona"}`;
+    const bucket = groups.get(key) ?? [];
+    bucket.push(offer);
+    groups.set(key, bucket);
+  }
+  return [...groups.entries()].map(([group, rows]) => {
+    const withClose = rows.filter((row) => row.closedCents != null);
+    const avgAsking = rows.reduce((sum, row) => sum + row.askingCents, 0) / rows.length;
+    const avgClosed = withClose.length
+      ? withClose.reduce((sum, row) => sum + (row.closedCents ?? 0), 0) / withClose.length
+      : 0;
+    return {
+      group,
+      samples: rows.length,
+      avgAskingCents: Math.round(avgAsking),
+      avgClosedCents: Math.round(avgClosed),
+      avgDiscountPct: withClose.length && avgAsking > 0 ? safePercent(avgAsking - avgClosed, avgAsking) : null,
+    };
+  });
+}
+
+/** Fase 3 — días en mercado y señal de sobreprecio frente al promedio de la zona. */
+export function buildDaysOnMarket(
+  properties: import("./types").PropertyRow[],
+  now = new Date()
+): import("./types").Phase3Data["daysOnMarket"] {
+  const zoneDays = new Map<string, number[]>();
+  for (const property of properties) {
+    const key = property.zone ?? "sin_zona";
+    const bucket = zoneDays.get(key) ?? [];
+    bucket.push((now.getTime() - property.createdAt.getTime()) / DAY_MS);
+    zoneDays.set(key, bucket);
+  }
+  return properties.map((property) => {
+    const days = Math.max(0, Math.round((now.getTime() - property.createdAt.getTime()) / DAY_MS));
+    const values = zoneDays.get(property.zone ?? "sin_zona") ?? [];
+    const zoneAvg = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    return {
+      propertyId: property.id,
+      name: property.name,
+      zone: property.zone,
+      days,
+      zoneAvgDays: zoneAvg == null ? null : Math.round(zoneAvg),
+      overpricedSignal: property.status === "disponible" && zoneAvg != null && days > zoneAvg * 1.3,
+    };
+  }).sort((a, b) => b.days - a.days);
+}
+
+/** Fase 3 — precio por m² contra la mediana del propio inventario. */
+export function buildPricePerM2(
+  properties: import("./types").PropertyRow[]
+): import("./types").Phase3Data["pricePerM2"] {
+  const groups = new Map<string, number[]>();
+  for (const property of properties) {
+    if (!property.surfaceM2 || property.surfaceM2 <= 0) continue;
+    const key = `${property.zone ?? "sin_zona"}|${property.type}`;
+    const bucket = groups.get(key) ?? [];
+    bucket.push(property.priceCents / property.surfaceM2);
+    groups.set(key, bucket);
+  }
+  return [...groups.entries()].map(([key, values]) => {
+    const [zone, type] = key.split("|");
+    const sorted = [...values].sort((a, b) => a - b);
+    return {
+      zone: zone ?? null,
+      type: type ?? "",
+      samples: sorted.length,
+      medianPricePerM2: Math.round(median(sorted) ?? 0),
+    };
+  });
+}
+
+/** Fase 3 — comisión neta: comisión estimada menos costos directos de la propiedad. */
+export function buildOperationProfitability(
+  offers: import("./types").ClosedOfferRow[]
+): import("./types").Phase3Data["operations"] {
+  return offers.map((offer) => {
+    const revenueCents = Math.round(((offer.closedCents ?? 0) * offer.rateBps) / 10_000);
+    return {
+      offerId: offer.offerId,
+      propertyName: offer.propertyName,
+      revenueCents,
+      costCents: offer.directCostCents,
+      netCommissionCents: revenueCents - offer.directCostCents,
+    };
+  });
+}
