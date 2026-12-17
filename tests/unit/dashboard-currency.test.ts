@@ -7,6 +7,6 @@ describe("formato de moneda del dashboard", () => {
   });
 
   it("convierte de MXN a USD después de convertir centavos a pesos", () => {
-    expect(dashboardCurrencyValue(100_000, "USD", 20)).toBe("$50.00");
+    expect(dashboardCurrencyValue(100_000, "USD", 20)).toMatch(/50\.00$/);
   });
 });

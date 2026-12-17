@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { newId } from "@/lib/db/ids";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -8,7 +9,7 @@ import { getAutomationFlows, getAutomationWorkflowDrafts, publishAutomationFlow,
 
 const enabled = process.env.AUTOMATION_WORKFLOW_DB_TEST === "zorro_test";
 const organizationIds = [newId("organization"), newId("organization")];
-const ownerUserIds = [newId("user"), newId("user")];
+const ownerUserIds = [randomUUID(), randomUUID()];
 const workflowKey = `flow_prompt37_${newId("automationExecution")}`;
 const legacyWorkflowKey = `legacy_${newId("automationExecution")}`;
 const baseFlow: AutomationFlow = {

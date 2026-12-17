@@ -38,10 +38,14 @@ describe("flujos visuales de automatización", () => {
 
   it("el panel solo ofrece disparadores que el motor ejecuta", () => {
     const client = leer("src", "components", "automations", "automation-flows-client.tsx");
-    expect(client).not.toContain('subtype: "new_lead"');
+    expect(client).toContain('subtype: "new_lead"');
+    expect(client).toContain('subtype: "contact_created"');
     expect(client).toContain('subtype: "message_keyword"');
     expect(client).toContain('subtype: "stage_change"');
-    expect(leer("src", "server", "automation-flows", "service.ts")).toContain("runFlowsForStageChange");
+    const service = leer("src", "server", "automation-flows", "service.ts");
+    expect(service).toContain("runFlowsForNewLead");
+    expect(service).toContain("runFlowsForContactCreated");
+    expect(service).toContain("runFlowsForStageChange");
   });
 
   it("configura la etapa por ID y no exige palabras clave para ese disparador", () => {
