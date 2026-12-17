@@ -152,6 +152,20 @@ export function RealEstateSection({ period }: { period: string }) {
     "costo MXN": Math.round(row.costCents / 100),
     "neta MXN": Math.round(row.netCommissionCents / 100),
   }));
+  const forecastRows = data.phase4.forecast.map((row) => ({
+    mes: row.month,
+    "base MXN": Math.round(row.baseCents / 100),
+    "bajo MXN": Math.round(row.lowCents / 100),
+    "alto MXN": Math.round(row.highCents / 100),
+    "meta MXN": row.targetCents == null ? "sin meta" : Math.round(row.targetCents / 100),
+  }));
+  const goalRows = data.phase4.goals.map((row) => ({
+    alcance: row.scope,
+    mes: row.month,
+    "meta MXN": Math.round(row.targetCents / 100),
+    "proyectado MXN": Math.round(row.projectedCents / 100),
+    "avance %": row.projectedPct == null ? "sin dato" : Math.round(row.projectedPct * 10) / 10,
+  }));
 
   return (
     <div className="space-y-4 p-4 sm:p-5">
@@ -171,6 +185,8 @@ export function RealEstateSection({ period }: { period: string }) {
       <MiniTable title="Lista vs cierre por tipo y zona" rows={priceRows} />
       <MiniTable title="Días en mercado y señal de sobreprecio" rows={marketRows} />
       <MiniTable title="Rentabilidad por operación" rows={profitabilityRows} />
+      <MiniTable title="Pronóstico con rango de incertidumbre" rows={forecastRows} />
+      <MiniTable title="Meta vs avance proyectado" rows={goalRows} />
     </div>
   );
 }

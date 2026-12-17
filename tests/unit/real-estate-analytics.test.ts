@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCustomerValues,
   buildDaysOnMarket,
+  buildForecast,
   buildFunnel,
   buildOperationProfitability,
   buildPricePerM2,
@@ -218,5 +219,41 @@ describe("fase 3 — precios y valor de propiedades", () => {
     expect(buildOperationProfitability([offer()])[0]).toMatchObject({
       revenueCents: 36_000, costCents: 5_000, netCommissionCents: 31_000,
     });
+  });
+});
+
+describe("fase 4 — pronósticos", () => {
+  const history = Array.from({ length: 6 }, (_, index) => ({
+    month: `2026-${String(index + 1).padStart(2, "0")}`,
+    wins: index + 1,
+    revenueCents: 100_000 * (index + 1),
+  }));
+
+  it("proyecta con rango y no con un número único", () => {
+    const result = buildForecast(history, [], new Date("2026-06-15T00:00:00.000Z"));
+    expect(result.method).toContain("media_movil_3");
+    expect(result.forecast).toHaveLength(3);
+    for (const point of result.forecast) {
+      expect(point.lowCents).toBeLessThan(point.baseCents);
+      expect(point.highCents).toBeGreaterThan(point.baseCents);
+    }
+  });
+
+  it("compara la proyección contra la meta y marca sin dato si no hay meta", () => {
+    const targets = [
+      { userId: null, month: "2026-07", targetCents: 500_000 },
+      { userId: "u_1", month: "2026-07", targetCents: 200_000 },
+    ];
+    const result = buildForecast(history, targets, new Date("2026-06-15T00:00:00.000Z"));
+    const team = result.goals.find((goal) => goal.scope === "equipo");
+    expect(team).toMatchObject({ month: "2026-07", targetCents: 500_000 });
+    expect(team?.projectedPct).not.toBeNull();
+    expect(result.forecast.find((point) => point.month === "2026-08")?.targetCents).toBeNull();
+  });
+
+  it("sin historia devuelve cero proyectado y sin comparación", () => {
+    const result = buildForecast([], [], new Date("2026-06-15T00:00:00.000Z"));
+    expect(result.forecast[0]?.baseCents).toBe(0);
+    expect(result.forecast[0]?.projectedPct).toBeNull();
   });
 });

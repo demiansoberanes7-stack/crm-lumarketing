@@ -89,3 +89,18 @@ Migración `drizzle/0143_real_estate_phase3.sql`:
 | `property_offer` | `closed_price_cents`, `closed_at` | `src/server/offers/service.ts` al registrar evento `aceptada`. |
 
 `ensurePropertyOffersSchema()` añade las columnas en imágenes anteriores. No se migraron valores de `caracteristicas` jsonb: se conservan como fuente legada y la nueva lectura prefiere las columnas tipadas.
+
+## Fase 4 — Pronósticos
+
+| Métrica | Definición y decisión | Fórmula | Origen / frecuencia | Asesor | Administrador | Acción sugerida | Límite |
+|---|---|---|---|---|---|---|---|
+| **Ingresos proyectados** | Media móvil de 3 meses × factor estacional, con rango. Planifica cobranza e inversión sin un número falso. | `base = MA3(últimos 3 meses) × factor(mes)`; `rango = base × (1 ± MAD)`; MAD acotado a [0.1, 0.6] | `lead_stage_event`, `lead.amount_cents`; cada petición | Solo sus cierres | Todos | Usar el rango bajo/alto, nunca el punto central como compromiso | Con <6 meses de historia el rango es suposición amplia |
+| **Estacionalidad** | Factor por mes del año respecto a la media móvil. Ajusta expectativas por temporada. | `factor = promedio(valor_mes ÷ MA3_mes)`; si <2 muestras, factor 1 | Serie histórica; cada petición | Solo sus cierres | Completos | Planear campañas en meses con factor alto | Requiere al menos dos años para ser robusto; se muestra `samples` |
+| **Meta vs avance proyectado** | Proyección del mes ÷ meta registrada. Decide ajustar esfuerzo antes de fin de mes. | `safePercent(proyectado, target_cents)` | `analytics_target`; cada petición | Meta de equipo y la suya | Metas de equipo y por asesor | Si <100 %, priorizar leads por valor esperado | Sin meta capturada se muestra "sin dato", no 0 % |
+| **Histórico mensual** | Cierres e ingresos por mes (últimos 24). Base auditable del pronóstico. | `group by month(occurred_at)` | `lead_stage_event`; cada petición | Solo sus cierres | Completos | Validar seasonality contra la serie antes de creerla | `amount_cents` nulo cuenta como 0 en el ingreso |
+
+### Cambios de esquema de la Fase 4
+
+Migración `drizzle/0144_real_estate_phase4.sql`: tabla `analytics_target` con `organization_id`, `user_id` (null = equipo), `month` (YYYY-MM) y `target_cents`. Captura: `POST /api/analytics/real-estate/targets`, restringido a `finances:write` (administración). Un asesor ve la meta de equipo y la suya, nunca las de los demás.
+
+El método es deliberadamente simple (media móvil + estacionalidad). No se incorpora un modelo más complejo porque no hay evidencia de que mejore sobre esta línea base con el volumen actual.

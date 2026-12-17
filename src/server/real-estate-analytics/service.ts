@@ -3,6 +3,7 @@ import {
   buildAlerts,
   buildCustomerValues,
   buildDaysOnMarket,
+  buildForecast,
   buildOperationProfitability,
   buildPricePerM2,
   buildPriceVsClose,
@@ -21,10 +22,12 @@ import {
   queryConversations,
   queryCustomerValue,
   queryHeadlines,
+  queryMonthlyPerformance,
   queryProperties,
   queryRentals,
   querySourceLeads,
   queryStageEvents,
+  queryTargets,
 } from "./query";
 import { ensureRealEstatePhase1Schema } from "./schema";
 import type { Period, RealEstateAnalytics, Scope } from "./types";
@@ -56,7 +59,7 @@ export async function getRealEstateAnalytics(
   const window = buildWindow(period, now);
   const { admin, userId } = scope;
 
-  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers] = await Promise.all([
+  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers, monthly, targets] = await Promise.all([
     queryStageEvents(organizationId, window, admin, userId),
     querySourceLeads(organizationId, window, admin, userId),
     queryConversations(organizationId, window, admin, userId),
@@ -68,6 +71,8 @@ export async function getRealEstateAnalytics(
     queryRentals(organizationId, admin, userId),
     queryProperties(organizationId, admin, userId),
     queryClosedOffers(organizationId, admin, userId),
+    queryMonthlyPerformance(organizationId, admin, userId),
+    queryTargets(organizationId, admin, userId),
   ]);
 
   const funnel = buildFunnel(events);
@@ -81,6 +86,7 @@ export async function getRealEstateAnalytics(
   const daysOnMarket = buildDaysOnMarket(propertyRows, now);
   const pricePerM2 = buildPricePerM2(propertyRows);
   const operations = buildOperationProfitability(closedOffers);
+  const forecast = buildForecast(monthly, targets, now);
 
   const closeRate = safePercent(current.wins, current.leads);
   const previousCloseRate = safePercent(previous.wins, previous.leads);
@@ -286,6 +292,36 @@ export async function getRealEstateAnalytics(
         source: "property_offer, catalog_product.commission_rate_bps, product_cost_line",
         phase: 3,
       }),
+      card({
+        id: "pronostico_ingresos",
+        title: "Ingresos proyectados (mes siguiente)",
+        definition: "Promedio móvil de 3 meses ajustado por estacionalidad, con rango bajo/alto.",
+        decision: "Planificar cobranza e inversión con un rango, no un número único.",
+        value: forecast.forecast[0]?.baseCents ?? null,
+        unit: "currency",
+        previous: null,
+        action: forecast.forecast[0]
+          ? `Trabajar con el rango ${Math.round(forecast.forecast[0].lowCents / 100)}–${Math.round(forecast.forecast[0].highCents / 100)} MXN; no comprometer el punto central.`
+          : "Se necesitan cierres históricos para proyectar.",
+        available: forecast.history.length > 0,
+        reason: "Sin historial de cierres",
+        source: "lead_stage_event, lead.amount_cents",
+        phase: 4,
+      }),
+      card({
+        id: "avance_meta_proyectado",
+        title: "Avance proyectado vs meta de equipo",
+        definition: "Ingreso proyectado del mes ÷ meta registrada para ese mes.",
+        decision: "Ajustar esfuerzo comercial antes de que termine el mes.",
+        value: forecast.goals.find((goal) => goal.scope === "equipo")?.projectedPct ?? null,
+        unit: "percent",
+        previous: null,
+        action: "Si la proyección queda por debajo del 100 %, revisar embudo y priorizar leads con mayor valor esperado.",
+        available: forecast.goals.some((goal) => goal.scope === "equipo"),
+        reason: "Sin meta de equipo capturada para los próximos meses",
+        source: "analytics_target",
+        phase: 4,
+      }),
     ],
     phase1: {
       funnel,
@@ -304,12 +340,14 @@ export async function getRealEstateAnalytics(
       pricePerM2,
       operations,
     },
+    phase4: forecast,
     limitations: [
       "Histogramas y agregados son del proceso actual; se recalculan por periodo.",
       "La tasa de cierre usa etapas ganadas dentro del periodo, no fecha de cierre persistida.",
       "La primera respuesta requiere datos capturados tras la migración 0142.",
       "Comisión y precio de cierre se capturan desde la fase 3; operaciones anteriores pueden no tenerlos.",
       "Vista de asesor filtra por contact.assigned_user_id y booking.user_id; no muestra otros asesores.",
+      "Pronóstico usa media móvil de 3 meses; con menos de 6 meses de historia el rango es una suposición amplia, no una predicción calibrada.",
     ],
   };
 }

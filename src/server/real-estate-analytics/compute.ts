@@ -336,3 +336,83 @@ export function buildOperationProfitability(
     };
   });
 }
+
+/** Fase 4 — promedio móvil simple + factor estacional, con rango de incertidumbre. */
+export function buildForecast(
+  history: import("./types").MonthlyPoint[],
+  targets: import("./types").TargetRow[],
+  now = new Date(),
+  horizon = 3
+): import("./types").Phase4Data {
+  const sorted = [...history].sort((a, b) => a.month.localeCompare(b.month));
+  const values = sorted.map((row) => row.revenueCents);
+  const moving = values.map((_, index) => {
+    const window = values.slice(Math.max(0, index - 2), index + 1);
+    return window.reduce((sum, value) => sum + value, 0) / window.length;
+  });
+
+  const seasonBuckets = new Map<string, number[]>();
+  sorted.forEach((row, index) => {
+    const base = moving[index] ?? 0;
+    if (base <= 0) return;
+    const key = row.month.slice(5);
+    const bucket = seasonBuckets.get(key) ?? [];
+    bucket.push(row.revenueCents / base);
+    seasonBuckets.set(key, bucket);
+  });
+  const seasonality = [...seasonBuckets.entries()].map(([month, ratios]) => ({
+    month,
+    factor: Math.round((ratios.reduce((sum, value) => sum + value, 0) / ratios.length) * 100) / 100,
+    samples: ratios.length,
+  }));
+
+  const deviations = sorted
+    .map((row, index) => {
+      const base = moving[index] ?? 0;
+      return base > 0 ? Math.abs(row.revenueCents - base) / base : null;
+    })
+    .filter((value): value is number => value != null);
+  const mad = deviations.length
+    ? deviations.reduce((sum, value) => sum + value, 0) / deviations.length
+    : 0.3;
+  const uncertainty = Math.max(0.1, Math.min(0.6, mad || 0.3));
+  const base = moving.length ? moving[moving.length - 1]! : 0;
+
+  const forecast = Array.from({ length: horizon }, (_, index) => {
+    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + index + 1, 1));
+    const month = date.toISOString().slice(0, 7);
+    const factor = seasonality.find((item) => item.month === month.slice(5))?.factor ?? 1;
+    const projected = Math.round(base * factor);
+    const target = targets.find((item) => item.userId === null && item.month === month)?.targetCents ?? null;
+    return {
+      month,
+      baseCents: projected,
+      lowCents: Math.round(projected * (1 - uncertainty)),
+      highCents: Math.round(projected * (1 + uncertainty)),
+      targetCents: target,
+      projectedPct: target && target > 0 ? safePercent(projected, target) : null,
+    };
+  });
+
+  const goals = targets
+    .filter((item) => forecast.some((point) => point.month === item.month))
+    .map((item) => {
+      const projected = forecast.find((point) => point.month === item.month)?.baseCents ?? 0;
+      return {
+        scope: item.userId ? ("asesor" as const) : ("equipo" as const),
+        userId: item.userId,
+        month: item.month,
+        targetCents: item.targetCents,
+        projectedCents: projected,
+        projectedPct: safePercent(projected, item.targetCents),
+      };
+    });
+
+  return {
+    history: sorted,
+    forecast,
+    seasonality,
+    goals,
+    method: "media_movil_3 + factor_estacional + rango MAD; sin modelos complejos hasta mejora demostrable",
+  };
+}

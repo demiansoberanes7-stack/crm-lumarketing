@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, lt, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type {
@@ -7,7 +7,9 @@ import type {
   ConversationRow,
   ClosedOfferRow,
   CustomerValueRow,
+  MonthlyPoint,
   PropertyRow,
+  TargetRow,
   RentalRow,
   SourceLeadRow,
   StageEventRow,
@@ -479,6 +481,57 @@ export async function queryClosedOffers(
       scoped(schema.propertyOffer.organizationId, organizationId),
       eq(schema.propertyOffer.status, "aceptada"),
       admin ? undefined : eq(schema.catalogProduct.assignedUserId, userId)
+    ))
+    .limit(ROW_LIMIT);
+}
+
+/** Fase 4 — serie mensual de cierres e ingresos para el pronóstico. */
+export async function queryMonthlyPerformance(
+  organizationId: string,
+  admin: boolean,
+  userId: string
+): Promise<MonthlyPoint[]> {
+  const rows = await getDb()
+    .select({
+      occurredAt: schema.leadStageEvent.occurredAt,
+      amountCents: schema.lead.amountCents,
+    })
+    .from(schema.leadStageEvent)
+    .innerJoin(schema.lead, eq(schema.leadStageEvent.leadId, schema.lead.id))
+    .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
+    .where(and(
+      scoped(schema.leadStageEvent.organizationId, organizationId),
+      eq(schema.leadStageEvent.toStageKind, "won"),
+      admin ? undefined : eq(schema.contact.assignedUserId, userId)
+    ))
+    .limit(ROW_LIMIT);
+  const byMonth = new Map<string, MonthlyPoint>();
+  for (const row of rows) {
+    const month = row.occurredAt.toISOString().slice(0, 7);
+    const point = byMonth.get(month) ?? { month, wins: 0, revenueCents: 0 };
+    point.wins++;
+    point.revenueCents += row.amountCents ?? 0;
+    byMonth.set(month, point);
+  }
+  return [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(-24);
+}
+
+/** Fase 4 — metas de equipo y por asesor. Un asesor ve la meta de equipo y la suya. */
+export async function queryTargets(
+  organizationId: string,
+  admin: boolean,
+  userId: string
+): Promise<TargetRow[]> {
+  return getDb()
+    .select({
+      userId: schema.analyticsTarget.userId,
+      month: schema.analyticsTarget.month,
+      targetCents: schema.analyticsTarget.targetCents,
+    })
+    .from(schema.analyticsTarget)
+    .where(and(
+      scoped(schema.analyticsTarget.organizationId, organizationId),
+      admin ? undefined : or(isNull(schema.analyticsTarget.userId), eq(schema.analyticsTarget.userId, userId))
     ))
     .limit(ROW_LIMIT);
 }

@@ -2369,6 +2369,26 @@ export const expense = pgTable(
 );
 
 /** Objetivos financieros manuales por organización. El progreso se captura en centavos. */
+export const analyticsTarget = pgTable(
+  "analytics_target",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** null = meta del equipo; si no, meta del asesor. */
+    userId: varchar("user_id", { length: 255 }).references(() => user.id, { onDelete: "cascade" }),
+    month: varchar("month", { length: 7 }).notNull(),
+    targetCents: integer("target_cents").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("analytics_target_org_user_month_uq").on(t.organizationId, t.userId, t.month),
+    uniqueIndex("analytics_target_org_team_month_uq").on(t.organizationId, t.month).where(sql`${t.userId} IS NULL`),
+  ]
+);
+
 export const financialGoal = pgTable(
   "financial_goal",
   {

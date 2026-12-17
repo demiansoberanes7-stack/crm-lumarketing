@@ -210,6 +210,31 @@ export type Phase3Data = {
   }>;
 };
 
+export type MonthlyPoint = { month: string; wins: number; revenueCents: number };
+export type TargetRow = { userId: string | null; month: string; targetCents: number };
+export type ForecastPoint = {
+  month: string;
+  baseCents: number;
+  lowCents: number;
+  highCents: number;
+  targetCents: number | null;
+  projectedPct: number | null;
+};
+export type Phase4Data = {
+  history: MonthlyPoint[];
+  forecast: ForecastPoint[];
+  seasonality: Array<{ month: string; factor: number; samples: number }>;
+  goals: Array<{
+    scope: "equipo" | "asesor";
+    userId: string | null;
+    month: string;
+    targetCents: number;
+    projectedCents: number;
+    projectedPct: number | null;
+  }>;
+  method: string;
+};
+
 export type RealEstateAnalytics = {
   period: Period;
   window: Window;
@@ -219,5 +244,6 @@ export type RealEstateAnalytics = {
   phase1: Phase1Data;
   phase2: Phase2Data;
   phase3: Phase3Data;
+  phase4: Phase4Data;
   limitations: string[];
 };
