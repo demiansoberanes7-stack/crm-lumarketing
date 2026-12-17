@@ -1,0 +1,138 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
+import type { MetricCard, RealEstateAnalytics } from "@/server/real-estate-analytics/types";
+
+function valueLabel(card: MetricCard): string {
+  if (!card.available || card.value == null) return "sin dato";
+  if (card.unit === "percent") return `${Math.round(card.value * 10) / 10}%`;
+  if (card.unit === "currency") return `$${Math.round(card.value / 100).toLocaleString("es-MX")}`;
+  if (card.unit === "hours") {
+    return card.value >= 60 ? `${Math.round((card.value / 60) * 10) / 10} h` : `${Math.round(card.value)} min`;
+  }
+  return String(card.value);
+}
+
+function comparison(card: MetricCard): string {
+  if (card.changePct == null) return card.previous == null ? "sin comparación" : "sin base previa";
+  const sign = card.changePct > 0 ? "+" : "";
+  return `${sign}${Math.round(card.changePct * 10) / 10}% vs periodo anterior`;
+}
+
+function CardView({ card }: { card: MetricCard }) {
+  const tone = !card.available
+    ? "text-muted-foreground"
+    : card.changePct != null && card.changePct < 0
+      ? "text-amber-600 dark:text-amber-400"
+      : "text-emerald-600 dark:text-emerald-400";
+  return (
+    <article className="rounded-xl border bg-card p-4 shadow-sm">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{card.title}</p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums">{valueLabel(card)}</p>
+      <p className={cn("mt-1 text-xs", tone)}>{card.available ? comparison(card) : card.reason}</p>
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{card.definition}</p>
+      <p className="mt-2 text-xs font-medium text-brand-text">{card.action}</p>
+      <p className="mt-2 text-[10px] text-muted-foreground">Fuente: {card.source}</p>
+    </article>
+  );
+}
+
+function MiniTable({ title, rows }: { title: string; rows: Array<Record<string, string | number | null>> }) {
+  if (!rows.length) return null;
+  const columns = Object.keys(rows[0]!);
+  return (
+    <div className="rounded-xl border bg-card p-4 shadow-sm">
+      <h4 className="mb-2 text-sm font-semibold">{title}</h4>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead className="text-muted-foreground">
+            <tr>{columns.map((column) => <th key={column} className="px-2 py-1 text-left font-medium">{column}</th>)}</tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={index} className="border-t">
+                {columns.map((column) => (
+                  <td key={column} className="px-2 py-1 tabular-nums">{row[column] ?? "sin dato"}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Fase 1 de analítica inmobiliaria: cada tarjeta responde una decisión y
+ * muestra valor, comparación y acción. Datos protegidos por el endpoint.
+ */
+export function RealEstateSection({ period }: { period: string }) {
+  const [data, setData] = useState<RealEstateAnalytics | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/analytics/real-estate?period=${period}`, { signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setData((await response.json()) as RealEstateAnalytics);
+    } catch (cause) {
+      if ((cause as Error).name !== "AbortError") setError("No se pudo cargar la analítica inmobiliaria.");
+    } finally {
+      setLoading(false);
+    }
+    return () => controller.abort();
+  }, [period]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  if (loading && !data) return <p className="p-4 text-sm text-muted-foreground">Cargando analítica inmobiliaria…</p>;
+  if (error) return <p className="p-4 text-sm text-amber-600">{error}</p>;
+  if (!data) return null;
+
+  const funnelRows = data.phase1.funnel.map((stage) => ({
+    etapa: stage.stageName,
+    leads: stage.leads,
+    "conv. previa %": stage.conversionFromPreviousPct == null ? "sin dato" : Math.round(stage.conversionFromPreviousPct * 10) / 10,
+    "días promedio": stage.avgDaysInStage ?? "sin dato",
+  }));
+  const sourceRows = data.phase1.sources.map((source) => ({
+    fuente: source.source,
+    leads: source.leads,
+    cierres: source.wins,
+    "cierre %": source.closeRatePct == null ? "sin dato" : Math.round(source.closeRatePct * 10) / 10,
+  }));
+  const advisorRows = data.phase1.advisors.map((advisor) => ({
+    asesor: advisor.userName,
+    leads: advisor.leads,
+    visitas: advisor.visits,
+    cierres: advisor.wins,
+    "ingresos MXN": Math.round(advisor.revenueCents / 100),
+  }));
+  const alertRows = data.phase1.alerts.slice(0, 20).map((alert) => ({
+    alerta: alert.label,
+    id: alert.id,
+    "días": alert.ageDays,
+  }));
+
+  return (
+    <div className="space-y-4 p-4 sm:p-5">
+      <p className="text-xs text-muted-foreground">
+        Ventana: {new Date(data.window.from).toLocaleDateString("es-MX")} – {new Date(data.window.to).toLocaleDateString("es-MX")}
+        {!data.scope.admin ? " · vista de asesor (solo lo asignado)" : " · vista de administración"}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {data.cards.map((card) => <CardView key={card.id} card={card} />)}
+      </div>
+      <MiniTable title="Embudo por etapas" rows={funnelRows} />
+      <MiniTable title="Leads por fuente y tasa de cierre" rows={sourceRows} />
+      <MiniTable title="Rendimiento por asesor" rows={advisorRows} />
+      <MiniTable title="Alertas operativas" rows={alertRows} />
+    </div>
+  );
+}

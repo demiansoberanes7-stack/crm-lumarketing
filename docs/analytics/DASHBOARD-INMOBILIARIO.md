@@ -1,0 +1,53 @@
+# Dashboard analítico inmobiliario
+
+Documento vivo del proyecto. Cada métrica responde **¿qué decisión tomo y qué acción sugiere?**; ninguna se muestra por adorno. Se actualiza en cada fase.
+
+## Arquitectura
+
+- Cálculos puros: `src/server/real-estate-analytics/compute.ts`.
+- Agregaciones SQL con `scoped()` y filtro por asesor: `src/server/real-estate-analytics/query.ts`.
+- Orquestación y tarjetas (valor + comparación + acción): `src/server/real-estate-analytics/service.ts`.
+- Endpoint: `GET /api/analytics/real-estate?period=30d|90d|1y`, con `withBusinessContext` y `authorizationScope`.
+- UI: sección `Inmobiliario · Analítica` dentro de `src/components/dashboard/dashboard-client.tsx`.
+- Reglas heredadas: denominador 0 → `null` (`safeDivide`/`safePercent` de `src/server/metrics/compute.ts`); sin fechas ni IDs en labels; montos en centavos; nunca mezclar monedas.
+
+## Permisos
+
+| Rol | Qué ve |
+|---|---|
+| `owner` / `admin` | Todos los leads, conversaciones, visitas y propiedades del negocio; comparativo por asesor. |
+| `member` (asesor) | Solo registros donde `contact.assigned_user_id = userId` o `booking.user_id = userId`. No ve el comparativo de otros asesores. |
+
+El filtro se aplica en SQL (`authorizationScope(ctx, "contacts:read")` → `{userId, admin}`), no en el cliente. El endpoint nuevo corrige la carencia de `/api/dashboard`, que agrega todo el tenant sin distinción de rol.
+
+## Fase 1 — Analítica descriptiva
+
+| Métrica | Definición y decisión | Fórmula | Origen / frecuencia | Asesor | Administrador | Acción sugerida | Límite |
+|---|---|---|---|---|---|---|---|
+| **Tasa de cierre** | Leads ganados ÷ leads creados. Decide invertir en volumen o en conversión. | `safePercent(ganados, leads)`; comparación vs periodo anterior | `lead`, `lead_stage_event`, `pipeline_stage`; cada petición | Solo sus leads | Todo el negocio | Si baja vs anterior o <20 %, revisar la etapa con peor conversión antes de aumentar volumen | No hay `closed_at` persistido: se usa etapa ganada dentro de la ventana |
+| **Leads nuevos** | Leads creados en el periodo. Dimensiona carga comercial. | `count(lead)` | `lead`, `contact`; cada petición | Solo asignados | Todos | Si baja, revisar fuentes antes de atribuirlo al equipo | Máximo 20 000 filas por consulta |
+| **Embudo por etapas** | Leads que alcanzaron cada etapa, conversión respecto a la etapa anterior y días promedio en ella. Decide dónde intervene. | Conteo distinto por `to_stage_id`; conversión `safePercent(etapa_n, etapa_n-1)`; permanencia =media entre eventos consecutivos del mismo lead | `lead_stage_event`, `pipeline_stage.position`; cada petición | Solo sus leads | Completo | Atacar la etapa con peor conversión y mayor permanencia | Permanencia es media (sensible a outliers); etapas sin evento posterior no tienen duración |
+| **Leads por fuente** | Volumen y tasa de cierre por `contact.source` (o canal de conversación). Decide dónde invertir en adquisición. | `wins ÷ leads` por fuente | `contact.source`, `conversation.channel`, `lead`; cada petición | Solo asignados | Completo | Priorizar fuentes con buena tasa aunque tengan poco volumen | `source` es el capturado al alta; no distingue UTM por lead |
+| **Primera respuesta** | Mediana de minutos entre primer mensaje entrante y primera saliente. Detecta oportunidades perdidas por lentitud. | `median(first_response_at − first_inbound_at)`; `% ≤1 h` | `conversation.first_inbound_at`, `conversation.first_response_at`; captura en ingesta/envío | Solo sus conversaciones | Todas | Si mediana >1 h, rotar guardia; si no hay dato, capturar columnas nuevas | Solo aplica a conversaciones posteriores a la migración 0142 |
+| **Leads sin seguimiento** | Leads sin eventos de etapa en 7 días. Elige a quién contactar hoy. | `lead.created_at < now−7d AND lead.id NOT IN (eventos recientes)` | `lead`, `lead_stage_event`; cada petición | Solo asignados | Todos | Contactar primero los de mayor antigüedad | Ventana fija de 7 días, parametrizable en fase posterior |
+| **Visitas sin resultado** | Visitas pasadas sin `visit_outcome`. Cierra el ciclo de visita. | `booking.activity_type='visita' AND scheduled_at < now AND visit_outcome IS NULL` | `booking`; cada petición | Solo sus visitas | Todas | Pedir al responsable que registre resultado | Requiere usar el nuevo tipo de actividad `visita` |
+| **Propiedades sin actividad** | Inmuebles disponibles sin ofertas en 30 días. Detecta inventario estancado. | `catalog_product.estado='disponible' AND id NOT IN (ofertas últimos 30d)` | `catalog_product`, `property_offer`; cada petición | Solo asignadas (fase posterior) | Todo el inventario | Revisar precio, fotos y difusión antes de bajar precio | No considera visitas ni consultas de ficha todavía |
+| **Rendimiento por asesor** | Leads, visitas, cierres e ingresos por responsable. Evalúa desempeño. | Agrupado por `contact.assigned_user_id` / `booking.user_id` | `lead`, `contact`, `booking`, `user`; cada petición | Solo su fila | Comparativo completo | Enfocar coaching en quien tenga más leads y menos cierres | Comisión real se incorpora en Fase 2 |
+
+### Cambios de esquema de la Fase 1
+
+Migración `drizzle/0142_real_estate_phase1.sql`:
+
+| Tabla | Columna | Captura |
+|---|---|---|
+| `conversation` | `first_inbound_at` | `src/server/inbox/ingest.ts`: `LEAST` del timestamp entrante; resiste webhooks fuera de orden. |
+| `conversation` | `first_response_at` | `src/server/inbox/send.ts`: `coalesce` en el primer mensaje saliente persistido. |
+| `booking` | `visit_outcome` | Formulario de agenda (Fase 2); hoy se inicializa vacío para marcar visitas pendientes. |
+
+Además se añadió `visita` a `src/lib/agenda/activity-types.ts` para no depender de nombres de etapa en español.
+
+`ensureRealEstatePhase1Schema()` mantiene la compatibilidad con imágenes anteriores a la migración.
+
+### Cómo se actualiza
+
+Cada petición consulta PostgreSQL directamente (sin caché) y devuelve `{period, window, scope, generatedAt, cards, phase1, limitations}`. No se mezclan periodos: la comparación usa una ventana previa de la misma longitud.

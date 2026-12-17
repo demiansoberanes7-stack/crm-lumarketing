@@ -23,6 +23,7 @@ export type BookingStatus = "agendada" | "realizada" | "no_show" | "cancelada";
 export type ActivityTypeId =
   | "tarea"
   | "cita"
+  | "visita"
   | "alianza"
   | "deuda"
   | "capacitacion"

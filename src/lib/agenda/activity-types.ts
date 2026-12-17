@@ -7,6 +7,7 @@
 export const ACTIVITY_TYPES = [
   { id: "tarea", label: "Tarea", color: "#2563eb", needsContact: false },
   { id: "cita", label: "Cita", color: "#16a34a", needsContact: true },
+  { id: "visita", label: "Visita a inmueble", color: "#0d9488", needsContact: true },
   { id: "alianza", label: "Alianza", color: "#7c3aed", needsContact: false },
   { id: "deuda", label: "Deuda", color: "#dc2626", needsContact: false },
   { id: "capacitacion", label: "Capacitación", color: "#ea580c", needsContact: false },

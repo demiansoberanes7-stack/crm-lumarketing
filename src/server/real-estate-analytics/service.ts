@@ -1,0 +1,185 @@
+import { safePercent } from "@/server/metrics/compute";
+import {
+  buildAlerts,
+  buildAdvisorScorecards,
+  buildFunnel,
+  buildResponseSummary,
+  buildSourceCloseRates,
+  buildWindow,
+  card,
+} from "./compute";
+import {
+  queryAdvisors,
+  queryAlerts,
+  queryConversations,
+  queryHeadlines,
+  querySourceLeads,
+  queryStageEvents,
+} from "./query";
+import { ensureRealEstatePhase1Schema } from "./schema";
+import type { Period, RealEstateAnalytics, Scope } from "./types";
+
+function dedupe<T extends { id?: string; leadId?: string; conversationId?: string }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const key = row.conversationId ?? row.leadId ?? row.id ?? "";
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function actionForRate(value: number | null, previous: number | null): string {
+  if (value == null) return "Captura etapas del pipeline para poder medir la conversión.";
+  if (previous != null && value < previous) return "La tasa bajó contra el periodo anterior: revisa las etapas con mayor pérdida antes de subir volumen.";
+  if (value < 20) return "Prioriza la etapa con peor conversión y revisa motivos de pérdida.";
+  return "Mantén el embudo actual y revisa las alertas operativas antes de ampliar inversión.";
+}
+
+export async function getRealEstateAnalytics(
+  organizationId: string,
+  period: Period,
+  scope: Scope,
+  now = new Date()
+): Promise<RealEstateAnalytics> {
+  await ensureRealEstatePhase1Schema();
+  const window = buildWindow(period, now);
+  const { admin, userId } = scope;
+
+  const [events, sourceLeads, conversations, advisors, alerts, current, previous] = await Promise.all([
+    queryStageEvents(organizationId, window, admin, userId),
+    querySourceLeads(organizationId, window, admin, userId),
+    queryConversations(organizationId, window, admin, userId),
+    queryAdvisors(organizationId, window, admin, userId),
+    queryAlerts(organizationId, now, admin, userId),
+    queryHeadlines(organizationId, window, admin, userId),
+    queryHeadlines(organizationId, { ...window, from: window.prevFrom, to: window.prevTo }, admin, userId),
+  ]);
+
+  const funnel = buildFunnel(events);
+  const sources = buildSourceCloseRates(dedupe(sourceLeads));
+  const response = buildResponseSummary(dedupe(conversations));
+  const scorecards = buildAdvisorScorecards(advisors, new Map());
+  const operationalAlerts = buildAlerts(alerts);
+
+  const closeRate = safePercent(current.wins, current.leads);
+  const previousCloseRate = safePercent(previous.wins, previous.leads);
+  const unanswered = operationalAlerts.filter((alert) => alert.kind === "visita_sin_resultado").length;
+  const staleLeads = operationalAlerts.filter((alert) => alert.kind === "lead_sin_seguimiento").length;
+  const quietProperties = operationalAlerts.filter((alert) => alert.kind === "propiedad_sin_actividad").length;
+
+  return {
+    period,
+    window: {
+      from: window.from,
+      to: window.to,
+      prevFrom: window.prevFrom,
+      prevTo: window.prevTo,
+      days: window.days,
+    },
+    scope,
+    generatedAt: now.toISOString(),
+    cards: [
+      card({
+        id: "tasa_cierre",
+        title: "Tasa de cierre",
+        definition: "Leads que llegaron a etapa ganada ÷ leads creados en el periodo.",
+        decision: "Decidir dónde invertir: más volumen o mejor conversión.",
+        value: closeRate,
+        unit: "percent",
+        previous: previousCloseRate,
+        action: actionForRate(closeRate, previousCloseRate),
+        available: closeRate != null,
+        reason: closeRate == null ? "No hay leads en el periodo" : undefined,
+        source: "lead, lead_stage_event, pipeline_stage",
+        phase: 1,
+      }),
+      card({
+        id: "leads_nuevos",
+        title: "Leads nuevos",
+        definition: "Leads creados en el periodo, limitados al asesor cuando corresponde.",
+        decision: "Dimensionar carga comercial y comparar contra el periodo anterior.",
+        value: current.leads,
+        unit: "count",
+        previous: previous.leads,
+        action: current.leads < previous.leads
+          ? "El volumen bajó: revisa fuentes antes de culpar al equipo."
+          : "Volumen estable o en alza: verifica la capacidad de seguimiento.",
+        available: true,
+        source: "lead, contact",
+        phase: 1,
+      }),
+      card({
+        id: "primera_respuesta",
+        title: "Primera respuesta (mediana)",
+        definition: "Minutos entre el primer mensaje entrante y la primera respuesta saliente.",
+        decision: "Detectar oportunidades perdidas por lentitud en la atención.",
+        value: response.medianMinutes,
+        unit: "hours",
+        previous: null,
+        action: response.medianMinutes == null
+          ? "Captura primera entrada/respuesta: aún no hay conversaciones medibles."
+          : response.medianMinutes > 60
+            ? "La mediana supera una hora: asigna rotación de guardia."
+            : "Respuesta dentro de la hora: mantener.",
+        available: response.medianMinutes != null,
+        reason: response.medianMinutes == null ? "Sin conversaciones con respuesta registrada" : undefined,
+        source: "conversation.first_inbound_at, conversation.first_response_at",
+        phase: 1,
+      }),
+      card({
+        id: "leads_sin_seguimiento",
+        title: "Leads sin seguimiento",
+        definition: "Leads sin eventos de etapa en los últimos 7 días.",
+        decision: "Elegir a qué lead contactar hoy.",
+        value: staleLeads,
+        unit: "count",
+        previous: null,
+        action: staleLeads > 0 ? "Llama primero a los leads con más días sin movimiento." : "Sin atrasos de seguimiento.",
+        available: true,
+        source: "lead, lead_stage_event",
+        phase: 1,
+      }),
+      card({
+        id: "visitas_sin_resultado",
+        title: "Visitas sin resultado",
+        definition: "Visitas pasadas sin visit_outcome registrado.",
+        decision: "Cerrar el ciclo de visita para no perder señal de conversión.",
+        value: unanswered,
+        unit: "count",
+        previous: null,
+        action: unanswered > 0 ? "Pide al responsable que registre el resultado de cada visita." : "Todas las visitas tienen resultado.",
+        available: true,
+        source: "booking.activity_type, booking.visit_outcome",
+        phase: 1,
+      }),
+      card({
+        id: "propiedades_sin_actividad",
+        title: "Propiedades sin actividad",
+        definition: "Inmuebles disponibles sin ofertas en los últimos 30 días.",
+        decision: "Detectar inventario estancado antes de bajar precio.",
+        value: quietProperties,
+        unit: "count",
+        previous: null,
+        action: quietProperties > 0 ? "Revisa precio, fotos y difusión de esas propiedades." : "Sin inventario estancado detectado.",
+        available: true,
+        source: "catalog_product, property_offer",
+        phase: 1,
+      }),
+    ],
+    phase1: {
+      funnel,
+      sources,
+      response,
+      advisors: scorecards,
+      alerts: operationalAlerts,
+    },
+    limitations: [
+      "Histogramas y agregados son del proceso actual; se recalculan por periodo.",
+      "La tasa de cierre usa etapas ganadas dentro del periodo, no fecha de cierre persistida.",
+      "La primera respuesta requiere datos capturados tras la migración 0142.",
+      "Comisión real y precio de cierre tipado se incorporan en fases posteriores.",
+      "Vista de asesor filtra por contact.assigned_user_id y booking.user_id; no muestra otros asesores.",
+    ],
+  };
+}

@@ -622,6 +622,8 @@ export async function ingestInboundMessage(input: {
     // última entrada y el barrido de inactividad volvía a disparar
     // seguimientos que ya se habían cancelado.
     lastInboundAt: sql`GREATEST(COALESCE(${schema.conversation.lastInboundAt}, ${timestampParam}), ${timestampParam})`,
+    // LEAST: la primera entrada es la más vieja aunque el webhook llegue tarde.
+    firstInboundAt: sql`CASE WHEN ${schema.conversation.firstInboundAt} IS NULL THEN ${timestampParam} ELSE LEAST(${schema.conversation.firstInboundAt}, ${timestampParam}) END`,
     lastMessageAt: sql`GREATEST(COALESCE(${schema.conversation.lastMessageAt}, ${timestampParam}), ${timestampParam})`,
     updatedAt: new Date(),
   };

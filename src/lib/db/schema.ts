@@ -528,6 +528,8 @@ export const conversation = pgTable(
     aiEnabled: boolean("ai_enabled").notNull().default(true),
     handoffAt: timestamp("handoff_at"),
     handoffReason: varchar("handoff_reason", { length: 30 }),
+    firstInboundAt: timestamp("first_inbound_at"),
+    firstResponseAt: timestamp("first_response_at"),
     lastInboundAt: timestamp("last_inbound_at"),
     lastMessageAt: timestamp("last_message_at"),
     unreadCount:   integer("unread_count").notNull().default(0),
@@ -1043,6 +1045,8 @@ export const booking = pgTable(
     activityType: varchar("activity_type", { length: 20 })
       .notNull()
       .default("cita"),
+    /** Resultado de una visita; vacío cuando la visita quedó sin registrar. */
+    visitOutcome: varchar("visit_outcome", { length: 20 }),
     source: varchar("source", { length: 20 })
       .notNull()
       .default("manual"),

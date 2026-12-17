@@ -1,0 +1,300 @@
+import { and, eq, gte, isNull, lt, notInArray } from "drizzle-orm";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
+import type {
+  AdvisorRow,
+  AlertRow,
+  ConversationRow,
+  SourceLeadRow,
+  StageEventRow,
+  Window,
+} from "./types";
+
+const ROW_LIMIT = 20_000;
+
+function assigned(column: typeof schema.contact.assignedUserId, admin: boolean, userId: string) {
+  return admin ? undefined : eq(column, userId);
+}
+
+export async function queryStageEvents(
+  organizationId: string,
+  window: Window,
+  admin: boolean,
+  userId: string
+): Promise<StageEventRow[]> {
+  return getDb()
+    .select({
+      leadId: schema.leadStageEvent.leadId,
+      stageId: schema.leadStageEvent.toStageId,
+      stageName: schema.leadStageEvent.toStageName,
+      stageKind: schema.leadStageEvent.toStageKind,
+      stagePosition: schema.pipelineStage.position,
+      occurredAt: schema.leadStageEvent.occurredAt,
+      advisorId: schema.contact.assignedUserId,
+    })
+    .from(schema.leadStageEvent)
+    .innerJoin(schema.pipelineStage, eq(schema.leadStageEvent.toStageId, schema.pipelineStage.id))
+    .innerJoin(schema.lead, eq(schema.leadStageEvent.leadId, schema.lead.id))
+    .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
+    .where(and(
+      scoped(schema.leadStageEvent.organizationId, organizationId),
+      gte(schema.leadStageEvent.occurredAt, window.from),
+      lt(schema.leadStageEvent.occurredAt, window.to),
+      assigned(schema.contact.assignedUserId, admin, userId)
+    ))
+    .limit(ROW_LIMIT);
+}
+
+export async function querySourceLeads(
+  organizationId: string,
+  window: Window,
+  admin: boolean,
+  userId: string
+): Promise<SourceLeadRow[]> {
+  return getDb()
+    .select({
+      leadId: schema.lead.id,
+      source: schema.contact.source,
+      channel: schema.conversation.channel,
+      won: schema.pipelineStage.kind,
+      amountCents: schema.lead.amountCents,
+      advisorId: schema.contact.assignedUserId,
+    })
+    .from(schema.lead)
+    .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
+    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
+    .leftJoin(
+      schema.conversation,
+      and(eq(schema.conversation.contactId, schema.contact.id), eq(schema.conversation.isTest, false))
+    )
+    .where(and(
+      scoped(schema.lead.organizationId, organizationId),
+      gte(schema.lead.createdAt, window.from),
+      lt(schema.lead.createdAt, window.to),
+      assigned(schema.contact.assignedUserId, admin, userId)
+    ))
+    .limit(ROW_LIMIT);
+}
+
+export async function queryConversations(
+  organizationId: string,
+  window: Window,
+  admin: boolean,
+  userId: string
+): Promise<ConversationRow[]> {
+  return getDb()
+    .select({
+      conversationId: schema.conversation.id,
+      channel: schema.conversation.channel,
+      firstInboundAt: schema.conversation.firstInboundAt,
+      firstResponseAt: schema.conversation.firstResponseAt,
+      won: schema.pipelineStage.kind,
+      advisorId: schema.contact.assignedUserId,
+    })
+    .from(schema.conversation)
+    .innerJoin(schema.contact, eq(schema.conversation.contactId, schema.contact.id))
+    .leftJoin(schema.lead, eq(schema.lead.contactId, schema.contact.id))
+    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
+    .where(and(
+      scoped(schema.conversation.organizationId, organizationId),
+      eq(schema.conversation.isTest, false),
+      gte(schema.conversation.createdAt, window.from),
+      lt(schema.conversation.createdAt, window.to),
+      assigned(schema.contact.assignedUserId, admin, userId)
+    ))
+    .limit(ROW_LIMIT);
+}
+
+export async function queryAdvisors(
+  organizationId: string,
+  window: Window,
+  admin: boolean,
+  userId: string
+): Promise<AdvisorRow[]> {
+  const leads = await getDb()
+    .select({
+      userId: schema.member.userId,
+      userName: schema.user.name,
+      leadId: schema.lead.id,
+      won: schema.pipelineStage.kind,
+      amountCents: schema.lead.amountCents,
+    })
+    .from(schema.lead)
+    .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
+    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
+    .leftJoin(schema.member, and(
+      eq(schema.member.userId, schema.contact.assignedUserId),
+      eq(schema.member.organizationId, organizationId)
+    ))
+    .leftJoin(schema.user, eq(schema.user.id, schema.member.userId))
+    .where(and(
+      scoped(schema.lead.organizationId, organizationId),
+      gte(schema.lead.createdAt, window.from),
+      lt(schema.lead.createdAt, window.to),
+      assigned(schema.contact.assignedUserId, admin, userId)
+    ))
+    .limit(ROW_LIMIT);
+
+  const visits = await getDb()
+    .select({ userId: schema.booking.userId, count: schema.booking.id })
+    .from(schema.booking)
+    .innerJoin(schema.contact, eq(schema.booking.contactId, schema.contact.id))
+    .where(and(
+      scoped(schema.booking.organizationId, organizationId),
+      eq(schema.booking.activityType, "visita"),
+      gte(schema.booking.scheduledAt, window.from),
+      lt(schema.booking.scheduledAt, window.to),
+      admin ? undefined : eq(schema.booking.userId, userId)
+    ));
+
+  const visitCounts = new Map<string, number>();
+  for (const row of visits) visitCounts.set(row.userId ?? "", (visitCounts.get(row.userId ?? "") ?? 0) + 1);
+
+  const byUser = new Map<string, AdvisorRow>();
+  for (const row of leads) {
+    const id = row.userId ?? "sin_asignar";
+    const current = byUser.get(id) ?? {
+      userId: id,
+      userName: row.userName ?? "Sin asignar",
+      leads: 0,
+      visits: visitCounts.get(id) ?? 0,
+      wins: 0,
+      revenueCents: 0,
+      commissionCents: 0,
+    };
+    current.leads++;
+    if (row.won === "won") {
+      current.wins++;
+      current.revenueCents += row.amountCents ?? 0;
+    }
+    byUser.set(id, current);
+  }
+  return [...byUser.values()].sort((a, b) => b.revenueCents - a.revenueCents);
+}
+
+export async function queryAlerts(
+  organizationId: string,
+  now: Date,
+  admin: boolean,
+  userId: string
+): Promise<AlertRow[]> {
+  const staleCutoff = new Date(now.getTime() - 7 * 86_400_000);
+  const propertyCutoff = new Date(now.getTime() - 30 * 86_400_000);
+  const alerts: AlertRow[] = [];
+
+  const recentLeadIds = getDb()
+    .select({ id: schema.leadStageEvent.leadId })
+    .from(schema.leadStageEvent)
+    .where(and(
+      scoped(schema.leadStageEvent.organizationId, organizationId),
+      gte(schema.leadStageEvent.occurredAt, staleCutoff)
+    ));
+
+  const staleLeads = await getDb()
+    .select({
+      id: schema.lead.id,
+      createdAt: schema.lead.createdAt,
+      assignedUserId: schema.contact.assignedUserId,
+    })
+    .from(schema.lead)
+    .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
+    .where(and(
+      scoped(schema.lead.organizationId, organizationId),
+      lt(schema.lead.createdAt, staleCutoff),
+      notInArray(schema.lead.id, recentLeadIds),
+      assigned(schema.contact.assignedUserId, admin, userId)
+    ))
+    .limit(50);
+  for (const row of staleLeads) {
+    alerts.push({
+      kind: "lead_sin_seguimiento",
+      id: row.id,
+      label: "Lead sin movimiento en 7 días",
+      ageDays: Math.floor((now.getTime() - row.createdAt.getTime()) / 86_400_000),
+      advisorId: row.assignedUserId,
+    });
+  }
+
+  const pendingVisits = await getDb()
+    .select({
+      id: schema.booking.id,
+      scheduledAt: schema.booking.scheduledAt,
+      userId: schema.booking.userId,
+    })
+    .from(schema.booking)
+    .where(and(
+      scoped(schema.booking.organizationId, organizationId),
+      eq(schema.booking.activityType, "visita"),
+      lt(schema.booking.scheduledAt, now),
+      isNull(schema.booking.visitOutcome),
+      admin ? undefined : eq(schema.booking.userId, userId)
+    ))
+    .limit(50);
+  for (const row of pendingVisits) {
+    alerts.push({
+      kind: "visita_sin_resultado",
+      id: row.id,
+      label: "Visita realizada sin resultado registrado",
+      ageDays: Math.floor((now.getTime() - row.scheduledAt.getTime()) / 86_400_000),
+      advisorId: row.userId,
+    });
+  }
+
+  const activeProperties = getDb()
+    .select({ id: schema.propertyOffer.propertyId })
+    .from(schema.propertyOffer)
+    .where(and(
+      scoped(schema.propertyOffer.organizationId, organizationId),
+      gte(schema.propertyOffer.createdAt, propertyCutoff)
+    ));
+
+  const quietProperties = await getDb()
+    .select({ id: schema.catalogProduct.id, createdAt: schema.catalogProduct.createdAt })
+    .from(schema.catalogProduct)
+    .where(and(
+      scoped(schema.catalogProduct.organizationId, organizationId),
+      eq(schema.catalogProduct.estado, "disponible"),
+      notInArray(schema.catalogProduct.id, activeProperties)
+    ))
+    .limit(50);
+  for (const row of quietProperties) {
+    alerts.push({
+      kind: "propiedad_sin_actividad",
+      id: row.id,
+      label: "Propiedad disponible sin ofertas en 30 días",
+      ageDays: Math.floor((now.getTime() - row.createdAt.getTime()) / 86_400_000),
+      advisorId: null,
+    });
+  }
+
+  return alerts;
+}
+
+export async function queryHeadlines(
+  organizationId: string,
+  window: Window,
+  admin: boolean,
+  userId: string
+): Promise<{ leads: number; wins: number; revenueCents: number }> {
+  const rows = await getDb()
+    .select({
+      leadId: schema.lead.id,
+      kind: schema.pipelineStage.kind,
+      amountCents: schema.lead.amountCents,
+    })
+    .from(schema.lead)
+    .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
+    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
+    .where(and(
+      scoped(schema.lead.organizationId, organizationId),
+      gte(schema.lead.createdAt, window.from),
+      lt(schema.lead.createdAt, window.to),
+      assigned(schema.contact.assignedUserId, admin, userId)
+    ))
+    .limit(ROW_LIMIT);
+  return {
+    leads: rows.length,
+    wins: rows.filter((row) => row.kind === "won").length,
+    revenueCents: rows.filter((row) => row.kind === "won").reduce((sum, row) => sum + (row.amountCents ?? 0), 0),
+  };
+}

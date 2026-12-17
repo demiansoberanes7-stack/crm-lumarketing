@@ -653,9 +653,16 @@ async function persistOutbound(input: {
     .limit(1);
   if (!message) throw new Error("No se encontró el mensaje persistido");
 
+  const now = new Date();
   await db
     .update(schema.conversation)
-    .set({ lastMessageAt: new Date(), updatedAt: new Date() })
+    .set({
+      lastMessageAt: now,
+      updatedAt: now,
+      // Primera respuesta saliente: se captura una sola vez. La fecha del
+      // primer mensaje entrante se fija en la ingesta.
+      firstResponseAt: sql`coalesce(${schema.conversation.firstResponseAt}, ${now})`,
+    })
     .where(eq(schema.conversation.id, input.conversationId));
 
   publish(input.organizationId, {

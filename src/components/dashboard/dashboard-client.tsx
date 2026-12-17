@@ -36,6 +36,7 @@ const CommercialSection = dynamic(() => import("./commercial-section").then((m) 
 const GanttSection = dynamic(() => import("./gantt-section").then((m) => m.GanttSection), { ssr: false });
 const FunnelSection = dynamic(() => import("./funnel-section").then((m) => m.FunnelSection), { ssr: false });
 const ChartTypesSection = dynamic(() => import("./chart-types-section").then((m) => m.ChartTypesSection), { ssr: false });
+const RealEstateSection = dynamic(() => import("./real-estate-section").then((m) => m.RealEstateSection), { ssr: false });
 
 /** Sección colapsable por departamento. */
 function Department({ id, title, icon, defaultOpen = true, children }: {
@@ -290,6 +291,11 @@ export function DashboardClient({ userName, organizationId }: { userName: string
             hint="De nuevos prospectos a cliente activo. Haz clic en una etapa para ver la caída." />
           <QuotesSection data={data.quotes} />
           <CommercialSection period={period} />
+        </Department>
+
+        {/* ── INMOBILIARIO / ANALÍTICA ─────────── */}
+        <Department id="inmo" title="Inmobiliario · Analítica" icon={<Building2 className="h-4 w-4" />} defaultOpen={false}>
+          <RealEstateSection period={period} />
         </Department>
 
         {/* ── MARKETING / PUBLICIDAD ───────────── */}
