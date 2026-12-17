@@ -187,6 +187,26 @@ export function RealEstateSection({ period }: { period: string }) {
     "lift %": variant.liftPct == null ? "sin dato" : Math.round(variant.liftPct * 10) / 10,
     aviso: experiment.warning ?? "muestra suficiente",
   })));
+  const qualityRows = data.phase7.quality.map((issue) => ({
+    campo: issue.field,
+    vacios: issue.missing,
+    total: issue.total,
+    "vacios %": issue.missingPct == null ? "sin dato" : Math.round(issue.missingPct * 10) / 10,
+    duplicados: issue.duplicates,
+  }));
+  const driftRows = data.phase7.drift.map((point) => ({
+    mes: point.month,
+    muestras: point.samples,
+    "acierto %": point.accuracyPct ?? "sin dato",
+    "predicho %": point.predictedAvgPct ?? "sin dato",
+    "desviacion pp": point.driftPct ?? "sin dato",
+  }));
+  const versionRows = data.phase7.versions.map((version) => ({
+    modelo: version.name,
+    version: version.version,
+    estado: version.status,
+    entrenado: version.trainedAt ? new Date(version.trainedAt).toLocaleDateString("es-MX") : "sin fecha",
+  }));
 
   return (
     <div className="space-y-4 p-4 sm:p-5">
@@ -211,6 +231,10 @@ export function RealEstateSection({ period }: { period: string }) {
       <MiniTable title="A qué lead dar seguimiento hoy" rows={scoreRows} />
       <MiniTable title="Recomendación de propiedades" rows={recommendationRows} />
       <MiniTable title="Experimentos y tamaño de muestra" rows={experimentRows} />
+      <MiniTable title="Calidad de datos" rows={qualityRows} />
+      <MiniTable title="Deriva de predicciones" rows={driftRows} />
+      <MiniTable title="Versiones de modelos" rows={versionRows} />
+      <p className="rounded-lg border bg-card p-4 text-xs text-muted-foreground">{data.phase7.retrainPlan}</p>
     </div>
   );
 }

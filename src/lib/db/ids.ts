@@ -51,6 +51,8 @@ const prefixes = {
   analyticsExperiment: "expt",
   analyticsExperimentVariant: "expv",
   analyticsExperimentAssignment: "expa",
+  analyticsModelVersion: "mdlv",
+  analyticsPredictionLog: "pred",
   contractDocument: "ctr",
   expediente: "exp",
   expedienteDocumento: "expdoc",

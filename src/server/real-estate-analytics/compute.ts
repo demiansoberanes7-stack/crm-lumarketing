@@ -595,3 +595,60 @@ export function analyzeExperiments(
     };
   });
 }
+
+/** Fase 7 — calidad de datos: campos vacíos y duplicados con consecuencia operativa. */
+export function buildQualityReport(
+  fields: Array<{ field: string; missing: number; total: number; duplicates?: number }>
+): import("./types").QualityIssue[] {
+  return fields.map((field) => ({
+    field: field.field,
+    missing: field.missing,
+    total: field.total,
+    missingPct: safePercent(field.missing, field.total),
+    duplicates: field.duplicates ?? 0,
+  }));
+}
+
+/** Fase 7 — seguimiento de acierto de las predicciones en el tiempo. */
+export function buildPredictionDrift(
+  logs: Array<{ predictedAt: Date; predictedProbability: number | null; outcome: boolean | null }>
+): import("./types").DriftPoint[] {
+  const byMonth = new Map<string, typeof logs>();
+  for (const log of logs) {
+    const month = log.predictedAt.toISOString().slice(0, 7);
+    const bucket = byMonth.get(month) ?? [];
+    bucket.push(log);
+    byMonth.set(month, bucket);
+  }
+  return [...byMonth.entries()].map(([month, rows]) => {
+    const resolved = rows.filter((row) => row.outcome != null);
+    const accuracyPct = resolved.length
+      ? safePercent(resolved.filter((row) => row.outcome).length, resolved.length)
+      : null;
+    const predicted = rows.filter((row) => row.predictedProbability != null);
+    const predictedAvgPct = predicted.length
+      ? predicted.reduce((sum, row) => sum + (row.predictedProbability ?? 0) * 100, 0) / predicted.length
+      : null;
+    return {
+      month,
+      samples: rows.length,
+      accuracyPct: accuracyPct == null ? null : Math.round(accuracyPct * 10) / 10,
+      predictedAvgPct: predictedAvgPct == null ? null : Math.round(predictedAvgPct * 10) / 10,
+      driftPct: accuracyPct != null && predictedAvgPct != null
+        ? Math.round((accuracyPct - predictedAvgPct) * 10) / 10
+        : null,
+    };
+  }).sort((a, b) => a.month.localeCompare(b.month));
+}
+
+export function buildRetrainPlan(drift: import("./types").DriftPoint[], versionCount: number): string {
+  if (!drift.length) return "Sin predicciones registradas: no hay evidencia para reentrenar.";
+  if (drift.length < 3) return "Registrar al menos tres meses de predicciones antes de decidir un reentrenamiento.";
+  const worst = [...drift].sort((a, b) => Math.abs(b.driftPct ?? 0) - Math.abs(a.driftPct ?? 0))[0];
+  if (worst && Math.abs(worst.driftPct ?? 0) > 15) {
+    return `Desviación alta en ${worst.month} (${worst.driftPct} pp): revisar datos y reentrenar la versión activa.`;
+  }
+  return versionCount === 0
+    ? "Sin versiones registradas: crear la primera versión baseline antes de comparar."
+    : "Desviación dentro de umbral: conservar la versión activa y revisar trimestralmente.";
+}

@@ -12,7 +12,10 @@ import {
   buildPricePerM2,
   buildPriceVsClose,
   buildResponseSummary,
+  buildPredictionDrift,
+  buildQualityReport,
   buildRentalPortfolio,
+  buildRetrainPlan,
   buildSourceCloseRates,
   buildWindow,
   scoreLeads,
@@ -329,5 +332,31 @@ describe("fase 6 — experimentación", () => {
     expect(result[0]?.variants.find((variant) => variant.label === "Nuevo")?.liftPct).toBeNull();
     const withControlWins = rows.map((row) => row.isControl ? { ...row, outcome: row.entityId === "c1" } : row);
     expect(analyzeExperiments(withControlWins)[0]?.variants.find((variant) => variant.label === "Nuevo")?.liftPct).toBe(3900);
+  });
+});
+
+describe("fase 7 — operación de modelos", () => {
+  it("reporta vacíos y no inventa porcentajes sin total", () => {
+    const report = buildQualityReport([
+      { field: "contact.source", missing: 5, total: 10 },
+      { field: "catalog_product.zone", missing: 0, total: 0 },
+    ]);
+    expect(report[0]?.missingPct).toBe(50);
+    expect(report[1]?.missingPct).toBeNull();
+  });
+
+  it("detecta deriva mensual entre acierto y probabilidad predicha", () => {
+    const drift = buildPredictionDrift([
+      { predictedAt: new Date("2026-05-01T00:00:00.000Z"), predictedProbability: 0.7, outcome: false },
+      { predictedAt: new Date("2026-05-02T00:00:00.000Z"), predictedProbability: 0.7, outcome: true },
+      { predictedAt: new Date("2026-06-01T00:00:00.000Z"), predictedProbability: 0.5, outcome: true },
+      { predictedAt: new Date("2026-07-01T00:00:00.000Z"), predictedProbability: 0.6, outcome: true },
+    ]);
+    expect(drift[0]).toMatchObject({ month: "2026-05", samples: 2, accuracyPct: 50, predictedAvgPct: 70, driftPct: -20 });
+    expect(buildRetrainPlan(drift, 1)).toContain("Desviación alta");
+  });
+
+  it("sin predicciones no recomienda reentrenar", () => {
+    expect(buildRetrainPlan([], 0)).toContain("Sin predicciones registradas");
   });
 });

@@ -314,6 +314,38 @@ export type ExperimentResult = {
 
 export type Phase6Data = { experiments: ExperimentResult[] };
 
+export type QualityIssue = {
+  field: string;
+  missing: number;
+  total: number;
+  missingPct: number | null;
+  duplicates: number;
+};
+
+export type DriftPoint = {
+  month: string;
+  samples: number;
+  accuracyPct: number | null;
+  predictedAvgPct: number | null;
+  driftPct: number | null;
+};
+
+export type ModelVersionRow = {
+  id: string;
+  name: string;
+  version: string;
+  status: string;
+  trainedAt: string | null;
+  metrics: Record<string, unknown>;
+};
+
+export type Phase7Data = {
+  quality: QualityIssue[];
+  drift: DriftPoint[];
+  versions: ModelVersionRow[];
+  retrainPlan: string;
+};
+
 export type RealEstateAnalytics = {
   period: Period;
   window: Window;
@@ -326,5 +358,6 @@ export type RealEstateAnalytics = {
   phase4: Phase4Data;
   phase5: Phase5Data;
   phase6: Phase6Data;
+  phase7: Phase7Data;
   limitations: string[];
 };

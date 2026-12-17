@@ -8,6 +8,9 @@ import {
   buildDaysOnMarket,
   buildForecast,
   buildOperationProfitability,
+  buildPredictionDrift,
+  buildQualityReport,
+  buildRetrainPlan,
   buildPricePerM2,
   buildPriceVsClose,
   buildAdvisorScorecards,
@@ -28,8 +31,11 @@ import {
   queryExperimentAssignments,
   queryHeadlines,
   queryLeadFeatures,
+  queryModelVersions,
   queryMonthlyPerformance,
+  queryPredictionLogs,
   queryProperties,
+  queryQualityCounts,
   queryRentals,
   querySourceLeads,
   queryStageEvents,
@@ -65,7 +71,7 @@ export async function getRealEstateAnalytics(
   const window = buildWindow(period, now);
   const { admin, userId } = scope;
 
-  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers, monthly, targets, leadFeatures, experimentRows] = await Promise.all([
+  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers, monthly, targets, leadFeatures, experimentRows, qualityCounts, predictionLogs, versions] = await Promise.all([
     queryStageEvents(organizationId, window, admin, userId),
     querySourceLeads(organizationId, window, admin, userId),
     queryConversations(organizationId, window, admin, userId),
@@ -81,6 +87,9 @@ export async function getRealEstateAnalytics(
     queryTargets(organizationId, admin, userId),
     queryLeadFeatures(organizationId, window, admin, userId),
     queryExperimentAssignments(organizationId, admin, userId),
+    queryQualityCounts(organizationId),
+    queryPredictionLogs(organizationId, admin),
+    queryModelVersions(organizationId, admin),
   ]);
 
   const funnel = buildFunnel(events);
@@ -101,6 +110,9 @@ export async function getRealEstateAnalytics(
   const followUpToday = [...scoredLeads].filter((lead) => !lead.won).sort((a, b) => b.expectedValueCents - a.expectedValueCents).slice(0, 20);
   const recommendations = recommendProperties(customerRows, propertyRows);
   const experiments = analyzeExperiments(experimentRows);
+  const quality = buildQualityReport(qualityCounts);
+  const drift = buildPredictionDrift(predictionLogs);
+  const retrainPlan = buildRetrainPlan(drift, versions.length);
 
   const closeRate = safePercent(current.wins, current.leads);
   const previousCloseRate = safePercent(previous.wins, previous.leads);
@@ -382,6 +394,34 @@ export async function getRealEstateAnalytics(
         source: "analytics_experiment, analytics_experiment_assignment",
         phase: 6,
       }),
+      card({
+        id: "calidad_datos",
+        title: "Campos críticos vacíos",
+        definition: "Suma de contactos e inmuebles sin fuente, responsable, zona o superficie.",
+        decision: "Corregir captura antes de confiar en métricas que dependen de esos campos.",
+        value: quality.reduce((sum, issue) => sum + issue.missing, 0),
+        unit: "count",
+        previous: null,
+        action: "Completar primero los campos con mayor porcentaje de vacíos.",
+        available: quality.length > 0,
+        reason: "Sin conteos de calidad",
+        source: "contact, catalog_product",
+        phase: 7,
+      }),
+      card({
+        id: "deriva_predicciones",
+        title: "Desviación de predicciones",
+        definition: "Diferencia entre acierto observado y probabilidad promedio predicha por mes.",
+        decision: "Decidir si el modelo sigue sirviendo o debe reentrenarse.",
+        value: drift.at(-1)?.driftPct ?? null,
+        unit: "percent",
+        previous: null,
+        action: retrainPlan,
+        available: drift.length > 0,
+        reason: "Sin predicciones registradas",
+        source: "analytics_prediction_log",
+        phase: 7,
+      }),
     ],
     phase1: {
       funnel,
@@ -409,6 +449,7 @@ export async function getRealEstateAnalytics(
       modelVersion: "rule-logistic-v1",
     },
     phase6: { experiments },
+    phase7: { quality, drift, versions, retrainPlan },
     limitations: [
       "Histogramas y agregados son del proceso actual; se recalculan por periodo.",
       "La tasa de cierre usa etapas ganadas dentro del periodo, no fecha de cierre persistida.",
@@ -418,6 +459,7 @@ export async function getRealEstateAnalytics(
       "Pronóstico usa media móvil de 3 meses; con menos de 6 meses de historia el rango es una suposición amplia, no una predicción calibrada.",
       "Puntaje de cierre es un modelo logístico transparente con pesos fijos; requiere ≥100 leads para evaluar mejora y no usa datos personales adicionales a los ya autorizados.",
       "Experimentos requieren 100 asignaciones por variante; con menos se muestra advertencia, nunca una conclusión.",
+      "Calidad, deriva y versiones son visibles solo para administración; un asesor no registra métricas de modelo.",
     ],
   };
 }

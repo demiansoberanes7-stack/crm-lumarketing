@@ -9,6 +9,7 @@ import type {
   CustomerValueRow,
   ExperimentAssignmentRow,
   LeadFeatureRow,
+  ModelVersionRow,
   MonthlyPoint,
   PropertyRow,
   TargetRow,
@@ -615,4 +616,63 @@ export async function queryExperimentAssignments(
       admin ? undefined : eq(schema.analyticsExperiment.createdBy, userId)
     ))
     .limit(ROW_LIMIT);
+}
+
+/** Fase 7 — conteos de campos vacíos y duplicados para calidad de datos. */
+export async function queryQualityCounts(organizationId: string): Promise<Array<{
+  field: string; missing: number; total: number; duplicates: number;
+}>> {
+  const [row] = await getDb().select({
+    contacts: sql<number>`count(*)::int`,
+    missingSource: sql<number>`count(*) filter (where ${schema.contact.source} is null)::int`,
+    missingAssigned: sql<number>`count(*) filter (where ${schema.contact.assignedUserId} is null)::int`,
+    properties: sql<number>`(select count(*)::int from ${schema.catalogProduct} where ${schema.catalogProduct.organizationId} = ${organizationId})`,
+    missingZone: sql<number>`(select count(*) filter (where ${schema.catalogProduct.zone} is null)::int from ${schema.catalogProduct} where ${schema.catalogProduct.organizationId} = ${organizationId})`,
+    missingSurface: sql<number>`(select count(*) filter (where ${schema.catalogProduct.surfaceM2} is null)::int from ${schema.catalogProduct} where ${schema.catalogProduct.organizationId} = ${organizationId})`,
+    duplicateIdentities: sql<number>`(select coalesce(sum(n - 1), 0)::int from (select count(*) as n from ${schema.contact} where ${schema.contact.organizationId} = ${organizationId} group by ${schema.contact.waIdentity} having count(*) > 1) d)`,
+  }).from(schema.contact).where(scoped(schema.contact.organizationId, organizationId));
+  return [
+    { field: "contact.source", missing: row?.missingSource ?? 0, total: row?.contacts ?? 0, duplicates: 0 },
+    { field: "contact.assigned_user_id", missing: row?.missingAssigned ?? 0, total: row?.contacts ?? 0, duplicates: 0 },
+    { field: "catalog_product.zone", missing: row?.missingZone ?? 0, total: row?.properties ?? 0, duplicates: 0 },
+    { field: "catalog_product.surface_m2", missing: row?.missingSurface ?? 0, total: row?.properties ?? 0, duplicates: 0 },
+    { field: "contact.wa_identity", missing: 0, total: row?.contacts ?? 0, duplicates: row?.duplicateIdentities ?? 0 },
+  ];
+}
+
+export async function queryPredictionLogs(
+  organizationId: string,
+  admin: boolean
+): Promise<Array<{ predictedAt: Date; predictedProbability: number | null; outcome: boolean | null }>> {
+  if (!admin) return [];
+  const rows = await getDb().select({
+    predictedAt: schema.analyticsPredictionLog.predictedAt,
+    predictedProbability: schema.analyticsPredictionLog.predictedProbability,
+    outcome: schema.analyticsPredictionLog.outcome,
+  }).from(schema.analyticsPredictionLog)
+    .where(scoped(schema.analyticsPredictionLog.organizationId, organizationId))
+    .limit(ROW_LIMIT);
+  return rows.map((row) => ({
+    ...row,
+    predictedProbability: row.predictedProbability == null ? null : Number(row.predictedProbability),
+  }));
+}
+
+export async function queryModelVersions(organizationId: string, admin: boolean): Promise<ModelVersionRow[]> {
+  if (!admin) return [];
+  const rows = await getDb().select({
+    id: schema.analyticsModelVersion.id,
+    name: schema.analyticsModelVersion.name,
+    version: schema.analyticsModelVersion.version,
+    status: schema.analyticsModelVersion.status,
+    trainedAt: schema.analyticsModelVersion.trainedAt,
+    metrics: schema.analyticsModelVersion.metrics,
+  }).from(schema.analyticsModelVersion)
+    .where(scoped(schema.analyticsModelVersion.organizationId, organizationId))
+    .limit(ROW_LIMIT);
+  return rows.map((row) => ({
+    ...row,
+    trainedAt: row.trainedAt ? row.trainedAt.toISOString() : null,
+    metrics: (row.metrics ?? {}) as Record<string, unknown>,
+  }));
 }

@@ -137,3 +137,24 @@ Ninguno. La versión del modelo se reporta como `rule-logistic-v1` y se registra
 Migración `drizzle/0145_real_estate_phase6.sql`: `analytics_experiment`, `analytics_experiment_variant` y `analytics_experiment_assignment` con unicidad por organización/experimento/entidad para evitar doble asignación. Captura: `POST /api/analytics/real-estate/experiments` con `action=create` o `action=assign`, restringido a `contacts:write`.
 
 No se usa inferencia estadística avanzada: el aviso de muestra es una regla explícita y visible.
+
+## Fase 7 — Operación de los modelos
+
+| Métrica | Definición y decisión | Fórmula | Origen / frecuencia | Asesor | Administrador | Acción sugerida | Límite |
+|---|---|---|---|---|---|---|---|
+| **Campos críticos vacíos** | Conteo de contactos/inmuebles sin fuente, responsable, zona o superficie. Decide priorizar captura. | `count(*) filter (campo is null)` y `% = safePercent(vacíos, total)` | `contact`, `catalog_product`; cada petición | No visible | Visible | Completar primero el campo con mayor % de vacíos | No mide corrección semántica, solo presencia |
+| **Duplicados de identidad** | Número de contactos repetidos por `wa_identity`. Evita doble conteo de clientes. | `sum(count−1)` sobre grupos con `count>1` | `contact.wa_identity`; cada petición | No visible | Visible | Depurar duplicados antes de medir valor por cliente | No fusiona registros automáticamente |
+| **Deriva de predicciones** | Diferencia mensual entre acierto observado y probabilidad promedio predicha. Decide reentrenar. | `accuracyPct − predictedAvgPct` por mes | `analytics_prediction_log`; cada petición | No visible | Visible | Si |desviación| >15 pp en un mes, revisar y reentrenar | Requiere outcomes registrados; sin ellos se muestra "sin dato" |
+| **Registro de versiones** | Historial de modelos con estado y métricas. Audita qué versión produjo cada predicción. | Tabla `analytics_model_version` | `analytics_model_version`; cada petición | No visible | Visible | Mantener una sola versión `activo` y fechar el reentrenamiento | No hay entrenamiento automático; el registro es manual |
+
+### Cambios de esquema de la Fase 7
+
+Migración `drizzle/0146_real_estate_phase7.sql`: `analytics_model_version` y `analytics_prediction_log` con unicidad por modelo/entidad. El registro de outcomes se hace vía las tablas de experimentos y predicciones; la lectura de esta fase es administrativa.
+
+### Plan de reentrenamiento
+
+1. Registrar cada versión con sus métricas de evaluación de la Fase 5.
+2. Registrar predicciones y resultados reales en `analytics_prediction_log`.
+3. Revisar mensualmente la desviación; si supera 15 puntos porcentuales, revisar datos antes de reentrenar.
+4. Reentrenar con al menos tres meses de resultados y comparar contra `rule-logistic-v1` con la misma métrica de negocio.
+5. Promover la nueva versión solo si mejora la línea base y conservar la anterior para auditoría.

@@ -2369,6 +2369,44 @@ export const expense = pgTable(
 );
 
 /** Objetivos financieros manuales por organización. El progreso se captura en centavos. */
+export const analyticsModelVersion = pgTable(
+  "analytics_model_version",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull().references(() => organization.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    version: varchar("version", { length: 40 }).notNull(),
+    trainedAt: timestamp("trained_at"),
+    metrics: jsonb("metrics").notNull().default({}),
+    status: varchar("status", { length: 20 }).notNull().default("activo"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("analytics_model_version_org_name_version_uq").on(t.organizationId, t.name, t.version)]
+);
+
+export const analyticsPredictionLog = pgTable(
+  "analytics_prediction_log",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull().references(() => organization.id, { onDelete: "cascade" }),
+    modelVersionId: varchar("model_version_id", { length: 255 })
+      .notNull().references(() => analyticsModelVersion.id, { onDelete: "cascade" }),
+    entityType: varchar("entity_type", { length: 40 }).notNull(),
+    entityId: varchar("entity_id", { length: 255 }).notNull(),
+    predictedProbability: numeric("predicted_probability", { precision: 6, scale: 5 }),
+    outcome: boolean("outcome"),
+    predictedAt: timestamp("predicted_at").notNull().defaultNow(),
+    recordedAt: timestamp("recorded_at"),
+  },
+  (t) => [
+    index("analytics_prediction_log_org_model_idx").on(t.organizationId, t.modelVersionId, t.predictedAt),
+    uniqueIndex("analytics_prediction_log_uq").on(t.organizationId, t.modelVersionId, t.entityType, t.entityId),
+  ]
+);
+
 export const analyticsExperiment = pgTable(
   "analytics_experiment",
   {
