@@ -31,7 +31,7 @@ import { CONNECT_INVENTORY_TYPES, connectCatalogCategory } from "@/lib/connect/c
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 
 export const dynamic = "force-dynamic";
-const LUMARK_CONNECT_PLUGIN_VERSION = "2.6.1";
+const LUMARK_CONNECT_PLUGIN_VERSION = "2.7.0";
 
 const createSchema = z.object({
   siteUrl: z.string().min(3).max(1024),
@@ -116,7 +116,7 @@ export const GET = withOwner(async (session) => {
     // Errores de conexión u otras consultas siguen el manejo normal de withOwner.
     for (let cause = error, depth = 0; cause instanceof Error && depth < 4; cause = cause.cause, depth++) {
       if ("code" in cause && cause.code === "42P01" && /\bconnect_(integration|api_key|audit|event)\b/.test(cause.message)) {
-        return apiError(503, "connect_schema_missing", "Faltan tablas de Lumark Connect. Revisa la migración 0101 en esta instalación del CRM.");
+        return apiError(503, "connect_schema_missing", "Faltan tablas de WordPress Connect. Revisa la migración 0101 en esta instalación del CRM.");
       }
     }
     throw error;
@@ -169,16 +169,17 @@ export const GET = withOwner(async (session) => {
   const zipPath = path.join(process.cwd(), "public", "plugin", "lumark-connect.zip");
   const zipBytes = existsSync(zipPath) ? readFileSync(zipPath) : null;
   const plugin = {
-    name: "Lumark Connect",
+    name: "WordPress Connect",
     version: LUMARK_CONNECT_PLUGIN_VERSION,
-    description: "Publica el inventario de Lumark CRM en WordPress mediante URL y API Key.",
+    description: "Publica el inventario autorizado de Lumark CRM en WordPress.",
     requiresWordPress: "6.4+",
     requiresPHP: "8.1+",
-    updatedAt: "2026-12-02",
+    updatedAt: "2026-12-17",
     sizeBytes: zipBytes?.length ?? 0,
     sha256: zipBytes ? createHash("sha256").update(zipBytes).digest("hex") : null,
     downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`,
     changelog: [
+      "Nombre visible WordPress Connect; protocolo anterior conservado para compatibilidad",
       "Conexión con URL y API Key y descubrimiento automático",
       "Webhooks autorregistrados y sincronización WP-Cron",
       "Panel progresivo y personalización visual",
@@ -409,6 +410,6 @@ export const DELETE = withOwner(async (session, req: Request) => {
   const secret = integration.webhookSecretCipher && integration.webhookSecretIv && integration.webhookSecretTag
     ? decryptSecret({ cipher: integration.webhookSecretCipher, iv: integration.webhookSecretIv, tag: integration.webhookSecretTag })
     : null;
-  const result = await deliverConnectEvent(integration, "webhook.prueba", { mensaje: "Prueba de Lumark Connect" }, { maxRetries: 0, secret: secret ?? undefined });
+  const result = await deliverConnectEvent(integration, "webhook.prueba", { mensaje: "Prueba de WordPress Connect" }, { maxRetries: 0, secret: secret ?? undefined });
   return Response.json(result, { status: result.ok ? 200 : 502 });
 });

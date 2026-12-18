@@ -20,7 +20,7 @@ const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php"
 const adminJs = read("plugin", "lumark-connect", "assets", "lumark-admin.js");
 const adminCss = read("plugin", "lumark-connect", "assets", "lumark-admin.css");
 
-describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
+describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
   it("define permisos granulares y bloquea escritura en WordPress", () => {
     for (const p of ["inventory.read", "property.read", "photo.read", "price.read", "features.read", "availability.read", "advisor.read", "lead.create", "record.update", "record.delete", "webhook.receive"]) {
       expect(contract).toContain(`"${p}"`);
@@ -88,7 +88,9 @@ describe("Lumark Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.6.1"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "2.7.0"');
+    expect(integrationApi).toContain('name: "WordPress Connect"');
+    expect(read("plugin", "lumark-connect", "lumark-connect.php")).toContain("Plugin Name: WordPress Connect");
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
   });
 

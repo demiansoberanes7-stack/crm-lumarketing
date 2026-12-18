@@ -41,6 +41,7 @@ export async function saveAdvisorPortal(organizationId: string, input: AdvisorPo
       description: input.description,
       photoPath: input.photoPath,
       logoPath: input.logoPath,
+      websiteOrigin: input.websiteOrigin || null,
       whatsappNumber: input.whatsappNumber,
       whatsappMessage: input.whatsappMessage,
       showProperties: input.showProperties,
@@ -48,4 +49,21 @@ export async function saveAdvisorPortal(organizationId: string, input: AdvisorPo
       updatedAt: new Date(),
     },
   });
+}
+
+export async function updateAdvisorWebLink(
+  organizationId: string,
+  userId: string,
+  input: { websiteOrigin: string | null; tokenHash: string | null; tokenPrefix: string | null }
+) {
+  return getDb().update(schema.advisorPortal).set({
+    websiteOrigin: input.websiteOrigin,
+    webLinkTokenHash: input.tokenHash,
+    webLinkTokenPrefix: input.tokenPrefix,
+    updatedAt: new Date(),
+  }).where(scoped(
+    schema.advisorPortal.organizationId,
+    organizationId,
+    eq(schema.advisorPortal.userId, userId)
+  )).returning({ id: schema.advisorPortal.id });
 }

@@ -9,6 +9,7 @@ export type FichaDesign = {
   headerText: string;
   subtitle: string;
   cta: string;
+  flyerTagline: string;
   footer: string;
   notice: string;
   primaryColor: string;
@@ -37,6 +38,7 @@ export const DEFAULT_FICHA_DESIGN: FichaDesign = {
   headerText: "LUMARK PROPIEDADES",
   subtitle: "Ficha técnica de propiedad",
   cta: "Agenda una visita",
+  flyerTagline: "ASESORIAS TOTALMENTE GRATIS",
   footer: "CRM Lumark · Información comercial",
   notice: "",
   primaryColor: "#1e3a8a",
@@ -109,6 +111,7 @@ export function normalizeFichaDesign(
     headerText: text(base.headerText, DEFAULT_FICHA_DESIGN.headerText, 120),
     subtitle: text(base.subtitle, DEFAULT_FICHA_DESIGN.subtitle, 160),
     cta: text(base.cta, DEFAULT_FICHA_DESIGN.cta, 120),
+    flyerTagline: text(base.flyerTagline, DEFAULT_FICHA_DESIGN.flyerTagline, 120),
     footer: text(base.footer, DEFAULT_FICHA_DESIGN.footer, 160),
     notice: text(base.notice, DEFAULT_FICHA_DESIGN.notice, 500),
     primaryColor: hexColor(base.primaryColor, DEFAULT_FICHA_DESIGN.primaryColor),

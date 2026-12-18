@@ -12,6 +12,7 @@ import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 import { inventoryCodeFromId } from "@/lib/catalog/code";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { DownloadMenu } from "@/components/catalog/download-menu";
+import { propertySpecs as readPropertySpecs } from "@/lib/catalog/property-specs";
 
 export type InventoryProduct = {
   id: string;
@@ -92,12 +93,10 @@ export function InventoryInspector({
   const assignedMember = members.find((member) => member.userId === product.assignedUserId);
   const advisor = assignedMember ? assignedMember.name || assignedMember.email : value(product, ["asesor", "advisor", "agente"]);
   const operation = value(product, ["operación", "operacion", "operation"]);
-  const propertySpecs: Array<{ Icon: LucideIcon; label: string; text: string }> = [
-    { Icon: Ruler, label: "Superficie", text: value(product, ["m²", "m2", "superficie"]) },
-    { Icon: BedDouble, label: "Recámaras", text: value(product, ["recámaras", "recamaras", "recs"]) },
-    { Icon: Bath, label: "Baños", text: value(product, ["baños", "banos"]) },
-    { Icon: Car, label: "Autos", text: value(product, ["autos", "estacionamiento"]) },
-  ];
+  const specIcons: Record<string, LucideIcon> = { surface: Ruler, rooms: BedDouble, bathrooms: Bath, parking: Car };
+  const propertySpecs = readPropertySpecs(product.caracteristicas).map((spec) => ({
+    Icon: specIcons[spec.key]!, label: spec.label, text: spec.value,
+  }));
 
   return (
     <InspectorPanel open={open} onClose={onClose} title={`Ficha de ${isProperty ? "propiedad" : "producto"}`}>

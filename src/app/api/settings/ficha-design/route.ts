@@ -11,6 +11,7 @@ const schema = z.object({
   headerText: text(120).optional(),
   subtitle: text(160).optional(),
   cta: text(120).optional(),
+  flyerTagline: text(120).optional(),
   footer: text(160).optional(),
   notice: text(500).optional(),
   primaryColor: color.optional(),

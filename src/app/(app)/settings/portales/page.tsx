@@ -5,5 +5,5 @@ export const dynamic = "force-dynamic";
 
 export default async function AdvisorPortalsPage() {
   const session = await requireSession();
-  return <AdvisorPortalsClient organizationId={session.organizationId} />;
+  return <AdvisorPortalsClient organizationId={session.organizationId} wordpressAllowed={session.role === "owner"} />;
 }

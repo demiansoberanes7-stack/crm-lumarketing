@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: Lumark Connect
+ * Plugin Name: WordPress Connect
  * Plugin URI: https://lumarkpropiedades.com/
  * Description: Conecta varios inventarios Lumark CRM autorizados por sus dueños, con sincronización, webhooks firmados y diseño configurable.
- * Version: 2.6.1
+ * Version: 2.7.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * License: MIT
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('LUMARK_CONNECT_VERSION', '2.6.1');
+define('LUMARK_CONNECT_VERSION', '2.7.0');
 define('LUMARK_CONNECT_FILE', __FILE__);
 define('LUMARK_CONNECT_PATH', plugin_dir_path(__FILE__));
 define('LUMARK_CONNECT_URL', plugin_dir_url(__FILE__));
@@ -70,7 +70,7 @@ function lumark_connect_intervals(array $schedules): array {
     $seconds = max(60, (int) (Lumark_Connect_Permissions::settings()['sync_interval'] ?? 300));
     $schedules['lumark_connect'] = [
         'interval' => $seconds,
-        'display' => sprintf(__('Lumark Connect (%d s)', 'lumark-connect'), $seconds),
+        'display' => sprintf(__('WordPress Connect (%d s)', 'lumark-connect'), $seconds),
     ];
     return $schedules;
 }

@@ -1,0 +1,50 @@
+import { z } from "zod";
+import { getEnv } from "@/lib/env";
+import { parseBody, withPermission } from "@/lib/api";
+import { advisorPortalPath, normalizeWebsiteOrigin } from "@/lib/advisor-portal";
+import { ensureAdvisorPortalSchema } from "@/server/advisor-portal/schema";
+import { getAdvisorPortal, updateAdvisorWebLink } from "@/server/advisor-portal/service";
+import { createWebLinkCode, webLinkCodeHash } from "@/server/advisor-portal/web-link";
+
+export const dynamic = "force-dynamic";
+
+const createSchema = z.object({ userId: z.string().min(1).max(255), websiteOrigin: z.string().min(1).max(255) });
+const revokeSchema = z.object({ userId: z.string().min(1).max(255) });
+
+export const POST = withPermission("settings:access", async (session, req: Request) => {
+  await ensureAdvisorPortalSchema();
+  const body = await parseBody(req, createSchema);
+  if (!body.ok) return body.response;
+  let websiteOrigin: string;
+  try { websiteOrigin = normalizeWebsiteOrigin(body.data.websiteOrigin); }
+  catch (error) {
+    return Response.json({ error: { code: "invalid_site", message: error instanceof Error ? error.message : "Dominio web no válido." } }, { status: 422 });
+  }
+  const portal = await getAdvisorPortal(session.organizationId, body.data.userId);
+  if (!portal?.enabled) return Response.json({ error: { code: "catalog_not_published", message: "Guarda y publica el catálogo del asesor antes de generar el código." } }, { status: 409 });
+  if (portal.whatsappNumber.replace(/\D/g, "").length < 10) return Response.json({ error: { code: "whatsapp_required", message: "Configura un WhatsApp válido para publicar el catálogo." } }, { status: 422 });
+
+  const code = createWebLinkCode();
+  const tokenPrefix = code.slice(0, 16);
+  await updateAdvisorWebLink(session.organizationId, portal.userId, {
+    websiteOrigin,
+    tokenHash: webLinkCodeHash(code),
+    tokenPrefix,
+  });
+  const crmUrl = getEnv().APP_BASE_URL.replace(/\/$/, "");
+  const src = `${crmUrl}${advisorPortalPath(session.organizationId, portal.slug)}?embed=${encodeURIComponent(code)}`;
+  const snippet = `<iframe src="${src}" title="Catálogo de ${portal.headline.replace(/["<>]/g, "")}" loading="lazy" referrerpolicy="origin" style="width:100%;min-height:1100px;border:0" allow="clipboard-write"></iframe>`;
+  return Response.json({ ok: true, websiteOrigin, tokenPrefix, snippet });
+});
+
+export const DELETE = withPermission("settings:access", async (session, req: Request) => {
+  await ensureAdvisorPortalSchema();
+  const body = await parseBody(req, revokeSchema);
+  if (!body.ok) return body.response;
+  await updateAdvisorWebLink(session.organizationId, body.data.userId, {
+    websiteOrigin: null,
+    tokenHash: null,
+    tokenPrefix: null,
+  });
+  return Response.json({ ok: true });
+});

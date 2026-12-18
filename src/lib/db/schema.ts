@@ -1680,6 +1680,9 @@ export const advisorPortal = pgTable(
     description: text("description").notNull().default(""),
     photoPath: varchar("photo_path", { length: 255 }),
     logoPath: varchar("logo_path", { length: 255 }),
+    websiteOrigin: varchar("website_origin", { length: 255 }),
+    webLinkTokenHash: varchar("web_link_token_hash", { length: 64 }),
+    webLinkTokenPrefix: varchar("web_link_token_prefix", { length: 16 }),
     whatsappNumber: varchar("whatsapp_number", { length: 24 }).notNull().default(""),
     whatsappMessage: varchar("whatsapp_message", { length: 300 }).notNull().default("Hola, me interesa {producto} ({codigo})."),
     showProperties: boolean("show_properties").notNull().default(true),
@@ -1690,6 +1693,7 @@ export const advisorPortal = pgTable(
   (t) => [
     uniqueIndex("advisor_portal_org_user_uq").on(t.organizationId, t.userId),
     uniqueIndex("advisor_portal_org_slug_uq").on(t.organizationId, t.slug),
+    uniqueIndex("advisor_portal_web_link_token_hash_uq").on(t.webLinkTokenHash),
   ]
 );
 
@@ -4039,7 +4043,7 @@ export const prospectDismissal = pgTable(
 );
 
 /* ============================================================
- * Lumark Connect — integraciones con sitios WordPress externos
+ * WordPress Connect — integraciones con sitios WordPress externos
  *
  * El CRM es la autoridad: cada sitio tiene credenciales propias,
  * permisos concedidos y una bitácora. La API pública solo lee

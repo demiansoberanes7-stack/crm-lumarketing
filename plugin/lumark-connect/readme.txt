@@ -1,4 +1,4 @@
-# Lumark Connect 2.6.1
+# WordPress Connect 2.7.0
 
 Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
 Cada instancia se conecta con la **clave de conexión de su dueño**, que incluye la URL del CRM y limita el inventario a lo autorizado por ese dueño.
@@ -7,13 +7,13 @@ Cada instancia se conecta con la **clave de conexión de su dueño**, que incluy
 
 - WordPress 6.4 o superior.
 - PHP 8.1 o superior.
-- CRM con Lumark Connect y una integración activa.
+- CRM con WordPress Connect y una integración activa.
 
 ## Flujo de conexión
 
-1. En el CRM: Configuración → Integraciones → WordPress → Lumark Connect → Conectar sitio web.
+1. En el CRM: Configuración → Integraciones → WordPress Connect → Conectar sitio web.
 2. Descargar el ZIP e instalarlo en WordPress.
-3. En WordPress: Lumark Connect → Conexión → pegar la clave → Conectar inventario.
+3. En WordPress: WordPress Connect → Conexión → pegar la clave → Conectar inventario.
 4. Repite con cada instancia cuyo dueño te haya autorizado.
 5. Marca en el panel qué catálogos quieres mostrar en tu sitio.
 6. El plugin descubre permisos y campos de cada instancia, registra sus webhooks y sincroniza cada catálogo por separado.
@@ -55,6 +55,10 @@ configurar endpoints, headers ni secretos de firma.
 ```
 
 ## Registro de cambios
+
+### 2.7.0
+- Cambia el nombre visible del plugin a WordPress Connect y conserva el slug/protocolo existente para las instalaciones actuales.
+- Mantiene la conexión segura por instancia y las reglas de publicación vigentes.
 
 ### 2.6.1
 - Añade paletas rápidas (Lumark clásico, Océano y Olivo) que rellenan los colores configurables del inventario.
