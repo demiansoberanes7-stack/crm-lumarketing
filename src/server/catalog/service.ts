@@ -33,6 +33,9 @@ export type CreateCatalogProductInput = {
   websiteUrl?: string | null;
   stock?: number | null;
   commissionRateBps?: number;
+  zone?: string | null;
+  surfaceM2?: number | null;
+  operation?: string | null;
   price: number;
   currency?: string;
 };
@@ -63,6 +66,9 @@ export async function createCatalogProduct(
     createdBy: input.actorUserId ?? null,
     price: input.price,
     currency: input.currency ?? "MXN",
+    zone: input.zone ?? null,
+    surfaceM2: input.surfaceM2 ?? null,
+    operation: input.operation ?? null,
   });
   if (input.assignedUserId) await db.insert(schema.catalogAssignmentHistory).values({
     id: newId("catalogAssignmentHistory"),
@@ -91,6 +97,9 @@ export type UpdateCatalogProductInput = {
   websiteUrl?: string | null;
   stock?: number | null;
   commissionRateBps?: number;
+  zone?: string | null;
+  surfaceM2?: number | null;
+  operation?: string | null;
   price?: number;
   currency?: string;
 };
@@ -131,6 +140,9 @@ export async function updateCatalogProduct(
   if (input.websiteUrl !== undefined) set.websiteUrl = input.websiteUrl;
   if (input.stock !== undefined) set.stock = input.stock;
   if (input.commissionRateBps !== undefined) set.commissionRateBps = input.commissionRateBps;
+  if (input.zone !== undefined) set.zone = input.zone;
+  if (input.surfaceM2 !== undefined) set.surfaceM2 = input.surfaceM2;
+  if (input.operation !== undefined) set.operation = input.operation;
   if (input.assignedUserId !== undefined) {
     set.assignedUserId = input.assignedUserId;
     if (assignmentChanged) set.assignedAt = input.assignedUserId ? new Date() : null;

@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql, type AnyColumn } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type {
@@ -15,13 +15,14 @@ import type {
   TargetRow,
   RentalRow,
   SourceLeadRow,
+  StageDefinition,
   StageEventRow,
   Window,
 } from "./types";
 
 const ROW_LIMIT = 20_000;
 
-function assigned(column: typeof schema.contact.assignedUserId, admin: boolean, userId: string) {
+function assigned(column: AnyColumn, admin: boolean, userId: string) {
   return admin ? undefined : eq(column, userId);
 }
 
@@ -54,6 +55,18 @@ export async function queryStageEvents(
     .limit(ROW_LIMIT);
 }
 
+export async function queryStageDefinitions(organizationId: string): Promise<StageDefinition[]> {
+  return getDb().select({
+    id: schema.pipelineStage.id,
+    name: schema.pipelineStage.name,
+    kind: schema.pipelineStage.kind,
+    position: schema.pipelineStage.position,
+  }).from(schema.pipelineStage).where(and(
+    scoped(schema.pipelineStage.organizationId, organizationId),
+    eq(schema.pipelineStage.pipeline, "prospectos")
+  )).orderBy(asc(schema.pipelineStage.position));
+}
+
 export async function querySourceLeads(
   organizationId: string,
   window: Window,
@@ -64,18 +77,13 @@ export async function querySourceLeads(
     .select({
       leadId: schema.lead.id,
       source: schema.contact.source,
-      channel: schema.conversation.channel,
-      won: schema.pipelineStage.kind,
+      channel: schema.contact.channel,
+      won: sql<boolean>`exists (select 1 from "lead_stage_event" e where e.organization_id = "lead".organization_id and e.lead_id = "lead".id and e.to_stage_kind = 'won')`,
       amountCents: schema.lead.amountCents,
       advisorId: schema.contact.assignedUserId,
     })
     .from(schema.lead)
     .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
-    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
-    .leftJoin(
-      schema.conversation,
-      and(eq(schema.conversation.contactId, schema.contact.id), eq(schema.conversation.isTest, false))
-    )
     .where(and(
       scoped(schema.lead.organizationId, organizationId),
       gte(schema.lead.createdAt, window.from),
@@ -97,13 +105,11 @@ export async function queryConversations(
       channel: schema.conversation.channel,
       firstInboundAt: schema.conversation.firstInboundAt,
       firstResponseAt: schema.conversation.firstResponseAt,
-      won: schema.pipelineStage.kind,
+      won: sql<boolean>`exists (select 1 from "lead_stage_event" e inner join "lead" l on l.id = e.lead_id and l.organization_id = e.organization_id where l.organization_id = "contact".organization_id and l.contact_id = "contact".id and e.to_stage_kind = 'won')`,
       advisorId: schema.contact.assignedUserId,
     })
     .from(schema.conversation)
     .innerJoin(schema.contact, eq(schema.conversation.contactId, schema.contact.id))
-    .leftJoin(schema.lead, eq(schema.lead.contactId, schema.contact.id))
-    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
     .where(and(
       scoped(schema.conversation.organizationId, organizationId),
       eq(schema.conversation.isTest, false),
@@ -125,12 +131,11 @@ export async function queryAdvisors(
       userId: schema.member.userId,
       userName: schema.user.name,
       leadId: schema.lead.id,
-      won: schema.pipelineStage.kind,
+      won: sql<boolean>`exists (select 1 from "lead_stage_event" e where e.organization_id = "lead".organization_id and e.lead_id = "lead".id and e.to_stage_kind = 'won')`,
       amountCents: schema.lead.amountCents,
     })
     .from(schema.lead)
     .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
-    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
     .leftJoin(schema.member, and(
       eq(schema.member.userId, schema.contact.assignedUserId),
       eq(schema.member.organizationId, organizationId)
@@ -151,6 +156,7 @@ export async function queryAdvisors(
     .where(and(
       scoped(schema.booking.organizationId, organizationId),
       eq(schema.booking.activityType, "visita"),
+      eq(schema.booking.status, "realizada"),
       gte(schema.booking.scheduledAt, window.from),
       lt(schema.booking.scheduledAt, window.to),
       admin ? undefined : eq(schema.booking.userId, userId)
@@ -172,7 +178,7 @@ export async function queryAdvisors(
       commissionCents: 0,
     };
     current.leads++;
-    if (row.won === "won") {
+    if (row.won) {
       current.wins++;
       current.revenueCents += row.amountCents ?? 0;
     }
@@ -234,6 +240,7 @@ export async function queryAlerts(
     .where(and(
       scoped(schema.booking.organizationId, organizationId),
       eq(schema.booking.activityType, "visita"),
+      inArray(schema.booking.status, ["agendada", "realizada"]),
       lt(schema.booking.scheduledAt, now),
       isNull(schema.booking.visitOutcome),
       admin ? undefined : eq(schema.booking.userId, userId)
@@ -263,6 +270,7 @@ export async function queryAlerts(
     .where(and(
       scoped(schema.catalogProduct.organizationId, organizationId),
       eq(schema.catalogProduct.estado, "disponible"),
+      assigned(schema.catalogProduct.assignedUserId, admin, userId),
       notInArray(schema.catalogProduct.id, activeProperties)
     ))
     .limit(50);
@@ -288,12 +296,11 @@ export async function queryHeadlines(
   const rows = await getDb()
     .select({
       leadId: schema.lead.id,
-      kind: schema.pipelineStage.kind,
+      won: sql<boolean>`exists (select 1 from "lead_stage_event" e where e.organization_id = "lead".organization_id and e.lead_id = "lead".id and e.to_stage_kind = 'won')`,
       amountCents: schema.lead.amountCents,
     })
     .from(schema.lead)
     .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
-    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
     .where(and(
       scoped(schema.lead.organizationId, organizationId),
       gte(schema.lead.createdAt, window.from),
@@ -303,8 +310,8 @@ export async function queryHeadlines(
     .limit(ROW_LIMIT);
   return {
     leads: rows.length,
-    wins: rows.filter((row) => row.kind === "won").length,
-    revenueCents: rows.filter((row) => row.kind === "won").reduce((sum, row) => sum + (row.amountCents ?? 0), 0),
+    wins: rows.filter((row) => row.won).length,
+    revenueCents: rows.filter((row) => row.won).reduce((sum, row) => sum + (row.amountCents ?? 0), 0),
   };
 }
 
@@ -317,8 +324,8 @@ export async function queryCustomerValue(
   const offers = await getDb()
     .select({
       contactId: schema.propertyOffer.contactId,
-      amountCents: schema.propertyOffer.currentAmountCents,
-      rateBps: schema.catalogProduct.commissionRateBps,
+      amountCents: sql<number>`coalesce(${schema.propertyOffer.closedPriceCents}, ${schema.propertyOffer.currentAmountCents})`,
+      rateBps: sql<number>`coalesce(${schema.contact.commissionRateBps}, ${schema.catalogProduct.commissionRateBps})`,
     })
     .from(schema.propertyOffer)
     .innerJoin(schema.contact, eq(schema.propertyOffer.contactId, schema.contact.id))
@@ -344,7 +351,13 @@ export async function queryCustomerValue(
     .limit(ROW_LIMIT);
 
   const contacts = await getDb()
-    .select({ id: schema.contact.id, name: schema.contact.name, updatedAt: schema.contact.updatedAt })
+    .select({
+      id: schema.contact.id,
+      name: schema.contact.name,
+      zoneOfInterest: schema.contact.zoneOfInterest,
+      budget: schema.contact.budget,
+      updatedAt: schema.contact.updatedAt,
+    })
     .from(schema.contact)
     .where(and(
       scoped(schema.contact.organizationId, organizationId),
@@ -353,11 +366,11 @@ export async function queryCustomerValue(
     .limit(ROW_LIMIT);
 
   const referrals = await getDb()
-    .select({ contactId: schema.attributionEvent.contactId })
-    .from(schema.attributionEvent)
+    .select({ contactId: schema.contact.referredByContactId })
+    .from(schema.contact)
     .where(and(
-      scoped(schema.attributionEvent.organizationId, organizationId),
-      eq(schema.attributionEvent.source, "referido")
+      scoped(schema.contact.organizationId, organizationId),
+      isNotNull(schema.contact.referredByContactId)
     ))
     .limit(ROW_LIMIT);
 
@@ -371,6 +384,8 @@ export async function queryCustomerValue(
     byContact.set(contact.id, {
       contactId: contact.id,
       name: contact.name,
+      zoneOfInterest: contact.zoneOfInterest,
+      budget: contact.budget,
       purchases: 0,
       purchaseCents: 0,
       commissionCents: 0,
@@ -440,7 +455,11 @@ export async function queryProperties(
     .select({
       id: schema.catalogProduct.id,
       name: schema.catalogProduct.name,
-      type: schema.catalogProduct.tipo,
+      type: sql<string>`coalesce(
+        nullif(${schema.catalogProduct.caracteristicas}->>'Subtipo', ''),
+        nullif(${schema.catalogProduct.caracteristicas}->>'Tipo de propiedad', ''),
+        ${schema.catalogProduct.tipo}
+      )`,
       zone: schema.catalogProduct.zone,
       surfaceM2: schema.catalogProduct.surfaceM2,
       operation: schema.catalogProduct.operation,
@@ -463,9 +482,10 @@ export async function queryClosedOffers(
   userId: string
 ): Promise<ClosedOfferRow[]> {
   const directCost = sql<number>`coalesce((
-    select sum(${schema.productCostLine.quantity} * ${schema.productCostLine.unitPriceCents})
-    from ${schema.productCostLine}
-    where ${schema.productCostLine.productId} = ${schema.catalogProduct.id}
+    select sum(pcl.quantity * pcl.unit_price_cents)
+    from "product_cost_line" pcl
+    where pcl.organization_id = "catalog_product".organization_id
+      and pcl.product_id = "catalog_product".id
   ), 0)::int`;
   return getDb()
     .select({
@@ -494,31 +514,76 @@ export async function queryClosedOffers(
 export async function queryMonthlyPerformance(
   organizationId: string,
   admin: boolean,
-  userId: string
+  userId: string,
+  now = new Date()
 ): Promise<MonthlyPoint[]> {
-  const rows = await getDb()
-    .select({
-      occurredAt: schema.leadStageEvent.occurredAt,
-      amountCents: schema.lead.amountCents,
-    })
-    .from(schema.leadStageEvent)
+  const cutoff = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 23, 1));
+  const byKey = new Map<string, MonthlyPoint>();
+  const add = (ownerId: string | null, month: string, patch: Partial<MonthlyPoint>) => {
+    const key = `${ownerId ?? "equipo"}|${month}`;
+    const point = byKey.get(key) ?? { month, userId: ownerId, wins: 0, revenueCents: 0, leads: 0, visits: 0 };
+    point.wins += patch.wins ?? 0;
+    point.revenueCents += patch.revenueCents ?? 0;
+    point.leads += patch.leads ?? 0;
+    point.visits += patch.visits ?? 0;
+    byKey.set(key, point);
+  };
+  const leads = await getDb().select({
+    createdAt: schema.lead.createdAt,
+    assignedUserId: schema.contact.assignedUserId,
+  }).from(schema.lead)
+    .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
+    .where(and(
+      scoped(schema.lead.organizationId, organizationId),
+      gte(schema.lead.createdAt, cutoff),
+      admin ? undefined : eq(schema.contact.assignedUserId, userId)
+    )).limit(ROW_LIMIT);
+  for (const lead of leads) {
+    const month = lead.createdAt.toISOString().slice(0, 7);
+    if (lead.assignedUserId) add(lead.assignedUserId, month, { leads: 1 });
+    add(null, month, { leads: 1 });
+  }
+
+  const closes = await getDb().select({
+    leadId: schema.leadStageEvent.leadId,
+    occurredAt: schema.leadStageEvent.occurredAt,
+    amountCents: schema.lead.amountCents,
+    assignedUserId: schema.contact.assignedUserId,
+  }).from(schema.leadStageEvent)
     .innerJoin(schema.lead, eq(schema.leadStageEvent.leadId, schema.lead.id))
     .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
     .where(and(
       scoped(schema.leadStageEvent.organizationId, organizationId),
       eq(schema.leadStageEvent.toStageKind, "won"),
+      gte(schema.leadStageEvent.occurredAt, cutoff),
       admin ? undefined : eq(schema.contact.assignedUserId, userId)
-    ))
-    .limit(ROW_LIMIT);
-  const byMonth = new Map<string, MonthlyPoint>();
-  for (const row of rows) {
-    const month = row.occurredAt.toISOString().slice(0, 7);
-    const point = byMonth.get(month) ?? { month, wins: 0, revenueCents: 0 };
-    point.wins++;
-    point.revenueCents += row.amountCents ?? 0;
-    byMonth.set(month, point);
+    )).orderBy(asc(schema.leadStageEvent.occurredAt)).limit(ROW_LIMIT);
+  const closed = new Set<string>();
+  for (const close of closes) {
+    if (closed.has(close.leadId)) continue;
+    closed.add(close.leadId);
+    const month = close.occurredAt.toISOString().slice(0, 7);
+    if (close.assignedUserId) add(close.assignedUserId, month, { wins: 1, revenueCents: close.amountCents ?? 0 });
+    add(null, month, { wins: 1, revenueCents: close.amountCents ?? 0 });
   }
-  return [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(-24);
+
+  const visits = await getDb().select({
+    userId: schema.booking.userId,
+    scheduledAt: schema.booking.scheduledAt,
+  }).from(schema.booking)
+    .where(and(
+      scoped(schema.booking.organizationId, organizationId),
+      eq(schema.booking.activityType, "visita"),
+      eq(schema.booking.status, "realizada"),
+      gte(schema.booking.scheduledAt, cutoff),
+      admin ? undefined : eq(schema.booking.userId, userId)
+    )).limit(ROW_LIMIT);
+  for (const visit of visits) {
+    const month = visit.scheduledAt.toISOString().slice(0, 7);
+    if (visit.userId) add(visit.userId, month, { visits: 1 });
+    add(null, month, { visits: 1 });
+  }
+  return [...byKey.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 
 /** Fase 4 — metas de equipo y por asesor. Un asesor ve la meta de equipo y la suya. */
@@ -548,41 +613,42 @@ export async function queryLeadFeatures(
   admin: boolean,
   userId: string
 ): Promise<LeadFeatureRow[]> {
-  const stageCount = sql<number>`(select count(*)::int from ${schema.leadStageEvent} where ${schema.leadStageEvent.leadId} = ${schema.lead.id})`;
-  const visitCount = sql<number>`(select count(*)::int from ${schema.booking} where ${schema.booking.leadId} = ${schema.lead.id} and ${schema.booking.activityType} = 'visita')`;
-  const offerCount = sql<number>`(select count(*)::int from ${schema.propertyOffer} where ${schema.propertyOffer.contactId} = ${schema.lead.contactId})`;
+  const stageCount = sql<number>`(select count(*)::int from "lead_stage_event" e where e.organization_id = "lead".organization_id and e.lead_id = "lead".id)`;
+  const visitCount = sql<number>`(select count(*)::int from "booking" b where b.organization_id = "lead".organization_id and b.lead_id = "lead".id and b.activity_type = 'visita')`;
+  const offerCount = sql<number>`(select count(*)::int from "property_offer" po where po.organization_id = "lead".organization_id and po.contact_id = "lead".contact_id)`;
   const responseMinutes = sql<number | null>`(
-    select extract(epoch from (${schema.conversation.firstResponseAt} - ${schema.conversation.firstInboundAt})) / 60
-    from ${schema.conversation}
-    where ${schema.conversation.contactId} = ${schema.lead.contactId}
-      and ${schema.conversation.firstResponseAt} is not null
-      and ${schema.conversation.firstInboundAt} is not null
-    order by ${schema.conversation.firstResponseAt} asc
+    select extract(epoch from (c.first_response_at - c.first_inbound_at)) / 60
+    from "conversation" c
+    where c.organization_id = "lead".organization_id
+      and c.contact_id = "lead".contact_id
+      and c.first_response_at is not null
+      and c.first_inbound_at is not null
+    order by c.first_response_at asc
     limit 1
   )::float8`;
+  const channel = sql<string | null>`(
+    select c.channel from "conversation" c
+    where c.organization_id = "lead".organization_id
+      and c.contact_id = "lead".contact_id and c.is_test = false
+    order by c.created_at asc limit 1
+  )`;
   return getDb()
     .select({
       leadId: schema.lead.id,
       contactId: schema.lead.contactId,
       source: schema.contact.source,
-      channel: schema.conversation.channel,
+      channel,
       createdAt: schema.lead.createdAt,
       firstResponseMinutes: responseMinutes,
       stageEvents: stageCount,
       hasVisit: sql<boolean>`${visitCount} > 0`,
       hasOffer: sql<boolean>`${offerCount} > 0`,
       amountCents: schema.lead.amountCents,
-      won: sql<boolean>`${schema.pipelineStage.kind} = 'won'`,
-      rateBps: schema.catalogProduct.commissionRateBps,
+      won: sql<boolean>`exists (select 1 from "lead_stage_event" e where e.organization_id = "lead".organization_id and e.lead_id = "lead".id and e.to_stage_kind = 'won')`,
+      rateBps: schema.contact.commissionRateBps,
     })
     .from(schema.lead)
     .innerJoin(schema.contact, eq(schema.lead.contactId, schema.contact.id))
-    .leftJoin(schema.pipelineStage, eq(schema.lead.stageId, schema.pipelineStage.id))
-    .leftJoin(schema.conversation, and(
-      eq(schema.conversation.contactId, schema.contact.id),
-      eq(schema.conversation.isTest, false)
-    ))
-    .leftJoin(schema.catalogProduct, eq(schema.catalogProduct.assignedUserId, schema.contact.assignedUserId))
     .where(and(
       scoped(schema.lead.organizationId, organizationId),
       gte(schema.lead.createdAt, window.from),
@@ -598,7 +664,7 @@ export async function queryExperimentAssignments(
   admin: boolean,
   userId: string
 ): Promise<ExperimentAssignmentRow[]> {
-  return getDb()
+  const rows = await getDb()
     .select({
       experimentId: schema.analyticsExperiment.id,
       experimentName: schema.analyticsExperiment.name,
@@ -606,32 +672,35 @@ export async function queryExperimentAssignments(
       variantId: schema.analyticsExperimentVariant.id,
       label: schema.analyticsExperimentVariant.label,
       isControl: schema.analyticsExperimentVariant.isControl,
+      config: schema.analyticsExperimentVariant.config,
       entityId: schema.analyticsExperimentAssignment.entityId,
       outcome: schema.analyticsExperimentAssignment.outcome,
       outcomeCents: schema.analyticsExperimentAssignment.outcomeCents,
     })
-    .from(schema.analyticsExperimentAssignment)
-    .innerJoin(schema.analyticsExperimentVariant, eq(schema.analyticsExperimentAssignment.variantId, schema.analyticsExperimentVariant.id))
-    .innerJoin(schema.analyticsExperiment, eq(schema.analyticsExperimentAssignment.experimentId, schema.analyticsExperiment.id))
+    .from(schema.analyticsExperimentVariant)
+    .innerJoin(schema.analyticsExperiment, eq(schema.analyticsExperimentVariant.experimentId, schema.analyticsExperiment.id))
+    .leftJoin(schema.analyticsExperimentAssignment, eq(schema.analyticsExperimentAssignment.variantId, schema.analyticsExperimentVariant.id))
     .where(and(
-      scoped(schema.analyticsExperimentAssignment.organizationId, organizationId),
+      scoped(schema.analyticsExperimentVariant.organizationId, organizationId),
       admin ? undefined : eq(schema.analyticsExperiment.createdBy, userId)
     ))
     .limit(ROW_LIMIT);
+  return rows.map((row) => ({ ...row, config: (row.config ?? {}) as Record<string, unknown> }));
 }
 
 /** Fase 7 — conteos de campos vacíos y duplicados para calidad de datos. */
-export async function queryQualityCounts(organizationId: string): Promise<Array<{
+export async function queryQualityCounts(organizationId: string, admin: boolean): Promise<Array<{
   field: string; missing: number; total: number; duplicates: number;
 }>> {
+  if (!admin) return [];
   const [row] = await getDb().select({
     contacts: sql<number>`count(*)::int`,
-    missingSource: sql<number>`count(*) filter (where ${schema.contact.source} is null)::int`,
+    missingSource: sql<number>`count(*) filter (where ${schema.contact.source} is null and ${schema.contact.acquisitionChannelId} is null)::int`,
     missingAssigned: sql<number>`count(*) filter (where ${schema.contact.assignedUserId} is null)::int`,
     properties: sql<number>`(select count(*)::int from ${schema.catalogProduct} where ${schema.catalogProduct.organizationId} = ${organizationId})`,
     missingZone: sql<number>`(select count(*) filter (where ${schema.catalogProduct.zone} is null)::int from ${schema.catalogProduct} where ${schema.catalogProduct.organizationId} = ${organizationId})`,
     missingSurface: sql<number>`(select count(*) filter (where ${schema.catalogProduct.surfaceM2} is null)::int from ${schema.catalogProduct} where ${schema.catalogProduct.organizationId} = ${organizationId})`,
-    duplicateIdentities: sql<number>`(select coalesce(sum(n - 1), 0)::int from (select count(*) as n from ${schema.contact} where ${schema.contact.organizationId} = ${organizationId} group by ${schema.contact.waIdentity} having count(*) > 1) d)`,
+    duplicateIdentities: sql<number>`(select coalesce(sum(n - 1), 0)::int from (select count(*) as n from ${schema.contact} where ${schema.contact.organizationId} = ${organizationId} group by ${schema.contact.channel}, ${schema.contact.waIdentity} having count(*) > 1) d)`,
   }).from(schema.contact).where(scoped(schema.contact.organizationId, organizationId));
   return [
     { field: "contact.source", missing: row?.missingSource ?? 0, total: row?.contacts ?? 0, duplicates: 0 },

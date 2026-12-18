@@ -280,6 +280,8 @@ export const contact = pgTable(
     customerSince: timestamp("customer_since"),
     /** Estado operativo del cliente, independiente de la etapa del pipeline. */
     customerStatus: varchar("customer_status", { length: 20 }),
+    /** Contacto que refirió a esta persona (misma organización). */
+    referredByContactId: varchar("referred_by_contact_id", { length: 255 }),
     /** Ficha incompleta guardada para continuarla más tarde. */
     isDraft: boolean("is_draft").notNull().default(false),
     /** Honorario comercial individual en puntos base; null = usar el general. */
@@ -314,6 +316,7 @@ export const contact = pgTable(
     index("contact_org_customer_since_idx")
       .on(t.organizationId, t.customerSince)
       .where(sql`${t.customerSince} IS NOT NULL`),
+    index("contact_org_referred_by_idx").on(t.organizationId, t.referredByContactId).where(sql`${t.referredByContactId} IS NOT NULL`),
     index("contact_org_draft_idx")
       .on(t.organizationId, t.isDraft)
       .where(sql`${t.isDraft} = true`),
@@ -2398,6 +2401,7 @@ export const analyticsPredictionLog = pgTable(
     entityId: varchar("entity_id", { length: 255 }).notNull(),
     predictedProbability: numeric("predicted_probability", { precision: 6, scale: 5 }),
     outcome: boolean("outcome"),
+    outcomeCents: integer("outcome_cents"),
     predictedAt: timestamp("predicted_at").notNull().defaultNow(),
     recordedAt: timestamp("recorded_at"),
   },

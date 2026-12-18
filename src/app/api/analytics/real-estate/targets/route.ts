@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
-import { parseBody, withPermission } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { validateProjectMember } from "@/server/projects/members";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,13 @@ export const POST = withPermission("finances:write", async (session, req: Reques
   const body = await parseBody(req, targetSchema);
   if (!body.ok) return body.response;
   const { month, targetCents, userId } = body.data;
+  if (userId) {
+    try {
+      await validateProjectMember(session.organizationId, userId);
+    } catch {
+      return apiError(422, "invalid_member", "El asesor debe pertenecer a este negocio.");
+    }
+  }
   const db = getDb();
   const existing = await db.select({ id: schema.analyticsTarget.id })
     .from(schema.analyticsTarget)

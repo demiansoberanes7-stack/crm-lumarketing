@@ -49,6 +49,9 @@ const patchSchema = z.object({
   commissionRateBps: productCommissionRateSchema.optional(),
   price: z.number().int().min(0).optional(),
   currency: z.string().length(3).optional(),
+  zone: z.string().max(255).nullable().optional(),
+  surfaceM2: z.number().int().positive().nullable().optional(),
+  operation: z.enum(["venta", "renta"]).nullable().optional(),
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
 });
 

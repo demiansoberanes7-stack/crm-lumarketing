@@ -247,6 +247,28 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
   });
 
   const stageAudit = stageAuditRef.value;
+  // Actualiza resultados de predicciones solo después del commit comercial.
+  // La observabilidad del modelo nunca debe revertir el cambio de etapa.
+  if (result.ok && result.changed && (toStageKind === "won" || toStageKind === "lost")) {
+    try {
+      await getDb().update(schema.analyticsPredictionLog).set({
+        outcome: toStageKind === "won",
+        outcomeCents: toStageKind === "won" ? result.lead.amountCents ?? null : null,
+        recordedAt: occurredAt,
+      }).where(scoped(
+        schema.analyticsPredictionLog.organizationId,
+        input.organizationId,
+        and(
+          eq(schema.analyticsPredictionLog.entityType, "lead"),
+          eq(schema.analyticsPredictionLog.entityId, result.lead.id),
+          isNull(schema.analyticsPredictionLog.outcome)
+        )
+      ));
+    } catch {
+      console.warn("[analytics] no se pudo registrar el resultado de la predicción");
+    }
+  }
+
   if (result.ok && result.changed && stageAudit) {
     await recordAuditEvent({
       organizationId: input.organizationId,

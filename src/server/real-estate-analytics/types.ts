@@ -33,6 +33,8 @@ export type MetricCard = {
   phase: number;
 };
 
+export type StageDefinition = { id: string; name: string; kind: string; position: number };
+
 export type StageEventRow = {
   leadId: string;
   stageId: string | null;
@@ -47,7 +49,7 @@ export type SourceLeadRow = {
   leadId: string;
   source: string | null;
   channel: string | null;
-  won: string | null;
+  won: boolean;
   amountCents: number | null;
   advisorId: string | null;
 };
@@ -57,7 +59,7 @@ export type ConversationRow = {
   channel: string;
   firstInboundAt: Date | null;
   firstResponseAt: Date | null;
-  won: string | null;
+  won: boolean;
   advisorId: string | null;
 };
 
@@ -110,6 +112,8 @@ export type Phase1Data = {
 export type CustomerValueRow = {
   contactId: string;
   name: string;
+  zoneOfInterest: string | null;
+  budget: string | null;
   purchases: number;
   purchaseCents: number;
   commissionCents: number;
@@ -190,6 +194,7 @@ export type Phase3Data = {
   daysOnMarket: Array<{
     propertyId: string;
     name: string;
+    type: string;
     zone: string | null;
     days: number;
     zoneAvgDays: number | null;
@@ -210,20 +215,26 @@ export type Phase3Data = {
   }>;
 };
 
-export type MonthlyPoint = { month: string; wins: number; revenueCents: number };
+export type MonthlyPoint = { month: string; userId: string | null; leads: number; visits: number; wins: number; revenueCents: number };
 export type TargetRow = { userId: string | null; month: string; targetCents: number };
 export type ForecastPoint = {
   month: string;
   baseCents: number;
   lowCents: number;
   highCents: number;
+  baseWins: number;
+  lowWins: number;
+  highWins: number;
+  baseLeads: number;
+  baseVisits: number;
   targetCents: number | null;
   projectedPct: number | null;
 };
 export type Phase4Data = {
   history: MonthlyPoint[];
   forecast: ForecastPoint[];
-  seasonality: Array<{ month: string; factor: number; samples: number }>;
+  advisorForecasts: Array<{ userId: string; forecast: ForecastPoint[] }>;
+  seasonality: Array<{ month: string; revenueFactor: number; winsFactor: number; leadsFactor: number; visitsFactor: number; samples: number }>;
   goals: Array<{
     scope: "equipo" | "asesor";
     userId: string | null;
@@ -290,7 +301,8 @@ export type ExperimentAssignmentRow = {
   variantId: string;
   label: string;
   isControl: boolean;
-  entityId: string;
+  config: Record<string, unknown>;
+  entityId: string | null;
   outcome: boolean | null;
   outcomeCents: number | null;
 };
@@ -300,8 +312,12 @@ export type ExperimentResult = {
   name: string;
   metric: string;
   variants: Array<{
+    variantId: string;
     label: string;
+    isControl: boolean;
+    config: Record<string, unknown>;
     samples: number;
+    observed: number;
     conversions: number;
     ratePct: number | null;
     avgOutcomeCents: number | null;

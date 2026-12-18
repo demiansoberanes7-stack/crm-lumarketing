@@ -76,6 +76,20 @@ export function RealEstateSection({ period }: { period: string }) {
   const [targetAmount, setTargetAmount] = useState("");
   const [targetAdvisor, setTargetAdvisor] = useState("");
   const [targetNotice, setTargetNotice] = useState<string | null>(null);
+  const [modelName, setModelName] = useState("score_cierre");
+  const [modelVersion, setModelVersion] = useState("");
+  const [selectedModelVersionId, setSelectedModelVersionId] = useState("");
+  const [modelNotice, setModelNotice] = useState<string | null>(null);
+  const [experimentName, setExperimentName] = useState("");
+  const [experimentMetric, setExperimentMetric] = useState("cierre");
+  const [controlText, setControlText] = useState("");
+  const [variantText, setVariantText] = useState("");
+  const [variantType, setVariantType] = useState("mensaje_whatsapp");
+  const [selectedExperimentId, setSelectedExperimentId] = useState("");
+  const [selectedVariantId, setSelectedVariantId] = useState("");
+  const [experimentEntityId, setExperimentEntityId] = useState("");
+  const [experimentOutcome, setExperimentOutcome] = useState("");
+  const [experimentNotice, setExperimentNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const controller = new AbortController();
@@ -94,6 +108,127 @@ export function RealEstateSection({ period }: { period: string }) {
   }, [period]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function createExperiment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setExperimentNotice(null);
+    const response = await fetch("/api/analytics/real-estate/experiments", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "create",
+        name: experimentName,
+        metric: experimentMetric,
+        variants: [
+          { label: "Control", config: { type: variantType, content: controlText }, isControl: true },
+          { label: "Variante", config: { type: variantType, content: variantText }, isControl: false },
+        ],
+      }),
+    }).catch(() => null);
+    const body = response ? await response.json().catch(() => null) : null;
+    if (!response?.ok) {
+      setExperimentNotice(body?.error?.message ?? "No se pudo crear el experimento.");
+      return;
+    }
+    setSelectedExperimentId(body.experimentId);
+    const treatment = (body.variants as Array<{ id: string; isControl: boolean }> | undefined)?.find((variant) => !variant.isControl);
+    if (treatment) setSelectedVariantId(treatment.id);
+    setExperimentNotice("Experimento creado. Registra cada asignación y su resultado.");
+    void load();
+  }
+
+  async function assignExperiment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setExperimentNotice(null);
+    const response = await fetch("/api/analytics/real-estate/experiments", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "assign",
+        experimentId: selectedExperimentId,
+        variantId: selectedVariantId,
+        entityType: "lead",
+        entityId: experimentEntityId,
+      }),
+    }).catch(() => null);
+    const assignmentBody = response ? await response.json().catch(() => null) : null;
+    const alreadyAssigned = response?.status === 409 && assignmentBody?.error?.code === "already_assigned";
+    if (!response?.ok && !(alreadyAssigned && experimentOutcome !== "")) {
+      const body = assignmentBody;
+      setExperimentNotice(body?.error?.message ?? "No se pudo registrar la asignación.");
+      return;
+    }
+    if (experimentOutcome !== "") {
+      const outcomeResponse = await fetch("/api/analytics/real-estate/experiments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "record_outcome",
+          experimentId: selectedExperimentId,
+          variantId: selectedVariantId,
+          entityType: "lead",
+          entityId: experimentEntityId,
+          outcome: experimentOutcome === "true",
+        }),
+      }).catch(() => null);
+      if (!outcomeResponse?.ok) {
+        setExperimentNotice(assignmentBody?.error?.message ?? "La asignación quedó registrada; no se pudo guardar el resultado.");
+        return;
+      }
+    }
+    setExperimentNotice(alreadyAssigned ? "Resultado actualizado en la asignación existente." : experimentOutcome === "" ? "Asignación registrada; pendiente de resultado." : "Asignación y resultado registrados.");
+    setExperimentEntityId("");
+    void load();
+  }
+
+  async function registerModelVersion(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setModelNotice(null);
+    const response = await fetch("/api/analytics/real-estate/models", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "register_version",
+        name: modelName,
+        version: modelVersion,
+        trainedAt: new Date().toISOString(),
+        metrics: { source: "manual_registration" },
+        status: "activo",
+      }),
+    }).catch(() => null);
+    const body = response ? await response.json().catch(() => null) : null;
+    if (!response?.ok) {
+      setModelNotice(body?.error?.message ?? "No se pudo registrar la versión.");
+      return;
+    }
+    setSelectedModelVersionId(body.modelVersionId);
+    setModelNotice("Versión registrada.");
+    void load();
+  }
+
+  async function logCurrentPredictions() {
+    if (!selectedModelVersionId) {
+      setModelNotice("Selecciona una versión del modelo.");
+      return;
+    }
+    const predictions = data?.phase5.scoredLeads.slice(0, 100).map((lead) => ({
+      entityType: "lead",
+      entityId: lead.leadId,
+      probability: lead.probability,
+    })) ?? [];
+    if (!predictions.length) {
+      setModelNotice("No hay predicciones que registrar.");
+      return;
+    }
+    const response = await fetch("/api/analytics/real-estate/models", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "log_predictions", modelVersionId: selectedModelVersionId, predictions }),
+    }).catch(() => null);
+    const body = response ? await response.json().catch(() => null) : null;
+    setModelNotice(response?.ok ? `Predicciones registradas: ${body.recorded}/${body.requested}.` : "No se pudieron registrar las predicciones.");
+    if (response?.ok) void load();
+  }
 
   async function saveTarget(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -166,9 +301,10 @@ export function RealEstateSection({ period }: { period: string }) {
   }));
   const marketRows = data.phase3.daysOnMarket.slice(0, 20).map((row) => ({
     propiedad: row.name,
+    tipo: row.type,
     zona: row.zone ?? "sin zona",
     "días": row.days,
-    "promedio zona": row.zoneAvgDays ?? "sin dato",
+    "promedio tipo/zona": row.zoneAvgDays ?? "sin dato",
     sobreprecio: row.overpricedSignal ? "señal" : "no",
   }));
   const profitabilityRows = data.phase3.operations.slice(0, 20).map((row) => ({
@@ -182,6 +318,10 @@ export function RealEstateSection({ period }: { period: string }) {
     "base MXN": Math.round(row.baseCents / 100),
     "bajo MXN": Math.round(row.lowCents / 100),
     "alto MXN": Math.round(row.highCents / 100),
+    cierres: row.baseWins,
+    "cierres rango": `${row.lowWins}–${row.highWins}`,
+    leads: row.baseLeads,
+    visitas: row.baseVisits,
     "meta MXN": row.targetCents == null ? "sin meta" : Math.round(row.targetCents / 100),
   }));
   const goalRows = data.phase4.goals.map((row) => ({
@@ -190,6 +330,25 @@ export function RealEstateSection({ period }: { period: string }) {
     "meta MXN": Math.round(row.targetCents / 100),
     "proyectado MXN": Math.round(row.projectedCents / 100),
     "avance %": row.projectedPct == null ? "sin dato" : Math.round(row.projectedPct * 10) / 10,
+  }));
+  const advisorForecastRows = data.phase4.advisorForecasts.flatMap((advisor) => {
+    const name = data.phase1.advisors.find((item) => item.userId === advisor.userId)?.userName ?? "Asesor";
+    return advisor.forecast.map((point) => ({
+      asesor: name,
+      mes: point.month,
+      cierres: point.baseWins,
+      "ingresos MXN": `${Math.round(point.lowCents / 100)}–${Math.round(point.highCents / 100)}`,
+      "meta MXN": point.targetCents == null ? "sin meta" : Math.round(point.targetCents / 100),
+      "avance %": point.projectedPct == null ? "sin dato" : Math.round(point.projectedPct * 10) / 10,
+    }));
+  });
+  const seasonRows = data.phase4.seasonality.map((row) => ({
+    mes: row.month,
+    ingresos: row.revenueFactor,
+    cierres: row.winsFactor,
+    leads: row.leadsFactor,
+    visitas: row.visitsFactor,
+    muestras: row.samples,
   }));
   const scoreRows = data.phase5.followUpToday.map((row) => ({
     lead: row.leadId,
@@ -207,6 +366,7 @@ export function RealEstateSection({ period }: { period: string }) {
   const experimentRows = data.phase6.experiments.flatMap((experiment) => experiment.variants.map((variant) => ({
     experimento: experiment.name,
     variante: variant.label,
+    contenido: JSON.stringify(variant.config),
     muestras: variant.samples,
     "tasa %": variant.ratePct == null ? "sin dato" : Math.round(variant.ratePct * 10) / 10,
     "lift %": variant.liftPct == null ? "sin dato" : Math.round(variant.liftPct * 10) / 10,
@@ -252,7 +412,9 @@ export function RealEstateSection({ period }: { period: string }) {
       <MiniTable title="Días en mercado y señal de sobreprecio" rows={marketRows} />
       <MiniTable title="Rentabilidad por operación" rows={profitabilityRows} />
       <MiniTable title="Pronóstico con rango de incertidumbre" rows={forecastRows} />
-      <MiniTable title="Meta vs avance proyectado" rows={goalRows} />
+      <MiniTable title="Meta vs avance proyectado (equipo)" rows={goalRows} />
+      <MiniTable title="Meta vs avance proyectado por asesor" rows={advisorForecastRows} />
+      <MiniTable title="Estacionalidad observada por mes" rows={seasonRows} />
       {data.scope.admin && (
         <form onSubmit={saveTarget} className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4 shadow-sm">
           <label className="space-y-1 text-xs">
@@ -277,9 +439,67 @@ export function RealEstateSection({ period }: { period: string }) {
       <MiniTable title="A qué lead dar seguimiento hoy" rows={scoreRows} />
       <MiniTable title="Recomendación de propiedades" rows={recommendationRows} />
       <MiniTable title="Experimentos y tamaño de muestra" rows={experimentRows} />
+      {data.scope.admin && (
+        <div className="grid gap-4 rounded-xl border bg-card p-4 shadow-sm lg:grid-cols-2">
+          <form onSubmit={createExperiment} className="space-y-2">
+            <h4 className="text-sm font-semibold">Crear prueba controlada</h4>
+            <input required value={experimentName} onChange={(event) => setExperimentName(event.target.value)} placeholder="Nombre del experimento" className="h-9 w-full rounded-md border bg-background px-2 text-xs" />
+            <select value={experimentMetric} onChange={(event) => setExperimentMetric(event.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-xs">
+              <option value="cierre">Cierre</option><option value="respuesta">Primera respuesta</option><option value="visita">Visita registrada</option><option value="ingreso">Ingreso</option>
+            </select>
+            <select value={variantType} onChange={(event) => setVariantType(event.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-xs">
+              <option value="mensaje_whatsapp">Mensaje de WhatsApp</option><option value="horario_envio">Horario de envío</option><option value="descripcion_propiedad">Descripción de propiedad</option><option value="foto_propiedad">Foto de propiedad</option>
+            </select>
+            <textarea value={controlText} onChange={(event) => setControlText(event.target.value)} placeholder="Contenido/control (texto o referencia)" className="min-h-16 w-full rounded-md border bg-background p-2 text-xs" />
+            <textarea value={variantText} onChange={(event) => setVariantText(event.target.value)} placeholder="Contenido/variante" className="min-h-16 w-full rounded-md border bg-background p-2 text-xs" />
+            <button type="submit" className="h-9 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">Crear experimento</button>
+          </form>
+          <form onSubmit={assignExperiment} className="space-y-2">
+            <h4 className="text-sm font-semibold">Registrar asignación y resultado</h4>
+            <select required value={selectedExperimentId} onChange={(event) => { setSelectedExperimentId(event.target.value); setSelectedVariantId(""); }} className="h-9 w-full rounded-md border bg-background px-2 text-xs">
+              <option value="">Experimento</option>{data.phase6.experiments.map((experiment) => <option key={experiment.experimentId} value={experiment.experimentId}>{experiment.name}</option>)}
+            </select>
+            <select required value={selectedVariantId} onChange={(event) => setSelectedVariantId(event.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-xs">
+              <option value="">Variante</option>{data.phase6.experiments.find((experiment) => experiment.experimentId === selectedExperimentId)?.variants.map((variant) => <option key={variant.variantId} value={variant.variantId}>{variant.label}{variant.isControl ? " · control" : ""}</option>)}
+            </select>
+            <input required value={experimentEntityId} onChange={(event) => setExperimentEntityId(event.target.value)} placeholder="ID del lead" className="h-9 w-full rounded-md border bg-background px-2 text-xs" />
+            <select value={experimentOutcome} onChange={(event) => setExperimentOutcome(event.target.value)} className="h-9 w-full rounded-md border bg-background px-2 text-xs">
+              <option value="">Pendiente de resultado</option><option value="true">Conversión lograda</option><option value="false">Sin conversión</option>
+            </select>
+            <button type="submit" className="h-9 rounded-md border px-3 text-xs font-semibold">Guardar asignación</button>
+          </form>
+          {experimentNotice && <p role="status" className="text-xs text-muted-foreground lg:col-span-2">{experimentNotice}</p>}
+        </div>
+      )}
       <MiniTable title="Calidad de datos" rows={qualityRows} />
       <MiniTable title="Deriva de predicciones" rows={driftRows} />
       <MiniTable title="Versiones de modelos" rows={versionRows} />
+      {data.scope.admin && (
+        <div className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm lg:grid-cols-2">
+          <form onSubmit={registerModelVersion} className="flex flex-wrap items-end gap-2">
+            <label className="space-y-1 text-xs">
+              <span className="block font-medium">Nombre del modelo</span>
+              <input required value={modelName} onChange={(event) => setModelName(event.target.value)} className="h-9 rounded-md border bg-background px-2" />
+            </label>
+            <label className="space-y-1 text-xs">
+              <span className="block font-medium">Versión</span>
+              <input required value={modelVersion} onChange={(event) => setModelVersion(event.target.value)} placeholder="rule-logistic-v2" className="h-9 rounded-md border bg-background px-2" />
+            </label>
+            <button type="submit" className="h-9 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">Registrar versión</button>
+          </form>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="space-y-1 text-xs">
+              <span className="block font-medium">Versión para registrar predicciones</span>
+              <select value={selectedModelVersionId} onChange={(event) => setSelectedModelVersionId(event.target.value)} className="h-9 rounded-md border bg-background px-2">
+                <option value="">Selecciona versión</option>
+                {data.phase7.versions.map((version) => <option key={version.id} value={version.id}>{version.name} · {version.version}</option>)}
+              </select>
+            </label>
+            <button type="button" onClick={() => void logCurrentPredictions()} className="h-9 rounded-md border px-3 text-xs font-semibold">Registrar hasta 100 predicciones</button>
+          </div>
+          {modelNotice && <p role="status" className="text-xs text-muted-foreground lg:col-span-2">{modelNotice}</p>}
+        </div>
+      )}
       <p className="rounded-lg border bg-card p-4 text-xs text-muted-foreground">{data.phase7.retrainPlan}</p>
     </div>
   );

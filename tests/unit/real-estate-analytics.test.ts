@@ -71,9 +71,9 @@ describe("fase 1 — analítica descriptiva", () => {
 
   it("la tasa de cierre por fuente usa solo leads de esa fuente", () => {
     const rows: SourceLeadRow[] = [
-      { leadId: "l1", source: "referido", channel: "whatsapp", won: "won", amountCents: 100000, advisorId: "u_1" },
-      { leadId: "l2", source: "referido", channel: "whatsapp", won: "lost", amountCents: null, advisorId: "u_1" },
-      { leadId: "l3", source: "anuncio", channel: "instagram", won: "lost", amountCents: null, advisorId: "u_2" },
+      { leadId: "l1", source: "referido", channel: "whatsapp", won: true, amountCents: 100000, advisorId: "u_1" },
+      { leadId: "l2", source: "referido", channel: "whatsapp", won: false, amountCents: null, advisorId: "u_1" },
+      { leadId: "l3", source: "anuncio", channel: "instagram", won: false, amountCents: null, advisorId: "u_2" },
     ];
     const sources = buildSourceCloseRates(rows);
     expect(sources[0]).toMatchObject({ source: "referido", leads: 2, wins: 1, closeRatePct: 50, revenueCents: 100000 });
@@ -83,17 +83,17 @@ describe("fase 1 — analítica descriptiva", () => {
   it("la primera respuesta se mide desde el primer mensaje entrante y separa sin respuesta", () => {
     const rows: ConversationRow[] = [
       {
-        conversationId: "c1", channel: "whatsapp", won: "won", advisorId: "u_1",
+        conversationId: "c1", channel: "whatsapp", won: true, advisorId: "u_1",
         firstInboundAt: new Date("2026-01-01T00:00:00.000Z"),
         firstResponseAt: new Date("2026-01-01T00:30:00.000Z"),
       },
       {
-        conversationId: "c2", channel: "instagram", won: "lost", advisorId: "u_1",
+        conversationId: "c2", channel: "instagram", won: false, advisorId: "u_1",
         firstInboundAt: new Date("2026-01-02T00:00:00.000Z"),
         firstResponseAt: new Date("2026-01-03T02:00:00.000Z"),
       },
       {
-        conversationId: "c3", channel: "messenger", won: "lost", advisorId: "u_1",
+        conversationId: "c3", channel: "messenger", won: false, advisorId: "u_1",
         firstInboundAt: new Date("2026-01-03T00:00:00.000Z"),
         firstResponseAt: null,
       },
@@ -124,6 +124,8 @@ describe("fase 2 — valor del cliente y rentas", () => {
   const now = new Date("2026-06-01T00:00:00.000Z");
   const base = {
     name: "Cliente",
+    zoneOfInterest: null,
+    budget: null,
     purchases: 0,
     purchaseCents: 0,
     commissionCents: 0,
@@ -203,13 +205,15 @@ describe("fase 3 — precios y valor de propiedades", () => {
     expect(buildPriceVsClose([offer({ closedCents: null })])[0]?.avgDiscountPct).toBeNull();
   });
 
-  it("la señal de sobreprecio compara contra el promedio de la zona", () => {
+  it("la señal de sobreprecio compara contra el promedio de propiedades del mismo tipo y zona", () => {
     const rows = buildDaysOnMarket([
       property({ id: "p1", createdAt: new Date("2025-08-05T00:00:00.000Z") }),
       property({ id: "p2", createdAt: new Date("2026-05-22T00:00:00.000Z") }),
+      property({ id: "p4", type: "departamento", createdAt: new Date("2026-06-01T00:00:00.000Z") }),
       property({ id: "p3", zone: "Sur", createdAt: new Date("2026-01-20T00:00:00.000Z") }),
     ], now);
     expect(rows[0]?.overpricedSignal).toBe(true);
+    expect(rows.find((row) => row.propertyId === "p1")?.zoneAvgDays).toBe(155);
     expect(rows.find((row) => row.propertyId === "p3")?.zoneAvgDays).toBe(132);
   });
 
@@ -232,6 +236,9 @@ describe("fase 3 — precios y valor de propiedades", () => {
 describe("fase 4 — pronósticos", () => {
   const history = Array.from({ length: 6 }, (_, index) => ({
     month: `2026-${String(index + 1).padStart(2, "0")}`,
+    userId: null,
+    leads: (index + 1) * 4,
+    visits: index + 1,
     wins: index + 1,
     revenueCents: 100_000 * (index + 1),
   }));
@@ -243,6 +250,9 @@ describe("fase 4 — pronósticos", () => {
     for (const point of result.forecast) {
       expect(point.lowCents).toBeLessThan(point.baseCents);
       expect(point.highCents).toBeGreaterThan(point.baseCents);
+      expect(point.baseWins).toBeGreaterThan(0);
+      expect(point.baseLeads).toBeGreaterThan(point.baseWins);
+      expect(point.baseVisits).toBeGreaterThan(0);
     }
   });
 
@@ -295,7 +305,7 @@ describe("fase 5 — puntaje y recomendaciones", () => {
 
   it("las recomendaciones explican la razón y limitan el número", () => {
     const client = {
-      contactId: "c1", name: "Cliente", purchases: 1, purchaseCents: 1_000_000,
+      contactId: "c1", name: "Cliente", zoneOfInterest: "Norte", budget: "1,000,000", purchases: 1, purchaseCents: 1_000_000,
       commissionCents: 0, rentals: 0, mrrCents: 0, referrals: 0, lastActivityAt: null,
     };
     const properties = Array.from({ length: 5 }, (_, index) => ({
@@ -312,7 +322,7 @@ describe("fase 5 — puntaje y recomendaciones", () => {
 describe("fase 6 — experimentación", () => {
   const assignment = (over: Partial<import("@/server/real-estate-analytics/types").ExperimentAssignmentRow> = {}) => ({
     experimentId: "e1", experimentName: "Mensaje WhatsApp", metric: "respuesta",
-    variantId: "v1", label: "Control", isControl: true, entityId: "l1",
+    variantId: "v1", label: "Control", isControl: true, config: { type: "mensaje_whatsapp" }, entityId: "l1",
     outcome: false, outcomeCents: 0, ...over,
   });
 

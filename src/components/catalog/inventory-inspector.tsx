@@ -17,6 +17,9 @@ export type InventoryProduct = {
   name: string;
   tipo: "producto" | "inmueble";
   estado: (typeof INVENTARIO_ESTADOS)[number];
+  zone: string | null;
+  surfaceM2: number | null;
+  operation: string | null;
   description: string | null;
   caracteristicas: Record<string, string> | null;
   price: number;
@@ -82,15 +85,16 @@ export function InventoryInspector({
   const images = product.images.length ? product.images : product.primaryImage ? [product.primaryImage] : [];
   const currentImage = images[Math.min(activeImage, Math.max(images.length - 1, 0))];
   const isProperty = product.tipo === "inmueble";
-  const location = value(product, ["ubicación", "ubicacion", "location", "ciudad"]);
+  const location = product.zone ?? value(product, ["zona", "ubicación", "ubicacion", "location", "ciudad"]);
   const mapUrl = isProperty && location !== "—"
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
     : null;
   const assignedMember = members.find((member) => member.userId === product.assignedUserId);
   const advisor = assignedMember ? assignedMember.name || assignedMember.email : value(product, ["asesor", "advisor", "agente"]);
-  const operation = value(product, ["operación", "operacion", "operation"]);
+  const operationValue = product.operation ?? value(product, ["operación", "operacion", "operation"]);
+  const operation = operationValue === "venta" ? "Venta" : operationValue === "renta" ? "Renta" : operationValue;
   const propertySpecs: Array<{ Icon: LucideIcon; label: string; text: string }> = [
-    { Icon: Ruler, label: "Superficie", text: value(product, ["m²", "m2", "superficie"]) },
+    { Icon: Ruler, label: "Superficie", text: product.surfaceM2 == null ? value(product, ["m²", "m2", "superficie"]) : String(product.surfaceM2) },
     { Icon: BedDouble, label: "Recámaras", text: value(product, ["recámaras", "recamaras", "recs"]) },
     { Icon: Bath, label: "Baños", text: value(product, ["baños", "banos"]) },
     { Icon: Car, label: "Autos", text: value(product, ["autos", "estacionamiento"]) },

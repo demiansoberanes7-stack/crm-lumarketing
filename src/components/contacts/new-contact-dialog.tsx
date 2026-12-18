@@ -42,6 +42,8 @@ export function NewContactDialog({
   const [phone, setPhone] = useState("");
   const [tipo, setTipo] = useState<"cliente" | "prospecto">("cliente");
   const [source, setSource] = useState<SourceValue>("referido");
+  const [referredByContactId, setReferredByContactId] = useState("");
+  const [referrers, setReferrers] = useState<Array<{ id: string; name: string }>>([]);
   const [medium, setMedium] = useState("");
   const [mediumDetail, setMediumDetail] = useState("");
   const [notes, setNotes] = useState("");
@@ -81,6 +83,17 @@ export function NewContactDialog({
     void loadStages();
   }, [loadStages]);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/contacts?limit=200")
+      .then((response) => response.ok ? response.json() as Promise<{ contacts?: Array<{ id: string; name: string }> }> : null)
+      .then((data) => {
+        if (active && Array.isArray(data?.contacts)) setReferrers(data.contacts.filter((contact) => contact.name));
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
   async function guardar(borrador = false) {
     setSaving(true);
     setError(null);
@@ -92,6 +105,7 @@ export function NewContactDialog({
         name: name.trim() || undefined,
         phone: normalizeContactPhone(phone),
         source,
+        referredByContactId: source === "referido" ? referredByContactId || undefined : undefined,
         medium: medium || undefined,
         mediumDetail: mediumDetail || undefined,
         notes: notes.trim() || undefined,
@@ -246,6 +260,21 @@ export function NewContactDialog({
               </select>
             </div>
           </div>
+
+          {source === "referido" && (
+            <div className="space-y-1.5">
+              <label className="form-dialog-label block" htmlFor="nc-referrer">¿Quién lo refirió? (opcional)</label>
+              <select
+                id="nc-referrer"
+                value={referredByContactId}
+                onChange={(event) => setReferredByContactId(event.target.value)}
+                className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
+              >
+                <option value="">No especificado</option>
+                {referrers.map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
+              </select>
+            </div>
+          )}
 
           <MediumPicker
             idPrefix="nc"

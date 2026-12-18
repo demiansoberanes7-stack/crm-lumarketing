@@ -661,7 +661,7 @@ async function persistOutbound(input: {
       updatedAt: now,
       // Primera respuesta saliente: se captura una sola vez. La fecha del
       // primer mensaje entrante se fija en la ingesta.
-      firstResponseAt: sql`coalesce(${schema.conversation.firstResponseAt}, ${now})`,
+      firstResponseAt: sql`case when ${schema.conversation.firstInboundAt} is not null then coalesce(${schema.conversation.firstResponseAt}, ${now}) else ${schema.conversation.firstResponseAt} end`,
     })
     .where(eq(schema.conversation.id, input.conversationId));
 

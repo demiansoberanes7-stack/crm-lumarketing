@@ -81,6 +81,9 @@ const postSchema = z.object({
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
   price: z.number().int().min(0),
   currency: z.string().default("MXN"),
+  zone: z.string().max(255).nullable().optional(),
+  surfaceM2: z.number().int().positive().nullable().optional(),
+  operation: z.enum(["venta", "renta"]).nullable().optional(),
 });
 
 /** POST — crear producto en catálogo */
@@ -112,6 +115,9 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
     commissionRateBps: body.data.commissionRateBps,
     price: body.data.price,
     currency: body.data.currency,
+    zone: body.data.zone ?? null,
+    surfaceM2: body.data.surfaceM2 ?? null,
+    operation: body.data.operation ?? null,
   });
 
   return Response.json({ ok: true, product: { id } }, { status: 201 });

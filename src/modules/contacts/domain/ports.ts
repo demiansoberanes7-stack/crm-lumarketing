@@ -35,6 +35,7 @@ export type ContactInsertValues = {
   creditType: string | null;
   budget: string | null;
   zoneOfInterest: string | null;
+  referredByContactId?: string | null;
   medium: string | null;
   mediumDetail: string | null;
   customerSince: Date | null;

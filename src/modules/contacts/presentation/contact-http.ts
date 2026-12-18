@@ -8,6 +8,7 @@ export type ContactWriteCode =
   | "phone"
   | "medium"
   | "member"
+  | "referrer"
   | "duplicate"
   | "no_stage"
   | "pipeline"

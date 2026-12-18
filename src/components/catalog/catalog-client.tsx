@@ -53,6 +53,9 @@ interface Product {
   name: string;
   tipo: "producto" | "inmueble";
   estado: (typeof INVENTARIO_ESTADOS)[number];
+  zone: string | null;
+  surfaceM2: number | null;
+  operation: string | null;
   description: string | null;
   caracteristicas: Record<string, string> | null;
   price: number;
@@ -166,11 +169,15 @@ function productCode(product: Product): string {
 }
 
 function productOperation(product: Product): string {
-  return charValue(product, ["operación", "operacion", "operation"]) ?? "Venta";
+  return product.operation === "renta"
+    ? "Renta"
+    : product.operation === "venta"
+      ? "Venta"
+      : charValue(product, ["operación", "operacion", "operation"]) ?? "Venta";
 }
 
 function productLocation(product: Product): string {
-  return charValue(product, ["ubicación", "ubicacion", "location", "ciudad"]) ?? "Sin ubicación";
+  return product.zone ?? charValue(product, ["zona", "ubicación", "ubicacion", "location", "ciudad"]) ?? "Sin ubicación";
 }
 
 function productAdvisor(product: Product, members: CrmMember[] = []): string {
@@ -276,6 +283,7 @@ const EMPTY_FORM = {
   code: "",
   categoria: "",
   operacion: "Venta",
+  zona: "",
   subtipo: "",
   financiamiento: "",
   ubicacion: "",
@@ -352,6 +360,11 @@ function stockPayload(value: string): number | null {
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
 }
 
+function surfaceM2Payload(value: string): number | null {
+  const parsed = Number(value.trim().replace(",", "."));
+  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
+}
+
 /** Acepta URLs escritas sin esquema y evita un 422 del servidor. */
 function websiteUrlPayload(value: string): string | null {
   const trimmed = value.trim();
@@ -383,6 +396,7 @@ const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   code: "Código",
   categoria: "Categoría",
   operacion: "Operación",
+  zona: "Zona",
   subtipo: "Subtipo",
   financiamiento: "Financiamiento",
   ubicacion: "Ubicación",
@@ -427,7 +441,8 @@ function formFromProduct(product: Product): FormState {
     estado: product.estado ?? "disponible",
     code: get("código", "codigo", "code") || inventoryCodeFromId(product.id),
     categoria: get("categoría", "categoria", "category"),
-    operacion: get("operación", "operacion", "operation") || "Venta",
+    operacion: product.operation === "renta" ? "Renta" : product.operation === "venta" ? "Venta" : get("operación", "operacion", "operation") || "Venta",
+    zona: product.zone ?? get("zona", "ubicación", "ubicacion", "location"),
     subtipo: get("subtipo", "tipo de propiedad", "property type"),
     financiamiento: get("financiamiento", "financiamiento", "financing"),
     ubicacion: get("ubicación", "ubicacion", "location") || [get("colonia"), get("ciudad")].filter(Boolean).join(", "),
@@ -447,7 +462,7 @@ function formFromProduct(product: Product): FormState {
     medioBanos: get("medios baños", "medio baño", "medios banos"),
     autos: get("autos", "estacionamiento"),
     niveles: get("niveles", "plantas"),
-    superficie: get("m²", "m2", "superficie"),
+    superficie: product.surfaceM2 == null ? get("m²", "m2", "superficie") : String(product.surfaceM2),
     terreno: get("superficie de terreno", "terreno", "m² de terreno"),
     construccion: get("superficie de construcción", "superficie construccion", "construcción", "construccion"),
     amenidades: get("amenidades", "amenities"),
@@ -686,6 +701,9 @@ export function CatalogClient({
           caracteristicas: Object.keys(characteristics).length > 0 ? characteristics : null,
           price: Number.isFinite(precio) && precio >= 0 ? Math.round(precio * 100) : 0,
           currency: form.moneda,
+          zone: form.tipo === "inmueble" ? form.zona.trim() || null : null,
+          surfaceM2: form.tipo === "inmueble" ? surfaceM2Payload(form.superficie) : null,
+          operation: form.tipo === "inmueble" ? form.operacion.toLowerCase() : null,
           shortDescription: form.shortDescription || null,
           websiteUrl: websiteUrlPayload(form.websiteUrl),
           stock: stockPayload(form.stock),
@@ -1259,6 +1277,11 @@ export function CatalogClient({
                     {form.tipo === "inmueble" && <section className="form-dialog-section space-y-4">
                       <h4 className="form-dialog-section-title">1. Ubicación de la propiedad</h4>
                       <LocationPicker value={locationValue} onChange={applyLocation} />
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-zona">Zona para análisis comparativo</Label>
+                        <Input id="prod-zona" value={form.zona} onChange={(e) => setForm((f) => ({ ...f, zona: e.target.value }))} placeholder="Ej. Centro, zona norte, Col. Roma" />
+                        <p className="text-[11px] text-muted-foreground">Usa el mismo nombre de zona en propiedades comparables.</p>
+                      </div>
                     </section>}
                     <section className="form-dialog-section space-y-4">
                       <h4 className="form-dialog-section-title">2. Tipo de propiedad y operación</h4>

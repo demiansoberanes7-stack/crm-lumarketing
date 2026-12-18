@@ -71,6 +71,7 @@ const createSchema = z.object({
   source: z
     .enum(["anuncio", "organico", "referido", "conocido", "compra", "otro"])
     .optional(),
+  referredByContactId: z.string().min(1).nullable().optional(),
   /** Alta desde la cartera Clientes: se conserva aunque su lead se archive. */
   isCustomer: z.boolean().optional(),
   /** Guarda una ficha incompleta sin teléfono ni lead; se completa desde Clientes. */

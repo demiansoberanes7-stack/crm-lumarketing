@@ -1,4 +1,5 @@
 import { safeDivide, safePercent } from "@/server/metrics/compute";
+import { getBusinessSettings } from "@/server/business-settings";
 import {
   buildAlerts,
   buildCustomerValues,
@@ -38,6 +39,7 @@ import {
   queryQualityCounts,
   queryRentals,
   querySourceLeads,
+  queryStageDefinitions,
   queryStageEvents,
   queryTargets,
 } from "./query";
@@ -71,7 +73,7 @@ export async function getRealEstateAnalytics(
   const window = buildWindow(period, now);
   const { admin, userId } = scope;
 
-  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers, monthly, targets, leadFeatures, experimentRows, qualityCounts, predictionLogs, versions] = await Promise.all([
+  const [events, sourceLeads, conversations, advisors, alerts, current, previous, customerRows, rentalRows, propertyRows, closedOffers, monthly, targets, leadFeatures, experimentRows, qualityCounts, predictionLogs, versions, businessSettings, stageDefinitions] = await Promise.all([
     queryStageEvents(organizationId, window, admin, userId),
     querySourceLeads(organizationId, window, admin, userId),
     queryConversations(organizationId, window, admin, userId),
@@ -83,16 +85,18 @@ export async function getRealEstateAnalytics(
     queryRentals(organizationId, admin, userId),
     queryProperties(organizationId, admin, userId),
     queryClosedOffers(organizationId, admin, userId),
-    queryMonthlyPerformance(organizationId, admin, userId),
+    queryMonthlyPerformance(organizationId, admin, userId, now),
     queryTargets(organizationId, admin, userId),
     queryLeadFeatures(organizationId, window, admin, userId),
     queryExperimentAssignments(organizationId, admin, userId),
-    queryQualityCounts(organizationId),
+    queryQualityCounts(organizationId, admin),
     queryPredictionLogs(organizationId, admin),
     queryModelVersions(organizationId, admin),
+    getBusinessSettings(organizationId),
+    queryStageDefinitions(organizationId),
   ]);
 
-  const funnel = buildFunnel(events);
+  const funnel = buildFunnel(events, stageDefinitions);
   const sources = buildSourceCloseRates(dedupe(sourceLeads));
   const response = buildResponseSummary(dedupe(conversations));
   const scorecards = buildAdvisorScorecards(advisors, new Map());
@@ -103,8 +107,23 @@ export async function getRealEstateAnalytics(
   const daysOnMarket = buildDaysOnMarket(propertyRows, now);
   const pricePerM2 = buildPricePerM2(propertyRows);
   const operations = buildOperationProfitability(closedOffers);
-  const forecast = buildForecast(monthly, targets, now);
-  const scoredLeads = scoreLeads(leadFeatures, now);
+  const teamHistory = monthly.filter((point) => point.userId === null);
+  const forecast = buildForecast(teamHistory, targets.filter((target) => target.userId === null), now);
+  const advisorIds = [...new Set([
+    ...monthly.flatMap((point) => point.userId ? [point.userId] : []),
+    ...targets.flatMap((target) => target.userId ? [target.userId] : []),
+  ])];
+  const advisorForecasts = advisorIds.map((advisorId) => {
+    const points = monthly.filter((point) => point.userId === advisorId);
+    const advisorTargets = targets.filter((target) => target.userId === advisorId);
+    return { userId: advisorId, data: buildForecast(points, advisorTargets, now) };
+  });
+  forecast.advisorForecasts = advisorForecasts.map((item) => ({ userId: item.userId, forecast: item.data.forecast }));
+  forecast.goals = [...forecast.goals, ...advisorForecasts.flatMap((item) => item.data.goals)];
+  const scoredLeads = scoreLeads(leadFeatures.map((lead) => ({
+    ...lead,
+    rateBps: lead.rateBps ?? businessSettings.commissionRateBps,
+  })), now);
   const baselineRate = safeDivide(scoredLeads.filter((lead) => lead.won).length, scoredLeads.length);
   const evaluation = evaluateModel(scoredLeads, baselineRate);
   const followUpToday = [...scoredLeads].filter((lead) => !lead.won).sort((a, b) => b.expectedValueCents - a.expectedValueCents).slice(0, 20);

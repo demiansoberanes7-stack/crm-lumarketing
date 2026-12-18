@@ -30,6 +30,7 @@ export type CreateContactUseCaseInput = {
   creditType?: string | null;
   budget?: string | null;
   zoneOfInterest?: string | null;
+  referredByContactId?: string | null;
   medium?: unknown;
   mediumDetail?: unknown;
   stageId?: string;
@@ -47,7 +48,7 @@ export type CreateContactResult =
     }
   | {
       ok: false;
-      code: "medium" | "duplicate" | "no_stage" | "pipeline" | "member" | "phone" | "name";
+      code: "medium" | "duplicate" | "no_stage" | "pipeline" | "member" | "referrer" | "phone" | "name";
       message: string;
       contact?: { id: string; name: string } | null;
     };
@@ -70,6 +71,10 @@ export async function createContact(
     await contactEffects.validateMember(ctx.organizationId, input.assignedUserId);
   } catch {
     return { ok: false, code: "member", message: "El responsable debe pertenecer a este equipo." };
+  }
+  if (input.referredByContactId) {
+    const referrer = await contactRepository.findById(ctx.organizationId, input.referredByContactId);
+    if (!referrer) return { ok: false, code: "referrer", message: "El contacto referente debe pertenecer a este negocio." };
   }
 
   const phoneRule = normalizeContactPhoneForSave(input.phone, draft);
@@ -105,6 +110,7 @@ export async function createContact(
     creditType: input.creditType ?? null,
     budget: input.budget ?? null,
     zoneOfInterest: input.zoneOfInterest ?? null,
+    referredByContactId: input.referredByContactId ?? null,
     medium: medium.medium,
     mediumDetail: medium.mediumDetail,
     customerSince: input.isCustomer ? new Date() : null,

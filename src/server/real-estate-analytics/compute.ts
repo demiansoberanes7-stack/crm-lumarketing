@@ -40,8 +40,10 @@ export function median(values: number[]): number | null {
  * `position`. La permanencia se reconstruye con el siguiente evento del mismo
  * lead; es media, no mediana, para que la acción sugerida sea explicable.
  */
-export function buildFunnel(events: StageEventRow[]): Phase1Data["funnel"] {
+export function buildFunnel(events: StageEventRow[], definitions: import("./types").StageDefinition[] = []): Phase1Data["funnel"] {
   const byStage = new Map<string, StageEventRow[]>();
+  const byDefinition = new Map(definitions.map((stage) => [stage.id, stage]));
+  for (const stage of definitions) byStage.set(stage.id, []);
   for (const event of events) {
     const key = event.stageId ?? "sin_etapa";
     const bucket = byStage.get(key) ?? [];
@@ -68,13 +70,14 @@ export function buildFunnel(events: StageEventRow[]): Phase1Data["funnel"] {
   }
   const stages = [...byStage.entries()]
     .map(([stageId, stageEvents]) => {
-      const sample = stageEvents[0]!;
+      const sample = stageEvents[0];
+      const definition = byDefinition.get(stageId);
       const values = durations.get(stageId) ?? [];
       return {
         stageId,
-        stageName: sample.stageName,
-        stageKind: sample.stageKind,
-        stagePosition: sample.stagePosition,
+        stageName: sample?.stageName ?? definition?.name ?? "Etapa",
+        stageKind: sample?.stageKind ?? definition?.kind ?? "open",
+        stagePosition: sample?.stagePosition ?? definition?.position ?? 0,
         leads: new Set(stageEvents.map((event) => event.leadId)).size,
         avgDaysInStage: values.length
           ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10
@@ -107,7 +110,7 @@ export function buildSourceCloseRates(leads: SourceLeadRow[]) {
   }
   return [...groups.entries()]
     .map(([source, rows]) => {
-      const wins = rows.filter((row) => row.won === "won").length;
+      const wins = rows.filter((row) => row.won).length;
       return {
         source,
         leads: rows.length,
@@ -135,8 +138,8 @@ export function buildResponseSummary(rows: ConversationRow[]) {
     answered++;
       if (value <= 60) {
         withinHour++;
-        if (row.won === "won") wonWithinHour++;
-      } else if (row.won === "won") {
+        if (row.won) wonWithinHour++;
+      } else if (row.won) {
         wonAfterHour++;
       }
   }
@@ -270,25 +273,26 @@ export function buildPriceVsClose(
   });
 }
 
-/** Fase 3 — días en mercado y señal de sobreprecio frente al promedio de la zona. */
+/** Fase 3 — días en mercado y señal de sobreprecio frente a propiedades del mismo tipo y zona. */
 export function buildDaysOnMarket(
   properties: import("./types").PropertyRow[],
   now = new Date()
 ): import("./types").Phase3Data["daysOnMarket"] {
   const zoneDays = new Map<string, number[]>();
   for (const property of properties) {
-    const key = property.zone ?? "sin_zona";
+    const key = `${property.zone ?? "sin_zona"}|${property.type}`;
     const bucket = zoneDays.get(key) ?? [];
     bucket.push((now.getTime() - property.createdAt.getTime()) / DAY_MS);
     zoneDays.set(key, bucket);
   }
   return properties.map((property) => {
     const days = Math.max(0, Math.round((now.getTime() - property.createdAt.getTime()) / DAY_MS));
-    const values = zoneDays.get(property.zone ?? "sin_zona") ?? [];
+    const values = zoneDays.get(`${property.zone ?? "sin_zona"}|${property.type}`) ?? [];
     const zoneAvg = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
     return {
       propertyId: property.id,
       name: property.name,
+      type: property.type,
       zone: property.zone,
       days,
       zoneAvgDays: zoneAvg == null ? null : Math.round(zoneAvg),
@@ -344,76 +348,126 @@ export function buildForecast(
   now = new Date(),
   horizon = 3
 ): import("./types").Phase4Data {
-  const sorted = [...history].sort((a, b) => a.month.localeCompare(b.month));
-  const values = sorted.map((row) => row.revenueCents);
-  const moving = values.map((_, index) => {
-    const window = values.slice(Math.max(0, index - 2), index + 1);
+  const aggregated = new Map<string, import("./types").MonthlyPoint>();
+  for (const row of history) {
+    const key = row.month;
+    const current = aggregated.get(key) ?? { ...row, revenueCents: 0, wins: 0, leads: 0, visits: 0 };
+    current.revenueCents += row.revenueCents;
+    current.wins += row.wins;
+    current.leads += row.leads;
+    current.visits += row.visits;
+    aggregated.set(key, current);
+  }
+  const source = [...aggregated.values()].sort((a, b) => a.month.localeCompare(b.month));
+  const months: string[] = [];
+  if (source.length) {
+    let cursor = new Date(`${source[0]!.month}-01T00:00:00.000Z`);
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    while (cursor <= end) {
+      months.push(cursor.toISOString().slice(0, 7));
+      cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1));
+    }
+  }
+  const byMonth = new Map(source.map((row) => [row.month, row]));
+  const sorted = months.map((month) => byMonth.get(month) ?? {
+    month, userId: null, wins: 0, revenueCents: 0, leads: 0, visits: 0,
+  });
+  const movingFor = (key: "revenueCents" | "wins" | "leads" | "visits") => sorted.map((_, index) => {
+    const window = sorted.slice(Math.max(0, index - 2), index + 1).map((row) => row[key]);
     return window.reduce((sum, value) => sum + value, 0) / window.length;
   });
-
-  const seasonBuckets = new Map<string, number[]>();
-  sorted.forEach((row, index) => {
-    const base = moving[index] ?? 0;
-    if (base <= 0) return;
-    const key = row.month.slice(5);
-    const bucket = seasonBuckets.get(key) ?? [];
-    bucket.push(row.revenueCents / base);
-    seasonBuckets.set(key, bucket);
+  const series = {
+    revenueCents: movingFor("revenueCents"),
+    wins: movingFor("wins"),
+    leads: movingFor("leads"),
+    visits: movingFor("visits"),
+  };
+  const factorFor = (key: keyof typeof series) => {
+    const ratios = new Map<string, number[]>();
+    sorted.forEach((row, index) => {
+      const base = series[key][index] ?? 0;
+      const actual = row[key];
+      if (base <= 0) return;
+      const monthKey = row.month.slice(5);
+      const bucket = ratios.get(monthKey) ?? [];
+      bucket.push(actual / base);
+      ratios.set(monthKey, bucket);
+    });
+    return ratios;
+  };
+  const ratioMaps = {
+    revenueCents: factorFor("revenueCents"),
+    wins: factorFor("wins"),
+    leads: factorFor("leads"),
+    visits: factorFor("visits"),
+  };
+  const monthKeys = [...new Set(sorted.map((row) => row.month.slice(5)))].sort();
+  const seasonality = monthKeys.map((month) => {
+    const avg = (map: Map<string, number[]>) => {
+      const values = map.get(month) ?? [];
+      return values.length ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 100) / 100 : 1;
+    };
+    return {
+      month,
+      revenueFactor: avg(ratioMaps.revenueCents),
+      winsFactor: avg(ratioMaps.wins),
+      leadsFactor: avg(ratioMaps.leads),
+      visitsFactor: avg(ratioMaps.visits),
+      samples: ratioMaps.revenueCents.get(month)?.length ?? 0,
+    };
   });
-  const seasonality = [...seasonBuckets.entries()].map(([month, ratios]) => ({
-    month,
-    factor: Math.round((ratios.reduce((sum, value) => sum + value, 0) / ratios.length) * 100) / 100,
-    samples: ratios.length,
-  }));
-
-  const deviations = sorted
-    .map((row, index) => {
-      const base = moving[index] ?? 0;
-      return base > 0 ? Math.abs(row.revenueCents - base) / base : null;
-    })
-    .filter((value): value is number => value != null);
-  const mad = deviations.length
-    ? deviations.reduce((sum, value) => sum + value, 0) / deviations.length
-    : 0.3;
+  const deviations = sorted.map((row, index) => {
+    const base = series.revenueCents[index] ?? 0;
+    return base > 0 ? Math.abs(row.revenueCents - base) / base : null;
+  }).filter((value): value is number => value != null);
+  const mad = deviations.length ? deviations.reduce((sum, value) => sum + value, 0) / deviations.length : 0.3;
   const uncertainty = Math.max(0.1, Math.min(0.6, mad || 0.3));
-  const base = moving.length ? moving[moving.length - 1]! : 0;
-
+  const last = sorted.length - 1;
+  const baseRevenue = series.revenueCents[last] ?? 0;
+  const baseWins = series.wins[last] ?? 0;
+  const baseLeads = series.leads[last] ?? 0;
+  const baseVisits = series.visits[last] ?? 0;
   const forecast = Array.from({ length: horizon }, (_, index) => {
     const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + index + 1, 1));
     const month = date.toISOString().slice(0, 7);
-    const factor = seasonality.find((item) => item.month === month.slice(5))?.factor ?? 1;
-    const projected = Math.round(base * factor);
-    const target = targets.find((item) => item.userId === null && item.month === month)?.targetCents ?? null;
+    const factor = seasonality.find((item) => item.month === month.slice(5));
+    const revenue = Math.round(baseRevenue * (factor?.revenueFactor ?? 1));
+    const wins = Math.round(baseWins * (factor?.winsFactor ?? 1));
+    const leads = Math.round(baseLeads * (factor?.leadsFactor ?? 1));
+    const visits = Math.round(baseVisits * (factor?.visitsFactor ?? 1));
+    const target = targets.find((item) => item.month === month)?.targetCents ?? null;
     return {
       month,
-      baseCents: projected,
-      lowCents: Math.round(projected * (1 - uncertainty)),
-      highCents: Math.round(projected * (1 + uncertainty)),
+      baseCents: revenue,
+      lowCents: Math.round(revenue * (1 - uncertainty)),
+      highCents: Math.round(revenue * (1 + uncertainty)),
+      baseWins: wins,
+      lowWins: Math.max(0, Math.floor(wins * (1 - uncertainty))),
+      highWins: Math.ceil(wins * (1 + uncertainty)),
+      baseLeads: leads,
+      baseVisits: visits,
       targetCents: target,
-      projectedPct: target && target > 0 ? safePercent(projected, target) : null,
+      projectedPct: target && target > 0 ? safePercent(revenue, target) : null,
     };
   });
-
-  const goals = targets
-    .filter((item) => forecast.some((point) => point.month === item.month))
-    .map((item) => {
-      const projected = forecast.find((point) => point.month === item.month)?.baseCents ?? 0;
-      return {
-        scope: item.userId ? ("asesor" as const) : ("equipo" as const),
-        userId: item.userId,
-        month: item.month,
-        targetCents: item.targetCents,
-        projectedCents: projected,
-        projectedPct: safePercent(projected, item.targetCents),
-      };
-    });
-
+  const goals = targets.filter((item) => forecast.some((point) => point.month === item.month)).map((item) => {
+    const projected = forecast.find((point) => point.month === item.month)?.baseCents ?? 0;
+    return {
+      scope: item.userId ? ("asesor" as const) : ("equipo" as const),
+      userId: item.userId,
+      month: item.month,
+      targetCents: item.targetCents,
+      projectedCents: projected,
+      projectedPct: safePercent(projected, item.targetCents),
+    };
+  });
   return {
     history: sorted,
     forecast,
+    advisorForecasts: [],
     seasonality,
     goals,
-    method: "media_movil_3 + factor_estacional + rango MAD; sin modelos complejos hasta mejora demostrable",
+    method: "media_movil_3 + factor_estacional por métrica + rango MAD; sin modelos complejos hasta mejora demostrable",
   };
 }
 
@@ -505,8 +559,18 @@ export function recommendProperties(
       .filter((property) => property.status === "disponible")
       .map((property) => {
         const idealPrice = client.mrrCents * 12 + client.purchaseCents;
+        const budgetDigits = client.budget?.replace(/[^0-9]/g, "") ?? "";
+        const budgetCents = budgetDigits ? Number(budgetDigits) * 100 : 0;
         let score = 0;
         const reasons: string[] = [];
+        if (client.zoneOfInterest && property.zone && client.zoneOfInterest.toLocaleLowerCase().includes(property.zone.toLocaleLowerCase())) {
+          score += 3;
+          reasons.push("zona solicitada");
+        }
+        if (property.priceCents > 0 && budgetCents > 0 && property.priceCents <= budgetCents && property.priceCents >= budgetCents * 0.7) {
+          score += 2;
+          reasons.push("dentro de presupuesto");
+        }
         if (property.priceCents > 0 && idealPrice > 0) {
           const ratio = idealPrice / property.priceCents;
           if (ratio >= 0.6 && ratio <= 1.5) {
@@ -559,17 +623,24 @@ export function analyzeExperiments(
       bucket.push(row);
       byVariant.set(row.variantId, bucket);
     }
-    const control = [...byVariant.values()].find((group) => group.some((row) => row.isControl));
-    const controlRate = control && control.length
-      ? safePercent(control.filter((row) => row.outcome === true).length, control.length)
+    const control = [...byVariant.values()].find((group) => group[0]?.isControl);
+    const controlObserved = control?.filter((row) => row.entityId != null && row.outcome != null) ?? [];
+    const controlRate = controlObserved.length
+      ? safePercent(controlObserved.filter((row) => row.outcome === true).length, controlObserved.length)
       : null;
     const variants = [...byVariant.entries()].map(([variantId, group]) => {
-      const conversions = group.filter((row) => row.outcome === true).length;
-      const ratePct = safePercent(conversions, group.length);
-      const withCents = group.filter((row) => row.outcomeCents != null);
+      const assignmentsWithEntity = group.filter((row) => row.entityId != null);
+      const observed = assignmentsWithEntity.filter((row) => row.outcome != null);
+      const conversions = observed.filter((row) => row.outcome === true).length;
+      const ratePct = safePercent(conversions, observed.length);
+      const withCents = observed.filter((row) => row.outcomeCents != null);
       return {
+        variantId,
         label: group[0]!.label,
-        samples: group.length,
+        isControl: group[0]!.isControl,
+        config: group[0]!.config,
+        samples: assignmentsWithEntity.length,
+        observed: observed.length,
         conversions,
         ratePct,
         avgOutcomeCents: withCents.length
@@ -578,10 +649,9 @@ export function analyzeExperiments(
         liftPct: controlRate != null && ratePct != null && controlRate > 0
           ? safePercent(ratePct - controlRate, controlRate)
           : null,
-        variantId,
       };
-    }).map(({ variantId: _variantId, ...rest }) => rest);
-    const reliable = variants.every((variant) => variant.samples >= requiredPerVariant);
+    });
+    const reliable = variants.every((variant) => variant.samples >= requiredPerVariant && variant.observed >= requiredPerVariant);
     return {
       experimentId,
       name: sample.experimentName,
@@ -591,7 +661,7 @@ export function analyzeExperiments(
       requiredPerVariant,
       warning: reliable
         ? null
-        : `Muestra insuficiente: se requieren ${requiredPerVariant} asignaciones por variante antes de concluir.`,
+        : `Muestra insuficiente: se requieren ${requiredPerVariant} asignaciones y resultados por variante antes de concluir.`,
     };
   });
 }
