@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { parseBody, withPermission } from "@/lib/api";
-import { advisorPortalSlug, normalizeWhatsappNumber } from "@/lib/advisor-portal";
+import { advisorPortalSlug, normalizeWebsiteOrigin, normalizeWhatsappNumber } from "@/lib/advisor-portal";
 import { listProjectMembers, validateProjectMember } from "@/server/projects/members";
 import { ensureAdvisorPortalSchema } from "@/server/advisor-portal/schema";
-import { listAdvisorPortals, saveAdvisorPortal } from "@/server/advisor-portal/service";
+import { getAdvisorPortal, listAdvisorPortals, saveAdvisorPortal, updateAdvisorWebLink } from "@/server/advisor-portal/service";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,7 @@ const portalSchema = z.object({
   description: z.string().trim().max(1200),
   photoPath: z.string().regex(/^advisor\/photo-advisor-[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/).nullable(),
   logoPath: z.string().regex(/^logo-advisor-[A-Za-z0-9_-]+\.(?:jpg|png)$/).nullable(),
+  websiteOrigin: z.string().trim().max(255),
   whatsappNumber: z.string().max(24),
   whatsappMessage: z.string().trim().min(1).max(300),
   showProperties: z.boolean(),
@@ -34,7 +35,12 @@ export const GET = withPermission("settings:access", async (session) => {
   const byUser = new Map(portals.map((portal) => [portal.userId, portal]));
   return Response.json({ members: members.map((member) => ({
     ...member,
-    portal: byUser.get(member.userId) ?? null,
+    portal: (() => {
+      const portal = byUser.get(member.userId);
+      if (!portal) return null;
+      const { webLinkTokenHash, ...safePortal } = portal;
+      return { ...safePortal, websiteOrigin: portal.websiteOrigin ?? "", webLinkConfigured: Boolean(webLinkTokenHash) };
+    })(),
   })) });
 });
 
@@ -42,13 +48,31 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
   await ensureAdvisorPortalSchema();
   const body = await parseBody(req, portalSchema);
   if (!body.ok) return body.response;
+  let websiteOrigin = "";
+  try {
+    websiteOrigin = body.data.websiteOrigin ? normalizeWebsiteOrigin(body.data.websiteOrigin) : "";
+  } catch (error) {
+    return Response.json({ error: { code: "invalid_site", message: error instanceof Error ? error.message : "Dominio web no válido." } }, { status: 422 });
+  }
   try {
     await validateProjectMember(session.organizationId, body.data.userId);
+    const previousPortal = await getAdvisorPortal(session.organizationId, body.data.userId);
     await saveAdvisorPortal(session.organizationId, {
       ...body.data,
+      websiteOrigin,
       slug: body.data.slug || advisorPortalSlug(body.data.userId),
       whatsappNumber: normalizeWhatsappNumber(body.data.whatsappNumber),
     });
+    if (previousPortal?.webLinkTokenHash && (
+      previousPortal.websiteOrigin !== (websiteOrigin || null)
+      || previousPortal.slug !== body.data.slug
+    )) {
+      await updateAdvisorWebLink(session.organizationId, body.data.userId, {
+        websiteOrigin: websiteOrigin || null,
+        tokenHash: null,
+        tokenPrefix: null,
+      });
+    }
   } catch {
     return Response.json({ error: { code: "invalid_portal", message: "No se pudo guardar el catálogo. Verifica que el slug no esté asignado a otro asesor." } }, { status: 422 });
   }

@@ -111,8 +111,8 @@ final class Lumark_Connect_Client {
         $result = self::request('api/connect/v1/integrations', [], true, $base, $key);
         if (!$result['ok']) return $result;
         $body = $result['body'];
-        if (($body['protocol'] ?? '') !== 'lumark-connect' || empty($body['apiVersion'])) {
-            return self::error(__('El servidor no responde al protocolo Lumark Connect.', 'lumark-connect'));
+            if (($body['protocol'] ?? '') !== 'lumark-connect' || empty($body['apiVersion'])) {
+                return self::error(__('El servidor no responde al protocolo WordPress Connect.', 'lumark-connect'));
         }
         $integration = (array) ($body['integration'] ?? []);
         if (empty($integration['publicId'])) return self::error(__('Respuesta de integración incompleta.', 'lumark-connect'));

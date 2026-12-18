@@ -29,7 +29,7 @@ final class Lumark_Connect_Admin {
     }
 
     public function menu(): void {
-        add_menu_page(__('Lumark Connect', 'lumark-connect'), __('Lumark Connect', 'lumark-connect'),
+        add_menu_page(__('WordPress Connect', 'lumark-connect'), __('WordPress Connect', 'lumark-connect'),
             'manage_options', self::SLUG, [$this, 'page'], 'dashicons-admin-links', 58);
     }
 
@@ -229,7 +229,7 @@ final class Lumark_Connect_Admin {
             return;
         }
         echo '<header class="lumark-header">';
-        echo '<div><p class="lumark-eyebrow">INTEGRACIÓN OFICIAL · LUMARK CRM</p><h1>Lumark Connect</h1>'
+        echo '<div><p class="lumark-eyebrow">INTEGRACIÓN OFICIAL · LUMARK CRM</p><h1>WordPress Connect</h1>'
             . '<p class="lumark-lead">Los catálogos seleccionados de cada instancia Lumark CRM, sincronizados de forma segura.</p></div>';
         echo '<span class="lumark-pill">' . esc_html($this->status_label()) . '</span></header>';
         echo '<nav class="lumark-tabs">';
@@ -279,7 +279,7 @@ final class Lumark_Connect_Admin {
     }
 
     private function welcome(): void {
-        echo '<header class="lumark-header"><div><p class="lumark-eyebrow">LUMARK CONNECT</p>'
+        echo '<header class="lumark-header"><div><p class="lumark-eyebrow">WORDPRESS CONNECT</p>'
             . '<h1>Conecta tu sitio con Lumark CRM</h1>'
             . '<p class="lumark-lead">Conecta los inventarios que cada dueño haya autorizado para publicar en tu sitio.</p></div></header>';
         if (isset($_GET['lc_notice'])) {
@@ -294,7 +294,7 @@ final class Lumark_Connect_Admin {
         echo '<h2>Conectar con Lumark CRM</h2>';
         echo '<label>Clave de conexión<input type="text" name="connection_key" required autocomplete="off" placeholder="lmk1...." value=""></label>';
         echo '<button type="submit" class="button button-primary button-hero">' . esc_html__('Conectar con Lumark CRM', 'lumark-connect') . '</button>';
-        echo '<p class="lumark-hint">' . esc_html__('Obtén la clave en Lumark CRM → Configuración → Integraciones → Lumark Connect.', 'lumark-connect') . '</p>';
+        echo '<p class="lumark-hint">' . esc_html__('Obtén la clave en Lumark CRM → Configuración → Integraciones → WordPress Connect.', 'lumark-connect') . '</p>';
         echo '</form>';
         echo '<aside class="lumark-guide"><h2>Cómo empezar</h2><ol>'
             . '<li>Descarga el plugin desde el CRM e instálalo aquí.</li>'

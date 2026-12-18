@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { formatMoneyCents } from "@/lib/money";
 import { advisorPortalPath, advisorWhatsappUrl, parseAdvisorPortalPath } from "@/lib/advisor-portal";
@@ -11,16 +12,22 @@ import { listProjectMembers } from "@/server/projects/members";
 import { getBusinessSettings } from "@/server/business-settings";
 import { ensureAdvisorPortalSchema } from "@/server/advisor-portal/schema";
 import { getAdvisorPortalBySlug } from "@/server/advisor-portal/service";
+import { originFromReferer, verifyWebLinkCode } from "@/server/advisor-portal/web-link";
 import styles from "./catalog.module.css";
 
 export const dynamic = "force-dynamic";
 
-async function loadPortal(pathSlug: string) {
+async function loadPortal(pathSlug: string, embedCode?: string, referer?: string | null) {
   const parsed = parseAdvisorPortalPath(pathSlug);
   if (!parsed) return null;
   await ensureAdvisorPortalSchema();
   const portal = await getAdvisorPortalBySlug(parsed.organizationId, parsed.slug);
   if (!portal) return null;
+  if (embedCode && (
+    !verifyWebLinkCode(embedCode, portal.webLinkTokenHash)
+    || !portal.websiteOrigin
+    || originFromReferer(referer ?? null) !== portal.websiteOrigin
+  )) return null;
   const [members, rows, business] = await Promise.all([
     listProjectMembers(parsed.organizationId),
     listCatalogProducts(parsed.organizationId, { assignedUserId: portal.userId, limit: 500 }),
@@ -44,9 +51,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default async function AdvisorCatalogPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const data = await loadPortal(slug);
+export default async function AdvisorCatalogPage({ params, searchParams }: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ embed?: string | string[] }>;
+}) {
+  const [{ slug }, query, requestHeaders] = await Promise.all([params, searchParams, headers()]);
+  const embedCode = typeof query.embed === "string" ? query.embed : undefined;
+  const data = await loadPortal(slug, embedCode, requestHeaders.get("referer"));
   if (!data) notFound();
   const { parsed, portal, member, products, images, business } = data;
   const photoUrl = portal.photoPath ? catalogImageUrl(parsed.organizationId, portal.photoPath) : null;

@@ -1,5 +1,5 @@
 /**
- * Lumark Connect — catálogo de permisos y política de publicación.
+ * WordPress Connect (protocolo lumark-connect) — permisos y política de publicación.
  *
  * El CRM los concede; WordPress solo puede activar lo concedido. Las claves
  * pueden limitar aún más su propio conjunto, pero nunca ampliarlo.

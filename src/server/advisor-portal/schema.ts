@@ -22,6 +22,9 @@ export function ensureAdvisorPortalSchema(): Promise<void> {
           description text NOT NULL DEFAULT '',
           photo_path varchar(255),
           logo_path varchar(255),
+          website_origin varchar(255),
+          web_link_token_hash varchar(64),
+          web_link_token_prefix varchar(16),
           whatsapp_number varchar(24) NOT NULL DEFAULT '',
           whatsapp_message varchar(300) NOT NULL DEFAULT 'Hola, me interesa {producto} ({codigo}).',
           show_properties boolean NOT NULL DEFAULT true,
@@ -32,6 +35,10 @@ export function ensureAdvisorPortalSchema(): Promise<void> {
           CONSTRAINT advisor_portal_org_slug_uq UNIQUE (organization_id, slug)
         )
       `);
+      await db.execute(sql`ALTER TABLE advisor_portal ADD COLUMN IF NOT EXISTS website_origin varchar(255)`);
+      await db.execute(sql`ALTER TABLE advisor_portal ADD COLUMN IF NOT EXISTS web_link_token_hash varchar(64)`);
+      await db.execute(sql`ALTER TABLE advisor_portal ADD COLUMN IF NOT EXISTS web_link_token_prefix varchar(16)`);
+      await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS advisor_portal_web_link_token_hash_uq ON advisor_portal (web_link_token_hash)`);
     })().catch((error) => {
       ready = null;
       throw error;

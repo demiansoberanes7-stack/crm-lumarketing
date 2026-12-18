@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, Copy, Download, Globe2, Loader2, ShieldCheck } from "lucide-react";
 import { CONNECT_DEFAULT_FIELDS, CONNECT_DEFAULT_PERMISSIONS } from "@/lib/connect/contract";
+import { IntegrationModeSelector } from "@/components/settings/integration-mode-selector";
 
 type Integration = {
   id: string; publicId: string; name: string; siteUrl: string; environment: string;
@@ -162,7 +163,7 @@ export function IntegrationsClient() {
       if (!res.ok || !data?.plugin || !Array.isArray(data?.integrations)) {
         const message = res.status === 401 ? "Tu sesión no está activa. Vuelve a iniciar sesión en el CRM."
           : res.status === 403 ? "Solo el propietario de la organización puede administrar integraciones."
-          : data?.error?.code === "connect_schema_missing" ? "La base del CRM necesita la migración 0101 de Lumark Connect."
+          : data?.error?.code === "connect_schema_missing" ? "La base del CRM necesita la migración 0101 de WordPress Connect."
           : !res.ok ? "El servidor del CRM no pudo cargar las integraciones. Reintenta."
           : "La respuesta del CRM no corresponde a esta versión del panel.";
         setState(null);
@@ -214,20 +215,23 @@ export function IntegrationsClient() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-text-3">Integraciones · WordPress</p>
-          <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold">Lumark Connect <ShieldCheck size={20} className="text-brand-text" /></h1>
-          <p className="mt-1 max-w-2xl text-sm text-text-2">Escribe la URL de tu sitio WordPress y genera una clave. Pega esa clave en el plugin y listo.</p>
+          <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold">WordPress Connect <ShieldCheck size={20} className="text-brand-text" /></h1>
+          <p className="mt-1 max-w-2xl text-sm text-text-2">Conecta tus sitios WordPress con claves independientes, permisos y reglas de publicación por sitio.</p>
         </div>
-        {state?.plugin.downloadUrl ? (
-          <a href={state.plugin.downloadUrl} download className="inline-flex items-center gap-2 rounded-sm border px-4 py-2 text-sm font-semibold">
-            <Download size={16} /> Descargar plugin
-          </a>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <IntegrationModeSelector mode="wordpress" />
+          {state?.plugin.downloadUrl ? (
+            <a href={state.plugin.downloadUrl} download className="inline-flex items-center gap-2 rounded-sm border px-4 py-2 text-sm font-semibold">
+              <Download size={16} /> Descargar plugin
+            </a>
+          ) : null}
+        </div>
       </header>
 
       {error ? <div role="alert" className="flex items-center gap-2 rounded-sm border border-red-300 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={16} />{error}</div> : null}
       {notice ? <div role="status" className="flex items-center gap-2 rounded-sm border border-green-300 bg-green-50 p-3 text-sm text-green-700"><Check size={16} />{notice}</div> : null}
       {loadError ? <div role="alert" className="space-y-2 rounded-sm border p-3 text-sm"><p>{loadError}</p><button type="button" onClick={() => void load()} className="rounded-sm border px-3 py-1">Reintentar</button></div> : null}
-      {loading && !state && !loadError ? <div role="status" className="flex items-center gap-2 p-8 text-sm text-text-2"><Loader2 className="animate-spin" size={16} />Cargando Lumark Connect…</div> : null}
+      {loading && !state && !loadError ? <div role="status" className="flex items-center gap-2 p-8 text-sm text-text-2"><Loader2 className="animate-spin" size={16} />Cargando WordPress Connect…</div> : null}
 
       {state ? (
         <>
@@ -285,7 +289,7 @@ export function IntegrationsClient() {
           {credentials ? (
             <section className="rounded-md border border-green-300 bg-green-50 p-5">
               <h2 className="text-lg font-semibold text-green-800">Tu clave de conexión</h2>
-              <p className="mt-1 text-sm text-green-800">Cópiala y pégala en WordPress → Lumark Connect → Clave de conexión. No necesitas copiar la URL del CRM.</p>
+              <p className="mt-1 text-sm text-green-800">Cópiala y pégala en WordPress → WordPress Connect → Clave de conexión. No necesitas copiar la URL del CRM.</p>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-green-300 bg-white p-3">
                 <code className="break-all text-sm">{credentials.connectionKey}</code>
                 <button onClick={() => void copy(credentials.connectionKey, "Clave de conexión")} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text">

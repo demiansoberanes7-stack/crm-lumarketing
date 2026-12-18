@@ -118,7 +118,7 @@ const prefixes = {
   mcpToken: "mcpt",
   mcpClient: "mcpcl",
   mcpAudit: "mcpa",
-  // Lumark Connect — integraciones WordPress
+  // WordPress Connect — integraciones WordPress
   connectIntegration: "ci",
   connectApiKey: "cik",
   connectEvent: "cie",

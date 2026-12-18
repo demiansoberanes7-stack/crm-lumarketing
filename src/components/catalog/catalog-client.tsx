@@ -1186,7 +1186,12 @@ export function CatalogClient({
         }}
       />
 
-      <FlyerDialog key={flyerProduct?.id ?? "none"} product={flyerProduct} onClose={() => setFlyerProduct(null)} />
+      <FlyerDialog
+        key={flyerProduct?.id ?? "none"}
+        product={flyerProduct}
+        availableProducts={products.filter((product) => product.available)}
+        onClose={() => setFlyerProduct(null)}
+      />
 
       {showNew && (
         <div

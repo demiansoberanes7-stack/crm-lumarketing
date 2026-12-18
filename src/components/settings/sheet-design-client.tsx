@@ -7,10 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_FICHA_DESIGN, type FichaDesign } from "@/lib/business-settings";
 
-const TEXT_FIELDS: Array<{ key: "headerText" | "subtitle" | "cta" | "footer" | "notice"; label: string }> = [
+const TEXT_FIELDS: Array<{ key: "headerText" | "subtitle" | "cta" | "flyerTagline" | "footer" | "notice"; label: string }> = [
   { key: "headerText", label: "Encabezado" },
   { key: "subtitle", label: "Subtítulo" },
   { key: "cta", label: "Llamada a la acción" },
+  { key: "flyerTagline", label: "Frase del volante" },
   { key: "footer", label: "Pie de página" },
   { key: "notice", label: "Aviso comercial" },
 ];

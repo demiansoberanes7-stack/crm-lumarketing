@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { advisorPortalPath, advisorPortalSlug, advisorWhatsappUrl, normalizeWhatsappNumber, parseAdvisorPortalPath } from "@/lib/advisor-portal";
+import { advisorPortalPath, advisorPortalSlug, advisorWhatsappUrl, normalizeWebsiteOrigin, normalizeWhatsappNumber, parseAdvisorPortalPath } from "@/lib/advisor-portal";
+import { createWebLinkCode, originFromReferer, verifyWebLinkCode, webLinkCodeHash } from "@/server/advisor-portal/web-link";
 
 describe("advisor portal public links", () => {
   it("normalizes advisor names and preserves tenant scope in the public path", () => {
@@ -16,5 +17,24 @@ describe("advisor portal public links", () => {
     expect(url).toContain("https://wa.me/526641234567?");
     expect(url).toContain(encodeURIComponent("Hola, me interesa Casa en Centro (L-123)."));
     expect(advisorWhatsappUrl("123", "Hola", "Casa", "1")).toBeNull();
+  });
+
+  it("restricts web linking to one HTTPS origin or local development", () => {
+    expect(normalizeWebsiteOrigin("https://asesor.ejemplo.com/")).toBe("https://asesor.ejemplo.com");
+    expect(normalizeWebsiteOrigin("http://localhost:3100")).toBe("http://localhost:3100");
+    expect(() => normalizeWebsiteOrigin("https://asesor.ejemplo.com/catalogo")).toThrow();
+    expect(() => normalizeWebsiteOrigin("http://asesor.ejemplo.com")).toThrow();
+    expect(originFromReferer("https://asesor.ejemplo.com/path/page")).toBe("https://asesor.ejemplo.com");
+    expect(originFromReferer(null)).toBeNull();
+  });
+
+  it("stores only a hash for the single-use web embed code", () => {
+    const code = createWebLinkCode();
+    const hash = webLinkCodeHash(code);
+    expect(code.startsWith("wlc_")).toBe(true);
+    expect(hash).not.toContain(code);
+    expect(verifyWebLinkCode(code, hash)).toBe(true);
+    expect(verifyWebLinkCode("wlc_wrong", hash)).toBe(false);
+    expect(verifyWebLinkCode(code, null)).toBe(false);
   });
 });

@@ -1,4 +1,6 @@
-# Lumark Connect — Informe final de entrega
+# WordPress Connect (antes Lumark Connect) — Informe de entrega
+
+Nombre visible actual del plugin: **WordPress Connect**. Se conservan el slug `lumark-connect`, el protocolo `lumark-connect`, las rutas `/api/connect/v1` y el archivo `lumark-connect.zip` para mantener compatibilidad con sitios instalados.
 
 **Rama:** `feature/lumark-wordpress-connect`
 **Fecha:** 1 de diciembre de 2026

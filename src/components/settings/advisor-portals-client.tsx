@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { advisorPortalPath, advisorPortalSlug, type AdvisorPortalInput } from "@/lib/advisor-portal";
+import { IntegrationModeSelector } from "@/components/settings/integration-mode-selector";
 
-type Advisor = { userId: string; name: string; email: string; role: string; portal: AdvisorPortalInput | null };
+type AdvisorPortalSettings = AdvisorPortalInput & { webLinkConfigured?: boolean; webLinkTokenPrefix?: string | null };
+type Advisor = { userId: string; name: string; email: string; role: string; portal: AdvisorPortalSettings | null };
 const emptyPortal = (member: Advisor): AdvisorPortalInput => ({
   userId: member.userId,
   slug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6).toLowerCase()}`,
@@ -19,20 +21,22 @@ const emptyPortal = (member: Advisor): AdvisorPortalInput => ({
   description: "Explora las propiedades disponibles y contáctame para conocer más.",
   photoPath: null,
   logoPath: null,
+  websiteOrigin: "",
   whatsappNumber: "",
   whatsappMessage: "Hola, me interesa {producto} ({codigo}).",
   showProperties: true,
   showProducts: false,
 });
 
-export function AdvisorPortalsClient({ organizationId }: { organizationId: string }) {
+export function AdvisorPortalsClient({ organizationId, wordpressAllowed }: { organizationId: string; wordpressAllowed: boolean }) {
   const [advisors, setAdvisors] = useState<Advisor[]>([]);
   const [userId, setUserId] = useState("");
-  const [portal, setPortal] = useState<AdvisorPortalInput | null>(null);
+  const [portal, setPortal] = useState<AdvisorPortalSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [origin, setOrigin] = useState("");
+  const [embedCode, setEmbedCode] = useState("");
   const selected = advisors.find((member) => member.userId === userId);
 
   useEffect(() => {
@@ -52,11 +56,13 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     setUserId(nextId);
     const member = advisors.find((item) => item.userId === nextId);
     setPortal(member ? member.portal ?? emptyPortal(member) : null);
+    setEmbedCode("");
     setNotice(""); setError("");
   }
 
   function update<K extends keyof AdvisorPortalInput>(key: K, value: AdvisorPortalInput[K]) {
     setPortal((current) => current ? { ...current, [key]: value } : current);
+    if (key === "websiteOrigin") setEmbedCode("");
   }
 
   async function upload(kind: "photo" | "logo", file: File | undefined) {
@@ -71,25 +77,69 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     setNotice("Imagen cargada. Guarda la configuración para publicarla.");
   }
 
-  async function save() {
-    if (!portal) return;
+  async function save(): Promise<boolean> {
+    if (!portal) return false;
     setBusy(true); setError(""); setNotice("");
+    const embedSettingsChanged = (selected?.portal?.websiteOrigin ?? "") !== portal.websiteOrigin
+      || (selected?.portal?.slug ?? "") !== portal.slug;
     const response = await fetch("/api/settings/advisor-portals", {
       method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(portal),
     }).catch(() => null);
     const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
     setBusy(false);
-    if (!response?.ok) { setError(data?.error?.message ?? "No se pudo guardar el catálogo."); return; }
-    setAdvisors((current) => current.map((member) => member.userId === userId ? { ...member, portal } : member));
+    if (!response?.ok) { setError(data?.error?.message ?? "No se pudo guardar el catálogo."); return false; }
+    const savedPortal = embedSettingsChanged ? { ...portal, webLinkConfigured: false, webLinkTokenPrefix: null } : portal;
+    if (embedSettingsChanged) setPortal(savedPortal);
+    setAdvisors((current) => current.map((member) => member.userId === userId ? { ...member, portal: savedPortal } : member));
     setNotice("Catálogo guardado.");
+    return true;
+  }
+
+  async function generateEmbedCode() {
+    if (!portal || !userId) return;
+    setError(""); setNotice(""); setEmbedCode("");
+    if (!await save()) return;
+    setBusy(true);
+    const response = await fetch("/api/settings/advisor-portals/web-link", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ userId, websiteOrigin: portal.websiteOrigin }),
+    }).catch(() => null);
+    const data = await response?.json().catch(() => null) as { snippet?: string; tokenPrefix?: string; websiteOrigin?: string; error?: { message?: string } } | null;
+    setBusy(false);
+    if (!response?.ok || !data?.snippet) { setError(data?.error?.message ?? "No se pudo generar el código de vinculación."); return; }
+    setEmbedCode(data.snippet);
+    setPortal((current) => current ? { ...current, websiteOrigin: data.websiteOrigin ?? current.websiteOrigin, webLinkConfigured: true, webLinkTokenPrefix: data.tokenPrefix ?? null } : current);
+    setAdvisors((current) => current.map((member) => member.userId === userId && member.portal ? { ...member, portal: { ...member.portal, websiteOrigin: data.websiteOrigin ?? member.portal.websiteOrigin, webLinkConfigured: true, webLinkTokenPrefix: data.tokenPrefix ?? null } } : member));
+    setNotice("Código creado. Pégalo en el subdominio autorizado; vuelve a generarlo si necesitas rotar el acceso.");
+  }
+
+  async function revokeEmbedCode() {
+    if (!userId) return;
+    setBusy(true); setError(""); setNotice("");
+    const response = await fetch("/api/settings/advisor-portals/web-link", {
+      method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId }),
+    }).catch(() => null);
+    setBusy(false);
+    if (!response?.ok) { setError("No se pudo revocar el código web."); return; }
+    setEmbedCode("");
+    setPortal((current) => current ? { ...current, websiteOrigin: "", webLinkConfigured: false, webLinkTokenPrefix: null } : current);
+    setAdvisors((current) => current.map((member) => member.userId === userId && member.portal ? { ...member, portal: { ...member.portal, websiteOrigin: "", webLinkConfigured: false, webLinkTokenPrefix: null } } : member));
+    setNotice("Código de vinculación revocado.");
+  }
+
+  async function copyEmbedCode() {
+    if (!embedCode) return;
+    await navigator.clipboard.writeText(embedCode);
+    setNotice("Código copiado al portapapeles.");
   }
 
   if (!portal) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
   const displayPath = selected ? advisorPortalPath(organizationId, portal.slug) : "";
 
   return <div className="space-y-4">
+    <div className="flex justify-end"><IntegrationModeSelector mode="web" wordpressAllowed={wordpressAllowed} /></div>
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 className="text-lg font-semibold">Catálogos digitales por asesor</h2><p className="text-sm text-muted-foreground">Configura una página pública con el inventario asignado al asesor.</p></div>
+      <div><h2 className="text-lg font-semibold">Vinculación de Web</h2><p className="text-sm text-muted-foreground">Autoriza el subdominio de cada asesor y copia el código para insertar su catálogo personalizado.</p></div>
       <Button onClick={() => void save()} disabled={busy}>{busy ? "Guardando…" : "Guardar catálogo"}</Button>
     </header>
     {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
@@ -113,6 +163,13 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
             <div className="space-y-1"><Label htmlFor="portal-whatsapp">WhatsApp (incluye país)</Label><Input id="portal-whatsapp" inputMode="tel" placeholder="52 664 123 4567" value={portal.whatsappNumber} onChange={(event) => update("whatsappNumber", event.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="portal-wa-message">Mensaje inicial</Label><Input id="portal-wa-message" maxLength={300} value={portal.whatsappMessage} onChange={(event) => update("whatsappMessage", event.target.value)} /></div>
             <p className="text-xs text-muted-foreground sm:col-span-2">Puedes usar <code>{"{producto}"}</code> y <code>{"{codigo}"}</code> en el mensaje.</p>
+          </CardContent></Card>
+          <Card><CardHeader><CardTitle className="text-sm">Conectar sitio del asesor</CardTitle></CardHeader><CardContent className="space-y-3">
+            <div className="space-y-1"><Label htmlFor="portal-origin">Dominio o subdominio autorizado</Label><Input id="portal-origin" type="url" inputMode="url" placeholder="https://asesor.tudominio.com" value={portal.websiteOrigin} onChange={(event) => update("websiteOrigin", event.target.value)} /></div>
+            <p className="text-xs text-muted-foreground">Se acepta un origen HTTPS exacto (dominio/subdominio, sin rutas). El iframe valida el código de acceso y el origen que lo carga.</p>
+            <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void generateEmbedCode()} disabled={busy || !portal.enabled || !portal.websiteOrigin.trim()}>{busy ? "Generando…" : portal.webLinkConfigured ? "Rotar código de acceso" : "Generar código de vinculación"}</Button>{portal.webLinkConfigured && <Button variant="outline" className="text-destructive" onClick={() => void revokeEmbedCode()} disabled={busy}>Revocar código</Button>}</div>
+            {portal.webLinkConfigured && !embedCode && <p className="text-xs text-muted-foreground">Código activo: {portal.webLinkTokenPrefix}… Para volver a copiarlo, genera un código nuevo; el anterior quedará revocado.</p>}
+            {embedCode && <div className="space-y-2"><Label htmlFor="portal-embed-code">Código para pegar en tu web</Label><Textarea id="portal-embed-code" readOnly rows={4} value={embedCode} className="font-mono text-xs" /><Button variant="outline" onClick={() => void copyEmbedCode()}>Copiar código</Button></div>}
           </CardContent></Card>
           {portal.enabled && <p className="text-sm">URL pública: <a className="text-primary underline" href={`${origin}${displayPath}`} target="_blank" rel="noreferrer">{origin}{displayPath}</a></p>}
         </div>

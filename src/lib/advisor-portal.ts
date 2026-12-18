@@ -7,6 +7,7 @@ export type AdvisorPortalInput = {
   description: string;
   photoPath: string | null;
   logoPath: string | null;
+  websiteOrigin: string;
   whatsappNumber: string;
   whatsappMessage: string;
   showProperties: boolean;
@@ -34,6 +35,16 @@ export function parseAdvisorPortalPath(value: string): { organizationId: string;
 
 export function normalizeWhatsappNumber(value: string): string {
   return value.replace(/\D/g, "").slice(0, 15);
+}
+
+export function normalizeWebsiteOrigin(value: string): string {
+  const trimmed = value.trim();
+  const url = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
+  const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+  if ((url.protocol !== "https:" && !localHttp) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error("Captura solo el dominio o subdominio HTTPS de la web, sin ruta ni credenciales.");
+  }
+  return url.origin;
 }
 
 export function advisorWhatsappUrl(number: string, message: string, productName: string, code: string): string | null {

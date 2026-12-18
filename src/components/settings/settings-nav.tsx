@@ -17,7 +17,7 @@ const GENERAL_TABS: Tab[] = [
 const MODULES_TAB: Tab = { href: "/settings/modules", label: "Módulos del panel" };
 const INVENTORY_TAB: Tab = { href: "/settings/inventory", label: "Inventario" };
 const SHEET_DESIGN_TAB: Tab = { href: "/settings/ficha", label: "Diseño de fichas comerciales" };
-const ADVISOR_PORTALS_TAB: Tab = { href: "/settings/portales", label: "Catálogos por asesor" };
+const ADVISOR_PORTALS_TAB: Tab = { href: "/settings/portales", label: "Vinculación de Web" };
 const CONSENTS_TAB: Tab = { href: "/settings/consents", label: "Consentimientos" };
 
 const ROLES_TABS: Tab[] = [
@@ -44,7 +44,7 @@ const EMAIL_TAB: Tab = { href: "/settings/email", label: "Correo" };
  */
 const CALENDAR_TAB: Tab = { href: "/settings/calendar", label: "Calendario" };
 
-const CONNECT_TAB: Tab = { href: "/settings/integrations", label: "Integraciones" };
+const CONNECT_TAB: Tab = { href: "/settings/integrations", label: "WordPress Connect" };
 const WEBHOOKS_TAB: Tab = { href: "/settings/webhooks", label: "Webhooks" };
 const DIAGNOSTICS_TAB: Tab = { href: "/settings/diagnostics", label: "Diagnóstico" };
 const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza de Datos" };
@@ -67,7 +67,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false }: { 
     ? [
         {
           label: "General",
-          tabs: [...GENERAL_TABS, MODULES_TAB, INVENTORY_TAB, SHEET_DESIGN_TAB, ADVISOR_PORTALS_TAB, ...AI_TABS],
+          tabs: [...GENERAL_TABS, MODULES_TAB, INVENTORY_TAB, SHEET_DESIGN_TAB, ...AI_TABS],
         },
         {
           label: "Roles y Permisos",
@@ -75,7 +75,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false }: { 
         },
         {
           label: "Conexiones",
-          tabs: [CONNECTIONS_TAB, EMAIL_TAB, CONNECT_TAB],
+          tabs: [CONNECTIONS_TAB, CONNECT_TAB, ADVISOR_PORTALS_TAB, EMAIL_TAB],
         },
         {
           label: "Operación",
