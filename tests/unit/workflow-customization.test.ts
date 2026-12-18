@@ -166,6 +166,8 @@ describe("Ajustes de operación", () => {
     const overview = read("src/components/dashboard/ops-overview.tsx");
     const dashboard = read("src/components/dashboard/dashboard-client.tsx");
     expect(overview).toContain('aria-label="Moneda de ingresos registrados"');
+    expect(overview).toContain("dashboardCurrencyValue(kpis.grossIncome, incomeCurrency, usdMxnRate)");
+    expect(overview).toContain("dashboardCurrencyValue(kpis.grossExpenses, incomeCurrency, usdMxnRate)");
     expect(overview).toContain('kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"');
     expect(dashboard).toContain('incomeCount: data.payments.count');
   });
