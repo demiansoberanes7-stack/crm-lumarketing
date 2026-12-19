@@ -161,7 +161,7 @@ async function createFlyerPdf(
   const photoHeight = 110;
   const photoGap = 6;
   const photoWidth = (CONTENT_W - photoGap) / 2;
-  const flyerImages: Array<Awaited<ReturnType<typeof doc.embedPng>>> = [];
+  const flyerPhotos: Array<{ bytes: Uint8Array; mime: "image/png" | "image/jpeg" }> = [];
   for (const row of photoRows) {
     const imageWidth = row.fichaWidth ?? row.width;
     const imageHeight = row.fichaHeight ?? row.height;
@@ -172,22 +172,33 @@ async function createFlyerPdf(
     try {
       const bytes = await readFile(mediaPath);
       const mime = row.fichaMimeType ?? row.mimeType;
-      const image = mime === "image/png" ? await doc.embedPng(bytes) : mime === "image/jpeg" ? await doc.embedJpg(bytes) : null;
-      if (image) flyerImages.push(image);
+      if (mime === "image/png" || mime === "image/jpeg") flyerPhotos.push({ bytes, mime });
     } catch { /* Una imagen ilegible se omite sin interrumpir la hoja. */ }
   }
-  for (let index = 0; index < flyerImages.length; index += 1) {
-    const image = flyerImages[index]!;
-    const single = flyerImages.length === 1;
+  for (let index = 0; index < flyerPhotos.length; index += 1) {
+    const photo = flyerPhotos[index]!;
+    const single = flyerPhotos.length === 1;
     const boxWidth = single ? CONTENT_W : photoWidth;
     const boxX = single ? MARGIN : MARGIN + index * (photoWidth + photoGap);
-    const scale = Math.min(boxWidth / image.width, photoHeight / image.height, 1);
-    const width = image.width * scale;
-    const height = image.height * scale;
+    const rasterWidth = 720;
+    const rasterHeight = Math.max(1, Math.round(rasterWidth * photoHeight / boxWidth));
+    const encoded = Buffer.from(photo.bytes).toString("base64");
+    const cropSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${rasterWidth}" height="${rasterHeight}" viewBox="0 0 ${rasterWidth} ${rasterHeight}"><image href="data:${photo.mime};base64,${encoded}" x="0" y="0" width="${rasterWidth}" height="${rasterHeight}" preserveAspectRatio="xMidYMid slice"/></svg>`;
+    const croppedPng = single ? null : await svgToPng(new TextEncoder().encode(cropSvg));
+    const image = croppedPng
+      ? await doc.embedPng(croppedPng)
+      : photo.mime === "image/png" ? await doc.embedPng(photo.bytes) : await doc.embedJpg(photo.bytes);
     page.drawRectangle({ x: boxX, y: photoTop - photoHeight, width: boxWidth, height: photoHeight, color: WHITE });
-    page.drawImage(image, { x: boxX + (boxWidth - width) / 2, y: photoTop - photoHeight + (photoHeight - height) / 2, width, height });
+    if (croppedPng) {
+      page.drawImage(image, { x: boxX, y: photoTop - photoHeight, width: boxWidth, height: photoHeight });
+    } else {
+      const scale = Math.min(boxWidth / image.width, photoHeight / image.height, 1);
+      const width = image.width * scale;
+      const height = image.height * scale;
+      page.drawImage(image, { x: boxX + (boxWidth - width) / 2, y: photoTop - photoHeight + (photoHeight - height) / 2, width, height });
+    }
   }
-  if (!flyerImages.length && design.showPhotos) {
+  if (!flyerPhotos.length && design.showPhotos) {
     page.drawRectangle({ x: MARGIN, y: photoTop - photoHeight, width: CONTENT_W, height: photoHeight, color: WHITE, borderColor: rgb(.84, .86, .89), borderWidth: .6 });
     const placeholder = fitText(regular, "Sin fotografías seleccionadas", 8, CONTENT_W - 16, 6);
     const placeholderWidth = regular.widthOfTextAtSize(placeholder.text, placeholder.size);
