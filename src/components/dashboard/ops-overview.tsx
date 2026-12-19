@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { OpsData } from "@/server/dashboard/ops";
 import { cn } from "@/lib/utils";
-import type { DashboardCurrency } from "./currency-context";
+import { dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
 
 /**
  * Inicio al estilo panel de operaciones.
@@ -153,8 +153,8 @@ export function OpsOverview({
         <Metric
           icon={<Wallet className="h-4 w-4" />}
           label="Ingresos registrados"
-          value={money(kpis.grossIncome, incomeCurrency, usdMxnRate)}
-          hint={`Egresos ${money(kpis.grossExpenses, incomeCurrency, usdMxnRate)} · Neto ${money(kpis.netIncome, incomeCurrency, usdMxnRate)}`}
+          value={dashboardCurrencyValue(kpis.grossIncome, incomeCurrency, usdMxnRate)}
+          hint={`Egresos ${dashboardCurrencyValue(kpis.grossExpenses, incomeCurrency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, incomeCurrency, usdMxnRate)}`}
           detail={`${kpis.incomeCount} ${kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"}`}
           action={(
             <label className="sr-only" htmlFor="overview-income-currency">Moneda de ingresos</label>
@@ -528,15 +528,6 @@ function ListSkeleton() {
       ))}
     </div>
   );
-}
-
-function money(value: number, currency: DashboardCurrency, usdMxnRate: number | null) {
-  const converted = currency === "USD" && usdMxnRate ? value / usdMxnRate : value;
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(converted);
 }
 
 function timeAgo(iso: string) {

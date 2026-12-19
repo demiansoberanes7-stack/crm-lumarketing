@@ -37,8 +37,8 @@ describe("Ajustes de operación", () => {
     const overview = read("src/components/dashboard/ops-overview.tsx");
     expect(dashboard).toContain("grossExpenses: data.expenses.total");
     expect(dashboard).toContain("netIncome: data.profitability.netIncome");
-    expect(overview).toContain("Egresos ${money(kpis.grossExpenses, incomeCurrency, usdMxnRate)} · Neto ${money(kpis.netIncome, incomeCurrency, usdMxnRate)}");
-    expect(overview).not.toContain("pipeline ${money(kpis.pipelineValue)}");
+    expect(overview).toContain("Egresos ${dashboardCurrencyValue(kpis.grossExpenses, incomeCurrency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, incomeCurrency, usdMxnRate)}");
+    expect(overview).not.toContain("money(kpis.");
   });
 
   it("expone código y correlación cuando la API de agenda falla", () => {
@@ -166,6 +166,8 @@ describe("Ajustes de operación", () => {
     const overview = read("src/components/dashboard/ops-overview.tsx");
     const dashboard = read("src/components/dashboard/dashboard-client.tsx");
     expect(overview).toContain('aria-label="Moneda de ingresos registrados"');
+    expect(overview).toContain("dashboardCurrencyValue(kpis.grossIncome, incomeCurrency, usdMxnRate)");
+    expect(overview).toContain("dashboardCurrencyValue(kpis.grossExpenses, incomeCurrency, usdMxnRate)");
     expect(overview).toContain('kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"');
     expect(dashboard).toContain('incomeCount: data.payments.count');
   });
