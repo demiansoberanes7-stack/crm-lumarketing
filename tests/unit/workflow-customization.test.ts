@@ -191,6 +191,15 @@ describe("Ajustes de operación", () => {
     expect(inspector).toContain("Foto {activeImage + 1} de {images.length}");
   });
 
+  it("mantiene el flyer blanco y coloca precio antes de specs, descripción y contacto", () => {
+    const flyer = read("src/app/api/catalog/flyer/route.ts");
+    expect(flyer).not.toContain("design.backgroundColor");
+    expect(flyer.indexOf("const priceText =")).toBeLessThan(flyer.indexOf("await drawSpecCard"));
+    expect(flyer.indexOf("await drawSpecCard")).toBeLessThan(flyer.indexOf("const description ="));
+    expect(flyer.indexOf("const description =")).toBeLessThan(flyer.indexOf('page.drawText("ASESOR"'));
+    expect(flyer).toContain("const items = fillFlyerSheet(selectedItems)");
+  });
+
   it("incluye los artículos en las cotizaciones para evitar un fallo al filtrar", () => {
     const service = read("src/server/quotes/service.ts");
     const client = read("src/components/quotes/quotes-client.tsx");
