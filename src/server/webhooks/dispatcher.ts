@@ -46,6 +46,8 @@ export type WebhookEvent =
   | "service_order.status_changed"
   | "email.received"
   | "email.sent"
+  /** Publicación o rotación del catálogo de un asesor. */
+  | "catalog.published"
   /** Prueba manual desde Ajustes · Webhooks · "Probar envío". */
   | "webhook.test";
 

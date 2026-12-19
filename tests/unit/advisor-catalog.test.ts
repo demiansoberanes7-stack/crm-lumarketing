@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import {
+  catalogEtag,
+  matchesTargetPath,
+  normalizeTargetPageUrl,
+  selectAdvisorProducts,
+  themeManifestSchema,
+  type SelectionCandidate,
+} from "@/lib/advisor-catalog";
+import {
+  assertSafeThemeFolder,
+  escapeHtml,
+  renderThemeHtml,
+  sanitizeThemeCss,
+  sanitizeThemeTemplate,
+  themeFolderSchema,
+} from "@/server/advisor-catalog/theme";
+
+const product = (id: string, extra: Partial<SelectionCandidate> = {}): SelectionCandidate => ({
+  id,
+  tipo: "inmueble",
+  estado: "disponible",
+  caracteristicas: { "Código": `LMK-${id}`, Zona: "Centro" },
+  available: true,
+  ...extra,
+});
+
+const baseOptions = {
+  selectionMode: "all" as const,
+  includedPropertyIds: [] as string[],
+  excludedPropertyIds: [] as string[],
+  featuredPropertyIds: [] as string[],
+  manualOrder: [] as string[],
+  showProperties: true,
+  showProducts: false,
+};
+
+describe("selección persistente de inventario del asesor", () => {
+  it("publica todas las fichas disponibles asignadas y excluye estados archivados", () => {
+    const rows = [
+      product("a"),
+      product("b", { estado: "vendido" }),
+      product("c", { available: false }),
+      product("d", { tipo: "producto" }),
+    ];
+    expect(selectAdvisorProducts(rows, baseOptions).map((row) => row.id)).toEqual(["a"]);
+  });
+
+  it("respeta modo seleccionados, excluidos, destacados y orden manual sin consultas extra", () => {
+    const rows = [product("a"), product("b"), product("c"), product("d")];
+    const result = selectAdvisorProducts(rows, {
+      ...baseOptions,
+      selectionMode: "selected",
+      includedPropertyIds: ["a", "b", "c"],
+      excludedPropertyIds: ["b"],
+      featuredPropertyIds: ["c"],
+      manualOrder: ["c", "a"],
+    });
+    expect(result.map((row) => row.id)).toEqual(["c", "a"]);
+  });
+
+  it("un subconjunto vacío en modo seleccionados no publica nada", () => {
+    expect(selectAdvisorProducts([product("a")], { ...baseOptions, selectionMode: "selected" })).toEqual([]);
+  });
+
+  it("el ETag cambia al versionar configuración, tema o inventario", () => {
+    const at = new Date("2026-01-01T00:00:00.000Z");
+    const original = catalogEtag({ configVersion: 1, configUpdatedAt: at, themeVersion: null, maxProductUpdatedAt: at });
+    expect(catalogEtag({ configVersion: 2, configUpdatedAt: at, themeVersion: null, maxProductUpdatedAt: at })).not.toBe(original);
+    expect(catalogEtag({ configVersion: 1, configUpdatedAt: at, themeVersion: 3, maxProductUpdatedAt: at })).not.toBe(original);
+    expect(catalogEtag({ configVersion: 1, configUpdatedAt: at, themeVersion: null, maxProductUpdatedAt: new Date("2026-02-01T00:00:00.000Z") })).not.toBe(original);
+  });
+});
+
+describe("URL destino y origen del embed", () => {
+  it("conserva la subruta del proyecto de GitHub Pages", () => {
+    const url = normalizeTargetPageUrl("https://demiansoberanes7-stack.github.io/portafolio-propiedades/propiedades.html");
+    expect(url).toBe("https://demiansoberanes7-stack.github.io/portafolio-propiedades/propiedades.html");
+    expect(new URL(url).origin).toBe("https://demiansoberanes7-stack.github.io");
+  });
+
+  it("normaliza barra final y rechaza esquemas y rutas relativas peligrosas", () => {
+    expect(normalizeTargetPageUrl("https://ejemplo.mx/portafolio/")).toBe("https://ejemplo.mx/portafolio/");
+    expect(() => normalizeTargetPageUrl("javascript:alert(1)")).toThrow();
+    expect(() => normalizeTargetPageUrl("https://user:pass@ejemplo.mx/")).toThrow();
+    expect(() => normalizeTargetPageUrl("https://ejemplo.mx/../secreto")).toThrow();
+  });
+
+  it("pathname_strict exige que el referer esté bajo la página guardada", () => {
+    const target = "https://demiansoberanes7-stack.github.io/portafolio-propiedades/propiedades.html";
+    expect(matchesTargetPath("https://demiansoberanes7-stack.github.io/portafolio-propiedades/propiedades.html?x=1", target)).toBe(true);
+    expect(matchesTargetPath("https://demiansoberanes7-stack.github.io/otro.html", target)).toBe(false);
+    expect(matchesTargetPath(null, null)).toBe(true);
+  });
+});
+
+describe("adaptador seguro de carpetas de diseño", () => {
+  const folder = {
+    key: "mi-tema",
+    folderRef: "web CRM",
+    manifest: {
+      version: 1 as const,
+      name: "Mi tema",
+      entry: "index.html",
+      slots: ["branding", "properties" as const],
+      tokens: { "--brand": "#fff" },
+      assets: ["assets/logo.png"],
+    },
+    css: "@import url(https://evil.test/x.css); body{color:red}",
+    template: '<h1>{{headline}}</h1><script>alert(1)</script><a href="javascript:alert(1)" onclick="x()">x</a>{{properties}}',
+  };
+
+  it("el manifest rechaza versiones desconocidas y slots vacíos", () => {
+    expect(themeManifestSchema.safeParse({ ...folder.manifest, version: 2 }).success).toBe(false);
+    expect(themeManifestSchema.safeParse({ ...folder.manifest, slots: [] }).success).toBe(false);
+    expect(themeManifestSchema.safeParse(folder.manifest).success).toBe(true);
+  });
+
+  it("la ingesta rechaza código ejecutable en la carpeta", () => {
+    expect(() => assertSafeThemeFolder(themeFolderSchema.parse(folder))).toThrow(/ejecutable/);
+  });
+
+  it("sanitiza CSS y plantilla y escapa datos antes de renderizar", () => {
+    const css = sanitizeThemeCss(folder.css);
+    expect(css).not.toContain("@import");
+    expect(css).toContain("color:red");
+    const template = sanitizeThemeTemplate(folder.template);
+    expect(template).not.toContain("<script");
+    expect(template).not.toContain("javascript:");
+    expect(template).not.toContain("onclick");
+    expect(escapeHtml('<img src=x onerror="alert(1)">')).toContain("&lt;img");
+  });
+
+  it("renderiza una landing con datos escapados y sin scripts", () => {
+    const html = renderThemeHtml({
+      schemaVersion: 1,
+      etag: "W/\"x\"",
+      generatedAt: "2026-01-01T00:00:00.000Z",
+      advisor: { id: "u1", name: "Efraín <b>Hipólito</b>", slug: "efrain", photoUrl: null },
+      branding: { headline: "ELEVA", subtitle: "", description: "", logoUrl: null, theme: { key: "mi-tema", version: 1, tokens: {} } },
+      whatsapp: { number: "526641234567", messageTemplate: "Hola {producto}" },
+      visibility: "public",
+      filters: { mode: "all", sort: "recent", featuredOnly: false },
+      properties: [],
+      meta: { total: 0, returned: 0, truncated: false },
+    }, { css: "body{color:red}", template: "<h1>{{headline}}</h1><p>{{advisor_name}}</p>" });
+    expect(html).toContain("ELEVA");
+    expect(html).not.toContain("<b>");
+    expect(html).not.toContain("<script");
+  });
+});

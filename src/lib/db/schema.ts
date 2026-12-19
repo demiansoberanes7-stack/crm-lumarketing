@@ -1697,6 +1697,137 @@ export const advisorPortal = pgTable(
   ]
 );
 
+/** Configuración publicable/versionable del catálogo de cada asesor. */
+export const advisorCatalogConfig = pgTable(
+  "advisor_catalog_config",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 })
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    advisorSlug: varchar("advisor_slug", { length: 80 }).notNull(),
+    visibilityMode: varchar("visibility_mode", { length: 16 }).notNull().default("public"),
+    selectionMode: varchar("selection_mode", { length: 16 }).notNull().default("all"),
+    includedPropertyIds: jsonb("included_property_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    excludedPropertyIds: jsonb("excluded_property_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    featuredPropertyIds: jsonb("featured_property_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    manualOrder: jsonb("manual_order").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    configVersion: integer("config_version").notNull().default(1),
+    status: varchar("status", { length: 16 }).notNull().default("draft"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("advisor_catalog_config_org_user_uq").on(t.organizationId, t.userId),
+    uniqueIndex("advisor_catalog_config_org_slug_uq").on(t.organizationId, t.advisorSlug),
+    index("advisor_catalog_config_org_status_idx").on(t.organizationId, t.status),
+  ]
+);
+
+/** Vínculos de embed: token hasheado, orígenes permitidos y página destino. */
+export const catalogEmbedBinding = pgTable(
+  "catalog_embed_binding",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    configId: varchar("config_id", { length: 255 })
+      .notNull()
+      .references(() => advisorCatalogConfig.id, { onDelete: "cascade" }),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    tokenPrefix: varchar("token_prefix", { length: 16 }).notNull(),
+    allowedOrigins: jsonb("allowed_origins").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    targetPageUrl: text("target_page_url"),
+    pathnameStrict: boolean("pathname_strict").notNull().default(false),
+    status: varchar("status", { length: 16 }).notNull().default("active"),
+    expiresAt: timestamp("expires_at"),
+    lastVerifiedAt: timestamp("last_verified_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("catalog_embed_binding_token_hash_uq").on(t.tokenHash),
+    index("catalog_embed_binding_org_config_idx").on(t.organizationId, t.configId),
+  ]
+);
+
+/** Temas de landing versionados por organización (CSS + slots, sin JS propio). */
+export const landingTheme = pgTable(
+  "landing_theme",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    themeKey: varchar("theme_key", { length: 80 }).notNull(),
+    version: integer("version").notNull(),
+    manifest: jsonb("manifest").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    sourceFolderRef: text("source_folder_ref"),
+    status: varchar("status", { length: 16 }).notNull().default("draft"),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    publishedAt: timestamp("published_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("landing_theme_org_key_version_uq").on(t.organizationId, t.themeKey, t.version),
+    index("landing_theme_org_key_idx").on(t.organizationId, t.themeKey),
+  ]
+);
+
+/** Tema activo y overrides de un catálogo, con slug público propio. */
+export const advisorLandingAssignment = pgTable(
+  "advisor_landing_assignment",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    configId: varchar("config_id", { length: 255 })
+      .notNull()
+      .references(() => advisorCatalogConfig.id, { onDelete: "cascade" }),
+    themeId: varchar("theme_id", { length: 255 })
+      .notNull()
+      .references(() => landingTheme.id, { onDelete: "restrict" }),
+    themeVersion: integer("theme_version").notNull(),
+    customOverrides: jsonb("custom_overrides").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    publishedUrlSlug: varchar("published_url_slug", { length: 80 }),
+    isActive: boolean("is_active").notNull().default(true),
+    assignedBy: varchar("assigned_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    assignedAt: timestamp("assigned_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("advisor_landing_assignment_org_config_uq").on(t.organizationId, t.configId),
+    uniqueIndex("advisor_landing_assignment_org_slug_uq").on(t.organizationId, t.publishedUrlSlug),
+  ]
+);
+
+/** Auditoría append-only de publicaciones del catálogo. */
+export const advisorCatalogPublicationEvent = pgTable(
+  "advisor_catalog_publication_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    configId: varchar("config_id", { length: 255 })
+      .notNull()
+      .references(() => advisorCatalogConfig.id, { onDelete: "cascade" }),
+    action: varchar("action", { length: 32 }).notNull(),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+  },
+  (t) => [index("advisor_catalog_pub_event_org_config_idx").on(t.organizationId, t.configId, t.occurredAt)]
+);
+
 /**
  * Foto de un producto del catálogo.
  *

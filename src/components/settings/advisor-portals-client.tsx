@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { Check, Copy, ExternalLink, Globe2, Link2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,174 +8,349 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { advisorPortalPath, advisorPortalSlug, normalizeWebsiteOrigin, type AdvisorPortalInput } from "@/lib/advisor-portal";
+import { useEvents } from "@/components/use-events";
+import { advisorPortalPath, advisorPortalSlug } from "@/lib/advisor-portal";
 
-type AdvisorPortalSettings = AdvisorPortalInput & { webLinkConfigured?: boolean; webLinkTokenPrefix?: string | null };
-type Advisor = { userId: string; name: string; email: string; role: string; portal: AdvisorPortalSettings | null };
-const emptyPortal = (member: Advisor): AdvisorPortalInput => ({
-  userId: member.userId,
-  slug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6).toLowerCase()}`,
-  enabled: false,
-  headline: "ELEVA TU PATRIMONIO",
-  subtitle: "Encuentra tu próxima propiedad con asesoría personalizada.",
-  description: "Explora las propiedades disponibles y contáctame para conocer más.",
-  photoPath: null,
-  logoPath: null,
-  websiteOrigin: "",
-  whatsappNumber: "",
-  whatsappMessage: "Hola, me interesa {producto} ({codigo}).",
-  showProperties: true,
-  showProducts: false,
+type Member = {
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  portal: {
+    slug: string;
+    enabled: boolean;
+    headline: string;
+    subtitle: string;
+    description: string;
+    photoPath: string | null;
+    logoPath: string | null;
+    whatsappNumber: string;
+    whatsappMessage: string;
+    showProperties: boolean;
+    showProducts: boolean;
+  } | null;
+  config: {
+    id: string;
+    advisorSlug: string;
+    visibilityMode: "public" | "unlisted" | "embed_only";
+    selectionMode: "all" | "selected";
+    includedPropertyIds: string[];
+    excludedPropertyIds: string[];
+    featuredPropertyIds: string[];
+    manualOrder: string[];
+    configVersion: number;
+    status: "draft" | "published" | "archived";
+  } | null;
+  binding: {
+    tokenPrefix: string;
+    allowedOrigins: string[];
+    targetPageUrl: string | null;
+    pathnameStrict: boolean;
+    expiresAt: string | null;
+  } | null;
+  assignment: {
+    themeId: string;
+    themeVersion: number;
+    customOverrides: { primaryColor?: string; logoUrl?: string; ctaLabel?: string };
+    publishedUrlSlug: string | null;
+    isActive: boolean;
+  } | null;
+};
+
+type Product = { id: string; name: string; tipo: string; estado: string; assignedUserId: string | null };
+type Theme = { id: string; themeKey: string; version: number; status: string };
+
+const emptyConfig = (member: Member) => ({
+  id: "",
+  advisorSlug: advisorPortalSlug(member.name || member.email),
+  visibilityMode: "public" as const,
+  selectionMode: "all" as const,
+  includedPropertyIds: [] as string[],
+  excludedPropertyIds: [] as string[],
+  featuredPropertyIds: [] as string[],
+  manualOrder: [] as string[],
+  configVersion: 1,
+  status: "draft" as const,
 });
 
+const ERROR_MESSAGES: Record<string, string> = {
+  invalid_embed_token: "El código de vinculación no es válido.",
+  embed_revoked: "El vínculo fue revocado o expiró. Genera uno nuevo.",
+  catalog_not_found: "El catálogo no existe o no está publicado.",
+  origin_not_allowed: "El dominio que carga el catálogo no está autorizado.",
+  invalid_target_page_url: "Revisa la URL completa de la página destino.",
+  invalid_target_origin: "La URL destino debe estar en un origen autorizado.",
+  invalid_theme_manifest: "La carpeta de tema contiene código no permitido.",
+  whatsapp_required: "Configura un WhatsApp válido antes de publicar.",
+  invalid_site: "Indica un dominio HTTPS válido, solo origen.",
+  invalid_member: "El asesor debe pertenecer a este negocio.",
+};
+
+function errorMessage(code: string | undefined, fallback: string) {
+  return code ? ERROR_MESSAGES[code] ?? fallback : fallback;
+}
+
+/** Iguala la forma de un evento SSE con la de una respuesta de error JSON. */
+function useCatalogRefresh(onRefresh: () => void) {
+  useEvents({ onCatalogPublished: () => onRefresh() });
+}
+
 export function AdvisorPortalsClient({ organizationId }: { organizationId: string }) {
-  const [advisors, setAdvisors] = useState<Advisor[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
   const [userId, setUserId] = useState("");
-  const [portal, setPortal] = useState<AdvisorPortalSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [origin, setOrigin] = useState("");
-  const [embedCode, setEmbedCode] = useState("");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [themes, setThemes] = useState<Theme[]>([]);
+  const [allowedOriginsText, setAllowedOriginsText] = useState("");
+  const [targetPageUrl, setTargetPageUrl] = useState("");
+  const [pathnameStrict, setPathnameStrict] = useState(false);
+  const [expiresAt, setExpiresAt] = useState("");
   const [embedUrl, setEmbedUrl] = useState("");
-  const selected = advisors.find((member) => member.userId === userId);
+  const [embedCode, setEmbedCode] = useState("");
+  const [themeId, setThemeId] = useState("");
+  const [publishedUrlSlug, setPublishedUrlSlug] = useState("");
+  const [primaryColor, setPrimaryColor] = useState("");
+  const [themeJson, setThemeJson] = useState("");
+
+  const selected = members.find((member) => member.userId === userId);
+  const config = selected?.config ?? (selected ? emptyConfig(selected) : null);
+
+  const load = useCallback(async () => {
+    const response = await fetch("/api/settings/advisor-catalog/configs", { cache: "no-store" });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+      setError(errorMessage(data?.error?.code, "No se pudo cargar la configuración."));
+      return;
+    }
+    const data = await response.json() as { members: Member[] };
+    setMembers(data.members);
+    const first = data.members[0];
+    setUserId((current) => current || first?.userId || "");
+    setAllowedOriginsText(first?.binding?.allowedOrigins.join("\n") ?? "");
+    setTargetPageUrl(first?.binding?.targetPageUrl ?? "");
+    setPathnameStrict(Boolean(first?.binding?.pathnameStrict));
+    setThemeId(first?.assignment?.themeId ?? "");
+    setPublishedUrlSlug(first?.assignment?.publishedUrlSlug ?? "");
+    setPrimaryColor(first?.assignment?.customOverrides?.primaryColor ?? "");
+  }, []);
 
   useEffect(() => {
     setOrigin(window.location.origin);
-    fetch("/api/settings/advisor-portals").then(async (response) => {
-      if (!response.ok) throw new Error("No se pudo cargar el equipo.");
-      const data = await response.json() as { members: Advisor[] };
-      setAdvisors(data.members);
-      if (data.members[0]) {
-        setUserId(data.members[0].userId);
-        setPortal(data.members[0].portal ?? emptyPortal(data.members[0]));
-      }
-    }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "No se pudo cargar la configuración."));
+    void load();
+  }, [load]);
+  useCatalogRefresh(load);
+
+  useEffect(() => {
+    void fetch("/api/catalog?limit=500", { cache: "no-store" })
+      .then(async (response) => response.ok ? await response.json() as { products?: Product[] } : null)
+      .then((data) => setProducts(Array.isArray(data?.products) ? data.products : []))
+      .catch(() => setProducts([]));
+    void fetch("/api/settings/advisor-catalog/themes", { cache: "no-store" })
+      .then(async (response) => response.ok ? await response.json() as { themes?: Theme[] } : null)
+      .then((data) => setThemes(Array.isArray(data?.themes) ? data.themes : []))
+      .catch(() => setThemes([]));
   }, []);
 
   function selectAdvisor(nextId: string) {
     setUserId(nextId);
-    const member = advisors.find((item) => item.userId === nextId);
-    setPortal(member ? member.portal ?? emptyPortal(member) : null);
-    setEmbedCode("");
-    setEmbedUrl("");
-    setNotice(""); setError("");
+    const member = members.find((item) => item.userId === nextId);
+    setAllowedOriginsText(member?.binding?.allowedOrigins.join("\n") ?? "");
+    setTargetPageUrl(member?.binding?.targetPageUrl ?? "");
+    setPathnameStrict(Boolean(member?.binding?.pathnameStrict));
+    setThemeId(member?.assignment?.themeId ?? "");
+    setPublishedUrlSlug(member?.assignment?.publishedUrlSlug ?? "");
+    setPrimaryColor(member?.assignment?.customOverrides?.primaryColor ?? "");
+    setEmbedCode(""); setEmbedUrl(""); setError(""); setNotice("");
   }
 
-  function update<K extends keyof AdvisorPortalInput>(key: K, value: AdvisorPortalInput[K]) {
-    setPortal((current) => current ? { ...current, [key]: value } : current);
-    if (key === "websiteOrigin") { setEmbedCode(""); setEmbedUrl(""); }
+  function updateConfig(patch: Partial<NonNullable<typeof config>>) {
+    if (!config) return;
+    setMembers((current) => current.map((member) => member.userId === userId
+      ? { ...member, config: { ...config, ...patch } as Member["config"] }
+      : member));
+    setEmbedCode(""); setEmbedUrl("");
   }
 
-  async function upload(kind: "photo" | "logo", file: File | undefined) {
-    if (!file || !portal) return;
+  function updatePortal(patch: Partial<NonNullable<Member["portal"]>>) {
+    if (!selected?.portal) return;
+    setMembers((current) => current.map((member) => member.userId === userId
+      ? { ...member, portal: { ...member.portal!, ...patch } }
+      : member));
+  }
+
+  const advisorProducts = useMemo(
+    () => products.filter((product) => product.assignedUserId === userId).slice(0, 200),
+    [products, userId]
+  );
+
+  async function saveConfig(): Promise<boolean> {
+    if (!selected?.portal || !config) return false;
     setBusy(true); setError(""); setNotice("");
-    const form = new FormData(); form.set("kind", kind); form.set("file", file);
-    const response = await fetch("/api/settings/advisor-portals/media", { method: "POST", body: form }).catch(() => null);
-    const data = await response?.json().catch(() => null) as { path?: string; error?: { message?: string } } | null;
-    setBusy(false);
-    if (!response?.ok || !data?.path) { setError(data?.error?.message ?? "No se pudo subir la imagen."); return; }
-    update(kind === "photo" ? "photoPath" : "logoPath", data.path);
-    setNotice("Imagen cargada. Guarda la configuración para publicarla.");
-  }
-
-  async function save(): Promise<boolean> {
-    if (!portal) return false;
-    setBusy(true); setError(""); setNotice("");
-    const embedSettingsChanged = (selected?.portal?.websiteOrigin ?? "") !== portal.websiteOrigin
-      || (selected?.portal?.slug ?? "") !== portal.slug
-      || !portal.enabled;
-    const response = await fetch("/api/settings/advisor-portals", {
-      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(portal),
+    const response = await fetch("/api/settings/advisor-catalog/configs", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        userId,
+        advisorSlug: config.advisorSlug,
+        visibilityMode: config.visibilityMode,
+        selectionMode: config.selectionMode,
+        includedPropertyIds: config.includedPropertyIds,
+        excludedPropertyIds: config.excludedPropertyIds,
+        featuredPropertyIds: config.featuredPropertyIds,
+        manualOrder: config.manualOrder,
+        status: config.status,
+        headline: selected.portal.headline,
+        subtitle: selected.portal.subtitle,
+        description: selected.portal.description,
+        whatsappNumber: selected.portal.whatsappNumber,
+        whatsappMessage: selected.portal.whatsappMessage,
+        showProperties: selected.portal.showProperties,
+        showProducts: selected.portal.showProducts,
+        photoPath: selected.portal.photoPath,
+        logoPath: selected.portal.logoPath,
+      }),
     }).catch(() => null);
-    const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+    const data = await response?.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
     setBusy(false);
-    if (!response?.ok) { setError(data?.error?.message ?? "No se pudo guardar el catálogo."); return false; }
-    const savedPortal = embedSettingsChanged ? { ...portal, webLinkConfigured: false, webLinkTokenPrefix: null } : portal;
-    if (embedSettingsChanged) {
-      setEmbedCode("");
-      setEmbedUrl("");
-      setPortal(savedPortal);
-    }
-    setAdvisors((current) => current.map((member) => member.userId === userId ? { ...member, portal: savedPortal } : member));
+    if (!response?.ok) { setError(errorMessage(data?.error?.code, "No se pudo guardar el catálogo.")); return false; }
     setNotice("Catálogo guardado.");
+    await load();
     return true;
   }
 
-  async function generateEmbedCode() {
-    if (!portal || !userId) return;
-    setError(""); setNotice(""); setEmbedCode("");
-    if (!await save()) return;
-    setBusy(true);
-    const response = await fetch("/api/settings/advisor-portals/web-link", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ userId, websiteOrigin: portal.websiteOrigin }),
+  async function generateEmbed() {
+    if (!config || config.status !== "published") { setError("Publica el catálogo antes de crear el vínculo."); return; }
+    if (!await saveConfig()) return;
+    setBusy(true); setError(""); setNotice("");
+    const response = await fetch("/api/settings/advisor-catalog/embed-bindings", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        userId,
+        allowedOrigins: allowedOriginsText.split(/[\n,]+/).map((item) => item.trim()).filter(Boolean),
+        targetPageUrl: targetPageUrl.trim() || undefined,
+        pathnameStrict,
+        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+      }),
     }).catch(() => null);
-    const data = await response?.json().catch(() => null) as { snippet?: string; embedUrl?: string; tokenPrefix?: string; websiteOrigin?: string; error?: { message?: string } } | null;
+    const data = await response?.json().catch(() => null) as {
+      error?: { code?: string; message?: string }; embedUrl?: string; snippet?: string; targetPageUrl?: string | null;
+    } | null;
     setBusy(false);
-    if (!response?.ok || !data?.snippet || !data.embedUrl) { setError(data?.error?.message ?? "No se pudo generar el código de vinculación."); return; }
-    setEmbedCode(data.snippet);
+    if (!response?.ok || !data?.embedUrl) { setError(errorMessage(data?.error?.code, "No se pudo generar el vínculo.")); return; }
     setEmbedUrl(data.embedUrl);
-    setPortal((current) => current ? { ...current, websiteOrigin: data.websiteOrigin ?? current.websiteOrigin, webLinkConfigured: true, webLinkTokenPrefix: data.tokenPrefix ?? null } : current);
-    setAdvisors((current) => current.map((member) => member.userId === userId && member.portal ? { ...member, portal: { ...member.portal, websiteOrigin: data.websiteOrigin ?? member.portal.websiteOrigin, webLinkConfigured: true, webLinkTokenPrefix: data.tokenPrefix ?? null } } : member));
-    setNotice("Código creado. Pégalo en el subdominio autorizado; vuelve a generarlo si necesitas rotar el acceso.");
+    setEmbedCode(data.snippet ?? "");
+    setTargetPageUrl(data.targetPageUrl ?? "");
+    setNotice("Vínculo generado. Copia la URL completa en tu proyecto.");
+    await load();
   }
 
-  async function revokeEmbedCode() {
-    if (!userId) return;
+  async function revokeEmbed() {
     setBusy(true); setError(""); setNotice("");
-    const response = await fetch("/api/settings/advisor-portals/web-link", {
+    const response = await fetch("/api/settings/advisor-catalog/embed-bindings", {
       method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId }),
     }).catch(() => null);
     setBusy(false);
-    if (!response?.ok) { setError("No se pudo revocar el código web."); return; }
-    setEmbedCode("");
-    setEmbedUrl("");
-    setPortal((current) => current ? { ...current, websiteOrigin: "", webLinkConfigured: false, webLinkTokenPrefix: null } : current);
-    setAdvisors((current) => current.map((member) => member.userId === userId && member.portal ? { ...member, portal: { ...member.portal, websiteOrigin: "", webLinkConfigured: false, webLinkTokenPrefix: null } } : member));
-    setNotice("Código de vinculación revocado.");
+    if (!response?.ok) { setError("No se pudo revocar el vínculo."); return; }
+    setEmbedCode(""); setEmbedUrl(""); setNotice("Vínculo revocado."); await load();
   }
 
-  async function copyEmbedCode() {
-    if (!embedCode) return;
-    await navigator.clipboard.writeText(embedCode);
-    setNotice("Código copiado al portapapeles.");
+  async function saveTheme() {
+    setBusy(true); setError(""); setNotice("");
+    let folder: unknown;
+    try { folder = JSON.parse(themeJson); }
+    catch { setBusy(false); setError("El JSON de la carpeta no es válido."); return; }
+    const response = await fetch("/api/settings/advisor-catalog/themes", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(folder),
+    }).catch(() => null);
+    const data = await response?.json().catch(() => null) as { error?: { code?: string; message?: string }; themeId?: string } | null;
+    setBusy(false);
+    if (!response?.ok || !data?.themeId) { setError(errorMessage(data?.error?.code, "No se pudo guardar el tema.")); return; }
+    setThemeId(data.themeId); setNotice("Tema guardado y versionado.");
+    const themesResponse = await fetch("/api/settings/advisor-catalog/themes", { cache: "no-store" });
+    if (themesResponse.ok) setThemes(((await themesResponse.json()) as { themes?: Theme[] }).themes ?? []);
   }
 
-  async function copyEmbedUrl() {
-    if (!embedUrl) return;
-    await navigator.clipboard.writeText(embedUrl);
-    setNotice("URL de integración copiada.");
+  async function saveLanding() {
+    if (!config) return;
+    setBusy(true); setError(""); setNotice("");
+    const response = await fetch("/api/settings/advisor-catalog/landing", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        configId: config.id,
+        themeId,
+        customOverrides: primaryColor ? { primaryColor } : {},
+        publishedUrlSlug: publishedUrlSlug.trim() || null,
+        isActive: true,
+      }),
+    }).catch(() => null);
+    const data = await response?.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+    setBusy(false);
+    if (!response?.ok) { setError(errorMessage(data?.error?.code, "No se pudo publicar la landing.")); return; }
+    setNotice("Landing publicada."); await load();
   }
 
-  async function copyEnvironmentLine() {
-    if (!embedUrl) return;
-    await navigator.clipboard.writeText(`PUBLIC_ORIGIN=${JSON.stringify(portal?.websiteOrigin ?? "")}\nCRM_CATALOG_EMBED_URL=${JSON.stringify(embedUrl)}`);
-    setNotice("PUBLIC_ORIGIN y CRM_CATALOG_EMBED_URL copiadas para .env.");
+  async function copy(value: string, message: string) {
+    if (!value) return;
+    await navigator.clipboard.writeText(value);
+    setNotice(message);
   }
 
-  if (!portal) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
-  const displayPath = selected ? advisorPortalPath(organizationId, portal.slug) : "";
-  let siteCatalogUrl: string | null = null;
-  if (portal.websiteOrigin) {
-    try { siteCatalogUrl = new URL("/propiedades.html", normalizeWebsiteOrigin(portal.websiteOrigin)).toString(); }
-    catch { siteCatalogUrl = null; }
+  function toggleIncluded(productId: string) {
+    if (!config) return;
+    const included = config.includedPropertyIds.includes(productId)
+      ? config.includedPropertyIds.filter((id) => id !== productId)
+      : [...config.includedPropertyIds, productId];
+    updateConfig({ selectionMode: "selected", includedPropertyIds: included });
   }
+
+  function toggleFeatured(productId: string) {
+    if (!config) return;
+    const featured = config.featuredPropertyIds.includes(productId)
+      ? config.featuredPropertyIds.filter((id) => id !== productId)
+      : [...config.featuredPropertyIds, productId];
+    updateConfig({ featuredPropertyIds: featured });
+  }
+
+  function moveOrder(productId: string, direction: -1 | 1) {
+    if (!config) return;
+    const order = [...config.manualOrder];
+    const index = order.indexOf(productId);
+    const next = index < 0 ? order.length : index + direction;
+    if (next < 0 || next >= order.length + (index < 0 ? 1 : 0)) return;
+    if (index < 0) order.push(productId);
+    else order.splice(index, 1);
+    order.splice(next, 0, productId);
+    updateConfig({ manualOrder: order });
+  }
+
+  if (!selected) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
+  const portal = selected.portal;
+  if (!portal || !config) return <p className="text-sm text-muted-foreground">Este asesor aún no tiene catálogo configurado.</p>;
+
+  const publicUrl = `${origin}${advisorPortalPath(organizationId, portal.slug)}`;
+  const connectedUrl = selected.binding?.targetPageUrl ?? "";
+  const landingUrl = selected.assignment?.publishedUrlSlug
+    ? `${origin}/l/${organizationId}--${selected.assignment.publishedUrlSlug}`
+    : "";
 
   return <div className="space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div className="max-w-3xl">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-text-3">PORTALES · CONFIGURACIÓN</p>
         <h2 className="mt-1 text-xl font-semibold">Vinculación de Web</h2>
-        <p className="mt-1 text-sm text-text-2">Publica un catálogo por asesor y muéstralo dentro de su sitio. La conexión queda limitada al dominio que autorices.</p>
+        <p className="mt-1 text-sm text-text-2">Publica un catálogo por asesor, elige qué inventario mostrar y muéstralo en tu sitio o en una landing con tu diseño.</p>
       </div>
-      <Button onClick={() => void save()} disabled={busy}>{busy ? "Guardando…" : "Guardar cambios"}</Button>
+      <Button onClick={() => void saveConfig()} disabled={busy}>{busy ? "Guardando…" : "Guardar cambios"}</Button>
     </header>
     <ol className="grid gap-2 sm:grid-cols-3" aria-label="Pasos para vincular un sitio">
       {[
-        { n: "1", title: "Configura el catálogo", text: "Asesor, marca, inventario y contacto." },
-        { n: "2", title: "Autoriza tu dominio", text: "Usa el origen exacto de la web." },
-        { n: "3", title: "Instala y prueba", text: "Copia la URL en tu proyecto y verifica." },
+        { n: "1", title: "Configura catálogo", text: "Marca, inventario y WhatsApp." },
+        { n: "2", title: "Autoriza dominios", text: "Orígenes y URL completa de destino." },
+        { n: "3", title: "Publica y prueba", text: "Link, landing o iframe." },
       ].map((step) => <li key={step.n} className="flex gap-3 rounded-lg border bg-card p-3">
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-tint text-xs font-semibold text-brand-text">{step.n}</span>
         <span><span className="block text-sm font-semibold">{step.title}</span><span className="text-xs text-text-2">{step.text}</span></span>
@@ -183,77 +358,123 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     </ol>
     {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
     {notice && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-3 text-sm text-success-text">{notice}</p>}
-    {!advisors.length ? <p className="rounded-md border p-4 text-sm">No hay miembros en el equipo.</p> : <>
-      <Card><CardContent className="flex flex-wrap items-end justify-between gap-4 p-4">
-        <div className="w-full max-w-md space-y-1"><Label htmlFor="portal-advisor">1. Asesor que publicará</Label><select id="portal-advisor" value={userId} onChange={(event) => selectAdvisor(event.target.value)} className="h-10 w-full rounded-md border bg-card px-3 text-sm">{advisors.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.email} · {member.role}</option>)}</select></div>
-        <div className="flex items-center gap-2 rounded-md bg-subtle px-3 py-2 text-xs text-text-2">
-          {portal.enabled ? <Check className="h-4 w-4 text-success-text" /> : <ShieldCheck className="h-4 w-4 text-text-3" />}
-          {portal.enabled ? "Catálogo publicado" : "Catálogo en borrador"}
-          {portal.webLinkConfigured && <><span aria-hidden>·</span><Link2 className="h-4 w-4 text-success-text" />Dominio vinculado</>}
-        </div>
-      </CardContent></Card>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-4">
-          <Card><CardHeader><CardTitle className="text-sm">2. Página y marca del asesor</CardTitle></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><Label htmlFor="portal-slug">URL pública</Label><Input id="portal-slug" value={portal.slug} onChange={(event) => update("slug", advisorPortalSlug(event.target.value))} /><p className="text-xs text-text-2">Un enlace corto, sin espacios ni acentos.</p></div>
-            <label className="flex items-center gap-2 self-center rounded-md border p-3 text-sm"><input type="checkbox" checked={portal.enabled} onChange={(event) => update("enabled", event.target.checked)} /> Publicar catálogo del asesor</label>
-            <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-headline">Título principal</Label><Input id="portal-headline" maxLength={120} value={portal.headline} onChange={(event) => update("headline", event.target.value)} /></div>
-            <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-subtitle">Subtítulo</Label><Input id="portal-subtitle" maxLength={240} value={portal.subtitle} onChange={(event) => update("subtitle", event.target.value)} /></div>
-            <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-description">Presentación</Label><Textarea id="portal-description" maxLength={1200} rows={3} value={portal.description} onChange={(event) => update("description", event.target.value)} /></div>
-            <div className="space-y-1"><Label htmlFor="portal-photo">Foto del asesor</Label><Input id="portal-photo" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void upload("photo", event.target.files?.[0])} /></div>
-            <div className="space-y-1"><Label htmlFor="portal-logo">Logotipo</Label><Input id="portal-logo" type="file" accept="image/png,image/jpeg" onChange={(event) => void upload("logo", event.target.files?.[0])} /></div>
-          </CardContent></Card>
-          <Card><CardHeader><CardTitle className="text-sm">3. Inventario y contacto</CardTitle></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2">
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={portal.showProperties} onChange={(event) => update("showProperties", event.target.checked)} /> Mostrar propiedades asignadas</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={portal.showProducts} onChange={(event) => update("showProducts", event.target.checked)} /> Mostrar productos asignados</label>
-            <div className="space-y-1"><Label htmlFor="portal-whatsapp">WhatsApp (incluye país)</Label><Input id="portal-whatsapp" inputMode="tel" placeholder="52 664 123 4567" value={portal.whatsappNumber} onChange={(event) => update("whatsappNumber", event.target.value)} /></div>
-            <div className="space-y-1"><Label htmlFor="portal-wa-message">Mensaje inicial</Label><Input id="portal-wa-message" maxLength={300} value={portal.whatsappMessage} onChange={(event) => update("whatsappMessage", event.target.value)} /></div>
-            <p className="text-xs text-muted-foreground sm:col-span-2">Puedes usar <code>{"{producto}"}</code> y <code>{"{codigo}"}</code> en el mensaje.</p>
-          </CardContent></Card>
-          <Card><CardHeader><CardTitle className="text-sm">4. Autoriza el dominio de tu sitio</CardTitle></CardHeader><CardContent className="space-y-3">
-            <div className="space-y-1"><Label htmlFor="portal-origin">Dominio público exacto</Label><Input id="portal-origin" type="url" inputMode="url" placeholder="https://www.grupo-eleva.mx" value={portal.websiteOrigin} onChange={(event) => update("websiteOrigin", event.target.value)} /><p className="text-xs text-text-2">Solo origen: protocolo + dominio. Sin /propiedades.html, ruta, query o barra final. Debe coincidir con el sitio que contiene el catálogo.</p></div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => void generateEmbedCode()} disabled={busy || !portal.enabled || !portal.websiteOrigin.trim()}>{busy ? "Guardando y preparando…" : portal.webLinkConfigured ? "Rotar vínculo" : "Guardar y generar vínculo"}</Button>
-              {portal.webLinkConfigured && <Button variant="outline" className="text-destructive" onClick={() => void revokeEmbedCode()} disabled={busy}>Revocar vínculo</Button>}
-            </div>
-            {!portal.enabled && <p className="text-xs text-warning-text">Publica el catálogo antes de crear su vínculo.</p>}
-            {portal.webLinkConfigured && !embedCode && <p className="text-xs text-text-2">Vínculo activo ({portal.webLinkTokenPrefix}…). El código completo solo se muestra al crearlo. Para recuperarlo, rótalo; el anterior deja de funcionar.</p>}
-            {embedUrl && <div className="space-y-2 rounded-lg border bg-subtle p-3">
-              <Label htmlFor="portal-embed-url">URL del catálogo para tu proyecto</Label>
-              <Input id="portal-embed-url" readOnly value={embedUrl} className="font-mono text-xs" />
-              <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void copyEmbedUrl()}><Copy className="mr-2 h-4 w-4" />Copiar URL</Button><Button variant="outline" onClick={() => void copyEnvironmentLine()}><Copy className="mr-2 h-4 w-4" />Copiar variable .env</Button></div>
-              <p className="text-xs text-text-2">Esta URL incluye un código público de solo lectura, ligado al dominio autorizado. No es una contraseña de tu cuenta.</p>
-            </div>}
-            {embedCode && <div className="space-y-2"><Label htmlFor="portal-embed-code">Iframe listo para pegar en cualquier página</Label><Textarea id="portal-embed-code" readOnly rows={4} value={embedCode} className="font-mono text-xs" /><Button variant="outline" onClick={() => void copyEmbedCode()}><Copy className="mr-2 h-4 w-4" />Copiar iframe</Button></div>}
-          </CardContent></Card>
-          <Card><CardHeader><CardTitle className="text-sm">5. Prueba la publicación</CardTitle></CardHeader><CardContent className="flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-xl text-sm text-text-2">Revisa primero el catálogo público; después abre la página de propiedades de tu sitio para comprobar el iframe completo.</p>
-            <div className="flex flex-wrap gap-2">
-              {portal.enabled && <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={`${origin}${displayPath}`} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Vista pública</a>}
-              {siteCatalogUrl && <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={siteCatalogUrl} target="_blank" rel="noreferrer"><Globe2 className="mr-2 h-4 w-4" />Abrir sitio conectado</a>}
-            </div>
-          </CardContent></Card>
-          <details className="rounded-lg border bg-card p-4">
-            <summary className="cursor-pointer text-sm font-semibold">Guía rápida: proyecto local «sitio propieedades»</summary>
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-text-2">
-              <li>Genera el vínculo y copia <code>CRM_CATALOG_EMBED_URL</code>.</li>
-              <li>En el servidor del proyecto, añade esa línea a su archivo <code>.env</code> (no al JavaScript del navegador).</li>
-              <li>Configura <code>PUBLIC_ORIGIN</code> con exactamente el dominio que autorizaste arriba.</li>
-              <li>Reinicia Node y abre <code>/propiedades.html</code>. La página usa el catálogo de CRM; si la variable no está configurada, conserva Door como respaldo.</li>
-              <li>Al cambiar de dominio, asesor o página, revoca/rota el vínculo desde aquí y actualiza la variable.</li>
-            </ol>
-            <a className="mt-3 inline-flex text-sm font-medium text-primary underline" href="/manuales/vinculacion-web.html" target="_blank" rel="noreferrer">Abrir manual completo</a>
-          </details>
-        </div>
-        <Card className="h-fit overflow-hidden"><CardHeader><CardTitle className="text-sm">Vista previa</CardTitle></CardHeader><CardContent>
-          <div className="rounded-xl bg-[#efe9de] p-5 text-[#1b2923]">
-            {portal.logoPath && <Image src={`/api/media/public/${organizationId}/${portal.logoPath}`} alt="Logotipo" width={128} height={32} unoptimized className="mb-4 h-8 max-w-32 object-contain" />}
-            <div className="flex items-center gap-3">{portal.photoPath && <Image src={`/api/media/public/${organizationId}/${portal.photoPath}`} alt="Foto del asesor" width={56} height={56} unoptimized className="h-14 w-14 rounded-full object-cover" />}<p className="text-xs uppercase tracking-[.2em]">Catálogo personal</p></div>
-            <h3 className="mt-5 text-2xl font-semibold">{portal.headline}</h3><p className="mt-2 text-sm">{portal.subtitle}</p><p className="mt-3 text-xs leading-relaxed">{portal.description}</p>
-            <div className="mt-5 rounded-lg bg-white/70 p-3 text-xs">El inventario público se carga desde las fichas asignadas a este asesor.</div>
+
+    <Card><CardContent className="flex flex-wrap items-end gap-4 p-4">
+      <div className="w-full max-w-md space-y-1"><Label htmlFor="portal-advisor">Asesor que publicará</Label>
+        <select id="portal-advisor" value={userId} onChange={(event) => selectAdvisor(event.target.value)} className="h-10 w-full rounded-md border bg-card px-3 text-sm">
+          {members.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.email} · {member.role}</option>)}
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-text-2">
+        {config.status === "published" ? <Check className="h-4 w-4 text-success-text" /> : <ShieldCheck className="h-4 w-4 text-text-3" />}
+        {config.status === "published" ? "Publicado" : "Borrador"} · v{config.configVersion}
+        {selected.binding && <><Link2 className="h-4 w-4 text-success-text" />Dominio vinculado</>}
+      </div>
+    </CardContent></Card>
+
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="space-y-4">
+        <Card><CardHeader><CardTitle className="text-sm">Página y marca</CardTitle></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1"><Label htmlFor="portal-slug">URL pública</Label><Input id="portal-slug" value={config.advisorSlug} onChange={(event) => updateConfig({ advisorSlug: advisorPortalSlug(event.target.value) })} /></div>
+          <div className="space-y-1"><Label htmlFor="portal-visibility">Visibilidad</Label>
+            <select id="portal-visibility" value={config.visibilityMode} onChange={(event) => updateConfig({ visibilityMode: event.target.value as NonNullable<Member["config"]>["visibilityMode"] })} className="h-10 w-full rounded-md border bg-card px-3 text-sm">
+              <option value="public">Pública (indexable)</option><option value="unlisted">Oculta (noindex, nofollow)</option><option value="embed_only">Solo vía vínculo autorizado</option>
+            </select>
+          </div>
+          <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-headline">Título principal</Label><Input id="portal-headline" maxLength={120} value={portal.headline} onChange={(event) => updatePortal({ headline: event.target.value })} /></div>
+          <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-subtitle">Subtítulo</Label><Input id="portal-subtitle" maxLength={240} value={portal.subtitle} onChange={(event) => updatePortal({ subtitle: event.target.value })} /></div>
+          <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-description">Presentación</Label><Textarea id="portal-description" maxLength={1200} rows={3} value={portal.description} onChange={(event) => updatePortal({ description: event.target.value })} /></div>
+          <label className="flex items-center gap-2 self-center rounded-md border p-3 text-sm"><input type="checkbox" checked={config.status === "published"} onChange={(event) => updateConfig({ status: event.target.checked ? "published" : "draft" })} /> Publicar catálogo</label>
+        </CardContent></Card>
+
+        <Card><CardHeader><CardTitle className="text-sm">Selección de inventario</CardTitle></CardHeader><CardContent className="space-y-3">
+          <div className="flex flex-wrap gap-4 text-sm">
+            <label className="flex items-center gap-2"><input type="radio" checked={config.selectionMode === "all"} onChange={() => updateConfig({ selectionMode: "all" })} /> Todas las propiedades asignadas</label>
+            <label className="flex items-center gap-2"><input type="radio" checked={config.selectionMode === "selected"} onChange={() => updateConfig({ selectionMode: "selected" })} /> Solo seleccionadas</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={portal.showProducts} onChange={(event) => updatePortal({ showProducts: event.target.checked })} /> Incluir productos</label>
+          </div>
+          <div className="max-h-72 space-y-1 overflow-auto rounded-md border p-2">
+            {advisorProducts.length === 0 ? <p className="p-2 text-xs text-text-2">No hay propiedades asignadas a este asesor.</p> : advisorProducts.map((product) => (
+              <div key={product.id} className="flex flex-wrap items-center gap-2 rounded p-1 text-xs">
+                <label className="flex items-center gap-1"><input type="checkbox" checked={config.includedPropertyIds.includes(product.id)} onChange={() => toggleIncluded(product.id)} /> Incluir</label>
+                <label className="flex items-center gap-1"><input type="checkbox" checked={config.featuredPropertyIds.includes(product.id)} onChange={() => toggleFeatured(product.id)} /> Destacar</label>
+                <span className="min-w-0 flex-1 truncate">{product.name}</span>
+                <button type="button" className="rounded border px-2" onClick={() => moveOrder(product.id, -1)} aria-label={`Subir ${product.name}`}>↑</button>
+                <button type="button" className="rounded border px-2" onClick={() => moveOrder(product.id, 1)} aria-label={`Bajar ${product.name}`}>↓</button>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-text-2">Orden manual: {config.manualOrder.length ? config.manualOrder.length : "automático"} elementos. Estado y disponibilidad se respetan siempre.</p>
+        </CardContent></Card>
+
+        <Card><CardHeader><CardTitle className="text-sm">Dominios autorizados y página destino</CardTitle></CardHeader><CardContent className="space-y-3">
+          <div className="space-y-1"><Label htmlFor="portal-origins">Orígenes permitidos (uno por línea)</Label>
+            <Textarea id="portal-origins" rows={3} value={allowedOriginsText} onChange={(event) => setAllowedOriginsText(event.target.value)} placeholder={"https://demiansoberanes7-stack.github.io"} />
+            <p className="text-xs text-text-2">Solo protocolo + dominio. Se acepta http para localhost.</p>
+          </div>
+          <div className="space-y-1"><Label htmlFor="portal-target">URL completa de la página destino</Label>
+            <Input id="portal-target" value={targetPageUrl} onChange={(event) => setTargetPageUrl(event.target.value)} placeholder="https://demiansoberanes7-stack.github.io/portafolio-propiedades/propiedades.html" />
+            <p className="text-xs text-text-2">Se guarda para “Abrir sitio conectado”. Debe pertenecer a un origen autorizado.</p>
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pathnameStrict} onChange={(event) => setPathnameStrict(event.target.checked)} /> Exigir además la ruta exacta (pathname_strict)</label>
+          <div className="space-y-1"><Label htmlFor="portal-expires">Expiración del vínculo (opcional)</Label><Input id="portal-expires" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void generateEmbed()} disabled={busy || config.status !== "published" || !allowedOriginsText.trim()}>Guardar y generar vínculo</Button>
+            {selected.binding && <Button variant="outline" className="text-destructive" onClick={() => void revokeEmbed()} disabled={busy}>Revocar vínculo</Button>}
+          </div>
+          {embedUrl && <div className="space-y-2 rounded-lg border bg-subtle p-3">
+            <Label htmlFor="portal-embed-url">URL del catálogo para tu proyecto</Label>
+            <Input id="portal-embed-url" readOnly value={embedUrl} className="font-mono text-xs" />
+            <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void copy(embedUrl, "URL copiada.")}><Copy className="mr-2 h-4 w-4" />Copiar URL</Button></div>
+          </div>}
+          {embedCode && <div className="space-y-2"><Label htmlFor="portal-embed-code">Iframe listo para pegar</Label><Textarea id="portal-embed-code" readOnly rows={4} value={embedCode} className="font-mono text-xs" /><Button variant="outline" onClick={() => void copy(embedCode, "Iframe copiado.")}><Copy className="mr-2 h-4 w-4" />Copiar iframe</Button></div>}
+        </CardContent></Card>
+
+        <Card><CardHeader><CardTitle className="text-sm">Landing con carpeta de diseño</CardTitle></CardHeader><CardContent className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <select value={themeId} onChange={(event) => setThemeId(event.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+              <option value="">Sin tema (diseño nativo)</option>
+              {themes.map((theme) => <option key={theme.id} value={theme.id}>{theme.themeKey} · v{theme.version}</option>)}
+            </select>
+            <Input value={publishedUrlSlug} onChange={(event) => setPublishedUrlSlug(event.target.value)} placeholder="URL de la landing" className="max-w-xs" />
+            <Input value={primaryColor} onChange={(event) => setPrimaryColor(event.target.value)} placeholder="#0a52cc" className="max-w-[140px]" />
+            <Button variant="outline" onClick={() => void saveLanding()} disabled={busy}>Publicar landing</Button>
+          </div>
+          <div className="space-y-1"><Label htmlFor="portal-theme-json">Carpeta de tema (JSON)</Label>
+            <Textarea id="portal-theme-json" rows={6} value={themeJson} onChange={(event) => setThemeJson(event.target.value)} className="font-mono text-xs" placeholder={'{"key":"mi-tema","folderRef":"web CRM","manifest":{"version":1,...},"css":"...","template":"..."}'} />
+            <p className="text-xs text-text-2">Solo HTML estático y CSS: sin scripts, manejadores on* ni javascript:.</p>
+          </div>
+          <Button variant="outline" onClick={() => void saveTheme()} disabled={busy}>Guardar tema versionado</Button>
+        </CardContent></Card>
+
+        <Card><CardHeader><CardTitle className="text-sm">Prueba la publicación</CardTitle></CardHeader><CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <p className="max-w-xl text-sm text-text-2">Revisa el catálogo público, la landing y la página de tu sitio donde pegaste el iframe.</p>
+          <div className="flex flex-wrap gap-2">
+            <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Vista pública</a>
+            {landingUrl && <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={landingUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Ver landing</a>}
+            {connectedUrl && <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={connectedUrl} target="_blank" rel="noreferrer"><Globe2 className="mr-2 h-4 w-4" />Abrir sitio conectado</a>}
           </div>
         </CardContent></Card>
+
+        <details className="rounded-lg border bg-card p-4">
+          <summary className="cursor-pointer text-sm font-semibold">Guía rápida del proyecto portafolio-propiedades</summary>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-text-2">
+            <li>Autoriza el origen exacto y guarda la URL completa de <code>propiedades.html</code>.</li>
+            <li>Genera el vínculo y copia la URL del catálogo.</li>
+            <li>Pega el iframe en <code>propiedades.html</code> del repo <code>portafolio-propiedades</code> y haz push; GitHub Pages reconstruye solo.</li>
+            <li>Si cambias dominio, asesor o expira el vínculo, rótalo y actualiza la página.</li>
+          </ol>
+          <a className="mt-3 inline-flex text-sm font-medium text-primary underline" href="/manuales/vinculacion-web.html" target="_blank" rel="noreferrer">Abrir manual completo</a>
+        </details>
       </div>
-    </>}
+      <Card className="h-fit overflow-hidden"><CardHeader><CardTitle className="text-sm">Vista previa</CardTitle></CardHeader><CardContent>
+        <div className="rounded-xl bg-[#efe9de] p-5 text-[#1b2923]">
+          {portal.logoPath && <Image src={`/api/media/public/${organizationId}/${portal.logoPath}`} alt="Logotipo" width={128} height={32} unoptimized className="mb-4 h-8 max-w-32 object-contain" />}
+          <div className="flex items-center gap-3">{portal.photoPath && <Image src={`/api/media/public/${organizationId}/${portal.photoPath}`} alt="Foto del asesor" width={56} height={56} unoptimized className="h-14 w-14 rounded-full object-cover" />}<p className="text-xs uppercase tracking-[.2em]">Catálogo personal</p></div>
+          <h3 className="mt-5 text-2xl font-semibold">{portal.headline}</h3><p className="mt-2 text-sm">{portal.subtitle}</p><p className="mt-3 text-xs leading-relaxed">{portal.description}</p>
+          <div className="mt-5 rounded-lg bg-white/70 p-3 text-xs">{config.selectionMode === "all" ? "Todas las fichas disponibles asignadas" : `${config.includedPropertyIds.length} fichas seleccionadas`}</div>
+        </div>
+      </CardContent></Card>
+    </div>
   </div>;
 }

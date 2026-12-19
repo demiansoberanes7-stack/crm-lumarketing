@@ -30,7 +30,9 @@ export type SseEvent =
         progress: { done: number; total: number };
         score?: number | null;
       };
-    };
+    }
+  /** Cambió la publicación de un catálogo de asesor: refetch de vistas. */
+  | { type: "catalog.published"; data: { configId: string; userId: string; slug: string; action: string } };
 
 const globalForBus = globalThis as unknown as { __zorroBus?: EventEmitter };
 
