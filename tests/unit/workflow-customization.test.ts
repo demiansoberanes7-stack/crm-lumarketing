@@ -37,7 +37,7 @@ describe("Ajustes de operación", () => {
     const overview = read("src/components/dashboard/ops-overview.tsx");
     expect(dashboard).toContain("grossExpenses: data.expenses.total");
     expect(dashboard).toContain("netIncome: data.profitability.netIncome");
-    expect(overview).toContain("Egresos ${dashboardCurrencyValue(kpis.grossExpenses, incomeCurrency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, incomeCurrency, usdMxnRate)}");
+    expect(overview).toContain("Egresos ${dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate)}");
     expect(overview).not.toContain("money(kpis.");
   });
 
@@ -162,14 +162,25 @@ describe("Ajustes de operación", () => {
     expect(read("src/components/inspector-panel.tsx")).toContain('max-w-[480px]');
   });
 
-  it("muestra el conteo de ingresos y permite cambiar MXN/USD en su tarjeta", () => {
+  it("muestra los ingresos en MXN sin controles de moneda en el dashboard", () => {
     const overview = read("src/components/dashboard/ops-overview.tsx");
     const dashboard = read("src/components/dashboard/dashboard-client.tsx");
-    expect(overview).toContain('aria-label="Moneda de ingresos registrados"');
-    expect(overview).toContain("dashboardCurrencyValue(kpis.grossIncome, incomeCurrency, usdMxnRate)");
-    expect(overview).toContain("dashboardCurrencyValue(kpis.grossExpenses, incomeCurrency, usdMxnRate)");
+    expect(dashboard).toContain('const currency: DashboardCurrency = "MXN";');
+    expect(dashboard).not.toContain('id="dashboard-currency"');
+    expect(overview).not.toContain('id="overview-income-currency"');
+    expect(overview).not.toContain("Wallet,");
+    expect(overview).toContain("dashboardCurrencyValue(kpis.grossIncome, currency, usdMxnRate)");
+    expect(overview).toContain("dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)");
     expect(overview).toContain('kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"');
     expect(dashboard).toContain('incomeCount: data.payments.count');
+  });
+
+  it("mantiene las acciones de descarga visibles mientras el contenido del volante se desplaza", () => {
+    const flyer = read("src/components/catalog/flyer-dialog.tsx");
+    expect(flyer).toContain('className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"');
+    expect(flyer).toContain("form-dialog-footer");
+    expect(flyer).not.toContain("max-h-[55vh]");
+    expect(flyer).toContain("La descarga siempre trae 4 volantes.");
   });
 
   it("incluye los artículos en las cotizaciones para evitar un fallo al filtrar", () => {

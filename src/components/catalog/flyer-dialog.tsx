@@ -89,32 +89,39 @@ export function FlyerDialog({
 
   async function download() {
     setBusy(true); setError("");
-    const response = await fetch("/api/catalog/flyer", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        flyerTagline,
-        items: items.map(({ productId, title, description, advisorUserId, advisorName, advisorEmail, advisorPhone, photoIds }) => ({
-          productId, title, description, advisorUserId: advisorUserId || null, advisorName: advisorName ?? "", advisorEmail: advisorEmail ?? "", advisorPhone,
-          photoIds,
-        })),
-      }),
-    }).catch(() => null);
-    if (!response?.ok || !response.headers.get("content-type")?.includes("application/pdf")) {
-      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
-      setError(data?.error?.message ?? "No se pudo generar el volante."); setBusy(false); return;
+    try {
+      const response = await fetch("/api/catalog/flyer", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          flyerTagline,
+          items: items.map(({ productId, title, description, advisorUserId, advisorName, advisorEmail, advisorPhone, photoIds }) => ({
+            productId, title, description, advisorUserId: advisorUserId || null, advisorName: advisorName ?? "", advisorEmail: advisorEmail ?? "", advisorPhone,
+            photoIds,
+          })),
+        }),
+      });
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/pdf")) {
+        const data = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+        setError(data?.error?.message ?? "No se pudo generar el volante.");
+        return;
+      }
+      const href = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a"); link.href = href; link.download = "volantes-4-en-1.pdf"; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
+      onClose();
+    } catch {
+      setError("No se pudo completar la descarga. Revisa tu conexión e inténtalo de nuevo.");
+    } finally {
+      setBusy(false);
     }
-    const href = URL.createObjectURL(await response.blob());
-    const link = document.createElement("a"); link.href = href; link.download = "volantes-4-en-1.pdf"; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
-    setBusy(false); onClose();
   }
 
   return <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-overlay p-3 sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div role="dialog" aria-modal="true" aria-labelledby="flyer-title" className="form-dialog-shell w-full max-w-2xl">
-      <div className="form-dialog-header"><div><h2 id="flyer-title" className="form-dialog-title">Preparar hoja de volantes</h2><p className="text-xs text-muted-foreground">Selecciona hasta 4 propiedades distintas para llenar la hoja A4 · {items.length}/4</p></div><Button variant="ghost" onClick={onClose} disabled={busy}>Cerrar</Button></div>
-      <div className="space-y-4 p-4">
+      <div className="form-dialog-header"><div><h2 id="flyer-title" className="form-dialog-title">Preparar hoja de volantes</h2><p className="text-xs text-muted-foreground">Elige de 1 a 4 propiedades; se repetirán para llenar la hoja · {items.length}/4</p></div><Button variant="ghost" onClick={onClose} disabled={busy}>Cerrar</Button></div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div className="space-y-1"><Label htmlFor="flyer-tagline">Frase destacada del volante</Label><Input id="flyer-tagline" maxLength={120} value={flyerTagline} onChange={(event) => { flyerTaglineEdited.current = true; setFlyerTagline(event.target.value); }} placeholder="Ej. Asesoría personalizada" /><p className="text-xs text-muted-foreground">Solo se aplica a esta descarga; puedes guardar la frase predeterminada en Diseño de fichas.</p></div>
-        <div className="max-h-[55vh] space-y-3 overflow-y-auto">
+        <div className="space-y-3">
           {items.map((item, index) => {
             const flyerProduct = availableProducts.find((candidate) => candidate.id === item.productId) ?? (product.id === item.productId ? product : null);
             const photos = flyerProduct?.images ?? (flyerProduct?.primaryImage ? [flyerProduct.primaryImage] : []);
@@ -153,10 +160,10 @@ export function FlyerDialog({
           <div className="min-w-56 flex-1 space-y-1"><Label htmlFor="flyer-add-product">Agregar otra propiedad</Label><select id="flyer-add-product" value={addProductId} onChange={(event) => setAddProductId(event.target.value)} className="h-10 w-full rounded-md border bg-card px-3 text-sm"><option value="">Seleccionar del inventario</option>{addableProducts.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}</select></div>
           <Button type="button" variant="outline" onClick={addProduct} disabled={busy || !addProductId}>Agregar</Button>
         </div>}
-        <p className="text-xs text-muted-foreground">La hoja se imprime en A4 vertical con cuatro cortes. Con una o más propiedades, se repiten en orden para llenar las cuatro celdas.</p>
-        {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
-        <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button><Button onClick={() => void download()} disabled={busy || items.length === 0 || items.some((item) => !item.title.trim())}>{busy ? "Generando…" : "Descargar hoja 4-en-1"}</Button></div>
+        <p className="text-xs text-muted-foreground">La descarga siempre trae 4 volantes. Si eliges menos de 4 propiedades, se repiten en orden para llenar todas las celdas.</p>
       </div>
+      {error && <p role="alert" className="shrink-0 px-4 pt-3 text-sm text-danger-text">{error}</p>}
+      <div className="form-dialog-footer"><Button variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button><Button onClick={() => void download()} disabled={busy || items.length === 0 || items.some((item) => !item.title.trim())}>{busy ? "Generando…" : "Descargar hoja 4-en-1"}</Button></div>
     </div>
   </div>;
 }

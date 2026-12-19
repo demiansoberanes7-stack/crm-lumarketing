@@ -144,10 +144,10 @@ const PERIODS = [
   { value: "1y", label: "1 año" },
 ];
 
-export function DashboardClient({ userName, organizationId }: { userName: string; organizationId: string }) {
+export function DashboardClient({ userName }: { userName: string }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [period, setPeriod] = useState("30d");
-  const [currency, setCurrency] = useState<DashboardCurrency>("MXN");
+  const currency: DashboardCurrency = "MXN";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -164,13 +164,6 @@ export function DashboardClient({ userName, organizationId }: { userName: string
   }, [period]);
 
   useEffect(() => { const controller = new AbortController(); void fetchData(controller.signal); return () => controller.abort(); }, [fetchData]);
-
-  useEffect(() => {
-    try {
-      if (data?.usdMxnRate && window.localStorage.getItem(`dashboard.currency:${organizationId}`) === "USD") setCurrency("USD");
-      else if (!data?.usdMxnRate) setCurrency("MXN");
-    } catch { /* preferencia opcional */ }
-  }, [organizationId, data?.usdMxnRate]);
 
   if (loading) {
     return (
@@ -213,15 +206,6 @@ export function DashboardClient({ userName, organizationId }: { userName: string
               </button>
             ))}
           </div>
-          <label className="sr-only" htmlFor="dashboard-currency">Moneda de métricas</label>
-          <select id="dashboard-currency" aria-label="Moneda de métricas" value={currency} disabled={!data.usdMxnRate} onChange={(event) => {
-            const next = event.target.value as DashboardCurrency;
-            setCurrency(next);
-            try { window.localStorage.setItem(`dashboard.currency:${organizationId}`, next); } catch { /* preferencia opcional */ }
-          }} className="h-9 rounded-lg border border-border bg-background px-2 text-xs font-semibold">
-            <option value="MXN">MXN</option>
-            <option value="USD" disabled={!data.usdMxnRate}>USD</option>
-          </select>
         </div>
       </header>
 
