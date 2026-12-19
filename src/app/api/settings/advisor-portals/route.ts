@@ -19,6 +19,11 @@ const portalSchema = z.object({
   websiteOrigin: z.string().trim().max(255),
   whatsappNumber: z.string().max(24),
   whatsappMessage: z.string().trim().min(1).max(300),
+  displayName: z.string().trim().max(120).nullable().default(null),
+  roleTitle: z.string().trim().max(120).nullable().default(null),
+  publicEmail: z.union([z.email(), z.literal("")]).nullable().default(null),
+  phone: z.string().trim().max(64).nullable().default(null),
+  bio: z.string().trim().max(2000).nullable().default(null),
   showProperties: z.boolean(),
   showProducts: z.boolean(),
 }).refine((value) => !value.enabled || normalizeWhatsappNumber(value.whatsappNumber).length >= 10, {
