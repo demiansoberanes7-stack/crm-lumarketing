@@ -378,7 +378,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     updateConfig({ manualOrder: order });
   }
 
-  if (!selected) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
+  if (!selected || !config) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
   const portal = selected.portal ?? emptyPortal(selected);
   const publicUrl = portal ? `${origin}${advisorPortalPath(organizationId, portal.slug)}` : "";
   const connectedUrl = selected.binding?.targetPageUrl ?? "";
