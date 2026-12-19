@@ -379,8 +379,8 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
   }
 
   if (!selected) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
-  const portal = selected.portal;
-  const publicUrl = `${origin}${advisorPortalPath(organizationId, portal.slug)}`;
+  const portal = selected.portal ?? emptyPortal(selected);
+  const publicUrl = portal ? `${origin}${advisorPortalPath(organizationId, portal.slug)}` : "";
   const connectedUrl = selected.binding?.targetPageUrl ?? "";
   const landingUrl = selected.assignment?.publishedUrlSlug
     ? `${origin}/l/${organizationId}--${selected.assignment.publishedUrlSlug}`
