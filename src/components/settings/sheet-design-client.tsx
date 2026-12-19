@@ -71,8 +71,8 @@ export function SheetDesignClient() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold">Diseño de fichas comerciales</h2>
-          <p className="text-xs text-muted-foreground">La configuración se aplica a las fichas generadas desde el inventario.</p>
+          <h2 className="text-lg font-semibold">Diseño de fichas y volantes</h2>
+          <p className="text-xs text-muted-foreground">La configuración se aplica a las fichas y a la frase destacada de los volantes generados desde el inventario.</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setDesign(DEFAULT_FICHA_DESIGN)}>Restablecer</Button>

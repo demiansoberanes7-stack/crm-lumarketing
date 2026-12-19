@@ -1190,6 +1190,7 @@ export function CatalogClient({
         key={flyerProduct?.id ?? "none"}
         product={flyerProduct}
         availableProducts={products.filter((product) => product.available)}
+        advisors={members}
         onClose={() => setFlyerProduct(null)}
       />
 
