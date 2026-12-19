@@ -40,20 +40,17 @@ const nextConfig: NextConfig = {
   // un cliente y sí le dice a cualquiera qué stack mirar: fuera.
   poweredByHeader: false,
   async headers() {
-    // El panel del chat del sitio es la única vista que se enmarca desde un
-    // dominio que no es este: la web del cliente. Se saca del comodín en vez de
-    // repetir la cabecera porque, con dos reglas que fijan la misma clave, quién
-    // gana depende del orden interno del servidor y el widget se rompería en
-    // silencio. Encuadrarlo no expone nada: el visitante no lleva sesión, se
-    // identifica con la llave pública y su propio id, y el envío se valida en el
-    // servidor contra los orígenes autorizados.
+    // El chat del sitio y los catálogos públicos de asesores son las vistas
+    // enmarcables desde otro dominio. Se excluyen del comodín para no duplicar
+    // X-Frame-Options; los catálogos solo exponen información pública y el iframe
+    // firmado valida su código y origen exacto antes de cargar inventario.
     return [
       {
-        source: "/((?!embed/webchat).*)",
+        source: "/((?!embed/webchat|c/).*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          // La única vista embebida es un <iframe> propio sobre un blob: de PDF,
-          // que SAMEORIGIN no afecta; lo que corta es el clickjacking externo.
+          // El chat y los catálogos públicos tienen reglas de frame propias
+          // debajo; el resto de la aplicación queda protegido contra clickjacking.
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // Sin cámara, micrófono ni geolocalización en la app: el audio se sube
@@ -67,6 +64,18 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/embed/webchat",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Content-Security-Policy", value: "frame-ancestors *" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Strict-Transport-Security", value: "max-age=15552000" },
+        ],
+      },
+      {
+        // Los catálogos públicos son de solo lectura y se pueden embeber en el
+        // dominio autorizado. La página valida el código y el Referer exacto.
+        source: "/c/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Content-Security-Policy", value: "frame-ancestors *" },

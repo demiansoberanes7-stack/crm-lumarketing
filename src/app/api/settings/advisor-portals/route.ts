@@ -64,7 +64,8 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
       whatsappNumber: normalizeWhatsappNumber(body.data.whatsappNumber),
     });
     if (previousPortal?.webLinkTokenHash && (
-      previousPortal.websiteOrigin !== (websiteOrigin || null)
+      !body.data.enabled
+      || previousPortal.websiteOrigin !== (websiteOrigin || null)
       || previousPortal.slug !== body.data.slug
     )) {
       await updateAdvisorWebLink(session.organizationId, body.data.userId, {

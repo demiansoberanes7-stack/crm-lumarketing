@@ -11,24 +11,26 @@ import { describe, expect, it } from "vitest";
  * el resto de la app sigue protegido contra clickjacking.
  */
 describe("cabeceras del panel embebido", () => {
-  it("el chat se puede enmarcar y el resto de la app no", async () => {
+  it("el chat y los catálogos públicos se pueden enmarcar; el resto sigue protegido", async () => {
     const config = (await import("../../next.config")).default;
     const rules = await config.headers!();
 
-    const embed = rules.find((rule) => rule.source === "/embed/webchat");
-    expect(embed).toBeDefined();
-    expect(embed!.headers.map((h) => h.key)).not.toContain("X-Frame-Options");
-    expect(embed!.headers).toContainEqual({
+    const embeddable = rules.filter((rule) => ["/embed/webchat", "/c/:path*"].includes(rule.source));
+    expect(embeddable).toHaveLength(2);
+    for (const rule of embeddable) {
+      expect(rule.headers.map((h) => h.key)).not.toContain("X-Frame-Options");
+      expect(rule.headers).toContainEqual({
       key: "Content-Security-Policy",
       value: "frame-ancestors *",
-    });
+      });
+    }
 
-    // Una sola regla comodín, y tiene que excluir el embed: dos reglas que
+    // Una sola regla comodín, y tiene que excluir ambos embeds: dos reglas que
     // fijen la misma clave dejan el resultado a merced del orden interno del
     // servidor, que es exactamente el tipo de fallo que no se ve en local.
-    const rest = rules.filter((rule) => rule !== embed);
+    const rest = rules.filter((rule) => !embeddable.includes(rule));
     expect(rest).toHaveLength(1);
-    expect(rest[0]!.source).toContain("(?!embed/webchat)");
+    expect(rest[0]!.source).toContain("(?!embed/webchat|c/)");
     expect(rest[0]!.headers).toContainEqual({
       key: "X-Frame-Options",
       value: "SAMEORIGIN",

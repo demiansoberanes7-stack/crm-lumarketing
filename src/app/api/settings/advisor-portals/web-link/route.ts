@@ -11,6 +11,13 @@ export const dynamic = "force-dynamic";
 const createSchema = z.object({ userId: z.string().min(1).max(255), websiteOrigin: z.string().min(1).max(255) });
 const revokeSchema = z.object({ userId: z.string().min(1).max(255) });
 
+function escapeHtmlAttribute(value: string): string {
+  const entities: Record<string, string> = {
+    "&": "&amp;", "\"": "&quot;", "'": "&#39;", "<": "&lt;", ">": "&gt;",
+  };
+  return value.replace(/[&"'<>]/g, (character) => entities[character]!);
+}
+
 export const POST = withPermission("settings:access", async (session, req: Request) => {
   await ensureAdvisorPortalSchema();
   const body = await parseBody(req, createSchema);
@@ -33,8 +40,8 @@ export const POST = withPermission("settings:access", async (session, req: Reque
   });
   const crmUrl = getEnv().APP_BASE_URL.replace(/\/$/, "");
   const src = `${crmUrl}${advisorPortalPath(session.organizationId, portal.slug)}?embed=${encodeURIComponent(code)}`;
-  const snippet = `<iframe src="${src}" title="Catálogo de ${portal.headline.replace(/["<>]/g, "")}" loading="lazy" referrerpolicy="origin" style="width:100%;min-height:1100px;border:0" allow="clipboard-write"></iframe>`;
-  return Response.json({ ok: true, websiteOrigin, tokenPrefix, snippet });
+  const snippet = `<iframe src="${escapeHtmlAttribute(src)}" title="Catálogo de ${escapeHtmlAttribute(portal.headline)}" loading="lazy" referrerpolicy="origin" style="width:100%;min-height:1100px;border:0" allow="clipboard-write"></iframe>`;
+  return Response.json({ ok: true, websiteOrigin, tokenPrefix, embedUrl: src, snippet });
 });
 
 export const DELETE = withPermission("settings:access", async (session, req: Request) => {
