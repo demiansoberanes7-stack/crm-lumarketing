@@ -197,6 +197,7 @@ describe("Ajustes de operación", () => {
     expect(flyer.indexOf("const priceText =")).toBeLessThan(flyer.indexOf("await drawSpecCard"));
     expect(flyer.indexOf("await drawSpecCard")).toBeLessThan(flyer.indexOf("const description ="));
     expect(flyer.indexOf("const description =")).toBeLessThan(flyer.indexOf('page.drawText("ASESOR"'));
+    expect(flyer).toContain('preserveAspectRatio="xMidYMid slice"');
     expect(flyer).toContain("const items = fillFlyerSheet(selectedItems)");
   });
 
