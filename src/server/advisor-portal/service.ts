@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -19,7 +19,7 @@ export async function getAdvisorPortal(organizationId: string, userId: string) {
 
 export async function getAdvisorPortalBySlug(organizationId: string, slug: string) {
   const rows = await getDb().select().from(schema.advisorPortal)
-    .where(scoped(schema.advisorPortal.organizationId, organizationId, eq(schema.advisorPortal.slug, slug), eq(schema.advisorPortal.enabled, true)))
+    .where(scoped(schema.advisorPortal.organizationId, organizationId, sql`lower(${schema.advisorPortal.slug}) = ${slug.toLowerCase()}`, eq(schema.advisorPortal.enabled, true)))
     .limit(1);
   return rows[0] ?? null;
 }

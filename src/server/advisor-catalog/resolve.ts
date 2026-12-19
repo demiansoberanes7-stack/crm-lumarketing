@@ -2,7 +2,7 @@ import { listProjectMembers } from "@/server/projects/members";
 import { getBusinessSettings } from "@/server/business-settings";
 import { listCatalogProducts } from "@/server/catalog/service";
 import { primaryImagesByProducts } from "@/server/catalog/images";
-import { getAdvisorPortal } from "@/server/advisor-portal/service";
+import { getAdvisorPortal, getAdvisorPortalBySlug } from "@/server/advisor-portal/service";
 import { verifyWebLinkCode, originFromReferer, webLinkCodeHash } from "@/server/advisor-portal/web-link";
 import { inventoryCodeFromId } from "@/lib/catalog/code";
 import {
@@ -20,6 +20,7 @@ import {
   getAssignmentBySlug,
   getBindingByTokenHash,
   getCatalogConfigBySlug,
+  getCatalogConfigByUser,
   getTheme,
   markBindingVerified,
 } from "./service";
@@ -51,7 +52,11 @@ function fail(status: 401 | 403 | 404 | 409 | 422, code: string, message: string
  * e iframe embebido. Todos comparten el mismo snapshot filtrado.
  */
 export async function resolveAdvisorCatalog(options: ResolveCatalogOptions): Promise<CatalogAccessResult> {
-  const config = await getCatalogConfigBySlug(options.organizationId, options.slug);
+  let config = await getCatalogConfigBySlug(options.organizationId, options.slug);
+  if (!config) {
+    const legacyPortal = await getAdvisorPortalBySlug(options.organizationId, options.slug);
+    if (legacyPortal) config = await getCatalogConfigByUser(options.organizationId, legacyPortal.userId);
+  }
   if (!config || config.status !== "published") {
     return fail(404, "catalog_not_found", "El catálogo solicitado no existe o no está publicado.");
   }

@@ -381,6 +381,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
   if (!selected || !config) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
   const portal = selected.portal ?? emptyPortal(selected);
   const publicUrl = `${origin}${advisorPortalPath(organizationId, config.advisorSlug)}`;
+  const canOpenPublic = config.status === "published" && portal.enabled;
   const connectedUrl = selected.binding?.targetPageUrl ?? "";
   const landingUrl = selected.assignment?.publishedUrlSlug
     ? `${origin}/l/${organizationId}--${selected.assignment.publishedUrlSlug}`
@@ -501,7 +502,9 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
         <Card><CardHeader><CardTitle className="text-sm">Prueba la publicación</CardTitle></CardHeader><CardContent className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-xl text-sm text-text-2">Revisa el catálogo público, la landing y la página de tu sitio donde pegaste el iframe.</p>
           <div className="flex flex-wrap gap-2">
-            <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Vista pública</a>
+            {canOpenPublic
+              ? <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Vista pública</a>
+              : <Button variant="outline" disabled title="Publica y guarda el catálogo para habilitar su enlace público."><ExternalLink className="mr-2 h-4 w-4" />Publica para ver</Button>}
             {landingUrl && <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={landingUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Ver landing</a>}
             {connectedUrl && <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={connectedUrl} target="_blank" rel="noreferrer"><Globe2 className="mr-2 h-4 w-4" />Abrir sitio conectado</a>}
           </div>
