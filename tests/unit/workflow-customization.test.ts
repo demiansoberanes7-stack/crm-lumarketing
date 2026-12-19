@@ -202,6 +202,7 @@ describe("Ajustes de operación", () => {
     expect(flyer).toContain("roundedRect(page, badgeX");
     expect(flyer).toContain("roundedRect(page, priceX");
     expect(flyer).toContain("roundedRect(page, MARGIN, y, CONTENT_W, height, 15");
+    expect(flyer).toContain("y: y + height");
     expect(flyer).toContain("const items = fillFlyerSheet(selectedItems)");
   });
 
