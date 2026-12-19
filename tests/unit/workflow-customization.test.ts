@@ -183,6 +183,14 @@ describe("Ajustes de operación", () => {
     expect(flyer).toContain("La descarga siempre trae 4 volantes.");
   });
 
+  it("permite recorrer todas las fotos desde el visor de la propiedad", () => {
+    const inspector = read("src/components/catalog/inventory-inspector.tsx");
+    expect(inspector).toContain('aria-label="Foto anterior"');
+    expect(inspector).toContain('aria-label="Foto siguiente"');
+    expect(inspector).toContain("(current + direction + images.length) % images.length");
+    expect(inspector).toContain("Foto {activeImage + 1} de {images.length}");
+  });
+
   it("incluye los artículos en las cotizaciones para evitar un fallo al filtrar", () => {
     const service = read("src/server/quotes/service.ts");
     const client = read("src/components/quotes/quotes-client.tsx");
