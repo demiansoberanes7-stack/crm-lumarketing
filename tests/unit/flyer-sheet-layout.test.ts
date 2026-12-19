@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { fillFlyerSheet, flyerSheetCell, FLYER_SHEET } from "@/lib/catalog/flyer-sheet-layout";
+import { fillFlyerSheet, flyerSheetCell, FLYER_SHEET, toggleFlyerPhotoSelection } from "@/lib/catalog/flyer-sheet-layout";
 
 describe("flyer sheet 4-up layout", () => {
   it("places four full-size flyer cells in two rows and two columns within print margins", () => {
@@ -29,6 +29,13 @@ describe("flyer sheet 4-up layout", () => {
 
   it("cycles multiple selected properties to use all four print cells", () => {
     expect(fillFlyerSheet(["property-a", "property-b", "property-c"])).toEqual(["property-a", "property-b", "property-c", "property-a"]);
+  });
+
+  it("allows selecting and removing up to two photos per flyer", () => {
+    expect(toggleFlyerPhotoSelection([], "photo-a")).toEqual(["photo-a"]);
+    expect(toggleFlyerPhotoSelection(["photo-a"], "photo-b")).toEqual(["photo-a", "photo-b"]);
+    expect(toggleFlyerPhotoSelection(["photo-a", "photo-b"], "photo-c")).toEqual(["photo-a", "photo-b"]);
+    expect(toggleFlyerPhotoSelection(["photo-a", "photo-b"], "photo-a")).toEqual(["photo-b"]);
   });
 
   it("embeds four flyer PDFs as one printable A4 page", async () => {
