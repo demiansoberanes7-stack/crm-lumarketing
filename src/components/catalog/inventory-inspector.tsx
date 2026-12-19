@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Bath, BedDouble, Car, ChevronLeft, ChevronRight, MapPin, Pencil, Ruler, Send, Trash2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
@@ -120,13 +121,13 @@ export function InventoryInspector({
           {currentImage ? (
             <div className="space-y-2">
               <button type="button" onClick={() => setImageOpen(true)} aria-label={`Ampliar foto de ${product.name}`} className="block aspect-[16/9] w-full overflow-hidden rounded-xl border bg-subtle">
-                <img src={currentImage.url} alt={currentImage.altText ?? product.name} className="h-full w-full object-cover" />
+                <Image src={currentImage.url} alt={currentImage.altText ?? product.name} width={1280} height={720} unoptimized className="h-full w-full object-cover" />
                 <span className="sr-only">Abrir fotografía en grande</span>
               </button>
               {imageOpen && (
                 <div role="dialog" aria-modal="true" aria-label={`Fotografía de ${product.name}`} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4" onClick={() => setImageOpen(false)}>
                   <button type="button" aria-label="Cerrar fotografía" onClick={() => setImageOpen(false)} className="absolute right-4 top-4 rounded-full bg-black/60 p-3 text-white hover:bg-black/80"><X className="h-6 w-6" /></button>
-                  <img src={currentImage.url} alt={currentImage.altText ?? product.name} className="max-h-full max-w-full object-contain" onClick={(event) => event.stopPropagation()} />
+                  <Image src={currentImage.url} alt={currentImage.altText ?? product.name} width={1600} height={1200} unoptimized className="max-h-full max-w-full object-contain" onClick={(event) => event.stopPropagation()} />
                   {images.length > 1 && <>
                     <button type="button" aria-label="Foto anterior" onClick={(event) => { event.stopPropagation(); navigateImage(-1); }} className="absolute left-3 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/65 text-white shadow-lg transition hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:left-6"><ChevronLeft className="h-7 w-7" aria-hidden /></button>
                     <button type="button" aria-label="Foto siguiente" onClick={(event) => { event.stopPropagation(); navigateImage(1); }} className="absolute right-3 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/65 text-white shadow-lg transition hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:right-6"><ChevronRight className="h-7 w-7" aria-hidden /></button>
@@ -139,7 +140,7 @@ export function InventoryInspector({
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {images.map((image, index) => (
                     <button key={image.id} type="button" aria-label={`Ver foto ${index + 1}`} onClick={() => setActiveImage(index)} className={`h-12 w-16 shrink-0 overflow-hidden rounded-md border ${activeImage === index ? "border-primary" : "opacity-60"}`}>
-                      <img src={image.fichaUrl ?? image.url} alt="" className="h-full w-full object-cover" />
+                      <Image src={image.fichaUrl ?? image.url} alt="" width={128} height={96} unoptimized className="h-full w-full object-cover" />
                     </button>
                   ))}
                 </div>
