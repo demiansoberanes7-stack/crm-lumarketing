@@ -33,6 +33,7 @@ const requestSchema = z.object({
     advisorName: z.string().trim().max(120).optional(),
     advisorEmail: z.string().trim().max(254).optional(),
     advisorPhone: z.string().trim().max(40).optional(),
+    photoIds: z.array(z.string().min(1).max(255)).max(2).refine((ids) => new Set(ids).size === ids.length).optional(),
   })).min(1).max(4),
   flyerTagline: z.string().trim().max(120).optional(),
 });
@@ -148,7 +149,12 @@ async function createFlyerPdf(
   roundedRect(page, badgeX, badgeY, badgeWidth, badgeHeight, 5, accent);
   page.drawText(badgeText.text, { x: (FLYER_W - bold.widthOfTextAtSize(badgeText.text, badgeText.size)) / 2, y: badgeY + 6, size: badgeText.size, font: bold, color: WHITE });
 
-  const photoRows = design.showPhotos ? imageRows.filter((image) => image.productId === product.id).slice(0, 2) : [];
+  const productImages = imageRows.filter((image) => image.productId === product.id);
+  const photoRows = design.showPhotos
+    ? item.photoIds === undefined
+      ? productImages.slice(0, 2)
+      : item.photoIds.map((id) => productImages.find((image) => image.id === id)).filter((image): image is typeof productImages[number] => Boolean(image))
+    : [];
   const photoTop = FLYER_H - 62;
   const photoHeight = 104;
   const photoGap = 6;
@@ -181,7 +187,7 @@ async function createFlyerPdf(
   }
   if (!flyerImages.length && design.showPhotos) {
     roundedRect(page, MARGIN, photoTop - photoHeight, CONTENT_W, photoHeight, 8, pale);
-    const placeholder = fitText(regular, "Fotografías disponibles en la ficha", 8, CONTENT_W - 16, 6);
+    const placeholder = fitText(regular, "Sin fotografías seleccionadas", 8, CONTENT_W - 16, 6);
     const placeholderWidth = regular.widthOfTextAtSize(placeholder.text, placeholder.size);
     page.drawText(placeholder.text, { x: (FLYER_W - placeholderWidth) / 2, y: photoTop - photoHeight / 2, size: placeholder.size, font: regular, color: muted });
   }
@@ -256,6 +262,13 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
       .where(scoped(schema.productImage.organizationId, session.organizationId, inArray(schema.productImage.productId, productIds)))
       .orderBy(asc(schema.productImage.productId), asc(schema.productImage.position), asc(schema.productImage.createdAt)),
   ]);
+  for (const item of selectedItems) {
+    if (item.photoIds === undefined) continue;
+    const productImageIds = new Set(imageRows.filter((image) => image.productId === item.product.id).map((image) => image.id));
+    if (item.photoIds.some((id) => !productImageIds.has(id))) {
+      return Response.json({ error: { code: "invalid_photos", message: "Selecciona fotos que pertenezcan a la propiedad." } }, { status: 400 });
+    }
+  }
   const origin = new URL(process.env.APP_BASE_URL ?? new URL(req.url).origin).origin;
   const sheet = await PDFDocument.create();
   sheet.setTitle("Volantes publicitarios — hoja 4 en 1");
