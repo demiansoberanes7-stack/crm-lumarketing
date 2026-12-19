@@ -20,7 +20,7 @@ import { listProjectMembers } from "@/server/projects/members";
 import { normalizeFichaDesign } from "@/lib/business-settings";
 import { getBranding } from "@/server/branding";
 import { clean, fitText, pdfResponse, svgToPng, wrapText } from "@/server/documents/pdf";
-import { flyerSpecIconSvg } from "@/server/documents/flyer-icons";
+import { flyerContactIconSvg, flyerSpecIconSvg, type FlyerContactIconKey } from "@/server/documents/flyer-icons";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +48,21 @@ const WHITE = rgb(1, 1, 1);
 type FlyerItem = z.infer<typeof requestSchema>["items"][number] & {
   product: NonNullable<Awaited<ReturnType<typeof getCatalogProduct>>>;
 };
+
+function roundedRect(page: PDFPage, x: number, y: number, width: number, height: number, radius: number, fill: ReturnType<typeof rgb>, borderColor?: ReturnType<typeof rgb>, borderWidth = 0) {
+  const r = Math.min(radius, height / 2, width / 2);
+  const path = `M ${r},0 L ${width - r},0 Q ${width},0 ${width},${r} L ${width},${height - r} Q ${width},${height} ${width - r},${height} L ${r},${height} Q 0,${height} 0,${height - r} L 0,${r} Q 0,0 ${r},0 Z`;
+  page.drawSvgPath(path, { x, y, color: fill, ...(borderColor ? { borderColor, borderWidth } : {}) });
+}
+
+async function drawContactIcon(doc: PDFDocument, page: PDFPage, key: FlyerContactIconKey, x: number, y: number, fill: string) {
+  const bytes = await svgToPng(new TextEncoder().encode(flyerContactIconSvg(key, fill)));
+  if (!bytes) return;
+  try {
+    const icon = await doc.embedPng(bytes);
+    page.drawImage(icon, { x, y, width: 7, height: 7 });
+  } catch { /* El contacto textual se mantiene aunque falle el icono. */ }
+}
 
 function color(value: string) {
   const hex = value.replace("#", "");
@@ -86,7 +101,7 @@ async function drawSpecCard(
   const labelColor = color(design.labelColor);
   const ink = color(design.textColor);
   const divider = rgb(.84, .86, .89);
-  page.drawRectangle({ x: MARGIN, y, width: CONTENT_W, height, color: WHITE, borderColor: divider, borderWidth: .6 });
+  roundedRect(page, MARGIN, y, CONTENT_W, height, 15, WHITE, divider, .6);
   const specs = propertySpecs(item.product.caracteristicas, design);
   const columnWidth = CONTENT_W / specs.length;
   for (let index = 0; index < specs.length; index += 1) {
@@ -148,7 +163,7 @@ async function createFlyerPdf(
   const badgeHeight = 19;
   const badgeX = (FLYER_W - badgeWidth) / 2;
   const badgeY = FLYER_H - 48;
-  page.drawRectangle({ x: badgeX, y: badgeY, width: badgeWidth, height: badgeHeight, color: WHITE, borderColor: accent, borderWidth: .8 });
+  roundedRect(page, badgeX, badgeY, badgeWidth, badgeHeight, 10, WHITE, accent, .8);
   page.drawText(badgeText.text, { x: (FLYER_W - bold.widthOfTextAtSize(badgeText.text, badgeText.size)) / 2, y: badgeY + 6, size: badgeText.size, font: bold, color: accent });
 
   const productImages = imageRows.filter((image) => image.productId === product.id);
@@ -199,7 +214,7 @@ async function createFlyerPdf(
     }
   }
   if (!flyerPhotos.length && design.showPhotos) {
-    page.drawRectangle({ x: MARGIN, y: photoTop - photoHeight, width: CONTENT_W, height: photoHeight, color: WHITE, borderColor: rgb(.84, .86, .89), borderWidth: .6 });
+    roundedRect(page, MARGIN, photoTop - photoHeight, CONTENT_W, photoHeight, 12, WHITE, rgb(.84, .86, .89), .6);
     const placeholder = fitText(regular, "Sin fotografías seleccionadas", 8, CONTENT_W - 16, 6);
     const placeholderWidth = regular.widthOfTextAtSize(placeholder.text, placeholder.size);
     page.drawText(placeholder.text, { x: (FLYER_W - placeholderWidth) / 2, y: photoTop - photoHeight / 2, size: placeholder.size, font: regular, color: muted });
@@ -218,7 +233,7 @@ async function createFlyerPdf(
   const priceX = (FLYER_W - priceWidth) / 2;
   const priceY = locationY - 25;
   if (design.showPrice) {
-    page.drawRectangle({ x: priceX, y: priceY, width: priceWidth, height: priceHeight, color: WHITE, borderColor: accent, borderWidth: .8 });
+    roundedRect(page, priceX, priceY, priceWidth, priceHeight, 11, WHITE, accent, .8);
     page.drawText(priceText.text, { x: (FLYER_W - bold.widthOfTextAtSize(priceText.text, priceText.size)) / 2, y: priceY + 6, size: priceText.size, font: bold, color: ink });
   }
 
@@ -233,14 +248,22 @@ async function createFlyerPdf(
   }
   const footerY = 20;
   const hasAdvisorQr = design.showAdvisor && advisorPortal?.enabled;
-  const contactWidth = CONTENT_W - (hasAdvisorQr ? 40 : 0);
+  const contactX = MARGIN + 10;
+  const contactWidth = CONTENT_W - 10 - (hasAdvisorQr ? 40 : 0);
   if (design.showAdvisor) {
-    page.drawText("ASESOR", { x: MARGIN, y: footerY + 36, size: 7.5, font: bold, color: accent });
+    await drawContactIcon(doc, page, "advisor", MARGIN, footerY + 35, design.primaryColor);
+    page.drawText("ASESOR", { x: contactX, y: footerY + 36, size: 7.5, font: bold, color: accent });
     const fittedAdvisorName = fitText(bold, clean(safeFichaText(advisorName)), 10, contactWidth, 7);
-    page.drawText(fittedAdvisorName.text, { x: MARGIN, y: footerY + 23, size: fittedAdvisorName.size, font: bold, color: ink });
-    if (advisorEmail) page.drawText(fitText(regular, clean(safeFichaText(advisorEmail)), 6.5, contactWidth, 5).text, { x: MARGIN, y: footerY + 11, size: 6.5, font: regular, color: muted });
+    page.drawText(fittedAdvisorName.text, { x: contactX, y: footerY + 23, size: fittedAdvisorName.size, font: bold, color: ink });
+    if (advisorEmail) {
+      await drawContactIcon(doc, page, "email", MARGIN, footerY + 12, design.labelColor);
+      page.drawText(fitText(regular, clean(safeFichaText(advisorEmail)), 6.5, contactWidth, 5).text, { x: contactX, y: footerY + 11, size: 6.5, font: regular, color: muted });
+    }
   }
-  if (design.showPhone && advisorPhone) page.drawText(fitText(regular, clean(safeFichaText(advisorPhone)), 6.5, contactWidth, 5).text, { x: MARGIN, y: footerY, size: 6.5, font: regular, color: muted });
+  if (design.showPhone && advisorPhone) {
+    await drawContactIcon(doc, page, "phone", MARGIN, footerY + 1, design.labelColor);
+    page.drawText(fitText(regular, clean(safeFichaText(advisorPhone)), 6.5, contactWidth, 5).text, { x: contactX, y: footerY, size: 6.5, font: regular, color: muted });
+  }
 
   if (design.showAdvisor && advisorPortal?.enabled) {
     try {
