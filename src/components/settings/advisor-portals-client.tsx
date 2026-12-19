@@ -66,7 +66,7 @@ type Product = { id: string; name: string; tipo: string; estado: string; assigne
 type Theme = { id: string; themeKey: string; version: number; status: string };
 
 const emptyPortal = (member: Member): NonNullable<Member["portal"]> => ({
-  slug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6)}`.slice(0, 80),
+  slug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6).toLowerCase()}`.slice(0, 80),
   enabled: false,
   headline: "ELEVA TU PATRIMONIO",
   subtitle: "Encuentra tu próxima propiedad con asesoría personalizada.",
@@ -86,7 +86,7 @@ const emptyPortal = (member: Member): NonNullable<Member["portal"]> => ({
 
 const emptyConfig = (member: Member) => ({
   id: "",
-  advisorSlug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6)}`.slice(0, 80),
+  advisorSlug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6).toLowerCase()}`.slice(0, 80),
   visibilityMode: "public" as const,
   selectionMode: "all" as const,
   includedPropertyIds: [] as string[],
@@ -380,7 +380,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
 
   if (!selected || !config) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
   const portal = selected.portal ?? emptyPortal(selected);
-  const publicUrl = portal ? `${origin}${advisorPortalPath(organizationId, portal.slug)}` : "";
+  const publicUrl = `${origin}${advisorPortalPath(organizationId, config.advisorSlug)}`;
   const connectedUrl = selected.binding?.targetPageUrl ?? "";
   const landingUrl = selected.assignment?.publishedUrlSlug
     ? `${origin}/l/${organizationId}--${selected.assignment.publishedUrlSlug}`

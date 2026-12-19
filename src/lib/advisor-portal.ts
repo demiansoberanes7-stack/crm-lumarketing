@@ -34,8 +34,8 @@ export function parseAdvisorPortalPath(value: string): { organizationId: string;
   if (separator < 1) return null;
   const organizationId = value.slice(0, separator);
   const slug = value.slice(separator + 2);
-  if (!/^[A-Za-z0-9][\w-]{0,63}$/.test(organizationId) || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(slug)) return null;
-  return { organizationId, slug };
+  if (!/^[A-Za-z0-9][\w-]{0,63}$/.test(organizationId) || !/^[a-z0-9][a-z0-9-]{0,79}$/i.test(slug)) return null;
+  return { organizationId, slug: slug.toLowerCase() };
 }
 
 export function normalizeWhatsappNumber(value: string): string {

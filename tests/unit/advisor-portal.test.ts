@@ -9,6 +9,7 @@ describe("advisor portal public links", () => {
     const path = advisorPortalPath("org_abc123", "maria-jose-lopez");
     expect(path).toBe("/c/org_abc123--maria-jose-lopez");
     expect(parseAdvisorPortalPath("org_abc123--maria-jose-lopez")).toEqual({ organizationId: "org_abc123", slug: "maria-jose-lopez" });
+    expect(parseAdvisorPortalPath("org_abc123--axel-soberanes-4ugEtZ")).toEqual({ organizationId: "org_abc123", slug: "axel-soberanes-4ugetz" });
     expect(parseAdvisorPortalPath("../../secret")).toBeNull();
   });
 
