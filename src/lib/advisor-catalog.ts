@@ -41,7 +41,17 @@ export type AdvisorCatalogSnapshot = {
   schemaVersion: 1;
   etag: string;
   generatedAt: string;
-  advisor: { id: string; name: string; slug: string; photoUrl: string | null };
+  advisor: {
+    id: string;
+    name: string;
+    displayName: string;
+    roleTitle: string | null;
+    email: string | null;
+    phone: string | null;
+    bio: string | null;
+    slug: string;
+    photoUrl: string | null;
+  };
   branding: {
     headline: string;
     subtitle: string;

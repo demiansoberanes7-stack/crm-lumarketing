@@ -10,6 +10,11 @@ export type AdvisorPortalInput = {
   websiteOrigin: string;
   whatsappNumber: string;
   whatsappMessage: string;
+  displayName: string | null;
+  roleTitle: string | null;
+  publicEmail: string | null;
+  phone: string | null;
+  bio: string | null;
   showProperties: boolean;
   showProducts: boolean;
 };

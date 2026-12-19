@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!data) return { title: "Catálogo no disponible" };
   const { snapshot } = data;
   return {
-    title: `${snapshot.advisor.name} | Catálogo digital`,
+    title: `${snapshot.advisor.displayName} | Catálogo digital`,
     description: snapshot.branding.subtitle,
     robots: snapshot.visibility === "unlisted" ? "noindex, nofollow" : undefined,
     openGraph: {
@@ -76,11 +76,12 @@ export default async function AdvisorCatalogPage({ params, searchParams }: {
       <div className={styles.heroVisual}>
         <div className={styles.sun} />
         {photoUrl ? <Image src={photoUrl} alt={snapshot.advisor.name} width={290} height={290} unoptimized /> : <div className={styles.avatar}>{snapshot.advisor.name.slice(0, 1).toUpperCase()}</div>}
-        <p>{snapshot.advisor.name}</p>
+        <p>{snapshot.advisor.displayName}</p>
+        {snapshot.advisor.roleTitle && <p className={styles.subtitle}>{snapshot.advisor.roleTitle}</p>}
       </div>
       <div className={styles.heroFooter}><span>Asesoría personalizada</span><span>{snapshot.properties.length} opciones disponibles</span><span>Contacto directo</span></div>
     </section>
-    <section id="asesor" className={styles.intro}><p className={styles.eyebrow}>TU ASESOR</p><h2>{snapshot.advisor.name}</h2><p>{snapshot.branding.description || "Estoy aquí para ayudarte a encontrar la propiedad adecuada."}</p></section>
+    <section id="asesor" className={styles.intro}><p className={styles.eyebrow}>TU ASESOR</p><h2>{snapshot.advisor.displayName}</h2>{snapshot.advisor.roleTitle && <p>{snapshot.advisor.roleTitle}</p>}<p>{snapshot.advisor.bio || snapshot.branding.description || "Estoy aquí para ayudarte a encontrar la propiedad adecuada."}</p>{snapshot.advisor.email && <p><a href={`mailto:${snapshot.advisor.email}`}>{snapshot.advisor.email}</a></p>}{snapshot.advisor.phone && <p><a href={`tel:${snapshot.advisor.phone.replace(/[^\d+]/g, "")}`}>{snapshot.advisor.phone}</a></p>}</section>
     <section id="inventario" className={styles.inventory}>
       <div className={styles.sectionHead}><div><p className={styles.eyebrow}>SELECCIÓN DISPONIBLE</p><h2>Explora el inventario</h2></div><span>{snapshot.properties.length} resultados</span></div>
       {snapshot.properties.length ? <div className={styles.grid}>{snapshot.properties.map((product) => {
@@ -91,7 +92,7 @@ export default async function AdvisorCatalogPage({ params, searchParams }: {
         </article>;
       })}</div> : <p className={styles.empty}>Aún no hay publicaciones disponibles en este catálogo.</p>}
     </section>
-    <footer className={styles.footer}><span>{snapshot.advisor.name} · Catálogo digital</span>{logoUrl && <Image src={logoUrl} alt="Logotipo" width={130} height={40} unoptimized />}</footer>
+    <footer className={styles.footer}><span>{snapshot.advisor.displayName} · Catálogo digital</span>{logoUrl && <Image src={logoUrl} alt="Logotipo" width={130} height={40} unoptimized />}</footer>
     {genericLink && <a className={styles.whatsapp} href={genericLink} target="_blank" rel="noreferrer" aria-label="Contactar por WhatsApp">WhatsApp</a>}
     <span className={styles.canonical} aria-hidden>{advisorPortalPath(parsed.organizationId, parsed.slug)}</span>
   </main>;

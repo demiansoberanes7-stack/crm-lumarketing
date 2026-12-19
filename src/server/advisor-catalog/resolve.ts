@@ -180,6 +180,11 @@ export async function resolveAdvisorCatalog(options: ResolveCatalogOptions): Pro
       advisor: {
         id: config.userId,
         name: member.name || member.email,
+        displayName: portal.displayName?.trim() || member.name || member.email,
+        roleTitle: portal.roleTitle || null,
+        email: portal.publicEmail || null,
+        phone: portal.phone || null,
+        bio: portal.bio || null,
         slug: config.advisorSlug,
         photoUrl: portal.photoPath ? `/api/media/public/${options.organizationId}/${portal.photoPath}` : null,
       },

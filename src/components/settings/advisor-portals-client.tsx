@@ -26,6 +26,11 @@ type Member = {
     logoPath: string | null;
     whatsappNumber: string;
     whatsappMessage: string;
+    displayName: string | null;
+    roleTitle: string | null;
+    publicEmail: string | null;
+    phone: string | null;
+    bio: string | null;
     showProperties: boolean;
     showProducts: boolean;
   } | null;
@@ -60,9 +65,28 @@ type Member = {
 type Product = { id: string; name: string; tipo: string; estado: string; assignedUserId: string | null };
 type Theme = { id: string; themeKey: string; version: number; status: string };
 
+const emptyPortal = (member: Member): NonNullable<Member["portal"]> => ({
+  slug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6)}`.slice(0, 80),
+  enabled: false,
+  headline: "ELEVA TU PATRIMONIO",
+  subtitle: "Encuentra tu próxima propiedad con asesoría personalizada.",
+  description: "Explora las propiedades disponibles y contáctame para conocer más.",
+  photoPath: null,
+  logoPath: null,
+  whatsappNumber: "",
+  whatsappMessage: "Hola, me interesa {producto} ({codigo}).",
+  displayName: member.name || member.email,
+  roleTitle: "Asesor inmobiliario",
+  publicEmail: member.email,
+  phone: "",
+  bio: "",
+  showProperties: true,
+  showProducts: false,
+});
+
 const emptyConfig = (member: Member) => ({
   id: "",
-  advisorSlug: advisorPortalSlug(member.name || member.email),
+  advisorSlug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6)}`.slice(0, 80),
   visibilityMode: "public" as const,
   selectionMode: "all" as const,
   includedPropertyIds: [] as string[],
@@ -126,8 +150,13 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
       return;
     }
     const data = await response.json() as { members: Member[] };
-    setMembers(data.members);
-    const first = data.members[0];
+    const normalized = data.members.map((member) => ({
+      ...member,
+      portal: member.portal ?? emptyPortal(member),
+      config: member.config ?? emptyConfig(member),
+    }));
+    setMembers(normalized);
+    const first = normalized[0];
     setUserId((current) => current || first?.userId || "");
     setAllowedOriginsText(first?.binding?.allowedOrigins.join("\n") ?? "");
     setTargetPageUrl(first?.binding?.targetPageUrl ?? "");
@@ -181,6 +210,23 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
       : member));
   }
 
+  async function upload(kind: "photo" | "logo", file: File | undefined) {
+    if (!file) return;
+    setBusy(true); setError("");
+    const form = new FormData();
+    form.set("kind", kind);
+    form.set("file", file);
+    const response = await fetch("/api/settings/advisor-portals/media", { method: "POST", body: form }).catch(() => null);
+    const data = await response?.json().catch(() => null) as { path?: string; error?: { message?: string } } | null;
+    setBusy(false);
+    if (!response?.ok || !data?.path) {
+      setError(data?.error?.message ?? "No se pudo subir la imagen.");
+      return;
+    }
+    updatePortal(kind === "photo" ? { photoPath: data.path } : { logoPath: data.path });
+    setNotice("Imagen cargada. Guarda los cambios para publicarla.");
+  }
+
   const advisorProducts = useMemo(
     () => products.filter((product) => product.assignedUserId === userId).slice(0, 200),
     [products, userId]
@@ -207,6 +253,11 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
         description: selected.portal.description,
         whatsappNumber: selected.portal.whatsappNumber,
         whatsappMessage: selected.portal.whatsappMessage,
+        displayName: selected.portal.displayName,
+        roleTitle: selected.portal.roleTitle,
+        publicEmail: selected.portal.publicEmail,
+        phone: selected.portal.phone,
+        bio: selected.portal.bio,
         showProperties: selected.portal.showProperties,
         showProducts: selected.portal.showProducts,
         photoPath: selected.portal.photoPath,
@@ -329,8 +380,6 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
 
   if (!selected) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
   const portal = selected.portal;
-  if (!portal || !config) return <p className="text-sm text-muted-foreground">Este asesor aún no tiene catálogo configurado.</p>;
-
   const publicUrl = `${origin}${advisorPortalPath(organizationId, portal.slug)}`;
   const connectedUrl = selected.binding?.targetPageUrl ?? "";
   const landingUrl = selected.assignment?.publishedUrlSlug
@@ -386,6 +435,8 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
           <div className="space-y-1 sm:col-span-2"><Label htmlFor="portal-description">Presentación</Label><Textarea id="portal-description" maxLength={1200} rows={3} value={portal.description} onChange={(event) => updatePortal({ description: event.target.value })} /></div>
           <label className="flex items-center gap-2 self-center rounded-md border p-3 text-sm"><input type="checkbox" checked={config.status === "published"} onChange={(event) => updateConfig({ status: event.target.checked ? "published" : "draft" })} /> Publicar catálogo</label>
         </CardContent></Card>
+
+        <Card><CardHeader><CardTitle className="text-sm">Datos del asesor</CardTitle></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2"><Label htmlFor="display-name">Nombre a mostrar</Label><Input id="display-name" value={portal.displayName ?? ""} onChange={(event) => updatePortal({ displayName: event.target.value })} className="h-10 w-full rounded-md border bg-card px-3 text-sm" /><Label htmlFor="role-title">Puesto/Rol</Label><Input id="role-title" value={portal.roleTitle ?? ""} onChange={(event) => updatePortal({ roleTitle: event.target.value })} className="h-10 w-full rounded-md border bg-card px-3 text-sm" /><Label htmlFor="public-email">Correo público</Label><Input id="public-email" type="email" value={portal.publicEmail ?? ""} onChange={(event) => updatePortal({ publicEmail: event.target.value })} className="h-10 w-full rounded-md border bg-card px-3 text-sm" /><Label htmlFor="phone">Teléfono</Label><Input id="phone" type="tel" value={portal.phone ?? ""} onChange={(event) => updatePortal({ phone: event.target.value })} className="h-10 w-full rounded-md border bg-card px-3 text-sm" /><Label htmlFor="bio">Breve biografía</Label><Textarea id="bio" rows={3} value={portal.bio ?? ""} onChange={(event) => updatePortal({ bio: event.target.value })} className="h-10 w-full rounded-md border bg-card px-3 text-sm" /></CardContent></Card>
 
         <Card><CardHeader><CardTitle className="text-sm">Selección de inventario</CardTitle></CardHeader><CardContent className="space-y-3">
           <div className="flex flex-wrap gap-4 text-sm">

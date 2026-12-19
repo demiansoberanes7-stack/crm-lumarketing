@@ -99,7 +99,7 @@ export function renderThemeHtml(
     headline: escapeHtml(snapshot.branding.headline),
     subtitle: escapeHtml(snapshot.branding.subtitle),
     description: escapeHtml(snapshot.branding.description),
-    advisor_name: escapeHtml(snapshot.advisor.name),
+    advisor_name: escapeHtml(snapshot.advisor.displayName),
     properties,
     whatsapp_url: escapeHtml(whatsappUrl),
   };
