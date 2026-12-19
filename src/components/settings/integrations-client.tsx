@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, Copy, Download, Globe2, Loader2, ShieldCheck } from "lucide-react";
 import { CONNECT_DEFAULT_FIELDS, CONNECT_DEFAULT_PERMISSIONS } from "@/lib/connect/contract";
-import { IntegrationModeSelector } from "@/components/settings/integration-mode-selector";
 
 type Integration = {
   id: string; publicId: string; name: string; siteUrl: string; environment: string;
@@ -219,7 +218,6 @@ export function IntegrationsClient() {
           <p className="mt-1 max-w-2xl text-sm text-text-2">Conecta tus sitios WordPress con claves independientes, permisos y reglas de publicación por sitio.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <IntegrationModeSelector mode="wordpress" />
           {state?.plugin.downloadUrl ? (
             <a href={state.plugin.downloadUrl} download className="inline-flex items-center gap-2 rounded-sm border px-4 py-2 text-sm font-semibold">
               <Download size={16} /> Descargar plugin

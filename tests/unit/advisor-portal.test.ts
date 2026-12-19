@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { advisorPortalPath, advisorPortalSlug, advisorWhatsappUrl, normalizeWebsiteOrigin, normalizeWhatsappNumber, parseAdvisorPortalPath } from "@/lib/advisor-portal";
 import { createWebLinkCode, originFromReferer, verifyWebLinkCode, webLinkCodeHash } from "@/server/advisor-portal/web-link";
 
@@ -36,5 +37,18 @@ describe("advisor portal public links", () => {
     expect(verifyWebLinkCode(code, hash)).toBe(true);
     expect(verifyWebLinkCode("wlc_wrong", hash)).toBe(false);
     expect(verifyWebLinkCode(code, null)).toBe(false);
+  });
+
+  it("returns both the copyable embed URL and iframe snippet", () => {
+    const route = readFileSync(new URL("../../src/app/api/settings/advisor-portals/web-link/route.ts", import.meta.url), "utf8");
+    expect(route).toContain("embedUrl: src, snippet");
+    expect(route).toContain('referrerpolicy="origin"');
+  });
+
+  it("keeps Web and WordPress as direct settings destinations instead of a nested mode menu", () => {
+    const webSettings = readFileSync(new URL("../../src/components/settings/advisor-portals-client.tsx", import.meta.url), "utf8");
+    const wordpressSettings = readFileSync(new URL("../../src/components/settings/integrations-client.tsx", import.meta.url), "utf8");
+    expect(webSettings).not.toContain("IntegrationModeSelector");
+    expect(wordpressSettings).not.toContain("IntegrationModeSelector");
   });
 });
