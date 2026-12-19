@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bath, BedDouble, Car, MapPin, Pencil, Ruler, Send, Trash2, X } from "lucide-react";
+import { Bath, BedDouble, Car, ChevronLeft, ChevronRight, MapPin, Pencil, Ruler, Send, Trash2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -85,6 +85,10 @@ export function InventoryInspector({
   if (!product) return null;
   const images = product.images.length ? product.images : product.primaryImage ? [product.primaryImage] : [];
   const currentImage = images[Math.min(activeImage, Math.max(images.length - 1, 0))];
+  function navigateImage(direction: -1 | 1) {
+    if (images.length < 2) return;
+    setActiveImage((current) => (current + direction + images.length) % images.length);
+  }
   const isProperty = product.tipo === "inmueble";
   const location = value(product, ["ubicación", "ubicacion", "location", "ciudad"]);
   const mapUrl = isProperty && location !== "—"
@@ -123,6 +127,11 @@ export function InventoryInspector({
                 <div role="dialog" aria-modal="true" aria-label={`Fotografía de ${product.name}`} className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4" onClick={() => setImageOpen(false)}>
                   <button type="button" aria-label="Cerrar fotografía" onClick={() => setImageOpen(false)} className="absolute right-4 top-4 rounded-full bg-black/60 p-3 text-white hover:bg-black/80"><X className="h-6 w-6" /></button>
                   <img src={currentImage.url} alt={currentImage.altText ?? product.name} className="max-h-full max-w-full object-contain" onClick={(event) => event.stopPropagation()} />
+                  {images.length > 1 && <>
+                    <button type="button" aria-label="Foto anterior" onClick={(event) => { event.stopPropagation(); navigateImage(-1); }} className="absolute left-3 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/65 text-white shadow-lg transition hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:left-6"><ChevronLeft className="h-7 w-7" aria-hidden /></button>
+                    <button type="button" aria-label="Foto siguiente" onClick={(event) => { event.stopPropagation(); navigateImage(1); }} className="absolute right-3 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/65 text-white shadow-lg transition hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:right-6"><ChevronRight className="h-7 w-7" aria-hidden /></button>
+                    <span aria-live="polite" className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/65 px-3 py-1.5 text-xs font-medium text-white">Foto {activeImage + 1} de {images.length}</span>
+                  </>}
                 </div>
               )}
 
