@@ -28,9 +28,8 @@ const requestSchema = z.object({
   items: z.array(z.object({
     productId: z.string().min(1).max(255),
     title: z.string().trim().min(1).max(120),
-    number: z.string().trim().max(80),
     description: z.string().trim().max(1000),
-  })).length(4),
+  })).min(1).max(4),
 });
 
 const PAGE_W = FLYER_SHEET.width;
@@ -174,9 +173,7 @@ async function createFlyerPdf(
 
   const titleY = photoTop - photoHeight - 37;
   drawCentered(page, bold, safeFichaText(item.title), 19, titleY, ink);
-  drawCentered(page, regular, `CÓDIGO ${item.number || "—"}`, 11, titleY - 22, muted);
-
-  const statsY = titleY - 117;
+  const statsY = titleY - 93;
   await drawSpecCard(doc, page, item, design, statsY, regular, bold);
   const description = item.description || product.shortDescription || product.description || "";
   const descriptionLines = wrapText(clean(safeFichaText(description)), regular, 12, CONTENT_W).slice(0, 4);
