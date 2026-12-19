@@ -7,6 +7,6 @@ export default async function DashboardPage() {
   // `getViewer` está memorizado por petición: el layout ya lo leyó y aquí no
   // cuesta una segunda consulta.
   const viewer = await getViewer();
-  const session = await requireSession();
-  return <DashboardHome userName={viewer?.name || "Usuario"} organizationId={session.organizationId} />;
+  await requireSession();
+  return <DashboardHome userName={viewer?.name || "Usuario"} />;
 }

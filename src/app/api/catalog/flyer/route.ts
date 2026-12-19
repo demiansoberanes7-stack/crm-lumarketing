@@ -195,14 +195,14 @@ async function createFlyerPdf(
   const titleY = photoTop - photoHeight - 17;
   const titleLines = wrapText(clean(safeFichaText(item.title)), bold, 10, CONTENT_W).slice(0, 2);
   titleLines.forEach((line, index) => drawCentered(page, bold, line, 10, titleY - index * 12, ink));
-  const statsY = titleY - 65 - (titleLines.length > 1 ? 12 : 0);
+  const statsY = titleY - 74 - (titleLines.length > 1 ? 12 : 0);
   await drawSpecCard(doc, page, item, design, statsY, regular, bold);
   const description = design.showDescription ? item.description || product.shortDescription || product.description || "" : "";
   const descriptionLines = wrapText(clean(safeFichaText(description)), regular, 7.5, CONTENT_W).slice(0, 3);
-  let descriptionY = statsY - 14;
+  let descriptionY = statsY - 20;
   for (const line of descriptionLines) {
     page.drawText(line, { x: MARGIN, y: descriptionY, size: 7.5, font: regular, color: ink });
-    descriptionY -= 10;
+    descriptionY -= 12;
   }
   const footerY = 29;
   const contactWidth = FLYER_W - MARGIN * 2 - 120;

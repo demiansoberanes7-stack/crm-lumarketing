@@ -13,7 +13,6 @@ import {
   ListTodo,
   MessagesSquare,
   Sparkles,
-  Wallet,
 } from "lucide-react";
 import type { OpsData } from "@/server/dashboard/ops";
 import { cn } from "@/lib/utils";
@@ -56,9 +55,6 @@ export function OpsOverview({
   const [ops, setOps] = useState<OpsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [incomeCurrency, setIncomeCurrency] = useState<DashboardCurrency>(currency);
-
-  useEffect(() => setIncomeCurrency(currency), [currency]);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -151,27 +147,10 @@ export function OpsOverview({
           hint="en el período elegido"
         />
         <Metric
-          icon={<Wallet className="h-4 w-4" />}
           label="Ingresos registrados"
-          value={dashboardCurrencyValue(kpis.grossIncome, incomeCurrency, usdMxnRate)}
-          hint={`Egresos ${dashboardCurrencyValue(kpis.grossExpenses, incomeCurrency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, incomeCurrency, usdMxnRate)}`}
+          value={dashboardCurrencyValue(kpis.grossIncome, currency, usdMxnRate)}
+          hint={`Egresos ${dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate)}`}
           detail={`${kpis.incomeCount} ${kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"}`}
-          action={(
-            <label className="sr-only" htmlFor="overview-income-currency">Moneda de ingresos</label>
-          )}
-          control={(
-            <select
-              id="overview-income-currency"
-              aria-label="Moneda de ingresos registrados"
-              className="h-7 rounded-md border border-border bg-card px-1.5 text-[11px] font-medium text-text-2"
-              value={incomeCurrency}
-              disabled={!usdMxnRate}
-              onChange={(event) => setIncomeCurrency(event.target.value as DashboardCurrency)}
-            >
-              <option value="MXN">MXN</option>
-              <option value="USD" disabled={!usdMxnRate}>USD</option>
-            </select>
-          )}
         />
       </div>
 
@@ -364,26 +343,20 @@ function Metric({
   value,
   hint,
   detail,
-  action,
-  control,
 }: {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   label: string;
   value: string;
   hint: string;
   detail?: string;
-  action?: React.ReactNode;
-  control?: React.ReactNode;
 }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4 shadow-xs transition-shadow duration-200 hover:shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <p className="truncate text-[12px] font-medium text-text-2">{label}</p>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {action}
-          {control}
+        {icon && <div className="flex shrink-0 items-center gap-1.5">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-subtle text-text-2">{icon}</span>
-        </div>
+        </div>}
       </div>
       <p className="mt-2 text-[24px] font-semibold tabular-nums leading-none tracking-[-0.02em]">
         {value}
