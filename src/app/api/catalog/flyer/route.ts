@@ -52,7 +52,8 @@ type FlyerItem = z.infer<typeof requestSchema>["items"][number] & {
 function roundedRect(page: PDFPage, x: number, y: number, width: number, height: number, radius: number, fill: ReturnType<typeof rgb>, borderColor?: ReturnType<typeof rgb>, borderWidth = 0) {
   const r = Math.min(radius, height / 2, width / 2);
   const path = `M ${r},0 L ${width - r},0 Q ${width},0 ${width},${r} L ${width},${height - r} Q ${width},${height} ${width - r},${height} L ${r},${height} Q 0,${height} 0,${height - r} L 0,${r} Q 0,0 ${r},0 Z`;
-  page.drawSvgPath(path, { x, y, color: fill, ...(borderColor ? { borderColor, borderWidth } : {}) });
+  // drawSvgPath flips the SVG Y axis; place its origin at the shape's top edge.
+  page.drawSvgPath(path, { x, y: y + height, color: fill, ...(borderColor ? { borderColor, borderWidth } : {}) });
 }
 
 async function drawContactIcon(doc: PDFDocument, page: PDFPage, key: FlyerContactIconKey, x: number, y: number, fill: string) {
