@@ -10,7 +10,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { ImageOff, Star, Trash2, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Star, Trash2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -113,6 +113,19 @@ export function ProductImages({ productId, productName }: Props) {
   const [focusX, setFocusX] = useState(50);
   const [focusY, setFocusY] = useState(50);
   const fileRef = useRef<HTMLInputElement>(null);
+  const zoomIndex = zoom ? images.findIndex((image) => image.id === zoom.id) : -1;
+
+  const navigateZoom = useCallback((direction: -1 | 1) => {
+    if (images.length < 2) return;
+    setZoom((current) => {
+      if (!current) return current;
+      const currentIndex = images.findIndex((image) => image.id === current.id);
+      const nextIndex = (currentIndex + direction + images.length) % images.length;
+      return images[nextIndex] ?? current;
+    });
+    setFocusX(50);
+    setFocusY(50);
+  }, [images]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
@@ -137,6 +150,27 @@ export function ProductImages({ productId, productName }: Props) {
     setError(null);
     void refetch();
   }, [refetch]);
+
+  useEffect(() => {
+    if (!zoom) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      const target = event.target;
+      const editingText = target instanceof HTMLElement && (target.matches("input, textarea, select") || target.isContentEditable);
+      if (event.key === "ArrowLeft") {
+        if (editingText) return;
+        event.preventDefault();
+        navigateZoom(-1);
+      } else if (event.key === "ArrowRight") {
+        if (editingText) return;
+        event.preventDefault();
+        navigateZoom(1);
+      } else if (event.key === "Escape") {
+        setZoom(null);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [zoom, navigateZoom]);
 
   async function upload(files: FileList | null) {
     if (!productId || !files || files.length === 0) return;
@@ -374,15 +408,23 @@ export function ProductImages({ productId, productName }: Props) {
               </div>
             </div>
             <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-text-3">
-              <span>
-                {zoom.width && zoom.height ? `${zoom.width}×${zoom.height} · ` : ""}
-                {formatKb(zoom.bytes)}
-              </span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span aria-live="polite">Foto {Math.max(zoomIndex, 0) + 1} de {images.length}</span>
+                <span>{zoom.width && zoom.height ? `${zoom.width}×${zoom.height} · ` : ""}{formatKb(zoom.bytes)}</span>
+              </div>
               <Button size="sm" variant="ghost" onClick={() => setZoom(null)}>
                 Cerrar
               </Button>
             </figcaption>
           </figure>
+          {images.length > 1 && <>
+            <button type="button" aria-label="Foto anterior" onClick={(event) => { event.stopPropagation(); navigateZoom(-1); }} className="absolute left-3 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/65 text-white shadow-lg transition hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:left-6">
+              <ChevronLeft className="h-7 w-7" aria-hidden />
+            </button>
+            <button type="button" aria-label="Foto siguiente" onClick={(event) => { event.stopPropagation(); navigateZoom(1); }} className="absolute right-3 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/65 text-white shadow-lg transition hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:right-6">
+              <ChevronRight className="h-7 w-7" aria-hidden />
+            </button>
+          </>}
         </div>
       )}
     </div>
