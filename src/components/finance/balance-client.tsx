@@ -10,7 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { zonedMonthBounds } from "@/lib/dates";
 import { NewPaymentDialog } from "./new-payment-dialog";
@@ -19,6 +19,7 @@ import { NewReceivable } from "./new-receivable";
 import { PdfActions } from "@/components/pdf-actions";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/page-header";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 
 interface Balance {
   ingresos: number;
@@ -236,40 +237,13 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
         {error && <p role="alert" className="text-destructive">{error}</p>}
         {showReceivable && <NewReceivable onClose={() => setShowReceivable(false)} onSaved={() => { setShowReceivable(false); void refetch(); }} />}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <TrendingUp className="h-4 w-4" />
-                Ingresos del periodo
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-success-text">
-                {formatCurrency(data?.balance.ingresos ?? 0)}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <TrendingDown className="h-4 w-4" />
-                Egresos del periodo
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-danger-text">
-                {formatCurrency(data?.balance.egresos ?? 0)}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <DollarSign className="h-4 w-4" />
-                Meta mensual
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
+          <CollapsibleSection title={<span className="flex items-center gap-2"><TrendingUp className="h-4 w-4" />Ingresos del periodo</span>} summary={<span className="text-success-text">{formatCurrency(data?.balance.ingresos ?? 0)}</span>} storageKey="lumark.balance.kpi.income">
+            <p className="text-xs text-muted-foreground">Total recibido durante el periodo seleccionado.</p>
+          </CollapsibleSection>
+          <CollapsibleSection title={<span className="flex items-center gap-2"><TrendingDown className="h-4 w-4" />Egresos del periodo</span>} summary={<span className="text-danger-text">{formatCurrency(data?.balance.egresos ?? 0)}</span>} storageKey="lumark.balance.kpi.expenses">
+            <p className="text-xs text-muted-foreground">Total gastado durante el periodo seleccionado.</p>
+          </CollapsibleSection>
+          <CollapsibleSection title={<span className="flex items-center gap-2"><DollarSign className="h-4 w-4" />Meta mensual</span>} summary={monthlyGoal ? <span className={goalDifference !== null && goalDifference >= 0 ? "text-success-text" : "text-danger-text"}>{formatCurrency(netResult)} netos</span> : "Sin establecer"} storageKey="lumark.balance.kpi.goal">
               {monthlyGoal ? <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">Objetivo · {formatCurrency(monthlyGoal.targetAmount)}</p>
                 <p className={`text-xl font-bold ${goalDifference !== null && goalDifference >= 0 ? "text-success-text" : "text-danger-text"}`}>{formatCurrency(netResult)} netos</p>
@@ -289,8 +263,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                 <p className="mt-1 text-xs text-muted-foreground">Selecciona un solo mes para consultar o configurar su objetivo.</p>
                 <p className={`mt-2 text-sm font-medium ${(data?.balance.balance ?? 0) >= 0 ? "text-success-text" : "text-danger-text"}`}>Resultado neto: {formatCurrency(data?.balance.balance ?? 0)}</p>
               </div>}
-            </CardContent>
-          </Card>
+          </CollapsibleSection>
         </div>
 
         <div className="mt-8">

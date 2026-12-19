@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   DndContext,
   DragOverlay,
+  TouchSensor,
   PointerSensor,
   useDraggable,
   useDroppable,
@@ -26,6 +27,7 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { mediumLabel } from "@/lib/contact-medium";
 import { SOURCE_LABELS, isSourceValue } from "@/server/contact-source";
 import { cn, formatPhone } from "@/lib/utils";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
@@ -167,7 +169,8 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const pipelineItem = pipelineNoun.charAt(0).toUpperCase() + pipelineNoun.slice(1);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 5 } })
   );
 
   useEffect(() => {
@@ -553,49 +556,42 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
           </div>
         </div>
         <div data-pipeline-kpis className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Pipeline total</CardTitle></CardHeader>
-            <CardContent><p className="text-xl font-bold tabular-nums">{formatMoneyCents(pipelineTotal, currency)}</p><p className="text-[11px] text-muted-foreground">{leads.length} {pipelineLabel.toLowerCase()}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Citas esta semana</CardTitle></CardHeader>
-            <CardContent><p className="text-xl font-bold tabular-nums">{visitas}</p><p className="text-[11px] text-muted-foreground">En etapa de visita</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ofertas activas</CardTitle></CardHeader>
-            <CardContent><p className="text-xl font-bold tabular-nums">{ofertas}</p><p className="text-[11px] text-muted-foreground">En negociación u oferta</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones estimadas</CardTitle></CardHeader>
-            <CardContent>
-              <p className="text-xl font-bold tabular-nums">{formatMoneyCents(comisiones, currency)}</p>
-              {canManageTeam(role) && <label className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-                Honorario general
-                <input
-                  aria-label="Honorario comercial general en porcentaje"
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={0.1}
-                  className="w-16 rounded-md border border-input bg-background px-1.5 py-0.5 text-[11px]"
-                  value={(commissionRateBps / 100).toFixed(1).replace(/\.0$/, "")}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    if (Number.isFinite(value)) void guardarComisionGeneral(value);
-                  }}
-                />
-                % · cada cliente puede tener el suyo
-              </label>}
-            </CardContent>
-          </Card>
+          <CollapsibleSection title="Pipeline total" summary={formatMoneyCents(pipelineTotal, currency)} storageKey="lumark.pipeline.kpi.total">
+            <p className="text-[11px] text-muted-foreground">{leads.length} {pipelineLabel.toLowerCase()}</p>
+          </CollapsibleSection>
+          <CollapsibleSection title="Citas esta semana" summary={visitas} storageKey="lumark.pipeline.kpi.visitas">
+            <p className="text-[11px] text-muted-foreground">En etapa de visita</p>
+          </CollapsibleSection>
+          <CollapsibleSection title="Ofertas activas" summary={ofertas} storageKey="lumark.pipeline.kpi.ofertas">
+            <p className="text-[11px] text-muted-foreground">En negociación u oferta</p>
+          </CollapsibleSection>
+          <CollapsibleSection title="Comisiones estimadas" summary={formatMoneyCents(comisiones, currency)} storageKey="lumark.pipeline.kpi.comisiones">
+            {canManageTeam(role) && <label className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+              Honorario general
+              <input
+                aria-label="Honorario comercial general en porcentaje"
+                type="number"
+                min={0}
+                max={100}
+                step={0.1}
+                className="w-16 rounded-md border border-input bg-background px-1.5 py-0.5 text-[11px]"
+                value={(commissionRateBps / 100).toFixed(1).replace(/\.0$/, "")}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  if (Number.isFinite(value)) void guardarComisionGeneral(value);
+                }}
+              />
+              % · cada cliente puede tener el suyo
+            </label>}
+          </CollapsibleSection>
         </div>
         <div className="mt-3 text-xs text-muted-foreground">
           {leads.length} {pipelineLabel.toLowerCase()} · Conversión {conversion}% · Ponderado {formatMoneyCents(pipelineTotal, currency)}
         </div>
         {/* Barra de filtros: canal + fechas */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-          <Input aria-label="Buscar en el pipeline" placeholder="Buscar nombre o teléfono…" value={query} onChange={(event) => setQuery(event.target.value)} className="h-8 w-52 text-xs" />
+          <Input aria-label="Buscar en el pipeline" placeholder="Buscar nombre o teléfono…" value={query} onChange={(event) => setQuery(event.target.value)} className="h-8 w-full text-xs sm:w-52" />
           <div className="flex flex-wrap gap-1">
             {[{ value: "all", label: "Todos" }, ...availableChannels.map((channel) => ({ value: channel, label: CHANNEL_FILTER_LABELS[channel] ?? channel }))].map((cf) => (
               <button
@@ -612,7 +608,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               </button>
             ))}
           </div>
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
             <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="Desde" className="h-8 w-36 text-xs" />
             <span className="text-xs text-muted-foreground">—</span>

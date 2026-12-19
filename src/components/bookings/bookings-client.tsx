@@ -24,6 +24,7 @@ import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
 import { addDaysISO } from "@/lib/time/slots";
 import { ModuleSearch } from "@/components/module-search";
+import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { matchesAllTerms } from "@/lib/search";
 import {
   ACTIVITY_TYPES,
@@ -316,9 +317,20 @@ export function BookingsClient() {
     setError(null);
   }
 
+  const activityFilters = (
+    <div className="flex flex-wrap items-center gap-1.5" aria-label="Filtrar por tipo de actividad">
+      <button type="button" onClick={() => setActivityFilter("all")} className={`rounded-full border px-2.5 py-1 text-xs font-medium ${activityFilter === "all" ? "border-brand bg-brand-tint text-brand-text" : "border-border-strong text-text-2 hover:bg-accent"}`}>Todas</button>
+      {ACTIVITY_TYPES.map((item) => (
+        <button key={item.id} type="button" onClick={() => setActivityFilter(item.id)} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${activityFilter === item.id ? "border-brand bg-brand-tint text-brand-text" : "border-border-strong text-text-2 hover:bg-accent"}`} title={`Filtrar ${item.label}`}>
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} aria-hidden />{item.label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1">
           <Button
             size="icon"
@@ -352,12 +364,12 @@ export function BookingsClient() {
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <span className="ml-2 text-sm font-medium text-text-2">
+          <span className="ml-0 text-sm font-medium text-text-2 sm:ml-2">
             {rangeLabel(anchor, view)}
           </span>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="Vista">
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Vista">
           {VIEWS.map((v) => (
             <Button
               key={v.id}
@@ -374,26 +386,11 @@ export function BookingsClient() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5" aria-label="Filtrar por tipo de actividad">
-        <button
-          type="button"
-          onClick={() => setActivityFilter("all")}
-          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${activityFilter === "all" ? "border-brand bg-brand-tint text-brand-text" : "border-border-strong text-text-2 hover:bg-accent"}`}
-        >
-          Todas
-        </button>
-        {ACTIVITY_TYPES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setActivityFilter(item.id)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${activityFilter === item.id ? "border-brand bg-brand-tint text-brand-text" : "border-border-strong text-text-2 hover:bg-accent"}`}
-            title={`Filtrar ${item.label}`}
-          >
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} aria-hidden />
-            {item.label}
-          </button>
-        ))}
+      <div className="hidden sm:block">{activityFilters}</div>
+      <div className="sm:hidden">
+        <CollapsibleSection title="Filtros de agenda" summary={activityFilter === "all" ? "Todas las actividades" : ACTIVITY_TYPES.find((item) => item.id === activityFilter)?.label} storageKey="lumark.agenda.filters">
+          {activityFilters}
+        </CollapsibleSection>
       </div>
 
       <p className="text-xs text-text-3">
