@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { CrmMember } from "@/components/member-picker";
 
 type FlyerProduct = {
   id: string;
@@ -13,8 +14,9 @@ type FlyerProduct = {
   shortDescription: string | null;
   tipo: "producto" | "inmueble";
   available: boolean;
+  assignedUserId: string | null;
 };
-type FlyerDraft = { productId: string; productName: string; title: string; description: string };
+type FlyerDraft = { productId: string; productName: string; title: string; description: string; advisorUserId: string; advisorName: string | null; advisorEmail: string | null; advisorPhone: string };
 
 function draftFromProduct(product: FlyerProduct): FlyerDraft {
   return {
@@ -22,27 +24,43 @@ function draftFromProduct(product: FlyerProduct): FlyerDraft {
     productName: product.name,
     title: product.name,
     description: product.shortDescription ?? "",
+    advisorUserId: product.assignedUserId ?? "",
+    advisorName: null,
+    advisorEmail: null,
+    advisorPhone: "",
   };
 }
 
 export function FlyerDialog({
   product,
   availableProducts,
+  advisors,
   onClose,
 }: {
   product: FlyerProduct | null;
   availableProducts: FlyerProduct[];
+  advisors: CrmMember[];
   onClose: () => void;
 }) {
   const [items, setItems] = useState<FlyerDraft[]>(() => product ? [draftFromProduct(product)] : []);
   const [addProductId, setAddProductId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [flyerTagline, setFlyerTagline] = useState("ASESORIAS TOTALMENTE GRATIS");
+  const flyerTaglineEdited = useRef(false);
+
+  useEffect(() => {
+    void fetch("/api/settings/ficha-design")
+      .then((response) => response.ok ? response.json() as Promise<{ design?: { flyerTagline?: string } }> : null)
+      .then((data) => { if (!flyerTaglineEdited.current && data?.design?.flyerTagline) setFlyerTagline(data.design.flyerTagline); })
+      .catch(() => undefined);
+  }, []);
+
   if (!product) return null;
   const selectedIds = new Set(items.map((item) => item.productId));
   const addableProducts = availableProducts.filter((candidate) => candidate.available && !selectedIds.has(candidate.id));
 
-  function updateItem(index: number, key: "title" | "description", value: string) {
+  function updateItem(index: number, key: keyof Pick<FlyerDraft, "title" | "description" | "advisorName" | "advisorEmail" | "advisorPhone" | "advisorUserId">, value: string) {
     setItems((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item));
   }
 
@@ -57,7 +75,12 @@ export function FlyerDialog({
     setBusy(true); setError("");
     const response = await fetch("/api/catalog/flyer", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ items: items.map(({ productId, title, description }) => ({ productId, title, description })) }),
+      body: JSON.stringify({
+        flyerTagline,
+        items: items.map(({ productId, title, description, advisorUserId, advisorName, advisorEmail, advisorPhone }) => ({
+          productId, title, description, advisorUserId: advisorUserId || null, advisorName: advisorName ?? "", advisorEmail: advisorEmail ?? "", advisorPhone,
+        })),
+      }),
     }).catch(() => null);
     if (!response?.ok || !response.headers.get("content-type")?.includes("application/pdf")) {
       const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
@@ -73,21 +96,34 @@ export function FlyerDialog({
     <div role="dialog" aria-modal="true" aria-labelledby="flyer-title" className="form-dialog-shell w-full max-w-2xl">
       <div className="form-dialog-header"><div><h2 id="flyer-title" className="form-dialog-title">Preparar hoja de volantes</h2><p className="text-xs text-muted-foreground">Selecciona hasta 4 propiedades distintas para llenar la hoja A4 · {items.length}/4</p></div><Button variant="ghost" onClick={onClose} disabled={busy}>Cerrar</Button></div>
       <div className="space-y-4 p-4">
+        <div className="space-y-1"><Label htmlFor="flyer-tagline">Frase destacada del volante</Label><Input id="flyer-tagline" maxLength={120} value={flyerTagline} onChange={(event) => { flyerTaglineEdited.current = true; setFlyerTagline(event.target.value); }} placeholder="Ej. Asesoría personalizada" /><p className="text-xs text-muted-foreground">Solo se aplica a esta descarga; puedes guardar la frase predeterminada en Diseño de fichas.</p></div>
         <div className="max-h-[55vh] space-y-3 overflow-y-auto">
           {items.map((item, index) => <section key={item.productId} className="space-y-3 rounded-xl border p-3">
             <div className="flex items-center justify-between gap-2"><div><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Flyer {index + 1}</p><p className="text-sm font-semibold">{item.productName}</p></div>{items.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} disabled={busy}>Quitar</Button>}</div>
             <div className="space-y-3">
               <div className="space-y-1"><Label htmlFor={`flyer-heading-${index}`}>Título</Label><Input id={`flyer-heading-${index}`} maxLength={120} value={item.title} onChange={(event) => updateItem(index, "title", event.target.value)} /></div>
               <div className="space-y-1"><Label htmlFor={`flyer-description-${index}`}>Descripción</Label><Textarea id={`flyer-description-${index}`} maxLength={1000} rows={2} value={item.description} onChange={(event) => updateItem(index, "description", event.target.value)} /></div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1 sm:col-span-2"><Label htmlFor={`flyer-advisor-${index}`}>Asesor para este volante</Label><select id={`flyer-advisor-${index}`} value={item.advisorUserId} onChange={(event) => {
+                  const advisorUserId = event.target.value;
+                  const advisor = advisors.find((member) => member.userId === advisorUserId);
+                  setItems((current) => current.map((draft, itemIndex) => itemIndex === index ? {
+                    ...draft, advisorUserId, advisorName: advisor?.name ?? "", advisorEmail: advisor?.email ?? "", advisorPhone: "",
+                  } : draft));
+                }} className="h-10 w-full rounded-md border bg-card px-3 text-sm"><option value="">Capturar contacto manualmente</option>{advisors.map((advisor) => <option key={advisor.userId} value={advisor.userId}>{advisor.name || advisor.email}</option>)}</select></div>
+                <div className="space-y-1"><Label htmlFor={`flyer-advisor-name-${index}`}>Nombre a imprimir</Label><Input id={`flyer-advisor-name-${index}`} maxLength={120} value={item.advisorName ?? advisors.find((member) => member.userId === item.advisorUserId)?.name ?? ""} onChange={(event) => updateItem(index, "advisorName", event.target.value)} placeholder="Nombre del asesor" /></div>
+                <div className="space-y-1"><Label htmlFor={`flyer-advisor-phone-${index}`}>Teléfono</Label><Input id={`flyer-advisor-phone-${index}`} maxLength={40} value={item.advisorPhone} onChange={(event) => updateItem(index, "advisorPhone", event.target.value)} placeholder={item.advisorUserId ? "Usar teléfono del perfil" : "Teléfono de contacto"} /></div>
+                <div className="space-y-1 sm:col-span-2"><Label htmlFor={`flyer-advisor-email-${index}`}>Correo electrónico</Label><Input id={`flyer-advisor-email-${index}`} type="email" maxLength={254} value={item.advisorEmail ?? advisors.find((member) => member.userId === item.advisorUserId)?.email ?? ""} onChange={(event) => updateItem(index, "advisorEmail", event.target.value)} placeholder="correo@ejemplo.com" /></div>
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground">Fotos, medidas, recámaras, baños, autos y precio se toman de la ficha.</p>
+            <p className="text-xs text-muted-foreground">Fotos, medidas, recámaras, baños, autos y precio se toman de la ficha. Si eliges un asesor, el teléfono se toma de su perfil cuando está configurado.</p>
           </section>)}
         </div>
         {items.length < 4 && <div className="flex flex-wrap items-end gap-2 rounded-lg border border-dashed p-3">
           <div className="min-w-56 flex-1 space-y-1"><Label htmlFor="flyer-add-product">Agregar otra propiedad</Label><select id="flyer-add-product" value={addProductId} onChange={(event) => setAddProductId(event.target.value)} className="h-10 w-full rounded-md border bg-card px-3 text-sm"><option value="">Seleccionar del inventario</option>{addableProducts.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}</select></div>
           <Button type="button" variant="outline" onClick={addProduct} disabled={busy || !addProductId}>Agregar</Button>
         </div>}
-        <p className="text-xs text-muted-foreground">Cada propiedad ocupa una celda; la hoja se imprime en A4 vertical, en cuadrícula 2 × 2.</p>
+        <p className="text-xs text-muted-foreground">La hoja se imprime en A4 vertical con cuatro cortes. Con una o más propiedades, se repiten en orden para llenar las cuatro celdas.</p>
         {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
         <div className="flex justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button><Button onClick={() => void download()} disabled={busy || items.length === 0 || items.some((item) => !item.title.trim())}>{busy ? "Generando…" : "Descargar hoja 4-en-1"}</Button></div>
       </div>

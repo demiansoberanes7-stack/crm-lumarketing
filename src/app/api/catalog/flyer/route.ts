@@ -7,7 +7,7 @@ import { parseBody, withPermission } from "@/lib/api";
 import { advisorPortalPath } from "@/lib/advisor-portal";
 import { safeFichaText } from "@/lib/catalog/ficha-text";
 import { propertySpecs } from "@/lib/catalog/property-specs";
-import { flyerSheetCell, FLYER_SHEET } from "@/lib/catalog/flyer-sheet-layout";
+import { fillFlyerSheet, flyerSheetCell, FLYER_SHEET } from "@/lib/catalog/flyer-sheet-layout";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { formatMoneyCents } from "@/lib/money";
@@ -29,13 +29,20 @@ const requestSchema = z.object({
     productId: z.string().min(1).max(255),
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().max(1000),
+    advisorUserId: z.string().min(1).max(255).nullable().optional(),
+    advisorName: z.string().trim().max(120).optional(),
+    advisorEmail: z.string().trim().max(254).optional(),
+    advisorPhone: z.string().trim().max(40).optional(),
   })).min(1).max(4),
+  flyerTagline: z.string().trim().max(120).optional(),
 });
 
 const PAGE_W = FLYER_SHEET.width;
 const PAGE_H = FLYER_SHEET.height;
-const MARGIN = 34;
-const CONTENT_W = PAGE_W - MARGIN * 2;
+const FLYER_W = (PAGE_W - FLYER_SHEET.margin * 2 - FLYER_SHEET.gutter) / 2;
+const FLYER_H = (PAGE_H - FLYER_SHEET.margin * 2 - FLYER_SHEET.gutter) / 2;
+const MARGIN = 15;
+const CONTENT_W = FLYER_W - MARGIN * 2;
 const WHITE = rgb(1, 1, 1);
 type FlyerItem = z.infer<typeof requestSchema>["items"][number] & {
   product: NonNullable<Awaited<ReturnType<typeof getCatalogProduct>>>;
@@ -58,7 +65,7 @@ function roundedRect(page: PDFPage, x: number, y: number, width: number, height:
 function drawCentered(page: PDFPage, font: PDFFont, text: string, size: number, y: number, fill: ReturnType<typeof rgb>) {
   const fitted = fitText(font, clean(text), size, CONTENT_W, 7);
   const width = font.widthOfTextAtSize(fitted.text, fitted.size);
-  page.drawText(fitted.text, { x: (PAGE_W - width) / 2, y, size: fitted.size, font, color: fill });
+  page.drawText(fitted.text, { x: (FLYER_W - width) / 2, y, size: fitted.size, font, color: fill });
   return fitted;
 }
 
@@ -71,32 +78,32 @@ async function drawSpecCard(
   regular: PDFFont,
   bold: PDFFont,
 ) {
-  const height = 90;
+  const height = 54;
   const fill = color(design.backgroundColor);
   const labelColor = color(design.labelColor);
   const ink = color(design.textColor);
-  roundedRect(page, MARGIN + 6, y, CONTENT_W - 12, height, 22, fill);
+  roundedRect(page, MARGIN, y, CONTENT_W, height, 12, fill);
   const specs = propertySpecs(item.product.caracteristicas, design);
-  const columnWidth = (CONTENT_W - 12) / specs.length;
+  const columnWidth = CONTENT_W / specs.length;
   for (let index = 0; index < specs.length; index += 1) {
     const spec = specs[index]!;
-    const left = MARGIN + 6 + index * columnWidth;
+    const left = MARGIN + index * columnWidth;
     const centerX = left + columnWidth / 2;
-    if (index > 0) page.drawLine({ start: { x: left, y: y + 12 }, end: { x: left, y: y + height - 12 }, color: rgb(.87, .88, .9), thickness: .7 });
+    if (index > 0) page.drawLine({ start: { x: left, y: y + 8 }, end: { x: left, y: y + height - 8 }, color: rgb(.87, .88, .9), thickness: .5 });
     const svg = flyerSpecIconSvg(spec.key, design.labelColor);
     const iconBytes = await svgToPng(new TextEncoder().encode(svg));
     if (iconBytes) {
       try {
         const icon = await doc.embedPng(iconBytes);
-        page.drawImage(icon, { x: centerX - 10, y: y + 60, width: 20, height: 20 });
+        page.drawImage(icon, { x: centerX - 6, y: y + 36, width: 12, height: 12 });
       } catch { /* El dato textual de la especificación sigue visible si el icono falla. */ }
     }
-    const label = fitText(regular, clean(spec.label), 12, columnWidth - 8, 8);
+    const label = fitText(regular, clean(spec.label), 7.5, columnWidth - 4, 6);
     const labelWidth = regular.widthOfTextAtSize(label.text, label.size);
-    page.drawText(label.text, { x: centerX - labelWidth / 2, y: y + 38, size: label.size, font: regular, color: labelColor });
-    const value = fitText(bold, clean(safeFichaText(spec.value)), 15, columnWidth - 10, 9);
+    page.drawText(label.text, { x: centerX - labelWidth / 2, y: y + 21, size: label.size, font: regular, color: labelColor });
+    const value = fitText(bold, clean(safeFichaText(spec.value)), 9, columnWidth - 4, 7);
     const valueWidth = bold.widthOfTextAtSize(value.text, value.size);
-    page.drawText(value.text, { x: centerX - valueWidth / 2, y: y + 14, size: value.size, font: bold, color: ink });
+    page.drawText(value.text, { x: centerX - valueWidth / 2, y: y + 7, size: value.size, font: bold, color: ink });
   }
   return height;
 }
@@ -106,19 +113,21 @@ async function createFlyerPdf(
   context: {
     organizationId: string;
     instanceName: string;
-    business: Awaited<ReturnType<typeof getBusinessSettings>>;
     design: ReturnType<typeof normalizeFichaDesign>;
-    advisor: Awaited<ReturnType<typeof listProjectMembers>>[number] | undefined;
     imageRows: Array<typeof schema.productImage.$inferSelect>;
     origin: string;
+    advisorName: string;
+    advisorEmail: string;
+    advisorPhone: string;
+    advisorPortal: Awaited<ReturnType<typeof getAdvisorPortal>>;
   }
 ): Promise<Uint8Array> {
-  const { organizationId, instanceName, business, design, advisor, imageRows, origin } = context;
+  const { organizationId, instanceName, design, imageRows, origin, advisorName, advisorEmail, advisorPhone, advisorPortal } = context;
   const product = item.product;
   const doc = await PDFDocument.create();
   doc.setTitle(`Volante · ${item.title}`);
   doc.setAuthor(instanceName);
-  const page = doc.addPage([PAGE_W, PAGE_H]);
+  const page = doc.addPage([FLYER_W, FLYER_H]);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const header = color(design.headerColor);
@@ -127,22 +136,22 @@ async function createFlyerPdf(
   const muted = color(design.labelColor);
   const pale = color(design.backgroundColor);
 
-  const instanceTitle = fitText(bold, clean(safeFichaText(instanceName)), 28, CONTENT_W, 16);
+  const instanceTitle = fitText(bold, clean(safeFichaText(instanceName)), 15, CONTENT_W, 10);
   const instanceWidth = bold.widthOfTextAtSize(instanceTitle.text, instanceTitle.size);
-  page.drawText(instanceTitle.text, { x: (PAGE_W - instanceWidth) / 2, y: PAGE_H - 70, size: instanceTitle.size, font: bold, color: header });
+  page.drawText(instanceTitle.text, { x: (FLYER_W - instanceWidth) / 2, y: FLYER_H - 22, size: instanceTitle.size, font: bold, color: header });
 
-  const badgeText = fitText(bold, clean(safeFichaText(design.flyerTagline)), 16, CONTENT_W - 34, 10);
-  const badgeWidth = Math.min(CONTENT_W - 12, bold.widthOfTextAtSize(badgeText.text, badgeText.size) + 28);
-  const badgeHeight = 34;
-  const badgeX = (PAGE_W - badgeWidth) / 2;
-  const badgeY = PAGE_H - 115;
-  roundedRect(page, badgeX, badgeY, badgeWidth, badgeHeight, 6, accent);
-  page.drawText(badgeText.text, { x: (PAGE_W - bold.widthOfTextAtSize(badgeText.text, badgeText.size)) / 2, y: badgeY + 9, size: badgeText.size, font: bold, color: WHITE });
+  const badgeText = fitText(bold, clean(safeFichaText(design.flyerTagline)), 9, CONTENT_W - 14, 6);
+  const badgeWidth = Math.min(CONTENT_W, bold.widthOfTextAtSize(badgeText.text, badgeText.size) + 18);
+  const badgeHeight = 19;
+  const badgeX = (FLYER_W - badgeWidth) / 2;
+  const badgeY = FLYER_H - 48;
+  roundedRect(page, badgeX, badgeY, badgeWidth, badgeHeight, 5, accent);
+  page.drawText(badgeText.text, { x: (FLYER_W - bold.widthOfTextAtSize(badgeText.text, badgeText.size)) / 2, y: badgeY + 6, size: badgeText.size, font: bold, color: WHITE });
 
   const photoRows = design.showPhotos ? imageRows.filter((image) => image.productId === product.id).slice(0, 2) : [];
-  const photoTop = PAGE_H - 151;
-  const photoHeight = 250;
-  const photoGap = 12;
+  const photoTop = FLYER_H - 62;
+  const photoHeight = 104;
+  const photoGap = 6;
   const photoWidth = (CONTENT_W - photoGap) / 2;
   const flyerImages: Array<Awaited<ReturnType<typeof doc.embedPng>>> = [];
   for (const row of photoRows) {
@@ -170,44 +179,54 @@ async function createFlyerPdf(
     page.drawRectangle({ x: boxX, y: photoTop - photoHeight, width: boxWidth, height: photoHeight, color: pale });
     page.drawImage(image, { x: boxX + (boxWidth - width) / 2, y: photoTop - photoHeight + (photoHeight - height) / 2, width, height });
   }
-
-  const titleY = photoTop - photoHeight - 37;
-  drawCentered(page, bold, safeFichaText(item.title), 19, titleY, ink);
-  const statsY = titleY - 93;
-  await drawSpecCard(doc, page, item, design, statsY, regular, bold);
-  const description = item.description || product.shortDescription || product.description || "";
-  const descriptionLines = wrapText(clean(safeFichaText(description)), regular, 12, CONTENT_W).slice(0, 4);
-  let descriptionY = statsY - 25;
-  for (const line of descriptionLines) {
-    page.drawText(line, { x: MARGIN, y: descriptionY, size: 12, font: regular, color: ink });
-    descriptionY -= 15;
+  if (!flyerImages.length && design.showPhotos) {
+    roundedRect(page, MARGIN, photoTop - photoHeight, CONTENT_W, photoHeight, 8, pale);
+    const placeholder = fitText(regular, "Fotografías disponibles en la ficha", 8, CONTENT_W - 16, 6);
+    const placeholderWidth = regular.widthOfTextAtSize(placeholder.text, placeholder.size);
+    page.drawText(placeholder.text, { x: (FLYER_W - placeholderWidth) / 2, y: photoTop - photoHeight / 2, size: placeholder.size, font: regular, color: muted });
   }
-  const footerY = 105;
-  page.drawText("Equipo comercial", { x: MARGIN, y: footerY + 36, size: 13, font: bold, color: accent });
-  const advisorName = advisor?.name || advisor?.email || "Equipo comercial";
-  const fittedAdvisorName = fitText(bold, clean(safeFichaText(advisorName)), 16, 235, 10);
-  page.drawText(fittedAdvisorName.text, { x: MARGIN, y: footerY + 15, size: fittedAdvisorName.size, font: bold, color: ink });
-  if (advisor?.email) page.drawText(fitText(regular, clean(safeFichaText(advisor.email)), 10, 235, 6).text, { x: MARGIN, y: footerY + 1, size: 10, font: regular, color: muted });
-  const advisorPortal = item.product.assignedUserId ? await getAdvisorPortal(organizationId, item.product.assignedUserId) : null;
-  const contactNumber = advisorPortal?.whatsappNumber || business.phone;
-  if (contactNumber) page.drawText(fitText(regular, clean(safeFichaText(contactNumber)), 10, 235, 6).text, { x: MARGIN, y: footerY - 14, size: 10, font: regular, color: muted });
+
+  const titleY = photoTop - photoHeight - 17;
+  const titleLines = wrapText(clean(safeFichaText(item.title)), bold, 10, CONTENT_W).slice(0, 2);
+  titleLines.forEach((line, index) => drawCentered(page, bold, line, 10, titleY - index * 12, ink));
+  const statsY = titleY - 65 - (titleLines.length > 1 ? 12 : 0);
+  await drawSpecCard(doc, page, item, design, statsY, regular, bold);
+  const description = design.showDescription ? item.description || product.shortDescription || product.description || "" : "";
+  const descriptionLines = wrapText(clean(safeFichaText(description)), regular, 7.5, CONTENT_W).slice(0, 3);
+  let descriptionY = statsY - 14;
+  for (const line of descriptionLines) {
+    page.drawText(line, { x: MARGIN, y: descriptionY, size: 7.5, font: regular, color: ink });
+    descriptionY -= 10;
+  }
+  const footerY = 29;
+  const contactWidth = FLYER_W - MARGIN * 2 - 120;
+  if (design.showAdvisor) {
+    page.drawText("ASESOR", { x: MARGIN, y: footerY + 34, size: 8, font: bold, color: accent });
+    const fittedAdvisorName = fitText(bold, clean(safeFichaText(advisorName)), 11, contactWidth, 7);
+    page.drawText(fittedAdvisorName.text, { x: MARGIN, y: footerY + 18, size: fittedAdvisorName.size, font: bold, color: ink });
+    if (advisorEmail) page.drawText(fitText(regular, clean(safeFichaText(advisorEmail)), 7, contactWidth, 5).text, { x: MARGIN, y: footerY + 5, size: 7, font: regular, color: muted });
+  }
+  if (design.showPhone && advisorPhone) page.drawText(fitText(regular, clean(safeFichaText(advisorPhone)), 7, contactWidth, 5).text, { x: MARGIN, y: footerY - 8, size: 7, font: regular, color: muted });
 
   if (design.showPrice) {
-    const priceX = 352;
-    const priceY = footerY - 18;
-    const priceW = PAGE_W - MARGIN - priceX;
-    page.drawRectangle({ x: priceX, y: priceY, width: priceW, height: 78, color: pale });
-    page.drawText("PRECIO", { x: priceX + 16, y: priceY + 54, size: 12, font: bold, color: muted });
-    const price = fitText(bold, clean(formatMoneyCents(product.price, product.currency ?? "MXN") ?? "Consultar"), 21, priceW - 28, 10);
-    page.drawText(price.text, { x: priceX + 16, y: priceY + 25, size: price.size, font: bold, color: ink });
+    const priceX = FLYER_W - MARGIN - 112;
+    const priceY = 19;
+    const priceW = 112;
+    page.drawRectangle({ x: priceX, y: priceY, width: priceW, height: 42, color: pale });
+    page.drawText("PRECIO", { x: priceX + 8, y: priceY + 27, size: 7.5, font: bold, color: muted });
+    const price = fitText(bold, clean(formatMoneyCents(product.price, product.currency ?? "MXN") ?? "Consultar"), 11, priceW - 16, 7);
+    page.drawText(price.text, { x: priceX + 8, y: priceY + 10, size: price.size, font: bold, color: ink });
   }
 
-  if (advisorPortal?.enabled) {
+  if (design.showAdvisor && advisorPortal?.enabled) {
     try {
       const publicUrl = `${origin}${advisorPortalPath(organizationId, advisorPortal.slug)}`;
       const qr = await doc.embedPng(await QRCode.toBuffer(publicUrl, { type: "png", width: 160, margin: 1 }));
-      page.drawImage(qr, { x: 280, y: footerY - 5, width: 64, height: 64 });
-      page.drawText("Catálogo", { x: 280, y: footerY - 15, size: 6, font: regular, color: muted });
+      const qrSize = 34;
+      const qrX = FLYER_W - MARGIN - qrSize;
+      const qrY = 69;
+      page.drawImage(qr, { x: qrX, y: qrY, width: qrSize, height: qrSize });
+      page.drawText("Catálogo", { x: qrX, y: qrY - 8, size: 6, font: regular, color: muted });
     } catch { /* El flyer queda utilizable aunque no se pueda renderizar el QR. */ }
   }
 
@@ -218,15 +237,16 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   await ensureAdvisorPortalSchema();
   const parsed = await parseBody(req, requestSchema);
   if (!parsed.ok) return parsed.response;
-  const items: FlyerItem[] = [];
+  const selectedItems: FlyerItem[] = [];
   for (const item of parsed.data.items) {
     const product = await getCatalogProduct(session.organizationId, item.productId);
     if (!product) return Response.json({ error: { code: "not_found", message: "Uno de los productos ya no está disponible." } }, { status: 404 });
-    items.push({ ...item, product });
+    selectedItems.push({ ...item, product });
   }
+  const items = fillFlyerSheet(selectedItems);
 
   const business = await getBusinessSettings(session.organizationId);
-  const design = normalizeFichaDesign(business.fichaDesign);
+  const design = normalizeFichaDesign({ ...business.fichaDesign, ...(parsed.data.flyerTagline === undefined ? {} : { flyerTagline: parsed.data.flyerTagline }) });
   const branding = await getBranding(session.organizationId);
   const instanceName = branding.name || business.companyName || "Catálogo comercial";
   const productIds = items.map((item) => item.product.id);
@@ -243,15 +263,20 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   const sheetPage = sheet.addPage([PAGE_W, PAGE_H]);
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index]!;
-    const advisor = members.find((member) => member.userId === item.product.assignedUserId);
+    const advisorUserId = item.advisorUserId === undefined ? item.product.assignedUserId : item.advisorUserId;
+    const advisor = advisorUserId ? members.find((member) => member.userId === advisorUserId) : undefined;
+    if (advisorUserId && !advisor) return Response.json({ error: { code: "invalid_advisor", message: "El asesor seleccionado ya no pertenece al equipo." } }, { status: 400 });
+    const advisorPortal = advisorUserId ? await getAdvisorPortal(session.organizationId, advisorUserId) : null;
     const flyerBytes = await createFlyerPdf(item, {
       organizationId: session.organizationId,
       instanceName,
-      business,
       design,
-      advisor,
       imageRows,
       origin,
+      advisorName: item.advisorName || advisor?.name || advisor?.email || "Equipo comercial",
+      advisorEmail: item.advisorEmail || advisor?.email || "",
+      advisorPhone: item.advisorPhone || advisorPortal?.whatsappNumber || business.phone || "",
+      advisorPortal,
     });
     const [embeddedPage] = await sheet.embedPdf(flyerBytes, [0]);
     if (!embeddedPage) continue;
