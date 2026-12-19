@@ -198,6 +198,10 @@ describe("Ajustes de operación", () => {
     expect(flyer.indexOf("await drawSpecCard")).toBeLessThan(flyer.indexOf("const description ="));
     expect(flyer.indexOf("const description =")).toBeLessThan(flyer.indexOf('page.drawText("ASESOR"'));
     expect(flyer).toContain('preserveAspectRatio="xMidYMid slice"');
+    expect(flyer).toContain("flyerContactIconSvg");
+    expect(flyer).toContain("roundedRect(page, badgeX");
+    expect(flyer).toContain("roundedRect(page, priceX");
+    expect(flyer).toContain("roundedRect(page, MARGIN, y, CONTENT_W, height, 15");
     expect(flyer).toContain("const items = fillFlyerSheet(selectedItems)");
   });
 

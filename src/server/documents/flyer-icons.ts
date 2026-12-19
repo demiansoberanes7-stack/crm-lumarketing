@@ -1,5 +1,16 @@
 import type { PropertySpecKey } from "@/lib/catalog/property-specs";
 
+export type FlyerContactIconKey = "advisor" | "email" | "phone";
+
+export function flyerContactIconSvg(key: FlyerContactIconKey, stroke: string): string {
+  const drawings: Record<FlyerContactIconKey, string> = {
+    advisor: '<path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/>',
+    email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    phone: '<path d="M5 4h4l2 5-3 2a15 15 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  };
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${drawings[key]}</svg>`;
+}
+
 /** Small monochrome line icons matching the commercial inventory spec cards. */
 export function flyerSpecIconSvg(key: PropertySpecKey, stroke: string): string {
   const drawings: Record<PropertySpecKey, string> = {
