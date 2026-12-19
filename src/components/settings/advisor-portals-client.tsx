@@ -210,7 +210,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
       : member));
   }
 
-  async function upload(kind: "photo" | "logo", file: File | undefined) {
+  async function _upload(kind: "photo" | "logo", file: File | undefined) {
     if (!file) return;
     setBusy(true); setError("");
     const form = new FormData();
