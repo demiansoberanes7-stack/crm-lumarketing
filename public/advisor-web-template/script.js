@@ -10,58 +10,6 @@ if (slides.length && dots) {
   setInterval(() => setSlide(current + 1), 5000);
 }
 
-const watsiTabs = [...document.querySelectorAll('.watsi-tab')];
-if (watsiTabs.length) {
-  const topLine = document.querySelector('.watsi-line-top');
-  const bottomLine = document.querySelector('.watsi-line-bottom');
-  const lead = document.querySelector('.watsi-lead');
-  const cta = document.querySelector('.watsi-cta-dark');
-  const modes = {
-    comprar: {
-      top: 'ELEVA TU',
-      bottom: 'PATRIMONIO',
-      lead: 'Invierte en preventa etapa 0 y maximiza tu plusvalía.',
-      ctaText: 'Ver propiedades ↗',
-      ctaHref: '#proyectos'
-    },
-    desarrollos: {
-      top: 'SOLUCIONES',
-      bottom: 'DIGITALES',
-      lead: 'Proyectos residenciales con ubicación estratégica y alta demanda.',
-      ctaText: 'Explorar catálogo ↗',
-      ctaHref: 'propiedades.html'
-    }
-  };
-  watsiTabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      const mode = modes[tab.dataset.mode];
-      if (!mode) return;
-      watsiTabs.forEach(t => {
-        const active = t === tab;
-        t.classList.toggle('active', active);
-        t.setAttribute('aria-selected', String(active));
-      });
-      if (topLine) topLine.textContent = mode.top;
-      if (bottomLine) bottomLine.textContent = mode.bottom;
-      if (lead) lead.textContent = mode.lead;
-      if (cta) {
-        cta.innerHTML = mode.ctaText.replace('↗', '<span>↗</span>');
-        cta.setAttribute('href', mode.ctaHref);
-      }
-      const invSection = document.getElementById('inventario');
-      const teamSection = document.getElementById('nosotros');
-      const srvSection = document.getElementById('servicios');
-      const heroImg = document.querySelector('.watsi-hero-img');
-      const isDesarrollos = tab.dataset.mode === 'desarrollos';
-      if (invSection) invSection.classList.toggle('is-hidden', isDesarrollos);
-      if (teamSection) teamSection.classList.toggle('is-hidden', isDesarrollos);
-      if (srvSection) srvSection.classList.toggle('is-hidden', !isDesarrollos);
-      if (heroImg) heroImg.src = isDesarrollos ? 'assets/zorrito.jpg' : 'assets/hero-person.png';
-      document.body.classList.toggle('theme-dark', isDesarrollos);
-    });
-  });
-}
-
 const arrowIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
 const catalogUrl = new URLSearchParams(window.location.search).get('catalog');
 const leadUrl = catalogUrl ? `${catalogUrl}/lead` : null;

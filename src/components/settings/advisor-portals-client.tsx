@@ -72,7 +72,7 @@ function apiMessage(data: { error?: { message?: string } } | null, fallback: str
   return data?.error?.message || fallback;
 }
 
-export function AdvisorPortalsClient({ organizationSlug }: { organizationSlug: string }) {
+export function AdvisorPortalsClient() {
   const [members, setMembers] = useState<Member[]>([]);
   const [userId, setUserId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -246,8 +246,8 @@ export function AdvisorPortalsClient({ organizationSlug }: { organizationSlug: s
 
   if (!selected || !config) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
   const portal = selected.portal ?? emptyPortal(selected);
-  const publicUrl = organizationSlug
-    ? `${advisorCatalogPublicOrigin(origin)}${advisorLandingPath(organizationSlug, selected.assignment?.publishedUrlSlug || config.advisorSlug)}`
+  const publicUrl = origin
+    ? `${advisorCatalogPublicOrigin(origin)}${advisorLandingPath(selected.assignment?.publishedUrlSlug || config.advisorSlug)}`
     : "";
   const isPublished = config.status === "published" && portal.enabled;
 

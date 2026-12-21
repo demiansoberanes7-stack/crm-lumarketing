@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Building2,
   Check,
@@ -734,12 +735,12 @@ export function BranchesClient() {
                     <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
                       Elige un producto del catálogo arriba para enlazarlo y
                       anotar cuántas piezas hay. Si el catálogo está vacío,{" "}
-                      <a
+                      <Link
                         href="/catalog"
                         className="font-medium text-brand-text underline-offset-2 hover:underline"
                       >
                         créalo en Inventario
-                      </a>
+                      </Link>
                       .
                     </p>
                   </div>

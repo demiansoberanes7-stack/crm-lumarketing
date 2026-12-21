@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       siteName: data.snapshot.advisor.displayName,
       title,
       description,
-      url: new URL(advisorLandingPath(data.organizationSlug, data.publishedSlug), siteOrigin).toString(),
+      url: new URL(advisorLandingPath(data.publishedSlug), siteOrigin).toString(),
       ...(imageUrl ? { images: [{ url: imageUrl }] } : {}),
     },
     twitter: {
@@ -49,5 +49,5 @@ export default async function AdvisorLandingPage({ params }: { params: Promise<{
   const { slug } = await params;
   const data = await resolveLanding(slug);
   if (!data) notFound();
-  permanentRedirect(advisorLandingPath(data.organizationSlug, data.publishedSlug));
+  permanentRedirect(advisorLandingPath(data.publishedSlug));
 }

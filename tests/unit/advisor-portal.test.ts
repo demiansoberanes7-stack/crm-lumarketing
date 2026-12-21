@@ -4,9 +4,9 @@ import { advisorCatalogPublicOrigin, advisorLandingPath, advisorPortalPath, advi
 import { createWebLinkCode, originFromReferer, verifyWebLinkCode, webLinkCodeHash } from "@/server/advisor-portal/web-link";
 
 describe("advisor portal public links", () => {
-  it("normalizes advisor names and preserves tenant scope in the public path", () => {
+  it("normalizes advisor names and publishes concise advisor-only paths", () => {
     expect(advisorPortalSlug("María José López")).toBe("maria-jose-lopez");
-    expect(advisorLandingPath("lumark-propiedades", "maria-jose-lopez")).toBe("/l/lumark-propiedades/maria-jose-lopez");
+    expect(advisorLandingPath("maria-jose-lopez")).toBe("/maria-jose-lopez");
     const path = advisorPortalPath("org_abc123", "maria-jose-lopez");
     expect(path).toBe("/c/org_abc123--maria-jose-lopez");
     expect(parseAdvisorPortalPath("org_abc123--maria-jose-lopez")).toEqual({ organizationId: "org_abc123", slug: "maria-jose-lopez" });
@@ -60,8 +60,11 @@ describe("advisor portal public links", () => {
     const webSettings = readFileSync(new URL("../../src/components/settings/advisor-portals-client.tsx", import.meta.url), "utf8");
     const landing = readFileSync(new URL("../../src/app/l/[slug]/page.tsx", import.meta.url), "utf8");
     const publicLanding = readFileSync(new URL("../../src/app/l/[slug]/[advisorSlug]/page.tsx", import.meta.url), "utf8");
+    const shortLanding = readFileSync(new URL("../../src/app/[advisorSlug]/page.tsx", import.meta.url), "utf8");
     const frame = readFileSync(new URL("../../src/components/advisor-landing-frame.tsx", import.meta.url), "utf8");
     const template = readFileSync(new URL("../../public/advisor-web-template/script.js", import.meta.url), "utf8");
+    const templateHtml = readFileSync(new URL("../../public/advisor-web-template/index.html", import.meta.url), "utf8");
+    const templateCss = readFileSync(new URL("../../public/advisor-web-template/styles.css", import.meta.url), "utf8");
     expect(webSettings).toContain('onClick={() => void publishWebsite()}');
     expect(webSettings).toContain("crm-web-reference");
     expect(webSettings).toContain("Publicar mi web");
@@ -69,10 +72,16 @@ describe("advisor portal public links", () => {
     expect(template).toContain("catalogUrl");
     expect(template).toContain("snapshot.properties");
     expect(template).toContain("snapshot.advisor?.photoUrl");
+    expect(template).not.toContain("watsi-tab");
+    expect(templateHtml).not.toContain("Propiedades</button>");
+    expect(templateCss).toContain("border-radius: 0 !important");
+    expect(templateCss).toContain("background: transparent !important");
     expect(template).not.toContain("Propiedad de");
-    expect(webSettings).toContain("advisorLandingPath(organizationSlug");
+    expect(webSettings).toContain("advisorLandingPath(selected.assignment?.publishedUrlSlug || config.advisorSlug)");
     expect(publicLanding).toContain("resolveAdvisorLandingByOrganizationSlug");
     expect(landing).toContain("permanentRedirect(advisorLandingPath");
+    expect(shortLanding).toContain("resolveAdvisorLandingByPublishedSlug");
+    expect(publicLanding).toContain("permanentRedirect(advisorLandingPath");
     expect(landing).toContain("openGraph:");
     const listTemplate = readFileSync(new URL("../../public/advisor-web-template/properties.js", import.meta.url), "utf8");
     expect(listTemplate).not.toContain("Propiedad de");

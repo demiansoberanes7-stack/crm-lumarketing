@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
@@ -510,7 +511,7 @@ export function BroadcastsClient() {
       {!accountsFailed && accounts.length === 0 && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-800">
           No hay cuentas de correo configuradas. Agrega una en{" "}
-          <a className="font-medium underline" href="/inbox">Bandeja → Correo</a> y vuelve aquí.
+          <Link className="font-medium underline" href="/inbox">Bandeja → Correo</Link> y vuelve aquí.
         </div>
       )}
 

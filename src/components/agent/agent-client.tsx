@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Package, Plus, Trash2, Clock, Globe, Building2, GripVertical, ArrowUp, ArrowDown } from "lucide-react";
 import { AiProviderCard } from "@/components/settings/ai-provider-card";
 import { Badge } from "@/components/ui/badge";
@@ -853,13 +854,13 @@ function BusinessInfoSection({
               hacer clic salía el 404. La pantalla real es Ajustes → Calendario,
               y solo existe si esta instancia corre con la agenda encendida. */}
           {agenda && (
-            <a
+            <Link
               href="/settings/calendar"
               className="flex items-center gap-1 text-xs text-primary underline hover:no-underline"
             >
               <Globe className="h-3.5 w-3.5" />
               Configurar horario
-            </a>
+            </Link>
           )}
         </div>
       </CardHeader>

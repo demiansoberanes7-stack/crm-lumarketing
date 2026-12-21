@@ -31,8 +31,8 @@ export function advisorPortalPath(organizationId: string, slug: string): string 
   return `/c/${organizationId}--${slug}`;
 }
 
-export function advisorLandingPath(organizationSlug: string, advisorSlug: string): string {
-  return `/l/${encodeURIComponent(organizationSlug)}/${encodeURIComponent(advisorSlug)}`;
+export function advisorLandingPath(advisorSlug: string): string {
+  return `/${encodeURIComponent(advisorSlug)}`;
 }
 
 export function advisorCatalogPublicOrigin(currentOrigin: string): string {

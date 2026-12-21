@@ -1,3 +1,5 @@
+import { and, eq } from "drizzle-orm";
+import { getDb, schema } from "@/lib/db";
 import { ensureAdvisorCatalogSchema } from "@/server/advisor-catalog/schema";
 import { resolveAdvisorCatalog } from "@/server/advisor-catalog/resolve";
 import {
@@ -42,4 +44,20 @@ export async function resolveAdvisorLandingByOrganizationId(organizationId: stri
   await ensureAdvisorCatalogSchema();
   const organizationSlug = await getOrganizationPublicSlug(organizationId);
   return resolvePublishedLanding(organizationId, publishedSlug, organizationSlug);
+}
+
+/** A public advisor URL has one segment, so its published slug must resolve uniquely. */
+export async function resolveAdvisorLandingByPublishedSlug(publishedSlug: string) {
+  await ensureAdvisorCatalogSchema();
+  if (!/^[a-z0-9][a-z0-9-]{0,79}$/i.test(publishedSlug)) return null;
+  const matches = await getDb().select({ organizationId: schema.advisorLandingAssignment.organizationId })
+    .from(schema.advisorLandingAssignment)
+    .where(and(
+      eq(schema.advisorLandingAssignment.publishedUrlSlug, publishedSlug.toLowerCase()),
+      eq(schema.advisorLandingAssignment.isActive, true)
+    ))
+    .limit(2);
+  const match = matches[0];
+  if (matches.length !== 1 || !match) return null;
+  return resolveAdvisorLandingByOrganizationId(match.organizationId, publishedSlug.toLowerCase());
 }
