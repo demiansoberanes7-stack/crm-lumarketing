@@ -158,4 +158,33 @@ describe("adaptador seguro de carpetas de diseño", () => {
     expect(html).not.toContain("<b>");
     expect(html).not.toContain("<script");
   });
+
+  it("permite publicar sin WhatsApp y usa correo/teléfono como contacto alternativo", () => {
+    const html = renderThemeHtml({
+      schemaVersion: 1,
+      etag: "W/\"contact\"",
+      generatedAt: "2026-01-01T00:00:00.000Z",
+      advisor: {
+        id: "u1",
+        name: "Asesor",
+        displayName: "Asesor",
+        roleTitle: null,
+        email: "asesor@ejemplo.mx",
+        phone: null,
+        bio: null,
+        slug: "asesor",
+        photoUrl: null,
+      },
+      branding: { headline: "Catálogo", subtitle: "", description: "", logoUrl: null, theme: null },
+      whatsapp: { number: "", messageTemplate: "Hola {producto}" },
+      visibility: "public",
+      filters: { mode: "all", sort: "recent", featuredOnly: false },
+      properties: [],
+      meta: { total: 0, returned: 0, truncated: false },
+    }, { css: "", template: "<main><a href=\"{{contact_url}}\">{{contact_label}}</a></main>" });
+
+    expect(html).toContain('href="mailto:asesor@ejemplo.mx"');
+    expect(html).toContain("Enviar correo");
+    expect(html).not.toContain("Contactar por WhatsApp");
+  });
 });

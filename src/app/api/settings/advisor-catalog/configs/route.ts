@@ -86,9 +86,6 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;
   const data = body.data;
-  if (normalizeWhatsappNumber(data.whatsappNumber).length < 10 && data.status === "published") {
-    return apiError(422, "whatsapp_required", "Configura un WhatsApp válido antes de publicar el catálogo.");
-  }
   try {
     await validateProjectMember(session.organizationId, data.userId);
   } catch {

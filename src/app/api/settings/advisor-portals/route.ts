@@ -26,9 +26,6 @@ const portalSchema = z.object({
   bio: z.string().trim().max(2000).nullable().default(null),
   showProperties: z.boolean(),
   showProducts: z.boolean(),
-}).refine((value) => !value.enabled || normalizeWhatsappNumber(value.whatsappNumber).length >= 10, {
-  message: "Configura un WhatsApp válido antes de publicar el catálogo.",
-  path: ["whatsappNumber"],
 });
 
 export const GET = withPermission("settings:access", async (session) => {

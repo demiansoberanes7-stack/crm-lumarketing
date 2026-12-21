@@ -86,13 +86,17 @@ export function renderThemeHtml(
   const whatsappUrl = digits.length >= 10
     ? advisorWhatsappUrl(digits, "Hola, quiero conocer tu catálogo.", "", "")
     : null;
+  const phone = snapshot.advisor.phone?.replace(/[^\d+]/g, "") ?? "";
+  const contactUrl = whatsappUrl
+    ?? (snapshot.advisor.email ? `mailto:${snapshot.advisor.email}` : phone ? `tel:${phone}` : null);
+  const contactLabel = whatsappUrl ? "Contactar por WhatsApp" : snapshot.advisor.email ? "Enviar correo" : phone ? "Llamar al asesor" : "";
   const properties = snapshot.properties
     .map((property) => `<article class="lumark-property" data-property-id="${escapeHtml(property.id)}">
       <h3>${escapeHtml(property.name)}</h3>
       <p>${escapeHtml(property.zone)} · ${escapeHtml(property.code)}</p>
       <strong>${escapeHtml((property.priceCents / 100).toLocaleString("es-MX"))} ${escapeHtml(property.currency)}</strong>
       ${property.imageUrl ? `<img src="${escapeHtml(property.imageUrl)}" alt="${escapeHtml(property.name)}" loading="lazy">` : ""}
-      ${whatsappUrl ? `<a href="${escapeHtml(whatsappUrl)}">Consultar</a>` : ""}
+      ${contactUrl ? `<a href="${escapeHtml(contactUrl)}">Consultar</a>` : ""}
     </article>`)
     .join("");
   const values: Record<string, string> = {
@@ -102,6 +106,8 @@ export function renderThemeHtml(
     advisor_name: escapeHtml(snapshot.advisor.displayName),
     properties,
     whatsapp_url: escapeHtml(whatsappUrl),
+    contact_url: escapeHtml(contactUrl),
+    contact_label: escapeHtml(contactLabel),
   };
 
   const tokens = snapshot.branding.theme?.tokens ?? {};
@@ -110,9 +116,12 @@ export function renderThemeHtml(
     .map(([key, value]) => `${key}:${value.replace(/[;{}]/g, "")};`)
     .join("");
   const style = `<style>:root{${cssVars}}${sanitizeThemeCss(options.css)}</style>`;
-  const template = options.template?.trim()
+  let template = options.template?.trim()
     ? sanitizeThemeTemplate(options.template)
     : "<main data-slot=\"branding\"><h1>{{headline}}</h1><p>{{subtitle}}</p><p>{{description}}</p></main><section data-slot=\"advisor\">{{advisor_name}}</section><section data-slot=\"properties\">{{properties}}</section>";
+  if (!contactUrl) {
+    template = template.replace(/\s*<a\b[^>]*href=["']\{\{(?:contact_url|whatsapp_url)\}\}["'][^>]*>[\s\S]*?<\/a>/gi, "");
+  }
   const body = template.replace(/\{\{([a-z_]+)\}\}/g, (match, key: string) => values[key] ?? "");
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${values.headline}</title>${style}</head><body>${body}</body></html>`;
 }
