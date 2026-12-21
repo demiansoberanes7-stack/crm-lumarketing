@@ -50,9 +50,9 @@ async function refreshLeadActivity(db: DbOrTx, leadId: string, at: Date): Promis
 }
 
 /**
- * Actividad de lead al recibir un mensaje (US2): si el contacto no tiene lead,
- * se crea en la primera etapa del pipeline; si lo tiene, se actualiza su
- * última actividad.
+ * La actividad de bandeja solo actualiza oportunidades que el equipo ya abrió.
+ * Un mensaje nuevo crea/actualiza la ficha del contacto, pero no lo mete al
+ * Pipeline: agregar una oportunidad es una decisión explícita del equipo.
  */
 export async function onLeadActivity(
   organizationId: string,
@@ -76,28 +76,26 @@ export async function onLeadActivity(
 
   if (existing[0]) {
     await refreshLeadActivity(db, existing[0].id, at);
-    return;
   }
-
-  await createLeadForContact({ organizationId, contactId, at });
 }
 
 /**
- * Crea la oportunidad de un contacto. Lo comparten el webhook (sin `stageId`:
- * primera etapa abierta) y la captura manual (con la etapa que elija el dueño).
+ * Crea una oportunidad de forma explícita. Se usa desde altas manuales,
+ * importaciones y acciones del Pipeline. Los mensajes de la bandeja no llaman
+ * esta función: un contacto nuevo no entra al Pipeline por recibir un mensaje.
  * Vive en un solo sitio a propósito: el cálculo de la posición, la carrera
  * entre dos webhooks y el registro en la bitácora son lo bastante sutiles como
  * para que dos copias diverjan en el primer cambio.
  *
  * **Multi-oportunidad** (se levantó `lead_contact_uq`): un contacto puede tener
- * varias oportunidades. La que reutiliza el webhook es la que sigue ABIERTA;
- * si todas se cerraron, un mensaje nuevo abre otra. La captura manual nunca
- * reutiliza: el dueño pidió otra oportunidad a propósito. Quien nace primero
- * queda como `isPrimary` (las rutas 1:1 operan sobre él).
+ * varias oportunidades. Una solicitud sin etapa reutiliza la oportunidad que
+ * sigue ABIERTA; si todas se cerraron, la siguiente alta explícita abre otra.
+ * La captura manual nunca reutiliza: el dueño pidió otra oportunidad a
+ * propósito. Quien nace primero queda como `isPrimary` (las rutas 1:1 operan
+ * sobre él).
  *
- * Devuelve `null` si el pipeline no tiene etapas abiertas — quien llama decide
- * si eso es un error que mostrar (captura manual) o un silencio aceptable
- * (webhook: jamás debe tumbar la ingesta de un mensaje).
+ * Devuelve `null` si el pipeline no tiene etapas abiertas; la captura manual
+  * muestra ese caso como error y la importación puede tratarlo como no creado.
  */
 export async function createLeadForContact(input: {
   organizationId: string;
@@ -106,7 +104,7 @@ export async function createLeadForContact(input: {
   /** Solo se informa al crear desde un pipeline personalizado. */
   pipelineKey?: string;
   at?: Date;
-  /** Quién dio de alta: el webhook es `sistema`, la captura manual `dueno`. */
+  /** Quién dio de alta: el sistema de importación o la captura manual. */
   source?: StageChangeSource;
   actorUserId?: string | null;
   /** Rechaza oportunidades duplicadas activas en el mismo pipeline bajo el lock del contacto. */
@@ -122,7 +120,7 @@ export async function createLeadForContact(input: {
   // Toda la decisión (¿hay oportunidad abierta? ¿quién es la principal? ¿cuál
   // es la posición?) corre dentro de la transacción y tras el advisory lock:
   // el índice único que antes impedía duplicados ya no existe, y sin este
-  // candado dos webhooks simultáneos abrirían la misma oportunidad.
+  // candado dos altas simultáneas abrirían la misma oportunidad.
   const creado = await db.transaction(async (tx) => {
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${`${input.organizationId}:${input.contactId}`}))`

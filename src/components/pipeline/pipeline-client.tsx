@@ -641,9 +641,9 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
         </div>
       </PageHeader>
 
-      {/* El tablero se arrastra en horizontal; en el teléfono cada columna
-          se detiene en su sitio (snap) para no quedar a medio camino. */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:overflow-x-auto sm:overflow-y-hidden sm:p-4">
+      {/* En escritorio el tablero queda acotado a la ventana: las tarjetas
+          desplazan dentro de su etapa. En móvil se usa una etapa a la vez. */}
+      <div className={cn("flex min-h-0 flex-1 flex-col p-3 sm:p-4", view === "kanban" ? "overflow-hidden" : "overflow-auto")}>
       {view === "kanban" ? (
       <DndContext
         sensors={sensors}
@@ -671,7 +671,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               );
             })}
           </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row sm:overflow-x-auto">
             {stages.length === 0 ? (
               loadFailed ? (
                 <LoadError
@@ -687,7 +687,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
             ) : stages.map((stage) => (
               <div
                 key={stage.id}
-                className={cn("min-h-0 min-w-0 sm:shrink-0", mobileStage?.id !== stage.id && "hidden sm:block")}
+                className={cn("min-h-0 min-w-0 flex-1 sm:flex-none sm:shrink-0", mobileStage?.id !== stage.id && "hidden sm:block")}
               >
                 <StageColumn
                   stage={stage}
@@ -697,7 +697,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
                   leads={filteredLeads
                     .filter((l) => l.stageId === stage.id)
                     .sort((a, b) => a.position - b.position)}
-                  className="h-full min-h-[320px] w-full sm:min-h-0 sm:w-64"
+                  className="h-full min-h-0 w-full sm:w-64"
                 />
               </div>
             ))}
@@ -911,7 +911,7 @@ function StageColumn({
           {leads.length}
         </span>
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto p-2">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2">
         {leads.map((lead) => (
           <DraggableLead
             key={lead.id}

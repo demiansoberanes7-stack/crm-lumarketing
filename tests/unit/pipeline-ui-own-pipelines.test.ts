@@ -20,7 +20,9 @@ describe("Gestión administrativa de pipelines", () => {
     expect(client).toContain('list.find((def) => def.key === requested)?.key ?? list[0]?.key ?? "prospectos"');
     expect(client).toContain('url.searchParams.set("pipeline", key)');
     expect(client).toContain("window.history.replaceState(null, \"\",");
-    expect(client).toContain("selectedDefinition?.name ?? PIPELINE_LABELS[pipeline] ?? pipeline");
+    expect(client).toContain("selectedDefinition?.isSystem");
+    expect(client).toContain("contactTypeLabels.cliente");
+    expect(client).toContain("contactTypeLabels.prospecto");
     expect(client).toContain("canManageTeam(role)");
     expect(client).toContain("def.ownerUserId === userId");
     expect(client).toContain("<NewPipelineDialog");

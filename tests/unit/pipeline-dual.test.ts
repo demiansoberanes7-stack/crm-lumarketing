@@ -20,8 +20,25 @@ describe("Dos pipelines: prospectos y clientes", () => {
     expect(client).toContain("data-pipeline-selector");
     expect(client).toContain('fetch("/api/pipelines")');
     expect(client).toContain("definitions.map(");
-    expect(client).toContain("selectedDefinition?.name ?? PIPELINE_LABELS[pipeline] ?? pipeline");
+    expect(client).toContain("selectedDefinition?.isSystem");
+    expect(client).toContain("contactTypeLabels.cliente");
+    expect(client).toContain("contactTypeLabels.prospecto");
     expect(client).toContain("onMovePipeline");
+  });
+
+  it("mantiene columnas acotadas y desplazables para recorrer oportunidades", () => {
+    const client = leer("src", "components", "pipeline", "pipeline-client.tsx");
+    expect(client).toContain("sm:overflow-x-auto");
+    expect(client).toContain("min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain");
+    expect(client).toContain('aria-label="Etapas del pipeline"');
+  });
+
+  it("mantiene un área desplazable por etapa y conserva el Kanban móvil", () => {
+    const client = leer("src", "components", "pipeline", "pipeline-client.tsx");
+    expect(client).toContain('"flex min-h-0 flex-1 flex-col p-3 sm:p-4"');
+    expect(client).toContain("sm:overflow-x-auto");
+    expect(client).toContain("overflow-y-auto overscroll-contain");
+    expect(client).toContain('aria-label="Etapas del pipeline"');
   });
 
   it("el cajón permite mover la oportunidad a cualquier pipeline visible", () => {

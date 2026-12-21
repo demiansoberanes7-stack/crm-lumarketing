@@ -5,12 +5,13 @@ import { createLeadForContact, onLeadActivity } from "@/server/inbox/lead-activi
  * Fase E — P6 multi-oportunidad: un contacto puede tener varias oportunidades.
  *
  * Se levantó `lead_contact_uq`. Estos tests cubren:
- *  1. El webhook reutiliza la oportunidad abierta (no duplica).
- *  2. Si todas están cerradas, un mensaje nuevo abre otra.
+ *  1. Una creación sin etapa reutiliza una oportunidad abierta (no duplica).
+ *  2. Si todas están cerradas, una creación explícita abre otra.
  *  3. `isPrimary`: el primer lead del contacto es el principal.
  *  4. El advisory lock evita carreras entre webhooks simultáneos.
  *  5. Sin etapas abiertas → null (no revienta).
- *  6. `onLeadActivity` actualiza el lead existente sin crear otro.
+ *  6. `onLeadActivity` actualiza leads existentes y no abre oportunidades para
+ *     contactos que solo entran por la bandeja.
  */
 
 const mocks = vi.hoisted(() => ({
@@ -184,18 +185,12 @@ describe("onLeadActivity — multi-oportunidad", () => {
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
-  it("sin lead → delega en createLeadForContact", async () => {
-    selectQueue.push(
-      [],
-      [{ id: "pst_1" }],
-      [],
-      [{ max: -1 }],
-      [],
-    );
-    insertQueue.push([{ id: "lead_new", stageId: "pst_1" }]);
+  it("sin lead → no crea ni agrega oportunidad al pipeline", async () => {
+    selectQueue.push([]);
 
     await onLeadActivity("org_1", "ct_1", new Date("2026-01-01"));
 
-    expect(mocks.insert).toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 });
