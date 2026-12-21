@@ -21,7 +21,7 @@ describe("Asesores = miembros del equipo", () => {
     expect(catalog).toContain("member.name || member.email");
     expect(catalog).toContain('id="prod-asesor"');
     expect(catalog).toContain("asesorId: member?.userId ?? \"\"");
-    expect(catalog).toContain('asesorId: "asesorId"');
+    expect(catalog).toContain("asesorId: null");
   });
 
   it("pipeline filtra y asigna con los miembros del equipo", () => {

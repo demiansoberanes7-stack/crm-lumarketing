@@ -2,7 +2,7 @@ import type { FichaDesign } from "@/lib/business-settings";
 
 /** Fields safe to include in public fichas and flyers, honoring business visibility settings. */
 export function publicCharacteristics(value: Record<string, unknown>, design: FichaDesign) {
-  const privateKey = /(asesor.?id|comisi[oó]n|honorario|propietario|nota.?interna|observaci[oó]n.?interna|documento)/i;
+  const privateKey = /(asesor.?id|supplier.?id|comisi[oó]n|honorario|propietario|nota.?interna|observaci[oó]n.?interna|documento|^rd[a-z0-9]{10,}$)/i;
   return Object.fromEntries(Object.entries(value).filter(([key]) => {
     if (privateKey.test(key)) return false;
     const normalized = key.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

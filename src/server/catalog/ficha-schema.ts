@@ -31,6 +31,7 @@ export function ensureCatalogFichaSchema(): Promise<void> {
         ALTER TABLE catalog_product
         ADD COLUMN IF NOT EXISTS commission_rate_bps integer NOT NULL DEFAULT 0
       `);
+      await db.execute(sql`ALTER TABLE catalog_product ADD COLUMN IF NOT EXISTS supplier_id varchar(255)`);
       await db.execute(sql`
         DO $$ BEGIN
           ALTER TABLE catalog_product
@@ -42,6 +43,10 @@ export function ensureCatalogFichaSchema(): Promise<void> {
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS catalog_product_org_tipo_idx
         ON catalog_product (organization_id, tipo)
+      `);
+      await db.execute(sql`
+        CREATE INDEX IF NOT EXISTS catalog_product_org_supplier_idx
+        ON catalog_product (organization_id, supplier_id)
       `);
     })().catch((error) => {
       ready = null;

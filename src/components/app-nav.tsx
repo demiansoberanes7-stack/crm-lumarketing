@@ -227,7 +227,7 @@ export function AppNav({
               width={240}
               height={72}
               unoptimized
-              className={cn("h-12 w-[190px] object-contain object-left", collapsed && "lg:h-10 lg:w-10 lg:object-center")}
+              className={cn("h-[120px] w-full object-contain object-left", collapsed && "lg:h-[100px] lg:w-[100px] lg:object-center")}
             />
           ) : (
             <span className={cn("truncate text-[13px] font-semibold text-text-2", collapsed && "lg:hidden")}>{branding.name}</span>

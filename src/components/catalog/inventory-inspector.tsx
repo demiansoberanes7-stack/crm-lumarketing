@@ -28,8 +28,11 @@ export type InventoryProduct = {
   websiteUrl: string | null;
   stock: number | null;
   commissionRateBps: number | null;
+  commissionAmountCents?: number | null;
   available: boolean;
   assignedUserId: string | null;
+  supplierId?: string | null;
+  supplierName?: string | null;
   primaryImage: ProductImageDto | null;
   images: ProductImageDto[];
   costSummary: { totalCostCents: number; lineCount: number } | null;
@@ -97,11 +100,16 @@ export function InventoryInspector({
     : null;
   const assignedMember = members.find((member) => member.userId === product.assignedUserId);
   const advisor = assignedMember ? assignedMember.name || assignedMember.email : value(product, ["asesor", "advisor", "agente"]);
+  const commissionAmount = product.commissionAmountCents ?? Math.round(product.price * (product.commissionRateBps ?? 0) / 10_000);
   const operation = value(product, ["operación", "operacion", "operation"]);
   const specIcons: Record<string, LucideIcon> = { surface: Ruler, rooms: BedDouble, bathrooms: Bath, parking: Car };
   const propertySpecs = readPropertySpecs(product.caracteristicas).map((spec) => ({
     Icon: specIcons[spec.key]!, label: spec.label, text: spec.value,
   }));
+  const additionalCharacteristics = Object.entries(product.caracteristicas ?? {}).filter(([key]) =>
+    !["código", "codigo", "code", "ubicación", "ubicacion", "location", "ciudad", "asesor", "asesorid", "advisor", "agente", "operación", "operacion", "operation", "supplierid"].includes(key.trim().toLowerCase())
+    && !/^rd[a-z0-9]{10,}$/i.test(key.trim())
+  );
 
   return (
     <InspectorPanel open={open} onClose={onClose} title={`Ficha de ${isProperty ? "propiedad" : "producto"}`}>
@@ -187,11 +195,13 @@ export function InventoryInspector({
             {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline">Abrir ubicación en Google Maps</a>}
             {isProperty && (isAdmin ? (
               <div className="space-y-1">
-                <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" emptyLabel="Sin asesor asignado" />
+                <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" emptyLabel="Todos los asesores" />
                 {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
               </div>
             ) : <Detail label="Asesor" value={advisor} icon={<ContactAvatar name={advisor} seed={product.id} size="sm" />} />)}
             {product.linkedContactName && <Detail label="Contacto relacionado" value={product.linkedContactName} />}
+            {product.supplierName && <Detail label="Proveedor" value={product.supplierName} />}
+            {isProperty && <Detail label="Comisión" value={money(commissionAmount, product.currency ?? "MXN")} />}
             {product.websiteUrl && <Detail label="Sitio web" value={product.websiteUrl} />}
             <Detail label="Código" value={code(product)} />
           </section>
@@ -203,9 +213,9 @@ export function InventoryInspector({
 
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">Características adicionales</h3>
-            {Object.entries(product.caracteristicas ?? {}).filter(([key]) => !["código", "codigo", "code", "ubicación", "ubicacion", "location", "ciudad", "asesor", "advisor", "agente", "operación", "operacion", "operation"].includes(key.trim().toLowerCase())).length ? (
+            {additionalCharacteristics.length ? (
               <dl className="grid gap-2 sm:grid-cols-2">
-                {Object.entries(product.caracteristicas ?? {}).map(([key, text]) => <Detail key={key} label={key} value={text} />)}
+                {additionalCharacteristics.map(([key, text]) => <Detail key={key} label={key} value={text} />)}
               </dl>
             ) : <p className="text-sm text-muted-foreground">Sin características adicionales.</p>}
           </section>

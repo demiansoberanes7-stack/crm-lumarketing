@@ -17,7 +17,7 @@ import {
   primaryImagesByProducts,
   removeProductImageFilesByPath,
 } from "@/server/catalog/images";
-import { getCatalogProduct, updateCatalogProduct } from "@/server/catalog/service";
+import { getCatalogProduct, getSupplierName, updateCatalogProduct } from "@/server/catalog/service";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { validateProjectMember } from "@/server/projects/members";
 
@@ -30,9 +30,10 @@ export const GET = withPermission("catalog:access", async (session, _req, { para
   await ensureCatalogFichaSchema();
   const { id } = await params;
   const product = await getCatalogProduct(session.organizationId, id);
-  if (!product || (!canManageTeam(session.role) && product.assignedUserId !== session.userId)) return apiError(404, "not_found", "Producto no encontrado");
+  if (!product || (!canManageTeam(session.role) && product.assignedUserId !== null && product.assignedUserId !== session.userId)) return apiError(404, "not_found", "Producto no encontrado");
   const images = await primaryImagesByProducts(session.organizationId, [id]);
-  return Response.json({ product: { ...product, commissionRateBps: canManageTeam(session.role) ? product.commissionRateBps : null, primaryImage: images[id] ?? null } });
+  const supplierName = await getSupplierName(session.organizationId, product.supplierId);
+  return Response.json({ product: { ...product, supplierName, commissionAmountCents: Math.round(product.price * (product.commissionRateBps ?? 0) / 10_000), commissionRateBps: canManageTeam(session.role) ? product.commissionRateBps : null, primaryImage: images[id] ?? null } });
 });
 
 const patchSchema = z.object({
@@ -46,6 +47,7 @@ const patchSchema = z.object({
   websiteUrl: productWebsiteUrlSchema.nullable().optional(),
   stock: productStockSchema.optional(),
   commissionRateBps: productCommissionRateSchema.optional(),
+  supplierId: z.string().min(1).max(255).nullable().optional(),
   price: z.number().int().min(0).optional(),
   currency: z.string().length(3).optional(),
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
@@ -60,15 +62,17 @@ export const PATCH = withPermission("catalog:access", async (session, req: Reque
   if (!canManageTeam(session.role) && body.data.commissionRateBps !== undefined) {
     return apiError(403, "forbidden", "Solo administración puede modificar comisiones.");
   }
-  if (!canManageTeam(session.role) && body.data.assignedUserId !== undefined) {
-    return apiError(403, "forbidden", "Solo administración puede reasignar inventario.");
-  }
-  if (canManageTeam(session.role) && body.data.assignedUserId !== undefined) {
+  if (body.data.assignedUserId !== undefined) {
     try { await validateProjectMember(session.organizationId, body.data.assignedUserId); }
     catch { return apiError(422, "invalid_member", "El asesor debe pertenecer al equipo."); }
   }
+  if (body.data.supplierId) {
+    const [supplier] = await getDb().select({ id: schema.supplier.id }).from(schema.supplier)
+      .where(scoped(schema.supplier.organizationId, session.organizationId, eq(schema.supplier.id, body.data.supplierId))).limit(1);
+    if (!supplier) return apiError(422, "invalid_supplier", "El proveedor no pertenece a este negocio.");
+  }
   const current = await getCatalogProduct(session.organizationId, id);
-  if (!current || (!canManageTeam(session.role) && current.assignedUserId !== session.userId)) {
+  if (!current || (!canManageTeam(session.role) && current.assignedUserId !== null && current.assignedUserId !== session.userId)) {
     return apiError(404, "not_found", "Producto no encontrado");
   }
   if (!canManageTeam(session.role) && body.data.available !== undefined) {

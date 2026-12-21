@@ -1638,6 +1638,7 @@ export const catalogProduct = pgTable(
     commissionRateBps: integer("commission_rate_bps").notNull().default(0),
     assignedUserId: varchar("assigned_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     assignedAt: timestamp("assigned_at"),
+    supplierId: varchar("supplier_id", { length: 255 }),
     createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     price:   integer("price").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
@@ -1649,6 +1650,7 @@ export const catalogProduct = pgTable(
     index("catalog_product_org_idx").on(t.organizationId),
     index("catalog_product_org_tipo_idx").on(t.organizationId, t.tipo),
     index("catalog_product_org_assigned_idx").on(t.organizationId, t.assignedUserId),
+    index("catalog_product_org_supplier_idx").on(t.organizationId, t.supplierId),
   ]
 );
 

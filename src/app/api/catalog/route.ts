@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { eq } from "drizzle-orm";
 import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
 import {
   productCaracteristicasSchema,
   productDescriptionSchema,
@@ -11,6 +14,7 @@ import {
 } from "@/lib/catalog-schema";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { validateProjectMember } from "@/server/projects/members";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import { costSummariesByProducts } from "@/server/catalog/costs";
 import { linkedContactsForProperties } from "@/server/offers/service";
@@ -30,6 +34,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   const products = await listCatalogProducts(session.organizationId, {
     limit,
     assignedUserId: canManageTeam(session.role) ? undefined : session.userId,
+    includeUnassigned: !canManageTeam(session.role),
   });
   // Una sola consulta para toda la lista. Pedir la foto por producto eran 500
   // viajes al servidor en un catálogo grande, por pantalla.
@@ -53,11 +58,16 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     products.filter((product) => product.tipo === "inmueble").map((product) => product.id),
     canManageTeam(session.role) ? undefined : session.userId
   );
+  const supplierRows = await getDb().select({ id: schema.supplier.id, name: schema.supplier.name, tradeName: schema.supplier.tradeName })
+    .from(schema.supplier).where(scoped(schema.supplier.organizationId, session.organizationId));
+  const supplierNames = new Map(supplierRows.map((supplier) => [supplier.id, supplier.tradeName || supplier.name]));
 
   return Response.json({
-    products: products.map((p) => ({
-      ...p,
-      commissionRateBps: canManageTeam(session.role) ? p.commissionRateBps : null,
+  products: products.map((p) => ({
+    ...p,
+    supplierName: p.supplierId ? supplierNames.get(p.supplierId) ?? null : null,
+    commissionAmountCents: Math.round(p.price * (p.commissionRateBps ?? 0) / 10_000),
+    commissionRateBps: canManageTeam(session.role) ? p.commissionRateBps : null,
       primaryImage: images[p.id] ?? null,
       images: imagesByProduct[p.id] ?? [],
       costSummary: canManageTeam(session.role) ? costs[p.id] ?? null : null,
@@ -79,6 +89,7 @@ const postSchema = z.object({
   stock: productStockSchema.optional(),
   commissionRateBps: productCommissionRateSchema.optional(),
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
+  supplierId: z.string().min(1).max(255).nullable().optional(),
   price: z.number().int().min(0),
   currency: z.string().default("MXN"),
 });
@@ -91,15 +102,23 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   if (!canManageTeam(session.role) && body.data.commissionRateBps !== undefined) {
     return apiError(403, "forbidden", "Solo administración puede configurar comisiones.");
   }
-  if (!canManageTeam(session.role) && body.data.assignedUserId != null && body.data.assignedUserId !== session.userId) {
-    return apiError(403, "forbidden", "No puedes asignar inventario a otro asesor.");
+  try {
+    await validateProjectMember(session.organizationId, body.data.assignedUserId);
+  } catch {
+    return apiError(422, "invalid_member", "El asesor debe pertenecer a este negocio.");
+  }
+  if (body.data.supplierId) {
+    const [supplier] = await getDb().select({ id: schema.supplier.id }).from(schema.supplier)
+      .where(scoped(schema.supplier.organizationId, session.organizationId, eq(schema.supplier.id, body.data.supplierId))).limit(1);
+    if (!supplier) return apiError(422, "invalid_supplier", "El proveedor no pertenece a este negocio.");
   }
 
   // Misma fuente que el MCP: alta idéntica venga de la UI o de ChatGPT.
   const { id } = await createCatalogProduct({
     organizationId: session.organizationId,
     actorUserId: session.userId,
-    assignedUserId: canManageTeam(session.role) ? body.data.assignedUserId : session.userId,
+    assignedUserId: body.data.assignedUserId === undefined ? (canManageTeam(session.role) ? null : session.userId) : body.data.assignedUserId,
+    supplierId: body.data.supplierId ?? null,
     name: body.data.name,
     tipo: body.data.tipo,
     estado: body.data.estado,

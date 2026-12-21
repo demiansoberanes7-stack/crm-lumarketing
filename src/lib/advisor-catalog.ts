@@ -34,6 +34,8 @@ export type CatalogSnapshotProduct = {
   owner: string | null;
   featured: boolean;
   shortDescription: string | null;
+  description: string | null;
+  characteristics: Record<string, string> | null;
   priceCents: number;
   currency: string;
   imageUrl: string | null;

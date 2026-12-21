@@ -109,24 +109,23 @@ export async function resolveAdvisorCatalog(options: ResolveCatalogOptions): Pro
 
   const [members, rows, business] = await Promise.all([
     listProjectMembers(options.organizationId),
-    listCatalogProducts(options.organizationId, { assignedUserId: config.userId, limit: 500 }),
+    listCatalogProducts(options.organizationId, { limit: null }),
     getBusinessSettings(options.organizationId),
   ]);
   const member = members.find((item) => item.userId === config.userId);
   if (!member) return fail(404, "catalog_not_found", "El asesor ya no pertenece a este negocio.");
 
   const products = selectAdvisorProducts(rows, {
-    selectionMode: config.selectionMode as SelectionMode,
-    includedPropertyIds: config.includedPropertyIds ?? [],
-    excludedPropertyIds: config.excludedPropertyIds ?? [],
-    featuredPropertyIds: config.featuredPropertyIds ?? [],
-    manualOrder: config.manualOrder ?? [],
-    showProperties: portal.showProperties,
-    showProducts: portal.showProducts,
+    selectionMode: "all",
+    includedPropertyIds: [],
+    excludedPropertyIds: [],
+    featuredPropertyIds: [],
+    manualOrder: [],
+    showProperties: true,
+    showProducts: false,
   });
 
   const images = await primaryImagesByProducts(options.organizationId, products.map((product) => product.id));
-  const featured = new Set(config.featuredPropertyIds ?? []);
   const snapshotProducts: CatalogSnapshotProduct[] = products.map((product) => {
     const image = images[product.id];
     const code = characteristic(product, ["codigo", "código", "code"]) ?? inventoryCodeFromId(product.id);
@@ -142,8 +141,10 @@ export async function resolveAdvisorCatalog(options: ResolveCatalogOptions): Pro
       operation: characteristic(product, ["operacion", "operación", "operation"]),
       surfaceM2: surface ? Number(surface.replace(/[^\d.]/g, "")) || null : null,
       owner: characteristic(product, ["propietario", "dueño", "dueno", "owner"]),
-      featured: featured.has(product.id),
+      featured: false,
       shortDescription: product.shortDescription ?? null,
+      description: product.description ?? null,
+      characteristics: product.caracteristicas ?? null,
       priceCents: product.price,
       currency: product.currency ?? "MXN",
       imageUrl: image?.fichaUrl ?? image?.url ?? null,
@@ -208,7 +209,7 @@ export async function resolveAdvisorCatalog(options: ResolveCatalogOptions): Pro
       visibility: config.visibilityMode as VisibilityMode,
       filters: { mode: config.selectionMode as SelectionMode, sort: config.manualOrder.length ? "manual" : "recent", featuredOnly: false },
       properties: snapshotProducts,
-      meta: { total: snapshotProducts.length, returned: snapshotProducts.length, truncated: rows.length >= 500 && products.length >= 500 },
+      meta: { total: snapshotProducts.length, returned: snapshotProducts.length, truncated: false },
     },
   };
 }

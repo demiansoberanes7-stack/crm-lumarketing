@@ -1,4 +1,4 @@
-import { asc, eq, ilike } from "drizzle-orm";
+import { asc, eq, ilike, isNull, or } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -22,6 +22,7 @@ export type CreateCatalogProductInput = {
   organizationId: string;
   actorUserId?: string;
   assignedUserId?: string | null;
+  supplierId?: string | null;
   name: string;
   tipo?: "producto" | "inmueble";
   estado?: CatalogEstado;
@@ -59,6 +60,7 @@ export async function createCatalogProduct(
     commissionRateBps: input.commissionRateBps ?? 0,
     assignedUserId: input.assignedUserId ?? null,
     assignedAt: input.assignedUserId ? new Date() : null,
+    supplierId: input.supplierId ?? null,
     createdBy: input.actorUserId ?? null,
     price: input.price,
     currency: input.currency ?? "MXN",
@@ -78,6 +80,7 @@ export type UpdateCatalogProductInput = {
   organizationId: string;
   actorUserId?: string;
   assignedUserId?: string | null;
+  supplierId?: string | null;
   productId: string;
   name?: string;
   tipo?: "producto" | "inmueble";
@@ -133,6 +136,7 @@ export async function updateCatalogProduct(
     set.assignedUserId = input.assignedUserId;
     if (assignmentChanged) set.assignedAt = input.assignedUserId ? new Date() : null;
   }
+  if (input.supplierId !== undefined) set.supplierId = input.supplierId;
   if (input.price !== undefined) set.price = input.price;
   if (input.currency !== undefined) set.currency = input.currency;
 
@@ -177,14 +181,30 @@ export async function getCatalogProduct(organizationId: string, productId: strin
   return rows[0] ?? null;
 }
 
+export async function getSupplierName(organizationId: string, supplierId: string | null | undefined) {
+  if (!supplierId) return null;
+  const rows = await getDb()
+    .select({ name: schema.supplier.name, tradeName: schema.supplier.tradeName })
+    .from(schema.supplier)
+    .where(scoped(schema.supplier.organizationId, organizationId, eq(schema.supplier.id, supplierId)))
+    .limit(1);
+  const supplier = rows[0];
+  return supplier ? supplier.tradeName || supplier.name : null;
+}
+
 export async function listCatalogProducts(
   organizationId: string,
-  opts?: { query?: string; limit?: number; assignedUserId?: string }
+  opts?: { query?: string; limit?: number | null; assignedUserId?: string; includeUnassigned?: boolean }
 ) {
   const search = opts?.query
     ? `%${opts.query.replace(/[\\%_]/g, "\\$&")}%`
     : null;
-  return getDb()
+  const assignment = opts?.assignedUserId
+    ? opts.includeUnassigned
+      ? or(eq(schema.catalogProduct.assignedUserId, opts.assignedUserId), isNull(schema.catalogProduct.assignedUserId))
+      : eq(schema.catalogProduct.assignedUserId, opts.assignedUserId)
+    : undefined;
+  const query = getDb()
     .select()
     .from(schema.catalogProduct)
     .where(
@@ -192,9 +212,9 @@ export async function listCatalogProducts(
         schema.catalogProduct.organizationId,
         organizationId,
         search ? ilike(schema.catalogProduct.name, search) : undefined,
-        opts?.assignedUserId ? eq(schema.catalogProduct.assignedUserId, opts.assignedUserId) : undefined
+        assignment
       )
     )
-    .orderBy(asc(schema.catalogProduct.createdAt), asc(schema.catalogProduct.id))
-    .limit(opts?.limit ?? 500);
+    .orderBy(asc(schema.catalogProduct.createdAt), asc(schema.catalogProduct.id));
+  return opts?.limit === null ? query : query.limit(opts?.limit ?? 500);
 }

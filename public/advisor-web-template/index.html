@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Explora el catálogo de propiedades inmobiliarias.">
+  <title>Catálogo de propiedades</title>
+  <link rel="stylesheet" href="styles.css?v=8">
+</head>
+<body>
+  <header class="site-header watsi-header" id="top">
+    <a class="brand" href="#top" aria-label="Inicio"><img src="assets/arveo-logo.png" alt="Logotipo del negocio" data-business-logo></a>
+    <button class="menu-toggle watsi-menu-btn" aria-label="Abrir menú" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="nav watsi-nav" aria-label="Navegación principal">
+       <a href="#top">Inicio</a><a href="#nosotros">Nosotros</a><a href="properties.html">Propiedades</a><a href="#inventario">Inventario</a><a href="#contacto">Contacto</a>
+       <a class="nav-cta" href="#contacto">Asesoría <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero watsi-hero" aria-label="Catálogo inmobiliario">
+      <div class="watsi-sky" aria-hidden="true">
+        <div class="watsi-cloud watsi-cloud-1"></div>
+        <div class="watsi-cloud watsi-cloud-2"></div>
+      </div>
+
+      <div class="watsi-hero-inner">
+        <div class="watsi-toggle" role="tablist" aria-label="Tipo de inversión">
+          <button class="watsi-tab active" type="button" data-mode="comprar" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> Propiedades</button>
+        </div>
+
+        <div class="watsi-centerpiece">
+          <img class="watsi-hero-img" src="assets/hero-person.png" alt="Asesor inmobiliario" data-business-hero>
+        </div>
+
+        <h1 class="watsi-headline">
+          <span class="watsi-line-top">TU PRÓXIMA</span>
+          <span class="watsi-line-bottom">PROPIEDAD</span>
+        </h1>
+
+        <div class="watsi-bottom-grid">
+          <div class="watsi-bottom-left">
+            <p class="watsi-lead">Explora las propiedades disponibles.</p>
+          </div>
+          <div class="watsi-bottom-right">
+            <p class="watsi-desc">Encuentra la propiedad adecuada para ti.</p>
+            <div class="watsi-badge-row">
+              <span class="watsi-badge-dots" aria-hidden="true"><i></i><i></i></span>
+              <span data-advisor-name>Asesoría personalizada</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="watsi-trust-bar">
+        <div class="watsi-trust-inner">
+          <div class="watsi-trust-stat">
+            <strong data-property-count>0</strong>
+            <span>Propiedades<br>disponibles</span>
+          </div>
+          <div class="watsi-trust-divider" aria-hidden="true"></div>
+          <p class="watsi-trust-note">Inventario sincronizado automáticamente con el CRM</p>
+          <div class="watsi-trust-brands">
+            <span data-property-count-label>Catálogo actualizado</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="watsi-inventory" id="inventario" aria-label="Inventario de desarrollos">
+      <div class="watsi-inventory-inner">
+        <div class="watsi-inventory-head">
+          <p class="watsi-inventory-eyebrow">Inventario</p>
+          <h2>Propiedades disponibles</h2>
+          <p class="watsi-inventory-sub">Todas las propiedades activas de la instancia, actualizadas automáticamente.</p>
+        </div>
+        <div class="watsi-inventory-grid" id="watsi-inventory-grid">
+          <p class="watsi-inventory-loading" role="status">Cargando el inventario de la instancia…</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="gallery section-pad"><div class="container"><div class="section-heading"><div><p class="eyebrow dark">ESPACIOS QUE INSPIRAN</p><h2>Diseñamos lugares<br>para vivir mejor.</h2></div><div class="gallery-controls"><button id="gallery-prev" aria-label="Imagen anterior">←</button><button id="gallery-next" aria-label="Imagen siguiente">→</button></div></div><div class="gallery-track"><button class="gallery-item" data-index="0"><img src="assets/gallery-1.png" alt="Interior Ventura Lofts"></button><button class="gallery-item" data-index="1"><img src="assets/gallery-3.jpg" alt="Terraza residencial"></button><button class="gallery-item" data-index="2"><img src="assets/gallery-4.jpg" alt="Jardín residencial"></button><button class="gallery-item" data-index="3"><img src="assets/gallery-2.jpg" alt="Cocina residencial"></button></div><div class="gallery-dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="active"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></section>
+
+    <section class="contact section-pad" id="contacto"><div class="container contact-grid"><div><p class="eyebrow">HABLEMOS</p><h2>El siguiente paso<br>comienza aquí.</h2><p class="contact-note">Cuéntanos qué tipo de crédito, presupuesto y zona buscas. Tu solicitud se registra directo en nuestro CRM para asignarte un asesor.</p><div class="contact-details"><a href="tel:+524434744586">+52 443 474 4586</a><a href="mailto:hola@grupo-eleva.mx">hola@grupo-eleva.mx</a></div></div><form id="contact-form">
+      <div class="form-row">
+        <label>Nombre<input type="text" name="nombre" required placeholder="Tu nombre completo"></label>
+        <label>Número / WhatsApp<input type="tel" name="telefono" required placeholder="+52 443 000 0000"></label>
+      </div>
+      <label>Correo electrónico<input type="email" name="correo" required placeholder="tu@correo.com"></label>
+      <div class="form-row">
+        <label>Tipo de crédito
+          <select name="tipoCredito" required>
+            <option value="">Selecciona una opción</option>
+            <option value="Contado">Contado</option>
+            <option value="Bancario / Hipotecario">Bancario / Hipotecario</option>
+            <option value="Infonavit">Infonavit</option>
+            <option value="Fovissste">Fovissste</option>
+            <option value="Cofinavit">Cofinavit</option>
+          </select>
+        </label>
+        <label>Presupuesto estimado
+          <select name="presupuesto" required>
+            <option value="">Selecciona un rango</option>
+            <option value="$1.5M - $2.5M MXN">$1.5M - $2.5M MXN</option>
+            <option value="$2.5M - $4.0M MXN">$2.5M - $4.0M MXN</option>
+            <option value="$4.0M - $6.5M MXN">$4.0M - $6.5M MXN</option>
+            <option value="Más de $6.5M MXN">Más de $6.5M MXN</option>
+          </select>
+        </label>
+      </div>
+      <div class="zone-field">
+        <label>Zona de interés para vivienda
+          <input type="text" name="zonaInteres" id="zona-interes" required placeholder="Ej. Zona Río, Playas de Tijuana, Otay...">
+        </label>
+        <button type="button" class="map-toggle-btn" id="map-toggle-btn" aria-expanded="false">Ver mapa desplegable de zonas ▾</button>
+        <div class="zone-map-drawer" id="zone-map-drawer" hidden>
+          <div class="zone-chips">
+            <button type="button" data-zone="Zona Río, Tijuana" data-bbox="-117.03,32.51,-116.99,32.54">Zona Río</button>
+            <button type="button" data-zone="Playas de Tijuana" data-bbox="-117.13,32.51,-117.09,32.54">Playas de Tijuana</button>
+            <button type="button" data-zone="Chapultepec / Hipódromo, Tijuana" data-bbox="-117.02,32.49,-116.97,32.52">Hipódromo</button>
+            <button type="button" data-zone="Otay, Tijuana" data-bbox="-116.97,32.52,-116.92,32.55">Otay</button>
+            <button type="button" data-zone="La Cacho, Tijuana" data-bbox="-117.04,32.51,-117.01,32.53">La Cacho</button>
+          </div>
+          <iframe id="zone-map-frame" title="Mapa de zonas de interés en Tijuana" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=-117.13%2C32.47%2C-116.91%2C32.56&layer=mapnik"></iframe>
+        </div>
+      </div>
+      <label class="consent"><input type="checkbox" required> Acepto el <a href="https://www.grupo-eleva.mx/avisodeprivacidad" target="_blank" rel="noreferrer">aviso de privacidad</a></label><button class="button light" type="submit">Enviar solicitud <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg></button><p class="form-status" aria-live="polite"></p></form></div></section>
+  </main>
+
+  <footer><div class="container footer-grid"><a class="brand" href="#top"><img src="assets/arveo-logo.png" alt="Arveo Soluciones Inmobiliarias"></a><div><p>Enlaces rápidos</p><a href="#top">Home</a><a href="#nosotros">Nosotros</a><a href="#inventario">Propiedades</a><a href="#contacto">Contacto</a></div><div><p>Conecta</p><a class="footer-social" href="https://www.facebook.com/gpoeleva" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg> Facebook</a><a class="footer-social" href="https://www.instagram.com/grupoeleva.mx/" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg> Instagram</a></div><div><p>Visítanos</p><span>Morelia, Michoacán<br>México</span><a href="tel:+524434744586">+52 443 474 4586</a></div></div><div class="container copyright"><span>© 2026 Arveo Soluciones Inmobiliarias</span><a href="https://www.grupo-eleva.mx/avisodeprivacidad" target="_blank" rel="noreferrer">Aviso de privacidad</a></div></footer>
+  <div class="lightbox" aria-hidden="true"><button class="lightbox-close" aria-label="Cerrar">×</button><button class="lightbox-prev" aria-label="Anterior">←</button><img src="" alt=""><button class="lightbox-next" aria-label="Siguiente">→</button></div>
+   <a class="whatsapp-float" href="https://wa.link/3eb1xh" target="_blank" rel="noreferrer" aria-label="Contactar por WhatsApp"><svg viewBox="0 0 48 48" width="58" height="58" aria-hidden="true"><path fill="#fff" d="M4.9 43.3l2.7-9.8A19.6 19.6 0 0 1 4.9 23.6C4.9 12.7 13.7 3.9 24.6 3.9c5.3 0 10.2 2.1 13.9 5.8a19.5 19.5 0 0 1 5.8 13.9c0 10.9-8.8 19.7-19.7 19.7-3.3 0-6.6-.8-9.5-2.4L4.9 43.3z"/><path fill="#25D366" d="M24.6 7.2c-9.1 0-16.4 7.4-16.4 16.4 0 3.2.9 6.3 2.7 9l.4.6-1.7 6.2 6.4-1.7.6.3c2.5 1.5 5.4 2.3 8.1 2.3 9.1 0 16.4-7.4 16.4-16.4 0-4.4-1.7-8.5-4.8-11.6a16.3 16.3 0 0 0-11.7-5.1z"/><path fill="#fff" d="M33.2 27.6c-.5-.2-2.8-1.4-3.2-1.5-.4-.2-.7-.2-1 .2-.3.5-1.2 1.5-1.4 1.8-.3.3-.5.4-1 .1-.5-.2-2-.7-3.8-2.3-1.4-1.2-2.3-2.8-2.6-3.2-.3-.5 0-.7.2-1 .2-.2.5-.5.7-.8.2-.3.3-.5.5-.8.2-.3.1-.6 0-.8-.1-.2-1-2.5-1.4-3.4-.4-.9-.8-.8-1-.8h-.9c-.3 0-.8.1-1.2.6-.4.5-1.6 1.6-1.6 3.8s1.6 4.4 1.8 4.7c.2.3 3.2 4.9 7.8 6.9 1.1.5 1.9.8 2.6 1 1.1.3 2.1.3 2.9.2.9-.1 2.8-1.1 3.2-2.2.4-1.1.4-2 .3-2.2-.1-.2-.4-.3-.9-.6z"/></svg></a>
+  <script src="script.js?v=6"></script>
+</body>
+</html>

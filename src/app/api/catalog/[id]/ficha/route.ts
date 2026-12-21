@@ -10,10 +10,11 @@ import { safeFichaText } from "@/lib/catalog/ficha-text";
 import { publicCharacteristics } from "@/lib/catalog/public-characteristics";
 import { resolveMediaFile } from "@/server/media-path";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
-import { getCatalogProduct } from "@/server/catalog/service";
+import { getCatalogProduct, getSupplierName } from "@/server/catalog/service";
 import { getBusinessSettings } from "@/server/business-settings";
 import { normalizeFichaDesign } from "@/lib/business-settings";
-import { fitText } from "@/server/documents/pdf";
+import { listProjectMembers } from "@/server/projects/members";
+import { fitText, tryLoadLogo } from "@/server/documents/pdf";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   if (!product) return apiError(404, "not_found", "Ficha no encontrada");
   const business = await getBusinessSettings(session.organizationId);
   const design = normalizeFichaDesign(business.fichaDesign);
+  const supplierName = await getSupplierName(session.organizationId, product.supplierId);
   const HEADER = hexToRgb(design.headerColor);
   const LINE = hexToRgb(design.secondaryColor);
   const INK = hexToRgb(design.textColor);
@@ -90,6 +92,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
       resumen: design.showDescription ? product.shortDescription ?? null : null,
       descripcion: design.showDescription ? product.description ?? null : null,
       caracteristicas: publicCharacteristics((product.caracteristicas ?? {}) as Record<string, unknown>, design),
+      proveedor: supplierName,
       fotos: design.showPhotos ? imageRows.map((image) => ({
         url: catalogImageUrl(session.organizationId, image.fichaStoragePath ?? image.storagePath),
         originalUrl: catalogImageUrl(session.organizationId, image.storagePath),
@@ -114,31 +117,45 @@ export const GET = withPermission("catalog:access", async (session, req: Request
 
   const doc = await PDFDocument.create();
   doc.setTitle(`Ficha · ${product.name}`);
-  doc.setAuthor("Lumark Propiedades");
+  doc.setAuthor(business.companyName || "Catálogo inmobiliario");
   doc.setSubject("Ficha de inventario inmobiliario");
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const width = 595;
   const height = 842;
-  const margin = 48;
+  const margin = 40;
   const contentWidth = width - margin * 2;
 
   let page = doc.addPage([width, height]);
   let y = height - 104;
 
+  const logoSource = design.showLogo ? await tryLoadLogo(business.logoUrl, session.organizationId) : null;
+  const headerLogo = logoSource
+    ? logoSource.mime === "image/png"
+      ? await doc.embedPng(logoSource.data)
+      : await doc.embedJpg(logoSource.data)
+    : null;
+
   function drawBand(target: typeof page) {
     target.drawRectangle({ x: 0, y: height - 62, width, height: 62, color: HEADER });
-    const heading = fitText(bold, safeFichaText(design.headerText), 10, contentWidth, 7);
-    const subtitle = fitText(bold, safeFichaText(design.subtitle), 14, contentWidth, 8);
+    const headerText = /lumark/i.test(design.headerText) ? business.companyName || "CATÁLOGO INMOBILIARIO" : design.headerText;
+    const textX = headerLogo ? margin + 58 : margin;
+    const textWidth = contentWidth - (textX - margin);
+    const heading = fitText(bold, safeFichaText(headerText), 10, textWidth, 7);
+    const subtitle = fitText(bold, safeFichaText(design.subtitle), 14, textWidth, 8);
+    if (headerLogo) {
+      const scale = Math.min(42 / headerLogo.width, 36 / headerLogo.height, 1);
+      target.drawImage(headerLogo, { x: margin, y: height - 48, width: headerLogo.width * scale, height: headerLogo.height * scale });
+    }
     target.drawText(heading.text, {
-      x: margin,
+      x: textX,
       y: height - 27,
       size: heading.size,
       font: bold,
       color: WHITE,
     });
     target.drawText(subtitle.text, {
-      x: margin,
+      x: textX,
       y: height - 46,
       size: subtitle.size,
       font: bold,
@@ -177,11 +194,12 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   }
 
   function wrap(value: string, font = regular, size = 10.5, color = INK) {
-    const clean = safeFichaText(value).replace(/\s+/g, " ").trim();
-    if (!clean) return;
-    for (const line of wrappedLines(clean, font, size, contentWidth)) {
-      text(line, { font, size, color });
-    }
+    const paragraphs = safeFichaText(value).replace(/\r/g, "").split("\n")
+      .map((paragraph) => paragraph.replace(/\s+/g, " ").trim()).filter(Boolean);
+    paragraphs.forEach((paragraph, index) => {
+      if (index > 0) y -= 4;
+      for (const line of wrappedLines(paragraph, font, size, contentWidth)) text(line, { font, size, color });
+    });
   }
 
   function wrappedLines(value: string, font: typeof regular, size: number, maxWidth: number): string[] {
@@ -270,7 +288,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     text(title.toUpperCase(), { font: bold, size: 11, color: HEADER });
   }
 
-  text("INVENTARIO · LUMARK PROPIEDADES", { font: bold, size: 8, color: GRAY });
+  text(`INVENTARIO · ${(business.companyName || "CATÁLOGO INMOBILIARIO").toLocaleUpperCase("es-MX")}`, { font: bold, size: 8, color: GRAY });
   y -= 4;
   drawTitle(product.name);
 
@@ -305,6 +323,30 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     const fittedPrice = fitText(bold, safeFichaText(price), 18, contentWidth - 28, 8);
     page.drawText(fittedPrice.text, { x: margin + 14, y: y - 46, size: fittedPrice.size, font: bold, color: INK });
     y -= 84;
+  }
+
+  const members = design.showAdvisor ? await listProjectMembers(session.organizationId) : [];
+  const assignedAdvisor = design.showAdvisor && product.assignedUserId
+    ? members.find((member) => member.userId === product.assignedUserId)?.name
+      || members.find((member) => member.userId === product.assignedUserId)?.email
+      || null
+    : null;
+  if (assignedAdvisor || supplierName) {
+    ensure(48);
+    y -= 4;
+    page.drawRectangle({ x: margin, y: y - 36, width: contentWidth, height: 36, color: LIGHT });
+    if (assignedAdvisor) {
+      page.drawText("ASESOR RESPONSABLE", { x: margin + 12, y: y - 14, size: 8, font: bold, color: GRAY });
+      const name = fitText(bold, safeFichaText(assignedAdvisor), 11, contentWidth / 2 - 24, 7);
+      page.drawText(name.text, { x: margin + 12, y: y - 30, size: name.size, font: bold, color: INK });
+    }
+    if (supplierName) {
+      const x = margin + contentWidth / 2;
+      page.drawText("PROVEEDOR", { x, y: y - 14, size: 8, font: bold, color: GRAY });
+      const name = fitText(regular, safeFichaText(supplierName), 11, contentWidth / 2 - 20, 7);
+      page.drawText(name.text, { x, y: y - 30, size: name.size, font: regular, color: INK });
+    }
+    y -= 48;
   }
 
   if (design.showDescription && product.shortDescription) {
@@ -354,7 +396,8 @@ export const GET = withPermission("catalog:access", async (session, req: Request
 
   const totalPages = doc.getPageCount();
   doc.getPages().forEach((target, index) => {
-    const footer = fitText(regular, safeFichaText(design.footer || `Generado: ${new Date().toISOString().slice(0, 10)}`), 8, contentWidth - 80, 6);
+    const cleanFooter = (design.footer || "Información comercial").replace(/CRM Lumark|Lumark Propiedades/gi, business.companyName || "").trim() || business.companyName || "Información comercial";
+    const footer = fitText(regular, safeFichaText(cleanFooter), 8, contentWidth - 80, 6);
     target.drawText(footer.text, { x: margin, y: 30, size: footer.size, font: regular, color: GRAY });
     target.drawText(`Página ${index + 1} de ${totalPages}`, {
       x: width - margin - 70,

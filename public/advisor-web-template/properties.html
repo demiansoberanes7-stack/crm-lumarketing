@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Explora las propiedades disponibles en el catálogo inmobiliario.">
+  <title>Propiedades | Catálogo inmobiliario</title>
+  <link rel="stylesheet" href="properties.css">
+</head>
+<body>
+  <header class="properties-header">
+    <a href="index.html" aria-label="Volver a la página principal"><span class="wordmark" data-business-name>Catálogo inmobiliario</span></a>
+    <a href="index.html">Inicio</a>
+  </header>
+  <main class="properties-main">
+    <section class="properties-intro">
+      <p class="eyebrow">Inventario inmobiliario</p>
+      <h1>Propiedades</h1>
+      <p>Consulta y filtra las propiedades disponibles del inventario de esta instancia.</p>
+    </section>
+    <form id="property-filters" class="filters">
+      <label>Buscar<input name="q" type="search" placeholder="Propiedad o ubicación"></label>
+      <label>Tipo<select name="tipo"><option value="">Todos</option></select></label>
+      <label>Operación<select name="operacion"><option value="">Todas</option></select></label>
+      <button type="submit">Buscar</button>
+    </form>
+    <p id="properties-status" class="status" role="status">Cargando inventario…</p>
+    <div class="property-viewport">
+      <div id="property-grid" class="property-grid property-track"></div>
+    </div>
+    <div class="property-controls">
+      <div class="property-buttons">
+        <button id="property-prev" type="button" aria-label="Propiedades anteriores">←</button>
+        <button id="property-next" type="button" aria-label="Propiedades siguientes">→</button>
+      </div>
+      <div id="property-dots" class="property-dots" aria-label="Páginas de propiedades"></div>
+    </div>
+    <section id="property-detail" class="property-detail" hidden></section>
+  </main>
+  <script src="properties.js" defer></script>
+</body>
+</html>

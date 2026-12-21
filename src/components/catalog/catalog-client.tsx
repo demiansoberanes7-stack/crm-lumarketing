@@ -63,7 +63,10 @@ interface Product {
   websiteUrl: string | null;
   stock: number | null;
   commissionRateBps: number | null;
+  commissionAmountCents?: number | null;
   assignedUserId: string | null;
+  supplierId: string | null;
+  supplierName?: string | null;
   available: boolean;
   /** Portada resuelta por el servidor: null si el producto no tiene fotos. */
   primaryImage: ProductImageDto | null;
@@ -178,7 +181,7 @@ function productLocation(product: Product): string {
 function productAdvisor(product: Product, members: CrmMember[] = []): string {
   const member = members.find((candidate) => candidate.userId === product.assignedUserId);
   if (member) return member.name || member.email;
-  return charValue(product, ["asesor", "advisor", "agente"]) ?? "Sin asesor asignado";
+  return product.assignedUserId ? charValue(product, ["asesor", "advisor", "agente"]) ?? "Asesor asignado" : "Todos los asesores";
 }
 
 function productSubtipo(product: Product): string {
@@ -186,7 +189,7 @@ function productSubtipo(product: Product): string {
 }
 
 function productFinanciamiento(product: Product): string {
-  return charValue(product, ["financiamiento", "financing"]) ?? "Sin financiamiento";
+  return charValue(product, ["financiamiento", "financing"]) ?? "";
 }
 
 function inventoryStatusStyle(estado: string): { color: string; backgroundColor: string; borderColor: string } {
@@ -308,6 +311,7 @@ const EMPTY_FORM = {
   moneda: "MXN",
   asesor: "",
   asesorId: "",
+  supplierId: "",
   websiteUrl: "",
   shortDescription: "",
   caracteristicas: "",
@@ -353,13 +357,6 @@ function stockPayload(value: string): number | null {
   if (!trimmed) return null;
   const n = Number(trimmed);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
-}
-
-/** Acepta URLs escritas sin esquema y evita un 422 del servidor. */
-function websiteUrlPayload(value: string): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
 function caracteristicasText(value: Record<string, string> | null): string {
@@ -418,7 +415,8 @@ const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   precio: null,
   moneda: "Moneda",
   asesor: "Asesor",
-  asesorId: "asesorId",
+  asesorId: null,
+  supplierId: null,
   websiteUrl: null,
   shortDescription: null,
   caracteristicas: null,
@@ -426,7 +424,7 @@ const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   comision: null,
 };
 
-function formFromProduct(product: Product): FormState {
+function formFromProduct(product: Product, members: CrmMember[] = []): FormState {
   const get = (...keys: string[]) => charValue(product, keys) ?? "";
   return {
     name: product.name,
@@ -461,10 +459,11 @@ function formFromProduct(product: Product): FormState {
     amenidades: get("amenidades", "amenities"),
     observacionesInternas: get("observaciones internas", "notas internas"),
     descripcion: product.description ?? "",
-    precio: (product.price / 100).toFixed(2),
+    precio: formatAmountInput((product.price / 100).toFixed(2)),
     moneda: get("moneda", "currency") || product.currency || "MXN",
-    asesor: get("asesor", "advisor", "agente") || productAdvisorDefault(product),
-    asesorId: product.assignedUserId ?? get("asesorId"),
+    asesor: productAdvisorDefault(product, members),
+    asesorId: product.assignedUserId ?? "",
+    supplierId: product.supplierId ?? "",
     websiteUrl: product.websiteUrl ?? "",
     shortDescription: product.shortDescription ?? "",
     caracteristicas: caracteristicasText(product.caracteristicas ?? null),
@@ -473,14 +472,16 @@ function formFromProduct(product: Product): FormState {
   };
 }
 
-function productAdvisorDefault(product: Product): string {
-  return charValue(product, ["asesor", "advisor", "agente"]) ?? "Sin asesor asignado";
+function productAdvisorDefault(product: Product, members: CrmMember[] = []): string {
+  const member = members.find((candidate) => candidate.userId === product.assignedUserId);
+  return member?.name || member?.email || charValue(product, ["asesor", "advisor", "agente"]) || "Todos los asesores";
 }
 
 function characteristicsFromForm(form: FormState): Record<string, string> {
   const base = parseCaracteristicas(form.caracteristicas) ?? {};
   for (const key of Object.keys(base)) {
     if (/(propietario|owner|dueño|dueno)/i.test(key)) delete base[key];
+    if (/^(asesorid|supplierid|rd[a-z0-9]{10,})$/i.test(key.trim())) delete base[key];
   }
   if (form.tipo === "producto") {
     const productFormKeys = new Set([
@@ -518,9 +519,38 @@ function characteristicsFromForm(form: FormState): Record<string, string> {
  * negativo— se toma como 0 y la pantalla dice «sin precio» en vez de calcular un
  * margen sobre una cifra inválida.
  */
+/** Accepts common decimal/grouping separators and normalizes to cents. */
+function parseAmountInput(value: string): number {
+  const cleaned = value.replace(/[^\d.,]/g, "");
+  if (!cleaned) return 0;
+  const comma = cleaned.lastIndexOf(",");
+  const dot = cleaned.lastIndexOf(".");
+  let normalized = cleaned;
+  if (comma >= 0 && dot >= 0) {
+    const decimalIndex = Math.max(comma, dot);
+    normalized = `${cleaned.slice(0, decimalIndex).replace(/[.,]/g, "")}.${cleaned.slice(decimalIndex + 1).replace(/[.,]/g, "")}`;
+  } else if (comma >= 0 || dot >= 0) {
+    const separator = comma >= 0 ? "," : ".";
+    const pieces = cleaned.split(separator);
+    const fraction = pieces.at(-1) ?? "";
+    const onlySeparator = pieces.length === 2;
+    const decimal = onlySeparator && fraction.length > 0 && fraction.length <= 2;
+    normalized = decimal
+      ? `${pieces[0]}.${fraction}`
+      : pieces.join("");
+  }
+  const amount = Number(normalized);
+  return Number.isFinite(amount) && amount >= 0 ? amount : 0;
+}
+
+function formatAmountInput(value: string): string {
+  const amount = parseAmountInput(value);
+  return amount === 0 ? "" : new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+}
+
 function priceCentsOf(value: string): number {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
+  const amount = parseAmountInput(value);
+  return amount > 0 ? Math.round(amount * 100) : 0;
 }
 
 function commissionRateBpsOf(value: string): number {
@@ -529,7 +559,7 @@ function commissionRateBpsOf(value: string): number {
 }
 
 function commissionCentsOf(product: Product): number {
-  return Math.round(product.price * (product.commissionRateBps ?? 0) / 10_000);
+  return product.commissionAmountCents ?? Math.round(product.price * (product.commissionRateBps ?? 0) / 10_000);
 }
 
 export function CatalogClient({
@@ -569,6 +599,7 @@ export function CatalogClient({
   const estatus = "todos";
   const asesor = "todos";
   const [members, setMembers] = useState<CrmMember[]>([]);
+  const [suppliers, setSuppliers] = useState<Array<{ id: string; name: string; tradeName: string | null }>>([]);
   const locationValue: PropertyLocation = {
     pais: form.pais, estado: form.estadoUbicacion, municipio: form.municipio,
     ciudad: form.ciudad, colonia: form.colonia, calle: form.calle,
@@ -634,6 +665,10 @@ export function CatalogClient({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => { if (alive) setMembers(data?.members ?? []); })
       .catch(() => null);
+    fetch("/api/suppliers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (alive) setSuppliers(data?.suppliers ?? []); })
+      .catch(() => { if (alive) setSuppliers([]); });
     return () => { alive = false; };
   }, []);
 
@@ -663,7 +698,7 @@ export function CatalogClient({
   function editProduct(product: Product) {
     setSelectedProduct(null);
     setEditingId(product.id);
-    setForm(formFromProduct(product));
+    setForm(formFromProduct(product, members));
     setPendingImages([]);
     setFormStep("esencial");
     setFormError("");
@@ -671,7 +706,7 @@ export function CatalogClient({
   }
 
   async function saveProduct(draft = false) {
-    const precio = Number(form.precio);
+    const precio = parseAmountInput(form.precio);
     if (!draft && !form.name.trim()) {
       setFormError("Escribe el título del anuncio para guardar la ficha.");
       setFormStep("esencial");
@@ -700,10 +735,10 @@ export function CatalogClient({
           price: Number.isFinite(precio) && precio >= 0 ? Math.round(precio * 100) : 0,
           currency: form.moneda,
           shortDescription: form.shortDescription || null,
-          websiteUrl: websiteUrlPayload(form.websiteUrl),
           stock: stockPayload(form.stock),
+          supplierId: form.supplierId || null,
+          assignedUserId: form.asesorId || null,
           ...(isAdmin ? { commissionRateBps: form.tipo === "inmueble" ? commissionRateBpsOf(form.comision) : 0 } : {}),
-          ...(isAdmin ? { assignedUserId: form.asesorId || null } : {}),
         }),
       });
       if (!response.ok) {
@@ -714,7 +749,7 @@ export function CatalogClient({
       const result = await response.json().catch(() => null) as { product?: { id?: string } } | null;
       const productId = editingId ?? result?.product?.id;
       if (!productId) {
-        setFormError("La ficha se guardó, pero no se recibió su identificador para cargar las fotos.");
+        setFormError("La ficha se guardó, pero no se recibió su identificador.");
         return;
       }
       if (pendingImages.length > 0) {
@@ -1019,7 +1054,7 @@ export function CatalogClient({
                     {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productLocation(p) : "—"}</td>}
                     <td className="px-3 py-2 tabular-nums">{formatMXN(p.price)}</td>
                       {showProperties && <td className="px-3 py-2">{p.tipo === "inmueble" ? productAdvisor(p, members) : "—"}</td>}
-                      {showProperties && isAdmin && <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">{p.tipo === "inmueble" ? `${formatMXN(commissionCentsOf(p))} · ${((p.commissionRateBps ?? 0) / 100).toFixed(2)}%` : "—"}</td>}
+                      {showProperties && isAdmin && <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">{p.tipo === "inmueble" ? formatMXN(commissionCentsOf(p)) : "—"}</td>}
                     {mode === "productos" && <td className="px-3 py-2 tabular-nums">{p.stock ?? "Consultar"}</td>}
                     <td className="px-3 py-2">
                       <DownloadMenu onFicha={() => void descargarFicha(p)} onFlyer={() => setFlyerProduct(p)} disabled={downloadingId === p.id} />
@@ -1167,7 +1202,7 @@ export function CatalogClient({
                      </div>
                      <div className="shrink-0 text-right">
                        <p className="text-sm font-bold tabular-nums text-success-text">{formatMXN(commissionCentsOf(p))}</p>
-                        {isAdmin && <p className="text-[10px] text-muted-foreground">Comisión · {((p.commissionRateBps ?? 0) / 100).toFixed(2)}%</p>}
+                         {isAdmin && <p className="text-[10px] text-muted-foreground">Comisión estimada</p>}
                      </div>
                    </div> : <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
                     <span>Existencias: {p.stock ?? "Consultar"}</span>
@@ -1241,16 +1276,16 @@ export function CatalogClient({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFormStep(step.id)}
-                    className="form-dialog-tab"
+                      className="form-dialog-tab"
                   >
                     <span
-                      className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                         active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
                       }`}
                     >
                       {index + 1}
                     </span>
-                    <span className={`text-sm ${active ? "font-semibold" : ""}`}>
+                    <span className={`min-w-0 whitespace-nowrap text-sm ${active ? "font-semibold" : ""}`}>
                       {step.label}
                     </span>
                   </button>
@@ -1364,16 +1399,11 @@ export function CatalogClient({
                            <Label htmlFor="prod-precio">{form.tipo === "inmueble" && form.operacion === "Renta" ? "Renta mensual *" : "Precio *"}</Label>
                           <Input
                             id="prod-precio"
-                            type="number"
-                            min="0"
-                            step="0.01"
+                            inputMode="decimal"
                             placeholder="0.00"
                             value={form.precio}
                             onChange={(e) => setForm((f) => ({ ...f, precio: e.target.value }))}
-                            onBlur={(e) => {
-                              const val = parseFloat(e.target.value);
-                              if (!isNaN(val)) setForm((f) => ({ ...f, precio: val.toFixed(2) }));
-                            }}
+                            onBlur={(e) => setForm((f) => ({ ...f, precio: formatAmountInput(e.target.value) }))}
                           />
                          </div>
                           {form.tipo === "inmueble" && isAdmin && <div className="space-y-1.5">
@@ -1399,7 +1429,7 @@ export function CatalogClient({
                     {form.tipo === "inmueble" && form.operacion === "Venta" && <section className="form-dialog-section space-y-2">
                       <h4 className="form-dialog-section-title">5. Tipo de financiamiento</h4>
                       <select id="prod-financiamiento" aria-label="Tipo de financiamiento" className={SELECT_CLASS} value={form.financiamiento} onChange={(e) => setForm((f) => ({ ...f, financiamiento: e.target.value }))}>
-                        <option value="">Sin financiamiento</option>
+                        <option value="" hidden></option>
                         {PROPERTY_FINANCIAMIENTOS.map((finance) => <option key={finance} value={finance}>{finance}</option>)}
                       </select>
                       <p className="text-[11px] text-text-3">«Todos los créditos» queda disponible en los espacios de fichas de las propiedades.</p>
@@ -1436,14 +1466,14 @@ export function CatalogClient({
                       <Label htmlFor="prod-description">Descripción del anuncio</Label>
                       <Textarea id="prod-description" rows={5} placeholder="Describe la propiedad y lo que la hace destacar." value={form.descripcion} onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))} />
                     </section>
-                    <section className="form-dialog-section space-y-4">
-                      <h4 className="form-dialog-section-title">{form.tipo === "producto" ? "Identificación del producto" : "Ficha técnica"}</h4>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="prod-code">Código automático</Label>
-                          <Input id="prod-code" value={form.code || "Se asigna al guardar"} readOnly aria-readonly="true" className="bg-subtle text-muted-foreground" />
-                        </div>
-                      </div>
+                    <section className="form-dialog-section space-y-2">
+                      <h4 className="form-dialog-section-title">Proveedor vinculado</h4>
+                      <Label htmlFor="prod-supplier">Proveedor</Label>
+                      <select id="prod-supplier" aria-label="Proveedor" className={SELECT_CLASS} value={form.supplierId} onChange={(event) => setForm((current) => ({ ...current, supplierId: event.target.value }))}>
+                        <option value="">Sin proveedor</option>
+                        {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.tradeName || supplier.name}</option>)}
+                      </select>
+                      <p className="text-xs text-muted-foreground">El proveedor queda vinculado a esta ficha y aparece en el resumen comercial.</p>
                     </section>
                     {form.tipo === "producto" && <section className="form-dialog-section space-y-1.5">
                       <Label htmlFor="prod-caracteristicas">Especificaciones del producto</Label>
@@ -1462,18 +1492,21 @@ export function CatalogClient({
 
                 {formStep === "multimedia" && (
                   <>
-                    <section className="form-dialog-section space-y-1.5">
-                      <Label>{form.tipo === "producto" ? "Fotos del producto" : "Fotos de la propiedad"}</Label>
+                    <section className="form-dialog-section space-y-3">
+                      <div>
+                        <h4 className="form-dialog-section-title">{form.tipo === "producto" ? "Fotos del producto" : "Fotos de la propiedad"}</h4>
+                        <p className="mt-1 text-xs text-muted-foreground">Las imágenes se optimizan y generan automáticamente en formato vertical para la ficha PDF.</p>
+                      </div>
                       {editingId ? (
                         <>
-                           <p className="text-xs text-muted-foreground">Se conserva la foto optimizada y se crea una versión vertical 1080 × 1350 para la ficha PDF. Puedes ajustar el encuadre después desde cada foto.</p>
                           <ProductImages productId={editingId} productName={form.name.trim() || (form.tipo === "producto" ? "producto" : "propiedad")} />
                         </>
                       ) : (
                         <div className="space-y-2">
-                           <p className="text-xs text-muted-foreground">Selecciona las fotos ahora; al guardar se conserva cada original optimizado y se crea su versión vertical 1080 × 1350 para ficha.</p>
-                          <label htmlFor={`prod-pending-images-${compact ? "compact" : "full"}`} className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-outline-variant bg-surface-bright px-3 text-sm font-medium hover:bg-accent">
-                            <Upload className="h-4 w-4" aria-hidden /> Añadir fotos
+                          <label htmlFor={`prod-pending-images-${compact ? "compact" : "full"}`} className="flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-outline-variant bg-surface-bright p-5 text-center transition-colors hover:border-primary hover:bg-accent">
+                            <span className="grid h-11 w-11 place-items-center rounded-full bg-primary/10 text-primary"><Upload className="h-5 w-5" aria-hidden /></span>
+                            <span className="text-sm font-semibold">Seleccionar fotografías</span>
+                            <span className="text-xs text-muted-foreground">JPG, PNG, WEBP o GIF · hasta 12 imágenes</span>
                           </label>
                           <input
                             id={`prod-pending-images-${compact ? "compact" : "full"}`}
@@ -1488,12 +1521,12 @@ export function CatalogClient({
                             }}
                           />
                           {pendingImages.length > 0 && (
-                            <ul className="space-y-1 rounded-lg border p-2 text-xs">
+                            <ul className="grid gap-2 rounded-xl border bg-card p-3 text-xs sm:grid-cols-2">
                               {pendingImages.map((file, index) => (
-                                <li key={`${file.name}-${file.size}-${index}`} className="flex items-center justify-between gap-2">
-                                  <span className="truncate">{file.name}</span>
-                                  <button type="button" className="shrink-0 text-muted-foreground hover:text-destructive" aria-label={`Quitar ${file.name}`} onClick={() => setPendingImages((current) => current.filter((_, i) => i !== index))}>
-                                    Quitar
+                                <li key={`${file.name}-${file.size}-${index}`} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-subtle px-3 py-2">
+                                  <span className="min-w-0 truncate">{file.name}</span>
+                                  <button type="button" className="shrink-0 rounded-full px-2 py-1 text-muted-foreground hover:bg-danger-tint hover:text-danger-text" aria-label={`Quitar ${file.name}`} onClick={() => setPendingImages((current) => current.filter((_, i) => i !== index))}>
+                                    ×
                                   </button>
                                 </li>
                               ))}
@@ -1501,10 +1534,6 @@ export function CatalogClient({
                           )}
                         </div>
                       )}
-                    </section>
-                    <section className="space-y-1.5">
-                      <Label htmlFor="prod-url">Agregar URL de info adicional</Label>
-                      <Input id="prod-url" type="url" placeholder="https://…" value={form.websiteUrl} onChange={(e) => setForm((f) => ({ ...f, websiteUrl: e.target.value }))} />
                     </section>
                   </>
                 )}
@@ -1523,14 +1552,14 @@ export function CatalogClient({
                           </> : INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
                         </select>
                       </div>
-                      {form.tipo === "inmueble" && isAdmin && <div className="space-y-1.5">
+                      {form.tipo === "inmueble" && <div className="space-y-1.5">
                         <Label htmlFor="prod-asesor">Asesor responsable</Label>
                         <select id="prod-asesor" aria-label="Asesor asignado" className={SELECT_CLASS} value={form.asesorId || "__none"} onChange={(event) => {
                           const value = event.target.value;
                           const member = members.find((item) => item.userId === value);
                           setForm((current) => ({ ...current, asesor: value === "__none" ? "" : (member?.name || member?.email || current.asesor), asesorId: member?.userId ?? "" }));
                         }}>
-                          <option value="__none">Sin asesor</option>
+                          <option value="__none">Todos los asesores</option>
                           {members.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.email} · {teamRoleLabel(member.role ?? "member")}</option>)}
                           {form.asesorId && !members.some((member) => member.userId === form.asesorId) && <option value={form.asesorId}>{form.asesor || "Asesor anterior"}</option>}
                         </select>
@@ -1542,7 +1571,7 @@ export function CatalogClient({
                         </div>
                       )}
                       <div className="space-y-1.5 sm:col-span-2">
-                        <Label htmlFor="prod-short">Descripción corta para WhatsApp</Label>
+                        <Label htmlFor="prod-short">Descripción para envío automático por canales de comunicación</Label>
                         <Input id="prod-short" maxLength={500} placeholder={form.tipo === "producto" ? "Ej. Kit de seguridad con instalación" : "Ej. Casa de 3 recámaras con jardín"} value={form.shortDescription} onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))} />
                         <p className="text-right text-[10px] text-muted-foreground">{form.shortDescription.length}/500</p>
                       </div>
@@ -1566,8 +1595,8 @@ export function CatalogClient({
                   <p className="text-muted-foreground">{form.tipo === "producto" ? "Producto" : `${form.subtipo || "Propiedad"} · ${form.operacion}`}</p>
                   <InventoryStatusPill estado={form.estado} />
                   {form.tipo === "inmueble" && form.financiamiento && <p className="text-muted-foreground">{form.financiamiento}</p>}
-                   <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(Number(form.precio) * 100)) : "—"} {form.moneda}</p>
-                    {form.tipo === "inmueble" && isAdmin && <p className="font-semibold text-success-text">Comisión: {form.precio ? formatMXN(Math.round(Number(form.precio) * commissionRateBpsOf(form.comision) / 10_000 * 100)) : "—"} ({Number(form.comision || 0).toFixed(2)}%)</p>}
+                    <p className="text-lg font-bold tabular-nums">{form.precio ? formatMXN(Math.round(parseAmountInput(form.precio) * 100)) : "—"} {form.moneda}</p>
+                     {form.tipo === "inmueble" && isAdmin && <p className="font-semibold text-success-text">Comisión estimada: {form.precio ? formatMXN(Math.round(parseAmountInput(form.precio) * commissionRateBpsOf(form.comision) / 10_000 * 100)) : "—"}</p>}
                   {form.tipo === "inmueble" && <p className="text-muted-foreground">{form.ubicacion || "Sin ubicación"}</p>}
                 </div>
                 {form.tipo === "inmueble" && <div className="grid grid-cols-4 gap-1 border-t pt-3 text-center text-[11px]">

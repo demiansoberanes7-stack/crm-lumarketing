@@ -159,7 +159,7 @@ describe("adaptador seguro de carpetas de diseño", () => {
       properties: [{
         id: "p1", code: "LMK-1", name: "Casa segura", type: "inmueble", propertyType: "Casa", status: "disponible",
         zone: "Centro", operation: "Venta", surfaceM2: 120, owner: "Diana <privado>", featured: false,
-        shortDescription: null, priceCents: 1_700_000_00, currency: "MXN", imageUrl: "/casa.jpg",
+        shortDescription: null, description: "Casa de prueba", characteristics: { Recámaras: "3" }, priceCents: 1_700_000_00, currency: "MXN", imageUrl: "/casa.jpg",
       }],
       meta: { total: 0, returned: 0, truncated: false },
     }, { css: "body{color:red}", template: "<main>{{logo_markup}}<h1>{{headline}}</h1><p>{{advisor_name}}</p>{{advisor_visual}}{{properties}}</main>" });

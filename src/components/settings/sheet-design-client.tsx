@@ -37,7 +37,7 @@ const TOGGLE_FIELDS: Array<{ key: keyof Pick<FichaDesign, "showPrice" | "showLoc
   { key: "showDescription", label: "Descripción" },
   { key: "showAdvisor", label: "Nombre del asesor" },
   { key: "showPhone", label: "Teléfono de contacto" },
-  { key: "showLogo", label: "Logotipo" },
+  { key: "showLogo", label: "Logo del negocio (cargado en Marca)" },
   { key: "showCode", label: "Código comercial" },
   { key: "showPhotos", label: "Fotografías" },
 ];

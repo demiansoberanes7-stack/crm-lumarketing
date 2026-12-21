@@ -55,10 +55,15 @@ describe("advisor portal public links", () => {
     expect(wordpressSettings).not.toContain("IntegrationModeSelector");
   });
 
-  it("connects Publica para ver to the one-click publication flow", () => {
+  it("connects publication to the reference template with automatic inventory", () => {
     const webSettings = readFileSync(new URL("../../src/components/settings/advisor-portals-client.tsx", import.meta.url), "utf8");
+    const landing = readFileSync(new URL("../../src/app/l/[slug]/page.tsx", import.meta.url), "utf8");
+    const template = readFileSync(new URL("../../public/advisor-web-template/script.js", import.meta.url), "utf8");
     expect(webSettings).toContain('onClick={() => void publishWebsite()}');
-    expect(webSettings).toContain("window.location.assign(");
-    expect(webSettings).toContain('"Publica para ver"');
+    expect(webSettings).toContain("crm-web-reference");
+    expect(webSettings).toContain("Publicar mi web");
+    expect(landing).toContain("/advisor-web-template/index.html?catalog=");
+    expect(template).toContain("catalogUrl");
+    expect(template).toContain("snapshot.properties");
   });
 });

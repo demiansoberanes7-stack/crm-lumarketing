@@ -108,7 +108,7 @@ describe("Mejoras de UI y auditoría", () => {
 
   it("el guardado de propiedades y productos valida con mensaje visible", () => {
     const catalog = read("src", "components", "catalog", "catalog-client.tsx");
-    expect(catalog).toContain("function websiteUrlPayload(");
+    expect(catalog).toContain("function parseAmountInput(");
     expect(catalog).toContain("Escribe el título del anuncio para guardar la ficha.");
     expect(catalog).toContain("Captura un precio válido para guardar la ficha.");
     expect(catalog).toContain("<Button variant=\"outline\" disabled={saving} onClick={() => void saveProduct(true)}>");

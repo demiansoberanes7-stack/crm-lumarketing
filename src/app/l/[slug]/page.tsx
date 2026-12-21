@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { advisorWhatsappUrl, parseAdvisorPortalPath } from "@/lib/advisor-portal";
-import { formatMoneyCents } from "@/lib/money";
+import { parseAdvisorPortalPath } from "@/lib/advisor-portal";
 import { ensureAdvisorCatalogSchema } from "@/server/advisor-catalog/schema";
 import { resolveAdvisorCatalog } from "@/server/advisor-catalog/resolve";
-import { renderThemeHtml } from "@/server/advisor-catalog/theme";
-import { getAssignmentBySlug, getCatalogConfigById, getTheme } from "@/server/advisor-catalog/service";
+import { getAssignmentBySlug, getCatalogConfigById } from "@/server/advisor-catalog/service";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +22,7 @@ async function resolveLanding(pathSlug: string) {
     landingSlug: parsed.slug,
   });
   if (!result.ok) return null;
-  const theme = await getTheme(parsed.organizationId, assignment.themeId);
-  return { snapshot: result.snapshot, theme, assignment };
+  return { snapshot: result.snapshot, assignment, organizationId: parsed.organizationId, advisorSlug: config.advisorSlug };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -43,31 +40,14 @@ export default async function AdvisorLandingPage({ params }: { params: Promise<{
   const { slug } = await params;
   const data = await resolveLanding(slug);
   if (!data) notFound();
-  const { snapshot, theme } = data;
-  const manifest = theme?.manifest as { css?: string; template?: string } | undefined;
-
-  if (theme && theme.status === "published" && theme.version === data.assignment.themeVersion) {
-    const html = renderThemeHtml(snapshot, { css: manifest?.css ?? "", template: manifest?.template ?? null });
-    return <div dangerouslySetInnerHTML={{ __html: html }} />;
-  }
-
-  const digits = snapshot.whatsapp.number.replace(/\D/g, "");
-  const whatsapp = digits.length >= 10
-    ? advisorWhatsappUrl(digits, snapshot.whatsapp.messageTemplate, "", "")
-    : null;
-  return <main style={{ maxWidth: 960, margin: "0 auto", padding: "clamp(24px,5vw,72px) 20px", fontFamily: "system-ui, sans-serif" }}>
-    <p style={{ letterSpacing: ".14em", fontSize: 12 }}>CATÁLOGO PERSONAL</p>
-    <h1>{snapshot.branding.headline}</h1>
-    <p>{snapshot.branding.subtitle}</p>
-    <p>{snapshot.branding.description}</p>
-    <p><strong>{snapshot.advisor.name}</strong></p>
-    {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer">Contactar por WhatsApp</a>}
-    <section style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill,minmax(240px,1fr))", marginTop: 32 }}>
-      {snapshot.properties.map((property) => <article key={property.id}>
-        <h2>{property.name}</h2>
-        <p>{[property.zone, property.operation, property.code].filter(Boolean).join(" · ")}</p>
-        <strong>{formatMoneyCents(property.priceCents, property.currency) ?? "Consultar"}</strong>
-      </article>)}
-    </section>
+  const { snapshot, organizationId, advisorSlug } = data;
+  const catalogUrl = `/api/catalog/public/${encodeURIComponent(organizationId)}/${encodeURIComponent(advisorSlug)}`;
+  const templateUrl = `/advisor-web-template/index.html?catalog=${encodeURIComponent(catalogUrl)}`;
+  return <main className="fixed inset-0 bg-white">
+    <iframe
+      src={templateUrl}
+      title={`Web inmobiliaria de ${snapshot.advisor.displayName}`}
+      className="block h-full w-full border-0"
+    />
   </main>;
 }
