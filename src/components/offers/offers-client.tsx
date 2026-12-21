@@ -194,7 +194,7 @@ export function OffersClient() {
       </div>
 
       {showCreate && <CreateOfferDialog contacts={contacts} properties={properties} members={members} contactTypeLabels={contactTypeLabels} onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); void load(); }} />}
-      {detail && <OfferDetailDialog offer={detail} onClose={() => setDetail(null)} onChanged={() => { void openDetail(detail.id); void load(); }} />}
+      {detail && <OfferDetailDialog offer={detail} contactTypeLabels={contactTypeLabels} onClose={() => setDetail(null)} onChanged={() => { void openDetail(detail.id); void load(); }} />}
     </div>
   );
 }
@@ -283,12 +283,13 @@ function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, o
   );
 }
 
-function OfferDetailDialog({ offer, onClose, onChanged }: { offer: Offer; onClose: () => void; onChanged: () => void }) {
+function OfferDetailDialog({ offer, contactTypeLabels, onClose, onChanged }: { offer: Offer; contactTypeLabels: ContactTypeLabels; onClose: () => void; onChanged: () => void }) {
   const [kind, setKind] = useState<"contraoferta" | "nota">("contraoferta");
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const contactTypeLabel = offer.contactType === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto;
 
   async function addEvent(eventKind: "contraoferta" | "aceptada" | "rechazada" | "nota") {
     setBusy(true);
@@ -322,7 +323,7 @@ function OfferDetailDialog({ offer, onClose, onChanged }: { offer: Offer; onClos
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{offer.code} · {offer.status}</p>
             <h2 className="text-lg font-semibold">{offer.propertyName}</h2>
-            <p className="text-sm text-muted-foreground">{offer.contactName} ({contactTypeLabel(offer.contactType)}) · {offer.advisorName ?? "Sin asesor"}</p>
+            <p className="text-sm text-muted-foreground">{offer.contactName} ({contactTypeLabel}) · {offer.advisorName ?? "Sin asesor"}</p>
           </div>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar"><X className="h-4 w-4" /></Button>
         </header>
