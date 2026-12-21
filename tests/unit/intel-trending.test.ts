@@ -363,12 +363,13 @@ describe("getTrending", () => {
   });
 
   it("filtra por categoría, tipo y texto y reporta las facetas de la ventana", async () => {
+    const sameStart = new Date();
     mocks.getDb.mockReturnValue({
       select: () =>
         chain([
-          trendingRow({ id: "a", title: "Final Liga MX", category: "Deportes", trendType: "Trending", breakdown: [{ name: "x" }] }),
+          trendingRow({ id: "a", title: "Final Liga MX", category: "Deportes", trendType: "Trending", startedAt: sameStart, breakdown: [{ name: "x" }] }),
           trendingRow({ id: "b", title: "Clima CDMX", category: "Clima", trendType: "Breakout" }),
-          trendingRow({ id: "c", title: "Otro deporte", category: "Deportes", trendType: "Trending" }),
+          trendingRow({ id: "c", title: "Otro deporte", category: "Deportes", trendType: "Trending", startedAt: sameStart }),
         ]),
     });
     const { getTrending } = await import("@/server/intel/trending");
