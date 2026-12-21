@@ -41,6 +41,7 @@ export function useUnreadCount(): number | null {
   useEvents({
     onMessageNew: () => void refetch(),
     onConversationUpdated: () => void refetch(),
+    onConversationDeleted: () => void refetch(),
   });
 
   return unread;

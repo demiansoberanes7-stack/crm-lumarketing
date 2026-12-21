@@ -582,7 +582,8 @@ export async function deleteContact(
 
   const db = getDb();
   await db
-    .delete(schema.contact)
+    .update(schema.contact)
+    .set({ archivedAt: contact.archivedAt ?? new Date(), updatedAt: new Date() })
     .where(
       scoped(
         schema.contact.organizationId,
@@ -591,6 +592,8 @@ export async function deleteContact(
       )
     );
 
+  // Retirar un cliente del directorio no debe borrar su conversación ni sus
+  // mensajes: el hilo conserva el contacto archivado y sigue visible en Inbox.
   return { ok: true, deleted: true };
 }
 

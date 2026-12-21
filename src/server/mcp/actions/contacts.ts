@@ -174,15 +174,15 @@ export const contactsActions = [
     scope: "crm.contacts.delete",
     title: "Eliminar contacto",
     description:
-      "Elimina un contacto de forma permanente junto con sus relaciones. No se puede deshacer.",
+      "Quita el contacto del directorio activo y conserva su conversación e historial en la bandeja.",
     destructive: true,
     input: contactsDelete,
     handler: async (principal, input) => {
       const result = await deleteContact(principal.organizationId, input.contactId);
       if (!result.ok) throw new Error(result.message);
       return {
-        text: `Contacto ${input.contactId} eliminado.`,
-        structuredContent: { contactId: input.contactId, deleted: true },
+        text: `Contacto ${input.contactId} archivado del directorio; su historial de conversaciones se conserva en la bandeja.`,
+        structuredContent: { contactId: input.contactId, deleted: true, archived: true, historyPreserved: true },
       };
     },
   }),

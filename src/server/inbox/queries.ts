@@ -175,6 +175,25 @@ async function commentThreadConversationIds(
   return ids.length ? ids : [conversationId];
 }
 
+/** Elimina un hilo y sus mensajes; archivar su contacto es una operación aparte. */
+export async function deleteConversation(
+  organizationId: string,
+  conversationId: string,
+  access?: { userId: string; admin: boolean }
+): Promise<string[] | null> {
+  const row = await getConversation(organizationId, conversationId, access);
+  if (!row) return null;
+  const conversationIds = await commentThreadConversationIds(organizationId, conversationId) ?? [conversationId];
+  await getDb().delete(schema.conversation).where(
+    scoped(
+      schema.conversation.organizationId,
+      organizationId,
+      inArray(schema.conversation.id, conversationIds)
+    )
+  );
+  return conversationIds;
+}
+
 export async function listMessages(
   organizationId: string,
   conversationId: string,

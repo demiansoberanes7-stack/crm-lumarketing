@@ -18,6 +18,7 @@ Connection: keep-alive
   - `message.new` — `{ conversationId, message: {...} }` (nunca de conversaciones `is_test`)
   - `message.status` — `{ conversationId, messageId, status }`
   - `conversation.updated` — `{ conversation: {...} }` (handoff, unread, last_message_at)
+  - `conversation.deleted` — `{ conversationIds: [...] }` (hilos retirados desde Bandeja)
   - `lab.run` — `{ runId, status, progress: {done, total}, score? }`
 - **Catch-up**: el cliente manda `Last-Event-ID` (o el front refetch desde su último
   `last_message_at`) al reconectar; el servidor NO garantiza replay — el cliente hace

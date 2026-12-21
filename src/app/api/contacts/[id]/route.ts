@@ -172,11 +172,11 @@ export const PATCH = withPermission("contacts:access", async (session, req: Requ
   return Response.json({ contact: result.contact });
 });
 
-/** DELETE — eliminar contacto permanentemente */
+/** DELETE — quitar cliente del directorio; conserva conversaciones y mensajes */
 export const DELETE = withPermission("contacts:access", async (session, _req: Request, ctx: Params) => {
   if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede eliminar clientes.");
   const { id } = await ctx.params;
   const result = await deleteContact(session.organizationId, id);
   if (!result.ok) return apiError(404, result.code, result.message);
-  return Response.json({ deleted: true });
+  return Response.json({ deleted: true, archived: true, historyPreserved: true });
 });

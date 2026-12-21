@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, PanelRight } from "lucide-react";
+import { ChevronLeft, PanelRight, Trash2 } from "lucide-react";
 import { cn, formatPhone } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
 import type { ConversationDto, MessageDto } from "@/lib/types";
@@ -88,6 +88,7 @@ export function InboxClient({
   const [messages, setMessages] = useState<MessageDto[]>([]);
   const [messagesFailed, setMessagesFailed] = useState(false);
   const [messagesStale, setMessagesStale] = useState(false);
+  const [conversationDeleteError, setConversationDeleteError] = useState("");
   const [pending, setPending] = useState<PendingOut[]>([]);
   // Arranca cerrado: en pantallas angostas el panel de detalles es un cajón
   // ENCIMA del hilo, así que abrirlo por defecto taparía la conversación. El
@@ -201,6 +202,7 @@ export function InboxClient({
   const select = useCallback(
     (id: string) => {
       setSelectedId(id);
+      setConversationDeleteError("");
       setMessages([]);
       // El error del hilo anterior no debe seguir colgado en el nuevo.
       setMessagesFailed(false);
@@ -259,6 +261,16 @@ export function InboxClient({
       void refetchConversations();
       // El agente movió de etapa o cambió el handoff: refresca el panel en vivo.
       setDetailRev((v) => v + 1);
+    },
+    onConversationDeleted: ({ conversationIds }) => {
+      void refetchConversations();
+      const currentId = selectedIdRef.current;
+      if (!currentId || !conversationIds.includes(currentId)) return;
+      setSelectedId(null);
+      setMessages([]);
+      setMessagesFailed(false);
+      setMessagesStale(false);
+      setPending((prev) => prev.filter((item) => !conversationIds.includes(item.conversationId)));
     },
     onReconnect: () => {
       // Catch-up tras reconexión (contrato sse.md): refetch completo.
@@ -379,6 +391,28 @@ export function InboxClient({
     [refetchConversations]
   );
 
+  const deleteSelectedConversation = useCallback(async () => {
+    const conversationId = selectedIdRef.current;
+    const conversation = conversations?.find((item) => item.id === conversationId);
+    if (!conversationId || !conversation) return;
+    if (!window.confirm(`¿Eliminar la conversación con ${conversation.contact.name} y todos sus mensajes? El cliente seguirá en Clientes. Si vuelve a escribir, se abrirá una conversación nueva.`)) return;
+
+    setConversationDeleteError("");
+    const response = await fetch(`/api/conversations/${conversationId}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) {
+      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setConversationDeleteError(data?.error?.message ?? "No se pudo eliminar la conversación.");
+      return;
+    }
+
+    setSelectedId(null);
+    setMessages([]);
+    setMessagesFailed(false);
+    setMessagesStale(false);
+    setPending((prev) => prev.filter((item) => item.conversationId !== conversationId));
+    void refetchConversations();
+  }, [conversations, refetchConversations]);
+
   return (
     <div className="flex h-full">
       {/* Móvil: una columna a la vez. La lista cede la pantalla completa al
@@ -466,7 +500,17 @@ export function InboxClient({
                   <PanelRight className="h-4 w-4" strokeWidth={1.7} />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => void deleteSelectedConversation()}
+                aria-label="Eliminar conversación"
+                title="Eliminar conversación"
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-destructive transition-colors hover:bg-destructive/10"
+              >
+                <Trash2 className="h-4 w-4" strokeWidth={1.8} />
+              </button>
             </header>
+            {conversationDeleteError && <p role="alert" className="border-b border-danger-soft bg-danger-tint px-3 py-2 text-xs text-danger-text">{conversationDeleteError}</p>}
             {messagesStale && !messagesFailed && (
               <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-warning-soft bg-warning-tint px-3 py-2 text-xs text-warning-text">
                 <span>Sin conexión con el hilo. Mostrando mensajes guardados.</span>

@@ -119,8 +119,12 @@ export function ContactsClient({ role }: { role: string }) {
   }
 
   async function deleteContact(id: string, name: string) {
-    if (!confirm(`¿Eliminar cliente "${name}"? Esta accion no se puede deshacer.`)) return;
-    await fetch(`/api/contacts/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!confirm(`¿Quitar a "${name}" de Clientes? Su conversación y mensajes seguirán disponibles en la Bandeja.`)) return;
+    const response = await fetch(`/api/contacts/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) {
+      window.alert("No se pudo quitar el cliente de la lista.");
+      return;
+    }
     void refetch();
   }
 
@@ -264,7 +268,7 @@ export function ContactsClient({ role }: { role: string }) {
                           onClick={() => { setMenuOpen(null); void deleteContact(c.id, c.name); }}
                           className="w-full px-3 py-1.5 text-left text-sm text-destructive hover:bg-accent"
                         >
-                          Eliminar cliente
+                          Quitar de Clientes
                         </button>}
                       </div>
                     )}
