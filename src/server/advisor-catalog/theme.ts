@@ -90,20 +90,46 @@ export function renderThemeHtml(
   const contactUrl = whatsappUrl
     ?? (snapshot.advisor.email ? `mailto:${snapshot.advisor.email}` : phone ? `tel:${phone}` : null);
   const contactLabel = whatsappUrl ? "Contactar por WhatsApp" : snapshot.advisor.email ? "Enviar correo" : phone ? "Llamar al asesor" : "";
+  const headlineWords = snapshot.branding.headline.trim().split(/\s+/u).filter(Boolean);
+  const headlineBottom = headlineWords.length > 1 ? headlineWords.pop()! : "";
+  const headlineTop = headlineWords.join(" ") || snapshot.branding.headline;
+  const logoUrl = snapshot.branding.logoUrl;
+  const advisorName = snapshot.advisor.displayName;
+  const logoMarkup = logoUrl
+    ? `<img class="brand-logo" src="${escapeHtml(logoUrl)}" alt="${escapeHtml(advisorName)}">`
+    : `<span class="brand-name">${escapeHtml(advisorName)}</span>`;
+  const footerLogoMarkup = logoUrl
+    ? `<img class="footer-logo" src="${escapeHtml(logoUrl)}" alt="">`
+    : "";
+  const advisorVisual = snapshot.advisor.photoUrl
+    ? `<img class="advisor-photo" src="${escapeHtml(snapshot.advisor.photoUrl)}" alt="${escapeHtml(advisorName)}">`
+    : `<span class="advisor-initial" aria-label="${escapeHtml(advisorName)}">${escapeHtml(advisorName.trim().slice(0, 1).toUpperCase())}</span>`;
   const properties = snapshot.properties
-    .map((property) => `<article class="lumark-property" data-property-id="${escapeHtml(property.id)}">
-      <h3>${escapeHtml(property.name)}</h3>
-      <p>${escapeHtml(property.zone)} · ${escapeHtml(property.code)}</p>
-      <strong>${escapeHtml((property.priceCents / 100).toLocaleString("es-MX"))} ${escapeHtml(property.currency)}</strong>
-      ${property.imageUrl ? `<img src="${escapeHtml(property.imageUrl)}" alt="${escapeHtml(property.name)}" loading="lazy">` : ""}
-      ${contactUrl ? `<a href="${escapeHtml(contactUrl)}">Consultar</a>` : ""}
+    .map((property) => `<article class="property-card" data-property-id="${escapeHtml(property.id)}">
+      ${property.imageUrl ? `<img class="property-image" src="${escapeHtml(property.imageUrl)}" alt="${escapeHtml(property.name)}" loading="lazy">` : `<div class="property-image property-image-empty">Propiedad</div>`}
+      <div class="property-card-content">
+        <p class="property-status">${escapeHtml(property.operation ?? property.status ?? "Disponible")}</p>
+        <h3>${escapeHtml(property.name)}</h3>
+        <p class="property-zone">${escapeHtml([property.zone, property.code].filter(Boolean).join(" · "))}</p>
+        ${property.owner ? `<p class="property-owner">Propiedad de ${escapeHtml(property.owner)}</p>` : ""}
+        <div class="property-meta"><span>${escapeHtml(property.propertyType || (property.type === "inmueble" ? "Propiedad" : "Producto"))}</span>${property.surfaceM2 !== null ? `<span>${escapeHtml(String(property.surfaceM2))} m²</span>` : ""}</div>
+        <strong class="property-price">${escapeHtml((property.priceCents / 100).toLocaleString("es-MX"))} ${escapeHtml(property.currency)}</strong>
+        ${contactUrl ? `<a class="button" href="${escapeHtml(contactUrl)}">Consultar</a>` : ""}
+      </div>
     </article>`)
     .join("");
   const values: Record<string, string> = {
     headline: escapeHtml(snapshot.branding.headline),
+    headline_top: escapeHtml(headlineTop),
+    headline_bottom: escapeHtml(headlineBottom),
     subtitle: escapeHtml(snapshot.branding.subtitle),
     description: escapeHtml(snapshot.branding.description),
-    advisor_name: escapeHtml(snapshot.advisor.displayName),
+    advisor_name: escapeHtml(advisorName),
+    advisor_role: escapeHtml(snapshot.advisor.roleTitle || "Asesor inmobiliario"),
+    logo_markup: logoMarkup,
+    footer_logo_markup: footerLogoMarkup,
+    advisor_visual: advisorVisual,
+    properties_count: escapeHtml(String(snapshot.properties.length)),
     properties,
     whatsapp_url: escapeHtml(whatsappUrl),
     contact_url: escapeHtml(contactUrl),

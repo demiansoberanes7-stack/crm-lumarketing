@@ -273,6 +273,7 @@ const SELECT_CLASS =
 
 const EMPTY_FORM = {
   name: "",
+  propietario: "",
   tipo: "inmueble" as (typeof INVENTARIO_TIPOS)[number],
   estado: "disponible" as (typeof INVENTARIO_ESTADOS)[number],
   code: "",
@@ -363,7 +364,10 @@ function websiteUrlPayload(value: string): string | null {
 
 function caracteristicasText(value: Record<string, string> | null): string {
   if (!value) return "";
-  return Object.entries(value).map(([key, item]) => `${key}: ${item}`).join("\n");
+  return Object.entries(value)
+    .filter(([key]) => !/(propietario|owner|dueño|dueno)/i.test(key))
+    .map(([key, item]) => `${key}: ${item}`)
+    .join("\n");
 }
 
 function parseCaracteristicas(value: string): Record<string, string> | null {
@@ -380,6 +384,7 @@ function parseCaracteristicas(value: string): Record<string, string> | null {
 
 const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   name: null,
+  propietario: "Propietario",
   tipo: null,
   estado: null,
   code: "Código",
@@ -425,6 +430,7 @@ function formFromProduct(product: Product): FormState {
   const get = (...keys: string[]) => charValue(product, keys) ?? "";
   return {
     name: product.name,
+    propietario: get("propietario", "dueño", "dueno", "owner"),
     tipo: product.tipo ?? "producto",
     estado: product.estado ?? "disponible",
     code: get("código", "codigo", "code") || inventoryCodeFromId(product.id),
@@ -473,8 +479,12 @@ function productAdvisorDefault(product: Product): string {
 
 function characteristicsFromForm(form: FormState): Record<string, string> {
   const base = parseCaracteristicas(form.caracteristicas) ?? {};
+  for (const key of Object.keys(base)) {
+    if (/(propietario|owner|dueño|dueno)/i.test(key)) delete base[key];
+  }
   if (form.tipo === "producto") {
     const productFormKeys = new Set([
+      "propietario", "dueño", "dueno", "owner",
       "operación", "operacion", "subtipo", "tipo de propiedad", "financiamiento",
       "ubicación", "ubicacion", "location", "ciudad", "calle", "colonia",
       "país", "pais", "country", "estado", "state", "municipio", "municipality",
@@ -492,7 +502,7 @@ function characteristicsFromForm(form: FormState): Record<string, string> {
     }
   }
   for (const [key, value] of Object.entries(form)) {
-    if (form.tipo === "producto" && ["operacion", "subtipo", "financiamiento", "ubicacion", "pais", "estadoUbicacion", "municipio", "ciudad", "colonia", "calle", "numeroExterior", "numeroInterior", "codigoPostal", "latitud", "longitud", "recamaras", "banos", "medioBanos", "autos", "niveles", "superficie", "terreno", "construccion", "amenidades", "observacionesInternas", "asesor", "asesorId"].includes(key)) continue;
+    if (form.tipo === "producto" && ["propietario", "operacion", "subtipo", "financiamiento", "ubicacion", "pais", "estadoUbicacion", "municipio", "ciudad", "colonia", "calle", "numeroExterior", "numeroInterior", "codigoPostal", "latitud", "longitud", "recamaras", "banos", "medioBanos", "autos", "niveles", "superficie", "terreno", "construccion", "amenidades", "observacionesInternas", "asesor", "asesorId"].includes(key)) continue;
     const label = FORM_CHAR_KEYS[key as keyof FormState];
     if (!label || !value.trim()) continue;
     base[label] = value.trim();
@@ -1287,23 +1297,33 @@ export function CatalogClient({
                             </p>
                           </div>
                         )}
-                        {form.tipo === "inmueble" && (
-                          <>
-                            <div className="space-y-1.5">
-                              <Label htmlFor="prod-subtipo">Tipo de propiedad</Label>
-                              <select id="prod-subtipo" aria-label="Tipo de propiedad" className={SELECT_CLASS} value={form.subtipo} onChange={(e) => setForm((f) => ({ ...f, subtipo: e.target.value }))}>
-                                <option value="">Elige un tipo de propiedad</option>
-                                {PROPERTY_SUBTIPOS.map((s) => <option key={s} value={s}>{s}</option>)}
-                              </select>
-                            </div>
-                            <div className="space-y-1.5">
-                              <Label htmlFor="prod-operacion">Tipo de operación</Label>
-                              <select id="prod-operacion" aria-label="Tipo de operación" className={SELECT_CLASS} value={form.operacion} onChange={(e) => setForm((f) => ({ ...f, operacion: e.target.value, financiamiento: e.target.value === "Renta" ? "" : f.financiamiento }))}>
-                                {PROPERTY_OPERACIONES.map((operation) => <option key={operation} value={operation}>{operation}</option>)}
-                              </select>
-                            </div>
-                          </>
-                        )}
+                    {form.tipo === "inmueble" && (
+                      <>
+                        <div className="space-y-1.5 sm:col-span-2">
+                          <Label htmlFor="prod-propietario">¿De quién es esta propiedad?</Label>
+                          <Input
+                            id="prod-propietario"
+                            value={form.propietario}
+                            onChange={(e) => setForm((f) => ({ ...f, propietario: e.target.value }))}
+                            placeholder="Nombre del propietario"
+                            maxLength={120}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-subtipo">Tipo de propiedad</Label>
+                          <select id="prod-subtipo" aria-label="Tipo de propiedad" className={SELECT_CLASS} value={form.subtipo} onChange={(e) => setForm((f) => ({ ...f, subtipo: e.target.value }))}>
+                            <option value="">Elige un tipo de propiedad</option>
+                            {PROPERTY_SUBTIPOS.map((s) => <option key={s} value={s}>{s}</option>)}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-operacion">Tipo de operación</Label>
+                          <select id="prod-operacion" aria-label="Tipo de operación" className={SELECT_CLASS} value={form.operacion} onChange={(e) => setForm((f) => ({ ...f, operacion: e.target.value, financiamiento: e.target.value === "Renta" ? "" : f.financiamiento }))}>
+                            {PROPERTY_OPERACIONES.map((operation) => <option key={operation} value={operation}>{operation}</option>)}
+                          </select>
+                        </div>
+                      </>
+                    )}
                         {form.tipo === "producto" && (
                           <div className="space-y-1.5">
                             <Label htmlFor="prod-categoria">Categoría del producto</Label>

@@ -10,6 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useEvents } from "@/components/use-events";
 import { advisorCatalogPublicOrigin, advisorPortalPath, advisorPortalSlug } from "@/lib/advisor-portal";
+import {
+  ADVISOR_LANDING_THEME_CSS,
+  ADVISOR_LANDING_THEME_KEY,
+  ADVISOR_LANDING_THEME_TEMPLATE,
+} from "@/lib/advisor-catalog/default-theme";
 
 type Member = {
   userId: string;
@@ -331,9 +336,10 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     const configId = await saveConfig("published");
     if (!configId) return;
 
-    let selectedThemeId = themeId;
+    const currentTheme = themes.find((theme) => theme.id === themeId);
+    let selectedThemeId = currentTheme?.themeKey === "asesor-listo" ? "" : themeId;
     if (!selectedThemeId) {
-      const standardTheme = themes.find((theme) => theme.themeKey === "asesor-listo" && theme.status === "published");
+      const standardTheme = themes.find((theme) => theme.themeKey === ADVISOR_LANDING_THEME_KEY && theme.status === "published");
       selectedThemeId = standardTheme?.id ?? "";
     }
     if (!selectedThemeId) {
@@ -342,18 +348,18 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          key: "asesor-listo",
-          folderRef: "Diseño profesional incluido en CRM Lumark",
+          key: ADVISOR_LANDING_THEME_KEY,
+          folderRef: "Diseño editorial para landing de asesor",
           manifest: {
             version: 1,
-            name: "Web profesional para asesor",
+            name: "Portafolio inmobiliario editorial",
             entry: "index.html",
             slots: ["advisor", "branding", "properties", "whatsapp"],
-            tokens: { "--brand": "#144e3f", "--ink": "#17211d", "--paper": "#f6f5f0" },
+            tokens: { "--brand": "#0b4fc5", "--ink": "#111827", "--paper": "#ffffff" },
             assets: [],
           },
-          css: "*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#17211d;font-family:Inter,ui-sans-serif,system-ui,sans-serif}header{padding:clamp(36px,8vw,96px) max(24px,calc((100vw - 1120px)/2));background:linear-gradient(135deg,#123d33,#276b56);color:white}header p{max-width:680px;color:#dce9e2;font-size:1.1rem;line-height:1.7}h1{max-width:800px;margin:12px 0;font-size:clamp(2.4rem,7vw,5rem);line-height:1.02;letter-spacing:-.05em}main{max-width:1120px;margin:auto;padding:48px 24px 80px}.intro{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:28px 0;border-bottom:1px solid #d8ddd8}.intro h2{margin:0;font-size:1.8rem}.intro a,.lumark-property a{display:inline-block;border-radius:999px;background:#144e3f;color:#fff;padding:12px 18px;text-decoration:none;font-weight:700}.inventory h2{margin:48px 0 22px;font-size:2rem}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}.lumark-property{overflow:hidden;border:1px solid #e1e5df;border-radius:20px;background:#fff;padding:16px;box-shadow:0 14px 35px #17211d0d}.lumark-property img{display:block;width:100%;height:210px;object-fit:cover;border-radius:12px}.lumark-property h3{font-size:1.2rem}.lumark-property p{color:#64716a}.lumark-property strong{display:block;margin:14px 0}.lumark-property a{margin-top:8px}@media(max-width:560px){.intro{align-items:flex-start;flex-direction:column}}",
-          template: "<header><p>CATÁLOGO PERSONAL · {{advisor_name}}</p><h1>{{headline}}</h1><p>{{subtitle}}</p></header><main><section class=\"intro\"><div><h2>{{advisor_name}}</h2><p>{{description}}</p></div><a href=\"{{contact_url}}\">{{contact_label}}</a></section><section class=\"inventory\"><h2>Propiedades disponibles</h2><div class=\"cards\">{{properties}}</div></section></main>",
+          css: ADVISOR_LANDING_THEME_CSS,
+          template: ADVISOR_LANDING_THEME_TEMPLATE,
         }),
       }).catch(() => null);
       const themeData = await themeResponse?.json().catch(() => null) as { themeId?: string; error?: { code?: string; message?: string } } | null;

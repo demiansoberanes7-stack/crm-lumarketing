@@ -26,10 +26,12 @@ export type CatalogSnapshotProduct = {
   code: string;
   name: string;
   type: string;
+  propertyType: string | null;
   status: string;
   zone: string | null;
   operation: string | null;
   surfaceM2: number | null;
+  owner: string | null;
   featured: boolean;
   shortDescription: string | null;
   priceCents: number;

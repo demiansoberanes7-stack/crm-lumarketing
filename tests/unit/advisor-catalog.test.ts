@@ -15,6 +15,11 @@ import {
   sanitizeThemeTemplate,
   themeFolderSchema,
 } from "@/server/advisor-catalog/theme";
+import {
+  ADVISOR_LANDING_THEME_CSS,
+  ADVISOR_LANDING_THEME_KEY,
+  ADVISOR_LANDING_THEME_TEMPLATE,
+} from "@/lib/advisor-catalog/default-theme";
 
 const product = (id: string, extra: Partial<SelectionCandidate> = {}): SelectionCandidate => ({
   id,
@@ -145,18 +150,36 @@ describe("adaptador seguro de carpetas de diseño", () => {
         phone: null,
         bio: null,
         slug: "efrain",
-        photoUrl: null,
+        photoUrl: "/api/media/public/org_1/advisor/photo-1.jpg",
       },
-      branding: { headline: "ELEVA", subtitle: "", description: "", logoUrl: null, theme: { key: "mi-tema", version: 1, tokens: {} } },
+      branding: { headline: "ELEVA TU PATRIMONIO", subtitle: "", description: "", logoUrl: "/api/media/public/org_1/logo-1.png", theme: { key: "mi-tema", version: 1, tokens: {} } },
       whatsapp: { number: "526641234567", messageTemplate: "Hola {producto}" },
       visibility: "public",
       filters: { mode: "all", sort: "recent", featuredOnly: false },
-      properties: [],
+      properties: [{
+        id: "p1", code: "LMK-1", name: "Casa segura", type: "inmueble", propertyType: "Casa", status: "disponible",
+        zone: "Centro", operation: "Venta", surfaceM2: 120, owner: "Diana <privado>", featured: false,
+        shortDescription: null, priceCents: 1_700_000_00, currency: "MXN", imageUrl: "/casa.jpg",
+      }],
       meta: { total: 0, returned: 0, truncated: false },
-    }, { css: "body{color:red}", template: "<h1>{{headline}}</h1><p>{{advisor_name}}</p>" });
-    expect(html).toContain("ELEVA");
+    }, { css: "body{color:red}", template: "<main>{{logo_markup}}<h1>{{headline}}</h1><p>{{advisor_name}}</p>{{advisor_visual}}{{properties}}</main>" });
+    expect(html).toContain("ELEVA TU PATRIMONIO");
     expect(html).not.toContain("<b>");
     expect(html).not.toContain("<script");
+    expect(html).toContain("Diana &lt;privado&gt;");
+    expect(html).toContain("property-card");
+    expect(html).toContain("logo-1.png");
+    expect(html).toContain("photo-1.jpg");
+  });
+
+  it("el tema editorial incorporado usa el layout de la referencia sin scripts ni assets ajenos", () => {
+    expect(ADVISOR_LANDING_THEME_KEY).toBe("asesor-editorial");
+    expect(ADVISOR_LANDING_THEME_TEMPLATE).toContain("{{advisor_visual}}");
+    expect(ADVISOR_LANDING_THEME_TEMPLATE).toContain("{{properties}}");
+    expect(ADVISOR_LANDING_THEME_CSS).toContain(".property-grid");
+    expect(ADVISOR_LANDING_THEME_TEMPLATE).not.toContain("<script");
+    expect(ADVISOR_LANDING_THEME_TEMPLATE).not.toContain("<form");
+    expect(ADVISOR_LANDING_THEME_TEMPLATE).not.toContain("<iframe");
   });
 
   it("permite publicar sin WhatsApp y usa correo/teléfono como contacto alternativo", () => {
