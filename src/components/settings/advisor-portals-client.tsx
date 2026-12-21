@@ -385,6 +385,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     setNotice("¡Tu web está publicada! Ya puedes copiar y compartir el enlace.");
     await load();
     setPublishedUrlSlug(urlSlug);
+    window.location.assign(`${advisorCatalogPublicOrigin(window.location.origin)}/l/${organizationId}--${urlSlug}`);
   }
 
   async function copy(value: string, message: string) {
