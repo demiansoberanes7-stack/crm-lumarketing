@@ -21,7 +21,7 @@ describe("Clientes: estado comercial y descarte interno", () => {
 
   it("muestra el estado derivado en cada ficha", () => {
     expect(clientes).toContain('data-estado={c.estado ?? "prospecto"}');
-    expect(clientes).toContain('c.estado === "cliente" ? `Cliente ${c.customerStatus ?? "activo"}` : "Prospecto"');
+    expect(clientes).toContain('c.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto');
   });
 });
 

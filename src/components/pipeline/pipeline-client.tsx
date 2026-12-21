@@ -46,6 +46,7 @@ import { NewLeadDialog } from "./new-lead-dialog";
 import { NewPipelineDialog } from "./new-pipeline-dialog";
 import { PageHeader } from "@/components/page-header";
 import type { CrmMember } from "@/components/member-picker";
+import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
 /** Catálogo que devuelve `/api/pipelines` (ya filtrado por visibilidad). */
 export type PipelineDefinitionDto = {
@@ -115,6 +116,7 @@ const CHANNEL_FILTER_LABELS: Record<string, string> = {
 };
 
 export function PipelineClient({ role, userId }: { role: string; userId: string }) {
+  const contactTypeLabels = useContactTypeLabels();
   const [pipeline, setPipeline] = useState<PipelineKey>("prospectos");
   const [definitions, setDefinitions] = useState<PipelineDefinitionDto[]>([]);
   const [definitionsReady, setDefinitionsReady] = useState(false);
@@ -162,11 +164,14 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const selectedDefinition = definitions.find((def) => def.key === pipeline) ?? null;
   // El catálogo heredado solo cubre las claves del sistema; el nombre de un
   // pipeline propio siempre viene de la API.
-  const pipelineLabel = selectedDefinition?.name ?? PIPELINE_LABELS[pipeline] ?? pipeline;
+  const systemContactLabel = pipeline === "clientes" ? contactTypeLabels.cliente : contactTypeLabels.prospecto;
+  const pipelineLabel = selectedDefinition?.isSystem
+    ? systemContactLabel
+    : selectedDefinition?.name ?? PIPELINE_LABELS[pipeline] ?? pipeline;
   const pipelineNoun =
     selectedDefinition && !selectedDefinition.isSystem
       ? selectedDefinition.name.toLowerCase()
-      : PIPELINE_NOUNS[pipeline] ?? pipeline.toLowerCase();
+      : systemContactLabel.toLowerCase() || PIPELINE_NOUNS[pipeline] || pipeline.toLowerCase();
   const pipelineItem = pipelineNoun.charAt(0).toUpperCase() + pipelineNoun.slice(1);
 
   const sensors = useSensors(

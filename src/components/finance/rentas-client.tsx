@@ -10,6 +10,7 @@ import { MemberPicker } from "@/components/member-picker";
 import { formatMoneyCents } from "@/lib/money";
 import { ModuleSearch } from "@/components/module-search";
 import { matchesAllTerms } from "@/lib/search";
+import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
 interface Contrato {
   id: string;
@@ -70,6 +71,7 @@ function propertyLabel(property: PropertyOption): string {
 }
 
 export function RentasClient() {
+  const contactTypeLabels = useContactTypeLabels();
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [cargos, setCargos] = useState<Cargo[]>([]);
   const [contacts, setContacts] = useState<ContactOption[]>([]);
@@ -270,7 +272,7 @@ export function RentasClient() {
               return { ...d, contactId, contractId: linkedContract?.contactId === contactId ? d.contractId : "" };
             })} className="h-9 w-full rounded-md border bg-card px-2 text-sm">
               <option value="">Selecciona un cliente/prospecto</option>
-              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado === "cliente" ? "Cliente" : "Prospecto"}</option>)}
+              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}</option>)}
             </select>
           </div>
           <div className="space-y-1.5">
@@ -373,7 +375,7 @@ export function RentasClient() {
               setForm((f) => ({ ...f, contactId: e.target.value, tenantName: contact?.name ?? "", assignedUserId: contact?.assignedUserId ?? "" }));
             }} className="h-9 w-full min-w-0 truncate rounded-md border border-input bg-card px-2 text-sm">
               <option value="">Seleccionar cliente…</option>
-              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado === "cliente" ? "Cliente" : "Prospecto"}{contact.phone ? ` · ${contact.phone}` : ""}</option>)}
+              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}{contact.phone ? ` · ${contact.phone}` : ""}</option>)}
             </select>
           </div>
           <MemberPicker

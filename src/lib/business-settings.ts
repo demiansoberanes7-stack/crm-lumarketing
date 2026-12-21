@@ -1,4 +1,5 @@
 import { isValidTimeZone } from "@/lib/time/slots";
+import { DEFAULT_CONTACT_TYPE_LABELS, normalizeContactTypeLabels, type ContactTypeLabels } from "@/lib/contact-type-labels";
 
 /**
  * Business settings — datos de la empresa que aparecen en cotizaciones PDF.
@@ -78,6 +79,8 @@ export type BusinessSettings = {
   /** Pesos mexicanos por dólar estadounidense para conversiones del dashboard. */
   usdMxnRate: number | null;
   fichaDesign: FichaDesign;
+  /** Etiquetas configurables; las claves `cliente`/`prospecto` siguen internas. */
+  contactTypeLabels: ContactTypeLabels;
 };
 
 export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = {
@@ -93,6 +96,7 @@ export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = {
   commissionRateBps: 400,
   usdMxnRate: null,
   fichaDesign: DEFAULT_FICHA_DESIGN,
+  contactTypeLabels: DEFAULT_CONTACT_TYPE_LABELS,
 };
 
 function hexColor(value: unknown, fallback: string): string {
@@ -159,5 +163,6 @@ export function normalizeBusinessSettings(
       ? input.usdMxnRate
       : null,
     fichaDesign: normalizeFichaDesign(input?.fichaDesign),
+    contactTypeLabels: normalizeContactTypeLabels(input?.contactTypeLabels),
   };
 }

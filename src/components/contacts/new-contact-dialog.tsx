@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MemberPicker } from "@/components/member-picker";
 import { MediumPicker } from "./medium-picker";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import type { ContactTypeLabels } from "@/lib/contact-type-labels";
 
 const SOURCES: { value: SourceValue; label: string }[] = [
   { value: "referido", label: "Referido" },
@@ -30,12 +31,14 @@ export function NewContactDialog({
   onClose,
   onCreated,
   onOpenExisting,
+  contactTypeLabels,
 }: {
   role: string;
   onClose: () => void;
   onCreated: () => void;
   /** Duplicado: en vez de un error seco, se ofrece ir a quien ya existe. */
   onOpenExisting: (contactId: string) => void;
+  contactTypeLabels: ContactTypeLabels;
 }) {
   const isAdmin = canManageTeam(role);
   const [name, setName] = useState("");
@@ -140,7 +143,7 @@ export function NewContactDialog({
       >
         <header id="nc-dialog-title" className="form-dialog-header">
           <div>
-            <h3 className="form-dialog-title">Nuevo {tipo === "cliente" ? "cliente" : "prospecto"}</h3>
+            <h3 className="form-dialog-title">Nuevo contacto</h3>
             <p className="mt-1 text-sm text-text-2">Registra su ficha o guárdala para completar después.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-2 text-text-2 transition hover:bg-bg-hover hover:text-text">
@@ -155,7 +158,7 @@ export function NewContactDialog({
 
         <div id="nc-panel" className="form-dialog-scroll space-y-4" role="tabpanel">
         {activeTab === "basicos" ? <section className="form-dialog-section space-y-5">
-          <h4 className="form-dialog-section-title">Información del cliente</h4>
+          <h4 className="form-dialog-section-title">Información del contacto</h4>
           <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label className="form-dialog-label block" htmlFor="nc-name">
@@ -198,13 +201,13 @@ export function NewContactDialog({
               className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
               data-contact-tipo
             >
-              <option value="cliente">Cliente</option>
-              <option value="prospecto">Prospecto</option>
+              <option value="cliente">{contactTypeLabels.cliente}</option>
+              <option value="prospecto">{contactTypeLabels.prospecto}</option>
             </select>
           </div>
           </div>
           <p className="form-status--info rounded-xl border px-4 py-3 text-sm">
-            La oportunidad se abrirá en el pipeline de {tipo === "cliente" ? "clientes" : "prospectos"}.
+            La oportunidad se abrirá en el pipeline asociado a «{contactTypeLabels[tipo]}».
           </p>
         </section> : <div className="space-y-5">
           <section className="form-dialog-section space-y-5">
@@ -340,7 +343,7 @@ export function NewContactDialog({
             disabled={!listo || saving}
             onClick={() => void guardar()}
           >
-            {saving ? "Guardando…" : `Crear ${tipo === "cliente" ? "cliente" : "prospecto"}`}
+            {saving ? "Guardando…" : `Crear: ${contactTypeLabels[tipo]}`}
           </Button>
         </div>
       </div>

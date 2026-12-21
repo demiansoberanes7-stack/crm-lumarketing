@@ -60,12 +60,12 @@ export function NewLeadDialog({
         error?: { message?: string };
       } | null;
       if (!response.ok) {
-        setError(data?.error?.message ?? `No se pudo crear el ${lowerNoun}. Intenta de nuevo.`);
+        setError(data?.error?.message ?? `No se pudo crear: ${lowerNoun}. Intenta de nuevo.`);
         return;
       }
       onCreated();
     } catch {
-      setError(`No se pudo crear el ${lowerNoun}. Revisa tu conexión e intenta de nuevo.`);
+      setError(`No se pudo crear: ${lowerNoun}. Revisa tu conexión e intenta de nuevo.`);
     } finally {
       setSaving(false);
     }
@@ -76,13 +76,13 @@ export function NewLeadDialog({
       className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Agregar cliente"
+      aria-label={`Agregar ${lowerNoun}`}
     >
       <form
         onSubmit={(event) => void submit(event)}
         className="my-auto max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-lg border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop"
       >
-        <h3 className="font-semibold">Agregar cliente</h3>
+        <h3 className="font-semibold">Agregar {lowerNoun}</h3>
 
         <div className="mt-4">
           <ContactPicker value={contactId} onChange={setContactId} />
@@ -105,7 +105,7 @@ export function NewLeadDialog({
           ))}
         </select>
         {availableStages.length === 0 && (
-          <p className="mt-1 text-xs text-danger-text">No hay etapas disponibles para {lowerNoun}s nuevos.</p>
+          <p className="mt-1 text-xs text-danger-text">No hay etapas disponibles para este tipo. Crea una etapa en el Pipeline antes de agregarlo.</p>
         )}
 
         <label className="mt-4 block text-sm font-medium" htmlFor="new-lead-amount">
@@ -136,7 +136,7 @@ export function NewLeadDialog({
             Cancelar
           </Button>
           <Button type="submit" disabled={!contactId || !stageId || invalidAmount || saving}>
-            {saving ? "Guardando…" : "Agregar cliente"}
+            {saving ? "Guardando…" : `Agregar ${lowerNoun}`}
           </Button>
         </div>
       </form>

@@ -24,6 +24,7 @@ export function BusinessSettingsClient() {
     commissionRateBps: 400,
     usdMxnRate: null,
     fichaDesign: DEFAULT_FICHA_DESIGN,
+    contactTypeLabels: { cliente: "Cliente", prospecto: "Prospecto" },
   });
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -171,6 +172,34 @@ export function BusinessSettingsClient() {
             className="max-w-md"
           />
         </div>
+        <section className="space-y-3 rounded-xl border border-border p-4" aria-labelledby="bs-contact-labels-title">
+          <div>
+            <h3 id="bs-contact-labels-title" className="text-sm font-semibold">Etiquetas de tipo de contacto</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Personaliza cómo se nombran estos tipos en formularios, fichas y Pipeline. No cambia los registros existentes.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="bs-contact-label-client">Etiqueta de cliente</Label>
+              <Input
+                id="bs-contact-label-client"
+                maxLength={50}
+                value={settings.contactTypeLabels.cliente}
+                onChange={(event) => update("contactTypeLabels", { ...settings.contactTypeLabels, cliente: event.target.value })}
+                placeholder="Cliente en venta"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bs-contact-label-prospect">Etiqueta de prospecto</Label>
+              <Input
+                id="bs-contact-label-prospect"
+                maxLength={50}
+                value={settings.contactTypeLabels.prospecto}
+                onChange={(event) => update("contactTypeLabels", { ...settings.contactTypeLabels, prospecto: event.target.value })}
+                placeholder="Exclusiva"
+              />
+            </div>
+          </div>
+        </section>
         <div className="space-y-1.5">
           <Label htmlFor="bs-legal-representative">Representante legal</Label>
           <Input

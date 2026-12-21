@@ -16,6 +16,7 @@ import {
   type SegmentRule,
 } from "@/lib/segments";
 import { cn } from "@/lib/utils";
+import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
 const FIELD_LABELS: Record<SegmentField, string> = {
   name: "Nombre", phone: "Teléfono", estado: "Tipo", customerStatus: "Estado cliente",
@@ -54,6 +55,7 @@ const USE_CASES = [
 ];
 
 export function SegmentosClient() {
+  const contactTypeLabels = useContactTypeLabels();
   const [name, setName] = useState("Clientes con seguimiento pendiente");
   const [entity, setEntity] = useState<SegmentEntity>("contacts");
   const [match, setMatch] = useState<"all" | "any">("all");
@@ -77,6 +79,10 @@ export function SegmentosClient() {
   const optionsFor = (field: SegmentField): { value: string; label: string }[] => {
     if (field === "stageName") return stages.map((stage) => ({ value: stage.name, label: stage.name }));
     if (field === "assignedUserId") return members.map((member) => ({ value: member.id, label: member.name }));
+    if (field === "estado") return [
+      { value: "cliente", label: contactTypeLabels.cliente },
+      { value: "prospecto", label: contactTypeLabels.prospecto },
+    ];
     return FIELD_OPTIONS[field] ?? [];
   };
 

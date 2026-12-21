@@ -14,6 +14,7 @@ import { matchesAllTerms } from "@/lib/search";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
+import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
 type ContactOption = { id: string; name: string; phone: string | null; estado?: "cliente" | "prospecto"; assignedUserId?: string | null };
 type PropertyOption = { id: string; name: string; tipo: "producto" | "inmueble"; price: number; currency: string; caracteristicas: Record<string, string> | null };
@@ -62,6 +63,8 @@ function eventLabel(kind: string): string {
 }
 
 export function OffersClient() {
+  const contactTypeLabels = useContactTypeLabels();
+  const contactTypeLabel = (type: "cliente" | "prospecto") => type === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto;
   const [offers, setOffers] = useState<Offer[]>([]);
   const [contacts, setContacts] = useState<ContactOption[]>([]);
   const [properties, setProperties] = useState<PropertyOption[]>([]);
@@ -165,7 +168,7 @@ export function OffersClient() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="grid gap-2 text-sm sm:grid-cols-2">
-                    <p><span className="text-muted-foreground">Cliente:</span> {offer.contactName} · {offer.contactType}</p>
+                    <p><span className="text-muted-foreground">Contacto:</span> {offer.contactName} · {contactTypeLabel(offer.contactType)}</p>
                     <p><span className="text-muted-foreground">Asesor:</span> {offer.advisorName ?? "Sin asignar"}</p>
                     <p><span className="text-muted-foreground">Precio publicado:</span> {formatMoneyCents(offer.askingPriceCents, offer.currency)}</p>
                     <p className="font-semibold"><span className="text-muted-foreground">Última oferta:</span> {formatMoneyCents(offer.currentAmountCents, offer.currency)}</p>
@@ -244,7 +247,7 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
               setAdvisorUserId(selectedContact?.assignedUserId ?? "");
             }} className="h-10 w-full rounded-md border bg-background px-3">
               <option value="">Selecciona un contacto</option>
-              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado ?? "prospecto"}</option>)}
+              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}</option>)}
             </select>
           </label>
           <label className="space-y-1.5 text-sm">Propiedad
@@ -316,7 +319,7 @@ function OfferDetailDialog({ offer, onClose, onChanged }: { offer: Offer; onClos
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{offer.code} · {offer.status}</p>
             <h2 className="text-lg font-semibold">{offer.propertyName}</h2>
-            <p className="text-sm text-muted-foreground">{offer.contactName} ({offer.contactType}) · {offer.advisorName ?? "Sin asesor"}</p>
+            <p className="text-sm text-muted-foreground">{offer.contactName} ({contactTypeLabel(offer.contactType)}) · {offer.advisorName ?? "Sin asesor"}</p>
           </div>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar"><X className="h-4 w-4" /></Button>
         </header>

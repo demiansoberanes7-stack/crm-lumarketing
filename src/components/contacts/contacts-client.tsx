@@ -16,6 +16,7 @@ import {
   DollarSign,
 } from "lucide-react";
 import type { ContactDto } from "@/lib/types";
+import type { ContactTypeLabels } from "@/lib/contact-type-labels";
 import { cn, formatPhone } from "@/lib/utils";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
@@ -39,6 +40,7 @@ import { ScheduleMessageDialog } from "./schedule-message-dialog";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { useContactTypeLabels } from "./use-contact-type-labels";
 
 const STAGE_TONE: Record<string, string> = {
   Customer: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -52,6 +54,7 @@ function stageTone(name: string | null): string {
 
 export function ContactsClient({ role }: { role: string }) {
   const isAdmin = canManageTeam(role);
+  const contactTypeLabels = useContactTypeLabels();
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [listFailed, setListFailed] = useState(false);
@@ -322,7 +325,7 @@ export function ContactsClient({ role }: { role: string }) {
                       )}
                       <Badge variant={c.assignedUserName ? "warning" : "secondary"} className="text-[10px]">Responsable: {c.assignedUserName ?? "Sin asignar"}</Badge>
                       <Badge variant="outline" data-estado={c.estado ?? "prospecto"} className="text-[10px]">
-                        {c.estado === "cliente" ? `Cliente ${c.customerStatus ?? "activo"}` : "Prospecto"}
+                        {c.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}
                       </Badge>
                       {c.isDraft && <Badge variant="warning" className="text-[10px]">Borrador</Badge>}
                       {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
@@ -356,6 +359,7 @@ export function ContactsClient({ role }: { role: string }) {
         <EditDialog
           contact={editing}
           isAdmin={isAdmin}
+          contactTypeLabels={contactTypeLabels}
           onClose={() => setEditing(null)}
           onSave={async (patchBody) => {
             if (!await patch(editing.id, patchBody)) throw new Error("No se pudo guardar el cliente.");
@@ -367,6 +371,7 @@ export function ContactsClient({ role }: { role: string }) {
       {viewing && (
         <ContactDetailDialog
           contact={viewing}
+          contactTypeLabels={contactTypeLabels}
           onClose={() => setViewing(null)}
           onNoteAdded={() => void refetch()}
           onEdit={(contact) => { setViewing(null); setEditing(contact); }}
@@ -391,6 +396,7 @@ export function ContactsClient({ role }: { role: string }) {
       {creando && (
         <NewContactDialog
           role={role}
+          contactTypeLabels={contactTypeLabels}
           onClose={() => setCreando(false)}
           onCreated={() => {
             setCreando(false);
@@ -437,12 +443,14 @@ function noteDate(value: string | Date): string {
 
 function ContactDetailDialog({
   contact: initial,
+  contactTypeLabels,
   onClose,
   onNoteAdded,
   onEdit,
   onSchedule,
 }: {
   contact: ContactDto;
+  contactTypeLabels: ContactTypeLabels;
   onClose: () => void;
   onNoteAdded: () => void;
   onEdit: (contact: ContactDto) => void;
@@ -591,7 +599,7 @@ function ContactDetailDialog({
             </>
           )}
           <DetailField label="Prioridad" value={contact.priority ?? null} tone={priorityTone} />
-          <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : contact.estado === "cliente" ? contact.customerStatus ?? "Activo" : "Prospecto"} tone={statusTone} />
+          <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : contact.estado === "cliente" ? `${contactTypeLabels.cliente} · ${contact.customerStatus ?? "Activo"}` : contactTypeLabels.prospecto} tone={statusTone} />
           <DetailField label="Responsable" value={contact.assignedUserName ?? "Sin asignar"} />
         </dl>
         </section>
@@ -699,11 +707,13 @@ function DetailField({ label, value, tone }: { label: string; value: string | nu
 function EditDialog({
   contact,
   isAdmin,
+  contactTypeLabels,
   onClose,
   onSave,
 }: {
   contact: ContactDto;
   isAdmin: boolean;
+  contactTypeLabels: ContactTypeLabels;
   onClose: () => void;
   onSave: (patch: Record<string, unknown>) => Promise<void>;
 }) {
@@ -830,7 +840,7 @@ function EditDialog({
       >
         <header className="form-dialog-header">
           <div>
-            <h3 className="form-dialog-title">Editar cliente</h3>
+            <h3 className="form-dialog-title">Editar contacto</h3>
             <p className="mt-1 text-sm text-muted-foreground">{contact.name} · {contact.stageName || "Sin etapa"}</p>
           </div>
           <button type="button" aria-label="Cerrar" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground">
@@ -885,16 +895,16 @@ function EditDialog({
               className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
               data-contact-tipo
             >
-              <option value="prospecto">Prospecto</option>
-              <option value="cliente">Cliente</option>
+              <option value="prospecto">{contactTypeLabels.prospecto}</option>
+              <option value="cliente">{contactTypeLabels.cliente}</option>
             </select>
             <p className="text-xs text-muted-foreground">
-              Al guardar, su oportunidad se coloca en el pipeline de {tipo === "cliente" ? "clientes" : "prospectos"}.
+              Al guardar, su oportunidad se coloca en el pipeline asociado a «{contactTypeLabels[tipo]}».
             </p>
           </div>
           {tipo === "cliente" && (
             <div className="space-y-1.5">
-              <label className="text-sm font-medium" htmlFor="edit-customer-status">Estado del cliente</label>
+              <label className="text-sm font-medium" htmlFor="edit-customer-status">Estado de {contactTypeLabels.cliente.toLowerCase()}</label>
               <select id="edit-customer-status" value={customerStatus} onChange={(e) => setCustomerStatus(e.target.value as typeof customerStatus)} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
                 <option value="activo">Activo</option><option value="pausado">Pausado</option><option value="cerrado">Cerrado</option><option value="perdido">Perdido</option>
               </select>
