@@ -162,22 +162,19 @@ export async function projectPdf(
         logoData.mime === "image/png"
           ? await doc.embedPng(logoData.data)
           : await doc.embedJpg(logoData.data);
-       const scale = Math.min(220 / img.width, 40 / img.height);
-       page.drawImage(img, {
-         x: MARGIN,
-         y: headerTop - img.height * scale + 5,
-        width: img.width * scale,
-        height: img.height * scale,
-      });
-      page.drawText(fit(14), {
-        x: MARGIN,
-        y: headerTop - 48,
-        size: 14,
-        font: bold,
-        color: DARK,
-      });
-      leftContentBottom = headerTop - 52;
-      logoDrawn = true;
+        const scale = Math.min(260 / img.width, 56 / img.height);
+        const width = img.width * scale;
+        const height = img.height * scale;
+        page.drawImage(img, {
+          x: MARGIN,
+          y: headerTop - height + 2,
+          width,
+          height,
+        });
+        // Si hay logo, no repetir el nombre debajo: el logo ya representa la
+        // marca y ocupa el espacio con un tamaño legible.
+        leftContentBottom = headerTop - height - 6;
+        logoDrawn = true;
     } catch {
       logoDrawn = false;
     }
@@ -393,7 +390,7 @@ export async function projectPdf(
       color: HEADER_INK,
     });
     page.drawText(statusText, {
-      x: PAGE_W - MARGIN - statusWidth,
+          x: PAGE_W - MARGIN - statusWidth - 8,
       y,
       size: 9,
       font: regular,

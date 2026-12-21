@@ -122,6 +122,16 @@ async function writePhoto(name: string) {
   return { imageStoragePath: `catalog/${name}`, imageMimeType: "image/png", imageBytes: png!.length };
 }
 
+async function writeLogo(name: string) {
+  const png = await svgToPng(
+    Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="72"><rect width="240" height="72" fill="#1d4ed8"/></svg>')
+  );
+  expect(png).not.toBeNull();
+  mkdirSync(join(root, ORG), { recursive: true });
+  writeFileSync(join(root, ORG, name), png!);
+  return `/api/media/public/${ORG}/${name}`;
+}
+
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "zorro-quote-pdf-"));
   process.env.MEDIA_DIR = root;
@@ -140,6 +150,24 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe("la miniatura en la partida", () => {
+  it("usa el logo ampliado sin repetir el nombre de la empresa en el encabezado", async () => {
+    const logoUrl = await writeLogo("logo-brand.png");
+    mocks.getBusinessSettings.mockResolvedValue({
+      companyName: "Zorro Tech",
+      logoUrl,
+      email: "hola@zorro.mx",
+      phone: "55 0000 0000",
+      rfc: null,
+      address: null,
+      website: null,
+    });
+    mocks.getQuote.mockResolvedValue(quoteFixture([]));
+
+    const pdf = (await quotePdf(ORG, "qt_1"))!;
+    expect(countImages(pdf.bytes)).toBe(1);
+    expect(flattened(pdf.bytes)).not.toContain("Zorro Tech");
+  });
+
   it("entra cuando la partida trae su foto congelada", async () => {
     const photo = await writePhoto("pimg_1.png");
     mocks.getQuote.mockResolvedValue(quoteFixture([item(photo)]));

@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Cat, Crown, Dog, PanelLeftClose, PanelLeftOpen, PawPrint, X } from "lucide-react";
 import type { Branding } from "@/lib/branding";
@@ -78,6 +79,7 @@ function avatarOption(value: string | null | undefined) {
 
 export function AppNav({
   branding,
+  businessLogoUrl,
   userName,
   avatar: initialAvatar,
   role,
@@ -92,6 +94,7 @@ export function AppNav({
   onClose,
 }: {
   branding: Branding;
+  businessLogoUrl?: string | null;
   userName: string;
   /** Icono elegido por el usuario; null = iniciales. */
   avatar?: string | null;
@@ -201,7 +204,8 @@ export function AppNav({
         open ? "visible w-[17rem] translate-x-0 px-3 shadow-pop" : "invisible w-[17rem] -translate-x-full px-3"
       )}
     >
-      {/* Encabezado reservado para controles del lateral; la marca no se muestra aquí. */}
+      {/* Marca del negocio encima de la navegación. Si hay logo subido, se
+          muestra sin duplicar el nombre de empresa; el fallback conserva texto. */}
       <div className="mb-4 flex items-center gap-2 pt-0.5">
         <button
           onClick={onClose}
@@ -210,6 +214,25 @@ export function AppNav({
         >
           <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </button>
+        <Link
+          href="/inicio"
+          onClick={onClose}
+          aria-label={`Ir al inicio de ${branding.name}`}
+          className={cn("flex min-h-10 min-w-0 flex-1 items-center", collapsed && "lg:justify-center")}
+        >
+          {businessLogoUrl ? (
+            <Image
+              src={businessLogoUrl}
+              alt={branding.name}
+              width={240}
+              height={72}
+              unoptimized
+              className={cn("h-12 w-[190px] object-contain object-left", collapsed && "lg:h-10 lg:w-10 lg:object-center")}
+            />
+          ) : (
+            <span className={cn("truncate text-[13px] font-semibold text-text-2", collapsed && "lg:hidden")}>{branding.name}</span>
+          )}
+        </Link>
         <button
           type="button"
           onClick={toggleCollapsed}

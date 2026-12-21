@@ -148,7 +148,7 @@ export async function quotePdf(organizationId: string, id: string) {
 
   // N°/fecha/vigencia van alineados al margen derecho: con una fecha larga la
   // columna fija en x se salía de la página.
-  const infoRight = PAGE_W - MARGIN;
+  const infoRight = PAGE_W - MARGIN - 8;
   const infoMaxW = infoRight - (MARGIN + companyMaxW + 15);
   const drawInfo = (text: string, yPos: number, font: PDFFont, size: number, color: typeof DARK) => {
     const fitted = fitText(font, clean(text), size, infoMaxW);
@@ -161,22 +161,20 @@ export async function quotePdf(organizationId: string, id: string) {
   if (logoData && logoData.mime === "image/png") {
     try {
       const img = await doc.embedPng(logoData.data);
-      const scale = Math.min(112 / img.width, 40 / img.height);
+      const scale = Math.min(200 / img.width, 56 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
-      page.drawImage(img, { x: MARGIN, y: y - h + 5, width: w, height: h });
-      drawCompany(y - h - 8, 14);
+      page.drawImage(img, { x: MARGIN, y: y - h + 2, width: w, height: h });
     } catch {
       drawCompany(y, 18);
     }
   } else if (logoData && (logoData.mime === "image/jpeg" || logoData.mime === "image/jpg")) {
     try {
       const img = await doc.embedJpg(logoData.data);
-      const scale = Math.min(112 / img.width, 40 / img.height);
+      const scale = Math.min(200 / img.width, 56 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
-      page.drawImage(img, { x: MARGIN, y: y - h + 5, width: w, height: h });
-      drawCompany(y - h - 8, 14);
+      page.drawImage(img, { x: MARGIN, y: y - h + 2, width: w, height: h });
     } catch {
       drawCompany(y, 18);
     }
