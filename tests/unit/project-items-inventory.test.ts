@@ -14,25 +14,21 @@ describe("partidas de proyecto desde inventario", () => {
     expect(updateItemSchema.safeParse({ unitPrice: 27000 }).success).toBe(true);
   });
 
-  it("la UI deja elegir inventario o captura manual y muestra las partidas antes del formulario", () => {
+  it("el detalle del proyecto omite la sección obsoleta de productos y servicios", () => {
     const detail = read("src", "components", "projects", "project-detail.tsx");
-    const items = read("src", "components", "projects", "project-items-card.tsx");
     const orderedSections = [
       "Avance del proyecto",
       "Kanban de tareas",
-      "<ProjectItemsCard",
       "Etapas del proyecto",
       "id=\"nueva-tarea\"",
       "Resumen de tareas",
       "Historial de etapas",
       "<ProjectQuotesCard",
     ].map((selector) => detail.indexOf(selector));
+    expect(detail).not.toContain("ProjectItemsCard");
+    expect(detail).not.toContain("Productos y servicios del proyecto");
     expect(orderedSections.every((index) => index >= 0)).toBe(true);
     expect(orderedSections).toEqual([...orderedSections].sort((a, b) => a - b));
-    expect(items).toContain('"/api/catalog?limit=500"');
-    expect(items).toContain('item.available &&');
-    expect(items).toContain("Captura manual");
-    expect(items).toContain("Seleccionar del inventario");
   });
 
   it("crea proyectos con nombre manual y abre al seleccionar su tarjeta o el acceso lateral", () => {

@@ -9,7 +9,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EditProject } from "./edit-project";
 import { TaskForm, TaskRow, type Task, type TaskStep } from "@/components/tasks/task-panel";
 import { ProjectTaskBoard } from "./project-task-board";
-import { ProjectItemsCard } from "./project-items-card";
 import { ProjectQuotesCard } from "./project-quotes-card";
 import { type CrmMember } from "@/components/member-picker";
 import { taskRequest } from "@/components/tasks/api";
@@ -182,10 +181,7 @@ export function ProjectDetail({
         {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
       </CardContent></Card>
 
-      {/* 3. Partidas elegidas del inventario o captura manual */}
-      <ProjectItemsCard projectId={projectId} />
-
-      {/* 4. Creador de etapas del proyecto */}
+      {/* 3. Creador de etapas del proyecto */}
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <div>
@@ -222,10 +218,10 @@ export function ProjectDetail({
         </CardContent>
       </Card>
 
-      {/* 5. Creador de tareas */}
+      {/* 4. Creador de tareas */}
       <Card id="nueva-tarea" className="scroll-mt-4"><CardHeader><CardTitle className="text-sm">Crear tarea</CardTitle></CardHeader><CardContent><TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} /></CardContent></Card>
 
-      {/* 6. Resumen de tareas */}
+      {/* 5. Resumen de tareas */}
       <Card><CardHeader><CardTitle className="text-sm">Resumen de tareas</CardTitle></CardHeader><CardContent><div className="grid gap-2 sm:grid-cols-4">
         <div className="rounded-lg border bg-subtle p-3"><p className="text-xs text-muted-foreground">Total</p><p className="text-lg font-bold tabular-nums">{tasks.length}</p></div>
         <div className="rounded-lg border border-success-soft bg-success-tint p-3"><p className="text-xs font-medium text-success-text">Terminadas</p><p className="text-lg font-bold tabular-nums text-success-text">{completedTasks}</p></div>
