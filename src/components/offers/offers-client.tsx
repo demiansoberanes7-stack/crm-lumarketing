@@ -14,6 +14,7 @@ import { matchesAllTerms } from "@/lib/search";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
+import type { ContactTypeLabels } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
 type ContactOption = { id: string; name: string; phone: string | null; estado?: "cliente" | "prospecto"; assignedUserId?: string | null };
@@ -192,16 +193,17 @@ export function OffersClient() {
         )}
       </div>
 
-      {showCreate && <CreateOfferDialog contacts={contacts} properties={properties} members={members} onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); void load(); }} />}
+      {showCreate && <CreateOfferDialog contacts={contacts} properties={properties} members={members} contactTypeLabels={contactTypeLabels} onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); void load(); }} />}
       {detail && <OfferDetailDialog offer={detail} onClose={() => setDetail(null)} onChanged={() => { void openDetail(detail.id); void load(); }} />}
     </div>
   );
 }
 
-function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }: {
+function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, onClose, onCreated }: {
   contacts: ContactOption[];
   properties: PropertyOption[];
   members: MemberOption[];
+  contactTypeLabels: ContactTypeLabels;
   onClose: () => void;
   onCreated: () => void;
 }) {
@@ -212,6 +214,7 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const property = properties.find((item) => item.id === propertyId);
+  const contactTypeLabel = (type: "cliente" | "prospecto") => type === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
