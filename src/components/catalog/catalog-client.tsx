@@ -296,6 +296,7 @@ const EMPTY_FORM = {
   codigoPostal: "",
   latitud: "",
   longitud: "",
+  googleMapsUrl: "",
   recamaras: "",
   banos: "",
   medioBanos: "",
@@ -401,6 +402,7 @@ const FORM_CHAR_KEYS: Record<keyof FormState, string | null> = {
   codigoPostal: "Código postal",
   latitud: "Latitud",
   longitud: "Longitud",
+  googleMapsUrl: "_enlaceGoogleMaps",
   recamaras: "Recámaras",
   banos: "Baños",
   medioBanos: "Medios baños",
@@ -448,6 +450,7 @@ function formFromProduct(product: Product, members: CrmMember[] = []): FormState
     codigoPostal: get("código postal", "codigo postal", "postcode"),
     latitud: get("latitud", "latitude", "lat"),
     longitud: get("longitud", "longitude", "lon", "lng"),
+    googleMapsUrl: get("_enlacegooglemaps", "enlace google maps", "google maps", "url maps"),
     recamaras: get("recámaras", "recamaras", "recs"),
     banos: get("baños", "banos"),
     medioBanos: get("medios baños", "medio baño", "medios banos"),
@@ -480,12 +483,12 @@ function productAdvisorDefault(product: Product, members: CrmMember[] = []): str
 function characteristicsFromForm(form: FormState): Record<string, string> {
   const base = parseCaracteristicas(form.caracteristicas) ?? {};
   for (const key of Object.keys(base)) {
-    if (/(propietario|owner|dueño|dueno)/i.test(key)) delete base[key];
+    if (/(propietario|owner|dueño|dueno)/i.test(key) || key.trim().toLowerCase() === "_enlacegooglemaps") delete base[key];
     if (/^(asesorid|supplierid|rd[a-z0-9]{10,})$/i.test(key.trim())) delete base[key];
   }
   if (form.tipo === "producto") {
     const productFormKeys = new Set([
-      "propietario", "dueño", "dueno", "owner",
+      "propietario", "dueño", "dueno", "owner", "_enlacegooglemaps",
       "operación", "operacion", "subtipo", "tipo de propiedad", "financiamiento",
       "ubicación", "ubicacion", "location", "ciudad", "calle", "colonia",
       "país", "pais", "country", "estado", "state", "municipio", "municipality",
@@ -503,7 +506,7 @@ function characteristicsFromForm(form: FormState): Record<string, string> {
     }
   }
   for (const [key, value] of Object.entries(form)) {
-    if (form.tipo === "producto" && ["propietario", "operacion", "subtipo", "financiamiento", "ubicacion", "pais", "estadoUbicacion", "municipio", "ciudad", "colonia", "calle", "numeroExterior", "numeroInterior", "codigoPostal", "latitud", "longitud", "recamaras", "banos", "medioBanos", "autos", "niveles", "superficie", "terreno", "construccion", "amenidades", "observacionesInternas", "asesor", "asesorId"].includes(key)) continue;
+    if (form.tipo === "producto" && ["propietario", "operacion", "subtipo", "financiamiento", "ubicacion", "pais", "estadoUbicacion", "municipio", "ciudad", "colonia", "calle", "numeroExterior", "numeroInterior", "codigoPostal", "latitud", "longitud", "googleMapsUrl", "recamaras", "banos", "medioBanos", "autos", "niveles", "superficie", "terreno", "construccion", "amenidades", "observacionesInternas", "asesor", "asesorId"].includes(key)) continue;
     const label = FORM_CHAR_KEYS[key as keyof FormState];
     if (!label || !value.trim()) continue;
     base[label] = value.trim();
@@ -605,6 +608,7 @@ export function CatalogClient({
     ciudad: form.ciudad, colonia: form.colonia, calle: form.calle,
     numeroExterior: form.numeroExterior, numeroInterior: form.numeroInterior,
     codigoPostal: form.codigoPostal, latitud: form.latitud, longitud: form.longitud,
+    googleMapsUrl: form.googleMapsUrl,
   };
   function applyLocation(next: PropertyLocation) {
     setForm((current) => ({
@@ -617,9 +621,10 @@ export function CatalogClient({
       calle: next.calle,
       numeroExterior: next.numeroExterior,
       numeroInterior: next.numeroInterior,
-      codigoPostal: next.codigoPostal,
-      latitud: next.latitud,
-      longitud: next.longitud,
+    codigoPostal: next.codigoPostal,
+    latitud: next.latitud,
+    longitud: next.longitud,
+    googleMapsUrl: next.googleMapsUrl,
       ubicacion: [next.colonia || next.calle, next.ciudad].filter(Boolean).join(", "),
     }));
   }
@@ -954,7 +959,7 @@ export function CatalogClient({
             )}
             <Button size="sm" onClick={() => { setEditingId(null); setForm(emptyFormForMode(mode)); setPendingImages([]); setFormStep("esencial"); setFormError(""); setShowNew(true); }}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              {compact || mode === "productos" ? "Nuevo producto" : mode === "propiedades" ? "Registrar nueva propiedad" : "Nuevo elemento"}
+              AGREGAR A CATALOGO
             </Button>
             {onClose && <Button size="sm" variant="ghost" onClick={onClose}>Cerrar</Button>}
           </>
@@ -1193,13 +1198,13 @@ export function CatalogClient({
                   )}
 
                    {p.tipo === "inmueble" ? <div className="mt-auto flex items-center justify-between gap-3 border-t pt-2">
-                     <div className="flex min-w-0 items-center gap-2">
-                       <ContactAvatar name={productAdvisor(p, members)} seed={p.id} size="sm" />
-                       <div className="min-w-0">
-                         <p className="truncate text-xs font-medium">{productAdvisor(p, members)}</p>
-                         <p className="text-[10px] text-muted-foreground">Asesor asignado</p>
-                       </div>
-                     </div>
+                      {isAdmin && <div className="flex min-w-0 items-center gap-2">
+                        <ContactAvatar name={productAdvisor(p, members)} seed={p.id} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-medium">{productAdvisor(p, members)}</p>
+                          <p className="text-[10px] text-muted-foreground">Asesor asignado</p>
+                        </div>
+                      </div>}
                      <div className="shrink-0 text-right">
                        <p className="text-sm font-bold tabular-nums text-success-text">{formatMXN(commissionCentsOf(p))}</p>
                          {isAdmin && <p className="text-[10px] text-muted-foreground">Comisión estimada</p>}
@@ -1316,7 +1321,7 @@ export function CatalogClient({
                               onChange={(e) => setForm((f) => {
                                 const tipo = e.target.value as typeof f.tipo;
                                 return tipo === "producto"
-                                  ? { ...f, tipo, subtipo: "", financiamiento: "", ubicacion: "", recamaras: "", banos: "", autos: "", superficie: "", operacion: "Venta" }
+                                  ? { ...f, tipo, subtipo: "", financiamiento: "", ubicacion: "", googleMapsUrl: "", recamaras: "", banos: "", autos: "", superficie: "", operacion: "Venta" }
                                   : { ...f, tipo, categoria: "" };
                               })}
                             >
@@ -1334,7 +1339,7 @@ export function CatalogClient({
                         )}
                     {form.tipo === "inmueble" && (
                       <>
-                        <div className="space-y-1.5 sm:col-span-2">
+                        {isAdmin && <div className="space-y-1.5 sm:col-span-2">
                           <Label htmlFor="prod-propietario">¿De quién es esta propiedad?</Label>
                           <Input
                             id="prod-propietario"
@@ -1343,7 +1348,7 @@ export function CatalogClient({
                             placeholder="Nombre del propietario"
                             maxLength={120}
                           />
-                        </div>
+                        </div>}
                         <div className="space-y-1.5">
                           <Label htmlFor="prod-subtipo">Tipo de propiedad</Label>
                           <select id="prod-subtipo" aria-label="Tipo de propiedad" className={SELECT_CLASS} value={form.subtipo} onChange={(e) => setForm((f) => ({ ...f, subtipo: e.target.value }))}>
@@ -1552,7 +1557,7 @@ export function CatalogClient({
                           </> : INVENTARIO_ESTADOS.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
                         </select>
                       </div>
-                      {form.tipo === "inmueble" && <div className="space-y-1.5">
+                      {form.tipo === "inmueble" && isAdmin && <div className="space-y-1.5">
                         <Label htmlFor="prod-asesor">Asesor responsable</Label>
                         <select id="prod-asesor" aria-label="Asesor asignado" className={SELECT_CLASS} value={form.asesorId || "__none"} onChange={(event) => {
                           const value = event.target.value;

@@ -2,6 +2,7 @@ import { apiError, parseBody, withAuth } from "@/lib/api";
 import { createTaskSchema, taskStateSchema } from "@/lib/project-contract";
 import { createStandaloneTask, listAllTasks } from "@/server/projects/tasks";
 import { projectErrorResponse } from "@/server/projects/errors";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 export const GET = withAuth(async (session, req: Request) => {
@@ -10,7 +11,10 @@ export const GET = withAuth(async (session, req: Request) => {
   const includeArchived = query.get("archived") === "true";
   if (estado && !taskStateSchema.safeParse(estado).success) return apiError(422, "invalid_state", "Estado de tarea no válido");
   return Response.json({ tasks: await listAllTasks(session.organizationId, {
-    estado, projectId: query.get("projectId") || undefined, assigneeId: query.get("assigneeId") || undefined, includeArchived,
+    estado,
+    projectId: query.get("projectId") || undefined,
+    assigneeId: canManageTeam(session.role) ? query.get("assigneeId") || undefined : session.userId,
+    includeArchived,
   }) });
 });
 

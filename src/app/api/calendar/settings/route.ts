@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withAuth, requireAdvisorSettingsModule } from "@/lib/api";
 import { CONNECTOR_ORDER } from "@/lib/agenda-connectors";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import {
@@ -21,6 +21,8 @@ export const dynamic = "force-dynamic";
  */
 export const GET = withAuth(async (session) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/calendar");
+  if (blocked) return blocked;
   const settings = await getSettings(session.organizationId);
   return Response.json({ settings });
 });
@@ -56,6 +58,8 @@ const putSchema = z.object({
  */
 export const PUT = withAuth(async (session, req: Request) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/calendar");
+  if (blocked) return blocked;
   if (session.role !== "owner" && session.role !== "admin") {
     return apiError(403, "forbidden", "Solo administración puede cambiar la zona horaria y configuración de la agenda del negocio.");
   }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseBody, withPermission } from "@/lib/api";
+import { parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
 
 export const dynamic = "force-dynamic";
@@ -37,11 +37,15 @@ const schema = z.object({
 });
 
 export const GET = withPermission("settings:access", async (session) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/ficha");
+  if (blocked) return blocked;
   const settings = await getBusinessSettings(session.organizationId);
   return Response.json({ design: settings.fichaDesign });
 });
 
 export const PUT = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/ficha");
+  if (blocked) return blocked;
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
   const settings = await getBusinessSettings(session.organizationId);

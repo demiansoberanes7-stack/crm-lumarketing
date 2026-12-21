@@ -11,6 +11,7 @@ import { getSettings } from "@/server/agenda/settings";
 import { bookingErrorResponse, bookingPayload } from "@/server/agenda/http";
 import { validateProjectMember } from "@/server/projects/members";
 import { ACTIVITY_TYPE_IDS } from "@/lib/agenda/activity-types";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,7 @@ export const GET = withAuth(async (session, req: Request) => {
     upcomingOnly: upcoming,
     ascending: upcoming,
     limit: upcoming ? 12 : undefined,
-    userId: mine === "1" ? session.userId : undefined,
+    userId: !canManageTeam(session.role) || mine === "1" ? session.userId : undefined,
     activityType: activityType ?? undefined,
     timezone: settings.timezone,
   });

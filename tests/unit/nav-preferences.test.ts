@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breadcrumbsFor, navSectionsFor, type NavPreferences } from "@/config/nav";
+import { advisorSettingsModulesFor, breadcrumbsFor, navSectionsFor, type NavPreferences } from "@/config/nav";
 import { normalizeNavPreferences } from "@/server/nav-preferences";
 
 describe("preferencias de módulos", () => {
@@ -67,5 +67,18 @@ describe("preferencias de módulos", () => {
     expect(rutas("owner")).toContain("/catalog");
     expect(rutas("member")).toContain("/settings");
     expect(navSectionsFor({ agenda: true }, prefs).flatMap((s) => s.items).some((i) => i.href === "/catalog")).toBe(true);
+  });
+
+  it("solo habilita al asesor las pestañas de configuración activadas por el propietario", () => {
+    const base = normalizeNavPreferences({});
+    expect(advisorSettingsModulesFor("member", base, true)).toEqual([]);
+    const enabled = normalizeNavPreferences({ roleVisibility: { "/settings/ficha": "member", "/settings/calendar": "member" } });
+    expect(advisorSettingsModulesFor("member", enabled, true).map((module) => module.href)).toEqual([
+      "/settings/ficha",
+      "/settings/calendar",
+    ]);
+    expect(advisorSettingsModulesFor("member", enabled, false).map((module) => module.href)).toEqual([
+      "/settings/ficha",
+    ]);
   });
 });

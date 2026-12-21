@@ -2,6 +2,7 @@ import { z } from "zod";
 import { intParam, parseBody, withAuth } from "@/lib/api";
 import { listProjects, createProject } from "@/server/projects/service";
 import { projectErrorResponse } from "@/server/projects/errors";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,13 @@ export const GET = withAuth(async (session, req: Request) => {
   const limit = intParam(url, "limit", { fallback: 50, min: 1, max: 100 });
   const offset = intParam(url, "offset", { fallback: 0 });
 
-  const projects = await listProjects(session.organizationId, { estado, archived, limit, offset });
+  const projects = await listProjects(session.organizationId, {
+    estado,
+    archived,
+    assignedUserId: canManageTeam(session.role) ? undefined : session.userId,
+    limit,
+    offset,
+  });
   return Response.json({ projects });
 });
 

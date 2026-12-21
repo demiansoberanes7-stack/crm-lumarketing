@@ -43,6 +43,8 @@ export function ensureAdvisorPortalSchema(): Promise<void> {
       await db.execute(sql`ALTER TABLE advisor_portal ADD COLUMN IF NOT EXISTS public_email varchar(255)`);
       await db.execute(sql`ALTER TABLE advisor_portal ADD COLUMN IF NOT EXISTS phone varchar(64)`);
       await db.execute(sql`ALTER TABLE advisor_portal ADD COLUMN IF NOT EXISTS bio text`);
+      await db.execute(sql`ALTER TABLE advisor_portal ADD COLUMN IF NOT EXISTS visit_address varchar(255)`);
+      await db.execute(sql`ALTER TABLE advisor_portal ADD COLUMN IF NOT EXISTS social_links jsonb NOT NULL DEFAULT '{}'::jsonb`);
       await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS advisor_portal_web_link_token_hash_uq ON advisor_portal (web_link_token_hash)`);
     })().catch((error) => {
       ready = null;

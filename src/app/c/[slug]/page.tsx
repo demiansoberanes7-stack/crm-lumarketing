@@ -88,7 +88,7 @@ export default async function AdvisorCatalogPage({ params, searchParams }: {
         const link = whatsappLink(snapshot, product.name, product.code);
         return <article className={styles.card} key={product.id}>
           {product.imageUrl ? <Image className={styles.productImage} src={product.imageUrl} alt={product.name} width={960} height={640} unoptimized /> : <div className={styles.imagePlaceholder}>Propiedad</div>}
-          <div className={styles.cardBody}><p className={styles.cardType}>{[product.propertyType || (product.type === "inmueble" ? "PROPIEDAD" : "PRODUCTO"), product.operation, product.code].filter(Boolean).join(" · ")}</p><h3>{product.name}</h3>{product.owner && <p className={styles.cardDescription}>Propiedad de {product.owner}</p>}{product.shortDescription && <p className={styles.cardDescription}>{product.shortDescription}</p>}<div className={styles.cardFooter}><strong>{formatMoneyCents(product.priceCents, product.currency) ?? "Consultar"}</strong>{link && <a href={link} target="_blank" rel="noreferrer">Consultar ↗</a>}</div></div>
+          <div className={styles.cardBody}><p className={styles.cardType}>{[product.propertyType || (product.type === "inmueble" ? "PROPIEDAD" : "PRODUCTO"), product.operation, product.code].filter(Boolean).join(" · ")}</p><h3>{product.name}</h3>{product.shortDescription && <p className={styles.cardDescription}>{product.shortDescription}</p>}<div className={styles.cardFooter}><strong>{formatMoneyCents(product.priceCents, product.currency) ?? "Consultar"}</strong>{link && <a href={link} target="_blank" rel="noreferrer">Consultar ↗</a>}</div></div>
         </article>;
       })}</div> : <p className={styles.empty}>Aún no hay publicaciones disponibles en este catálogo.</p>}
     </section>

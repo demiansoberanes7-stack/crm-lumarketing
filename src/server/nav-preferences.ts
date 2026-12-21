@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { isInboxTab } from "@/lib/channels";
 import {
   EMPTY_NAV_PREFERENCES,
+  ADVISOR_SETTINGS_MODULES,
   NAV,
   NAV_FOOTER,
   type NavPreferences,
@@ -10,7 +11,7 @@ import {
 import { getDb, schema } from "@/lib/db";
 
 const KEY = "navPreferences";
-const VALID_HREFS = new Set([...NAV, ...NAV_FOOTER].map((item) => item.href));
+const VALID_HREFS = new Set([...NAV, ...NAV_FOOTER, ...ADVISOR_SETTINGS_MODULES].map((item) => item.href));
 
 function parseMetadata(metadata: string | null): Record<string, unknown> {
   if (!metadata) return {};

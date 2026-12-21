@@ -49,6 +49,8 @@ export async function saveAdvisorPortal(organizationId: string, input: AdvisorPo
       publicEmail: input.publicEmail || null,
       phone: input.phone || null,
       bio: input.bio || null,
+      visitAddress: input.visitAddress || null,
+      socialLinks: input.socialLinks,
       showProperties: input.showProperties,
       showProducts: input.showProducts,
       updatedAt: new Date(),

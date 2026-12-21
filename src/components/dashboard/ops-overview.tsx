@@ -277,7 +277,7 @@ export function OpsOverview({
                   >
                     <span className={cn(
                       "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
-                      item.kind === "agente" ? "bg-brand-tint text-brand-text" : item.kind === "etapa" ? "bg-info-tint text-info" : "bg-success-tint text-success-text"
+                      item.kind === "agente" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : item.kind === "etapa" ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300" : "bg-sky-100 text-sky-900 dark:bg-sky-950/60 dark:text-sky-300"
                     )}>
                       {item.kind === "agente" ? <Sparkles className="h-4 w-4" /> : item.kind === "etapa" ? <ArrowRightLeft className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
                     </span>

@@ -235,6 +235,7 @@ export type SourceValue =
   | "referido"
   | "conocido"
   | "compra"
+  | "landing"
   | "otro";
 
 export type SourceDto = {

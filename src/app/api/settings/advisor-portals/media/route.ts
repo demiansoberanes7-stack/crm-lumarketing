@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { nanoid } from "nanoid";
-import { withPermission } from "@/lib/api";
+import { withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { sniffProductImage } from "@/lib/product-images";
 import { mediaRootDir } from "@/server/media-path";
 import { writeOptimizedWebp } from "@/server/media-optimization";
@@ -10,6 +10,8 @@ export const dynamic = "force-dynamic";
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export const POST = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   const declaredLength = Number(req.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BYTES + 512 * 1024) {
     return Response.json({ error: { message: "La imagen no puede superar 5 MB." } }, { status: 413 });

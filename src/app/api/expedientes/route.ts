@@ -6,6 +6,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 import { validateProjectMember } from "@/server/projects/members";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,11 @@ export const GET = withPermission("expedientes:access", async (session) => {
       eq(schema.member.organizationId, session.organizationId)
     ))
     .leftJoin(schema.user, eq(schema.user.id, schema.member.userId))
-    .where(scoped(schema.expediente.organizationId, session.organizationId));
+    .where(scoped(
+      schema.expediente.organizationId,
+      session.organizationId,
+      canManageTeam(session.role) ? undefined : eq(schema.expediente.assignedUserId, session.userId)
+    ));
   const dossiers = rows.map(({ dossier, assignedUserName }) => ({ ...dossier, assignedUserName }));
   return Response.json({ dossiers });
 });
@@ -45,7 +50,7 @@ export const POST = withPermission("expedientes:access", async (session, req: Re
     title: body.data.title,
     status: "abierto",
     createdBy: session.userId,
-    assignedUserId: body.data.assignedUserId ?? null,
+    assignedUserId: canManageTeam(session.role) ? body.data.assignedUserId ?? null : session.userId,
   });
   return Response.json({ ok: true, id }, { status: 201 });
 });

@@ -20,23 +20,27 @@ export async function validateExpedienteOwner(input: {
   organizationId: string;
   scope: ExpedienteScope;
   ownerId: string;
+  access?: { userId: string; admin: boolean };
 }): Promise<boolean> {
   await ensureExpedientesSchema();
   const db = getDb();
   if (input.scope === "expediente") {
-    const rows = await db.select({ id: schema.expediente.id }).from(schema.expediente)
+    const rows = await db.select({ id: schema.expediente.id, assignedUserId: schema.expediente.assignedUserId }).from(schema.expediente)
       .where(scoped(schema.expediente.organizationId, input.organizationId, eq(schema.expediente.id, input.ownerId))).limit(1);
-    return Boolean(rows[0]);
+    return Boolean(rows[0] && (!input.access || input.access.admin || rows[0].assignedUserId === input.access.userId));
   }
   if (input.scope === "cliente") {
-    const rows = await db.select({ id: schema.contact.id }).from(schema.contact)
+    const rows = await db.select({ id: schema.contact.id, assignedUserId: schema.contact.assignedUserId }).from(schema.contact)
       .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, input.ownerId))).limit(1);
-    return Boolean(rows[0]);
+    return Boolean(rows[0] && (!input.access || input.access.admin || rows[0].assignedUserId === input.access.userId));
   }
   await ensureRentasSchema();
-  const rows = await db.select({ id: schema.rentalContract.id }).from(schema.rentalContract)
+  const rows = await db.select({ id: schema.rentalContract.id, assignedUserId: schema.rentalContract.assignedUserId, contactAssignedUserId: schema.contact.assignedUserId })
+    .from(schema.rentalContract)
+    .leftJoin(schema.contact, eq(schema.contact.id, schema.rentalContract.contactId))
     .where(scoped(schema.rentalContract.organizationId, input.organizationId, eq(schema.rentalContract.id, input.ownerId))).limit(1);
-  return Boolean(rows[0]);
+  const row = rows[0];
+  return Boolean(row && (!input.access || input.access.admin || row.assignedUserId === input.access.userId || row.contactAssignedUserId === input.access.userId));
 }
 
 export async function listExpedienteFolders(input: {

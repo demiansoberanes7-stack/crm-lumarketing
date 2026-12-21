@@ -8,6 +8,7 @@ import { scoped } from "@/lib/db/tenant";
 import { resolveMediaFile } from "@/server/media-path";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 import { ensureExpedienteFolderPath, validateExpedienteOwner, type ExpedienteScope } from "@/server/expedientes/folders";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export const GET = withPermission("expedientes:access", async (session, req: Req
   const scope = url.searchParams.get("scope") ?? "";
   const ownerId = url.searchParams.get("ownerId") ?? "";
   if (all) {
+    if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede listar todos los documentos.");
     const documents = await getDb()
       .select({
         id: schema.expedienteDocumento.id,
@@ -50,7 +52,7 @@ export const GET = withPermission("expedientes:access", async (session, req: Req
   if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
     return apiError(422, "invalid_scope", "Scope u ownerId inválidos");
   }
-  if (!(await validateExpedienteOwner({ organizationId: session.organizationId, scope: scope as ExpedienteScope, ownerId }))) {
+  if (!(await validateExpedienteOwner({ organizationId: session.organizationId, scope: scope as ExpedienteScope, ownerId, access: { userId: session.userId, admin: canManageTeam(session.role) } }))) {
     return apiError(404, "owner_not_found", "No se encontró el cliente, contrato o expediente.");
   }
   const docs = await getDb()
@@ -91,7 +93,7 @@ export const POST = withPermission("expedientes:access", async (session, req: Re
   if (!(SCOPES as readonly string[]).includes(scope) || !ownerId) {
     return apiError(422, "invalid_scope", "Scope u ownerId inválidos");
   }
-  if (!(await validateExpedienteOwner({ organizationId: session.organizationId, scope: scope as ExpedienteScope, ownerId }))) {
+  if (!(await validateExpedienteOwner({ organizationId: session.organizationId, scope: scope as ExpedienteScope, ownerId, access: { userId: session.userId, admin: canManageTeam(session.role) } }))) {
     return apiError(404, "owner_not_found", "No se encontró el cliente, contrato o expediente.");
   }
   let safeFolder = "";

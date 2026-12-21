@@ -111,7 +111,6 @@ export function renderThemeHtml(
         <p class="property-status">${escapeHtml(property.operation ?? property.status ?? "Disponible")}</p>
         <h3>${escapeHtml(property.name)}</h3>
         <p class="property-zone">${escapeHtml([property.zone, property.code].filter(Boolean).join(" · "))}</p>
-        ${property.owner ? `<p class="property-owner">Propiedad de ${escapeHtml(property.owner)}</p>` : ""}
         <div class="property-meta"><span>${escapeHtml(property.propertyType || (property.type === "inmueble" ? "Propiedad" : "Producto"))}</span>${property.surfaceM2 !== null ? `<span>${escapeHtml(String(property.surfaceM2))} m²</span>` : ""}</div>
         <strong class="property-price">${escapeHtml((property.priceCents / 100).toLocaleString("es-MX"))} ${escapeHtml(property.currency)}</strong>
         ${contactUrl ? `<a class="button" href="${escapeHtml(contactUrl)}">Consultar</a>` : ""}

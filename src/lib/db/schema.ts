@@ -1692,6 +1692,8 @@ export const advisorPortal = pgTable(
     publicEmail: varchar("public_email", { length: 255 }),
     phone: varchar("phone", { length: 64 }),
     bio: text("bio"),
+    visitAddress: varchar("visit_address", { length: 255 }),
+    socialLinks: jsonb("social_links").$type<{ facebook: string | null; instagram: string | null; tiktok: string | null }>().notNull().default(sql`'{}'::jsonb`),
     showProperties: boolean("show_properties").notNull().default(true),
     showProducts: boolean("show_products").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),

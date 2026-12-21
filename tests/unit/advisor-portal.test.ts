@@ -65,10 +65,13 @@ describe("advisor portal public links", () => {
     expect(landing).toContain("/advisor-web-template/index.html?catalog=");
     expect(template).toContain("catalogUrl");
     expect(template).toContain("snapshot.properties");
-    expect(template).toContain("item.owner");
     expect(template).toContain("snapshot.advisor?.photoUrl");
+    expect(template).not.toContain("Propiedad de");
+    expect(webSettings).toContain("const shortNameSlug = advisorPortalSlug(selected.name || selected.email)");
+    expect(landing).toContain("openGraph:");
     const listTemplate = readFileSync(new URL("../../public/advisor-web-template/properties.js", import.meta.url), "utf8");
-    expect(listTemplate).toContain("item.owner");
-    expect(listTemplate).toContain("property-owner");
+    expect(listTemplate).not.toContain("Propiedad de");
+    const resolver = readFileSync(new URL("../../src/server/advisor-catalog/resolve.ts", import.meta.url), "utf8");
+    expect(resolver).toContain("propietario|owner|dueño|dueno");
   });
 });

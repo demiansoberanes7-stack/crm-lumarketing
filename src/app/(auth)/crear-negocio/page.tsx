@@ -45,7 +45,7 @@ export default function CreateBusinessPage() {
       );
       return;
     }
-    router.push("/inbox");
+    router.push("/dashboard");
     router.refresh();
   }
 

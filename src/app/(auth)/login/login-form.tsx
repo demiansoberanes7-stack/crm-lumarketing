@@ -50,7 +50,7 @@ export function LoginForm({ signup }: { signup: SignupOffer }) {
     const callbackURL = new URLSearchParams(window.location.search).get("callbackURL");
     const safeCallback = callbackURL && new URL(callbackURL, window.location.origin).origin === window.location.origin
       ? callbackURL
-      : "/inbox";
+      : "/dashboard";
     router.push(safeCallback);
     router.refresh();
   }

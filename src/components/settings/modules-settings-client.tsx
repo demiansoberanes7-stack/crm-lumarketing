@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { EMPTY_NAV_PREFERENCES, ROLE_VISIBILITY_OPTIONS, navSectionsFor, type NavPreferences, type NavRoleVisibility } from "@/config/nav";
+import { ADVISOR_SETTINGS_MODULES, EMPTY_NAV_PREFERENCES, ROLE_VISIBILITY_OPTIONS, navSectionsFor, type NavPreferences, type NavRoleVisibility } from "@/config/nav";
 import { CHANNEL_LABEL, INBOX_TABS, type Channel, type InboxTab } from "@/lib/channels";
 
 export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: boolean; availableChannels: Channel[] }) {
@@ -70,6 +70,15 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
       else roleVisibility[href] = visibility;
       return { ...current, roleVisibility };
     });
+    setSaved(false);
+  }
+
+  function setAdvisorModuleEnabled(href: string, enabled: boolean) {
+    setPreferences((current) => ({
+      ...current,
+      hidden: enabled ? current.hidden.filter((item) => item !== href) : current.hidden,
+      roleVisibility: { ...current.roleVisibility, [href]: enabled ? "member" : "admin" },
+    }));
     setSaved(false);
   }
 
@@ -211,6 +220,27 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
           </Card>
         ))}
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Configuración disponible para asesores</CardTitle>
+          <CardDescription>Activa cada pestaña para miembros y asesores. Solo aparecerá cuando el rol autorizado la tenga habilitada.</CardDescription>
+        </CardHeader>
+        <CardContent className="divide-y">
+          {ADVISOR_SETTINGS_MODULES.map((item) => {
+            const available = !item.agendaOnly || agenda;
+            const visibility = preferences.roleVisibility[item.href] ?? "admin";
+            const enabledForAdvisors = !preferences.hidden.includes(item.href) && visibility !== "admin";
+            return <div key={item.href} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(150px,220px)_minmax(150px,190px)] sm:items-center">
+              <label className="flex min-w-0 items-start gap-3">
+                <input type="checkbox" checked={enabledForAdvisors} disabled={!available || !loaded} onChange={(event) => setAdvisorModuleEnabled(item.href, event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-primary" aria-label={`Habilitar ${item.label} para asesores`} />
+                <span className="min-w-0"><span className="block truncate text-sm font-medium">{item.label}</span><span className="block text-xs text-muted-foreground">{available ? item.href : "No disponible en esta instancia."}</span></span>
+              </label>
+              <span className="text-xs text-muted-foreground sm:col-span-2">{enabledForAdvisors ? "Visible para asesores al guardar." : "Actualmente solo administración puede abrirlo."}</span>
+            </div>;
+          })}
+        </CardContent>
+      </Card>
 
       {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
       {saved && <p role="status" className="text-sm text-success-text">Configuración guardada.</p>}

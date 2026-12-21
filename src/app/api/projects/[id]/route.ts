@@ -6,13 +6,14 @@ import { scoped } from "@/lib/db/tenant";
 import { getProject, archiveProject, unarchiveProject, deleteProject } from "@/server/projects/service";
 import { validateProjectMember } from "@/server/projects/members";
 import { projectErrorResponse } from "@/server/projects/errors";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
 /** GET — obtener proyecto con etapa actual */
 export const GET = withAuth(async (session, _req, { params }) => {
   const { id } = await params;
-  const project = await getProject(session.organizationId, id);
+  const project = await getProject(session.organizationId, id, canManageTeam(session.role) ? undefined : session.userId);
   if (!project) return apiError(404, "not_found", "Proyecto no encontrado");
   return Response.json({ project });
 });
@@ -20,6 +21,9 @@ export const GET = withAuth(async (session, _req, { params }) => {
 /** POST — archivar / desarchivar proyecto */
 export const POST = withAuth(async (session, req: Request, { params }) => {
   const { id } = await params;
+  if (!canManageTeam(session.role) && !await getProject(session.organizationId, id, session.userId)) {
+    return apiError(404, "not_found", "Proyecto no encontrado");
+  }
   const body = await parseBody(req, z.object({
     action: z.enum(["archive", "unarchive"]),
   }).strict());
@@ -37,6 +41,9 @@ export const POST = withAuth(async (session, req: Request, { params }) => {
 
 export const PATCH = withAuth(async (session, req: Request, { params }) => {
   const { id } = await params;
+  if (!canManageTeam(session.role) && !await getProject(session.organizationId, id, session.userId)) {
+    return apiError(404, "not_found", "Proyecto no encontrado");
+  }
   const body = await parseBody(req, z.object({
     name: z.string().trim().min(1).max(255).optional(),
     contactId: z.string().min(1).nullable().optional(),
@@ -48,6 +55,9 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
     assignedUserId: z.string().min(1).nullable().optional(),
   }).strict());
   if (!body.ok) return body.response;
+  if (!canManageTeam(session.role) && body.data.assignedUserId !== undefined) {
+    return apiError(403, "forbidden", "Solo administración puede cambiar al responsable del proyecto.");
+  }
   const db = getDb();
   try { await validateProjectMember(session.organizationId, body.data.assignedUserId); }
   catch (error) { return projectErrorResponse(error); }
@@ -63,6 +73,9 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
 /** DELETE — eliminar proyecto archivado */
 export const DELETE = withAuth(async (session, _req: Request, { params }) => {
   const { id } = await params;
+  if (!canManageTeam(session.role) && !await getProject(session.organizationId, id, session.userId)) {
+    return apiError(404, "not_found", "Proyecto no encontrado");
+  }
   try {
     const result = await deleteProject(session.organizationId, id);
     return Response.json(result);

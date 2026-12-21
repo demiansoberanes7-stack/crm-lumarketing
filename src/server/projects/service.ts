@@ -192,7 +192,7 @@ export async function createProject(
 }
 
 /** Obtener proyecto con etapa actual */
-export async function getProject(organizationId: string, projectId: string) {
+export async function getProject(organizationId: string, projectId: string, assignedUserId?: string) {
   const db = getDb();
   const rows = await db
     .select()
@@ -201,7 +201,8 @@ export async function getProject(organizationId: string, projectId: string) {
       scoped(
         schema.project.organizationId,
         organizationId,
-        eq(schema.project.id, projectId)
+        eq(schema.project.id, projectId),
+        assignedUserId ? eq(schema.project.assignedUserId, assignedUserId) : undefined
       )
     )
     .limit(1);
@@ -226,12 +227,15 @@ export async function getProjectStages(organizationId: string) {
 /** Listar proyectos */
 export async function listProjects(
   organizationId: string,
-  opts?: { estado?: string; archived?: boolean; limit?: number; offset?: number }
+  opts?: { estado?: string; archived?: boolean; assignedUserId?: string; limit?: number; offset?: number }
 ) {
   const db = getDb();
   const conditions = [scoped(schema.project.organizationId, organizationId)];
   if (opts?.estado) {
     conditions.push(eq(schema.project.estado, opts.estado));
+  }
+  if (opts?.assignedUserId) {
+    conditions.push(eq(schema.project.assignedUserId, opts.assignedUserId));
   }
   if (opts?.archived !== undefined) {
     if (opts.archived) {

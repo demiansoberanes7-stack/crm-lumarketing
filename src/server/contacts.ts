@@ -127,6 +127,7 @@ export type ContactSourceValue =
   | "referido"
   | "conocido"
   | "compra"
+  | "landing"
   | "otro";
 
 export type CreateContactInput = {

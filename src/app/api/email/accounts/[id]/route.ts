@@ -1,4 +1,4 @@
-import { withOwner, parseBody, apiError } from "@/lib/api";
+import { withPermission, requireAdvisorSettingsModule, parseBody, apiError } from "@/lib/api";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -11,7 +11,9 @@ export const dynamic = "force-dynamic";
 type _Params = { params: Promise<{ id: string }> };
 
 /** DELETE — eliminar cuenta de email */
-export const DELETE = withOwner(async (session, _req, { params }) => {
+export const DELETE = withPermission("settings:access", async (session, _req, { params }) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/email");
+  if (blocked) return blocked;
   const { id } = await params;
   await deleteEmailAccount(session.organizationId, id);
   return Response.json({ ok: true });
@@ -41,7 +43,9 @@ const patchSchema = z
     "Faltan los datos de la cuenta (o manda solo `enabled`)"
   );
 
-export const PATCH = withOwner(async (session, req: Request, { params }: _Params) => {
+export const PATCH = withPermission("settings:access", async (session, req: Request, { params }: _Params) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/email");
+  if (blocked) return blocked;
   const { id } = await params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;

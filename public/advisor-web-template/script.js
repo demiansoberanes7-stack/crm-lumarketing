@@ -64,11 +64,12 @@ if (watsiTabs.length) {
 
 const arrowIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
 const catalogUrl = new URLSearchParams(window.location.search).get('catalog');
+const leadUrl = catalogUrl ? `${catalogUrl}/lead` : null;
 const escapeTemplateHtml = value => String(value ?? '').replace(/[&<>\"]/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[character]));
 const formatCatalogPrice = item => item.priceCents == null ? 'Consultar' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: item.currency || 'MXN', maximumFractionDigits: 0 }).format(item.priceCents / 100);
 const invGrid = document.getElementById('watsi-inventory-grid');
 if (invGrid && catalogUrl) {
-  fetch(catalogUrl, { cache: 'no-store' })
+  fetch(catalogUrl)
     .then(async response => response.ok ? await response.json() : null)
     .then(snapshot => {
       if (!snapshot || !Array.isArray(snapshot.properties)) throw new Error('No se pudo leer el catálogo.');
@@ -84,24 +85,65 @@ if (invGrid && catalogUrl) {
       const description = document.querySelector('.watsi-desc');
       if (lead) lead.textContent = snapshot.branding?.subtitle || snapshot.branding?.description || `Explora el inventario de ${advisorName}.`;
       if (description) description.textContent = snapshot.branding?.description || 'Propiedades disponibles, actualizadas automáticamente desde el CRM.';
+      const bio = document.querySelector('[data-advisor-bio]');
+      if (bio) bio.textContent = snapshot.advisor?.bio || snapshot.branding?.description || `Asesoría personalizada con ${advisorName}.`;
       document.title = `${headline} | ${advisorName}`;
 
       const logo = document.querySelector('[data-business-logo]');
       if (logo && snapshot.branding?.logoUrl) logo.src = snapshot.branding.logoUrl;
+      const footerLogo = document.querySelector('[data-footer-logo]');
+      if (footerLogo && snapshot.branding?.logoUrl) footerLogo.src = snapshot.branding.logoUrl;
       const hero = document.querySelector('[data-business-hero]');
-      if (hero && snapshot.advisor?.photoUrl) hero.src = snapshot.advisor.photoUrl;
+      if (hero) hero.src = snapshot.advisor?.photoUrl || 'assets/hero-person.png';
       const advisor = document.querySelector('[data-advisor-name]');
       if (advisor) advisor.textContent = advisorName;
+      const advisorFooterName = document.querySelector('[data-advisor-name-footer]');
+      if (advisorFooterName) advisorFooterName.textContent = advisorName;
+      const year = document.querySelector('[data-current-year]');
+      if (year) year.textContent = String(new Date().getFullYear());
       const count = document.querySelector('[data-property-count]');
       if (count) count.textContent = String(snapshot.properties.length);
       const countLabel = document.querySelector('[data-property-count-label]');
       if (countLabel) countLabel.textContent = `${snapshot.properties.length} propiedades`;
+      const visitAddress = document.querySelector('[data-visit-address]');
+      if (visitAddress) visitAddress.textContent = snapshot.advisor?.visitAddress || '';
       const contactDigits = String(snapshot.whatsapp?.number || '').replace(/\D/g, '');
       const contactUrl = contactDigits.length >= 10
         ? `https://wa.me/${contactDigits}?text=${encodeURIComponent('Hola, me interesa conocer las propiedades disponibles.')}`
         : snapshot.advisor?.email ? `mailto:${snapshot.advisor.email}`
           : snapshot.advisor?.phone ? `tel:${String(snapshot.advisor.phone).replace(/[^\d+]/g, '')}` : '#contacto';
-      document.querySelectorAll('.nav-cta, .whatsapp-float').forEach(link => link.setAttribute('href', contactUrl));
+      document.querySelectorAll('.nav-cta, .whatsapp-float, .detail-contact').forEach(link => link.setAttribute('href', contactUrl));
+      const socials = snapshot.advisor?.socialLinks || {};
+      for (const [key, url] of Object.entries({ facebook: socials.facebook, instagram: socials.instagram, tiktok: socials.tiktok })) {
+        const link = document.querySelector(`[data-social-${key}]`);
+        if (!link) continue;
+        if (url) {
+          link.href = url;
+          link.target = '_blank';
+          link.rel = 'noreferrer noopener';
+          link.hidden = false;
+        } else {
+          link.hidden = true;
+        }
+      }
+      for (const [selector, url] of [
+        ['[data-social-email]', snapshot.advisor?.email ? `mailto:${snapshot.advisor.email}` : ''],
+        ['[data-advisor-phone]', snapshot.advisor?.phone ? `tel:${String(snapshot.advisor.phone).replace(/[^\d+]/g, '')}` : ''],
+        ['[data-advisor-email]', snapshot.advisor?.email ? `mailto:${snapshot.advisor.email}` : ''],
+        ['[data-visit-phone]', snapshot.advisor?.phone ? `tel:${String(snapshot.advisor.phone).replace(/[^\d+]/g, '')}` : ''],
+        ['[data-visit-email]', snapshot.advisor?.email ? `mailto:${snapshot.advisor.email}` : ''],
+      ]) {
+        const link = document.querySelector(selector);
+        if (!link) continue;
+        if (url) {
+          link.href = url;
+          link.hidden = false;
+          if (selector.includes('phone')) link.textContent = snapshot.advisor.phone;
+          else if (selector.includes('email')) link.textContent = snapshot.advisor.email;
+        } else {
+          link.hidden = true;
+        }
+      }
       const propertiesUrl = `properties.html?catalog=${encodeURIComponent(catalogUrl)}`;
       document.querySelectorAll('a[href="properties.html"]').forEach(link => link.setAttribute('href', propertiesUrl));
       const contactDetails = document.querySelector('.contact-details');
@@ -120,18 +162,13 @@ if (invGrid && catalogUrl) {
         const title = item.name || 'Propiedad';
         const subtitle = [item.operation, item.zone, item.code].filter(Boolean).join(' · ');
         const detailUrl = `${propertiesUrl}#${encodeURIComponent(item.id)}`;
-        const owner = item.owner ? `<p class="watsi-dev-owner">Propiedad de ${escapeTemplateHtml(item.owner)}</p>` : '';
-        return `<article class="watsi-dev-card"><a href="${escapeTemplateHtml(detailUrl)}"><div class="watsi-dev-media"><img src="${escapeTemplateHtml(item.imageUrl || 'assets/hero.png')}" alt="${escapeTemplateHtml(title)}" loading="lazy"></div><h3>${escapeTemplateHtml(title)}</h3><p>${escapeTemplateHtml(subtitle || item.type || '')} · ${escapeTemplateHtml(formatCatalogPrice(item))}</p>${owner}<span class="watsi-dev-link">Ver detalle ${arrowIcon}</span></a></article>`;
+        return `<article class="watsi-dev-card"><a href="${escapeTemplateHtml(detailUrl)}"><div class="watsi-dev-media"><img src="${escapeTemplateHtml(item.imageUrl || 'assets/hero.png')}" alt="${escapeTemplateHtml(title)}" loading="lazy" decoding="async"></div><h3>${escapeTemplateHtml(title)}</h3><p>${escapeTemplateHtml(subtitle || item.type || '')} · ${escapeTemplateHtml(formatCatalogPrice(item))}</p><span class="watsi-dev-link">Ver detalle ${arrowIcon}</span></a></article>`;
       }).join('');
     })
     .catch(() => { invGrid.innerHTML = '<p class="watsi-inventory-loading">No se pudo cargar el inventario de la instancia. Recarga la página para intentar de nuevo.</p>'; });
 } else if (invGrid) {
   invGrid.innerHTML = '<p class="watsi-inventory-loading">Abre la web desde el enlace publicado en el CRM para cargar el inventario.</p>';
 }
-
-const menu = document.querySelector('.nav');
-document.querySelector('.menu-toggle').addEventListener('click', (event) => { const open = menu.classList.toggle('open'); event.currentTarget.setAttribute('aria-expanded', open); });
-document.querySelectorAll('.nav a').forEach(link => link.addEventListener('click', () => menu.classList.remove('open')));
 
 const galleryImages = [...document.querySelectorAll('.gallery-item img')].map(image => image.src);
 let galleryIndex = 0;
@@ -170,51 +207,31 @@ if (teamGrid) {
     .catch(() => {});
 }
 
-const mapToggleBtn = document.getElementById('map-toggle-btn');
-const zoneDrawer = document.getElementById('zone-map-drawer');
-const zoneInput = document.getElementById('zona-interes');
-const zoneFrame = document.getElementById('zone-map-frame');
-if (mapToggleBtn && zoneDrawer) {
-  mapToggleBtn.addEventListener('click', () => {
-    const isHidden = zoneDrawer.hasAttribute('hidden');
-    if (isHidden) {
-      zoneDrawer.removeAttribute('hidden');
-      mapToggleBtn.textContent = 'Ocultar mapa ▴';
-      mapToggleBtn.setAttribute('aria-expanded', 'true');
-    } else {
-      zoneDrawer.setAttribute('hidden', '');
-      mapToggleBtn.textContent = 'Ver mapa desplegable de zonas ▾';
-      mapToggleBtn.setAttribute('aria-expanded', 'false');
-    }
-  });
-  zoneDrawer.querySelectorAll('.zone-chips button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (zoneInput) zoneInput.value = btn.dataset.zone || '';
-      if (zoneFrame && btn.dataset.bbox) {
-        zoneFrame.src = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(btn.dataset.bbox)}&layer=mapnik`;
-      }
-    });
-  });
-}
-
-document.querySelector('#contact-form').addEventListener('submit', async event => {
+document.querySelector('#contact-form')?.addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const status = form.querySelector('.form-status');
+  if (!leadUrl) {
+    status.textContent = 'No se pudo identificar el catálogo del asesor. Abre el formulario desde la web publicada.';
+    return;
+  }
   status.textContent = 'Enviando solicitud...';
   const payload = Object.fromEntries(new FormData(form).entries());
   try {
-    const res = await fetch('/api/contacto', {
+    const res = await fetch(leadUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    const data = await res.json();
-    status.textContent = data.message || 'Gracias. Tu solicitud ha sido enviada.';
-    if (res.ok) form.reset();
-  } catch {
-    status.textContent = 'Gracias. Tu mensaje ha sido enviado.';
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      status.textContent = data?.error?.message || 'No se pudo enviar la solicitud. Revisa tus datos e intenta de nuevo.';
+      return;
+    }
+    status.textContent = data?.message || 'Gracias. Tu solicitud quedó registrada y el asesor te contactará.';
     form.reset();
+  } catch {
+    status.textContent = 'No se pudo conectar con el CRM. Intenta de nuevo en unos momentos.';
   }
 });
 

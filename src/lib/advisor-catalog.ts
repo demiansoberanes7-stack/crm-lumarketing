@@ -31,7 +31,6 @@ export type CatalogSnapshotProduct = {
   zone: string | null;
   operation: string | null;
   surfaceM2: number | null;
-  owner: string | null;
   featured: boolean;
   shortDescription: string | null;
   description: string | null;
@@ -53,6 +52,8 @@ export type AdvisorCatalogSnapshot = {
     email: string | null;
     phone: string | null;
     bio: string | null;
+    visitAddress: string | null;
+    socialLinks: { facebook: string | null; instagram: string | null; tiktok: string | null };
     slug: string;
     photoUrl: string | null;
   };

@@ -18,12 +18,13 @@ export type PropertyLocation = {
   codigoPostal: string;
   latitud: string;
   longitud: string;
+  googleMapsUrl: string;
 };
 
 export const EMPTY_LOCATION: PropertyLocation = {
   pais: "", estado: "", municipio: "", ciudad: "", colonia: "",
   calle: "", numeroExterior: "", numeroInterior: "", codigoPostal: "",
-  latitud: "", longitud: "",
+  latitud: "", longitud: "", googleMapsUrl: "",
 };
 
 type NominatimResult = {
@@ -48,6 +49,7 @@ function locationFromResult(result: NominatimResult): PropertyLocation {
     codigoPostal: address.postcode ?? "",
     latitud: result.lat,
     longitud: result.lon,
+    googleMapsUrl: "",
   };
 }
 
@@ -105,7 +107,7 @@ export function LocationPicker({
       const payload = await response.json() as NominatimResult | NominatimResult[];
       const data = Array.isArray(payload) ? payload : [payload];
       if (mapUrl && data[0]) {
-        choose(data[0]);
+        choose(data[0], raw);
         setMessage("Ubicación cargada. Puedes editar manualmente cualquiera de los campos.");
         return;
       }
@@ -118,10 +120,16 @@ export function LocationPicker({
     }
   }
 
-  function choose(result: NominatimResult) {
-    onChange(locationFromResult(result));
+  function choose(result: NominatimResult, originalMapsUrl = "") {
+    const location = locationFromResult(result);
+    const originalUrl = originalMapsUrl || (isGoogleMapsUrl(query) ? query.trim() : location.googleMapsUrl);
+    onChange({ ...location, googleMapsUrl: originalUrl });
     setResults([]);
     setQuery(result.display_name.split(",").slice(0, 2).join(",").trim());
+  }
+
+  function updateAddress(next: PropertyLocation) {
+    onChange({ ...next, googleMapsUrl: "" });
   }
 
   const hasPoint = Boolean(value.latitud && value.longitud);
@@ -162,11 +170,12 @@ export function LocationPicker({
       </ul>}
       {hasPoint && <iframe title="Mapa de la propiedad" src={mapSrc} className="h-48 w-full rounded-lg border" loading="lazy" />}
       <div className="grid gap-2 sm:grid-cols-2">
-        <div className="space-y-1"><Label htmlFor="ub-estado">Estado</Label><Input id="ub-estado" value={value.estado} onChange={(e) => onChange({ ...value, estado: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-ciudad">Ciudad</Label><Input id="ub-ciudad" value={value.ciudad} onChange={(e) => onChange({ ...value, ciudad: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-colonia">Colonia / fraccionamiento</Label><Input id="ub-colonia" value={value.colonia} onChange={(e) => onChange({ ...value, colonia: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-calle">Calle</Label><Input id="ub-calle" value={value.calle} onChange={(e) => onChange({ ...value, calle: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-cp">Código postal</Label><Input id="ub-cp" value={value.codigoPostal} onChange={(e) => onChange({ ...value, codigoPostal: e.target.value })} /></div>
+        <div className="space-y-1"><Label htmlFor="ub-estado">Estado</Label><Input id="ub-estado" value={value.estado} onChange={(e) => updateAddress({ ...value, estado: e.target.value })} /></div>
+        <div className="space-y-1"><Label htmlFor="ub-ciudad">Ciudad</Label><Input id="ub-ciudad" value={value.ciudad} onChange={(e) => updateAddress({ ...value, ciudad: e.target.value })} /></div>
+        <div className="space-y-1"><Label htmlFor="ub-colonia">Colonia / fraccionamiento</Label><Input id="ub-colonia" value={value.colonia} onChange={(e) => updateAddress({ ...value, colonia: e.target.value })} /></div>
+        <div className="space-y-1"><Label htmlFor="ub-calle">Calle</Label><Input id="ub-calle" value={value.calle} onChange={(e) => updateAddress({ ...value, calle: e.target.value })} /></div>
+        <div className="space-y-1"><Label htmlFor="ub-cp">Código postal</Label><Input id="ub-cp" value={value.codigoPostal} onChange={(e) => updateAddress({ ...value, codigoPostal: e.target.value })} /></div>
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor="ub-maps-url">Enlace original de Google Maps</Label><Input id="ub-maps-url" value={value.googleMapsUrl} onChange={(e) => onChange({ ...value, googleMapsUrl: e.target.value })} placeholder="https://maps.app.goo.gl/…" /></div>
       </div>
     </div>
   );

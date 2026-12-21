@@ -1,4 +1,4 @@
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { EmailAccountUnavailableError, syncInbox } from "@/server/email/service";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
@@ -8,7 +8,9 @@ export const dynamic = "force-dynamic";
 type _Params = { params: Promise<{ id: string }> };
 
 /** POST — sincronizar inbox IMAP */
-export const POST = withAuth(async (session, _req, { params }) => {
+export const POST = withPermission("settings:access", async (session, _req, { params }) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/email");
+  if (blocked) return blocked;
   const { id } = await params;
 
   try {

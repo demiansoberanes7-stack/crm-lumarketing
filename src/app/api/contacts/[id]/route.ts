@@ -70,7 +70,7 @@ const patchSchema = z.object({
   medium: z.unknown().optional(),
   mediumDetail: z.unknown().optional(),
   source: z
-    .enum(["anuncio", "organico", "referido", "conocido", "compra", "otro"])
+    .enum(["anuncio", "organico", "referido", "conocido", "compra", "landing", "otro"])
     .nullable()
     .optional(),
   /** Detalle de la compra: solo tiene sentido con `source = "compra"`. */

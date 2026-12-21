@@ -139,13 +139,13 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   function drawBand(target: typeof page) {
     target.drawRectangle({ x: 0, y: height - 62, width, height: 62, color: HEADER });
     const headerText = /lumark/i.test(design.headerText) ? business.companyName || "CATÁLOGO INMOBILIARIO" : design.headerText;
-    const textX = headerLogo ? margin + 58 : margin;
+    const textX = headerLogo ? margin + 104 : margin;
     const textWidth = contentWidth - (textX - margin);
     const heading = fitText(bold, safeFichaText(headerText), 10, textWidth, 7);
     const subtitle = fitText(bold, safeFichaText(design.subtitle), 14, textWidth, 8);
     if (headerLogo) {
-      const scale = Math.min(42 / headerLogo.width, 36 / headerLogo.height, 1);
-      target.drawImage(headerLogo, { x: margin, y: height - 48, width: headerLogo.width * scale, height: headerLogo.height * scale });
+      const scale = Math.min(92 / headerLogo.width, 48 / headerLogo.height, 1);
+      target.drawImage(headerLogo, { x: margin, y: height - 54, width: headerLogo.width * scale, height: headerLogo.height * scale });
     }
     target.drawText(heading.text, {
       x: textX,

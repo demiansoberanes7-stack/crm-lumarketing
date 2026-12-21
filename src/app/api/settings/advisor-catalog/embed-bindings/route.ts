@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getEnv } from "@/lib/env";
-import { apiError, parseBody, withPermission } from "@/lib/api";
+import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { advisorPortalPath, normalizeWebsiteOrigin } from "@/lib/advisor-portal";
 import { ensureAdvisorPortalSchema } from "@/server/advisor-portal/schema";
 import { getAdvisorPortal, updateAdvisorWebLink } from "@/server/advisor-portal/service";
@@ -36,10 +36,13 @@ function escapeHtmlAttribute(value: string): string {
 const noStore = { "Cache-Control": "no-store" };
 
 export const POST = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await Promise.all([ensureAdvisorPortalSchema(), ensureAdvisorCatalogSchema()]);
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
   const data = body.data;
+  if (session.role === "member" && data.userId !== session.userId) return apiError(403, "forbidden", "Solo puedes vincular tu propia web.");
 
   let allowedOrigins: string[];
   try {
@@ -115,9 +118,12 @@ export const POST = withPermission("settings:access", async (session, req: Reque
 });
 
 export const DELETE = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await Promise.all([ensureAdvisorPortalSchema(), ensureAdvisorCatalogSchema()]);
   const body = await parseBody(req, revokeSchema);
   if (!body.ok) return body.response;
+  if (session.role === "member" && body.data.userId !== session.userId) return apiError(403, "forbidden", "Solo puedes revocar tu propio vínculo.");
   const config = await getCatalogConfigByUser(session.organizationId, body.data.userId);
   if (config) {
     await revokeBindings(session.organizationId, config.id);

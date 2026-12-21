@@ -243,7 +243,7 @@ const createSchema = z.object({
   phone: z.string().trim().transform(normalizeContactPhone).optional(),
   notes: z.string().max(4000).optional(),
   source: z
-    .enum(["anuncio", "organico", "referido", "conocido", "compra", "otro"])
+     .enum(["anuncio", "organico", "referido", "conocido", "compra", "landing", "otro"])
     .optional(),
   /** Alta desde la cartera Clientes: se conserva aunque su lead se archive. */
   isCustomer: z.boolean().optional(),

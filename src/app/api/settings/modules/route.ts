@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiError, withOwner } from "@/lib/api";
-import { NAV, NAV_FOOTER } from "@/config/nav";
+import { ADVISOR_SETTINGS_MODULES, NAV, NAV_FOOTER } from "@/config/nav";
 import { isInboxTab, type InboxTab } from "@/lib/channels";
 import {
   getNavPreferences,
@@ -9,7 +9,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const VALID_HREFS = new Set([...NAV, ...NAV_FOOTER].map((item) => item.href));
+const VALID_HREFS = new Set([...NAV, ...NAV_FOOTER, ...ADVISOR_SETTINGS_MODULES].map((item) => item.href));
 
 const preferencesSchema = z.object({
   hidden: z.array(z.string()).max(50),

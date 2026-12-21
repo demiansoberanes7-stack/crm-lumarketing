@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withPermission } from "@/lib/api";
+import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { advisorPortalSlug, normalizeWhatsappNumber } from "@/lib/advisor-portal";
 import { ensureAdvisorPortalSchema } from "@/server/advisor-portal/schema";
 import { getAdvisorPortal, listAdvisorPortals, saveAdvisorPortal, updateAdvisorWebLink } from "@/server/advisor-portal/service";
@@ -28,6 +28,12 @@ const bodySchema = catalogConfigSchema.extend({
   publicEmail: z.union([z.email(), z.literal("")]).nullable().default(null),
   phone: z.string().trim().max(64).nullable().default(null),
   bio: z.string().trim().max(2000).nullable().default(null),
+  visitAddress: z.string().trim().max(255).nullable().default(null),
+  socialLinks: z.object({
+    facebook: z.string().trim().max(500).default("").refine((value) => !value || /^https?:\/\//i.test(value), "Usa un enlace HTTP(S) para Facebook."),
+    instagram: z.string().trim().max(500).default("").refine((value) => !value || /^https?:\/\//i.test(value), "Usa un enlace HTTP(S) para Instagram."),
+    tiktok: z.string().trim().max(500).default("").refine((value) => !value || /^https?:\/\//i.test(value), "Usa un enlace HTTP(S) para TikTok."),
+  }).default({ facebook: "", instagram: "", tiktok: "" }),
   showProperties: z.boolean().default(true),
   showProducts: z.boolean().default(false),
   photoPath: z.string().regex(/^advisor\/photo-advisor-[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/).nullable().default(null),
@@ -37,13 +43,18 @@ const bodySchema = catalogConfigSchema.extend({
 const noStore = { "Cache-Control": "no-store" };
 
 export const GET = withPermission("settings:access", async (session) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await Promise.all([ensureAdvisorPortalSchema(), ensureAdvisorCatalogSchema()]);
   const [members, portals] = await Promise.all([
     listProjectMembers(session.organizationId),
     listAdvisorPortals(session.organizationId),
   ]);
   const portalByUser = new Map(portals.map((portal) => [portal.userId, portal]));
-  const items = await Promise.all(members.map(async (member) => {
+  const visibleMembers = session.role === "member"
+    ? members.filter((member) => member.userId === session.userId)
+    : members;
+  const items = await Promise.all(visibleMembers.map(async (member) => {
     const [config, binding, assignment] = await Promise.all([
       getCatalogConfigByUser(session.organizationId, member.userId),
       (async () => {
@@ -82,10 +93,15 @@ export const GET = withPermission("settings:access", async (session) => {
 });
 
 export const PUT = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await Promise.all([ensureAdvisorPortalSchema(), ensureAdvisorCatalogSchema()]);
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;
   const data = body.data;
+  if (session.role === "member" && data.userId !== session.userId) {
+    return apiError(403, "forbidden", "Solo puedes publicar tu propio catálogo.");
+  }
   try {
     await validateProjectMember(session.organizationId, data.userId);
   } catch {
@@ -110,6 +126,12 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
       publicEmail: data.publicEmail || null,
       phone: data.phone,
       bio: data.bio,
+      visitAddress: data.visitAddress,
+      socialLinks: {
+        facebook: data.socialLinks.facebook || null,
+        instagram: data.socialLinks.instagram || null,
+        tiktok: data.socialLinks.tiktok || null,
+      },
       showProperties: data.showProperties,
       showProducts: data.showProducts,
     });

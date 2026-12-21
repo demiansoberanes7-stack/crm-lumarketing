@@ -130,6 +130,9 @@ export async function resolveAdvisorCatalog(options: ResolveCatalogOptions): Pro
     const image = images[product.id];
     const code = characteristic(product, ["codigo", "código", "code"]) ?? inventoryCodeFromId(product.id);
     const surface = characteristic(product, ["superficie", "m2", "m²"]);
+    const publicCharacteristics = Object.fromEntries(Object.entries(product.caracteristicas ?? {}).filter(([key]) =>
+      !/(asesor.?id|comisi[oó]n|honorario|propietario|owner|dueño|dueno|nota.?interna|observaci[oó]n.?interna|documento)/i.test(key)
+    ));
     return {
       id: product.id,
       code,
@@ -140,11 +143,10 @@ export async function resolveAdvisorCatalog(options: ResolveCatalogOptions): Pro
       zone: characteristic(product, ["zona", "ubicacion", "ubicación", "ciudad"]),
       operation: characteristic(product, ["operacion", "operación", "operation"]),
       surfaceM2: surface ? Number(surface.replace(/[^\d.]/g, "")) || null : null,
-      owner: characteristic(product, ["propietario", "dueño", "dueno", "owner"]),
       featured: false,
       shortDescription: product.shortDescription ?? null,
       description: product.description ?? null,
-      characteristics: product.caracteristicas ?? null,
+      characteristics: publicCharacteristics,
       priceCents: product.price,
       currency: product.currency ?? "MXN",
       imageUrl: image?.fichaUrl ?? image?.url ?? null,
@@ -193,6 +195,8 @@ export async function resolveAdvisorCatalog(options: ResolveCatalogOptions): Pro
         email: portal.publicEmail || null,
         phone: portal.phone || null,
         bio: portal.bio || null,
+        visitAddress: portal.visitAddress || null,
+        socialLinks: portal.socialLinks ?? { facebook: null, instagram: null, tiktok: null },
         slug: config.advisorSlug,
         photoUrl: portal.photoPath ? `/api/media/public/${options.organizationId}/${portal.photoPath}` : null,
       },

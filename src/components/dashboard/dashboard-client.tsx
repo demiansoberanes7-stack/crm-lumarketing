@@ -6,7 +6,6 @@ import dynamic from "next/dynamic";
 import {
   Building2,
   ChevronDown,
-  DollarSign,
   Factory,
   Headset,
   LineChart,
@@ -35,7 +34,6 @@ const MarketingSection = dynamic(() => import("./marketing-section").then((m) =>
 const CommercialSection = dynamic(() => import("./commercial-section").then((m) => m.CommercialSection), { ssr: false });
 const GanttSection = dynamic(() => import("./gantt-section").then((m) => m.GanttSection), { ssr: false });
 const FunnelSection = dynamic(() => import("./funnel-section").then((m) => m.FunnelSection), { ssr: false });
-const ChartTypesSection = dynamic(() => import("./chart-types-section").then((m) => m.ChartTypesSection), { ssr: false });
 
 /** Sección colapsable por departamento. */
 function Department({ id, title, icon, defaultOpen = true, children }: {
@@ -236,12 +234,7 @@ export function DashboardClient({ userName }: { userName: string }) {
 
         {/* ── DIRECCIÓN / GENERAL ─────────────── */}
         <Department id="dir" title="Dirección · General" icon={<Building2 className="h-4 w-4" />}>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <KpiCard title="Ingresos" value={formatMoney(data.payments.grossIncome)} icon={<DollarSign />} />
-            <KpiCard title="Gastos" value={formatMoney(data.expenses.total)} />
-            <KpiCard title="Resultado de caja" value={formatMoney(data.profitability.netIncome)}
-              trend={data.profitability.netIncome === 0 ? "neutral" : data.profitability.netIncome > 0 ? "up" : "down"}
-              trendValue={`${formatPercent(data.profitability.margin)} margen`} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3">
             <KpiCard title="Por Cobrar" value={formatMoney(data.receivables.totalPending)} subtitle={`${data.receivables.overdueCount} vencidos`} />
             <KpiCard title="Margen de contribución" value={formatMoney(data.margin.contribution)}
               subtitle={data.margin.contributionPct != null ? `${formatPercent(data.margin.contributionPct)} tras costos de servicio` : "Sin costos de servicio"} />
@@ -249,21 +242,11 @@ export function DashboardClient({ userName }: { userName: string }) {
           </div>
           <ProfitabilitySection data={data.profitability} />
           <ReceivablesSection data={data.receivables} />
-          <ChartTypesSection
-            byChannel={data.inbox.byChannel}
-            byMonth={data.quotes.byMonth}
-            bySource={data.contacts.bySource}
-            byStage={data.projects.projectsByStage}
-            byPriority={data.tasks.byPriority}
-            incomeByMonth={data.payments.byMonth}
-          />
         </Department>
 
         {/* ── COMERCIAL / VENTAS ───────────────── */}
         <Department id="com" title="Comercial · Ventas" icon={<ShoppingBag className="h-4 w-4" />} defaultOpen={false}>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <KpiCard title="Ticket promedio" value={formatMoney(data.quotes.avgTicket)} subtitle="cotizaciones aprobadas" />
-            <KpiCard title="Tasa de aprobación" value={formatPercent(data.quotes.approvalRate)} subtitle={`${data.quotes.approved}/${data.quotes.sent} enviadas`} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             <KpiCard title="Pipeline vigente" value={formatMoney(data.quotes.pipelineValue)} subtitle="borrador + enviadas" />
             <KpiCard title="Velocidad de cierre" value={data.velocity.avgDaysToClose > 0 ? `${data.velocity.avgDaysToClose.toFixed(0)} d` : "N/D"}
               subtitle={data.velocity.closedThisPeriod > 0 ? `${data.velocity.closedThisPeriod} cerrados · (${data.velocity.fastestCloseDays.toFixed(0)}–${data.velocity.slowestCloseDays.toFixed(0)} d)` : "Sin cierres en el período"} />

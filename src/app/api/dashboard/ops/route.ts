@@ -1,5 +1,6 @@
 import { apiError, withAuth } from "@/lib/api";
 import { queryOps } from "@/server/dashboard/ops";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,9 @@ export const GET = withAuth(async (session, req: Request) => {
   if (!["7d", "30d", "90d", "1y"].includes(period)) {
     return apiError(422, "invalid_period", "Período inválido");
   }
-  const data = await queryOps(session.organizationId, period);
+  const data = await queryOps(session.organizationId, period, new Date(), {
+    userId: session.userId,
+    admin: canManageTeam(session.role),
+  });
   return Response.json(data);
 });

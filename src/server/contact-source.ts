@@ -15,6 +15,7 @@ export const SOURCE_VALUES: readonly SourceValue[] = [
   "referido",
   "conocido",
   "compra",
+  "landing",
   "otro",
 ];
 
@@ -24,6 +25,7 @@ export const SOURCE_LABELS: Record<SourceValue | "desconocida", string> = {
   referido: "Referido",
   conocido: "Conocido",
   compra: "Compra",
+  landing: "Landing web",
   otro: "Otro",
   desconocida: "Sin identificar",
 };

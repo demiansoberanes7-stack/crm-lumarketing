@@ -960,6 +960,20 @@
       "when": 1798300000000,
       "tag": "0138_catalog_product_supplier",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0139_advisor_portal_contact_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0140_advisor_portal_social_links",
+      "breakpoints": true
     }
   ]
 }

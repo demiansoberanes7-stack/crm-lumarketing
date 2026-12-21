@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
-import { parseBody, withOwner, apiError } from "@/lib/api";
+import { parseBody, withPermission, apiError, requireAdvisorSettingsModule } from "@/lib/api";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
 import {
   CONNECT_PERMISSIONS,
@@ -82,7 +82,9 @@ function publicIntegration(row: typeof schema.connectIntegration.$inferSelect) {
   };
 }
 
-export const GET = withOwner(async (session) => {
+export const GET = withPermission("settings:access", async (session) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/integrations");
+  if (blocked) return blocked;
   const db = getDb();
   const result = await Promise.all([
     db.select().from(schema.connectIntegration)
@@ -210,7 +212,9 @@ export const GET = withOwner(async (session) => {
 });
 
 /** Crea la integración y devuelve las credenciales una sola vez. */
-export const POST = withOwner(async (session, req: Request) => {
+export const POST = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/integrations");
+  if (blocked) return blocked;
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
   let site: URL;
@@ -264,7 +268,9 @@ export const POST = withOwner(async (session, req: Request) => {
   }, { status: 201 });
 });
 
-export const PATCH = withOwner(async (session, req: Request) => {
+export const PATCH = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/integrations");
+  if (blocked) return blocked;
   const body = await parseBody(req, updateSchema);
   if (!body.ok) return body.response;
   const d = body.data;
@@ -334,7 +340,9 @@ const keySchema = z.object({
   expiresInDays: z.number().int().min(1).max(365).optional(),
 });
 
-export const PUT = withOwner(async (session, req: Request) => {
+export const PUT = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/integrations");
+  if (blocked) return blocked;
   const body = await parseBody(req, keySchema);
   if (!body.ok) return body.response;
   const d = body.data;
@@ -400,7 +408,9 @@ export const PUT = withOwner(async (session, req: Request) => {
 });
 
 const testSchema = z.object({ integrationId: z.string().min(1) });
-export const DELETE = withOwner(async (session, req: Request) => {
+export const DELETE = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/integrations");
+  if (blocked) return blocked;
   const body = await parseBody(req, testSchema);
   if (!body.ok) return body.response;
   const integration = (await getDb().select().from(schema.connectIntegration)

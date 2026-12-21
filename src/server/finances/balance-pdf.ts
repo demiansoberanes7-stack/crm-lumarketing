@@ -80,7 +80,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   if (logoData && logoData.mime === "image/png") {
     try {
       const img = await doc.embedPng(logoData.data);
-      const scale = Math.min(210 / img.width, 50 / img.height);
+      const scale = Math.min(280 / img.width, 64 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
       const imageY = headerTop - h + 5;
@@ -91,7 +91,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   } else if (logoData && logoData.mime === "image/jpeg") {
     try {
       const img = await doc.embedJpg(logoData.data);
-      const scale = Math.min(210 / img.width, 50 / img.height);
+      const scale = Math.min(280 / img.width, 64 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
       const imageY = headerTop - h + 5;

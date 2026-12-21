@@ -68,6 +68,17 @@ export type NavSection = {
 /** A quién se le muestra un módulo. `admin` incluye al propietario. */
 export type NavRoleVisibility = "all" | "admin" | "member";
 
+/** Pestañas de configuración que el propietario puede habilitar para asesores. */
+export const ADVISOR_SETTINGS_MODULES = [
+  { href: "/settings/integrations", label: "WordPress Connect", agendaOnly: false },
+  { href: "/settings/ficha", label: "Diseño de fichas comerciales", agendaOnly: false },
+  { href: "/settings/portales", label: "Vinculación de Web", agendaOnly: false },
+  { href: "/settings/email", label: "Correo", agendaOnly: false },
+  { href: "/settings/calendar", label: "Calendario", agendaOnly: true },
+] as const;
+
+export type AdvisorSettingsModule = (typeof ADVISOR_SETTINGS_MODULES)[number];
+
 export const ROLE_VISIBILITY_OPTIONS: { value: NavRoleVisibility; label: string }[] = [
   { value: "all", label: "Todos" },
   { value: "admin", label: "Solo administradores" },
@@ -78,6 +89,20 @@ export function roleCanSee(role: string | undefined, visibility: NavRoleVisibili
   if (!visibility || visibility === "all" || !role) return true;
   const isAdmin = role === "owner" || role === "admin";
   return visibility === "admin" ? isAdmin : !isAdmin;
+}
+
+/** Settings add-ons stay hidden from advisors until the owner explicitly enables them. */
+export function advisorSettingsModulesFor(
+  role: string,
+  preferences: NavPreferences,
+  agenda: boolean
+): AdvisorSettingsModule[] {
+  if (role === "owner") return [];
+  return ADVISOR_SETTINGS_MODULES.filter((module) =>
+    (!module.agendaOnly || agenda) &&
+    !preferences.hidden.includes(module.href) &&
+    roleCanSee(role, preferences.roleVisibility[module.href] ?? "admin")
+  );
 }
 
 /** Preferencias del negocio sobre qué módulos ve y cómo se llaman. */

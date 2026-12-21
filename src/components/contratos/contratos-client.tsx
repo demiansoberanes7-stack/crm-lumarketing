@@ -280,7 +280,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
       const res = await fetch(output === "pdf" ? "/api/contratos/pdf" : "/api/contratos/docx", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ campos: valores, nombre, template: tipo, ...(output === "pdf" ? { paperSize: paper } : {}) }),
+        body: JSON.stringify({ campos: valores, nombre, template: tipo, contactId: contactoId, ...(output === "pdf" ? { paperSize: paper } : {}) }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null) as { error?: { message?: string } } | null;

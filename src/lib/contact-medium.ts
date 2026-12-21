@@ -15,6 +15,7 @@ export const MEDIUM_VALUES = [
   "red_social",
   "llamada",
   "correo",
+  "sitio_web",
   "presencial",
   "otro",
 ] as const;
@@ -37,6 +38,7 @@ export const MEDIUM_LABELS: Record<MediumValue, string> = {
   red_social: "Red social",
   llamada: "Llamada",
   correo: "Correo",
+  sitio_web: "Sitio web",
   presencial: "Presencial",
   otro: "Otro",
 };

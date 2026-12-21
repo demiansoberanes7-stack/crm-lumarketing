@@ -25,6 +25,8 @@ type Portal = {
   publicEmail: string | null;
   phone: string | null;
   bio: string | null;
+  visitAddress: string | null;
+  socialLinks: { facebook: string | null; instagram: string | null; tiktok: string | null };
   showProperties: boolean;
   showProducts: boolean;
 };
@@ -40,7 +42,7 @@ type Member = {
 };
 
 const emptyPortal = (member: Member): Portal => ({
-  slug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6).toLowerCase()}`.slice(0, 80),
+  slug: advisorPortalSlug(member.name || member.email),
   enabled: false,
   headline: "ELEVA TU PATRIMONIO",
   subtitle: "Encuentra tu próxima propiedad con asesoría personalizada.",
@@ -54,13 +56,15 @@ const emptyPortal = (member: Member): Portal => ({
   publicEmail: member.email,
   phone: "",
   bio: "",
+  visitAddress: "",
+  socialLinks: { facebook: "", instagram: "", tiktok: "" },
   showProperties: true,
   showProducts: false,
 });
 
 const emptyConfig = (member: Member) => ({
   id: "",
-  advisorSlug: `${advisorPortalSlug(member.name || member.email)}-${member.userId.slice(-6).toLowerCase()}`.slice(0, 80),
+  advisorSlug: advisorPortalSlug(member.name || member.email),
   status: "draft" as const,
 });
 
@@ -88,7 +92,10 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     }
     const normalized = data.members.map((member) => ({
       ...member,
-      portal: member.portal ?? emptyPortal(member),
+      portal: member.portal ? {
+        ...member.portal,
+        socialLinks: member.portal.socialLinks ?? { facebook: null, instagram: null, tiktok: null },
+      } : emptyPortal(member),
       config: member.config ?? emptyConfig(member),
     }));
     setMembers(normalized);
@@ -153,6 +160,8 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
         publicEmail: portal.publicEmail,
         phone: portal.phone,
         bio: portal.bio,
+        visitAddress: portal.visitAddress,
+        socialLinks: portal.socialLinks,
         showProperties: true,
         showProducts: false,
         photoPath: portal.photoPath,
@@ -210,7 +219,9 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     if (!configId) return;
     const themeId = await ensureReferenceTheme();
     if (!themeId) return;
-    const publishedUrlSlug = advisorPortalSlug(config.advisorSlug);
+    const shortNameSlug = advisorPortalSlug(selected.name || selected.email);
+    const duplicateName = members.some((member) => member.userId !== selected.userId && advisorPortalSlug(member.name || member.email) === shortNameSlug);
+    const publishedUrlSlug = duplicateName ? `${shortNameSlug}-${selected.userId.slice(-4).toLowerCase()}`.slice(0, 80) : shortNameSlug;
     setBusy(true);
     const response = await fetch("/api/settings/advisor-catalog/landing", {
       method: "PUT",
@@ -268,9 +279,15 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
       <div className="space-y-1"><Label htmlFor="role-title">Puesto o rol</Label><Input id="role-title" value={portal.roleTitle ?? ""} onChange={(event) => updatePortal({ roleTitle: event.target.value })} /></div>
       <div className="space-y-1"><Label htmlFor="public-email">Correo público</Label><Input id="public-email" type="email" value={portal.publicEmail ?? ""} onChange={(event) => updatePortal({ publicEmail: event.target.value })} /></div>
       <div className="space-y-1"><Label htmlFor="phone">Teléfono</Label><Input id="phone" type="tel" value={portal.phone ?? ""} onChange={(event) => updatePortal({ phone: event.target.value })} /></div>
+      <div className="space-y-1 sm:col-span-2"><Label htmlFor="visit-address">Dirección para “Visítanos”</Label><Input id="visit-address" value={portal.visitAddress ?? ""} maxLength={255} onChange={(event) => updatePortal({ visitAddress: event.target.value })} placeholder="Ciudad, estado o domicilio de atención" /></div>
       <label className="space-y-1 text-sm"><span className="block font-medium">Fotografía</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void upload("photo", event.target.files?.[0])} className="block w-full text-xs" /></label>
       <label className="space-y-1 text-sm"><span className="block font-medium">Logotipo</span><input type="file" accept="image/jpeg,image/png" onChange={(event) => void upload("logo", event.target.files?.[0])} className="block w-full text-xs" /></label>
       <div className="space-y-1 sm:col-span-2"><Label htmlFor="bio">Breve biografía</Label><Textarea id="bio" rows={3} value={portal.bio ?? ""} onChange={(event) => updatePortal({ bio: event.target.value })} /></div>
+      <div className="sm:col-span-2"><p className="mb-2 text-sm font-medium">Conecta · redes sociales</p><div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1"><Label htmlFor="social-facebook">Facebook</Label><Input id="social-facebook" type="url" value={portal.socialLinks?.facebook ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, facebook: event.target.value } })} placeholder="https://facebook.com/tu-pagina" /></div>
+        <div className="space-y-1"><Label htmlFor="social-instagram">Instagram</Label><Input id="social-instagram" type="url" value={portal.socialLinks?.instagram ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, instagram: event.target.value } })} placeholder="https://instagram.com/tu-cuenta" /></div>
+        <div className="space-y-1"><Label htmlFor="social-tiktok">TikTok</Label><Input id="social-tiktok" type="url" value={portal.socialLinks?.tiktok ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, tiktok: event.target.value } })} placeholder="https://tiktok.com/@tu-cuenta" /></div>
+      </div></div>
     </CardContent></Card>
 
     <Card><CardHeader><CardTitle className="text-sm">Publicar y compartir</CardTitle></CardHeader><CardContent className="space-y-3">

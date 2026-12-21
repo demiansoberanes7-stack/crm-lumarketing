@@ -6,6 +6,9 @@ import { errorCode } from "@/server/diagnostics/redact";
 import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
 import { requirePermission, type Permission } from "@/lib/auth/permissions";
 import { recordApiRequest } from "@/server/performance/request-metrics";
+import { ADVISOR_SETTINGS_MODULES, roleCanSee } from "@/config/nav";
+import { getNavPreferences } from "@/server/nav-preferences";
+import { agendaEnabled } from "@/server/agenda/flag";
 
 /** Respuesta de error estándar de la API interna (contrato api.md). */
 export function apiError(
@@ -114,6 +117,25 @@ export function withOwner<Args extends unknown[]>(handler: (session: SessionCont
     if (session.role !== "owner") return apiError(403, "forbidden", "Sólo el propietario puede administrar esta configuración");
     return handler(session, ...args);
   });
+}
+
+/**
+ * Un módulo de Configuración habilitado para asesores solo abre su API cuando
+ * el propietario lo activó para el rol. Administradores y propietarios siempre
+ * conservan acceso.
+ */
+export async function requireAdvisorSettingsModule(
+  session: SessionContext,
+  href: string
+): Promise<Response | null> {
+  if (session.role === "owner" || session.role === "admin") return null;
+  const settingsModule = ADVISOR_SETTINGS_MODULES.find((item) => item.href === href);
+  if (!settingsModule) return apiError(403, "forbidden", "Módulo no disponible para tu rol.");
+  if (settingsModule.agendaOnly && !agendaEnabled()) return apiError(404, "not_found", "Módulo no disponible.");
+  const prefs = await getNavPreferences(session.organizationId);
+  const enabled = !prefs.hidden.includes(href) && roleCanSee(session.role, prefs.roleVisibility[href] ?? "admin");
+  if (!enabled) return apiError(403, "forbidden", "El propietario aún no ha habilitado este módulo para tu rol.");
+  return null;
 }
 
 /** Parsea el body JSON con un esquema Zod; inválido → Response 422. */

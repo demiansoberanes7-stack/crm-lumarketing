@@ -149,6 +149,8 @@ describe("adaptador seguro de carpetas de diseño", () => {
         email: null,
         phone: null,
         bio: null,
+        visitAddress: null,
+        socialLinks: { facebook: null, instagram: null, tiktok: null },
         slug: "efrain",
         photoUrl: "/api/media/public/org_1/advisor/photo-1.jpg",
       },
@@ -158,7 +160,7 @@ describe("adaptador seguro de carpetas de diseño", () => {
       filters: { mode: "all", sort: "recent", featuredOnly: false },
       properties: [{
         id: "p1", code: "LMK-1", name: "Casa segura", type: "inmueble", propertyType: "Casa", status: "disponible",
-        zone: "Centro", operation: "Venta", surfaceM2: 120, owner: "Diana <privado>", featured: false,
+        zone: "Centro", operation: "Venta", surfaceM2: 120, featured: false,
         shortDescription: null, description: "Casa de prueba", characteristics: { Recámaras: "3" }, priceCents: 1_700_000_00, currency: "MXN", imageUrl: "/casa.jpg",
       }],
       meta: { total: 0, returned: 0, truncated: false },
@@ -166,7 +168,6 @@ describe("adaptador seguro de carpetas de diseño", () => {
     expect(html).toContain("ELEVA TU PATRIMONIO");
     expect(html).not.toContain("<b>");
     expect(html).not.toContain("<script");
-    expect(html).toContain("Diana &lt;privado&gt;");
     expect(html).toContain("property-card");
     expect(html).toContain("logo-1.png");
     expect(html).toContain("photo-1.jpg");
@@ -195,6 +196,8 @@ describe("adaptador seguro de carpetas de diseño", () => {
         email: "asesor@ejemplo.mx",
         phone: null,
         bio: null,
+        visitAddress: null,
+        socialLinks: { facebook: null, instagram: null, tiktok: null },
         slug: "asesor",
         photoUrl: null,
       },

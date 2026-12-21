@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withPermission } from "@/lib/api";
+import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { ensureAdvisorCatalogSchema } from "@/server/advisor-catalog/schema";
 import { assertSafeThemeFolder, sanitizeThemeCss, sanitizeThemeTemplate, themeFolderSchema } from "@/server/advisor-catalog/theme";
 import { listThemes, saveTheme } from "@/server/advisor-catalog/service";
@@ -10,6 +10,8 @@ const bodySchema = themeFolderSchema.extend({ css: z.string().max(120_000).defau
 const noStore = { "Cache-Control": "no-store" };
 
 export const GET = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await ensureAdvisorCatalogSchema();
   const key = new URL(req.url).searchParams.get("key")?.trim() || undefined;
   const themes = await listThemes(session.organizationId, key);
@@ -17,6 +19,8 @@ export const GET = withPermission("settings:access", async (session, req: Reques
 });
 
 export const POST = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await ensureAdvisorCatalogSchema();
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;

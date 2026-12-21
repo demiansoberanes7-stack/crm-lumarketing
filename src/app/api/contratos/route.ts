@@ -1,10 +1,11 @@
-import { desc } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { parseBody, withPermission } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { ensureReadSchema } from "@/server/read-schema";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -21,13 +22,21 @@ const postSchema = z.object({
 export const GET = withPermission("contratos:access", async (session) => {
   await ensureReadSchema();
   const rows = await getDb()
-    .select()
+    .select({ contract: schema.contractDocument })
     .from(schema.contractDocument)
-    .where(scoped(schema.contractDocument.organizationId, session.organizationId))
+    .leftJoin(schema.contact, and(
+      eq(schema.contact.id, schema.contractDocument.contactId),
+      eq(schema.contact.organizationId, session.organizationId)
+    ))
+    .where(scoped(
+      schema.contractDocument.organizationId,
+      session.organizationId,
+      canManageTeam(session.role) ? undefined : eq(schema.contact.assignedUserId, session.userId)
+    ))
     .orderBy(desc(schema.contractDocument.createdAt))
     .limit(100);
   return Response.json({
-    contracts: rows.map((row) => ({
+    contracts: rows.map(({ contract: row }) => ({
       id: row.id,
       contactId: row.contactId,
       title: row.title,
@@ -43,6 +52,13 @@ export const POST = withPermission("contratos:access", async (session, req: Requ
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
   await ensureReadSchema();
+  if (!canManageTeam(session.role)) {
+    if (!body.data.contactId) return apiError(403, "forbidden", "Vincula el contrato a uno de tus clientes asignados.");
+    const [contact] = await getDb().select({ id: schema.contact.id }).from(schema.contact)
+      .where(scoped(schema.contact.organizationId, session.organizationId, eq(schema.contact.id, body.data.contactId), eq(schema.contact.assignedUserId, session.userId)))
+      .limit(1);
+    if (!contact) return apiError(404, "not_found", "Cliente no encontrado o no asignado a ti.");
+  }
   const id = newId("contractDocument");
   const now = new Date();
   await getDb().insert(schema.contractDocument).values({

@@ -15,6 +15,8 @@ export type AdvisorPortalInput = {
   publicEmail: string | null;
   phone: string | null;
   bio: string | null;
+  visitAddress: string | null;
+  socialLinks: { facebook: string | null; instagram: string | null; tiktok: string | null };
   showProperties: boolean;
   showProducts: boolean;
 };

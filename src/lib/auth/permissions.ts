@@ -82,6 +82,8 @@ export const PERMISSION_MATRIX: Readonly<Record<Role, ReadonlySet<Permission>>> 
     "quotes:read",
     "quotes:write",
     "quotes:access",
+    "contratos:access",
+    "settings:access",
   ]),
 };
 

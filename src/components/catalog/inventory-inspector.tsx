@@ -4,7 +4,6 @@ import { useState } from "react";
 import Image from "next/image";
 import { Bath, BedDouble, Car, ChevronLeft, ChevronRight, MapPin, Pencil, Ruler, Send, Trash2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InspectorHeader, InspectorPanel } from "@/components/inspector-panel";
@@ -94,13 +93,22 @@ export function InventoryInspector({
     setActiveImage((current) => (current + direction + images.length) % images.length);
   }
   const isProperty = product.tipo === "inmueble";
-  const location = value(product, ["ubicación", "ubicacion", "location", "ciudad"]);
+  const locationParts = [
+    value(product, ["ciudad", "city", "town"]),
+    value(product, ["colonia", "fraccionamiento", "neighbourhood"]),
+    [value(product, ["calle", "street", "road"]), value(product, ["número exterior", "numero exterior", "house_number"])].filter((part) => part !== "—").join(" "),
+    value(product, ["código postal", "codigo postal", "postcode"]),
+  ].filter((part) => part && part !== "—");
+  const location = locationParts.length
+    ? locationParts.join(", ")
+    : value(product, ["ubicación", "ubicacion", "location", "ciudad"]);
   const owner = value(product, ["propietario", "dueño", "dueno", "owner"]);
-  const mapUrl = isProperty && location !== "—"
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
-    : null;
-  const assignedMember = members.find((member) => member.userId === product.assignedUserId);
-  const advisor = assignedMember ? assignedMember.name || assignedMember.email : value(product, ["asesor", "advisor", "agente"]);
+  const storedMapsUrl = value(product, ["_enlacegooglemaps", "enlace google maps", "google maps", "url maps"]);
+  const mapUrl = isProperty && storedMapsUrl !== "—" && /^https?:\/\//i.test(storedMapsUrl)
+    ? storedMapsUrl
+    : isProperty && location !== "—"
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
+      : null;
   const commissionAmount = product.commissionAmountCents ?? Math.round(product.price * (product.commissionRateBps ?? 0) / 10_000);
   const operation = value(product, ["operación", "operacion", "operation"]);
   const specIcons: Record<string, LucideIcon> = { surface: Ruler, rooms: BedDouble, bathrooms: Bath, parking: Car };
@@ -194,18 +202,18 @@ export function InventoryInspector({
             <h3 className="text-sm font-semibold">Información</h3>
             {isProperty && <Detail label="Ubicación" value={location} icon={<MapPin className="h-4 w-4" />} />}
             {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft focus-visible:ring-offset-2">Abrir ubicación en Google Maps</a>}
-            {isProperty && (isAdmin ? (
+            {isProperty && isAdmin && (
               <div className="space-y-1">
                 <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" emptyLabel="Todos los asesores" />
                 {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
               </div>
-            ) : <Detail label="Asesor" value={advisor} icon={<ContactAvatar name={advisor} seed={product.id} size="sm" />} />)}
-            {product.linkedContactName && <Detail label="Contacto relacionado" value={product.linkedContactName} />}
-            {product.supplierName && <Detail label="Proveedor" value={product.supplierName} />}
+            )}
+            {isAdmin && product.linkedContactName && <Detail label="Contacto relacionado" value={product.linkedContactName} />}
+            {isAdmin && product.supplierName && <Detail label="Proveedor" value={product.supplierName} />}
             {isProperty && <Detail label="Comisión" value={money(commissionAmount, product.currency ?? "MXN")} />}
-            {product.websiteUrl && <Detail label="Sitio web" value={product.websiteUrl} />}
+            {isAdmin && product.websiteUrl && <Detail label="Sitio web" value={product.websiteUrl} />}
             {isProperty
-              ? <Detail label="Propietario" value={owner} />
+              ? isAdmin ? <Detail label="Propietario" value={owner} /> : null
               : <Detail label="Código" value={code(product)} />}
           </section>
 

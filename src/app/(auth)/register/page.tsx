@@ -62,7 +62,7 @@ export default function RegisterPage() {
       router.refresh();
       return;
     }
-    router.push("/inbox");
+    router.push("/dashboard");
     router.refresh();
   }
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withPermission } from "@/lib/api";
+import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { landingAssignmentSchema } from "@/lib/advisor-catalog";
 import { ensureAdvisorCatalogSchema } from "@/server/advisor-catalog/schema";
 import { notifyCatalogPublished } from "@/server/advisor-catalog/events";
@@ -17,6 +17,8 @@ const noStore = { "Cache-Control": "no-store" };
 const revokeSchema = z.object({ configId: z.string().min(1).max(255) });
 
 export const PUT = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await ensureAdvisorCatalogSchema();
   const body = await parseBody(req, landingAssignmentSchema);
   if (!body.ok) return body.response;
@@ -28,6 +30,7 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
   }
   const config = await getCatalogConfigById(session.organizationId, data.configId);
   if (!config) return apiError(404, "catalog_not_found", "El catálogo del asesor no existe.");
+  if (session.role === "member" && config.userId !== session.userId) return apiError(403, "forbidden", "Solo puedes publicar tu propia web.");
   const id = await saveAssignment(session.organizationId, {
     configId: data.configId,
     themeId: data.themeId,
@@ -51,11 +54,14 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
 });
 
 export const DELETE = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await ensureAdvisorCatalogSchema();
   const body = await parseBody(req, revokeSchema);
   if (!body.ok) return body.response;
   const config = await getCatalogConfigById(session.organizationId, body.data.configId);
   if (!config) return apiError(404, "catalog_not_found", "El catálogo del asesor no existe.");
+  if (session.role === "member" && config.userId !== session.userId) return apiError(403, "forbidden", "Solo puedes revocar tu propia web.");
   await deactivateAssignment(session.organizationId, body.data.configId);
   const id = body.data.configId;
   await recordPublicationEvent(session.organizationId, body.data.configId, "landing_revoked", session.userId, {});

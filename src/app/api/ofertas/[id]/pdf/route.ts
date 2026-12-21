@@ -7,12 +7,20 @@ import { clean, fitText, tryLoadLogo } from "@/server/documents/pdf";
 import { getBranding } from "@/server/branding";
 import { getPropertyOffer } from "@/server/offers/service";
 import { productImageFilesForPdf } from "@/server/catalog/images";
+import { recordDiagnostic } from "@/server/diagnostics/logger";
 
 export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 function safePdfText(value: string): string {
-  return value.normalize("NFC").replace(/[\u{10000}-\u{10FFFF}]/gu, "").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-");
+  return value.normalize("NFC")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[–—]/g, "-")
+    // Helvetica in pdf-lib uses WinAnsi. Replace unsupported symbols before
+    // drawText so a single emoji or decorative glyph cannot abort the PDF.
+    .replace(/[^\x20-\x7E\u00A0-\u00FF]/g, "?");
 }
 
 function pdfColor(hex: string) {
@@ -41,13 +49,14 @@ function drawWrapped(page: PDFPage, text: string, font: PDFFont, x: number, y: n
 
 export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
-  const offer = await getPropertyOffer(session.organizationId, id);
-  if (!offer) return apiError(404, "not_found", "Oferta no encontrada.");
-  const [business, branding, propertyImages] = await Promise.all([
-    getBusinessSettings(session.organizationId),
-    getBranding(session.organizationId),
-    productImageFilesForPdf(session.organizationId, offer.propertyId),
-  ]);
+  try {
+    const offer = await getPropertyOffer(session.organizationId, id);
+    if (!offer) return apiError(404, "not_found", "Oferta no encontrada.");
+    const [business, branding, propertyImages] = await Promise.all([
+      getBusinessSettings(session.organizationId),
+      getBranding(session.organizationId),
+      productImageFilesForPdf(session.organizationId, offer.propertyId),
+    ]);
   const companyName = business.companyName || branding.name;
   const accent = pdfColor(branding.pdfColors.accent);
   const titleColor = pdfColor(branding.pdfColors.header);
@@ -100,10 +109,10 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
     try { logo = await pdf.embedJpg(logoData.data); } catch { /* PDF conserva su membrete textual si el logo está dañado. */ }
   }
 
-  const brandX = logo ? margin + 126 : margin;
-  const brandWidth = logo ? 190 : 300;
+  const brandX = logo ? margin + 184 : margin;
+  const brandWidth = logo ? 132 : 300;
   if (logo) {
-    const scale = Math.min(112 / logo.width, 48 / logo.height);
+    const scale = Math.min(168 / logo.width, 66 / logo.height);
     const logoWidth = logo.width * scale;
     const logoHeight = logo.height * scale;
     page.drawImage(logo, {
@@ -143,8 +152,8 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   drawRight("SEGUIMIENTO DE OFERTA", headerTop - 13, bold, 11, titleColor);
   drawRight(`Folio ${offer.code}`, headerTop - 29, bold, 9, rgb(0.31, 0.35, 0.42));
   drawRight(`Emitido ${new Date().toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}`, headerTop - 44, regular, 8, rgb(0.43, 0.47, 0.53));
-  page.drawLine({ start: { x: margin, y: headerTop - 62 }, end: { x: rightEdge, y: headerTop - 62 }, thickness: 0.8, color: accent });
-  y = headerTop - 82;
+  page.drawLine({ start: { x: margin, y: headerTop - 78 }, end: { x: rightEdge, y: headerTop - 78 }, thickness: 0.8, color: accent });
+  y = headerTop - 98;
 
   section("Partes y propiedad");
   line("Cliente / prospecto", `${offer.contactName} (${offer.contactType})`);
@@ -218,14 +227,25 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
     pdfPage.drawText(fittedFooter.text, { x: margin, y: 29, size: fittedFooter.size, font: regular, color: rgb(0.42, 0.45, 0.5) });
     pdfPage.drawText(`${index + 1} / ${pages.length}`, { x: width - margin - 28, y: 29, size: 8, font: bold, color: headerTextColor });
   });
-  const bytes = await pdf.save();
-  return new Response(Buffer.from(bytes), {
-    status: 200,
-    headers: {
-      "content-type": "application/pdf",
-      "content-disposition": `attachment; filename="oferta-${offer.code}.pdf"`,
-      "x-content-type-options": "nosniff",
-      "cache-control": "private, no-store",
-    },
-  });
+    const bytes = await pdf.save();
+    return new Response(Buffer.from(bytes), {
+      status: 200,
+      headers: {
+        "content-type": "application/pdf",
+        "content-disposition": `attachment; filename="oferta-${offer.code}.pdf"`,
+        "x-content-type-options": "nosniff",
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (error) {
+    await recordDiagnostic({
+      organizationId: session.organizationId,
+      source: "offers",
+      code: "api_failed",
+      severity: "error",
+      error,
+      metadata: { operation: "download-offer-pdf" },
+    });
+    return apiError(500, "offer_pdf_failed", "No se pudo generar el PDF de la oferta. Intenta de nuevo.");
+  }
 });

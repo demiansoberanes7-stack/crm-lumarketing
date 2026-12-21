@@ -43,7 +43,7 @@ export default async function AppLayout({
       agenda={agendaEnabled()}
       navPreferences={navPreferences}
     >
-      <ModuleAccessGate role={session.role} navPreferences={navPreferences}>
+      <ModuleAccessGate role={session.role} navPreferences={navPreferences} agenda={agendaEnabled()}>
         {children}
       </ModuleAccessGate>
     </AppShell>

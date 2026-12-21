@@ -14,8 +14,14 @@ const list = (query: SQL) => sql`coalesce((select jsonb_agg(item) from (${query}
 const CACHE_TTL_MS = 60_000;
 const dashboardCache = new Map<string, { data: DashboardData; expiresAt: number }>();
 
-export async function queryDashboard(orgId: string, period: string, now = new Date()): Promise<DashboardData> {
-  const cacheKey = `${orgId}:${period}`;
+export async function queryDashboard(
+  orgId: string,
+  period: string,
+  now = new Date(),
+  access?: { userId: string; admin: boolean }
+): Promise<DashboardData> {
+  const accessKey = access ? access.admin ? "admin" : `user:${access.userId}` : "all";
+  const cacheKey = `${orgId}:${period}:${accessKey}`;
   const cached = dashboardCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.data;
 
@@ -26,6 +32,12 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
   const to = sql`${now.toISOString()}::timestamp`;
   const today = sql`date_trunc('day', ${to})`;
   const scope = (table: { organizationId: PgColumn }) => scoped(table.organizationId, orgId);
+  const projectAssigneeFilter = access && !access.admin
+    ? sql`and assigned_user_id = ${access.userId}`
+    : sql``;
+  const taskAssigneeFilter = access && !access.admin
+    ? sql`and assignee_id = ${access.userId}`
+    : sql``;
 
   return getDb().transaction(async (db) => {
     // A stalled/overloaded database produces the existing recoverable API error,
@@ -35,7 +47,7 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
       with
       p as (
         select id, name, estado, avance, archived_at, riesgo, stage_id, assigned_user_id, contact_id, created_at, updated_at, start_date, end_date
-        from project where ${scope(schema.project)} and created_at <= ${to}
+        from project where ${scope(schema.project)} and created_at <= ${to} ${projectAssigneeFilter}
       ),
       ps as (select id, name from project_stage where ${scope(schema.projectStage)}),
       members as (
@@ -58,7 +70,7 @@ export async function queryDashboard(orgId: string, period: string, now = new Da
       t as (
         select id, title, estado, updated_at, created_at, due_date, assignee_id, priority from project_task
         where ${scope(schema.projectTask)} and created_at <= ${to}
-          and archived_at is null
+          and archived_at is null ${taskAssigneeFilter}
       ),
       q_currency as (select id, currency from quote where ${scope(schema.quote)}),
       q_cohort as (

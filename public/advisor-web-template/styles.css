@@ -1581,3 +1581,36 @@ body.theme-dark .contact-details a {
   font-size: 13px;
   font-weight: 700;
 }
+
+/* El logotipo ocupa el antiguo botón redondo del menú; no hay drawer móvil. */
+.watsi-menu-btn {
+  display: grid !important;
+  width: 92px !important;
+  height: 92px !important;
+  place-items: center;
+  flex-direction: initial;
+  gap: 0;
+  border-radius: 50% !important;
+  background: #fff !important;
+}
+.watsi-menu-btn .menu-logo {
+  display: block;
+  width: 74px !important;
+  max-width: 74px;
+  height: 64px;
+  object-fit: contain;
+  filter: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+.watsi-menu-btn:hover { transform: scale(1.04); }
+
+#contact-form input[name="zonaInteres"] { color: #111 !important; }
+#contact-form input[name="zonaInteres"]::placeholder { color: #666 !important; opacity: 1; }
+
+.footer-social img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+}

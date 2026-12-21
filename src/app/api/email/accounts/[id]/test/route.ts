@@ -1,9 +1,11 @@
-import { withOwner, apiError } from "@/lib/api";
+import { withPermission, requireAdvisorSettingsModule, apiError } from "@/lib/api";
 import { CUENTA_MUDA, getEmailAccountCredentials } from "@/server/email/service";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
 
-export const POST = withOwner(async (session, _req: Request, { params }: { params: Promise<{ id: string }> }) => {
+export const POST = withPermission("settings:access", async (session, _req: Request, { params }: { params: Promise<{ id: string }> }) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/email");
+  if (blocked) return blocked;
   const creds = await getEmailAccountCredentials(session.organizationId, (await params).id);
   if (!creds) return apiError(404, "not_found", CUENTA_MUDA);
   const { ImapFlow } = await import("imapflow");

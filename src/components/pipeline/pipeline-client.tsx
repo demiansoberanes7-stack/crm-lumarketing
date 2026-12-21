@@ -14,7 +14,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Check, MessageSquareText, Settings2, Trophy, XCircle, Calendar, Filter, Plus, ChevronDown } from "lucide-react";
+import { Check, MessageSquareText, Settings2, Trophy, XCircle, Calendar, Filter, Plus, ChevronDown, Repeat2 } from "lucide-react";
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import {
   PIPELINE_LABELS,
@@ -56,6 +56,8 @@ export type PipelineDefinitionDto = {
   ownerUserId: string | null;
   isSystem: boolean;
 };
+
+const VIEW_LABELS = { kanban: "Kanban", lista: "Lista", forecast: "Forecast" } as const;
 
 async function fetchDefinitions(): Promise<{
   list: PipelineDefinitionDto[];
@@ -513,14 +515,15 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               )}
             </div>
             <div className="flex items-center gap-1" role="group" aria-label="Vista del pipeline">
-              <Button size="sm" variant={view === "kanban" ? "default" : "outline"} onClick={() => setView("kanban")}>
-                Kanban
-              </Button>
-              <Button size="sm" variant={view === "lista" ? "default" : "outline"} onClick={() => setView("lista")}>
-                Lista
-              </Button>
-              <Button size="sm" variant={view === "forecast" ? "default" : "outline"} onClick={() => setView("forecast")}>
-                Forecast
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Vista actual: ${VIEW_LABELS[view]}. Cambiar vista.`}
+                title={`Cambiar vista (actual: ${VIEW_LABELS[view]})`}
+                onClick={() => setView((current) => current === "kanban" ? "lista" : current === "lista" ? "forecast" : "kanban")}
+              >
+                <Repeat2 className="mr-1 h-4 w-4" aria-hidden />
+                {VIEW_LABELS[view]}
               </Button>
             </div>
             <Button size="sm" onClick={() => setNuevoAbierto(true)}>

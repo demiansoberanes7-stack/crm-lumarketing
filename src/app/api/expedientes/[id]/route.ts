@@ -5,6 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 import { validateProjectMember } from "@/server/projects/members";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -13,15 +14,25 @@ const patchSchema = z.object({ assignedUserId: z.string().min(1).max(255).nullab
 export const PATCH = withPermission("expedientes:access", async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
   await ensureExpedientesSchema();
   const { id } = await ctx.params;
+  const [existing] = await getDb().select({ assignedUserId: schema.expediente.assignedUserId })
+    .from(schema.expediente)
+    .where(scoped(schema.expediente.organizationId, session.organizationId, eq(schema.expediente.id, id)))
+    .limit(1);
+  if (!existing || (!canManageTeam(session.role) && existing.assignedUserId !== session.userId)) {
+    return apiError(404, "not_found", "Expediente no encontrado");
+  }
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
-  try {
-    await validateProjectMember(session.organizationId, body.data.assignedUserId);
-  } catch {
-    return apiError(422, "invalid_assignee", "El responsable debe pertenecer a este equipo.");
+  const assignedUserId = canManageTeam(session.role) ? body.data.assignedUserId : session.userId;
+  if (canManageTeam(session.role)) {
+    try {
+      await validateProjectMember(session.organizationId, assignedUserId);
+    } catch {
+      return apiError(422, "invalid_assignee", "El responsable debe pertenecer a este equipo.");
+    }
   }
   const updated = await getDb().update(schema.expediente)
-    .set({ assignedUserId: body.data.assignedUserId })
+    .set({ assignedUserId })
     .where(scoped(schema.expediente.organizationId, session.organizationId, eq(schema.expediente.id, id)))
     .returning({ id: schema.expediente.id });
   if (!updated[0]) return apiError(404, "not_found", "Expediente no encontrado");
@@ -33,7 +44,7 @@ export const DELETE = withPermission("expedientes:access", async (session, _req:
   const { id } = await ctx.params;
   const db = getDb();
   const rows = await db
-    .select({ id: schema.expediente.id })
+    .select({ id: schema.expediente.id, assignedUserId: schema.expediente.assignedUserId })
     .from(schema.expediente)
     .where(
       scoped(
@@ -43,7 +54,9 @@ export const DELETE = withPermission("expedientes:access", async (session, _req:
       )
     )
     .limit(1);
-  if (!rows[0]) return apiError(404, "not_found", "Expediente no encontrado");
+  if (!rows[0] || (!canManageTeam(session.role) && rows[0].assignedUserId !== session.userId)) {
+    return apiError(404, "not_found", "Expediente no encontrado");
+  }
 
   const docs = await db
     .select({ id: schema.expedienteDocumento.id })

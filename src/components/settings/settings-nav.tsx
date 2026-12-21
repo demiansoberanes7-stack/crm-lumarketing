@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { EMPTY_NAV_PREFERENCES, advisorSettingsModulesFor, type NavPreferences } from "@/config/nav";
 
 type Tab = { href: string; label: string };
 type TabGroup = { label: string; tabs: Tab[] };
@@ -57,12 +58,13 @@ const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza
  */
 const PERSONAL_CALENDAR_TAB: Tab = { href: "/settings/google", label: "Mi calendario" };
 
-export function SettingsNav({ owner = false, admin = false, agenda = false }: { owner?: boolean; admin?: boolean; agenda?: boolean }) {
+export function SettingsNav({ owner = false, admin = false, agenda = false, navPreferences = EMPTY_NAV_PREFERENCES }: { owner?: boolean; admin?: boolean; agenda?: boolean; navPreferences?: NavPreferences }) {
   const pathname = usePathname();
   const activeTabRef = useRef<HTMLAnchorElement | null>(null);
 
   // Conexiones es el destino único de integraciones (sus tarjetas enlazan a las
   // páginas de cada una); Ajustes agrupa lo demás (marca, equipo, IA, webhooks, mantenimiento).
+  const advisorModules = advisorSettingsModulesFor("member", navPreferences, agenda);
   const groups: TabGroup[] = owner
     ? [
         {
@@ -87,7 +89,9 @@ export function SettingsNav({ owner = false, admin = false, agenda = false }: { 
           ],
         },
       ]
-    : [
+    : !admin
+      ? [{ label: "Configuración habilitada", tabs: advisorModules.map(({ href, label }) => ({ href, label })) }]
+      : [
         {
           label: "General",
           tabs: [...GENERAL_TABS, SHEET_DESIGN_TAB, ...(admin ? [ADVISOR_PORTALS_TAB] : [])],

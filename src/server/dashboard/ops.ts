@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 
 /**
@@ -119,9 +119,11 @@ export function fillSeries(
 export async function queryOps(
   orgId: string,
   period: string,
-  now = new Date()
+  now = new Date(),
+  access?: { userId: string; admin: boolean }
 ): Promise<OpsData> {
-  const cacheKey = `${orgId}:${period}`;
+  const accessKey = access ? access.admin ? "admin" : `user:${access.userId}` : "all";
+  const cacheKey = `${orgId}:${period}:${accessKey}`;
   const cached = opsCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.data;
 
@@ -200,7 +202,8 @@ export async function queryOps(
           and(
             eq(schema.projectTask.organizationId, orgId),
             isNull(schema.projectTask.archivedAt),
-            sql`${schema.projectTask.estado} <> 'terminado'`
+            sql`${schema.projectTask.estado} <> 'terminado'`,
+            access && !access.admin ? eq(schema.projectTask.assigneeId, access.userId) : undefined
           )
         )
         .orderBy(
@@ -221,7 +224,8 @@ export async function queryOps(
           and(
             eq(schema.booking.organizationId, orgId),
             eq(schema.booking.kind, "session"),
-            eq(schema.booking.isTest, false)
+            eq(schema.booking.isTest, false),
+            access && !access.admin ? eq(schema.booking.userId, access.userId) : undefined
           )
         ),
       db
@@ -242,7 +246,12 @@ export async function queryOps(
           schema.contact,
           and(eq(schema.contact.id, schema.quote.contactId), eq(schema.contact.organizationId, orgId))
         )
-        .where(eq(schema.quoteEvent.organizationId, orgId))
+        .where(and(
+          eq(schema.quoteEvent.organizationId, orgId),
+          access && !access.admin
+            ? or(eq(schema.quote.createdBy, access.userId), eq(schema.contact.assignedUserId, access.userId))
+            : undefined
+        ))
         .orderBy(desc(schema.quoteEvent.createdAt))
         .limit(6),
       db
@@ -259,7 +268,10 @@ export async function queryOps(
           schema.contact,
           and(eq(schema.contact.id, schema.leadStageEvent.contactId), eq(schema.contact.organizationId, orgId))
         )
-        .where(eq(schema.leadStageEvent.organizationId, orgId))
+        .where(and(
+          eq(schema.leadStageEvent.organizationId, orgId),
+          access && !access.admin ? eq(schema.contact.assignedUserId, access.userId) : undefined
+        ))
         .orderBy(desc(schema.leadStageEvent.occurredAt))
         .limit(6),
       db
@@ -271,12 +283,14 @@ export async function queryOps(
         })
         .from(m)
         .innerJoin(c, eq(c.id, m.conversationId))
+        .innerJoin(schema.contact, eq(schema.contact.id, c.contactId))
         .where(
           and(
             eq(m.organizationId, orgId),
             eq(m.aiGenerated, true),
             eq(m.direction, "out"),
-            sql`${m.status} <> 'failed'`
+            sql`${m.status} <> 'failed'`,
+            access && !access.admin ? eq(schema.contact.assignedUserId, access.userId) : undefined
           )
         )
         .orderBy(desc(m.createdAt))

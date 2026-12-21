@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseBody, withPermission } from "@/lib/api";
+import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { advisorPortalSlug, normalizeWebsiteOrigin, normalizeWhatsappNumber } from "@/lib/advisor-portal";
 import { listProjectMembers, validateProjectMember } from "@/server/projects/members";
 import { ensureAdvisorPortalSchema } from "@/server/advisor-portal/schema";
@@ -29,13 +29,18 @@ const portalSchema = z.object({
 });
 
 export const GET = withPermission("settings:access", async (session) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await ensureAdvisorPortalSchema();
   const [members, portals] = await Promise.all([
     listProjectMembers(session.organizationId),
     listAdvisorPortals(session.organizationId),
   ]);
   const byUser = new Map(portals.map((portal) => [portal.userId, portal]));
-  return Response.json({ members: members.map((member) => ({
+  const visibleMembers = session.role === "member"
+    ? members.filter((member) => member.userId === session.userId)
+    : members;
+  return Response.json({ members: visibleMembers.map((member) => ({
     ...member,
     portal: (() => {
       const portal = byUser.get(member.userId);
@@ -47,9 +52,14 @@ export const GET = withPermission("settings:access", async (session) => {
 });
 
 export const PUT = withPermission("settings:access", async (session, req: Request) => {
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/portales");
+  if (blocked) return blocked;
   await ensureAdvisorPortalSchema();
   const body = await parseBody(req, portalSchema);
   if (!body.ok) return body.response;
+  if (session.role === "member" && body.data.userId !== session.userId) {
+    return apiError(403, "forbidden", "Solo puedes publicar tu propia web.");
+  }
   let websiteOrigin = "";
   try {
     websiteOrigin = body.data.websiteOrigin ? normalizeWebsiteOrigin(body.data.websiteOrigin) : "";
@@ -64,6 +74,8 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
       websiteOrigin,
       slug: body.data.slug || advisorPortalSlug(body.data.userId),
       whatsappNumber: normalizeWhatsappNumber(body.data.whatsappNumber),
+      visitAddress: previousPortal?.visitAddress ?? null,
+      socialLinks: previousPortal?.socialLinks ?? { facebook: null, instagram: null, tiktok: null },
     });
     if (previousPortal?.webLinkTokenHash && (
       !body.data.enabled

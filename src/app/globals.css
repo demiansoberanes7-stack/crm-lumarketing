@@ -293,17 +293,19 @@
     position: relative;
     display: flex;
     min-width: 0;
-    flex: 1;
+    min-height: 72px;
+    flex: none;
     align-items: center;
     justify-content: flex-start;
     gap: 9px;
     border: 0;
     border-bottom: 3px solid transparent;
     background: transparent;
-    padding: 15px 18px 12px;
+    padding: 10px 8px;
     color: var(--text-2);
-    font-size: .95rem;
+    font-size: .84rem;
     font-weight: 650;
+    line-height: 1.2;
     text-align: left;
     cursor: pointer;
   }
@@ -367,13 +369,11 @@
       padding: 16px;
     }
     .form-dialog-tabs {
-      display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       overflow: hidden;
     }
     .form-dialog-tab {
       min-height: 52px;
-      flex: none;
       gap: 7px;
       padding: 9px 6px;
       font-size: .8rem;

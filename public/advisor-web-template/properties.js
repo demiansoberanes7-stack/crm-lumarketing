@@ -34,7 +34,6 @@ function mapProperty(item) {
     estacionamientos: characteristic(item, ['autos', 'estacionamiento']),
     construccion_m2: item.surfaceM2 ?? characteristic(item, ['construcción', 'construccion', 'superficie', 'm2']),
     descripcion: item.description || item.shortDescription || '',
-    propietario: item.owner || characteristic(item, ['propietario', 'dueño', 'dueno', 'owner']),
   };
 }
 
@@ -67,7 +66,6 @@ function renderCards(properties) {
       <p class="eyebrow">${escapeHtml(property.estatus || property.operacion || 'Disponible')}</p>
       <h2>${escapeHtml(property.titulo)}</h2>
       <p>${escapeHtml(property.ubicacion)}</p>
-      ${property.propietario ? `<p class="property-owner">Propiedad de ${escapeHtml(property.propietario)}</p>` : ''}
       <div class="property-meta"><span>${escapeHtml(property.recamaras || '—')} recámaras</span><span>${escapeHtml(property.banos || '—')} baños</span><span>${escapeHtml(property.construccion_m2 || '—')} m²</span></div>
       <strong class="property-price">${escapeHtml(money(property))}</strong>
       <button data-property-id="${escapeHtml(property.id)}" type="button" class="detail-button">Ver detalle</button>
@@ -107,7 +105,7 @@ function showDetail(id) {
     ['Estacionamientos', property.estacionamientos], ['Construcción', property.construccion_m2 ? `${property.construccion_m2} m²` : ''],
   ].filter(([, value]) => value);
   detail.hidden = false;
-  detail.innerHTML = `<button class="detail-back" type="button">Volver al listado</button><div class="detail-layout"><img src="${escapeHtml(imageFor(property))}" alt="${escapeHtml(property.titulo)}"><div class="detail-copy"><p class="eyebrow">${escapeHtml(property.estatus || 'Disponible')}</p><h2>${escapeHtml(property.titulo)}</h2><p class="detail-price">${escapeHtml(money(property))}</p><p>${escapeHtml([property.ubicacion, property.direccion].filter(Boolean).join(' · '))}</p>${property.propietario ? `<p class="property-owner">Propiedad de ${escapeHtml(property.propietario)}</p>` : ''}<p class="detail-description">${escapeHtml(property.descripcion || 'Solicita más información sobre esta propiedad.')}</p><div class="property-meta">${features.map(([label, value]) => `<span>${escapeHtml(label)}: ${escapeHtml(value)}</span>`).join('')}</div>${contactUrl ? `<a class="detail-contact" href="${escapeHtml(contactUrl)}" target="_blank" rel="noreferrer">Solicitar información ↗</a>` : ''}</div></div>`;
+  detail.innerHTML = `<button class="detail-back" type="button">Volver al listado</button><div class="detail-layout"><img src="${escapeHtml(imageFor(property))}" alt="${escapeHtml(property.titulo)}"><div class="detail-copy"><p class="eyebrow">${escapeHtml(property.estatus || 'Disponible')}</p><h2>${escapeHtml(property.titulo)}</h2><p class="detail-price">${escapeHtml(money(property))}</p><p>${escapeHtml([property.ubicacion, property.direccion].filter(Boolean).join(' · '))}</p><p class="detail-description">${escapeHtml(property.descripcion || 'Solicita más información sobre esta propiedad.')}</p><div class="property-meta">${features.map(([label, value]) => `<span>${escapeHtml(label)}: ${escapeHtml(value)}</span>`).join('')}</div>${contactUrl ? `<a class="detail-contact" href="${escapeHtml(contactUrl)}" target="_blank" rel="noreferrer">Solicitar información ↗</a>` : ''}</div></div>`;
   detail.querySelector('.detail-back').addEventListener('click', () => { detail.hidden = true; window.scrollTo({ top: 0, behavior: 'smooth' }); });
   detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -128,7 +126,7 @@ async function boot() {
     return;
   }
   try {
-    const response = await fetch(catalogUrl, { cache: 'no-store' });
+    const response = await fetch(catalogUrl);
     const data = response.ok ? await response.json() : null;
     if (!Array.isArray(data?.properties)) throw new Error('No se pudo leer el inventario.');
     allProperties = data.properties.map(mapProperty);
