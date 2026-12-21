@@ -65,5 +65,10 @@ describe("advisor portal public links", () => {
     expect(landing).toContain("/advisor-web-template/index.html?catalog=");
     expect(template).toContain("catalogUrl");
     expect(template).toContain("snapshot.properties");
+    expect(template).toContain("item.owner");
+    expect(template).toContain("snapshot.advisor?.photoUrl");
+    const listTemplate = readFileSync(new URL("../../public/advisor-web-template/properties.js", import.meta.url), "utf8");
+    expect(listTemplate).toContain("item.owner");
+    expect(listTemplate).toContain("property-owner");
   });
 });

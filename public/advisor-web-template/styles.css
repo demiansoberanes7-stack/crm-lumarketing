@@ -1574,3 +1574,10 @@ body.theme-dark .contact-details a {
     transform: scale(1.12);
   }
 }
+
+.watsi-dev-owner {
+  margin: 0 0 10px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+}

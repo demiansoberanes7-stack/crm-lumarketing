@@ -88,6 +88,8 @@ if (invGrid && catalogUrl) {
 
       const logo = document.querySelector('[data-business-logo]');
       if (logo && snapshot.branding?.logoUrl) logo.src = snapshot.branding.logoUrl;
+      const hero = document.querySelector('[data-business-hero]');
+      if (hero && snapshot.advisor?.photoUrl) hero.src = snapshot.advisor.photoUrl;
       const advisor = document.querySelector('[data-advisor-name]');
       if (advisor) advisor.textContent = advisorName;
       const count = document.querySelector('[data-property-count]');
@@ -118,7 +120,8 @@ if (invGrid && catalogUrl) {
         const title = item.name || 'Propiedad';
         const subtitle = [item.operation, item.zone, item.code].filter(Boolean).join(' · ');
         const detailUrl = `${propertiesUrl}#${encodeURIComponent(item.id)}`;
-        return `<article class="watsi-dev-card"><a href="${escapeTemplateHtml(detailUrl)}"><div class="watsi-dev-media"><img src="${escapeTemplateHtml(item.imageUrl || 'assets/hero.png')}" alt="${escapeTemplateHtml(title)}" loading="lazy"></div><h3>${escapeTemplateHtml(title)}</h3><p>${escapeTemplateHtml(subtitle || item.type || '')} · ${escapeTemplateHtml(formatCatalogPrice(item))}</p><span class="watsi-dev-link">Ver detalle ${arrowIcon}</span></a></article>`;
+        const owner = item.owner ? `<p class="watsi-dev-owner">Propiedad de ${escapeTemplateHtml(item.owner)}</p>` : '';
+        return `<article class="watsi-dev-card"><a href="${escapeTemplateHtml(detailUrl)}"><div class="watsi-dev-media"><img src="${escapeTemplateHtml(item.imageUrl || 'assets/hero.png')}" alt="${escapeTemplateHtml(title)}" loading="lazy"></div><h3>${escapeTemplateHtml(title)}</h3><p>${escapeTemplateHtml(subtitle || item.type || '')} · ${escapeTemplateHtml(formatCatalogPrice(item))}</p>${owner}<span class="watsi-dev-link">Ver detalle ${arrowIcon}</span></a></article>`;
       }).join('');
     })
     .catch(() => { invGrid.innerHTML = '<p class="watsi-inventory-loading">No se pudo cargar el inventario de la instancia. Recarga la página para intentar de nuevo.</p>'; });
