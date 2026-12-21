@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { isGoogleMapsUrl } from "@/lib/google-maps-location";
 
 export type PropertyLocation = {
   pais: string;
@@ -62,18 +63,56 @@ export function LocationPicker({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function search() {
-    if (!query.trim()) return;
-    setBusy(true); setMessage("");
+  async function search(searchText = query) {
+    const raw = searchText.trim();
+    if (!raw) return;
+    const mapUrl = isGoogleMapsUrl(raw);
+    setBusy(true); setMessage(mapUrl ? "Resolviendo enlace de Google Maps…" : "");
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&q=${encodeURIComponent(query.trim())}`;
+      let queryText = raw;
+      let point: { latitude: string; longitude: string } | null = null;
+      if (mapUrl) {
+        const resolveResponse = await fetch("/api/catalog/location-from-map-url", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ url: raw }),
+        });
+        const resolved = await resolveResponse.json().catch(() => null) as {
+          location?: { query: string | null; latitude: string | null; longitude: string | null };
+          error?: { message?: string };
+        } | null;
+        if (!resolveResponse.ok || !resolved?.location) {
+          setMessage(resolved?.error?.message ?? "No pude leer el enlace. Pega la URL completa de Google Maps o escribe la dirección.");
+          setBusy(false);
+          return;
+        }
+        queryText = resolved.location.query ?? "";
+        if (resolved.location.latitude && resolved.location.longitude) {
+          point = { latitude: resolved.location.latitude, longitude: resolved.location.longitude };
+        }
+        if (!point && !queryText) {
+          setMessage("El enlace no contiene una dirección o coordenadas reconocibles. Puedes completar los campos manualmente.");
+          setBusy(false);
+          return;
+        }
+      }
+
+      const url = point
+        ? `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=${encodeURIComponent(point.latitude)}&lon=${encodeURIComponent(point.longitude)}`
+        : `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=${mapUrl ? 1 : 5}&q=${encodeURIComponent(queryText)}`;
       const response = await fetch(url, { headers: { Accept: "application/json" } });
       if (!response.ok) throw new Error("No se pudo consultar el geocodificador.");
-      const data = await response.json() as NominatimResult[];
+      const payload = await response.json() as NominatimResult | NominatimResult[];
+      const data = Array.isArray(payload) ? payload : [payload];
+      if (mapUrl && data[0]) {
+        choose(data[0]);
+        setMessage("Ubicación cargada. Puedes editar manualmente cualquiera de los campos.");
+        return;
+      }
       setResults(data);
       if (data.length === 0) setMessage("Sin coincidencias. Ajusta la búsqueda o captura la ubicación manualmente.");
     } catch {
-      setMessage("No se pudo consultar el mapa. Puedes capturar latitud y longitud a mano.");
+      setMessage("No se pudo consultar el mapa. Puedes completar la dirección y las coordenadas manualmente.");
     } finally {
       setBusy(false);
     }
@@ -97,8 +136,21 @@ export function LocationPicker({
     <div className="space-y-3 rounded-xl border p-3">
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[240px] flex-1 space-y-1">
-          <Label htmlFor="ubicacion-buscar">Buscar dirección, colonia, ciudad o código postal</Label>
-          <Input id="ubicacion-buscar" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ej. Verona Residencial, Tijuana" />
+          <Label htmlFor="ubicacion-buscar">Pega una URL de Google Maps o busca una dirección</Label>
+          <Input
+            id="ubicacion-buscar"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onPaste={(event) => {
+              const pasted = event.clipboardData.getData("text").trim();
+              if (isGoogleMapsUrl(pasted)) {
+                event.preventDefault();
+                setQuery(pasted);
+                void search(pasted);
+              }
+            }}
+            placeholder="https://maps.app.goo.gl/… o Ej. Verona Residencial, Tijuana"
+          />
         </div>
         <Button type="button" onClick={() => void search()} disabled={busy || !query.trim()}>{busy ? "Buscando…" : "Buscar en mapa"}</Button>
       </div>
