@@ -11,6 +11,22 @@ export async function getCatalogConfigByUser(organizationId: string, userId: str
   return rows[0] ?? null;
 }
 
+export async function getOrganizationBySlug(slug: string) {
+  const rows = await getDb().select({ id: schema.organization.id, slug: schema.organization.slug })
+    .from(schema.organization)
+    .where(eq(schema.organization.slug, slug))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getOrganizationPublicSlug(organizationId: string) {
+  const rows = await getDb().select({ slug: schema.organization.slug })
+    .from(schema.organization)
+    .where(eq(schema.organization.id, organizationId))
+    .limit(1);
+  return rows[0]?.slug ?? null;
+}
+
 export async function getCatalogConfigById(organizationId: string, configId: string) {
   const rows = await getDb().select().from(schema.advisorCatalogConfig)
     .where(scoped(schema.advisorCatalogConfig.organizationId, organizationId, eq(schema.advisorCatalogConfig.id, configId)))

@@ -974,6 +974,13 @@
       "when": 1798500000000,
       "tag": "0140_advisor_portal_social_links",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0141_organization_public_slugs",
+      "breakpoints": true
     }
   ]
 }

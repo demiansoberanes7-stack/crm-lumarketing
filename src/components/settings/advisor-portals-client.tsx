@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useEvents } from "@/components/use-events";
-import { advisorCatalogPublicOrigin, advisorPortalSlug } from "@/lib/advisor-portal";
+import { advisorCatalogPublicOrigin, advisorLandingPath, advisorPortalSlug } from "@/lib/advisor-portal";
 
 type Portal = {
   slug: string;
@@ -72,7 +72,7 @@ function apiMessage(data: { error?: { message?: string } } | null, fallback: str
   return data?.error?.message || fallback;
 }
 
-export function AdvisorPortalsClient({ organizationId }: { organizationId: string }) {
+export function AdvisorPortalsClient({ organizationSlug }: { organizationSlug: string }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [userId, setUserId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -246,7 +246,9 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
 
   if (!selected || !config) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
   const portal = selected.portal ?? emptyPortal(selected);
-  const publicUrl = `${advisorCatalogPublicOrigin(origin)}/l/${organizationId}--${selected.assignment?.publishedUrlSlug || config.advisorSlug}`;
+  const publicUrl = organizationSlug
+    ? `${advisorCatalogPublicOrigin(origin)}${advisorLandingPath(organizationSlug, selected.assignment?.publishedUrlSlug || config.advisorSlug)}`
+    : "";
   const isPublished = config.status === "published" && portal.enabled;
 
   return <div className="space-y-5">
@@ -294,7 +296,9 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
       <p className="text-sm text-text-2">La plantilla usa los cinco archivos de referencia y muestra automáticamente todas las propiedades activas de la instancia.</p>
       {!portal.whatsappNumber.trim() && <p className="text-xs text-text-2">Puedes publicar sin WhatsApp; se usará el correo o teléfono del asesor si están configurados.</p>}
       <Button onClick={() => void publishWebsite()} disabled={busy}>{busy ? "Publicando…" : isPublished ? "Guardar y actualizar web" : "Publicar mi web"}</Button>
-      {isPublished && <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-subtle p-3"><div className="min-w-0 flex-1"><Label htmlFor="published-advisor-web">URL de la web</Label><Input id="published-advisor-web" readOnly value={publicUrl} className="mt-1 font-mono text-xs" /></div><Button variant="outline" onClick={() => void copy(publicUrl)}><Copy className="mr-2 h-4 w-4" />Copiar enlace</Button><a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Abrir web</a></div>}
+      {isPublished && (publicUrl
+        ? <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-subtle p-3"><div className="min-w-0 flex-1"><Label htmlFor="published-advisor-web">URL de la web</Label><Input id="published-advisor-web" readOnly value={publicUrl} className="mt-1 font-mono text-xs" /></div><Button variant="outline" onClick={() => void copy(publicUrl)}><Copy className="mr-2 h-4 w-4" />Copiar enlace</Button><a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Abrir web</a></div>
+        : <p role="alert" className="rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">Este negocio aún no tiene una dirección pública configurada.</p>)}
     </CardContent></Card>
   </div>;
 }
