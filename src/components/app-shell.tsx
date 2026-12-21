@@ -26,6 +26,7 @@ const NAV_COLLAPSE_KEY = "lumark.nav.collapsed";
  */
 export function AppShell({
   branding,
+  businessLogoUrl,
   userName,
   avatar,
   role,
@@ -36,6 +37,7 @@ export function AppShell({
   children,
 }: {
   branding: Branding;
+  businessLogoUrl?: string | null;
   userName: string;
   /** Icono de avatar elegido (cat/fox/lion/dog) o null para iniciales. */
   avatar?: string | null;
@@ -146,6 +148,7 @@ export function AppShell({
 
       <AppNav
         branding={branding}
+        businessLogoUrl={businessLogoUrl}
         commit={commit}
         agenda={agenda}
         navPreferences={navPreferences}

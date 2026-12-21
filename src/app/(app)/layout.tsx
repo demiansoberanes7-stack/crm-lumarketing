@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getSessionOrNull, getOrphanSession, getViewer } from "@/lib/auth/session";
 import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
 import { getBranding } from "@/server/branding";
+import { getBusinessSettings } from "@/server/business-settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getNavPreferences } from "@/server/nav-preferences";
 import { EMPTY_NAV_PREFERENCES } from "@/config/nav";
@@ -20,8 +21,9 @@ export default async function AppLayout({
     // /login → /inbox → /login porque el alta ya abrió sesión válida.
     redirect((await getOrphanSession()) ? "/crear-negocio" : "/login");
   }
-  const [branding, navPreferences] = await Promise.all([
+  const [branding, business, navPreferences] = await Promise.all([
     getBranding(session.organizationId),
+    getBusinessSettings(session.organizationId),
     getNavPreferences(session.organizationId).catch(() => EMPTY_NAV_PREFERENCES),
   ]);
   const viewer = await getViewer();
@@ -32,6 +34,7 @@ export default async function AppLayout({
   return (
     <AppShell
       branding={branding}
+      businessLogoUrl={business.logoUrl || null}
       userName={viewer?.name || "Usuario"}
       avatar={viewer?.image ?? null}
       role={session.role}
