@@ -152,6 +152,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [view, setView] = useState<"kanban" | "lista" | "forecast">("kanban");
+  const [mobileStageId, setMobileStageId] = useState<string | null>(null);
   const [advisorFilter, setAdvisorFilter] = useState("todos");
   const [advisors, setAdvisors] = useState<CrmMember[]>([]);
   const [sourceFilter, setSourceFilter] = useState("todos");
@@ -172,6 +173,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 5 } })
   );
+  const mobileStage = stages.find((stage) => stage.id === mobileStageId) ?? stages[0] ?? null;
 
   useEffect(() => {
     let alive = true;
@@ -436,7 +438,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
         title={`Pipeline Comercial de ${pipelineLabel}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative z-[70]" data-pipeline-selector>
+            <div className="relative z-20" data-pipeline-selector>
               <button
                 id="pipeline-selector"
                 type="button"
@@ -450,7 +452,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
                 <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", pipelineMenuOpen && "rotate-180")} aria-hidden />
               </button>
               {pipelineMenuOpen && (
-                <div role="menu" aria-label="Pipelines disponibles" className="absolute left-0 top-full z-[80] mt-2 min-w-[240px] overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
+                <div role="menu" aria-label="Pipelines disponibles" className="absolute left-0 top-full z-20 mt-2 min-w-[240px] overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
                   {definitions.map((def) => (
                     <button
                       key={def.id}
@@ -555,36 +557,45 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
             </select>
           </div>
         </div>
-        <div data-pipeline-kpis className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <CollapsibleSection title="Pipeline total" summary={formatMoneyCents(pipelineTotal, currency)} storageKey="lumark.pipeline.kpi.total">
-            <p className="text-[11px] text-muted-foreground">{leads.length} {pipelineLabel.toLowerCase()}</p>
-          </CollapsibleSection>
-          <CollapsibleSection title="Citas esta semana" summary={visitas} storageKey="lumark.pipeline.kpi.visitas">
-            <p className="text-[11px] text-muted-foreground">En etapa de visita</p>
-          </CollapsibleSection>
-          <CollapsibleSection title="Ofertas activas" summary={ofertas} storageKey="lumark.pipeline.kpi.ofertas">
-            <p className="text-[11px] text-muted-foreground">En negociación u oferta</p>
-          </CollapsibleSection>
-          <CollapsibleSection title="Comisiones estimadas" summary={formatMoneyCents(comisiones, currency)} storageKey="lumark.pipeline.kpi.comisiones">
-            {canManageTeam(role) && <label className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
-              Honorario general
-              <input
-                aria-label="Honorario comercial general en porcentaje"
-                type="number"
-                min={0}
-                max={100}
-                step={0.1}
-                className="w-16 rounded-md border border-input bg-background px-1.5 py-0.5 text-[11px]"
-                value={(commissionRateBps / 100).toFixed(1).replace(/\.0$/, "")}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  if (Number.isFinite(value)) void guardarComisionGeneral(value);
-                }}
-              />
-              % · cada cliente puede tener el suyo
-            </label>}
-          </CollapsibleSection>
-        </div>
+        <CollapsibleSection title="Resumen del pipeline" storageKey="lumark.pipeline.summary" className="mt-3">
+          <div data-pipeline-kpis className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Pipeline total</CardTitle></CardHeader>
+              <CardContent><p className="text-xl font-bold tabular-nums">{formatMoneyCents(pipelineTotal, currency)}</p><p className="text-[11px] text-muted-foreground">{leads.length} {pipelineLabel.toLowerCase()}</p></CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Citas esta semana</CardTitle></CardHeader>
+              <CardContent><p className="text-xl font-bold tabular-nums">{visitas}</p><p className="text-[11px] text-muted-foreground">En etapa de visita</p></CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ofertas activas</CardTitle></CardHeader>
+              <CardContent><p className="text-xl font-bold tabular-nums">{ofertas}</p><p className="text-[11px] text-muted-foreground">En negociación u oferta</p></CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones estimadas</CardTitle></CardHeader>
+              <CardContent>
+                <p className="text-xl font-bold tabular-nums">{formatMoneyCents(comisiones, currency)}</p>
+                {canManageTeam(role) && <label className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                  Honorario general
+                  <input
+                    aria-label="Honorario comercial general en porcentaje"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.1}
+                    className="w-16 rounded-md border border-input bg-background px-1.5 py-0.5 text-[11px]"
+                    value={(commissionRateBps / 100).toFixed(1).replace(/\.0$/, "")}
+                    onChange={(event) => {
+                      const value = Number(event.target.value);
+                      if (Number.isFinite(value)) void guardarComisionGeneral(value);
+                    }}
+                  />
+                  % · cada cliente puede tener el suyo
+                </label>}
+              </CardContent>
+            </Card>
+          </div>
+        </CollapsibleSection>
         <div className="mt-3 text-xs text-muted-foreground">
           {leads.length} {pipelineLabel.toLowerCase()} · Conversión {conversion}% · Ponderado {formatMoneyCents(pipelineTotal, currency)}
         </div>
@@ -627,14 +638,35 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
 
       {/* El tablero se arrastra en horizontal; en el teléfono cada columna
           se detiene en su sitio (snap) para no quedar a medio camino. */}
-      <div className="flex-1 snap-x snap-mandatory overflow-x-auto p-3 sm:snap-none sm:p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:overflow-x-auto sm:overflow-y-hidden sm:p-4">
       {view === "kanban" ? (
       <DndContext
         sensors={sensors}
           onDragStart={onDragStart}
           onDragEnd={(e) => void onDragEnd(e)}
         >
-          <div className="flex h-full gap-3">
+          <div className="mb-3 flex gap-2 overflow-x-auto pb-1 sm:hidden" role="tablist" aria-label="Etapas del pipeline">
+            {stages.map((stage) => {
+              const count = filteredLeads.filter((lead) => lead.stageId === stage.id).length;
+              const selected = (mobileStage?.id ?? stage.id) === stage.id;
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setMobileStageId(stage.id)}
+                  className={cn(
+                    "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-semibold",
+                    selected ? "border-brand bg-brand-tint text-brand-text" : "border-border-strong bg-card text-text-2"
+                  )}
+                >
+                  {stage.name}<span className="rounded-full bg-background px-1.5 py-0.5 tabular-nums">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
             {stages.length === 0 ? (
               loadFailed ? (
                 <LoadError
@@ -648,16 +680,21 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
                 </p>
               )
             ) : stages.map((stage) => (
-              <StageColumn
+              <div
                 key={stage.id}
-                stage={stage}
-                currency={currency}
-                onEditAmount={setEditandoMonto}
-                onOpen={(l) => setAbiertoId(l.id)}
-                leads={filteredLeads
-                  .filter((l) => l.stageId === stage.id)
-                  .sort((a, b) => a.position - b.position)}
-              />
+                className={cn("min-h-0 min-w-0 sm:shrink-0", mobileStage?.id !== stage.id && "hidden sm:block")}
+              >
+                <StageColumn
+                  stage={stage}
+                  currency={currency}
+                  onEditAmount={setEditandoMonto}
+                  onOpen={(l) => setAbiertoId(l.id)}
+                  leads={filteredLeads
+                    .filter((l) => l.stageId === stage.id)
+                    .sort((a, b) => a.position - b.position)}
+                  className="h-full min-h-[320px] w-full sm:min-h-0 sm:w-64"
+                />
+              </div>
             ))}
           </div>
           <DragOverlay>
@@ -836,21 +873,24 @@ function StageColumn({
   currency,
   onEditAmount,
   onOpen,
+  className,
 }: {
   stage: StageDto;
   leads: BoardLead[];
   currency: string;
   onEditAmount: (lead: BoardLead) => void;
   onOpen: (lead: BoardLead) => void;
+  className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "flex h-full w-64 shrink-0 snap-start flex-col rounded-lg border border-t-4 border-border-strong bg-subtle transition-[box-shadow,border-color]",
+        "flex h-full min-w-0 flex-col rounded-lg border border-t-4 border-border-strong bg-subtle transition-[box-shadow,border-color] sm:shrink-0",
         stageStyle(stage).bar,
-        isOver && "border-brand ring-[3px] ring-brand-soft"
+        isOver && "border-brand ring-[3px] ring-brand-soft",
+        className
       )}
     >
       <div className="flex items-center justify-between px-3 py-2.5">

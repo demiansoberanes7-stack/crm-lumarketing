@@ -29,7 +29,7 @@ const patchSchema = z.discriminatedUnion("action", [
     title: z.string().max(255).nullish(),
     location: z.string().max(255).nullish(),
     notes: z.string().nullish(),
-    durationMinutes: z.number().int().min(5).max(600).nullish(),
+    durationMinutes: z.number().int().min(5).max(1440).nullish(),
   }),
 ]);
 

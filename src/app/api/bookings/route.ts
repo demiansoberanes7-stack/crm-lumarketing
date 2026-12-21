@@ -63,6 +63,7 @@ export const GET = withAuth(async (session, req: Request) => {
   return Response.json({
     bookings,
     timezone: settings.timezone,
+    weeklyHours: settings.weeklyHours,
     // La rejilla del formulario no debe dejar elegir fechas que el servidor
     // rechazaría por quedar fuera de la ventana de reserva.
     maxDaysAhead: settings.maxDaysAhead,
@@ -90,7 +91,7 @@ const postSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("block"),
     startUtc: z.string().min(1),
-    durationMinutes: z.number().int().min(5).max(600),
+    durationMinutes: z.number().int().min(5).max(1440),
     notes: z.string().nullish(),
   }),
 ]);

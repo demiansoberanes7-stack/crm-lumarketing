@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { ContactPicker } from "@/components/contact-picker";
 import { MemberPicker } from "@/components/member-picker";
 import { zonedInputToUtc } from "@/lib/caltodo";
-import { isValidTimeZone } from "@/lib/time/slots";
+import { isValidTimeZone, weekdayKeyOf, type Interval, type WeekdayKey } from "@/lib/time/slots";
 import {
   durationFromRange,
   endHHMM,
@@ -54,6 +54,24 @@ export type NewBookingDraft = {
  */
 export type AgendaPreset = { dayIso: string; startMinutes: number | null } | null;
 
+export type AgendaWeeklyHours = Partial<Record<WeekdayKey, Interval[]>>;
+
+/** Rango continuo desde la primera apertura hasta el último cierre del día. */
+export function fullWorkingDayRange(
+  day: string,
+  timezone: string,
+  weeklyHours: AgendaWeeklyHours
+): Interval | null {
+  const weekday = weekdayKeyOf(day, timezone);
+  const intervals = weekday ? weeklyHours[weekday] ?? [] : [];
+  const valid = intervals.filter((interval) => minutesOfHHMM(interval.start) !== null && minutesOfHHMM(interval.end) !== null && interval.start < interval.end);
+  if (valid.length === 0) return null;
+  return {
+    start: valid.reduce((earliest, current) => current.start < earliest ? current.start : earliest, valid[0]!.start),
+    end: valid.reduce((latest, current) => current.end > latest ? current.end : latest, valid[0]!.end),
+  };
+}
+
 /**
  * Lo que el formulario manda, decidido en UNA función pura.
  *
@@ -88,10 +106,11 @@ export function buildDraft(
   }
   if (minutesOfHHMM(input.start) === null)
     return { ok: false, error: "Falta una hora de inicio válida (HH:MM)." };
-  if (input.durationMinutes < 5 || input.durationMinutes > 600)
+  const maxDuration = input.kind === "block" ? 1440 : 600;
+  if (input.durationMinutes < 5 || input.durationMinutes > maxDuration)
     return {
       ok: false,
-      error: "La duración debe estar entre 5 y 600 minutos.",
+      error: `La duración debe estar entre 5 y ${maxDuration} minutos.`,
     };
   if (!isValidTimeZone(input.timezone))
     return {
@@ -126,6 +145,7 @@ const MODALITIES = ["Videollamada", "Presencial", "Teléfono", "En oficina"];
 
 export function AgendaForm({
   timezone,
+  weeklyHours,
   maxDate,
   preset,
   slots,
@@ -135,6 +155,7 @@ export function AgendaForm({
   onSubmit,
 }: {
   timezone: string;
+  weeklyHours: AgendaWeeklyHours;
   /** Última fecha reservable según la ventana configurada en Ajustes → Agenda. */
   maxDate?: string;
   preset: AgendaPreset;
@@ -185,6 +206,7 @@ export function AgendaForm({
       ? duration
       : durationFromRange(start, end) ?? duration;
   const daySlots = slots.filter((s) => s.dayIso === day);
+  const workingDay = fullWorkingDayRange(day, timezone, weeklyHours);
 
   async function submit() {
     setLocalError(null);
@@ -300,6 +322,22 @@ export function AgendaForm({
         </div>
       </div>
 
+      {kind === "block" && workingDay && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setStart(workingDay.start);
+            setEndMode("end");
+            setEnd(workingDay.end);
+            setLocalError(null);
+          }}
+        >
+          Seleccionar todo el día hábil · {workingDay.start}–{workingDay.end}
+        </Button>
+      )}
+
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex gap-1" role="group" aria-label="Cómo se fija el fin">
           <Button
@@ -324,7 +362,7 @@ export function AgendaForm({
               id="cita-duration"
               type="number"
               min={5}
-              max={600}
+              max={kind === "block" ? 1440 : 600}
               step={5}
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value) || 0)}

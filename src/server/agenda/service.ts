@@ -359,7 +359,7 @@ export async function createBlock(input: {
   if (Number.isNaN(Date.parse(input.startUtc))) {
     throw new BookingError("invalid", "Instante inválido");
   }
-  const durationMinutes = resolveDuration(input.durationMinutes, 30);
+  const durationMinutes = resolveBlockDuration(input.durationMinutes);
   const start = new Date(input.startUtc);
   const end = new Date(start.getTime() + durationMinutes * 60_000);
 
@@ -651,10 +651,15 @@ export async function updateBooking(input: {
 }): Promise<BookingResult> {
   const booking = await getOwnBooking(input.organizationId, input.bookingId);
   const settings = await getSettings(input.organizationId, booking.userId);
+  if (booking.kind !== "block" && input.durationMinutes != null && input.durationMinutes > 600) {
+    throw new BookingError("invalid", "La duración de una cita no puede superar 600 minutos.");
+  }
   const durationMinutes =
     input.durationMinutes === undefined || input.durationMinutes === null
       ? booking.durationMinutes
-      : resolveDuration(input.durationMinutes, settings.slotMinutes);
+      : booking.kind === "block"
+        ? resolveBlockDuration(input.durationMinutes)
+        : resolveDuration(input.durationMinutes, settings.slotMinutes);
   const longer = durationMinutes !== booking.durationMinutes;
 
   const values = {
@@ -1104,6 +1109,12 @@ function resolveDuration(
     return slotMinutes;
   }
   return Math.max(5, Math.min(600, Math.round(requested)));
+}
+
+/** Los bloqueos pueden ocupar un día hábil completo (hasta 24 horas). */
+function resolveBlockDuration(requested: number): number {
+  if (!Number.isFinite(requested)) return 30;
+  return Math.max(5, Math.min(1440, Math.round(requested)));
 }
 
 /** 23505 = unique_violation de Postgres. */

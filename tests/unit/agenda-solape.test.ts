@@ -256,6 +256,17 @@ describe("el solape cierra la puerta antes de escribir", () => {
     expect(result.booking.scheduledAt.toISOString()).toBe(SLOT);
   });
 
+  it("crea un bloqueo que cubre todo el horario hábil de 12 horas", async () => {
+    const { createBlock } = await import("@/server/agenda/service");
+    await createBlock({
+      organizationId: "org_1",
+      startUtc: SLOT,
+      durationMinutes: 720,
+    });
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ kind: "block", durationMinutes: 720 });
+  });
+
   it("una cita manual sin contacto se crea; en el camino del bot sigue siendo error", async () => {
     const { createSessionBooking } = await import("@/server/agenda/service");
 

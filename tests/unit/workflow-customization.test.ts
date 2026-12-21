@@ -58,6 +58,18 @@ describe("Ajustes de operación", () => {
     expect(pipeline).toContain("loadFailureDetail");
   });
 
+  it("usa un solo desplegable para ocultar todas las tarjetas de resumen y ajusta Pipeline a móvil", () => {
+    const pipeline = read("src/components/pipeline/pipeline-client.tsx");
+    const catalog = read("src/components/catalog/catalog-client.tsx");
+    const balance = read("src/components/finance/balance-client.tsx");
+    expect(pipeline).toContain('title="Resumen del pipeline"');
+    expect(catalog).toContain('title="Resumen del inventario de propiedades"');
+    expect(balance).toContain('title="Resumen financiero"');
+    expect(pipeline).toContain('role="tablist" aria-label="Etapas del pipeline"');
+    expect(pipeline).toContain('setMobileStageId(stage.id)');
+    expect(pipeline).not.toContain("z-[70]");
+  });
+
   it("ejecuta las migraciones en el start Node y mantiene la ubicación del journal en el código", () => {
     const packageJson = JSON.parse(read("package.json")) as { scripts?: { start?: string } };
     const migration = read("scripts/migrate.mjs");

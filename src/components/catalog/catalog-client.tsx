@@ -927,19 +927,23 @@ export function CatalogClient({
         {!compact && (
           <>
             {mode === "productos" ? (
-              <div data-inventario-kpis className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <CollapsibleSection title="Productos disponibles" summary={productsAvailable} storageKey="lumark.catalog.kpi.available"><p className="text-[11px] text-muted-foreground">Listos para cotizar</p></CollapsibleSection>
-                <CollapsibleSection title="Productos en catálogo" summary={productProducts.length} storageKey="lumark.catalog.kpi.catalog"><p className="text-[11px] text-muted-foreground">{productsAvailable} disponibles para cotizar</p></CollapsibleSection>
-                <CollapsibleSection title="Margen promedio" summary={averageProductMargin === null ? "—" : `${averageProductMargin}%`} storageKey="lumark.catalog.kpi.margin"><p className="text-[11px] text-muted-foreground">Según recetas de costo configuradas</p></CollapsibleSection>
-                <CollapsibleSection title="Retorno calculable" summary={`${configuredRecipes}/${productProducts.length}`} storageKey="lumark.catalog.kpi.return"><p className="text-[11px] text-muted-foreground">Productos con costos configurados</p></CollapsibleSection>
-              </div>
+              <CollapsibleSection title="Resumen del inventario de productos" storageKey="lumark.catalog.summary.products" className="mb-4">
+                <div data-inventario-kpis className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Productos disponibles</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{productsAvailable}</p><p className="text-[11px] text-muted-foreground">Listos para cotizar</p></CardContent></Card>
+                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Productos en catálogo</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{productProducts.length}</p><p className="text-[11px] text-muted-foreground">{productsAvailable} disponibles para cotizar</p></CardContent></Card>
+                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Margen promedio</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums text-success-text">{averageProductMargin === null ? "—" : `${averageProductMargin}%`}</p><p className="text-[11px] text-muted-foreground">Según recetas de costo configuradas</p></CardContent></Card>
+                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Retorno calculable</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{configuredRecipes}/{productProducts.length}</p><p className="text-[11px] text-muted-foreground">Productos con costos configurados</p></CardContent></Card>
+                </div>
+              </CollapsibleSection>
             ) : (
-              <div data-inventario-kpis className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <CollapsibleSection title="Valor portafolio" summary={formatMXN(valorPortafolio)} storageKey="lumark.catalog.kpi.portfolio"><p className="text-[11px] text-muted-foreground">Propiedades disponibles y en cierre</p></CollapsibleSection>
-                <CollapsibleSection title="Ticket promedio venta" summary={formatMXN(ticketPromedio)} storageKey="lumark.catalog.kpi.ticket"><p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p></CollapsibleSection>
-                <CollapsibleSection title="Prospectos activos" summary={prospectos} storageKey="lumark.catalog.kpi.prospects"><p className="text-[11px] text-muted-foreground">En el pipeline comercial</p></CollapsibleSection>
-                {isAdmin && <CollapsibleSection title="Comisiones proyectadas" summary={formatMXN(comisiones)} storageKey="lumark.catalog.kpi.commissions"><p className="text-[11px] text-muted-foreground">Suma de la comisión configurada por propiedad</p></CollapsibleSection>}
-              </div>
+              <CollapsibleSection title="Resumen del inventario de propiedades" storageKey="lumark.catalog.summary.properties" className="mb-4">
+                <div data-inventario-kpis className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Valor portafolio</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(valorPortafolio)}</p><p className="text-[11px] text-muted-foreground">Propiedades disponibles y en cierre</p></CardContent></Card>
+                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Ticket promedio venta</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(ticketPromedio)}</p><p className="text-[11px] text-muted-foreground">{ventas.length} operaciones de venta</p></CardContent></Card>
+                  <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Prospectos activos</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{prospectos}</p><p className="text-[11px] text-muted-foreground">En el pipeline comercial</p></CardContent></Card>
+                  {isAdmin && <Card><CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">Comisiones proyectadas</CardTitle></CardHeader><CardContent><p className="text-xl font-bold tabular-nums">{formatMXN(comisiones)}</p><p className="text-[11px] text-muted-foreground">Suma de la comisión configurada por propiedad</p></CardContent></Card>}
+                </div>
+              </CollapsibleSection>
             )}
 
             <ModuleSearch

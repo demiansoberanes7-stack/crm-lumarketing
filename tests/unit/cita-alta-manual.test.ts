@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDraft } from "@/components/agenda/agenda-form";
+import { buildDraft, fullWorkingDayRange } from "@/components/agenda/agenda-form";
 
 /**
  * El instante que manda el formulario de «Nueva cita».
@@ -93,6 +93,21 @@ describe("buildDraft", () => {
     expect(buildDraft({ ...base, durationMinutes: 4 }).ok).toBe(false);
     expect(buildDraft({ ...base, durationMinutes: 601 }).ok).toBe(false);
     expect(buildDraft({ ...base, durationMinutes: 600 }).ok).toBe(true);
+  });
+
+  it("permite un bloqueo de hasta 24 horas, pero conserva el máximo de 10 horas para citas", () => {
+    expect(buildDraft({ ...base, kind: "block", durationMinutes: 720 }).ok).toBe(true);
+    expect(buildDraft({ ...base, kind: "session", durationMinutes: 720 }).ok).toBe(false);
+  });
+
+  it("obtiene el rango completo del horario hábil aunque tenga varias franjas", () => {
+    expect(fullWorkingDayRange("2026-12-21", "America/Tijuana", {
+      mon: [
+        { start: "08:00", end: "12:00" },
+        { start: "13:00", end: "20:00" },
+      ],
+    })).toEqual({ start: "08:00", end: "20:00" });
+    expect(fullWorkingDayRange("2026-12-21", "America/Tijuana", {})).toBeNull();
   });
 
   it("una zona horaria que el runtime no conoce no produce instante", () => {

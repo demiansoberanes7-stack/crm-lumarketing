@@ -16,6 +16,7 @@ import {
 import { CalendarGrid, type GridBlock, type GridFreeSlot } from "@/components/agenda/calendar-grid";
 import {
   AgendaForm,
+  type AgendaWeeklyHours,
   type AgendaPreset,
   type NewBookingDraft,
 } from "@/components/agenda/agenda-form";
@@ -91,6 +92,7 @@ export function BookingsClient() {
   // y se corrige con el `today` que devuelve el servidor (zona del negocio).
   const [anchor, setAnchor] = useState(() => new Date().toISOString().slice(0, 10));
   const [timezone, setTimezone] = useState("America/Tijuana");
+  const [weeklyHours, setWeeklyHours] = useState<AgendaWeeklyHours>({});
   const [today, setToday] = useState("");
   const [maxDaysAhead, setMaxDaysAhead] = useState(7);
   const [bookings, setBookings] = useState<BookingDto[] | null>(null);
@@ -128,12 +130,14 @@ export function BookingsClient() {
       const data = (await listRes.json().catch(() => null)) as {
         bookings?: BookingDto[];
         timezone?: string;
+        weeklyHours?: AgendaWeeklyHours;
         today?: string;
         maxDaysAhead?: number;
       } | null;
       setBookings(data?.bookings ?? []);
       setListFailed(false);
       if (data?.timezone) setTimezone(data.timezone);
+      if (data?.weeklyHours) setWeeklyHours(data.weeklyHours);
       if (typeof data?.maxDaysAhead === "number") setMaxDaysAhead(data.maxDaysAhead);
       if (data?.today) {
         setToday(data.today);
@@ -411,6 +415,7 @@ export function BookingsClient() {
       {formOpen && (
         <AgendaForm
           timezone={timezone}
+          weeklyHours={weeklyHours}
           maxDate={today ? addDaysISO(today, maxDaysAhead) : undefined}
           preset={preset}
           slots={slots}
