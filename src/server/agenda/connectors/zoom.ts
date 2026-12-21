@@ -69,6 +69,7 @@ async function getAccessToken(creds: ZoomCreds): Promise<string> {
   try {
     res = await fetch(url, {
       method: "POST",
+      signal: AbortSignal.timeout(20_000),
       headers: { Authorization: `Basic ${basic}` },
     });
   } catch (err) {
@@ -109,6 +110,7 @@ async function zoomFetch(
   try {
     res = await fetch(url, {
       ...init,
+      signal: init.signal ?? AbortSignal.timeout(20_000),
       headers: {
         Authorization: `Bearer ${token}`,
         "content-type": "application/json",

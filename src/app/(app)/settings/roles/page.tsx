@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ClientBusinessesCard } from "@/components/settings/client-businesses-card";
 import { RolesPermissionsClient } from "@/components/settings/roles-permissions-client";
 import { TeamClient } from "@/components/settings/team-client";
@@ -18,7 +19,14 @@ export default async function RolesSettingsPage() {
     <div data-module="roles-y-permisos" className="space-y-6">
       <RolesPermissionsClient />
       <TeamClient />
-      {canProvision ? <ClientBusinessesCard /> : null}
+      {canProvision ? (
+        <>
+          <ClientBusinessesCard />
+          <Link href="/settings/performance" className="inline-flex rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent">
+            Abrir panel de rendimiento y recursos
+          </Link>
+        </>
+      ) : null}
     </div>
   );
 }

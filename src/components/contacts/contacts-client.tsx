@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -27,6 +27,7 @@ import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { mediumLabel, normalizeMedium } from "@/lib/contact-medium";
 import { SOURCE_LABELS, SOURCE_VALUES } from "@/server/contact-source";
@@ -58,6 +59,11 @@ export function ContactsClient({ role }: { role: string }) {
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [listFailed, setListFailed] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const nextCursorRef = useRef<string | null>(null);
+  const activeListRequest = useRef<AbortController | null>(null);
   /**
    * Clientes es una cartera persistente: un contacto que ya llegó a Cliente
    * sigue aquí aunque su oportunidad se quite del Pipeline.
@@ -76,27 +82,51 @@ export function ContactsClient({ role }: { role: string }) {
     if (contactId) setOpenContactId(contactId);
   }, []);
 
-  const refetch = useCallback(async () => {
+  const refetch = useCallback(async (append = false) => {
+    activeListRequest.current?.abort();
+    const controller = new AbortController();
+    activeListRequest.current = controller;
     const params = new URLSearchParams();
+    params.set("limit", "50");
     if (query.trim()) params.set("q", query.trim());
     if (openContactId) params.set("contactId", openContactId);
-    const res = await fetch(`/api/contacts?${params}`).catch(() => null);
-    if (!res?.ok) {
-      setListFailed(true);
-      return;
+    if (append && nextCursorRef.current) params.set("cursor", nextCursorRef.current);
+    if (append) setLoadingMore(true);
+    else setListLoading(true);
+    try {
+      const res = await fetch(`/api/contacts?${params}`, { signal: controller.signal });
+      if (!res.ok) throw new Error("No se pudo cargar la cartera");
+      const data = (await res.json()) as { contacts: ContactDto[]; nextCursor?: string | null };
+      if (controller.signal.aborted) return;
+      setContacts((current) => {
+        const combined = append ? [...current, ...data.contacts] : data.contacts;
+        return combined.sort(
+          (a, b) => priorityRank(a.priority ?? null) - priorityRank(b.priority ?? null)
+        );
+      });
+      nextCursorRef.current = data.nextCursor ?? null;
+      setNextCursor(nextCursorRef.current);
+      setListFailed(false);
+    } catch {
+      if (!controller.signal.aborted) setListFailed(true);
+    } finally {
+      if (!controller.signal.aborted) {
+        setListLoading(false);
+        setLoadingMore(false);
+        if (activeListRequest.current === controller) activeListRequest.current = null;
+      }
     }
-    const data = (await res.json()) as { contacts: ContactDto[] };
-    setListFailed(false);
-    setContacts(
-      [...data.contacts].sort(
-        (a, b) => priorityRank(a.priority ?? null) - priorityRank(b.priority ?? null)
-      )
-    );
   }, [query, openContactId]);
 
   useEffect(() => {
-    const t = setTimeout(() => void refetch(), 250);
-    return () => clearTimeout(t);
+    activeListRequest.current?.abort();
+    nextCursorRef.current = null;
+    setNextCursor(null);
+    setContacts([]);
+    setListFailed(false);
+    setListLoading(true);
+    void refetch();
+    return () => activeListRequest.current?.abort();
   }, [refetch]);
 
   useEffect(() => {
@@ -180,7 +210,27 @@ export function ContactsClient({ role }: { role: string }) {
       </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-        {listFailed && contacts.length === 0 ? (
+        {listLoading ? (
+          <div aria-busy="true" aria-label="Cargando clientes">
+            <span className="sr-only">Cargando clientes</span>
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: 8 }, (_, index) => (
+                <li key={`contact-skeleton-${index}`} className="min-h-[330px] rounded-xl border bg-card p-5">
+                  <div className="flex flex-col items-center gap-3">
+                    <Skeleton className="h-14 w-14 rounded-full" />
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                  <div className="mt-8 space-y-3 border-t pt-4">
+                    <Skeleton className="h-3 w-full" />
+                    <Skeleton className="h-3 w-4/5" />
+                    <Skeleton className="h-8 w-full" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : listFailed && contacts.length === 0 ? (
           <LoadError
             message="No se pudo leer la cartera."
             detail="«Aún no hay clientes» sería otra cosa: la lista no llegó. Reintenta y, si sigue, avisa."
@@ -356,6 +406,23 @@ export function ContactsClient({ role }: { role: string }) {
               );
             })}
           </ul>
+        )}
+        {!listLoading && listFailed && contacts.length > 0 && (
+          <p role="alert" className="py-3 text-center text-sm text-destructive">
+            No se pudo actualizar la lista. Puedes volver a intentar cargar más clientes.
+          </p>
+        )}
+        {!listLoading && nextCursor && (
+          <div className="flex justify-center py-5">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loadingMore}
+              onClick={() => void refetch(true)}
+            >
+              {loadingMore ? "Cargando más clientes…" : "Cargar más clientes"}
+            </Button>
+          </div>
         )}
       </div>
 

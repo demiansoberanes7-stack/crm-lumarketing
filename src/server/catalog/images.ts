@@ -15,6 +15,7 @@ import {
   sniffProductImage,
 } from "@/lib/product-images";
 import { resolveMediaFile } from "@/server/media-path";
+import { optimizedWebpStoragePath, writeOptimizedWebp } from "@/server/media-optimization";
 
 /**
  * Fotos de producto: metadatos en `product_image`, bytes en `MEDIA_DIR`.
@@ -208,7 +209,8 @@ export async function addProductImage(input: {
 
   // Contar, decidir y escribir van bajo el mismo candado: dos subidas paralelas
   // verían el mismo `existingCount` y dejarían una foto más allá del tope.
-  return db.transaction(async (tx) => {
+  let imagesToOptimize: Array<{ storagePath: string; bytes: Uint8Array }> = [];
+  const result = await db.transaction(async (tx): Promise<ProductImageResult> => {
     await lockProductImages(tx, input.organizationId, input.productId);
 
     const existing = await tx
@@ -253,13 +255,14 @@ export async function addProductImage(input: {
     try {
       await mkdir(dirname(absolute), { recursive: true });
       await writeFile(absolute, input.bytes);
+      imagesToOptimize = [{ storagePath, bytes: input.bytes }];
       if (variantBytes && fichaAbsolute) {
         await mkdir(dirname(fichaAbsolute), { recursive: true });
         await writeFile(fichaAbsolute, variantBytes);
+        imagesToOptimize.push({ storagePath: fichaStoragePath!, bytes: variantBytes });
       }
     } catch {
-      await unlink(absolute).catch(() => undefined);
-      if (fichaAbsolute) await unlink(fichaAbsolute).catch(() => undefined);
+      await removeFiles(input.organizationId, [storagePath, ...(fichaStoragePath ? [fichaStoragePath] : [])]);
       // `MEDIA_DIR` sin montar o disco lleno: se avisa, no se deja una fila huérfana.
       return {
         ok: false,
@@ -296,11 +299,18 @@ export async function addProductImage(input: {
         .returning();
       return { ok: true, image: toDto(row[0]!) };
     } catch (err) {
-      await unlink(absolute).catch(() => undefined);
-      if (fichaAbsolute) await unlink(fichaAbsolute).catch(() => undefined);
+      await removeFiles(input.organizationId, [storagePath, ...(fichaStoragePath ? [fichaStoragePath] : [])]);
       throw err;
     }
   });
+  // Decoding is outside the DB transaction and advisory lock; failure leaves
+  // the source image available and can be picked up by the backfill.
+  if (result.ok) {
+    await Promise.all(imagesToOptimize.map((image) =>
+      writeOptimizedWebp(input.organizationId, image.storagePath, image.bytes)
+    ));
+  }
+  return result;
 }
 
 export async function replaceFichaVariant(input: {
@@ -340,13 +350,14 @@ export async function replaceFichaVariant(input: {
       eq(schema.productImage.id, input.imageId)
     )).returning({ id: schema.productImage.id });
     if (!updated) {
-      await unlink(absolute).catch(() => undefined);
+      await removeFiles(input.organizationId, [storagePath]);
       return { ok: false, code: "not_found", message: "Imagen no encontrada." };
     }
   } catch {
-    await unlink(absolute).catch(() => undefined);
+    await removeFiles(input.organizationId, [storagePath]);
     return { ok: false, code: "invalid_image", message: "No se pudo guardar la versión para ficha." };
   }
+  await writeOptimizedWebp(input.organizationId, storagePath, input.bytes);
   if (current.oldPath) await removeFiles(input.organizationId, [current.oldPath]);
   return { ok: true };
 }
@@ -541,9 +552,11 @@ export async function removeProductImageFiles(
 
 async function removeFiles(organizationId: string, storagePaths: string[]): Promise<void> {
   for (const storagePath of storagePaths) {
-    const absolute = resolveMediaFile(organizationId, ...storagePath.split("/"));
-    if (absolute === null) continue;
-    await unlink(absolute).catch(() => undefined);
+    for (const path of [storagePath, optimizedWebpStoragePath(storagePath)]) {
+      const absolute = resolveMediaFile(organizationId, ...path.split("/"));
+      if (absolute === null) continue;
+      await unlink(absolute).catch(() => undefined);
+    }
   }
 }
 

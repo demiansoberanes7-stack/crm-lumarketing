@@ -104,9 +104,94 @@ export function CopilotClient() {
     setInput("");
     setSending(true);
 
-    // Optimistic: add user message
-    setMessages((prev) => [...prev, { id: `tmp-${Date.now()}`, role: "user", content: msg }]);
+    const userId = `tmp-${Date.now()}`;
+    const answerId = `stream-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      { id: userId, role: "user", content: msg },
+      { id: answerId, role: "assistant", content: "" },
+    ]);
 
+    const appendAnswer = (delta: string, sources?: Message["sources"]) => {
+      setMessages((prev) => prev.map((entry) =>
+        entry.id === answerId
+          ? { ...entry, content: entry.content + delta, ...(sources ? { sources } : {}) }
+          : entry
+      ));
+    };
+    const markAnswer = (content: string, sources?: Message["sources"]) => {
+      setMessages((prev) => prev.map((entry) =>
+        entry.id === answerId
+          ? { ...entry, content, ...(sources ? { sources } : {}) }
+          : entry
+      ));
+    };
+    const attachConversation = (conversationId?: string) => {
+      if (conversationId && !activeId) {
+        setActiveId(conversationId);
+        void loadConversations();
+      }
+    };
+
+    try {
+      const res = await fetch("/api/copilot/chat/stream", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "text/event-stream" },
+        body: JSON.stringify({ message: msg, conversationId: activeId ?? undefined }),
+      });
+      if (!res.ok || !res.body) {
+        const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        await sendLegacy(msg, answerId, data?.error?.message);
+        return;
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let receivedAny = false;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() ?? "";
+        for (const event of events) {
+          let name = "message";
+          let payload = "";
+          for (const line of event.split("\n")) {
+            if (line.startsWith("event:")) name = line.slice(6).trim();
+            if (line.startsWith("data:")) payload += line.slice(5).trim();
+          }
+          if (!payload) continue;
+          const data = JSON.parse(payload) as {
+            text?: string;
+            message?: string;
+            conversationId?: string;
+            sources?: Message["sources"];
+          };
+          if (name === "meta") attachConversation(data.conversationId);
+          if (name === "delta" && data.text) {
+            receivedAny = true;
+            appendAnswer(data.text, data.sources);
+          }
+          if (name === "error") markAnswer(data.message ?? "Error al procesar", data.sources);
+          if (name === "done") attachConversation(data.conversationId);
+        }
+      }
+      if (!receivedAny) {
+        setMessages((prev) => prev.map((entry) =>
+          entry.id === answerId && !entry.content
+            ? { ...entry, content: "El modelo terminó sin devolver contenido." }
+            : entry
+        ));
+      }
+    } catch {
+      await sendLegacy(msg, answerId);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function sendLegacy(msg: string, answerId: string, fallbackError?: string) {
     try {
       const res = await fetch("/api/copilot/chat", {
         method: "POST",
@@ -114,20 +199,25 @@ export function CopilotClient() {
         body: JSON.stringify({ message: msg, conversationId: activeId ?? undefined }),
       });
       const data = (await res.json()) as { conversationId: string; response: string; sources?: Message["sources"]; error?: { message: string } };
-      if (!res.ok) {
-        setMessages((prev) => [...prev, { id: `err-${Date.now()}`, role: "assistant", content: data.error?.message ?? "Error al procesar" }]);
-        return;
-      }
-      setMessages((prev) => [...prev, { id: `resp-${Date.now()}`, role: "assistant", content: data.response, sources: data.sources }]);
-      if (!activeId) {
-        setActiveId(data.conversationId);
-        void loadConversations();
-      }
-    } catch {
-      setMessages((prev) => [...prev, { id: `err-${Date.now()}`, role: "assistant", content: "Error de conexión" }]);
-    } finally {
-      setSending(false);
+      if (!res.ok) throw new Error(data.error?.message ?? fallbackError ?? "Error al procesar");
+      setMessages((prev) => prev.map((entry) =>
+        entry.id === answerId ? { ...entry, content: data.response, sources: data.sources } : entry
+      ));
+      attachLegacyConversation(data.conversationId);
+    } catch (error) {
+      markLegacyError(answerId, error instanceof Error ? error.message : fallbackError ?? "Error de conexión");
     }
+  }
+
+  function attachLegacyConversation(conversationId?: string) {
+    if (conversationId && !activeId) {
+      setActiveId(conversationId);
+      void loadConversations();
+    }
+  }
+
+  function markLegacyError(answerId: string, message: string) {
+    setMessages((prev) => prev.map((entry) => entry.id === answerId ? { ...entry, content: message } : entry));
   }
 
   return (

@@ -158,6 +158,7 @@ export async function exchangeGoogleAuthCode(input: {
   try {
     res = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
       method: "POST",
+      signal: AbortSignal.timeout(20_000),
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code: input.code,

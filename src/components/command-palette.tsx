@@ -75,9 +75,10 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
       setSearching(false);
       return;
     }
+    setDataResults([]);
+    setSearching(true);
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      setSearching(true);
       try {
         const response = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         const data = response.ok ? await response.json() as { results?: DataResult[] } : null;

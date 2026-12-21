@@ -130,7 +130,11 @@ function buildGraphRoot(): string {
 }
 
 async function graphFetch(url: URL, accessToken: string): Promise<{ ok: true; data: unknown } | { ok: false; status: number; detail: string }> {
-  const response = await fetch(url, { cache: "no-store", headers: { Authorization: `Bearer ${accessToken}` } });
+  const response = await fetch(url, {
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(20_000),
+  });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     return { ok: false, status: response.status, detail: detail.slice(0, 500) };

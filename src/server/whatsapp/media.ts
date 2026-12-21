@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { isSafeMediaSegment, resolveMediaFile } from "@/server/media-path";
+import { writeOptimizedWebp } from "@/server/media-optimization";
 import { graphRequest, MetaApiError } from "@/lib/meta/client";
 import { getWhatsappZernio } from "./zernio-credentials";
 import { ZERNIO_BASE } from "@/server/zernio";
@@ -108,11 +109,13 @@ export function mediaFilePath(organizationId: string, assetId: string): string {
 export async function saveMediaFile(
   organizationId: string,
   assetId: string,
-  data: Buffer | Uint8Array
+  data: Buffer | Uint8Array,
+  mimeType?: string | null
 ): Promise<string> {
   const file = mediaFilePath(organizationId, assetId);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, data);
+  await writeOptimizedWebp(organizationId, assetId, data, mimeType);
   return path.join(organizationId, assetId); // ruta relativa persistida en BD
 }
 
@@ -162,6 +165,7 @@ export async function downloadGraphMedia(
   try {
     res = await fetch(meta.url, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(30_000),
     });
   } catch {
     throw new MediaFetchError("No se pudo descargar el adjunto");
@@ -228,7 +232,7 @@ export async function ensureAssetAvailable(
       if (!creds) throw new MediaFetchError("WhatsApp no configurado");
       return downloadGraphMedia(creds.token, asset.waMediaId!);
     })();
-    const storagePath = await saveMediaFile(organizationId, assetId, data);
+    const storagePath = await saveMediaFile(organizationId, assetId, data, mimeType);
     await db
       .update(schema.mediaAsset)
       .set({
@@ -284,6 +288,7 @@ export async function uploadGraphMedia(
   try {
     res = await fetch(url, {
       method: "POST",
+      signal: AbortSignal.timeout(60_000),
       headers: { Authorization: `Bearer ${credentials.token}` },
       body: form,
     });

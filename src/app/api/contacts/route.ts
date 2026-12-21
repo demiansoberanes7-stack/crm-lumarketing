@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, isNotNull, or, sql, type AnyColumn } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, isNull, isNotNull, lt, or, sql, type AnyColumn } from "drizzle-orm";
 import { z } from "zod";
 import { parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -19,6 +19,31 @@ export const dynamic = "force-dynamic";
  */
 const UNACCENT_FROM = "áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ";
 const UNACCENT_TO = "aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC";
+const DEFAULT_PAGE_SIZE = 200;
+const MAX_PAGE_SIZE = 200;
+
+type ContactCursor = { updatedAt: string; id: string };
+
+function decodeContactCursor(value: string): ContactCursor | null {
+  if (!/^[A-Za-z0-9_-]{1,512}$/.test(value)) return null;
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+    if (!Array.isArray(parsed) || parsed.length !== 2) return null;
+    const [updatedAt, id] = parsed;
+    if (
+      typeof updatedAt !== "string" ||
+      !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$/.test(updatedAt) ||
+      typeof id !== "string" || id.length < 1 || id.length > 255
+    ) return null;
+    return { updatedAt, id };
+  } catch {
+    return null;
+  }
+}
+
+function encodeContactCursor(row: { cursorUpdatedAt: string; id: string }): string {
+  return Buffer.from(JSON.stringify([row.cursorUpdatedAt, row.id])).toString("base64url");
+}
 
 export const GET = withPermission("contacts:access", async (session, req: Request) => {
   await ensureReadSchema();
@@ -27,6 +52,23 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
   const stage = url.searchParams.get("stage")?.trim();
   const assignedUserId = url.searchParams.get("assignedUserId")?.trim();
   const contactId = url.searchParams.get("contactId")?.trim();
+  const limitParam = url.searchParams.get("limit");
+  const cursorParam = url.searchParams.get("cursor");
+  const paginated = limitParam !== null || cursorParam !== null;
+  const limit = limitParam === null ? DEFAULT_PAGE_SIZE : Number(limitParam);
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
+    return Response.json(
+      { error: { code: "invalid_limit", message: `limit debe ser un entero entre 1 y ${MAX_PAGE_SIZE}` } },
+      { status: 400 }
+    );
+  }
+  const cursor = cursorParam === null ? null : decodeContactCursor(cursorParam);
+  if (cursorParam !== null && cursor === null) {
+    return Response.json(
+      { error: { code: "invalid_cursor", message: "El cursor de contactos no es válido." } },
+      { status: 400 }
+    );
+  }
   // `won=1` conserva su contrato histórico, pero ahora lee la marca sticky del
   // contacto: archivar o quitar una oportunidad del Pipeline no elimina al cliente.
   const estadoParam = url.searchParams.get("estado");
@@ -39,41 +81,6 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
 
   const db = getDb();
 
-  // Etapa de cada contacto en una consulta aparte: una subconsulta
-  // correlacionada aquí choca con el `id` de `lead` ("column reference id is
-  // ambiguous"), y un join duplicaría contactos con más de un lead.
-  const leadStages = await db
-    .select({
-        contactId: schema.lead.contactId,
-        isPrimary: schema.lead.isPrimary,
-      stageName: schema.pipelineStage.name,
-      stageKind: schema.pipelineStage.kind,
-      priority: schema.lead.priority,
-      amountCents: schema.lead.amountCents,
-    })
-    .from(schema.lead)
-    .innerJoin(
-      schema.pipelineStage,
-      eq(schema.pipelineStage.id, schema.lead.stageId)
-    )
-    .where(
-      scoped(
-        schema.lead.organizationId,
-        session.organizationId,
-        isNull(schema.lead.archivedAt),
-        eq(schema.lead.isPrimary, true)
-      )
-    );
-  const stageByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.stageName])
-  );
-  const priorityByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.priority])
-  );
-  const amountByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.amountCents])
-  );
-
   const qDigits = q ? digitsOnly(q) : "";
   // El patrón viaja normalizado igual que la columna, y con los comodines de
   // LIKE escapados para que un "%" tecleado no liste todo.
@@ -81,6 +88,37 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
   const qLike = qNormalized.replace(/[\\%_]/g, "\\$&");
   const normalized = (column: AnyColumn) =>
     sql`lower(translate(${column}, ${UNACCENT_FROM}, ${UNACCENT_TO}))`;
+  const stageRows = stage
+    ? await db.select({ id: schema.pipelineStage.id })
+      .from(schema.pipelineStage)
+      .where(scoped(
+        schema.pipelineStage.organizationId,
+        session.organizationId,
+        eq(schema.pipelineStage.name, stage)
+      ))
+    : qNormalized
+      ? await db.select({ id: schema.pipelineStage.id })
+        .from(schema.pipelineStage)
+        .where(scoped(
+          schema.pipelineStage.organizationId,
+          session.organizationId,
+          sql`regexp_replace(${normalized(schema.pipelineStage.name)}, '[^a-z0-9]+', ' ', 'g') like ${`%${qLike}%`}`
+        ))
+      : [];
+  const matchingStageIds = stageRows.map((row) => row.id);
+  if (stage && matchingStageIds.length === 0) {
+    return Response.json({ contacts: [], ...(paginated ? { nextCursor: null } : {}) });
+  }
+  const stageFilter = matchingStageIds.length > 0
+    ? sql`EXISTS (
+        SELECT 1 FROM ${schema.lead}
+        WHERE ${schema.lead.organizationId} = ${session.organizationId}
+          AND ${schema.lead.contactId} = ${schema.contact.id}
+          AND ${schema.lead.archivedAt} IS NULL
+          AND ${schema.lead.isPrimary} = true
+          AND ${inArray(schema.lead.stageId, matchingStageIds)}
+      )`
+    : undefined;
   const statusTerms = [
     { value: "cliente", condition: isNotNull(schema.contact.customerSince) },
     { value: "prospecto", condition: isNull(schema.contact.customerSince) },
@@ -107,28 +145,19 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
         )
       : undefined;
 
-  // El filtro de etapa se aplica ANTES del límite: si no, un contacto de la
-  // etapa buscada podría quedar fuera por el corte de 200. Las oportunidades
-  // archivadas no son etapa actual. La misma regla sirve para buscar la etapa
-  // por texto, ahora que el único filtro visible es el buscador.
-  const explicitStageIds = stage
-    ? leadStages.filter((r) => r.stageName === stage).map((r) => r.contactId)
-    : null;
-  const textStageIds = !stage && qNormalized
-    ? leadStages.filter((r) => normalizeForSearch(r.stageName ?? "").includes(qNormalized)).map((r) => r.contactId)
-    : [];
-  const stageContactIds = explicitStageIds ?? (textStageIds.length > 0 ? textStageIds : null);
-  if (explicitStageIds?.length === 0) return Response.json({ contacts: [] });
-
   const rows = await db
-    .select()
+    .select({
+      ...getTableColumns(schema.contact),
+      // Preserve PostgreSQL microseconds; JS Date truncates them.
+      cursorUpdatedAt: sql<string>`to_char(${schema.contact.updatedAt}, 'YYYY-MM-DD HH24:MI:SS.US')`,
+    })
     .from(schema.contact)
     .where(
       scoped(
         schema.contact.organizationId,
         session.organizationId,
         search,
-        stageContactIds ? inArray(schema.contact.id, stageContactIds) : undefined,
+        stageFilter,
         contactId ? eq(schema.contact.id, contactId) : undefined,
         canManageTeam(session.role)
           ? (assignedUserId ? eq(schema.contact.assignedUserId, assignedUserId) : undefined)
@@ -136,13 +165,46 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
         soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
         soloProspectos ? isNull(schema.contact.customerSince) : undefined,
         onlyDrafts ? eq(schema.contact.isDraft, true) : undefined,
-        customerStatus ? eq(schema.contact.customerStatus, customerStatus) : undefined
+        customerStatus ? eq(schema.contact.customerStatus, customerStatus) : undefined,
+        !includeArchived && !contactId ? isNull(schema.contact.archivedAt) : undefined,
+        cursor
+          ? or(
+              lt(schema.contact.updatedAt, sql<Date>`${cursor.updatedAt}::timestamp`),
+              and(
+                eq(schema.contact.updatedAt, sql<Date>`${cursor.updatedAt}::timestamp`),
+                lt(schema.contact.id, cursor.id)
+              )
+            )
+          : undefined
       )
     )
-    .orderBy(desc(schema.contact.updatedAt))
-    .limit(200);
+    .orderBy(desc(schema.contact.updatedAt), desc(schema.contact.id))
+    .limit(limit + (paginated ? 1 : 0));
 
-  const contacts = rows.filter((c) => includeArchived || Boolean(contactId) || !c.archivedAt);
+  const hasMore = paginated && rows.length > limit;
+  const contacts = hasMore ? rows.slice(0, limit) : rows;
+  const contactIds = contacts.map((contact) => contact.id);
+  const leadStages = contactIds.length > 0
+    ? await db
+      .select({
+        contactId: schema.lead.contactId,
+        stageName: schema.pipelineStage.name,
+        priority: schema.lead.priority,
+        amountCents: schema.lead.amountCents,
+      })
+      .from(schema.lead)
+      .innerJoin(schema.pipelineStage, eq(schema.pipelineStage.id, schema.lead.stageId))
+      .where(scoped(
+        schema.lead.organizationId,
+        session.organizationId,
+        isNull(schema.lead.archivedAt),
+        eq(schema.lead.isPrimary, true),
+        inArray(schema.lead.contactId, contactIds)
+      ))
+    : [];
+  const stageByContact = new Map(leadStages.map((row) => [row.contactId, row.stageName]));
+  const priorityByContact = new Map(leadStages.map((row) => [row.contactId, row.priority]));
+  const amountByContact = new Map(leadStages.map((row) => [row.contactId, row.amountCents]));
   const assignedIds = [...new Set(contacts.flatMap((c) => c.assignedUserId ? [c.assignedUserId] : []))];
   const assignedRows = assignedIds.length
     ? await db.select({ userId: schema.member.userId, name: schema.user.name })
@@ -163,7 +225,10 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
       c.assignedUserId ? assignedNames.get(c.assignedUserId) ?? null : null
     )
   );
-  return Response.json({ contacts: serializedContacts });
+  const nextCursor = hasMore && contacts.length > 0
+    ? encodeContactCursor(contacts[contacts.length - 1]!)
+    : null;
+  return Response.json({ contacts: serializedContacts, ...(paginated ? { nextCursor } : {}) });
 });
 
 const createSchema = z.object({

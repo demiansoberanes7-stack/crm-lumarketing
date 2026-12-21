@@ -4,6 +4,7 @@ import { nanoid } from "nanoid";
 import { withPermission } from "@/lib/api";
 import { sniffProductImage } from "@/lib/product-images";
 import { mediaRootDir } from "@/server/media-path";
+import { writeOptimizedWebp } from "@/server/media-optimization";
 
 export const dynamic = "force-dynamic";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -31,5 +32,6 @@ export const POST = withPermission("settings:access", async (session, req: Reque
   const dir = join(mediaRootDir(), session.organizationId, ...(kind === "photo" ? ["advisor"] : []));
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, filename), bytes);
+  await writeOptimizedWebp(session.organizationId, relativePath, bytes, sniffed.mime);
   return Response.json({ ok: true, path: relativePath });
 });

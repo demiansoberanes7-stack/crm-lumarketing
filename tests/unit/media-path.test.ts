@@ -139,6 +139,18 @@ describe("publicMediaResponse", () => {
     expect(await res.text()).toBe("png-falso");
   });
 
+  it("negocia sidecar WebP solo para clientes que lo aceptan", async () => {
+    const sidecar = join(root, ORG, "catalog", "abc123.png.optimized.webp");
+    const webpBytes = Buffer.from("RIFF0000WEBPsidecar");
+    writeFileSync(sidecar, webpBytes);
+    const original = publicMediaResponse(ORG, ["catalog", "abc123.png"], "image/webp;q=0");
+    expect(original.headers.get("content-type")).toBe("image/png");
+    const optimized = publicMediaResponse(ORG, ["catalog", "abc123.png"], "image/avif,image/webp,*/*");
+    expect(optimized.headers.get("content-type")).toBe("image/webp");
+    expect(optimized.headers.get("vary")).toContain("Accept");
+    expect(Buffer.from(await optimized.arrayBuffer())).toEqual(webpBytes);
+  });
+
   it("sirve el logo por las dos formas de URL que ya están en producción", async () => {
     // La ruta de un segmento es el alias histórico: así quedó guardada la URL
     // del logo en `organization.metadata`.

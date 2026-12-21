@@ -77,6 +77,7 @@ async function getAccessToken(creds: GoogleCreds): Promise<string> {
   try {
     res = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/token`, {
       method: "POST",
+      signal: AbortSignal.timeout(20_000),
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         client_id: creds.clientId,
@@ -126,6 +127,7 @@ export async function googleFetch(
   try {
     res = await fetch(`${getEnv().GOOGLE_CAL_BASE_URL}${path}`, {
       ...init,
+      signal: init.signal ?? AbortSignal.timeout(20_000),
       headers: {
         Authorization: `Bearer ${token}`,
         "content-type": "application/json",

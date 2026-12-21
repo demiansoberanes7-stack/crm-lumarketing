@@ -18,6 +18,11 @@ export type ChatJsonResult<T> =
   | { ok: true; data: T; raw: string }
   | { ok: false; error: "not_configured" | "provider_error" | "invalid_output"; detail: string };
 
+export type ChatTextStream = {
+  deltas: AsyncGenerator<string, void, unknown>;
+  finished: Promise<string>;
+};
+
 const MAX_ATTEMPTS = 3;
 /**
  * Los límites de los tiers gratuitos (p. ej. Groq: 8000 tokens/min) llegan como
@@ -181,6 +186,108 @@ export async function chatJson<T>(
       : "provider_error",
     detail: lastDetail,
   };
+}
+
+/**
+ * Streaming token a token para respuestas de texto plano.
+ *
+ * El proveedor estilo OpenAI devuelve SSE con `choices[0].delta.content`. La
+ * respuesta final se acumula para persistirla una sola vez; el consumidor debe
+ * esperar `finished` antes de guardar. No se reintenta automáticamente: un
+ * reintento después de emitir tokens duplicaría texto en la interfaz.
+ */
+export async function chatTextStream(
+  messages: ChatMessage[],
+  opts?: {
+    model?: string;
+    timeoutMs?: number;
+    organizationId?: string;
+  }
+): Promise<ChatTextStream> {
+  let dbToken: string | undefined;
+  if (opts?.organizationId) {
+    const cfg = await resolveAiConfig(opts.organizationId);
+    dbToken = cfg.token;
+  }
+  if (!isAiConfigured(dbToken)) {
+    throw new Error("not_configured");
+  }
+  const env = getEnv();
+  const model = opts?.model ?? env.OPENROUTER_MODEL;
+  if (!model?.trim()) throw new Error("Sin OPENROUTER_MODEL configurado");
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), opts?.timeoutMs ?? 60_000);
+  let res: Response;
+  try {
+    res = await fetch(`${env.OPENROUTER_BASE_URL.replace(/\/+$/, "")}/v1/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${dbToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ model, messages, stream: true }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    clearTimeout(timeout);
+    throw error;
+  }
+  if (!res.ok || !res.body) {
+    clearTimeout(timeout);
+    const detail = (await res.text().catch(() => "")).slice(0, 500);
+    throw new ProviderHttpError(res.status, detail || res.statusText);
+  }
+
+  let resolveFinished: (text: string) => void;
+  let rejectFinished: (error: unknown) => void;
+  const finished = new Promise<string>((resolve, reject) => {
+    resolveFinished = resolve;
+    rejectFinished = reject;
+  });
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let full = "";
+
+  const deltas = (async function* () {
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() ?? "";
+        for (const event of events) {
+          for (const line of event.split("\n")) {
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload || payload === "[DONE]") continue;
+            try {
+              const parsed = JSON.parse(payload) as {
+                choices?: { delta?: { content?: string } }[];
+              };
+              const token = parsed.choices?.[0]?.delta?.content;
+              if (typeof token === "string" && token.length > 0) {
+                full += token;
+                yield token;
+              }
+            } catch {
+              // Ignorar eventos de control que no sean JSON de delta.
+            }
+          }
+        }
+      }
+      resolveFinished!(full);
+    } catch (error) {
+      rejectFinished!(error);
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  })();
+
+  return { deltas, finished };
 }
 
 async function callProvider(

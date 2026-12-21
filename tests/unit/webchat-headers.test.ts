@@ -28,7 +28,15 @@ describe("cabeceras del panel embebido", () => {
     // Una sola regla comodín, y tiene que excluir ambos embeds: dos reglas que
     // fijen la misma clave dejan el resultado a merced del orden interno del
     // servidor, que es exactamente el tipo de fallo que no se ve en local.
-    const rest = rules.filter((rule) => !embeddable.includes(rule));
+    const cacheRules = rules.filter((rule) => rule.source.startsWith("/advisor-web-template/"));
+    expect(cacheRules).toHaveLength(5);
+    for (const rule of cacheRules) {
+      expect(rule.headers).toContainEqual({
+        key: "Cache-Control",
+        value: "public, max-age=300, s-maxage=600, stale-while-revalidate=60",
+      });
+    }
+    const rest = rules.filter((rule) => !embeddable.includes(rule) && !cacheRules.includes(rule));
     expect(rest).toHaveLength(1);
     expect(rest[0]!.source).toContain("(?!embed/webchat|c/)");
     expect(rest[0]!.headers).toContainEqual({

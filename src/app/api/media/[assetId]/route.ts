@@ -3,6 +3,7 @@ import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { assetViewHeaders } from "@/server/media-path";
+import { acceptsWebp, readOptimizedWebp } from "@/server/media-optimization";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import {
   ensureAssetAvailable,
@@ -19,7 +20,7 @@ type Params = { params: Promise<{ assetId: string }> };
  * filtra existencia entre tenants). Si el archivo aún no se descargó,
  * intenta on-demand contra Graph; si Meta ya lo expiró → 410.
  */
-export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
+export const GET = withAuth(async (session, req: Request, ctx: Params) => {
   const { assetId } = await ctx.params;
   if (!/^[\w.-]{1,64}$/.test(assetId)) {
     return apiError(422, "invalid", "assetId inválido");
@@ -72,10 +73,13 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
   }
 
   try {
-    const data = await readMediaFile(session.organizationId, assetId);
+    const optimized = asset.mimeType?.startsWith("image/") && acceptsWebp(req.headers.get("accept"))
+      ? await readOptimizedWebp(session.organizationId, assetId)
+      : null;
+    const data = optimized ?? await readMediaFile(session.organizationId, assetId);
     return new Response(new Uint8Array(data), {
       headers: {
-        ...assetViewHeaders(asset.mimeType, asset.fileName),
+        ...assetViewHeaders(optimized ? "image/webp" : asset.mimeType, asset.fileName),
         "content-length": String(data.byteLength),
       },
     });

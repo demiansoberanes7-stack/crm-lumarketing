@@ -135,18 +135,35 @@ export async function buildCopilotContext(
       .where(scoped(schema.conversation.organizationId, organizationId, eq(schema.conversation.isTest, false)))
       .orderBy(desc(schema.conversation.updatedAt))
       .limit(8);
-    const items = await Promise.all(conversations.map(async (conversation) => {
-      const [latest] = await db
-        .select({ direction: schema.message.direction, text: schema.message.text, createdAt: schema.message.createdAt })
-        .from(schema.message)
-        .where(scoped(schema.message.organizationId, organizationId, eq(schema.message.conversationId, conversation.id)))
-        .orderBy(desc(schema.message.createdAt))
-        .limit(1);
+    const latestRows = conversations.length > 0
+      ? await db.execute(sql`
+          SELECT DISTINCT ON (m.conversation_id)
+            m.conversation_id AS "conversationId",
+            m.direction,
+            m.text,
+            m.created_at AS "createdAt"
+          FROM message m
+          WHERE m.organization_id = ${organizationId}
+            AND m.conversation_id IN (${sql.join(conversations.map((conversation) => sql`${conversation.id}`), sql`, `)})
+          ORDER BY m.conversation_id, m.created_at DESC, m.id DESC
+        `)
+      : [];
+    const latestByConversation = new Map(
+      (latestRows as unknown as Array<{
+        conversationId: string;
+        direction: string;
+        text: string | null;
+        createdAt: Date | string;
+      }>).map((row) => [row.conversationId, row])
+    );
+    const items = conversations.map((conversation) => {
+      const latest = latestByConversation.get(conversation.id);
       if (!latest) return `- ${conversation.name} (${conversation.channel}): sin mensajes`;
       const latestText = (latest.text ?? "[adjunto]").slice(0, 400);
       const safeText = contactDetailsRequested ? latestText : redactPersonalData(latestText);
-      return `- ${conversation.name} (${conversation.channel}, ${latest.direction}, ${latest.createdAt.toISOString()}): ${safeText}`;
-    }));
+      const createdAt = latest.createdAt instanceof Date ? latest.createdAt : new Date(latest.createdAt);
+      return `- ${conversation.name} (${conversation.channel}, ${latest.direction}, ${createdAt.toISOString()}): ${safeText}`;
+    });
     return items.join("\n");
   });
 

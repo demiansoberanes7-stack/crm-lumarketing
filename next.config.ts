@@ -15,13 +15,11 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),
   // Paquetes que no deben empaquetarse en el bundle: nativos o que usan
   // APIs de Node que solo existen en runtime.
-  serverExternalPackages: ["postgres", "nodemailer", "imapflow", "@resvg/resvg-js"],
-  // @resvg/resvg-js elige su binario nativo con un require dinámico que el
-  // trazado de archivos no puede resolver, así que el paquete de la plataforma
-  // no llegaba al despliegue standalone y el logo SVG reventaba la ruta de PDF.
-  // Declararlo aquí lo copia junto al resto del paquete.
+  serverExternalPackages: ["postgres", "nodemailer", "imapflow", "@resvg/resvg-js", "sharp"],
+  // @resvg/resvg-js y sharp eligen binarios nativos con require dinámico. Se
+  // trazan sus paquetes de plataforma para que el standalone no los omita.
   outputFileTracingIncludes: {
-    "/api/**/*": ["./node_modules/@resvg/**/*", "./drizzle/**/*"],
+    "/api/**/*": ["./node_modules/@resvg/**/*", "./node_modules/sharp/**/*", "./node_modules/@img/**/*", "./drizzle/**/*"],
     "/*": ["./drizzle/**/*"],
   },
   // Se congelan al construir: el binario lleva dentro de qué código salió, así
@@ -45,6 +43,14 @@ const nextConfig: NextConfig = {
     // X-Frame-Options; los catálogos solo exponen información pública y el iframe
     // firmado valida su código y origen exacto antes de cargar inventario.
     return [
+      {
+        source: "/advisor-web-template/assets/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=300, s-maxage=600, stale-while-revalidate=60" }],
+      },
+      ...["script.js", "properties.js", "styles.css", "properties.css"].map((file) => ({
+        source: `/advisor-web-template/${file}`,
+        headers: [{ key: "Cache-Control", value: "public, max-age=300, s-maxage=600, stale-while-revalidate=60" }],
+      })),
       {
         source: "/((?!embed/webchat|c/).*)",
         headers: [

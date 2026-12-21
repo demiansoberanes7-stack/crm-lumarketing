@@ -276,6 +276,58 @@ async function currentRecipe(organizationId: string, productId: string) {
   return { product, recipe, sourceHash, updatedAt };
 }
 
+async function currentRecipeHashes(
+  organizationId: string,
+  productIds: string[]
+): Promise<Map<string, string>> {
+  if (productIds.length === 0) return new Map();
+  const rows = await getDb().execute(sql`
+    SELECT p.id AS "productId", c.id AS "lineId", c.name,
+      c.quantity::text AS quantity, c.unit,
+      c.unit_price_cents AS "unitPriceCents", c.position
+    FROM catalog_product p
+    LEFT JOIN product_cost_line c
+      ON c.organization_id = p.organization_id AND c.product_id = p.id
+    WHERE p.organization_id = ${organizationId}
+      AND p.tipo = 'producto'
+      AND p.id IN (${sql.join(productIds.map((productId) => sql`${productId}`), sql`, `)})
+    ORDER BY p.id, c.position, c.created_at
+  `);
+  type RecipeRow = {
+    productId: string;
+    lineId: string | null;
+    name: string | null;
+    quantity: string | null;
+    unit: string | null;
+    unitPriceCents: number | null;
+    position: number | null;
+  };
+  const recipes = new Map<string, Array<{
+    name: string;
+    quantity: string;
+    unit: string;
+    unitPriceCents: number;
+    position: number;
+  }>>();
+  for (const row of rows as unknown as RecipeRow[]) {
+    const recipe = recipes.get(row.productId) ?? [];
+    if (row.lineId !== null) {
+      recipe.push({
+        name: String(row.name ?? "").trim(),
+        quantity: String(row.quantity ?? "0"),
+        unit: String(row.unit ?? "").trim(),
+        unitPriceCents: Number(row.unitPriceCents ?? 0),
+        position: Number(row.position ?? 0),
+      });
+    }
+    recipes.set(row.productId, recipe);
+  }
+  return new Map([...recipes].map(([productId, recipe]) => [
+    productId,
+    createHash("sha256").update(JSON.stringify(recipe)).digest("hex"),
+  ]));
+}
+
 export async function availableModuloProducts(organizationId: string): Promise<ModuloProductOption[]> {
   const rows = await getDb().execute(sql`
     SELECT p.id, p.name, count(c.id)::int AS "recipeLines"
@@ -307,12 +359,13 @@ export async function listModuloInstructives(organizationId: string): Promise<Mo
     ORDER BY i.active DESC, lower(i.name)
   `);
   const instructions = rows as Array<Record<string, unknown>>;
-  return Promise.all(instructions.map(async (row) => {
-    let sourceChanged = false;
-    if (row.productId && row.sourceRecipeHash) {
-      const source = await currentRecipe(organizationId, String(row.productId)).catch(() => null);
-      sourceChanged = Boolean(source && source.sourceHash !== row.sourceRecipeHash);
-    }
+  const sourceProductIds = [...new Set(instructions
+    .filter((row) => row.productId && row.sourceRecipeHash)
+    .map((row) => String(row.productId)))];
+  const sourceHashes = await currentRecipeHashes(organizationId, sourceProductIds);
+  return instructions.map((row) => {
+    const currentHash = row.productId ? sourceHashes.get(String(row.productId)) : undefined;
+    const sourceChanged = Boolean(currentHash && currentHash !== row.sourceRecipeHash);
     return {
       id: String(row.id),
       productId: row.productId === null ? null : String(row.productId),
@@ -329,7 +382,7 @@ export async function listModuloInstructives(organizationId: string): Promise<Mo
         ? row.updatedAt.toISOString()
         : String(row.updatedAt ?? new Date().toISOString()),
     };
-  }));
+  });
 }
 
 async function insertInitialInstruction(input: {

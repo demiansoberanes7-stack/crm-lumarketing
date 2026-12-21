@@ -1,0 +1,123 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Activity, Cpu, Database, RefreshCw, Timer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadError } from "@/components/load-error";
+
+type RouteMetric = { route: string; requests: number; errors: number; errorRate: number; p50Ms: number | null; p95Ms: number | null; maxMs: number | null };
+type UserMetric = { userKey: string; requests: number; errors: number; errorRate: number; p50Ms: number | null; p95Ms: number | null; maxMs: number | null };
+type TenantMetric = { tenantKey: string; organizationName: string; requests: number; errors: number; errorRate: number; p50Ms: number | null; p95Ms: number | null; maxMs: number | null };
+type Snapshot = {
+  generatedAt: string;
+  windowMs: number;
+  sampleCapacity: number;
+  sampleCount: number;
+  process: { uptimeSeconds: number; rssBytes: number; heapUsedBytes: number; heapTotalBytes: number; externalBytes: number; eventLoopUtilization: number };
+  routes: RouteMetric[];
+  users: UserMetric[];
+  tenants: TenantMetric[];
+  slowestRequests: Array<{ at: string; route: string; status: number; durationMs: number; tenantKey: string | null; userKey: string | null }>;
+  scope: string;
+};
+
+function bytes(value: number): string {
+  const units = ["B", "KB", "MB", "GB"];
+  let n = value;
+  let unit = 0;
+  while (n >= 1024 && unit < units.length - 1) {
+    n /= 1024;
+    unit += 1;
+  }
+  return `${n.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+function duration(value: number | null): string {
+  return value === null ? "—" : `${value.toFixed(1)} ms`;
+}
+
+function uptime(seconds: number): string {
+  const days = Math.floor(seconds / 86_400);
+  const hours = Math.floor((seconds % 86_400) / 3_600);
+  const minutes = Math.floor((seconds % 3_600) / 60);
+  return days ? `${days} d ${hours} h` : `${hours} h ${minutes} min`;
+}
+
+export function PerformanceDashboard() {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const refresh = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch("/api/admin/performance?minutes=15", { cache: "no-store", signal });
+      if (!response.ok) throw new Error("No se pudo consultar el panel.");
+      setSnapshot(await response.json() as Snapshot);
+      setError("");
+    } catch (cause) {
+      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : "Error de conexión.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let controller: AbortController | null = null;
+    const poll = async () => {
+      if (!active) return;
+      controller = new AbortController();
+      await refresh(controller.signal);
+      if (active) timer = setTimeout(poll, 15_000);
+    };
+    void poll();
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      controller?.abort();
+    };
+  }, [refresh]);
+
+  if (error && !snapshot) {
+    return <LoadError message="No se pudo abrir el panel de rendimiento." detail={error} onRetry={() => { setLoading(true); void refresh(); }} />;
+  }
+
+  const process = snapshot?.process;
+  return (
+    <div className="space-y-5 p-4 sm:p-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Operación de instancia · solo desarrollador</p>
+          <h1 className="mt-1 text-2xl font-semibold">Rendimiento y recursos</h1>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Ventana de 15 minutos. Identificadores de usuario y tenant se muestran como huellas irreversibles.</p>
+        </div>
+        <Button variant="outline" disabled={loading} onClick={() => { setLoading(true); void refresh(); }}>
+          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Actualizar
+        </Button>
+        <Link href="/settings/roles" className="inline-flex items-center rounded-md border px-3 py-2 text-sm font-medium hover:bg-accent">
+          Control SaaS / negocios
+        </Link>
+      </header>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {snapshot && process ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Activity className="h-4 w-4" />Solicitudes muestreadas</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{snapshot.sampleCount.toLocaleString("es-MX")}<span className="ml-2 text-xs font-normal text-muted-foreground">/ {snapshot.sampleCapacity.toLocaleString("es-MX" )}</span></CardContent></Card>
+            <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Cpu className="h-4 w-4" />Memoria del proceso</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{bytes(process.rssBytes)}<p className="mt-1 text-xs font-normal text-muted-foreground">Heap {bytes(process.heapUsedBytes)} / {bytes(process.heapTotalBytes)}</p></CardContent></Card>
+            <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Timer className="h-4 w-4" />Event loop / uptime</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{(process.eventLoopUtilization * 100).toFixed(1)}%<p className="mt-1 text-xs font-normal text-muted-foreground">Uptime {uptime(process.uptimeSeconds)}</p></CardContent></Card>
+            <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Database className="h-4 w-4" />Memoria externa</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{bytes(process.externalBytes)}<p className="mt-1 text-xs font-normal text-muted-foreground">Métrica del proceso Node</p></CardContent></Card>
+          </div>
+          <section className="grid gap-4 xl:grid-cols-2">
+            <Card><CardHeader><CardTitle>Rutas lentas (p95)</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Ruta</th><th className="p-2">Requests</th><th className="p-2">p50</th><th className="p-2">p95</th><th className="p-2">5xx</th></tr></thead><tbody>{snapshot.routes.map((row) => <tr key={row.route} className="border-b last:border-0"><td className="p-2 font-mono text-xs">{row.route}</td><td className="p-2">{row.requests}</td><td className="p-2">{duration(row.p50Ms)}</td><td className="p-2">{duration(row.p95Ms)}</td><td className="p-2">{row.errors} ({(row.errorRate * 100).toFixed(1)}%)</td></tr>)}</tbody></table>{snapshot.routes.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aún no hay suficientes solicitudes en esta instancia.</p>}</CardContent></Card>
+            <Card><CardHeader><CardTitle>Latencia por usuario (huella anónima)</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Huella</th><th className="p-2">Requests</th><th className="p-2">p95</th><th className="p-2">5xx</th></tr></thead><tbody>{snapshot.users.map((row) => <tr key={row.userKey} className="border-b last:border-0"><td className="p-2 font-mono text-xs">{row.userKey}</td><td className="p-2">{row.requests}</td><td className="p-2">{duration(row.p95Ms)}</td><td className="p-2">{row.errors}</td></tr>)}</tbody></table>{snapshot.users.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aún no hay solicitudes autenticadas en la ventana.</p>}</CardContent></Card>
+            <Card><CardHeader><CardTitle>Latencia y errores por instancia</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[500px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Instancia</th><th className="p-2">Requests</th><th className="p-2">p95</th><th className="p-2">5xx</th></tr></thead><tbody>{snapshot.tenants.map((row) => <tr key={row.tenantKey} className="border-b last:border-0"><td className="p-2"><span className="block truncate">{row.organizationName}</span><span className="font-mono text-[10px] text-muted-foreground">{row.tenantKey}</span></td><td className="p-2">{row.requests}</td><td className="p-2">{duration(row.p95Ms)}</td><td className="p-2">{row.errors} ({(row.errorRate * 100).toFixed(1)}%)</td></tr>)}</tbody></table>{snapshot.tenants.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aún no hay solicitudes de tenants en la ventana.</p>}</CardContent></Card>
+          </section>
+          <Card><CardHeader><CardTitle>Solicitudes más lentas</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Hora</th><th className="p-2">Ruta</th><th className="p-2">Duración</th><th className="p-2">Status</th><th className="p-2">Tenant</th><th className="p-2">Usuario</th></tr></thead><tbody>{snapshot.slowestRequests.map((row, index) => <tr key={`${row.at}-${index}`} className="border-b last:border-0"><td className="whitespace-nowrap p-2">{new Date(row.at).toLocaleTimeString("es-MX")}</td><td className="p-2 font-mono text-xs">{row.route}</td><td className="p-2">{duration(row.durationMs)}</td><td className="p-2">{row.status}</td><td className="p-2 font-mono text-xs">{row.tenantKey ?? "—"}</td><td className="p-2 font-mono text-xs">{row.userKey ?? "—"}</td></tr>)}</tbody></table></CardContent></Card>
+          <p className="text-xs text-muted-foreground">{snapshot.scope} Última actualización: {new Date(snapshot.generatedAt).toLocaleTimeString("es-MX")}.</p>
+        </>
+      ) : <p className="text-sm text-muted-foreground">Cargando métricas…</p>}
+    </div>
+  );
+}

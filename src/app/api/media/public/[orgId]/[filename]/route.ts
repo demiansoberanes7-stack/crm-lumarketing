@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
  * deciden una sola vez.
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ orgId: string; filename: string }> }
 ) {
   const { orgId, filename } = await params;
-  return publicMediaResponse(orgId, [filename]);
+  return publicMediaResponse(orgId, [filename], req.headers.get("accept"));
 }

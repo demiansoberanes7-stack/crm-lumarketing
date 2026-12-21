@@ -60,6 +60,15 @@ export function isPublicMediaPath(segments: string[]): boolean {
   return segments.length === 1 && segments[0]!.startsWith("logo-");
 }
 
+function acceptsWebp(accept: string | null | undefined): boolean {
+  return (accept ?? "").split(",").some((entry) => {
+    const [type, ...parameters] = entry.trim().toLowerCase().split(";");
+    if (type !== "image/webp") return false;
+    const quality = parameters.map((parameter) => parameter.trim()).find((parameter) => parameter.startsWith("q="));
+    return !quality || Number(quality.slice(2)) > 0;
+  });
+}
+
 /**
  * Ruta absoluta del archivo `orgId/…segments`, o `null` si algún segmento es
  * inválido o si la ruta resuelta sale del directorio del negocio.
@@ -119,7 +128,7 @@ export async function removeOrganizationMedia(orgId: string): Promise<boolean> {
  * tiene sesión, y un 403 sería la confirmación gratis de que el archivo del
  * cliente existe. Lo mismo para la ruta inválida que para el archivo perdido.
  */
-export function publicMediaResponse(orgId: string, segments: string[]): Response {
+export function publicMediaResponse(orgId: string, segments: string[], accept?: string | null): Response {
   if (!isPublicMediaPath(segments)) {
     return Response.json({ error: "not found" }, { status: 404 });
   }
@@ -134,7 +143,18 @@ export function publicMediaResponse(orgId: string, segments: string[]): Response
     return Response.json({ error: "not found" }, { status: 404 });
   }
   const ext = segments.at(-1)?.split(".").pop()?.toLowerCase() ?? "";
-  const mime = PUBLIC_MIME[ext] ?? "application/octet-stream";
+  let mime = PUBLIC_MIME[ext] ?? "application/octet-stream";
+  if (acceptsWebp(accept) && mime.startsWith("image/") && mime !== "image/webp") {
+    const optimized = resolveMediaFile(orgId, ...segments.slice(0, -1), `${segments.at(-1)!}.optimized.webp`);
+    if (optimized) {
+      try {
+        data = readFileSync(optimized);
+        mime = "image/webp";
+      } catch {
+        // Serve the original until the WebP sidecar exists.
+      }
+    }
+  }
   return new Response(new Uint8Array(data), { headers: mediaHeaders(mime) });
 }
 
@@ -161,6 +181,7 @@ export function mediaHeaders(mime: string): Record<string, string> {
     "content-type": mime,
     "cache-control": "public, max-age=86400",
     "x-content-type-options": "nosniff",
+    vary: "Accept",
   };
   if (mime === "image/svg+xml") {
     headers["content-security-policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
@@ -210,6 +231,7 @@ export function assetViewHeaders(
   return {
     "content-type": type,
     "x-content-type-options": "nosniff",
+    vary: "Accept",
     // El contenido de un asset es inmutable; privado por sesión.
     "cache-control": "private, max-age=86400",
     ...(safeName

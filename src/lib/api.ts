@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { performance } from "node:perf_hooks";
 import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { errorCode } from "@/server/diagnostics/redact";
 import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
 import { requirePermission, type Permission } from "@/lib/auth/permissions";
+import { recordApiRequest } from "@/server/performance/request-metrics";
 
 /** Respuesta de error estándar de la API interna (contrato api.md). */
 export function apiError(
@@ -36,18 +38,24 @@ export function withAuth<Args extends unknown[]>(
   handler: (session: SessionContext, ...args: Args) => Promise<Response>
 ): (...args: Args) => Promise<Response> {
   return async (...args: Args) => {
+    const startedAt = performance.now();
+    const operation = requestOperation(args) ?? "unknown";
     let session: SessionContext;
     try {
       session = await requireSession();
     } catch (err) {
       if (err instanceof UnauthorizedError) {
+        recordApiRequest({ operation, durationMs: performance.now() - startedAt, status: 401 });
         return apiError(401, "unauthorized", "No autenticado");
       }
+      recordApiRequest({ operation, durationMs: performance.now() - startedAt, status: 500 });
       throw err;
     }
     return withDiagnosticCorrelation(async (correlationId) => {
+      let status = 500;
       try {
         const response = await handler(session, ...args);
+        status = response.status;
         try { response.headers.set("x-correlation-id", correlationId); } catch { /* immutable response headers */ }
         return response;
       } catch (err) {
@@ -67,6 +75,14 @@ export function withAuth<Args extends unknown[]>(
         const response = apiError(500, "internal", "Error interno");
         response.headers.set("x-correlation-id", correlationId);
         return response;
+      } finally {
+        recordApiRequest({
+          operation,
+          durationMs: performance.now() - startedAt,
+          status,
+          organizationId: session.organizationId,
+          userId: session.userId,
+        });
       }
     });
   };

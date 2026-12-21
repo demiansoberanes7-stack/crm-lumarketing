@@ -7,6 +7,7 @@ import {
 } from "@/lib/favicon";
 import { saveBranding } from "@/server/branding";
 import { mediaFilePath, saveMediaFile } from "@/server/whatsapp/media";
+import { optimizedWebpStoragePath } from "@/server/media-optimization";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export const PUT = withOwner(async (session, req: Request) => {
     );
   }
 
-  await saveMediaFile(session.organizationId, FAVICON_ASSET, buf);
+  await saveMediaFile(session.organizationId, FAVICON_ASSET, buf, mime);
 
   // Marca de tiempo y no un contador: al quitar el icono no queda dónde
   // recordar por cuál íbamos, así que un contador reiniciaría en 1 y la URL
@@ -69,6 +70,9 @@ export const DELETE = withOwner(async (session) => {
   // falla, queda un archivo huérfano —inofensivo— en vez de una marca
   // apuntando a algo que ya no está.
   await rm(mediaFilePath(session.organizationId, FAVICON_ASSET), {
+    force: true,
+  }).catch(() => null);
+  await rm(mediaFilePath(session.organizationId, optimizedWebpStoragePath(FAVICON_ASSET)), {
     force: true,
   }).catch(() => null);
 

@@ -183,6 +183,20 @@ describe("Módulo Insumos + Instructivos", () => {
     expect(client).toContain("La receta original del catálogo no se modificó");
   });
 
+  it("calcula cambios de receta en lote, no con una consulta por instructivo", () => {
+    const service = read("src", "server", "modulo-insumos", "service.ts");
+    expect(service).toContain("const sourceHashes = await currentRecipeHashes(organizationId, sourceProductIds)");
+    expect(service).toContain("LEFT JOIN product_cost_line c");
+    expect(service).not.toContain("await currentRecipe(organizationId, String(row.productId))");
+  });
+
+  it("calcula cambios de receta en lote, no con una consulta por instructivo", () => {
+    const service = read("src", "server", "modulo-insumos", "service.ts");
+    expect(service).toContain("const sourceHashes = await currentRecipeHashes(organizationId, sourceProductIds)");
+    expect(service).toContain("LEFT JOIN product_cost_line c");
+    expect(service).not.toContain("await currentRecipe(organizationId, String(row.productId))");
+  });
+
   it("mantiene el cálculo de costos existente intacto", () => {
     const view = computeProductCost(50_000, [
       { name: "Cera", quantity: 0.3, unit: "kg", unitPriceCents: 80_000 },

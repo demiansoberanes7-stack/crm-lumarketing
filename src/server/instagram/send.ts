@@ -166,7 +166,7 @@ async function fetchJson(
 ): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    res = await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(30_000) });
   } catch (cause) {
     throw new MetaApiError("No se pudo contactar la API de Instagram", {
       status: 0,

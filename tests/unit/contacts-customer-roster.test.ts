@@ -112,6 +112,128 @@ describe("Clientes: cartera persistente", () => {
     expect(contactFilter?.params).toContain(true);
   });
 
+  it("pagina por cursor y solo consulta etapa para los contactos de la página", async () => {
+    const makeRow = (id: string, updatedAt: string, cursorUpdatedAt: string) => ({
+      id,
+      organizationId: "org_1",
+      channel: "whatsapp",
+      waIdentity: `wa:${id}`,
+      name: id,
+      phone: null,
+      notes: null,
+      rfc: null,
+      address: null,
+      birthDate: null,
+      birthPlace: null,
+      occupation: null,
+      maritalStatus: null,
+      ficha: null,
+      source: null,
+      purchaseProduct: null,
+      purchaseDate: null,
+      purchaseAmountCents: null,
+      medium: null,
+      mediumDetail: null,
+      customerSince: null,
+      customerStatus: null,
+      isDraft: false,
+      commissionRateBps: null,
+      archivedAt: null,
+      assignedUserId: null,
+      waMarketingOptInAt: null,
+      waMarketingOptInSource: null,
+      waMarketingOptInBy: null,
+      createdBy: null,
+      assignedAt: null,
+      createdAt: new Date(updatedAt),
+      updatedAt: new Date(updatedAt),
+      cursorUpdatedAt,
+    });
+    const newest = makeRow("contact_b", "2026-11-02T00:00:00.000Z", "2026-11-02 00:00:00.000000");
+    const next = makeRow("contact_a", "2026-11-01T00:00:00.000Z", "2026-11-01 00:00:00.000000");
+    state.rowsByTable = { lead: [[]], contact: [[newest, next], [next]] };
+
+    const firstResponse = await GET(new Request("http://local/api/contacts?limit=1"));
+    const first = await firstResponse.json() as { contacts: { id: string }[]; nextCursor: string | null };
+    expect(first.contacts.map((contact) => contact.id)).toEqual(["contact_b"]);
+    expect(first.nextCursor).toBeTruthy();
+
+    const secondResponse = await GET(new Request(`http://local/api/contacts?limit=1&cursor=${first.nextCursor}`));
+    const second = await secondResponse.json() as { contacts: { id: string }[]; nextCursor: string | null };
+    expect(second.contacts.map((contact) => contact.id)).toEqual(["contact_a"]);
+    expect(second.nextCursor).toBeNull();
+    const leadQueries = state.filters.filter((filter) => filter.table === "lead");
+    expect(leadQueries[0]?.params).toContain("contact_b");
+    expect(leadQueries[0]?.params).not.toContain("contact_a");
+    expect(leadQueries[1]?.params).toContain("contact_a");
+  });
+
+  it("rechaza límites y cursores inválidos", async () => {
+    expect((await GET(new Request("http://local/api/contacts?limit=201"))).status).toBe(400);
+    expect((await GET(new Request("http://local/api/contacts?limit=20&cursor=invalid"))).status).toBe(400);
+  });
+
+  it("pagina por cursor estable y conserva el contrato legado sin paginación", async () => {
+    const makeRow = (id: string, updatedAt: string, cursorUpdatedAt: string) => ({
+      id,
+      organizationId: "org_1",
+      channel: "whatsapp",
+      waIdentity: `wa:${id}`,
+      name: id,
+      phone: null,
+      notes: null,
+      rfc: null,
+      address: null,
+      birthDate: null,
+      birthPlace: null,
+      occupation: null,
+      maritalStatus: null,
+      ficha: null,
+      source: null,
+      purchaseProduct: null,
+      purchaseDate: null,
+      purchaseAmountCents: null,
+      medium: null,
+      mediumDetail: null,
+      customerSince: null,
+      customerStatus: null,
+      isDraft: false,
+      commissionRateBps: null,
+      archivedAt: null,
+      assignedUserId: null,
+      waMarketingOptInAt: null,
+      waMarketingOptInSource: null,
+      waMarketingOptInBy: null,
+      createdBy: null,
+      assignedAt: null,
+      createdAt: new Date(updatedAt),
+      updatedAt: new Date(updatedAt),
+      cursorUpdatedAt,
+    });
+    const newest = makeRow("contact_b", "2026-11-02T00:00:00.000Z", "2026-11-02 00:00:00.000000");
+    const next = makeRow("contact_a", "2026-11-01T00:00:00.000Z", "2026-11-01 00:00:00.000000");
+    state.rowsByTable = { lead: [[]], contact: [[newest, next], [next]] };
+
+    const firstResponse = await GET(new Request("http://local/api/contacts?limit=1"));
+    const first = await firstResponse.json() as { contacts: { id: string }[]; nextCursor: string | null };
+    expect(first.contacts.map((contact) => contact.id)).toEqual(["contact_b"]);
+    expect(first.nextCursor).toBeTruthy();
+
+    const secondResponse = await GET(new Request(`http://local/api/contacts?limit=1&cursor=${first.nextCursor}`));
+    const second = await secondResponse.json() as { contacts: { id: string }[]; nextCursor: string | null };
+    expect(second.contacts.map((contact) => contact.id)).toEqual(["contact_a"]);
+    expect(second.nextCursor).toBeNull();
+    const stageQueries = state.filters.filter((filter) => filter.table === "lead");
+    expect(stageQueries[0]?.params).toContain("contact_b");
+    expect(stageQueries[0]?.params).not.toContain("contact_a");
+    expect(stageQueries[1]?.params).toContain("contact_a");
+  });
+
+  it("rechaza límites y cursores mal formados", async () => {
+    expect((await GET(new Request("http://local/api/contacts?limit=201"))).status).toBe(400);
+    expect((await GET(new Request("http://local/api/contacts?limit=20&cursor=invalid"))).status).toBe(400);
+  });
+
   it("acepta el alta parcial y la conserva explícitamente como borrador", async () => {
     mocks.createContact.mockResolvedValue({
       ok: true,

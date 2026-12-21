@@ -9,9 +9,9 @@ export const dynamic = "force-dynamic";
  * `src/server/media-path.ts`, que es la única implementación de esta superficie.
  */
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ orgId: string; path: string[] }> }
 ) {
   const { orgId, path } = await params;
-  return publicMediaResponse(orgId, path);
+  return publicMediaResponse(orgId, path, req.headers.get("accept"));
 }

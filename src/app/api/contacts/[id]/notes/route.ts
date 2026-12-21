@@ -7,6 +7,7 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { resolveMediaFile } from "@/server/media-path";
+import { writeOptimizedWebp } from "@/server/media-optimization";
 import { isProductImageMime, sniffProductImage } from "@/lib/product-images";
 
 export const dynamic = "force-dynamic";
@@ -128,6 +129,7 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
       if (!absolute) return apiError(422, "invalid_image_path", "Ruta de almacenamiento inválida.");
       await mkdir(dirname(absolute), { recursive: true });
       await writeFile(absolute, file.bytes, { flag: "wx", mode: 0o600 });
+      await writeOptimizedWebp(session.organizationId, file.storagePath, file.bytes, file.mime);
       written.push(absolute);
     }
     await db.transaction(async (tx) => {
@@ -146,7 +148,10 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
         .where(and(scoped(schema.contact.organizationId, session.organizationId), eq(schema.contact.id, id)));
     });
   } catch {
-    await Promise.all(written.map((path) => unlink(path).catch(() => undefined)));
+    await Promise.all(written.flatMap((path) => [
+      unlink(path).catch(() => undefined),
+      unlink(`${path}.optimized.webp`).catch(() => undefined),
+    ]));
     return apiError(500, "attachment_save_failed", "No se pudo guardar la nota y sus evidencias.");
   }
 

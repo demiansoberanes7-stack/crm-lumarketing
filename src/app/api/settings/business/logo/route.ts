@@ -3,6 +3,7 @@ import { join } from "path";
 import { nanoid } from "nanoid";
 import { withOwner } from "@/lib/api";
 import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
+import { writeOptimizedWebp } from "@/server/media-optimization";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ export const POST = withOwner(async (session, req: Request) => {
 
   const buffer = Buffer.from(await file.arrayBuffer());
   writeFileSync(filePath, buffer);
+  await writeOptimizedWebp(session.organizationId, filename, buffer, mime);
 
   const logoUrl = `/api/media/public/${session.organizationId}/${filename}`;
   const current = await getBusinessSettings(session.organizationId);
