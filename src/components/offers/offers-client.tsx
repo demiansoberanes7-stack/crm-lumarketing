@@ -247,7 +247,7 @@ function CreateOfferDialog({ contacts, properties, members, onClose, onCreated }
               setAdvisorUserId(selectedContact?.assignedUserId ?? "");
             }} className="h-10 w-full rounded-md border bg-background px-3">
               <option value="">Selecciona un contacto</option>
-              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contact.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}</option>)}
+              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contactTypeLabel(contact.estado === "cliente" ? "cliente" : "prospecto")}</option>)}
             </select>
           </label>
           <label className="space-y-1.5 text-sm">Propiedad
