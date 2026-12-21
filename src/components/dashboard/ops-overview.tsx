@@ -47,10 +47,10 @@ const APPOINTMENT_STATUS_LABEL: Record<string, string> = {
 };
 
 const APPOINTMENT_STATUS_CLASS: Record<string, string> = {
-  agendada: "bg-info-tint text-info",
-  realizada: "bg-success-tint text-success-text",
-  no_show: "bg-danger-tint text-danger-text",
-  cancelada: "bg-danger-tint text-danger-text",
+  agendada: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
+  realizada: "bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300",
+  no_show: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300",
+  cancelada: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300",
 };
 
 const ACTIVITY_TYPE_LABEL: Record<string, string> = {
@@ -64,13 +64,13 @@ const ACTIVITY_TYPE_LABEL: Record<string, string> = {
 };
 
 const ACTIVITY_TYPE_CLASS: Record<string, string> = {
-  tarea: "bg-brand-tint text-brand-text",
-  cita: "bg-info-tint text-info",
-  alianza: "bg-success-tint text-success-text",
-  deuda: "bg-warning-tint text-warning-text",
-  capacitacion: "bg-brand-tint text-brand-text",
-  pago_servicio: "bg-success-tint text-success-text",
-  bloqueo: "bg-subtle text-text-2",
+  tarea: "bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300",
+  cita: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
+  alianza: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+  deuda: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+  capacitacion: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
+  pago_servicio: "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300",
+  bloqueo: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
 };
 
 export function OpsOverview({
@@ -247,16 +247,6 @@ export function OpsOverview({
         </dl>
       </Panel>
 
-      <Panel title="Agente de IA" subtitle="Estado real de esta organización">
-        {loading ? (
-          <ChartSkeleton />
-        ) : failed ? (
-          <InlineError onRetry={() => void load()} />
-        ) : ops ? (
-          <AgentCard data={ops.agent} />
-        ) : null}
-      </Panel>
-
       {/* Actividad + programadas */}
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel
@@ -345,6 +335,16 @@ export function OpsOverview({
           )}
         </Panel>
       </div>
+
+      <Panel title="Agente de IA" subtitle="Estado real de esta organización">
+        {loading ? (
+          <ChartSkeleton />
+        ) : failed ? (
+          <InlineError onRetry={() => void load()} />
+        ) : ops ? (
+          <AgentCard data={ops.agent} />
+        ) : null}
+      </Panel>
     </section>
   );
 }

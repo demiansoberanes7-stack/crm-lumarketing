@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { activityDetailForQuote, activityDetailForStage, activityTitleForQuote } from "@/server/dashboard/ops";
 
 describe("actividad reciente del dashboard", () => {
@@ -14,5 +15,17 @@ describe("actividad reciente del dashboard", () => {
   it("conserva detalles útiles cuando falta un contacto vinculado", () => {
     expect(activityDetailForQuote(null, null)).toBe("Cliente sin contacto vinculado");
     expect(activityDetailForStage(null, null)).toBe("Prospecto sin nombre");
+  });
+});
+
+describe("presentación de citas en Inicio", () => {
+  it("usa colores explícitos por estado y muestra citas/actividad antes del agente IA", () => {
+    const source = readFileSync(new URL("../../src/components/dashboard/ops-overview.tsx", import.meta.url), "utf8");
+    expect(source).toContain('agendada: "bg-blue-100 text-blue-800');
+    expect(source).toContain('realizada: "bg-green-100 text-green-800');
+    expect(source).toContain('no_show: "bg-red-100 text-red-800');
+    expect(source).toContain('cancelada: "bg-red-100 text-red-800');
+    expect(source.indexOf('title="Historial de citas"')).toBeLessThan(source.indexOf('title="Actividad reciente"'));
+    expect(source.indexOf('title="Actividad reciente"')).toBeLessThan(source.indexOf('title="Agente de IA"'));
   });
 });
