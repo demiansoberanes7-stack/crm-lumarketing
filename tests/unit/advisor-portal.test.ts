@@ -54,4 +54,10 @@ describe("advisor portal public links", () => {
     expect(webSettings).not.toContain("IntegrationModeSelector");
     expect(wordpressSettings).not.toContain("IntegrationModeSelector");
   });
+
+  it("connects Publica para ver to the one-click publication flow", () => {
+    const webSettings = readFileSync(new URL("../../src/components/settings/advisor-portals-client.tsx", import.meta.url), "utf8");
+    expect(webSettings).toContain('onClick={() => void publishWebsite()}');
+    expect(webSettings).toContain('"Publica para ver"');
+  });
 });

@@ -430,6 +430,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
   const landingUrl = selected.assignment?.publishedUrlSlug
     ? `${publicOrigin}/l/${organizationId}--${selected.assignment.publishedUrlSlug}`
     : "";
+  const publicPreviewUrl = landingUrl || publicUrl;
 
   return <div className="space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -533,7 +534,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
               <option value="">Diseño profesional automático</option>
               {themes.filter((theme) => theme.themeKey !== "asesor-listo").map((theme) => <option key={theme.id} value={theme.id}>{theme.themeKey} · v{theme.version}</option>)}
             </select>
-            <Button onClick={() => void publishWebsite()} disabled={busy || !portal.whatsappNumber.trim()}>{busy ? "Publicando…" : canOpenPublic ? "Guardar y actualizar web" : "Publicar mi web"}</Button>
+            <Button onClick={() => void publishWebsite()} disabled={busy}>{busy ? "Publicando…" : canOpenPublic ? "Guardar y actualizar web" : "Publicar mi web"}</Button>
           </div>
           {!portal.whatsappNumber.trim() && <p className="text-xs text-text-2">Añade el WhatsApp del asesor para activar el botón de contacto y publicar.</p>}
           {landingUrl && <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-subtle p-3"><div className="min-w-0 flex-1"><Label htmlFor="published-advisor-web">URL de tu web</Label><Input id="published-advisor-web" readOnly value={landingUrl} className="mt-1 font-mono text-xs" /></div><Button variant="outline" onClick={() => void copy(landingUrl, "Enlace de la web copiado.")}><Copy className="mr-2 h-4 w-4" />Copiar enlace</Button><a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={landingUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Abrir web</a></div>}
@@ -552,8 +553,8 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
           <p className="max-w-xl text-sm text-text-2">Revisa el catálogo público, la landing y la página de tu sitio donde pegaste el iframe.</p>
           <div className="flex flex-wrap gap-2">
             {canOpenPublic
-              ? <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Vista pública</a>
-              : <Button variant="outline" disabled title="Publica y guarda el catálogo para habilitar su enlace público."><ExternalLink className="mr-2 h-4 w-4" />Publica para ver</Button>}
+              ? <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={publicPreviewUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Vista pública</a>
+              : <Button variant="outline" onClick={() => void publishWebsite()} disabled={busy} title={!portal.whatsappNumber.trim() ? "Al pulsar, se indicará que falta el WhatsApp necesario para publicar." : "Publica el catálogo y abre la web del asesor."}><ExternalLink className="mr-2 h-4 w-4" />{busy ? "Publicando…" : "Publica para ver"}</Button>}
             {landingUrl && <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={landingUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Ver landing</a>}
             {connectedUrl && <a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={connectedUrl} target="_blank" rel="noreferrer"><Globe2 className="mr-2 h-4 w-4" />Abrir sitio conectado</a>}
           </div>
