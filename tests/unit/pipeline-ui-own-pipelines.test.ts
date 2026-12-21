@@ -23,6 +23,7 @@ describe("Gestión administrativa de pipelines", () => {
     expect(client).toContain("selectedDefinition?.isSystem");
     expect(client).toContain("contactTypeLabels.cliente");
     expect(client).toContain("contactTypeLabels.prospecto");
+    expect(client).toContain("displayPipelineDefinitionLabel(def, contactTypeLabels)");
     expect(client).toContain("canManageTeam(role)");
     expect(client).toContain("def.ownerUserId === userId");
     expect(client).toContain("<NewPipelineDialog");
@@ -30,6 +31,15 @@ describe("Gestión administrativa de pipelines", () => {
     expect(client).toContain("pipelines={definitions}");
     expect(client).toContain("void refreshDefinitions(key)");
     expect(client).toContain("Nuevo pipeline");
+  });
+
+  it("mantiene nombres consistentes en el selector y colores de marca por canal", () => {
+    const client = leer("src", "components", "pipeline", "pipeline-client.tsx");
+    expect(client).toContain('whatsapp: "#25d366"');
+    expect(client).toContain('instagram: "#e1306c"');
+    expect(client).toContain('messenger: "#0099ff"');
+    expect(client).toContain("function displayPipelineDefinitionLabel(");
+    expect(client).toContain('return definition.key === "clientes" ? labels.cliente : labels.prospecto;');
   });
 
   it("ofrece la administración de pipelines desde Configuración", () => {

@@ -458,27 +458,30 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
               </button>
               {pipelineMenuOpen && (
                 <div role="menu" aria-label="Pipelines disponibles" className="absolute left-0 top-full z-20 mt-2 min-w-[240px] overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
-                  {definitions.map((def) => (
-                    <button
-                      key={def.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={pipeline === def.key}
-                      onClick={() => {
-                        seleccionarPipeline(def.key);
-                        setPipelineMenuOpen(false);
-                      }}
-                      className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-foreground hover:bg-accent"
-                    >
-                      <span className="truncate">{def.name}</span>
-                      <span className="flex shrink-0 items-center gap-2">
-                        {def.ownerUserId === userId && (
-                          <span className="text-[10px] font-medium text-brand-text">Tuyo</span>
-                        )}
-                        {pipeline === def.key && <Check className="h-4 w-4 text-success-text" aria-hidden />}
-                      </span>
-                    </button>
-                  ))}
+                  {definitions.map((def) => {
+                    const definitionLabel = displayPipelineDefinitionLabel(def, contactTypeLabels);
+                    return (
+                      <button
+                        key={def.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={pipeline === def.key}
+                        onClick={() => {
+                          seleccionarPipeline(def.key);
+                          setPipelineMenuOpen(false);
+                        }}
+                        className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-foreground hover:bg-accent"
+                      >
+                        <span className="truncate">{definitionLabel}</span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          {def.ownerUserId === userId && (
+                            <span className="text-[10px] font-medium text-brand-text">Tuyo</span>
+                          )}
+                          {pipeline === def.key && <Check className="h-4 w-4 text-success-text" aria-hidden />}
+                        </span>
+                      </button>
+                    );
+                  })}
                   {!definitionsReady && (
                     <p className="px-3 py-2 text-xs text-muted-foreground">Cargando pipelines…</p>
                   )}
@@ -1042,11 +1045,19 @@ function followUpState(lead: BoardLead): string {
 }
 
 const CHANNEL_COLORS: Record<string, string> = {
-  whatsapp: "var(--chart-2)",
-  messenger: "var(--chart-4)",
-  instagram: "var(--chart-6)",
+  whatsapp: "#25d366",
+  messenger: "#0099ff",
+  instagram: "#e1306c",
   tiktok: "var(--chart-1)",
 };
+
+function displayPipelineDefinitionLabel(
+  definition: PipelineDefinitionDto,
+  labels: { cliente: string; prospecto: string }
+): string {
+  if (!definition.isSystem) return definition.name;
+  return definition.key === "clientes" ? labels.cliente : labels.prospecto;
+}
 
 function channelColor(channel: string): string {
   return CHANNEL_COLORS[channel] ?? "var(--chart-5)";
