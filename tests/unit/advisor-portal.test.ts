@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { advisorPortalPath, advisorPortalSlug, advisorWhatsappUrl, normalizeWebsiteOrigin, normalizeWhatsappNumber, parseAdvisorPortalPath } from "@/lib/advisor-portal";
+import { advisorCatalogPublicOrigin, advisorPortalPath, advisorPortalSlug, advisorWhatsappUrl, normalizeWebsiteOrigin, normalizeWhatsappNumber, parseAdvisorPortalPath } from "@/lib/advisor-portal";
 import { createWebLinkCode, originFromReferer, verifyWebLinkCode, webLinkCodeHash } from "@/server/advisor-portal/web-link";
 
 describe("advisor portal public links", () => {
@@ -10,6 +10,8 @@ describe("advisor portal public links", () => {
     expect(path).toBe("/c/org_abc123--maria-jose-lopez");
     expect(parseAdvisorPortalPath("org_abc123--maria-jose-lopez")).toEqual({ organizationId: "org_abc123", slug: "maria-jose-lopez" });
     expect(parseAdvisorPortalPath("org_abc123--axel-soberanes-4ugEtZ")).toEqual({ organizationId: "org_abc123", slug: "axel-soberanes-4ugetz" });
+    expect(advisorCatalogPublicOrigin("https://crm.lumarketing.digital")).toBe("https://catalogos.crm.lumarketing.digital");
+    expect(advisorCatalogPublicOrigin("http://localhost:3100")).toBe("http://localhost:3100");
     expect(parseAdvisorPortalPath("../../secret")).toBeNull();
   });
 

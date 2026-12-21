@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useEvents } from "@/components/use-events";
-import { advisorPortalPath, advisorPortalSlug } from "@/lib/advisor-portal";
+import { advisorCatalogPublicOrigin, advisorPortalPath, advisorPortalSlug } from "@/lib/advisor-portal";
 
 type Member = {
   userId: string;
@@ -162,7 +162,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     setTargetPageUrl(first?.binding?.targetPageUrl ?? "");
     setPathnameStrict(Boolean(first?.binding?.pathnameStrict));
     setThemeId(first?.assignment?.themeId ?? "");
-    setPublishedUrlSlug(first?.assignment?.publishedUrlSlug ?? "");
+    setPublishedUrlSlug(first?.assignment?.publishedUrlSlug ?? first?.config?.advisorSlug ?? "");
     setPrimaryColor(first?.assignment?.customOverrides?.primaryColor ?? "");
   }, []);
 
@@ -190,7 +190,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     setTargetPageUrl(member?.binding?.targetPageUrl ?? "");
     setPathnameStrict(Boolean(member?.binding?.pathnameStrict));
     setThemeId(member?.assignment?.themeId ?? "");
-    setPublishedUrlSlug(member?.assignment?.publishedUrlSlug ?? "");
+    setPublishedUrlSlug(member?.assignment?.publishedUrlSlug ?? member?.config?.advisorSlug ?? "");
     setPrimaryColor(member?.assignment?.customOverrides?.primaryColor ?? "");
     setEmbedCode(""); setEmbedUrl(""); setError(""); setNotice("");
   }
@@ -232,8 +232,8 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     [products, userId]
   );
 
-  async function saveConfig(): Promise<boolean> {
-    if (!selected?.portal || !config) return false;
+  async function saveConfig(statusOverride?: "draft" | "published"): Promise<string | null> {
+    if (!selected?.portal || !config) return null;
     setBusy(true); setError(""); setNotice("");
     const response = await fetch("/api/settings/advisor-catalog/configs", {
       method: "PUT",
@@ -247,7 +247,7 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
         excludedPropertyIds: config.excludedPropertyIds,
         featuredPropertyIds: config.featuredPropertyIds,
         manualOrder: config.manualOrder,
-        status: config.status,
+        status: statusOverride ?? config.status,
         headline: selected.portal.headline,
         subtitle: selected.portal.subtitle,
         description: selected.portal.description,
@@ -264,12 +264,12 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
         logoPath: selected.portal.logoPath,
       }),
     }).catch(() => null);
-    const data = await response?.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+    const data = await response?.json().catch(() => null) as { error?: { code?: string; message?: string }; configId?: string } | null;
     setBusy(false);
-    if (!response?.ok) { setError(errorMessage(data?.error?.code, "No se pudo guardar el catálogo.")); return false; }
+    if (!response?.ok || !data?.configId) { setError(errorMessage(data?.error?.code, "No se pudo guardar el catálogo.")); return null; }
     setNotice("Catálogo guardado.");
     await load();
-    return true;
+    return data.configId;
   }
 
   async function generateEmbed() {
@@ -325,23 +325,66 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
     if (themesResponse.ok) setThemes(((await themesResponse.json()) as { themes?: Theme[] }).themes ?? []);
   }
 
-  async function saveLanding() {
+  async function publishWebsite() {
     if (!config) return;
-    setBusy(true); setError(""); setNotice("");
+    setError(""); setNotice("");
+    const configId = await saveConfig("published");
+    if (!configId) return;
+
+    let selectedThemeId = themeId;
+    if (!selectedThemeId) {
+      const standardTheme = themes.find((theme) => theme.themeKey === "asesor-listo" && theme.status === "published");
+      selectedThemeId = standardTheme?.id ?? "";
+    }
+    if (!selectedThemeId) {
+      setBusy(true);
+      const themeResponse = await fetch("/api/settings/advisor-catalog/themes", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          key: "asesor-listo",
+          folderRef: "Diseño profesional incluido en CRM Lumark",
+          manifest: {
+            version: 1,
+            name: "Web profesional para asesor",
+            entry: "index.html",
+            slots: ["advisor", "branding", "properties", "whatsapp"],
+            tokens: { "--brand": "#144e3f", "--ink": "#17211d", "--paper": "#f6f5f0" },
+            assets: [],
+          },
+          css: "*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#17211d;font-family:Inter,ui-sans-serif,system-ui,sans-serif}header{padding:clamp(36px,8vw,96px) max(24px,calc((100vw - 1120px)/2));background:linear-gradient(135deg,#123d33,#276b56);color:white}header p{max-width:680px;color:#dce9e2;font-size:1.1rem;line-height:1.7}h1{max-width:800px;margin:12px 0;font-size:clamp(2.4rem,7vw,5rem);line-height:1.02;letter-spacing:-.05em}main{max-width:1120px;margin:auto;padding:48px 24px 80px}.intro{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:28px 0;border-bottom:1px solid #d8ddd8}.intro h2{margin:0;font-size:1.8rem}.intro a,.lumark-property a{display:inline-block;border-radius:999px;background:#144e3f;color:#fff;padding:12px 18px;text-decoration:none;font-weight:700}.inventory h2{margin:48px 0 22px;font-size:2rem}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}.lumark-property{overflow:hidden;border:1px solid #e1e5df;border-radius:20px;background:#fff;padding:16px;box-shadow:0 14px 35px #17211d0d}.lumark-property img{display:block;width:100%;height:210px;object-fit:cover;border-radius:12px}.lumark-property h3{font-size:1.2rem}.lumark-property p{color:#64716a}.lumark-property strong{display:block;margin:14px 0}.lumark-property a{margin-top:8px}@media(max-width:560px){.intro{align-items:flex-start;flex-direction:column}}",
+          template: "<header><p>CATÁLOGO PERSONAL · {{advisor_name}}</p><h1>{{headline}}</h1><p>{{subtitle}}</p></header><main><section class=\"intro\"><div><h2>{{advisor_name}}</h2><p>{{description}}</p></div><a href=\"{{whatsapp_url}}\">Contactar por WhatsApp</a></section><section class=\"inventory\"><h2>Propiedades disponibles</h2><div class=\"cards\">{{properties}}</div></section></main>",
+        }),
+      }).catch(() => null);
+      const themeData = await themeResponse?.json().catch(() => null) as { themeId?: string; error?: { code?: string; message?: string } } | null;
+      setBusy(false);
+      if (!themeResponse?.ok || !themeData?.themeId) {
+        setError(errorMessage(themeData?.error?.code, "Se publicó el catálogo, pero no se pudo preparar el diseño automático."));
+        return;
+      }
+      selectedThemeId = themeData.themeId;
+      setThemeId(selectedThemeId);
+    }
+
+    setBusy(true);
+    const urlSlug = advisorPortalSlug(publishedUrlSlug || config.advisorSlug);
     const response = await fetch("/api/settings/advisor-catalog/landing", {
       method: "PUT", headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        configId: config.id,
-        themeId,
+        configId,
+        themeId: selectedThemeId,
         customOverrides: primaryColor ? { primaryColor } : {},
-        publishedUrlSlug: publishedUrlSlug.trim() || null,
+        publishedUrlSlug: urlSlug,
         isActive: true,
       }),
     }).catch(() => null);
     const data = await response?.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
     setBusy(false);
-    if (!response?.ok) { setError(errorMessage(data?.error?.code, "No se pudo publicar la landing.")); return; }
-    setNotice("Landing publicada."); await load();
+    if (!response?.ok) { setError(errorMessage(data?.error?.code, "No se pudo publicar la web.")); return; }
+    setPublishedUrlSlug(urlSlug);
+    setNotice("¡Tu web está publicada! Ya puedes copiar y compartir el enlace.");
+    await load();
+    setPublishedUrlSlug(urlSlug);
   }
 
   async function copy(value: string, message: string) {
@@ -380,11 +423,12 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
 
   if (!selected || !config) return <p className="text-sm text-muted-foreground">{error || "Cargando asesores…"}</p>;
   const portal = selected.portal ?? emptyPortal(selected);
-  const publicUrl = `${origin}${advisorPortalPath(organizationId, config.advisorSlug)}`;
+  const publicOrigin = advisorCatalogPublicOrigin(origin);
+  const publicUrl = `${publicOrigin}${advisorPortalPath(organizationId, config.advisorSlug)}`;
   const canOpenPublic = config.status === "published" && portal.enabled;
   const connectedUrl = selected.binding?.targetPageUrl ?? "";
   const landingUrl = selected.assignment?.publishedUrlSlug
-    ? `${origin}/l/${organizationId}--${selected.assignment.publishedUrlSlug}`
+    ? `${publicOrigin}/l/${organizationId}--${selected.assignment.publishedUrlSlug}`
     : "";
 
   return <div className="space-y-5">
@@ -482,21 +526,26 @@ export function AdvisorPortalsClient({ organizationId }: { organizationId: strin
           {embedCode && <div className="space-y-2"><Label htmlFor="portal-embed-code">Iframe listo para pegar</Label><Textarea id="portal-embed-code" readOnly rows={4} value={embedCode} className="font-mono text-xs" /><Button variant="outline" onClick={() => void copy(embedCode, "Iframe copiado.")}><Copy className="mr-2 h-4 w-4" />Copiar iframe</Button></div>}
         </CardContent></Card>
 
-        <Card><CardHeader><CardTitle className="text-sm">Landing con carpeta de diseño</CardTitle></CardHeader><CardContent className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <select value={themeId} onChange={(event) => setThemeId(event.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
-              <option value="">Sin tema (diseño nativo)</option>
-              {themes.map((theme) => <option key={theme.id} value={theme.id}>{theme.themeKey} · v{theme.version}</option>)}
+        <Card><CardHeader><CardTitle className="text-sm">Tu web del asesor</CardTitle></CardHeader><CardContent className="space-y-4">
+          <p className="max-w-2xl text-sm text-text-2">Publica una web lista para compartir con un clic. Usa tus datos, foto y las propiedades seleccionadas arriba; no necesitas preparar código ni una carpeta de diseño.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Diseño de la web" value={themeId} onChange={(event) => setThemeId(event.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+              <option value="">Diseño profesional automático</option>
+              {themes.filter((theme) => theme.themeKey !== "asesor-listo").map((theme) => <option key={theme.id} value={theme.id}>{theme.themeKey} · v{theme.version}</option>)}
             </select>
-            <Input value={publishedUrlSlug} onChange={(event) => setPublishedUrlSlug(event.target.value)} placeholder="URL de la landing" className="max-w-xs" />
-            <Input value={primaryColor} onChange={(event) => setPrimaryColor(event.target.value)} placeholder="#0a52cc" className="max-w-[140px]" />
-            <Button variant="outline" onClick={() => void saveLanding()} disabled={busy}>Publicar landing</Button>
+            <Button onClick={() => void publishWebsite()} disabled={busy || !portal.whatsappNumber.trim()}>{busy ? "Publicando…" : canOpenPublic ? "Guardar y actualizar web" : "Publicar mi web"}</Button>
           </div>
-          <div className="space-y-1"><Label htmlFor="portal-theme-json">Carpeta de tema (JSON)</Label>
-            <Textarea id="portal-theme-json" rows={6} value={themeJson} onChange={(event) => setThemeJson(event.target.value)} className="font-mono text-xs" placeholder={'{"key":"mi-tema","folderRef":"web CRM","manifest":{"version":1,...},"css":"...","template":"..."}'} />
-            <p className="text-xs text-text-2">Solo HTML estático y CSS: sin scripts, manejadores on* ni javascript:.</p>
-          </div>
-          <Button variant="outline" onClick={() => void saveTheme()} disabled={busy}>Guardar tema versionado</Button>
+          {!portal.whatsappNumber.trim() && <p className="text-xs text-text-2">Añade el WhatsApp del asesor para activar el botón de contacto y publicar.</p>}
+          {landingUrl && <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-subtle p-3"><div className="min-w-0 flex-1"><Label htmlFor="published-advisor-web">URL de tu web</Label><Input id="published-advisor-web" readOnly value={landingUrl} className="mt-1 font-mono text-xs" /></div><Button variant="outline" onClick={() => void copy(landingUrl, "Enlace de la web copiado.")}><Copy className="mr-2 h-4 w-4" />Copiar enlace</Button><a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={landingUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Abrir web</a></div>}
+          <details className="rounded-lg border p-3">
+            <summary className="cursor-pointer text-sm font-medium">Personalización avanzada (opcional)</summary>
+            <div className="mt-3 space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor="landing-slug">Parte final del enlace</Label><Input id="landing-slug" value={publishedUrlSlug || config.advisorSlug} onChange={(event) => setPublishedUrlSlug(advisorPortalSlug(event.target.value))} /></div><div className="space-y-1"><Label htmlFor="landing-color">Color principal (opcional)</Label><Input id="landing-color" value={primaryColor} onChange={(event) => setPrimaryColor(event.target.value)} placeholder="#0a52cc" /></div></div>
+              <div className="flex flex-wrap items-center gap-2"><select aria-label="Diseño guardado" value={themeId} onChange={(event) => setThemeId(event.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm"><option value="">Diseño profesional automático</option>{themes.map((theme) => <option key={theme.id} value={theme.id}>{theme.themeKey} · v{theme.version}</option>)}</select></div>
+              <div className="space-y-1"><Label htmlFor="portal-theme-json">Tema personalizado (JSON)</Label><Textarea id="portal-theme-json" rows={5} value={themeJson} onChange={(event) => setThemeJson(event.target.value)} className="font-mono text-xs" placeholder={'{"key":"mi-tema","folderRef":"web CRM","manifest":{"version":1,...},"css":"...","template":"..."}'} /><p className="text-xs text-text-2">Avanzado: solo HTML estático y CSS; no se ejecuta JavaScript.</p></div>
+              <Button variant="outline" onClick={() => void saveTheme()} disabled={busy}>Guardar tema personalizado</Button>
+            </div>
+          </details>
         </CardContent></Card>
 
         <Card><CardHeader><CardTitle className="text-sm">Prueba la publicación</CardTitle></CardHeader><CardContent className="flex flex-wrap items-center justify-between gap-3">

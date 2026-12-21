@@ -29,6 +29,18 @@ export function advisorPortalPath(organizationId: string, slug: string): string 
   return `/c/${organizationId}--${slug}`;
 }
 
+export function advisorCatalogPublicOrigin(currentOrigin: string): string {
+  try {
+    const url = new URL(currentOrigin);
+    if (url.hostname.toLowerCase() === "crm.lumarketing.digital") {
+      url.hostname = "catalogos.crm.lumarketing.digital";
+    }
+    return url.origin;
+  } catch {
+    return currentOrigin;
+  }
+}
+
 export function parseAdvisorPortalPath(value: string): { organizationId: string; slug: string } | null {
   const separator = value.indexOf("--");
   if (separator < 1) return null;
