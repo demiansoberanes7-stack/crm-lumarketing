@@ -606,6 +606,35 @@ export async function cancelBooking(input: {
   });
 }
 
+/** Elimina una cita del CRM después de intentar retirar su reunión externa. */
+export async function deleteBooking(input: {
+  organizationId: string;
+  bookingId: string;
+}): Promise<void> {
+  const db = getDb();
+  const booking = await getOwnBooking(input.organizationId, input.bookingId);
+  if (booking.status !== "cancelada") {
+    await cancelBooking(input);
+  } else {
+    const settings = await getSettings(input.organizationId, booking.userId);
+    await withConnector(booking, settings, async (conn, externalRef) => {
+      await conn.deleteMeeting(externalRef);
+    });
+    await syncBookingEvent(input.organizationId, booking.id);
+  }
+
+  const deleted = await db.delete(schema.booking).where(scoped(
+    schema.booking.organizationId,
+    input.organizationId,
+    eq(schema.booking.id, booking.id)
+  )).returning({ id: schema.booking.id });
+  if (!deleted[0]) throw new BookingError("not_found", "Cita no encontrada");
+  publish(input.organizationId, {
+    type: "booking.updated",
+    data: { bookingId: booking.id },
+  });
+}
+
 export async function markBookingStatus(input: {
   organizationId: string;
   bookingId: string;

@@ -3,6 +3,7 @@ import { parseBody, withAuth } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import {
   cancelBooking,
+  deleteBooking,
   markBookingStatus,
   rescheduleBooking,
   retryMeetingLink,
@@ -91,6 +92,18 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
         return Response.json({ ok: true, label: result.label });
       }
     }
+  } catch (err) {
+    return bookingErrorResponse(err);
+  }
+});
+
+/** DELETE — retirar la cita del CRM y su evento externo cuando exista. */
+export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
+  if (!agendaEnabled()) return agendaDisabledResponse();
+  const { id } = await ctx.params;
+  try {
+    await deleteBooking({ organizationId: session.organizationId, bookingId: id });
+    return Response.json({ ok: true });
   } catch (err) {
     return bookingErrorResponse(err);
   }

@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { zonedInputToUtc } from "@/lib/caltodo";
 import { webHref } from "@/lib/safe-url";
 import { hhmm } from "@/lib/agenda/view-model";
@@ -15,11 +15,9 @@ import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
 /**
  * El panel de una cita: primero se lee, luego se edita.
  *
- * Solo habla con el mundo a través de `onAct`, que es el `PATCH` del contenedor
- * —el que refresca la disponibilidad después de cada operación—. Cada campo
- * nuevo que se edite aquí tiene su acción ya hecha en el servidor
- * (`update`, `reschedule`, `status`, `cancel`, `retry_link`); no se inventa
- * ninguna.
+ * Las operaciones pasan por las acciones del contenedor: `onAct` para el PATCH
+ * de edición/estado y `onDelete` para retirar la cita. El contenedor refresca
+ * agenda y disponibilidad después de cada operación.
  */
 
 const STATUS_BADGE: Record<BookingDto["status"], "default" | "success" | "warning" | "secondary"> =
@@ -35,14 +33,18 @@ export function BookingDetail({
   timezone,
   slots,
   busy,
+  error,
   onAct,
+  onDelete,
   onClose,
 }: {
   booking: BookingDto;
   timezone: string;
   slots: SlotDto[];
   busy: boolean;
+  error: string | null;
   onAct: (body: Record<string, unknown>) => Promise<boolean>;
+  onDelete: () => Promise<boolean>;
   onClose: () => void;
 }) {
   const isBlock = booking.kind === "block";
@@ -95,7 +97,7 @@ export function BookingDetail({
   }
 
   return (
-    <aside className="space-y-4 rounded-md border bg-card p-4">
+    <aside className="space-y-4 p-4 sm:p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold">
@@ -110,6 +112,7 @@ export function BookingDetail({
           <X className="h-4 w-4" />
         </Button>
       </div>
+      {error && <p role="alert" className="rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger-text">{error}</p>}
 
       <div className="flex flex-wrap gap-1">
         <Badge variant={STATUS_BADGE[booking.status]}>
@@ -323,6 +326,23 @@ export function BookingDetail({
           {moveError && <p className="text-xs text-danger">{moveError}</p>}
         </div>
       )}
+
+      <div className="flex justify-end border-t pt-3">
+        <Button
+          size="sm"
+          variant="destructive"
+          disabled={busy}
+          onClick={() => {
+            const item = isBlock ? "bloqueo" : "cita";
+            if (window.confirm(`¿Eliminar definitivamente esta ${item}? Esta acción no se puede deshacer.`)) {
+              void onDelete();
+            }
+          }}
+        >
+          <Trash2 className="mr-1.5 h-4 w-4" />
+          {isBlock ? "Eliminar bloqueo" : "Eliminar cita"}
+        </Button>
+      </div>
     </aside>
   );
 }

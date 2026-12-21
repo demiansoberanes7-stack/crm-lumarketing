@@ -1,0 +1,28 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const root = path.resolve(import.meta.dirname, "..", "..");
+const read = (...parts: string[]) => readFileSync(path.join(root, ...parts), "utf8");
+
+describe("detalle de citas desde el calendario", () => {
+  it("abre el detalle en popup y conserva las acciones de gestión", () => {
+    const client = read("src", "components", "bookings", "bookings-client.tsx");
+    const detail = read("src", "components", "agenda", "booking-detail.tsx");
+    expect(client).toContain('role="dialog"');
+    expect(client).toContain("onDelete={deleteSelectedBooking}");
+    expect(detail).toContain("Guardar cambios");
+    expect(detail).toContain("Reagendar");
+    expect(detail).toContain("Eliminar cita");
+  });
+
+  it("expone eliminación autenticada y aislada por organización", () => {
+    const route = read("src", "app", "api", "bookings", "[id]", "route.ts");
+    const service = read("src", "server", "agenda", "service.ts");
+    expect(route).toContain("export const DELETE = withAuth");
+    expect(route).toContain("deleteBooking({ organizationId: session.organizationId");
+    expect(service).toContain("export async function deleteBooking");
+    expect(service).toContain("schema.booking.organizationId");
+    expect(service).toContain("eq(schema.booking.id, booking.id)");
+  });
+});

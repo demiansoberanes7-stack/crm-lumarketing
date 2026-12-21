@@ -267,6 +267,21 @@ export function BookingsClient() {
     return true;
   }
 
+  async function deleteSelectedBooking(): Promise<boolean> {
+    if (!selected) return false;
+    setBusy(true);
+    setError(null);
+    const response = await fetch(`/api/bookings/${selected.id}`, { method: "DELETE" }).catch(() => null);
+    setBusy(false);
+    if (!response?.ok) {
+      setError(await readFailure(response, "/api/bookings/[id] DELETE"));
+      return false;
+    }
+    setSelectedId(null);
+    await refresh();
+    return true;
+  }
+
   function selectBlock(id: string) {
     if (id.startsWith("task:")) {
       const task = calendarTasks.find((item) => `task:${item.id}` === id);
@@ -472,31 +487,19 @@ export function BookingsClient() {
         </div>
 
         <div className="space-y-4">
-          {selected ? (
-            <BookingDetail
-              key={selected.id}
-              booking={selected}
-              timezone={timezone}
-              slots={slots}
-              busy={busy}
-              onAct={act}
-              onClose={() => setSelectedId(null)}
-            />
-          ) : (
-            <UpcomingBookings
-              bookings={visibleUpcomingBookings}
-              loading={upcomingBookings === null && !upcomingFailed}
-              failed={upcomingFailed}
-              failureDetail={upcomingFailureDetail}
-              timezone={timezone}
-              onRetry={() => void refresh()}
-              onSelect={(booking) => {
-                setSelectedId(booking.id);
-                setFormOpen(false);
-                setError(null);
-              }}
-            />
-          )}
+          <UpcomingBookings
+            bookings={visibleUpcomingBookings}
+            loading={upcomingBookings === null && !upcomingFailed}
+            failed={upcomingFailed}
+            failureDetail={upcomingFailureDetail}
+            timezone={timezone}
+            onRetry={() => void refresh()}
+            onSelect={(booking) => {
+              setSelectedId(booking.id);
+              setFormOpen(false);
+              setError(null);
+            }}
+          />
           {availFailed && (
             <LoadError
               message="No se pudo leer la disponibilidad."
@@ -506,6 +509,34 @@ export function BookingsClient() {
           )}
         </div>
       </div>
+
+      {selected && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-overlay p-3 sm:items-center sm:p-5"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setSelectedId(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Detalle de ${selected.title ?? "cita"}`}
+            className="my-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card shadow-pop"
+          >
+            <BookingDetail
+              key={selected.id}
+              booking={selected}
+              timezone={timezone}
+              slots={slots}
+              busy={busy}
+              error={error}
+              onAct={act}
+              onDelete={deleteSelectedBooking}
+              onClose={() => setSelectedId(null)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
