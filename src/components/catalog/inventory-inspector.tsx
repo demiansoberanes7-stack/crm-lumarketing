@@ -95,6 +95,7 @@ export function InventoryInspector({
   }
   const isProperty = product.tipo === "inmueble";
   const location = value(product, ["ubicación", "ubicacion", "location", "ciudad"]);
+  const owner = value(product, ["propietario", "dueño", "dueno", "owner"]);
   const mapUrl = isProperty && location !== "—"
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
     : null;
@@ -107,7 +108,7 @@ export function InventoryInspector({
     Icon: specIcons[spec.key]!, label: spec.label, text: spec.value,
   }));
   const additionalCharacteristics = Object.entries(product.caracteristicas ?? {}).filter(([key]) =>
-    !["código", "codigo", "code", "ubicación", "ubicacion", "location", "ciudad", "asesor", "asesorid", "advisor", "agente", "operación", "operacion", "operation", "supplierid"].includes(key.trim().toLowerCase())
+    !["código", "codigo", "code", "propietario", "dueño", "dueno", "owner", "ubicación", "ubicacion", "location", "ciudad", "asesor", "asesorid", "advisor", "agente", "operación", "operacion", "operation", "supplierid"].includes(key.trim().toLowerCase())
     && !/^rd[a-z0-9]{10,}$/i.test(key.trim())
   );
 
@@ -203,7 +204,9 @@ export function InventoryInspector({
             {product.supplierName && <Detail label="Proveedor" value={product.supplierName} />}
             {isProperty && <Detail label="Comisión" value={money(commissionAmount, product.currency ?? "MXN")} />}
             {product.websiteUrl && <Detail label="Sitio web" value={product.websiteUrl} />}
-            <Detail label="Código" value={code(product)} />
+            {isProperty
+              ? <Detail label="Propietario" value={owner} />
+              : <Detail label="Código" value={code(product)} />}
           </section>
 
           <section className="space-y-2">

@@ -183,6 +183,14 @@ describe("Ajustes de operación", () => {
     expect(read("src/components/inspector-panel.tsx")).toContain('max-w-[480px]');
   });
 
+  it("muestra el propietario en lugar del código dentro de Información de una propiedad", () => {
+    const inspector = read("src/components/catalog/inventory-inspector.tsx");
+    expect(inspector).toContain('const owner = value(product, ["propietario", "dueño", "dueno", "owner"]);');
+    expect(inspector).toContain('<Detail label="Propietario" value={owner} />');
+    expect(inspector).toContain('<Detail label="Código" value={code(product)} />');
+    expect(inspector).toContain('"propietario", "dueño", "dueno", "owner"');
+  });
+
   it("muestra los ingresos en MXN sin controles de moneda en el dashboard", () => {
     const overview = read("src/components/dashboard/ops-overview.tsx");
     const dashboard = read("src/components/dashboard/dashboard-client.tsx");
