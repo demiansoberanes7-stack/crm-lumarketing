@@ -39,6 +39,40 @@ export type OverviewKpis = {
   overdueTasks: number;
 };
 
+const APPOINTMENT_STATUS_LABEL: Record<string, string> = {
+  agendada: "Agendada",
+  realizada: "Realizada",
+  no_show: "No asistió",
+  cancelada: "Cancelada",
+};
+
+const APPOINTMENT_STATUS_CLASS: Record<string, string> = {
+  agendada: "bg-info-tint text-info",
+  realizada: "bg-success-tint text-success-text",
+  no_show: "bg-danger-tint text-danger-text",
+  cancelada: "bg-danger-tint text-danger-text",
+};
+
+const ACTIVITY_TYPE_LABEL: Record<string, string> = {
+  tarea: "Tarea",
+  cita: "Cita",
+  alianza: "Alianza",
+  deuda: "Deuda",
+  capacitacion: "Capacitación",
+  pago_servicio: "Pago de servicio",
+  bloqueo: "Bloqueo",
+};
+
+const ACTIVITY_TYPE_CLASS: Record<string, string> = {
+  tarea: "bg-brand-tint text-brand-text",
+  cita: "bg-info-tint text-info",
+  alianza: "bg-success-tint text-success-text",
+  deuda: "bg-warning-tint text-warning-text",
+  capacitacion: "bg-brand-tint text-brand-text",
+  pago_servicio: "bg-success-tint text-success-text",
+  bloqueo: "bg-subtle text-text-2",
+};
+
 export function OpsOverview({
   period,
   kpis,
@@ -179,21 +213,24 @@ export function OpsOverview({
                 const scheduledAt = new Date(appointment.scheduledAt);
                 const date = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" }).format(scheduledAt);
                 const time = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(scheduledAt);
-                const status = appointment.status === "agendada" ? "Agendada" : appointment.status === "realizada" ? "Realizada" : appointment.status === "no_show" ? "No asistió" : "Cancelada";
+                const status = APPOINTMENT_STATUS_LABEL[appointment.status] ?? "Sin estado";
+                const statusClass = APPOINTMENT_STATUS_CLASS[appointment.status] ?? "bg-subtle text-text-3";
+                const activityType = ACTIVITY_TYPE_LABEL[appointment.activityType] ?? appointment.activityType.replace(/_/g, " ");
+                const activityTypeClass = ACTIVITY_TYPE_CLASS[appointment.activityType] ?? "bg-subtle text-text-2";
                 return (
                   <li key={appointment.id} className="flex items-start gap-3 py-3">
                     <span className={cn(
                       "grid h-9 w-9 shrink-0 place-items-center rounded-lg",
-                      appointment.status === "agendada" ? "bg-warning-tint text-warning-text" : appointment.status === "realizada" ? "bg-success-tint text-success-text" : appointment.status === "no_show" ? "bg-danger-tint text-danger-text" : "bg-subtle text-text-3"
+                      statusClass
                     )}>
                       <CalendarDays className="h-4 w-4" strokeWidth={1.8} />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-[13px] font-semibold">{appointment.title}</span>
-                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", appointment.status === "agendada" ? "bg-warning-tint text-warning-text" : appointment.status === "realizada" ? "bg-success-tint text-success-text" : appointment.status === "cancelada" ? "bg-subtle text-text-3" : "bg-warning-tint text-warning-text")}>{status}</span>
+                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", statusClass)}>{status}</span>
                       </span>
-                      <span className="mt-1 block text-[12px] font-medium text-text-2">{date} · {time} · {appointment.activityType.replace(/_/g, " ")}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-text-2"><span>{date} · {time}</span><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", activityTypeClass)}>{activityType}</span></span>
                       <span className="mt-0.5 block text-[11px] text-text-3">
                         {[appointment.contactName, appointment.assigneeName ? `Responsable: ${appointment.assigneeName}` : null, appointment.location].filter(Boolean).join(" · ") || "Sin contacto, responsable o ubicación adicional"}
                       </span>

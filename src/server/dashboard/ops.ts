@@ -50,6 +50,18 @@ export type OpsActivityItem = {
   href: string;
 };
 
+export function activityDetailForQuote(quoteNumber: string | null, contactName: string | null): string {
+  return [quoteNumber ? `Cotización ${quoteNumber}` : null, contactName ? `Para: ${contactName}` : "Cliente sin contacto vinculado"]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function activityDetailForStage(fromStageName: string | null, contactName: string | null): string {
+  return [fromStageName ? `De: ${fromStageName}` : null, contactName ? `Prospecto: ${contactName}` : "Prospecto sin nombre"]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export type OpsAppointment = {
   id: string;
   title: string;
@@ -218,19 +230,35 @@ export async function queryOps(
           eventType: schema.quoteEvent.eventType,
           quoteId: schema.quoteEvent.quoteId,
           createdAt: schema.quoteEvent.createdAt,
+          quoteNumber: schema.quote.quoteNumber,
+          contactName: schema.contact.name,
         })
         .from(schema.quoteEvent)
+        .leftJoin(
+          schema.quote,
+          and(eq(schema.quote.id, schema.quoteEvent.quoteId), eq(schema.quote.organizationId, orgId))
+        )
+        .leftJoin(
+          schema.contact,
+          and(eq(schema.contact.id, schema.quote.contactId), eq(schema.contact.organizationId, orgId))
+        )
         .where(eq(schema.quoteEvent.organizationId, orgId))
         .orderBy(desc(schema.quoteEvent.createdAt))
         .limit(6),
       db
         .select({
           id: schema.leadStageEvent.id,
+          fromStageName: schema.leadStageEvent.fromStageName,
           toStageName: schema.leadStageEvent.toStageName,
           contactId: schema.leadStageEvent.contactId,
+          contactName: schema.contact.name,
           occurredAt: schema.leadStageEvent.occurredAt,
         })
         .from(schema.leadStageEvent)
+        .leftJoin(
+          schema.contact,
+          and(eq(schema.contact.id, schema.leadStageEvent.contactId), eq(schema.contact.organizationId, orgId))
+        )
         .where(eq(schema.leadStageEvent.organizationId, orgId))
         .orderBy(desc(schema.leadStageEvent.occurredAt))
         .limit(6),
@@ -296,7 +324,7 @@ export async function queryOps(
       id: `q-${row.id}`,
       kind: "cotizacion" as const,
       title: activityTitleForQuote(row.eventType),
-      detail: null,
+      detail: activityDetailForQuote(row.quoteNumber, row.contactName),
       at: row.createdAt.toISOString(),
       href: "/quotes",
     })),
@@ -304,7 +332,7 @@ export async function queryOps(
       id: `s-${row.id}`,
       kind: "etapa" as const,
       title: `Oportunidad movida a «${row.toStageName}»`,
-      detail: null,
+      detail: activityDetailForStage(row.fromStageName, row.contactName),
       at: row.occurredAt.toISOString(),
       href: "/pipeline",
     })),
