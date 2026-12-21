@@ -8,13 +8,13 @@ import { resolveAdvisorLandingByOrganizationSlug } from "@/server/advisor-catalo
 
 export const dynamic = "force-dynamic";
 
-const resolveLanding = cache((organizationSlug: string, advisorSlug: string) =>
-  resolveAdvisorLandingByOrganizationSlug(organizationSlug, advisorSlug)
+const resolveLanding = cache((slug: string, advisorSlug: string) =>
+  resolveAdvisorLandingByOrganizationSlug(slug, advisorSlug)
 );
 
-export async function generateMetadata({ params }: { params: Promise<{ organizationSlug: string; advisorSlug: string }> }): Promise<Metadata> {
-  const { organizationSlug, advisorSlug } = await params;
-  const data = await resolveLanding(organizationSlug, advisorSlug);
+export async function generateMetadata({ params }: { params: Promise<{ slug: string; advisorSlug: string }> }): Promise<Metadata> {
+  const { slug, advisorSlug } = await params;
+  const data = await resolveLanding(slug, advisorSlug);
   if (!data) return { title: "Catálogo no disponible" };
   const siteOrigin = advisorCatalogPublicOrigin(getEnv().APP_BASE_URL);
   const title = `${data.snapshot.advisor.displayName} · ${data.snapshot.branding.headline}`;
@@ -44,9 +44,9 @@ export async function generateMetadata({ params }: { params: Promise<{ organizat
   };
 }
 
-export default async function AdvisorLandingByNamePage({ params }: { params: Promise<{ organizationSlug: string; advisorSlug: string }> }) {
-  const { organizationSlug, advisorSlug } = await params;
-  const data = await resolveLanding(organizationSlug, advisorSlug);
+export default async function AdvisorLandingByNamePage({ params }: { params: Promise<{ slug: string; advisorSlug: string }> }) {
+  const { slug, advisorSlug } = await params;
+  const data = await resolveLanding(slug, advisorSlug);
   if (!data) notFound();
   return <AdvisorLandingFrame snapshot={data.snapshot} organizationId={data.organizationId} advisorSlug={data.advisorSlug} />;
 }

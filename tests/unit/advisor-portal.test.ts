@@ -59,7 +59,7 @@ describe("advisor portal public links", () => {
   it("connects publication to the reference template with automatic inventory", () => {
     const webSettings = readFileSync(new URL("../../src/components/settings/advisor-portals-client.tsx", import.meta.url), "utf8");
     const landing = readFileSync(new URL("../../src/app/l/[slug]/page.tsx", import.meta.url), "utf8");
-    const publicLanding = readFileSync(new URL("../../src/app/l/[organizationSlug]/[advisorSlug]/page.tsx", import.meta.url), "utf8");
+    const publicLanding = readFileSync(new URL("../../src/app/l/[slug]/[advisorSlug]/page.tsx", import.meta.url), "utf8");
     const frame = readFileSync(new URL("../../src/components/advisor-landing-frame.tsx", import.meta.url), "utf8");
     const template = readFileSync(new URL("../../public/advisor-web-template/script.js", import.meta.url), "utf8");
     expect(webSettings).toContain('onClick={() => void publishWebsite()}');
