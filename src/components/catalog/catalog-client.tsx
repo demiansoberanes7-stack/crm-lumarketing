@@ -1285,7 +1285,7 @@ export function CatalogClient({
                     >
                       {index + 1}
                     </span>
-                    <span className={`min-w-0 whitespace-nowrap text-sm ${active ? "font-semibold" : ""}`}>
+                    <span className={`min-w-0 text-left text-sm leading-tight ${active ? "font-semibold" : ""}`}>
                       {step.label}
                     </span>
                   </button>

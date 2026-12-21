@@ -193,7 +193,7 @@ export function InventoryInspector({
           <section className="space-y-3 rounded-xl border p-4">
             <h3 className="text-sm font-semibold">Información</h3>
             {isProperty && <Detail label="Ubicación" value={location} icon={<MapPin className="h-4 w-4" />} />}
-            {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline">Abrir ubicación en Google Maps</a>}
+            {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft focus-visible:ring-offset-2">Abrir ubicación en Google Maps</a>}
             {isProperty && (isAdmin ? (
               <div className="space-y-1">
                 <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" emptyLabel="Todos los asesores" />
