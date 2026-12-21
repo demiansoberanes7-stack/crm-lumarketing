@@ -5,6 +5,7 @@ import { sendWhatsappZernio } from "@/server/whatsapp/zernio-send";
 import { getWahaCredentialsFull } from "@/server/waha/credentials";
 import { sendText as wahaText, sendFile as wahaFile, reactMessage as wahaReact } from "@/server/waha/client";
 import { getDb, schema } from "@/lib/db";
+import { getEnv } from "@/lib/env";
 import { newId } from "@/lib/db/ids";
 import type { Channel } from "@/lib/channels";
 import { graphRequest, MetaApiError, normalizeRecipient } from "@/lib/meta/client";
@@ -28,7 +29,7 @@ import {
   markInstagramReconnectRequired,
   type InstagramCredentials,
 } from "@/server/instagram/credentials";
-import { sendInstagramText } from "@/server/instagram/send";
+import { sendInstagramImage, sendInstagramText } from "@/server/instagram/send";
 import { FB_PREFIX } from "@/server/inbox/identity";
 import {
   getMessengerCredentialsByOrg,
@@ -910,6 +911,8 @@ export async function sendMediaMessage(input: {
   conversationId: string;
   organizationId: string;
   file: { data: Buffer; mimeType: string; fileName?: string };
+  /** URL pública de una imagen del catálogo, necesaria para Instagram. */
+  publicUrl?: string;
   caption?: string;
   /** Mismo criterio que sendText: HUMAN_AGENT solo en envíos manuales. */
   humanAgentTagAllowed?: boolean;
@@ -919,10 +922,15 @@ export async function sendMediaMessage(input: {
 
   const target = await prepareSend(input.conversationId, input.organizationId);
   const { credentials } = target;
-  if (!supportsOutboundMedia(target.conversation.channel)) {
+  const instagramImageUrl = target.instagram && kind === "image"
+    ? validatedInstagramCatalogImageUrl(input.publicUrl, input.organizationId)
+    : null;
+  if (!supportsOutboundMedia(target.conversation.channel) && !instagramImageUrl) {
     throw new SendError(
       "meta_error",
-      `Todavía no se pueden enviar adjuntos por ${channelLabel(target.conversation.channel)}; manda el texto`
+      target.instagram
+        ? "Instagram solo puede enviar fotos públicas del catálogo desde esta acción"
+        : `Todavía no se pueden enviar adjuntos por ${channelLabel(target.conversation.channel)}; manda el texto`
     );
   }
 
@@ -951,6 +959,50 @@ export async function sendMediaMessage(input: {
     .from(schema.mediaAsset)
     .where(eq(schema.mediaAsset.id, assetId))
     .limit(1);
+
+  if (target.instagram) {
+    const preGeneratedId = target.instagram.source === "zernio" ? newId("message") : undefined;
+    try {
+      const platformMessageId = await callInstagramSendImage(
+        target,
+        instagramImageUrl!,
+        preGeneratedId,
+        input.humanAgentTagAllowed === true
+      );
+      return {
+        messageId: await persistOutbound({
+          organizationId: input.organizationId,
+          conversationId: input.conversationId,
+          waMessageId: platformMessageId,
+          type: "image",
+          text: null,
+          status: "sent",
+          origin: "operator",
+          mediaAssetId: assetId,
+          media: asset!,
+          preGeneratedId,
+        }),
+      };
+    } catch (err) {
+      const sendErr = err instanceof SendError
+        ? err
+        : new SendError("meta_unavailable", "No se pudo enviar la foto por Instagram");
+      sendErr.messageId = await persistOutbound({
+        organizationId: input.organizationId,
+        conversationId: input.conversationId,
+        waMessageId: null,
+        type: "image",
+        text: null,
+        status: "failed",
+        error: sendErr.message,
+        origin: "operator",
+        mediaAssetId: assetId,
+        media: asset!,
+        preGeneratedId,
+      });
+      throw sendErr;
+    }
+  }
 
   if (target.messenger) {
     const preGeneratedId = target.messenger.source === "zernio" ? newId("message") : undefined;
@@ -1109,6 +1161,30 @@ export async function sendMediaMessage(input: {
       media: asset!,
     });
     throw sendErr;
+  }
+}
+
+function validatedInstagramCatalogImageUrl(
+  value: string | undefined,
+  organizationId: string
+): string | null {
+  if (!value) return null;
+  try {
+    const base = new URL(getEnv().APP_BASE_URL);
+    const url = new URL(value, base);
+    const publicCatalogPrefix = `/api/media/public/${encodeURIComponent(organizationId)}/catalog/`;
+    const localHttp = base.protocol === "http:" && ["localhost", "127.0.0.1"].includes(base.hostname);
+    if (
+      (base.protocol !== "https:" && !localHttp) ||
+      url.protocol !== base.protocol ||
+      url.origin !== base.origin ||
+      !url.pathname.startsWith(publicCatalogPrefix) ||
+      url.search ||
+      url.hash
+    ) return null;
+    return url.toString();
+  } catch {
+    return null;
   }
 }
 
@@ -1295,6 +1371,49 @@ async function callInstagramSend(
       recipient: target.recipient,
       threadRef: target.conversation.channelThreadRef,
       text,
+      humanAgentTag,
+      idempotencyKey,
+    });
+    return res.platformMessageId;
+  } catch (err) {
+    if (err instanceof MetaApiError) {
+      if (err.isAuthError) {
+        await markInstagramReconnectRequired(creds.organizationId);
+        throw new SendError(
+          "reconnect_required",
+          "El token de Instagram expiró o fue revocado: reconecta la cuenta"
+        );
+      }
+      if (err.status === 0 || err.status >= 500) {
+        throw new SendError(
+          "meta_unavailable",
+          "Instagram no está disponible en este momento; intenta de nuevo"
+        );
+      }
+      throw new SendError("meta_error", err.message);
+    }
+    throw err;
+  }
+}
+
+async function callInstagramSendImage(
+  target: SendTarget,
+  imageUrl: string,
+  idempotencyKey?: string,
+  humanAgentTagAllowed = false
+): Promise<string> {
+  const creds = target.instagram!;
+  const humanAgentTag = requireReplyWindow(
+    "instagram",
+    target.conversation.lastInboundAt,
+    humanAgentTagAllowed
+  );
+  try {
+    const res = await sendInstagramImage({
+      credentials: creds,
+      recipient: target.recipient,
+      threadRef: target.conversation.channelThreadRef,
+      imageUrl,
       humanAgentTag,
       idempotencyKey,
     });

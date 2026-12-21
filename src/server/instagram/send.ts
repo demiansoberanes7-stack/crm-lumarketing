@@ -45,6 +45,64 @@ export async function sendInstagramText(input: {
     : sendViaMeta(input);
 }
 
+/** Envía una imagen pública como adjunto real, nunca como URL de texto. */
+export async function sendInstagramImage(input: {
+  credentials: InstagramCredentials;
+  recipient: string;
+  threadRef: string | null;
+  imageUrl: string;
+  humanAgentTag?: boolean;
+  idempotencyKey?: string;
+}): Promise<InstagramSendResult> {
+  return input.credentials.source === "zernio"
+    ? sendZernioMessage({
+        token: input.credentials.token,
+        accountId: input.credentials.accountRef,
+        conversationId: input.threadRef,
+        text: "",
+        attachmentUrl: input.imageUrl,
+        attachmentType: "image",
+        humanAgentTag: input.humanAgentTag,
+        idempotencyKey: input.idempotencyKey,
+      })
+    : sendImageViaMeta(input);
+}
+
+async function sendImageViaMeta(input: {
+  credentials: InstagramCredentials;
+  recipient: string;
+  imageUrl: string;
+  humanAgentTag?: boolean;
+}): Promise<InstagramSendResult> {
+  const body: Record<string, unknown> = {
+    recipient: { id: input.recipient },
+    message: {
+      attachment: {
+        type: "image",
+        payload: { url: input.imageUrl, is_reusable: true },
+      },
+    },
+  };
+  if (input.humanAgentTag) {
+    body.messaging_type = "MESSAGE_TAG";
+    body.tag = "HUMAN_AGENT";
+  }
+
+  const res = await fetchJson(
+    `${IG_GRAPH_BASE}/${IG_GRAPH_VERSION}/${input.credentials.igUserId}/messages`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${input.credentials.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    }
+  );
+  const id = (res as { message_id?: string }).message_id ?? `ig_${Date.now()}`;
+  return { platformMessageId: String(id) };
+}
+
 async function sendViaZernio(input: {
   credentials: InstagramCredentials;
   recipient: string;

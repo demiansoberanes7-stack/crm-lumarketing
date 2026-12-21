@@ -95,6 +95,7 @@ const PRODUCT = {
   shortDescription: "Ramo pequeño de estación.",
   longDescription: "Incluye 9 tallos y tarjeta escrita a mano.",
   websiteUrl: "https://tienda.ejemplo.com/ramo",
+  caracteristicas: { Propietario: "Dato interno", Color: "Rosa" },
 };
 
 describe("ficha de producto en el chat (renderProductCard)", () => {
@@ -135,6 +136,8 @@ describe("ficha para compartir (renderProductShare)", () => {
     expect(card).toContain("Ramo pequeño de estación.");
     expect(card).toContain("Incluye 9 tallos");
     expect(card).toContain("Sitio: https://tienda.ejemplo.com/ramo");
+    expect(card).toContain("Color: Rosa");
+    expect(card).not.toContain("Dato interno");
     expect(card).not.toContain("Disponibilidad");
     expect(card).not.toContain("pieza");
   });

@@ -548,7 +548,7 @@ async function removeFiles(organizationId: string, storagePaths: string[]): Prom
 }
 
 /** Adjunto listo para mandar por chat: bytes de la portada, tipo y nombre. */
-export type ProductPhotoFile = { data: Buffer; mimeType: string; fileName: string };
+export type ProductPhotoFile = { data: Buffer; mimeType: string; fileName: string; publicUrl?: string };
 
 /** Galería de la propiedad leída del disco para incrustarla en un PDF de oferta. */
 export async function productImageFilesForPdf(
@@ -639,6 +639,11 @@ export async function* galleryFilesForChat(
   for (const row of rows) {
     const absolute = resolveMediaFile(organizationId, ...row.storagePath.split("/"));
     const data = absolute && await readFile(absolute).catch(() => null);
-    yield data ? { data, mimeType: row.mimeType, fileName: row.storagePath.split("/").pop() ?? `${productId}.jpg` } : null;
+    yield data ? {
+      data,
+      mimeType: row.mimeType,
+      fileName: row.storagePath.split("/").pop() ?? `${productId}.jpg`,
+      publicUrl: catalogImageUrl(organizationId, row.storagePath),
+    } : null;
   }
 }

@@ -1,18 +1,16 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { channelLabel, capabilitiesFor, supportsOutboundMedia, textFits } from "@/server/channels/capabilities";
+import { channelLabel, capabilitiesFor, supportsOutboundMedia } from "@/server/channels/capabilities";
 import type { Channel } from "@/lib/channels";
-import { getEnv } from "@/lib/env";
 import { renderProductShare } from "@/server/ai/product-card";
 
 /**
  * Envía la ficha de un producto (sin la cantidad de piezas) a una conversación.
  *
  * El canal lo dicta la conversación destino, igual que al enviar una cotización:
- * la ficha siempre sale como TEXTO (≤1000 bytes en Instagram), que es lo único
- * que todos los canales admiten, y en los que sí aceptan adjuntos van además todas
- * las fotos del producto, en el orden de su galería.
+ * la ficha siempre sale como TEXTO (≤1000 bytes en Instagram); los canales con
+ * soporte de medios reciben además las fotos como adjuntos reales.
  */
 export async function sendProductToConversation(
   organizationId: string,
@@ -49,7 +47,9 @@ export async function sendProductToConversation(
     .limit(1);
   if (!conversation) throw new Error("Ese chat no existe");
 
-  const text = renderProductShare(product);
+  const text = renderProductShare(product, {
+    includeWebsiteUrl: conversation.channel !== "instagram",
+  });
   const { sendText } = await import("@/server/inbox/send");
   const maxBytes = capabilitiesFor(conversation.channel as Channel).maxTextBytes ?? 4096;
   const warnings: string[] = [];
@@ -121,18 +121,25 @@ async function shareGallery(
   let failed = 0;
   if (!supportsOutboundMedia(conversation.channel)) {
     if (conversation.channel === "instagram") {
-      const { listProductImages } = await import("@/server/catalog/images");
-      const { sendText } = await import("@/server/inbox/send");
-      const images = (await listProductImages(organizationId, productId)).slice(0, 8);
-      for (const image of images) {
-        const link = new URL(image.url, getEnv().APP_BASE_URL).href;
-        if (!textFits("instagram", link)) {
+      const { galleryFilesForChat } = await import("@/server/catalog/images");
+      const { sendMediaMessage } = await import("@/server/inbox/send");
+      for await (const photo of galleryFilesForChat(organizationId, productId)) {
+        if (!photo) {
           failed++;
           continue;
         }
-        await sendText({ organizationId, conversationId: conversation.id, text: link, humanAgentTagAllowed: true }).catch(() => { failed++; });
+        await sendMediaMessage({
+          organizationId,
+          conversationId: conversation.id,
+          file: photo,
+          publicUrl: photo.publicUrl,
+          humanAgentTagAllowed: true,
+        }).catch((err) => {
+          failed++;
+          console.error(`[catalogo] no se pudo compartir una foto en ${conversation.id}:`, err);
+        });
       }
-      return failed ? `fallaron ${failed} enlace(s) a fotos` : undefined;
+      return failed ? `${failed} foto(s) no llegaron al chat` : undefined;
     }
     console.info(
       `[catalogo] ficha compartida sin foto: ${channelLabel(conversation.channel)} no admite adjuntos`

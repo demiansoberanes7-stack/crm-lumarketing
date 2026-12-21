@@ -11,6 +11,7 @@ type ProductCardInput = {
   shortDescription: string | null;
   longDescription: string | null;
   websiteUrl: string | null;
+  caracteristicas?: Record<string, string> | null;
 };
 
 export function stockLabel(stock: number | null): string {
@@ -26,6 +27,7 @@ export function renderProductCard(product: ProductCardInput): string {
     `Disponibilidad: ${stockLabel(product.stock)}`,
   ];
   detailLines(lines, product);
+  if (product.websiteUrl) lines.push("", `Sitio: ${product.websiteUrl}`);
   return lines.join("\n");
 }
 
@@ -34,9 +36,21 @@ export function renderProductCard(product: ProductCardInput): string {
  * Igual que `renderProductCard` pero SIN la cantidad de piezas: el operador
  * decide si quiere hablar de disponibilidad, así que no se filtra sola.
  */
-export function renderProductShare(product: ProductCardInput): string {
+export function renderProductShare(
+  product: ProductCardInput,
+  options: { includeWebsiteUrl?: boolean } = {}
+): string {
   const lines = [`*${product.name}*`, `Precio: ${formatPrice(product)}`];
   detailLines(lines, product);
+  const privateCharacteristic = /(propietario|owner|dueño|dueno|asesor.?id|comisi[oó]n|honorario|nota.?interna|observaci[oó]n.?interna|documento)/i;
+  const characteristics = Object.entries(product.caracteristicas ?? {})
+    .filter(([key]) => !privateCharacteristic.test(key))
+    .filter(([key, value]) => key.trim() && value.trim())
+    .map(([key, value]) => `${key.trim()}: ${value.trim()}`);
+  if (characteristics.length) lines.push("", "Ficha técnica", ...characteristics);
+  if (options.includeWebsiteUrl !== false && product.websiteUrl) {
+    lines.push("", `Sitio: ${product.websiteUrl}`);
+  }
   return lines.join("\n");
 }
 
@@ -54,5 +68,4 @@ function detailLines(lines: string[], product: ProductCardInput): void {
       .filter((value): value is string => Boolean(value))
   );
   for (const detail of details) lines.push("", detail);
-  if (product.websiteUrl) lines.push("", `Sitio: ${product.websiteUrl}`);
 }

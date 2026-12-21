@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   sendText: vi.fn(),
   sendMediaMessage: vi.fn(),
   galleryFilesForChat: vi.fn(),
-  listProductImages: vi.fn(),
 }));
 
 let selectQueue: unknown[][] = [];
@@ -40,7 +39,6 @@ vi.mock("@/server/inbox/send", () => ({
 }));
 vi.mock("@/server/catalog/images", () => ({
   galleryFilesForChat: mocks.galleryFilesForChat,
-  listProductImages: mocks.listProductImages,
 }));
 vi.mock("@/lib/env", () => ({ getEnv: () => ({ APP_BASE_URL: "https://crm.example.test" }) }));
 
@@ -54,6 +52,7 @@ const PRODUCT = {
   available: true,
   shortDescription: "Rosas y tulipanes",
   longDescription: null,
+  caracteristicas: { "Año": "2026", "Material": "Flor natural", Propietario: "Propietario reservado" },
   description: "Entrega el mismo día",
   websiteUrl: "https://tienda.example.test/ramo",
 };
@@ -79,7 +78,6 @@ beforeEach(() => {
     return { messageId: "ms_2" };
   });
   mocks.galleryFilesForChat.mockReturnValue([]);
-  mocks.listProductImages.mockResolvedValue([]);
   infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -107,14 +105,24 @@ describe("foto al compartir un producto", () => {
     );
   });
 
-  it("en Instagram la ficha lleva enlaces a todas las fotos", async () => {
-    mocks.listProductImages.mockResolvedValue([{ url: "/foto1" }, { url: "/foto2" }]);
+  it("en Instagram manda las fotos como adjuntos y no como enlaces", async () => {
+    const first = { ...photo, fileName: "primera.png", publicUrl: "/api/media/public/org_1/catalog/primera.png" };
+    const second = { ...photo, fileName: "segunda.png", publicUrl: "/api/media/public/org_1/catalog/segunda.png" };
+    mocks.galleryFilesForChat.mockReturnValue([first, second]);
 
     await share("instagram");
 
-    expect(journal).toEqual(["text", "text", "text"]);
-    expect(mocks.galleryFilesForChat).not.toHaveBeenCalled();
-    expect(mocks.sendText.mock.calls.slice(1).map(([arg]) => arg.text)).toEqual(["https://crm.example.test/foto1", "https://crm.example.test/foto2"]);
+    expect(journal).toEqual(["text", "photo", "photo"]);
+    expect(mocks.galleryFilesForChat).toHaveBeenCalledWith("org_1", "cat_1");
+    expect(mocks.sendText).toHaveBeenCalledTimes(1);
+    expect(mocks.sendText.mock.calls[0]?.[0].text).toContain("Año: 2026");
+    expect(mocks.sendText.mock.calls[0]?.[0].text).not.toContain(PRODUCT.websiteUrl);
+    expect(mocks.sendText.mock.calls[0]?.[0].text).not.toContain("Propietario reservado");
+    expect(mocks.sendMediaMessage.mock.calls.map(([arg]) => arg.publicUrl)).toEqual([
+      first.publicUrl,
+      second.publicUrl,
+    ]);
+    expect(mocks.sendMediaMessage.mock.calls.every(([arg]) => arg.humanAgentTagAllowed)).toBe(true);
   });
 
   it("un canal que la app no conoce tampoco se disfraza de WhatsApp", async () => {

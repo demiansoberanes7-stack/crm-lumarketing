@@ -134,6 +134,9 @@ export async function sendZernioMessage(input: {
   accountId: string | null;
   conversationId: string | null;
   text: string;
+  /** Adjunta una imagen alojada en una URL pública, para canales que la admiten. */
+  attachmentUrl?: string;
+  attachmentType?: "image" | "video" | "audio" | "file";
   /** Fuera de la ventana de 24 h, la única etiqueta admitida. */
   humanAgentTag?: boolean;
   idempotencyKey?: string;
@@ -147,7 +150,12 @@ export async function sendZernioMessage(input: {
 
   const body: Record<string, unknown> = {
     accountId: input.accountId,
-    message: input.text,
+    ...(input.attachmentUrl
+      ? {
+          attachmentUrl: input.attachmentUrl,
+          attachmentType: input.attachmentType ?? "image",
+        }
+      : { message: input.text }),
   };
   if (input.humanAgentTag) {
     body.messagingType = "MESSAGE_TAG";
