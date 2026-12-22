@@ -1,65 +1,45 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
+import { cn } from "@/lib/utils";
 import {
   Building2,
-  ChevronDown,
   Factory,
   Headset,
   LineChart,
   Server,
   ShoppingBag,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { KpiCard, formatPercent } from "./kpi-card";
-import { HealthSection } from "./health-section";
-import { AdsMetricsSection } from "./ads-section";
-import { OriginLegend, OriginGroup } from "./metric-badge";
+import { formatPercent } from "./kpi-card";
+import { OriginLegend, MetricBadge, type MetricOrigin } from "./metric-badge";
 import { DashboardCurrencyProvider, dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
+import { Metric, Panel } from "./overview-ui";
+import {
+  AreaChartCard,
+  BarChartCard,
+  FunnelChart,
+  PieChartCard,
+  StackedBarChart,
+} from "./charts";
 
 // Todo lo que dibuja con recharts se pide aparte (ssr: false): el dashboard es
 // "use client" y sus hijos solo cargan datos en el navegador, así que el
 // bundle inicial no arrastra la librería de gráficas.
 const OpsOverview = dynamic(() => import("./ops-overview").then((m) => m.OpsOverview), { ssr: false });
-const ProjectsSection = dynamic(() => import("./sections/projects-section").then((m) => m.ProjectsSection), { ssr: false });
-const TasksSection = dynamic(() => import("./sections/tasks-section").then((m) => m.TasksSection), { ssr: false });
-const QuotesSection = dynamic(() => import("./sections/quotes-section").then((m) => m.QuotesSection), { ssr: false });
-const ReceivablesSection = dynamic(() => import("./sections/receivables-section").then((m) => m.ReceivablesSection), { ssr: false });
-const ProfitabilitySection = dynamic(() => import("./sections/profitability-section").then((m) => m.ProfitabilitySection), { ssr: false });
-const InboxSection = dynamic(() => import("./sections/inbox-section").then((m) => m.InboxSection), { ssr: false });
-const ContactsSection = dynamic(() => import("./sections/contacts-section").then((m) => m.ContactsSection), { ssr: false });
-const MarketingSection = dynamic(() => import("./marketing-section").then((m) => m.MarketingSection), { ssr: false });
-const CommercialSection = dynamic(() => import("./commercial-section").then((m) => m.CommercialSection), { ssr: false });
-const GanttSection = dynamic(() => import("./gantt-section").then((m) => m.GanttSection), { ssr: false });
-const FunnelSection = dynamic(() => import("./funnel-section").then((m) => m.FunnelSection), { ssr: false });
 
-/** Sección colapsable por departamento. */
-function Department({ id, title, icon, defaultOpen = true, children }: {
-  id: string; title: string; icon: React.ReactNode; defaultOpen?: boolean; children: React.ReactNode;
+/** Sección por departamento, con el mismo estilo de tarjetas y paneles del bloque superior. */
+function Department({ title, icon, origin, children }: {
+  title: string; icon: React.ReactNode; origin: MetricOrigin; children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls={`${id}-body`}
-        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-accent sm:px-5"
-      >
-        <span className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-tint text-brand-text">{icon}</span>
-          <span className="truncate text-sm font-semibold">{title}</span>
-        </span>
-        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
-      </button>
-      {open && (
-        <div id={`${id}-body`} className="space-y-4 border-t p-3 sm:p-4">
-          {children}
-        </div>
-      )}
+    <section className="space-y-3">
+      <div className="flex items-center gap-2 px-1">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border bg-subtle text-text-2">{icon}</span>
+        <h2 className="text-[14px] font-semibold tracking-[-0.01em]">{title}</h2>
+        <MetricBadge origin={origin} className="ml-auto" />
+      </div>
+      {children}
     </section>
   );
 }
@@ -184,6 +164,7 @@ export function DashboardClient({ userName }: { userName: string }) {
   if (!data) return null;
 
   const formatMoney = (cents: number) => dashboardCurrencyValue(cents, currency, data.usdMxnRate);
+  const divisor = 100 * (currency === "USD" ? data.usdMxnRate ?? 1 : 1);
   return (
     <DashboardCurrencyProvider value={{ currency, usdMxnRate: data.usdMxnRate, formatCurrency: formatMoney }}>
     <div className="flex h-full flex-col overflow-y-auto">
@@ -213,7 +194,6 @@ export function DashboardClient({ userName }: { userName: string }) {
           currency={currency}
           usdMxnRate={data.usdMxnRate}
           userName={userName}
-          inboundByChannel={data.funnels.byChannel}
           kpis={{
             newProspects: data.contacts.prospectsNewThisPeriod,
             unreadMessages: data.inbox.unreadCount,
@@ -227,73 +207,130 @@ export function DashboardClient({ userName }: { userName: string }) {
           }}
         />
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <Link href="/tareas" className="inline-flex h-8 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:border-foreground">
-            Ver todas las tareas
-          </Link>
-        </div>
         <OriginLegend />
 
         {/* ── DIRECCIÓN / GENERAL ─────────────── */}
-        <Department id="dir" title="Dirección · General" icon={<Building2 className="h-4 w-4" />}>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3">
-            <KpiCard title="Por Cobrar" value={formatMoney(data.receivables.totalPending)} subtitle={`${data.receivables.overdueCount} vencidos`} />
-            <KpiCard title="Margen de contribución" value={formatMoney(data.margin.contribution)}
-              subtitle={data.margin.contributionPct != null ? `${formatPercent(data.margin.contributionPct)} tras costos de servicio` : "Sin costos de servicio"} />
-            <KpiCard title="Proyectos activos" value={data.projects.active} subtitle={`${data.projects.archived} archivados`} />
+        <Department title="Dirección · General" icon={<Building2 className="h-4 w-4" />} origin="system">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric label="Por Cobrar" value={formatMoney(data.receivables.totalPending)} hint={`${data.receivables.overdueCount} vencidos`} />
+            <Metric label="Margen de contribución" value={formatMoney(data.margin.contribution)}
+              hint={data.margin.contributionPct != null ? `${formatPercent(data.margin.contributionPct)} tras costos de servicio` : "Sin costos de servicio"} />
+            <Metric label="Proyectos activos" value={String(data.projects.active)} hint={`${data.projects.archived} archivados`} />
+            <Metric label="Ingresos registrados" value={formatMoney(data.payments.grossIncome)} hint={`${data.payments.count} pagos en el período`} />
           </div>
-          <ProfitabilitySection data={data.profitability} />
-          <ReceivablesSection data={data.receivables} />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <Panel title="Ingresos vs gastos mensual" subtitle={`Resultado de caja · ${currency}`}>
+              <BarChartCard
+                data={data.profitability.incomeVsExpenses.map((d) => ({ mes: d.month.slice(5), Ingresos: d.income / divisor, Gastos: d.expense / divisor }))}
+                xKey="mes" yKey="Ingresos" yKeys={["Ingresos", "Gastos"]} height={236}
+              />
+            </Panel>
+            <Panel title="Aging de deuda" subtitle="Saldo vencido por antigüedad">
+              <StackedBarChart
+                data={[{ bucket: "Vencido", ...Object.fromEntries(data.receivables.aging.map((a) => [a.bucket, a.amount / divisor])) }]}
+                xKey="bucket" yKeys={["1-30", "31-60", "61-90", "91+"]} height={236}
+              />
+            </Panel>
+          </div>
         </Department>
 
         {/* ── COMERCIAL / VENTAS ───────────────── */}
-        <Department id="com" title="Comercial · Ventas" icon={<ShoppingBag className="h-4 w-4" />} defaultOpen={false}>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <KpiCard title="Pipeline vigente" value={formatMoney(data.quotes.pipelineValue)} subtitle="borrador + enviadas" />
-            <KpiCard title="Velocidad de cierre" value={data.velocity.avgDaysToClose > 0 ? `${data.velocity.avgDaysToClose.toFixed(0)} d` : "N/D"}
-              subtitle={data.velocity.closedThisPeriod > 0 ? `${data.velocity.closedThisPeriod} cerrados · (${data.velocity.fastestCloseDays.toFixed(0)}–${data.velocity.slowestCloseDays.toFixed(0)} d)` : "Sin cierres en el período"} />
-            <KpiCard title="Ofertas en negociación" value={data.offers.negotiating} subtitle={`${data.offers.accepted} aceptadas · ${data.offers.rejected} rechazadas`} />
-            <KpiCard title="Monto en ofertas" value={formatMoney(data.offers.currentValue)} subtitle={`${data.offers.excludedCurrency} en otras monedas excluidas · ${data.offers.total} ofertas`} />
+        <Department title="Comercial · Ventas" icon={<ShoppingBag className="h-4 w-4" />} origin="system">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric label="Pipeline vigente" value={formatMoney(data.quotes.pipelineValue)} hint="borrador + enviadas" />
+            <Metric label="Velocidad de cierre" value={data.velocity.avgDaysToClose > 0 ? `${data.velocity.avgDaysToClose.toFixed(0)} d` : "N/D"}
+              hint={data.velocity.closedThisPeriod > 0 ? `${data.velocity.closedThisPeriod} cerrados · (${data.velocity.fastestCloseDays.toFixed(0)}–${data.velocity.slowestCloseDays.toFixed(0)} d)` : "Sin cierres en el período"} />
+            <Metric label="Ofertas en negociación" value={String(data.offers.negotiating)} hint={`${data.offers.accepted} aceptadas · ${data.offers.rejected} rechazadas`} />
+            <Metric label="Monto en ofertas" value={formatMoney(data.offers.currentValue)} hint={`${data.offers.total} ofertas registradas`} />
           </div>
-          <FunnelSection title={`Embudo comercial (${currency})`} stages={data.funnels.commercial} formatValue={formatMoney}
-            hint="De nuevos prospectos a cliente activo. Haz clic en una etapa para ver la caída." />
-          <QuotesSection data={data.quotes} />
-          <CommercialSection period={period} />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <Panel title="Cotizaciones por mes" subtitle={`Enviadas frente a aprobadas · ${currency}`}>
+              <AreaChartCard
+                data={data.quotes.byMonth.map((d) => ({ mes: d.month.slice(5), Enviadas: d.sent, Aprobadas: d.approved }))}
+                xKey="mes" yKeys={["Enviadas", "Aprobadas"]} height={236}
+              />
+            </Panel>
+            <Panel title="Embudo comercial" subtitle="De prospectos a cliente activo">
+              <FunnelChart data={data.funnels.commercial} formatValue={formatMoney} height={236} />
+            </Panel>
+          </div>
         </Department>
 
         {/* ── MARKETING / PUBLICIDAD ───────────── */}
-        <Department id="mkt" title="Marketing · Publicidad" icon={<LineChart className="h-4 w-4" />} defaultOpen={false}>
-          <OriginGroup origin="external" label="Datos de la plataforma (GA4)">
-            <MarketingSection period={period} />
-          </OriginGroup>
-          <OriginGroup origin="mixed" label="Atribución ads → CRM">
-            <AdsMetricsSection ads={data.ads} />
-          </OriginGroup>
-          <OriginGroup origin="system" label="Clientes del CRM">
-            <ContactsSection data={data.contacts} />
-          </OriginGroup>
+        <Department title="Marketing · Publicidad" icon={<LineChart className="h-4 w-4" />} origin="mixed">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric label="Prospectos nuevos" value={String(data.contacts.prospectsNewThisPeriod)} hint="en el período elegido" />
+            <Metric label="Leads atribuidos" value={String(data.ads.attributedLeads)} hint="desde campañas externas" />
+            <Metric label="Conversiones enviadas" value={String(data.ads.conversions.sent)} hint={`${data.ads.conversions.failed} fallidas`} />
+            <Metric label="Clientes activos" value={String(data.contacts.active)} hint={`${data.contacts.total} en cartera`} />
+          </div>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <Panel title="Origen de clientes" subtitle="Distribución por canal de adquisición">
+              <PieChartCard data={data.contacts.bySource} nameKey="name" valueKey="count" inner height={236} />
+            </Panel>
+            <Panel title="Mensajes por canal" subtitle="Embudo de conversación a cierre">
+              <FunnelChart data={data.funnels.channel} height={236} />
+            </Panel>
+          </div>
         </Department>
 
         {/* ── OPERACIONES / PROYECTOS ──────────── */}
-        <Department id="ops" title="Operaciones · Proyectos" icon={<Factory className="h-4 w-4" />} defaultOpen={false}>
-          <GanttSection
-            projects={data.gantt.projects.map((p) => ({ id: p.id, name: p.name, startDate: p.startDate, endDate: p.endDate, progress: p.progress, status: p.status }))}
-            tasks={data.gantt.tasks.map((t) => ({ id: t.id, name: t.title, startDate: t.startDate, endDate: t.endDate, status: t.status, priority: t.priority }))}
-          />
-          <ProjectsSection data={data.projects} />
-          <TasksSection data={data.tasks} />
+        <Department title="Operaciones · Proyectos" icon={<Factory className="h-4 w-4" />} origin="system">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric label="Proyectos activos" value={String(data.projects.active)} hint={`${data.projects.completed} completados`} />
+            <Metric label="Tareas abiertas" value={String(data.tasks.total - data.tasks.completed)} hint={`${data.tasks.completed} concluidas`} />
+            <Metric label="Tareas vencidas" value={String(data.tasks.overdue)} hint="fuera de fecha" />
+            <Metric label="Avance promedio" value={`${data.projects.avgAdvance.toFixed(0)}%`} hint={`${data.projects.highRisk} en riesgo alto`} />
+          </div>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <Panel title="Proyectos por etapa" subtitle="Cartera activa">
+              <BarChartCard
+                data={data.projects.projectsByStage.map((s) => ({ etapa: s.name, Proyectos: s.count }))}
+                xKey="etapa" yKey="Proyectos" height={236}
+              />
+            </Panel>
+            <Panel title="Tareas por prioridad" subtitle="Distribución de tareas abiertas">
+              <PieChartCard data={data.tasks.byPriority} nameKey="name" valueKey="count" inner height={236} />
+            </Panel>
+          </div>
         </Department>
 
         {/* ── SOPORTE / BANDEJA ────────────────── */}
-        <Department id="sup" title="Soporte · Bandeja" icon={<Headset className="h-4 w-4" />} defaultOpen={false}>
-          <FunnelSection title="Embudo por canal" stages={data.funnels.channel}
-            hint="De mensajes entrantes a cierre exitoso. Haz clic en una etapa para ver la caída." />
-          <InboxSection data={data.inbox} />
+        <Department title="Soporte · Bandeja" icon={<Headset className="h-4 w-4" />} origin="system">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric label="Conversaciones activas" value={String(data.inbox.active)} hint="en el período" />
+            <Metric label="Mensajes sin abrir" value={String(data.inbox.unreadCount)} hint="pendientes de leer" />
+            <Metric label="Canales" value={String(data.inbox.byChannel.length)} hint="con actividad" />
+            <Metric label="Mensajes entrantes" value={String(data.funnels.channel[0]?.value ?? 0)} hint="captados en el período" />
+          </div>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <Panel title="Conversaciones por canal" subtitle="Actividad de la bandeja">
+              <PieChartCard data={data.inbox.byChannel} nameKey="name" valueKey="count" inner height={236} />
+            </Panel>
+            <Panel title="Embudo por canal" subtitle="De mensajes a cierre exitoso">
+              <FunnelChart data={data.funnels.channel} height={236} />
+            </Panel>
+          </div>
         </Department>
 
         {/* ── INFRAESTRUCTURA / CALIDAD ────────── */}
-        <Department id="infra" title="Infraestructura · Calidad" icon={<Server className="h-4 w-4" />} defaultOpen={false}>
-          <HealthSection health={data.health} />
+        <Department title="Infraestructura · Calidad" icon={<Server className="h-4 w-4" />} origin="system">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric label="Errores en 24 h" value={String(data.health.errors24h.total)} hint="totales del sistema" />
+            <Metric label="Automatizaciones" value={String(data.health.errors24h.automations)} hint="fallos de reglas" />
+            <Metric label="Webhooks" value={String(data.health.errors24h.webhooks)} hint="entregas fallidas" />
+            <Metric label="Mensajes" value={String(data.health.errors24h.messages)} hint="errores de envío" />
+          </div>
+          <Panel title="Errores por origen en 24 h" subtitle="Automatizaciones, webhooks y mensajes">
+            <BarChartCard
+              data={[
+                { origen: "Automatizaciones", Errores: data.health.errors24h.automations },
+                { origen: "Webhooks", Errores: data.health.errors24h.webhooks },
+                { origen: "Mensajes", Errores: data.health.errors24h.messages },
+              ]}
+              xKey="origen" yKey="Errores" height={236}
+            />
+          </Panel>
         </Department>
       </div>
     </div>
