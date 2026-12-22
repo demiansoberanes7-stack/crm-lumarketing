@@ -270,7 +270,7 @@ export function DashboardClient({ userName }: { userName: string }) {
             <Metric icon={<TrendingUp className="h-4 w-4" />} label="Clientes ganados desde ads" value={String(data.ads.convertedFromAds)} hint="atribución del CRM" />
             <Metric icon={<Users className="h-4 w-4" />} label="Prospectos nuevos" value={String(data.contacts.prospectsNewThisPeriod)} hint="captados en el período" />
           </div>
-          <MarketingIntegrationsSection period={period} currency={currency} usdMxnRate={data.usdMxnRate} />
+          <MarketingIntegrationsSection period={period} />
         </Department>
 
         {/* ── OPERACIÓN, ATENCIÓN E INTEGRACIONES ─ */}

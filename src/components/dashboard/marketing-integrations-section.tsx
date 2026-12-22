@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { BarChart3, DollarSign, Eye, MousePointerClick, Users } from "lucide-react";
 import { AreaChartCard, BarChartCard, HorizontalBarChart } from "./charts";
 import { Metric, Panel } from "./overview-ui";
-import { dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
 
 type Ga4Metrics = {
   sessions: number;
@@ -56,12 +55,8 @@ function ConnectionNote({ title, detail }: { title: string; detail: string }) {
 
 export function MarketingIntegrationsSection({
   period,
-  currency,
-  usdMxnRate,
 }: {
   period: string;
-  currency: DashboardCurrency;
-  usdMxnRate: number | null;
 }) {
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [meta, setMeta] = useState<MetaResponse | null>(null);

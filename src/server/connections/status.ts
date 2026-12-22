@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getIntegration } from "@/server/integrations";
@@ -15,9 +15,8 @@ import { getIntelCredentials } from "@/server/intel/credentials";
 import { intelEnabled } from "@/server/intel/flag";
 
 /**
- * Estado agregado de las conexiones que NO son de mensajería (Meta Ads, GA4,
- * Google Ads, Calendar, CAPI, Buzón). Fuente única para la UI
- * (`/api/settings/connections-status`) y las acciones MCP.
+ * Estado agregado de conexiones de datos y canales directos no-Zernio. Fuente
+ * única para la UI (`/api/settings/connections-status`) y las acciones MCP.
  *
  * "connected" = existe una configuración guardada; NO es una prueba en vivo
  * (mismo criterio que `/api/settings/diagnostics`). Nunca incluye secretos:
