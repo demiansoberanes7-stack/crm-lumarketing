@@ -59,6 +59,7 @@ describe("POST /api/admin/data-cleanup", () => {
   beforeEach(() => {
     events.length = 0;
     rowsByTable.clear();
+    transaction.mockClear();
     rowsByTable.set(schema.contact, [{
       id: "ct_1",
       organizationId: "org_1",
@@ -71,7 +72,11 @@ describe("POST /api/admin/data-cleanup", () => {
     const response = await POST(new Request("https://crm.test/api/admin/data-cleanup", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ allDates: true, tables: ["contacts"] }),
+      body: JSON.stringify({
+        allDates: true,
+        tables: ["contacts"],
+        confirmations: ["DELETE_DATABASE_RECORDS", "ACCEPT_CASCADE_DELETE", "ACCEPT_IRREVERSIBLE_DELETE"],
+      }),
     }));
 
     expect(response.status).toBe(200);
@@ -84,5 +89,33 @@ describe("POST /api/admin/data-cleanup", () => {
     expect(backup.recordsCiphertext).toEqual(expect.stringContaining("test:"));
     expect(backup.recordCount).toBe(1);
     await expect(response.json()).resolves.toMatchObject({ deleted: 1, backupUrl: expect.any(String) });
+  });
+
+  it("rechaza la eliminación si faltan las tres confirmaciones y no inicia transacción", async () => {
+    const response = await POST(new Request("https://crm.test/api/admin/data-cleanup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ allDates: true, tables: ["contacts"] }),
+    }));
+
+    expect(response.status).toBe(422);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(events).toHaveLength(0);
+  });
+
+  it("rechaza confirmaciones incompletas o fuera de orden antes de tocar la base", async () => {
+    const response = await POST(new Request("https://crm.test/api/admin/data-cleanup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        allDates: true,
+        tables: ["contacts"],
+        confirmations: ["DELETE_DATABASE_RECORDS", "ACCEPT_IRREVERSIBLE_DELETE", "ACCEPT_CASCADE_DELETE"],
+      }),
+    }));
+
+    expect(response.status).toBe(428);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(events).toHaveLength(0);
   });
 });

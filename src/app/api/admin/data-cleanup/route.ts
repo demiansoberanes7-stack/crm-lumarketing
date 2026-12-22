@@ -16,7 +16,14 @@ const deleteSchema = z.object({
   endDate: z.string().optional(),
   allDates: z.boolean().optional().default(false),
   tables: z.array(z.string().min(1)).min(1),
+  confirmations: z.array(z.string()).length(3),
 });
+
+const REQUIRED_CONFIRMATIONS = [
+  "DELETE_DATABASE_RECORDS",
+  "ACCEPT_CASCADE_DELETE",
+  "ACCEPT_IRREVERSIBLE_DELETE",
+] as const;
 
 // Elimina primero las filas dependientes: así una selección amplia no hace
 // fallar la transacción por FKs ni pierde los conteos por cascadas prematuras.
@@ -41,7 +48,13 @@ export const POST = withOwner(async (session, req: Request) => {
   if (!body.ok) return body.response;
 
   const db = getDb();
-  const { startDate, endDate, allDates, tables } = body.data;
+  const { startDate, endDate, allDates, tables, confirmations } = body.data;
+  if (confirmations.some((confirmation, index) => confirmation !== REQUIRED_CONFIRMATIONS[index])) {
+    return Response.json(
+      { error: { code: "confirmation_required", message: "Completa las tres confirmaciones antes de eliminar datos." } },
+      { status: 428 }
+    );
+  }
   if (new Set(tables).size !== tables.length) {
     return Response.json({ error: { code: "duplicate_tables", message: "No repitas tablas en la selección." } }, { status: 422 });
   }

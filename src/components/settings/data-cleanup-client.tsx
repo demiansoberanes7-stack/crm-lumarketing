@@ -68,6 +68,12 @@ const TABLES = [
   { key: "branchInventories", label: "Inventario por Sucursal", count: 0 },
 ];
 
+const DELETE_CONFIRMATION_MARKERS = [
+  "DELETE_DATABASE_RECORDS",
+  "ACCEPT_CASCADE_DELETE",
+  "ACCEPT_IRREVERSIBLE_DELETE",
+] as const;
+
 const CASCADE_LABELS: Record<string, string> = {
   conversation: "Conversaciones",
   message: "Mensajes",
@@ -164,10 +170,18 @@ export function DataCleanupClient() {
   const handleDelete = async () => {
     if ((!allDates && (!startDate || !endDate)) || !preview || selectedTables.size === 0) return;
     const hasContacts = selectedTables.has("contacts");
-    const msg = hasContacts
-      ? `Se eliminarán ${totalRecords.toLocaleString()} registros: contactos y descendientes por cascada. La acción es irreversible; primero se cifra el CSV y se incluye el ZIP de documentos no-imagen. Continuar?`
-      : `Se eliminarán ${totalRecords.toLocaleString()} registros, incluidos los descendientes por cascada. La acción es irreversible; primero se cifra el CSV y se incluye el ZIP de documentos no-imagen. Continuar?`;
-    if (!confirm(msg)) return;
+    const impact = hasContacts
+      ? " También se borrarán los registros vinculados a los clientes por cascada."
+      : " También se borrarán los registros descendientes por cascada.";
+    const deletionCount = totalRecords.toLocaleString();
+    const warnings = [
+      `Aviso 1 de 3 — ¿Estás seguro? Se eliminarán ${deletionCount} registros reales de la base de datos.${impact}`,
+      `Aviso 2 de 3 — Se eliminarán las filas seleccionadas y sus relaciones por cascada. Primero se guardará un respaldo cifrado. ¿Quieres continuar?`,
+      `Aviso 3 de 3 — Confirmación final: se borrarán ${deletionCount} registros de forma permanente. ¿Confirmas la limpieza?`,
+    ];
+    for (const warning of warnings) {
+      if (!window.confirm(warning)) return;
+    }
     setDeleting(true);
     setResult(null);
     setError(null);
@@ -179,6 +193,7 @@ export function DataCleanupClient() {
           allDates,
           ...(allDates ? {} : { startDate, endDate }),
           tables: Array.from(selectedTables),
+          confirmations: [...DELETE_CONFIRMATION_MARKERS],
         }),
       });
       const data = await res.json();
