@@ -17,7 +17,7 @@ function DashboardInmobiliarioInner() {
     leads,
     visits,
     contracts,
-    payments,
+    charges: payments,
     setSelectedProperty,
   } = useInmobiliaria();
 

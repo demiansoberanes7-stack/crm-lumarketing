@@ -14,11 +14,15 @@ import type {
   Dossier,
   DossierDocument,
   Lead,
+  LeadCreateInput,
   ModuleId,
   PermissionAction,
-  PipelineStage,
   Property,
+  PropertyListingInput,
+  PropertySaveData,
   RentalContract,
+  RentalContractDetail,
+  RentalPaymentMethod,
   RentPayment,
   RoleId,
   RolePermissionsMatrix,
@@ -26,124 +30,121 @@ import type {
   Visit,
   VisitStatus,
 } from "@/types/crm";
-import {
-  INITIAL_ADVISORS,
-  INITIAL_CONVERSATIONS,
-  INITIAL_ROLE_PERMISSIONS,
-} from "@/lib/crm/mockData";
+import { INITIAL_CONVERSATIONS } from "@/lib/crm/mockData";
 import { getVisibleModules } from "@/lib/crm/crmLogic";
+import { MODULE_IDS, cloneDefaultRolePermissions, toggleRolePermission } from "@/lib/crm/permissions";
+import {
+  assignMemberRole,
+  loadRolePermissions,
+  resetRolePermissions,
+  saveRolePermissions,
+  setMemberSuspension,
+  type RolePermissionsSnapshot,
+} from "@/lib/crm/permissions-api";
+import {
+  apiPropertyToFrontend,
+  type ApiProperty,
+} from "@/lib/crm/property-mapping";
+import {
+  apiRequest,
+  assignAdvisor,
+  assignOwner,
+  createListing,
+  createParty,
+  deletePropertyPhotoOnServer,
+  endAdvisorAssignment,
+  removeOwner,
+  savePropertyOnServer,
+  transitionListing,
+  updateListing,
+  uploadPropertyPhoto,
+} from "@/lib/crm/property-api";
+import {
+  addPipelineNote,
+  assignPipelineLead,
+  createPipelineLead,
+  loadPipelineBoard,
+  loadPipelineLeadDetail,
+  movePipelineLead,
+  type PipelineStageDto,
+} from "@/lib/crm/pipeline-api";
+import {
+  adjustRentalRent,
+  applyRentalCredit,
+  createRental,
+  issueRentalCharge,
+  loadRentalContractDetail,
+  loadRentalData,
+  payRentalCharge,
+  refundRentalDeposit,
+  renewRental,
+  terminateRental,
+  updateRental,
+  type CreateRentalInput,
+  type UpdateRentalInput,
+} from "@/lib/crm/rental-api";
+import { useSession } from "@/lib/auth/client";
+import {
+  createDossier,
+  loadDossiers,
+  reviewDossierDocument,
+  uploadDossierDocument,
+  type CreateDossierInput,
+} from "@/lib/crm/dossier-api";
 import { ToastNotifications } from "@/components/inmobiliaria/ui/Primitives";
 
-// ─── Helpers de mapeo API → tipo CRM ────────────────────────────────────────
-
-type ApiProperty = {
+type ParteOption = {
   id: string;
-  code: string;
-  type: string;
-  address: string;
-  city: string;
-  neighborhood: string;
-  areaM2: number | null;
-  bedrooms: number | null;
-  bathrooms: number | null;
-  parking: number | null;
-  description: string | null;
-  coordinates: { lat: number; lng: number } | null;
-  createdAt: string;
-  listings: Array<{
-    id: string;
-    operation: string;
-    priceCents: number;
-    currency: string;
-    status: string;
-  }>;
-  assignments: Array<{ userId: string; name: string; assignedAt: string }>;
-  photos: Array<{ id: string; url: string; isPrimary: boolean; position: number }>;
-  owners?: Array<{ id: string; name: string }>;
+  name: string;
+  kind: "fisica" | "moral";
 };
 
-function mapTypeToFrontend(t: string): Property["type"] {
-  const map: Record<string, Property["type"]> = {
-    casa: "Casa",
-    departamento: "Departamento",
-    terreno: "Terreno",
-    local: "Local",
-  };
-  return map[t] ?? "Casa";
-}
-
-function mapOperationToFrontend(op: string): Property["operation"] {
-  return op === "renta" ? "Renta" : "Venta";
-}
-
-function mapStatusToFrontend(s: string): Property["status"] {
-  const map: Record<string, Property["status"]> = {
-    borrador: "Borrador",
-    activa: "Disponible",
-    apartada: "Apartada",
-    vendida: "Vendida",
-    rentada: "Rentada",
-    retirada: "Borrador",
-    negociacion: "En negociación",
-  };
-  return map[s] ?? "Borrador";
-}
-
-function apiPropertyToFrontend(p: ApiProperty): Property {
-  const listing = p.listings[0];
-  return {
-    id: p.id,
-    code: p.code,
-    title: `${mapTypeToFrontend(p.type)} en ${p.neighborhood}, ${p.city}`,
-    type: mapTypeToFrontend(p.type),
-    operation: listing ? mapOperationToFrontend(listing.operation) : "Venta",
-    priceMXN: listing ? Math.round(listing.priceCents / 100) : 0,
-    city: p.city,
-    neighborhood: p.neighborhood,
-    address: p.address,
-    areaM2: p.areaM2 ?? 0,
-    bedrooms: p.bedrooms ?? 0,
-    bathrooms: p.bathrooms ?? 0,
-    parking: p.parking ?? 0,
-    status: listing ? mapStatusToFrontend(listing.status) : "Borrador",
-    advisorId: p.assignments[0]?.userId ?? "",
-    tags: [],
-    images: p.photos
-      .sort((a, b) => a.position - b.position)
-      .map((ph) => ph.url),
-    description: p.description ?? "",
-    amenities: [],
-    viewsCount: 0,
-    createdAt: p.createdAt.slice(0, 10),
-    coordinates: p.coordinates ?? { lat: 32.5149, lng: -117.0382 },
-    activities: [],
-  };
-}
+// ─── Helpers de mapeo API → tipo CRM ────────────────────────────────────────
 
 type ApiVisita = {
   id: string;
   propertyId: string;
+  listingId?: string | null;
   leadId: string | null;
+  contactId?: string | null;
   advisorUserId: string | null;
+  bookingId?: string | null;
   kind: string;
   status: string;
   scheduledAt: string;
   durationMinutes: number;
   notes: string | null;
+  timezone: string;
+  createdAt?: string;
 };
 
 function apiVisitaToFrontend(v: ApiVisita): Visit {
   const dt = new Date(v.scheduledAt);
-  const datePart = dt.toISOString().slice(0, 10);
-  const hh = String(dt.getHours()).padStart(2, "0");
-  const mm = String(dt.getMinutes()).padStart(2, "0");
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: v.timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(dt);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? "";
   return {
     id: v.id,
     propertyId: v.propertyId,
+    listingId: v.listingId ?? null,
     leadId: v.leadId ?? "",
+    contactId: v.contactId ?? null,
     advisorId: v.advisorUserId ?? "",
-    date: datePart,
-    time: `${hh}:${mm}`,
+    bookingId: v.bookingId ?? null,
+    kind: v.kind,
+    date: `${part("year")}-${part("month")}-${part("day")}`,
+    time: `${part("hour")}:${part("minute")}`,
+    scheduledAtUtc: v.scheduledAt,
+    timezone: v.timezone,
+    createdAt: v.createdAt,
     durationMin: v.durationMinutes,
     status: mapVisitaStatus(v.status),
     notes: v.notes ?? "",
@@ -166,128 +167,6 @@ function mapVisitaStatus(s: string): VisitStatus {
   return map[s] ?? "Pendiente";
 }
 
-type ApiContrato = {
-  id: string;
-  propertyId: string;
-  tenantName: string;
-  tenantPhone: string | null;
-  tenantEmail: string | null;
-  advisorUserId?: string | null;
-  monthlyRentCents: number;
-  depositCents: number;
-  currency: string;
-  paymentDay: number;
-  startDate: string;
-  endDate: string;
-  status: string;
-  notes: string | null;
-};
-
-type ApiCobro = {
-  id: string;
-  contractId: string;
-  periodKey: string;
-  kind: string;
-  amountCents: number;
-  currency: string;
-  dueDate: string;
-  status: string;
-};
-
-function apiContratoToFrontend(c: ApiContrato): RentalContract {
-  const statusMap: Record<string, RentalContract["status"]> = {
-    vigente: "Vigente",
-    por_vencer: "Por vencer",
-    vencido: "Vencido",
-    renovado: "Renovado",
-  };
-  return {
-    id: c.id,
-    propertyId: c.propertyId,
-    tenantName: c.tenantName,
-    tenantPhone: c.tenantPhone ?? "",
-    advisorId: c.advisorUserId ?? "",
-    monthlyRentMXN: Math.round(c.monthlyRentCents / 100),
-    paymentDay: c.paymentDay,
-    startDate: c.startDate.slice(0, 10),
-    endDate: c.endDate.slice(0, 10),
-    status: statusMap[c.status] ?? "Vigente",
-  };
-}
-
-function apiCobroToFrontend(ch: ApiCobro): RentPayment {
-  const statusMap: Record<string, RentPayment["status"]> = {
-    pendiente: "Pendiente",
-    pagado: "Pagado",
-    atrasado: "Atrasado",
-  };
-  return {
-    id: ch.id,
-    contractId: ch.contractId,
-    period: ch.periodKey,
-    amountMXN: Math.round(ch.amountCents / 100),
-    dueDate: ch.dueDate.slice(0, 10),
-    status: statusMap[ch.status] ?? "Pendiente",
-    paidDate: undefined,
-    method: undefined,
-  };
-}
-
-type ApiExpediente = {
-  id: string;
-  scope: string;
-  title: string;
-  propertyId: string | null;
-  contractId: string | null;
-  contactId: string | null;
-  advisorUserId: string | null;
-  status: string;
-  createdAt: string;
-  documents: Array<{
-    id: string;
-    name: string;
-    category: string;
-    status: string;
-    mimeType: string;
-    sizeBytes: number;
-    notes: string | null;
-    createdAt: string;
-  }>;
-};
-
-function apiExpedienteToFrontend(e: ApiExpediente): Dossier {
-  const docStatusMap: Record<string, DossierDocument["status"]> = {
-    pendiente: "Pendiente",
-    en_revision: "En revisión",
-    aprobado: "Aprobado",
-    rechazado: "Rechazado",
-  };
-  const categoryMap: Record<string, DossierDocument["category"]> = {
-    contrato: "Contrato",
-    identificacion: "Identificación",
-    comprobante: "Comprobante",
-    escritura: "Adicional",
-    adicional: "Adicional",
-  };
-  return {
-    id: e.id,
-    scope: e.scope === "cliente" ? "Cliente" : "Propiedad",
-    title: e.title,
-    relatedName: e.title,
-    advisorId: e.advisorUserId ?? "",
-    updatedAt: e.createdAt.slice(0, 10),
-    documents: e.documents.map((d) => ({
-      id: d.id,
-      name: d.name,
-      category: categoryMap[d.category] ?? "Adicional",
-      status: docStatusMap[d.status] ?? "Pendiente",
-      uploadedAt: d.createdAt.slice(0, 10),
-      responsible: "Asesor",
-      fileSize: `${Math.max(1, Math.round(d.sizeBytes / 1024))} KB`,
-    })),
-  };
-}
-
 // ─── Tipos del contexto ────────────────────────────────────────────────────
 
 interface InmobiliariaContextValue {
@@ -298,56 +177,111 @@ interface InmobiliariaContextValue {
   activeAdvisor: Advisor;
   activeAdvisorId: string;
   setActiveAdvisorId: (id: string) => void;
+  sessionReady: boolean;
   rolePermissions: RolePermissionsMatrix;
-  onTogglePermission: (role: RoleId, mod: ModuleId, action: PermissionAction) => void;
-  onAssignUserRole: (advisorId: string, newRole: RoleId) => void;
+  permissionsPersisted: boolean;
+  permissionsLoading: boolean;
+  permissionsError: string | null;
+  permissionsSaving: boolean;
+  roleSavingUserId: string | null;
+  canEditPermissions: boolean;
+  canAssignRoles: boolean;
+  onTogglePermission: (role: RoleId, mod: ModuleId, action: PermissionAction) => Promise<void>;
+  onAssignUserRole: (advisorId: string, newRole: RoleId) => Promise<void>;
+  onToggleMemberSuspension: (advisorId: string, suspended: boolean, reason: string) => Promise<void>;
+  onResetPermissions: () => Promise<void>;
   visibleModules: ModuleId[];
 
   // Propiedades
   properties: Property[];
   propertiesLoading: boolean;
+  propertiesError: string | null;
   selectedProperty: Property | null;
   setSelectedProperty: (prop: Property | null) => void;
   formModalOpen: boolean;
   setFormModalOpen: (open: boolean) => void;
   editingProperty: Property | null;
   setEditingProperty: (prop: Property | null) => void;
-  onSaveProperty: (
-    data: Omit<Property, "id" | "createdAt" | "viewsCount" | "activities">,
-    existingId?: string
-  ) => void;
-  refreshProperties: () => void;
+  onSaveProperty: (data: PropertySaveData, existingId?: string) => Promise<void>;
+  onDeletePhoto: (propertyId: string, photoId: string) => Promise<void>;
+  parties: ParteOption[];
+  partiesLoading: boolean;
+  onAssignOwner: (
+    propertyId: string,
+    owner: { parteId: string; ownershipPercent: number | null; validFrom: string | null; validTo: string | null },
+  ) => Promise<void>;
+  onRemoveOwner: (propertyId: string, parteId: string) => Promise<void>;
+  onCreateParty: (name: string, kind: "fisica" | "moral") => Promise<void>;
+  refreshProperties: () => Promise<void>;
 
   // Pipeline & Leads
   leads: Lead[];
-  onMoveLeadStage: (leadId: string, newStage: PipelineStage, lossReason?: string) => void;
-  onAddLeadNote: (leadId: string, text: string) => void;
-  onAssignAdvisor: (leadId: string, advisorId: string) => void;
-  onCreateLead: (
-    data: Omit<Lead, "id" | "notes" | "history" | "avatarInitials" | "avatarColor">
-  ) => void;
+  pipelineStages: PipelineStageDto[];
+  leadsLoading: boolean;
+  leadsError: string | null;
+  refreshLeads: () => Promise<void>;
+  loadLeadDetail: (leadId: string) => Promise<Lead>;
+  onMoveLeadStage: (leadId: string, toStageKey: string, lossReason?: string) => Promise<void>;
+  onAddLeadNote: (leadId: string, text: string) => Promise<void>;
+  onAssignAdvisor: (leadId: string, advisorId: string) => Promise<void>;
+  onCreateLead: (data: LeadCreateInput) => Promise<void>;
 
   // Agenda & Visitas
   visits: Visit[];
   visitsLoading: boolean;
-  onUpdateVisitStatus: (visitId: string, status: VisitStatus) => void;
-  onCreateVisit: (visit: Omit<Visit, "id">) => void;
+  onUpdateVisitStatus: (visitId: string, status: VisitStatus, scheduledAtUtc?: string) => Promise<boolean>;
+  onCreateVisit: (visit: Omit<Visit, "id">) => Promise<boolean>;
 
   // Rentas & Contratos
   contracts: RentalContract[];
-  payments: RentPayment[];
+  charges: RentPayment[];
   rentasLoading: boolean;
-  onMarkPaymentPaid: (paymentId: string) => void;
+  rentasError: string | null;
+  refreshRentas: () => Promise<void>;
+  loadRentalDetail: (contractId: string) => Promise<RentalContractDetail>;
+  onCreateRental: (input: CreateRentalInput) => Promise<void>;
+  onUpdateRental: (contractId: string, input: UpdateRentalInput) => Promise<void>;
+  onIssueRentalCharge: (contractId: string, periodKey: string) => Promise<void>;
+  onAdjustRentalRent: (contractId: string, newMonthlyCents: number, effectiveDate: string) => Promise<void>;
+  onPayRentalCharge: (
+    chargeId: string,
+    input: { amountCents: number; method: RentalPaymentMethod; reference: string | null },
+  ) => Promise<void>;
+  onApplyRentalCredit: (sourceChargeId: string, targetChargeId: string, amountCents: number) => Promise<void>;
+  onRefundRentalDeposit: (
+    chargeId: string,
+    input: { amountCents: number; method: RentalPaymentMethod; reference: string | null; reason: string },
+  ) => Promise<void>;
+  onRenewRental: (
+    contractId: string,
+    input: {
+      endDate: string;
+      monthlyRentCents: number;
+      depositCents: number;
+      paymentDay: number;
+      advisorUserId: string;
+      notes: string | null;
+    },
+  ) => Promise<void>;
+  onTerminateRental: (contractId: string, terminatedOn: string, reason: string) => Promise<void>;
 
   // Expedientes
   dossiers: Dossier[];
   dossiersLoading: boolean;
+  dossiersError: string | null;
+  refreshDossiers: () => Promise<void>;
+  onCreateDossier: (input: CreateDossierInput) => Promise<void>;
   onUpdateDocumentStatus: (
     dossierId: string,
     docId: string,
-    status: DossierDocument["status"]
-  ) => void;
-  onAddDocument: (dossierId: string, doc: Omit<DossierDocument, "id">) => void;
+    status: DossierDocument["status"],
+    notes?: string | null,
+  ) => Promise<void>;
+  onAddDocument: (
+    dossierId: string,
+    file: File,
+    category: "contrato" | "identificacion" | "comprobante" | "escritura" | "adicional",
+  ) => Promise<void>;
 
   // Mensajería (mantiene datos locales / demo)
   conversations: Conversation[];
@@ -365,30 +299,78 @@ interface InmobiliariaContextValue {
 const InmobiliariaContext = createContext<InmobiliariaContextValue | null>(null);
 
 export function InmobiliariaProvider({ children }: { children: React.ReactNode }) {
-  // ─── Roles y Permisos (locales) ───────────────────────────────────────────
-  const [activeRole, setActiveRole] = useState<RoleId>("administrador");
-  const [advisors, setAdvisors] = useState<Advisor[]>(INITIAL_ADVISORS);
-  const [activeAdvisorId, setActiveAdvisorId] = useState<string>("adv-carlos");
+  const { data: authSession, isPending: sessionPending } = useSession();
+  const sessionUserId = authSession?.user.id ?? "";
+  const [members, setMembers] = useState<Array<{
+    userId: string;
+    name: string;
+    email: string;
+    role: string;
+    suspendedAt: string | null;
+  }>>([]);
+  const [membersLoading, setMembersLoading] = useState(true);
   const [rolePermissions, setRolePermissions] = useState<RolePermissionsMatrix>(
-    INITIAL_ROLE_PERMISSIONS
+    cloneDefaultRolePermissions,
   );
+  const [permissionsPersisted, setPermissionsPersisted] = useState(false);
+  const [permissionsLoading, setPermissionsLoading] = useState(true);
+  const [permissionsError, setPermissionsError] = useState<string | null>(null);
+  const [permissionsSaving, setPermissionsSaving] = useState(false);
+  const [roleSavingUserId, setRoleSavingUserId] = useState<string | null>(null);
+
+  const advisors = useMemo<Advisor[]>(() => members.map((member) => ({
+    id: member.userId,
+    name: member.name,
+    email: member.email,
+    phone: "",
+    role: ["owner", "admin", "administrador"].includes(member.role) ? "administrador" : "asesor",
+    membershipRole: member.role,
+    isOwner: member.role === "owner",
+    suspendedAt: member.suspendedAt,
+    specialty: "",
+    zone: "",
+    avatarInitials: member.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
+    avatarColor: "var(--accent)",
+    active: member.suspendedAt === null,
+    closedDealsQuarter: 0,
+    monthlyVolumeMXN: 0,
+  })), [members]);
+
+  const currentMembership = members.find((member) => member.userId === sessionUserId);
+  const isOwner = currentMembership?.role === "owner";
+  const activeRole: RoleId = currentMembership
+    ? ["owner", "admin", "administrador"].includes(currentMembership.role) ? "administrador" : "asesor"
+    : "administrador";
+  const activeAdvisorId = sessionUserId;
+  const sessionReady = !sessionPending && Boolean(sessionUserId) && !membersLoading && Boolean(currentMembership);
+  const canEditPermissions = isOwner || Boolean(rolePermissions[activeRole]?.roles?.edit);
+  const canAssignRoles = isOwner || Boolean(rolePermissions[activeRole]?.roles?.assign);
+  const setActiveRole = (_role: RoleId) => undefined;
+  const setActiveAdvisorId = (_id: string) => undefined;
 
   // ─── Estado de datos remotos ──────────────────────────────────────────────
   const [properties, setProperties] = useState<Property[]>([]);
   const [propertiesLoading, setPropertiesLoading] = useState(true);
+  const [propertiesError, setPropertiesError] = useState<string | null>(null);
+  const [parties, setParties] = useState<ParteOption[]>([]);
+  const [partiesLoading, setPartiesLoading] = useState(false);
 
   const [visits, setVisits] = useState<Visit[]>([]);
   const [visitsLoading, setVisitsLoading] = useState(true);
 
   const [contracts, setContracts] = useState<RentalContract[]>([]);
-  const [payments, setPayments] = useState<RentPayment[]>([]);
+  const [charges, setCharges] = useState<RentPayment[]>([]);
   const [rentasLoading, setRentasLoading] = useState(true);
+  const [rentasError, setRentasError] = useState<string | null>(null);
 
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
   const [dossiersLoading, setDossiersLoading] = useState(true);
+  const [dossiersError, setDossiersError] = useState<string | null>(null);
 
-  // Pipeline/Leads se mantiene local por ahora (API de pipeline es general del CRM)
-  const [leads] = useState<Lead[]>([]);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [pipelineStages, setPipelineStages] = useState<PipelineStageDto[]>([]);
+  const [leadsLoading, setLeadsLoading] = useState(true);
+  const [leadsError, setLeadsError] = useState<string | null>(null);
 
   // Mensajería: mantiene datos demo locales
   const [conversations, setConversations] = useState<Conversation[]>(INITIAL_CONVERSATIONS);
@@ -414,18 +396,100 @@ export function InmobiliariaProvider({ children }: { children: React.ReactNode }
 
   // ─── Carga de datos remotos ───────────────────────────────────────────────
 
+  const loadMembers = useCallback(async () => {
+    if (!sessionUserId) {
+      setMembers([]);
+      setMembersLoading(false);
+      return;
+    }
+    setMembersLoading(true);
+    try {
+      const data = await apiRequest<{
+        members: Array<{ userId: string; name: string; email: string; role: string; suspendedAt: string | null }>;
+      }>("/api/members");
+      setMembers(data.members);
+    } catch (error) {
+      setMembers([]);
+      pushToast(
+        "No se pudo cargar el equipo",
+        error instanceof Error ? error.message : undefined,
+        "error",
+      );
+    } finally {
+      setMembersLoading(false);
+    }
+  }, [pushToast, sessionUserId]);
+
+  const applyPermissionsSnapshot = useCallback((snapshot: RolePermissionsSnapshot) => {
+    setRolePermissions(snapshot.matrix);
+    setPermissionsPersisted(snapshot.persisted);
+    setPermissionsError(null);
+  }, []);
+
+  const loadPermissions = useCallback(async () => {
+    if (!sessionUserId) {
+      setPermissionsLoading(false);
+      return;
+    }
+    setPermissionsLoading(true);
+    try {
+      applyPermissionsSnapshot(await loadRolePermissions());
+    } catch (error) {
+      setPermissionsError(
+        error instanceof Error ? error.message : "No se pudo cargar la matriz de permisos",
+      );
+    } finally {
+      setPermissionsLoading(false);
+    }
+  }, [applyPermissionsSnapshot, sessionUserId]);
+
+  const loadParties = useCallback(async () => {
+    setPartiesLoading(true);
+    try {
+      const data = await apiRequest<{ parties: ParteOption[] }>("/api/partes");
+      setParties(data.parties);
+    } catch (error) {
+      pushToast(
+        "No se pudieron cargar los titulares",
+        error instanceof Error ? error.message : undefined,
+        "error",
+      );
+    } finally {
+      setPartiesLoading(false);
+    }
+  }, [pushToast]);
+
   const loadProperties = useCallback(async () => {
     setPropertiesLoading(true);
+    setPropertiesError(null);
     try {
-      const res = await fetch("/api/propiedades?limit=200");
-      if (res.ok) {
-        const data = (await res.json()) as { properties: ApiProperty[] };
-        setProperties(data.properties.map(apiPropertyToFrontend));
-      }
-    } catch {
-      pushToast("Error al cargar propiedades", undefined, "error");
+      const data = await apiRequest<{ properties: ApiProperty[] }>("/api/propiedades?limit=200");
+      const mapped = data.properties.map(apiPropertyToFrontend);
+      setProperties(mapped);
+      setSelectedProperty((current) => current ? mapped.find((item) => item.id === current.id) ?? null : null);
+      setEditingProperty((current) => current ? mapped.find((item) => item.id === current.id) ?? null : null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "No se pudo cargar el inventario";
+      setPropertiesError(message);
+      pushToast("Error al cargar propiedades", message, "error");
     } finally {
       setPropertiesLoading(false);
+    }
+  }, [pushToast]);
+
+  const refreshLeads = useCallback(async () => {
+    setLeadsLoading(true);
+    setLeadsError(null);
+    try {
+      const board = await loadPipelineBoard();
+      setLeads(board.leads);
+      setPipelineStages(board.stages);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "No se pudo cargar el pipeline";
+      setLeadsError(message);
+      pushToast("Error al cargar el pipeline", message, "error");
+    } finally {
+      setLeadsLoading(false);
     }
   }, [pushToast]);
 
@@ -433,12 +497,14 @@ export function InmobiliariaProvider({ children }: { children: React.ReactNode }
     setVisitsLoading(true);
     try {
       const res = await fetch("/api/visitas");
-      if (res.ok) {
-        const data = (await res.json()) as { visitas: ApiVisita[] };
-        setVisits(data.visitas.map(apiVisitaToFrontend));
+      const data = (await res.json().catch(() => null)) as { visitas?: ApiVisita[]; error?: { message?: string } } | null;
+      if (!res.ok || !data?.visitas) {
+        pushToast("Error al cargar visitas", data?.error?.message ?? "No se pudo leer la agenda.", "error");
+        return;
       }
+      setVisits(data.visitas.map(apiVisitaToFrontend));
     } catch {
-      pushToast("Error al cargar visitas", undefined, "error");
+      pushToast("Error al cargar visitas", "Revisa tu conexión e inténtalo de nuevo.", "error");
     } finally {
       setVisitsLoading(false);
     }
@@ -446,18 +512,15 @@ export function InmobiliariaProvider({ children }: { children: React.ReactNode }
 
   const loadRentas = useCallback(async () => {
     setRentasLoading(true);
+    setRentasError(null);
     try {
-      const res = await fetch("/api/rentas/contratos");
-      if (res.ok) {
-        const data = (await res.json()) as {
-          contracts: ApiContrato[];
-          charges: ApiCobro[];
-        };
-        setContracts(data.contracts.map(apiContratoToFrontend));
-        setPayments(data.charges.map(apiCobroToFrontend));
-      }
-    } catch {
-      pushToast("Error al cargar rentas", undefined, "error");
+      const data = await loadRentalData();
+      setContracts(data.contracts);
+      setCharges(data.charges);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "No se pudo cargar la cobranza";
+      setRentasError(message);
+      pushToast("Error al cargar rentas", message, "error");
     } finally {
       setRentasLoading(false);
     }
@@ -465,139 +528,353 @@ export function InmobiliariaProvider({ children }: { children: React.ReactNode }
 
   const loadExpedientes = useCallback(async () => {
     setDossiersLoading(true);
+    setDossiersError(null);
     try {
-      const res = await fetch("/api/expedientes");
-      if (res.ok) {
-        const data = (await res.json()) as { expedientes: ApiExpediente[] };
-        setDossiers(data.expedientes.map(apiExpedienteToFrontend));
-      }
-    } catch {
-      pushToast("Error al cargar expedientes", undefined, "error");
+      setDossiers(await loadDossiers());
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "No se pudo cargar los expedientes";
+      setDossiersError(message);
+      pushToast("Error al cargar expedientes", message, "error");
     } finally {
       setDossiersLoading(false);
     }
   }, [pushToast]);
 
   useEffect(() => {
-    void loadProperties();
-    void loadVisitas();
-    void loadRentas();
-    void loadExpedientes();
-  }, [loadProperties, loadVisitas, loadRentas, loadExpedientes]);
+    if (!sessionUserId) return;
+    void loadMembers();
+    void loadPermissions();
+  }, [loadMembers, loadPermissions, sessionUserId]);
+
+  useEffect(() => {
+    if (!sessionReady || permissionsLoading) return;
+    if (isOwner || rolePermissions[activeRole]?.propiedades?.view) {
+      void loadProperties();
+      void loadParties();
+    }
+    if (isOwner || rolePermissions[activeRole]?.prospectos?.view) void refreshLeads();
+    if (isOwner || rolePermissions[activeRole]?.agenda?.view) void loadVisitas();
+    if (isOwner || rolePermissions[activeRole]?.rentas?.view) void loadRentas();
+    if (isOwner || rolePermissions[activeRole]?.expedientes?.view) void loadExpedientes();
+  }, [loadProperties, refreshLeads, loadVisitas, loadRentas, loadExpedientes, loadParties, sessionReady, permissionsLoading, rolePermissions, activeRole, isOwner]);
 
   // ─── Computed ─────────────────────────────────────────────────────────────
 
   const visibleModules = useMemo(
-    () => getVisibleModules(rolePermissions, activeRole),
-    [rolePermissions, activeRole]
+    () => isOwner ? [...MODULE_IDS] : getVisibleModules(rolePermissions, activeRole),
+    [rolePermissions, activeRole, isOwner]
   );
 
-  const activeAdvisor = useMemo(() => {
-    if (activeRole === "administrador") {
-      return advisors.find((a) => a.role === "administrador") ?? advisors[0]!;
-    }
-    return advisors.find((a) => a.id === activeAdvisorId) ?? advisors[1] ?? advisors[0]!;
-  }, [activeRole, advisors, activeAdvisorId]);
+  const activeAdvisor = useMemo<Advisor>(() => {
+    const ownMembership = advisors.find((advisor) => advisor.id === activeAdvisorId);
+    if (ownMembership) return ownMembership;
+    const name = authSession?.user.name ?? (sessionPending ? "Cargando usuario" : "Usuario");
+    return {
+      id: activeAdvisorId,
+      name,
+      email: authSession?.user.email ?? "",
+      phone: "",
+      role: activeRole,
+      specialty: "",
+      zone: "",
+      avatarInitials: name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
+      avatarColor: "var(--accent)",
+      active: true,
+      closedDealsQuarter: 0,
+      monthlyVolumeMXN: 0,
+    };
+  }, [activeAdvisorId, activeRole, advisors, authSession, sessionPending]);
 
   // ─── Propiedades ──────────────────────────────────────────────────────────
 
-  const handleSaveProperty = (
-    data: Omit<Property, "id" | "createdAt" | "viewsCount" | "activities">,
-    existingId?: string
-  ) => {
-    // Optimistic: actualizar estado local mientras la API real se integra
-    const today = new Date().toISOString().slice(0, 10);
-    if (existingId) {
-      setProperties((prev) =>
-        prev.map((p) =>
-          p.id === existingId ? { ...p, ...data, activities: p.activities } : p
-        )
+  const handleSaveProperty = async (data: PropertySaveData, existingId?: string) => {
+    const existing = existingId ? properties.find((property) => property.id === existingId) : undefined;
+    let propertyId = existingId ?? "";
+    let persisted = false;
+
+    try {
+      propertyId = await savePropertyOnServer(data, existingId);
+      persisted = true;
+      const inputs = [...data.listings];
+
+      // POST /api/propiedades ya crea la primera publicación como borrador.
+      // La recuperamos para actualizarla/transicionarla, no para duplicarla.
+      if (!existingId && inputs[0]) {
+        const remote = await apiRequest<{ property: ApiProperty }>(`/api/propiedades/${encodeURIComponent(propertyId)}`);
+        const createdListing = remote.property.listings.find((listing) =>
+          (listing.operation === "renta" ? "Renta" : "Venta") === inputs[0]!.operation
+        );
+        if (!createdListing) throw new Error("No se pudo recuperar la publicación creada");
+        inputs[0] = {
+          ...inputs[0],
+          id: createdListing.id,
+          originalStatus: "borrador",
+          originalPriceCents: inputs[0].priceCents,
+          originalCurrency: inputs[0].currency,
+        };
+      }
+
+      for (const input of inputs) {
+        const original = existing?.listings.find((listing) => listing.id === input.id);
+        let listing: PropertyListingInput = {
+          ...input,
+          originalStatus: original?.status ?? input.originalStatus,
+          originalPriceCents: original?.priceCents ?? input.originalPriceCents,
+          originalCurrency: original?.currency ?? input.originalCurrency,
+        };
+
+        if (!listing.id) {
+          const created = await createListing(propertyId, listing);
+          listing = {
+            ...listing,
+            id: created.listingId,
+            originalStatus: "borrador",
+            originalPriceCents: listing.priceCents,
+            originalCurrency: listing.currency,
+          };
+        } else if (original && (original.priceCents !== listing.priceCents || original.currency !== listing.currency)) {
+          await updateListing(listing);
+        }
+
+        if (listing.id && (listing.originalStatus ?? listing.status) !== listing.status) {
+          await transitionListing(listing, listing.status, listing.transitionReason ?? null);
+        }
+      }
+
+      const desiredAdvisors = new Set(data.advisorIds);
+      const previousAdvisors = new Map(existing?.assignments.map((assignment) => [assignment.userId, assignment.name]) ?? []);
+      for (const userId of desiredAdvisors) {
+        if (!previousAdvisors.has(userId)) await assignAdvisor(propertyId, userId);
+      }
+      for (const userId of previousAdvisors.keys()) {
+        if (!desiredAdvisors.has(userId)) await endAdvisorAssignment(propertyId, userId);
+      }
+
+      for (const file of data.photos) {
+        await uploadPropertyPhoto(propertyId, file, data.code);
+      }
+
+      await loadProperties();
+      setFormModalOpen(false);
+      setEditingProperty(null);
+      pushToast(
+        existingId ? "Propiedad actualizada" : "Propiedad registrada",
+        "Los cambios se guardaron en PostgreSQL.",
       );
-      pushToast("Propiedad actualizada", data.title, "success");
-    } else {
-      const newProp: Property = {
-        ...data,
-        id: `prop-${Date.now()}`,
-        createdAt: today,
-        viewsCount: 1,
-        activities: [
-          {
-            id: `act-${Date.now()}`,
-            date: today,
-            author: activeAdvisor.name,
-            description: "Propiedad dada de alta en catálogo.",
-          },
-        ],
-      };
-      setProperties((prev) => [newProp, ...prev]);
-      pushToast("Propiedad registrada", `${newProp.title} agregada al catálogo.`, "success");
+    } catch (error) {
+      await loadProperties();
+      if (persisted) {
+        setFormModalOpen(false);
+        setEditingProperty(null);
+      }
+      pushToast(
+        persisted ? "Cambios guardados parcialmente" : "No se pudo guardar la propiedad",
+        error instanceof Error ? error.message : "Intenta nuevamente.",
+        "error",
+      );
     }
-    setFormModalOpen(false);
-    setEditingProperty(null);
-    // Refrescar desde servidor después de un momento
-    setTimeout(() => void loadProperties(), 1200);
+  };
+
+  const handleDeletePhoto = async (propertyId: string, photoId: string) => {
+    try {
+      await deletePropertyPhotoOnServer(photoId);
+      await loadProperties();
+      pushToast("Fotografía eliminada");
+    } catch (error) {
+      pushToast("No se pudo eliminar la fotografía", error instanceof Error ? error.message : undefined, "error");
+    }
+  };
+
+  const handleCreateParty = async (name: string, kind: "fisica" | "moral") => {
+    try {
+      await createParty(name, kind);
+      await loadParties();
+      pushToast("Titular registrado", name);
+    } catch (error) {
+      pushToast("No se pudo registrar el titular", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handleAssignOwner = async (
+    propertyId: string,
+    owner: { parteId: string; ownershipPercent: number | null; validFrom: string | null; validTo: string | null },
+  ) => {
+    try {
+      await assignOwner(propertyId, owner);
+      await loadProperties();
+      pushToast("Titular asignado a la propiedad");
+    } catch (error) {
+      pushToast("No se pudo asignar el titular", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handleRemoveOwner = async (propertyId: string, parteId: string) => {
+    try {
+      await removeOwner(propertyId, parteId);
+      await loadProperties();
+      pushToast("Titular retirado de la propiedad");
+    } catch (error) {
+      pushToast("No se pudo retirar el titular", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
   };
 
   // ─── Permisos RBAC ────────────────────────────────────────────────────────
+  // La UI envía la matriz completa; el servidor vuelve a autorizar y persistir.
+  // Nunca se marca un cambio como guardado antes de recibir la respuesta.
 
-  const handleTogglePermission = (
+  const handleTogglePermission = async (
     role: RoleId,
     mod: ModuleId,
     action: PermissionAction
   ) => {
-    setRolePermissions((prev) => {
-      const current = prev[role][mod][action];
-      return {
-        ...prev,
-        [role]: {
-          ...prev[role],
-          [mod]: { ...prev[role][mod], [action]: !current },
-        },
-      };
-    });
-    pushToast("Permiso actualizado", `${role} · ${mod} (${action})`, "info");
+    if (!canEditPermissions || !permissionsPersisted || permissionsSaving) return;
+    const next = toggleRolePermission(rolePermissions, role, mod, action);
+    setPermissionsSaving(true);
+    try {
+      applyPermissionsSnapshot(await saveRolePermissions(next));
+      pushToast("Permisos guardados", "La matriz quedó persistida para esta organización.");
+    } catch (error) {
+      pushToast(
+        "No se pudieron guardar los permisos",
+        error instanceof Error ? error.message : undefined,
+        "error",
+      );
+      throw error;
+    } finally {
+      setPermissionsSaving(false);
+    }
   };
 
-  const handleAssignUserRole = (advisorId: string, newRole: RoleId) => {
-    setAdvisors((prev) =>
-      prev.map((a) => (a.id === advisorId ? { ...a, role: newRole } : a))
-    );
-    const target = advisors.find((a) => a.id === advisorId);
-    pushToast("Rol actualizado", `${target?.name ?? "Usuario"} ahora es ${newRole}.`, "info");
+  const handleAssignUserRole = async (advisorId: string, newRole: RoleId) => {
+    if (!canAssignRoles || roleSavingUserId) return;
+    setRoleSavingUserId(advisorId);
+    try {
+      const result = await assignMemberRole(advisorId, newRole);
+      await loadMembers();
+      pushToast(
+        result.changed ? "Rol actualizado" : "El rol ya estaba asignado",
+        "El cambio quedó registrado en la bitácora de acceso.",
+      );
+    } catch (error) {
+      pushToast(
+        "No se pudo cambiar el rol",
+        error instanceof Error ? error.message : undefined,
+        "error",
+      );
+      throw error;
+    } finally {
+      setRoleSavingUserId(null);
+    }
   };
 
-  // ─── Pipeline y Leads (local/demo) ────────────────────────────────────────
+  const handleToggleMemberSuspension = async (
+    advisorId: string,
+    suspended: boolean,
+    reason: string,
+  ) => {
+    if (!canAssignRoles || roleSavingUserId) return;
+    setRoleSavingUserId(advisorId);
+    try {
+      const result = await setMemberSuspension(advisorId, suspended, reason);
+      await loadMembers();
+      pushToast(
+        result.suspended ? "Membresía suspendida" : "Membresía reactivada",
+        result.suspended
+          ? "Las sesiones de esta organización fueron revocadas."
+          : "El integrante puede volver a iniciar sesión.",
+      );
+    } catch (error) {
+      pushToast(
+        "No se pudo cambiar el estado del integrante",
+        error instanceof Error ? error.message : undefined,
+        "error",
+      );
+      throw error;
+    } finally {
+      setRoleSavingUserId(null);
+    }
+  };
 
-  const handleMoveLeadStage = (
+  const handleResetPermissions = async () => {
+    if (!canEditPermissions || !permissionsPersisted || permissionsSaving) return;
+    setPermissionsSaving(true);
+    try {
+      applyPermissionsSnapshot(await resetRolePermissions());
+      pushToast("Permisos restaurados", "Se aplicaron los valores por defecto.");
+    } catch (error) {
+      pushToast(
+        "No se pudieron restaurar los permisos",
+        error instanceof Error ? error.message : undefined,
+        "error",
+      );
+      throw error;
+    } finally {
+      setPermissionsSaving(false);
+    }
+  };
+
+  // ─── Pipeline y Leads ─────────────────────────────────────────────────────
+
+  const loadLeadDetail = useCallback(async (leadId: string) => {
+    return loadPipelineLeadDetail(leadId, advisors);
+  }, [advisors]);
+
+  const handleMoveLeadStage = async (
     leadId: string,
-    newStage: PipelineStage,
+    toStageKey: string,
     lossReason?: string
   ) => {
-    pushToast("Etapa de prospecto actualizada", `Movido a ${newStage}`);
-    void lossReason; void leadId;
+    try {
+      await movePipelineLead(leadId, toStageKey, lossReason);
+      await refreshLeads();
+      pushToast("Etapa actualizada", "El movimiento y su historial se guardaron en PostgreSQL.");
+    } catch (error) {
+      pushToast("No se pudo mover el prospecto", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
   };
 
-  const handleAddLeadNote = (leadId: string, text: string) => {
-    pushToast("Nota agregada al prospecto", undefined, "info");
-    void leadId; void text;
+  const handleAddLeadNote = async (leadId: string, text: string) => {
+    const lead = leads.find((item) => item.id === leadId);
+    if (!lead?.contactId) throw new Error("El prospecto no tiene contacto asociado");
+    try {
+      await addPipelineNote(lead.contactId, text);
+      pushToast("Nota registrada", "La nota quedó guardada en PostgreSQL.");
+    } catch (error) {
+      pushToast("No se pudo guardar la nota", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
   };
 
-  const handleAssignAdvisor = (leadId: string, advisorId: string) => {
-    const adv = advisors.find((a) => a.id === advisorId);
-    pushToast("Prospecto reasignado", `Asignado a ${adv?.name ?? "Asesor"}`, "info");
-    void leadId;
+  const handleAssignAdvisor = async (leadId: string, advisorId: string) => {
+    try {
+      await assignPipelineLead(leadId, advisorId);
+      await refreshLeads();
+      const advisor = advisors.find((item) => item.id === advisorId);
+      pushToast("Prospecto reasignado", advisor?.name ?? "La asignación se guardó correctamente.");
+    } catch (error) {
+      pushToast("No se pudo reasignar el prospecto", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
   };
 
-  const handleCreateLead = (
-    data: Omit<Lead, "id" | "notes" | "history" | "avatarInitials" | "avatarColor">
-  ) => {
-    pushToast("Nuevo prospecto registrado", data.name);
+  const handleCreateLead = async (data: LeadCreateInput) => {
+    try {
+      await createPipelineLead(data);
+      await refreshLeads();
+      pushToast("Prospecto registrado", `${data.name} ya está disponible en el pipeline.`);
+    } catch (error) {
+      pushToast("No se pudo registrar el prospecto", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
   };
 
   // ─── Visitas ──────────────────────────────────────────────────────────────
 
-  const handleUpdateVisitStatus = async (visitId: string, status: VisitStatus) => {
-    // Mapear status frontend → API
+  const handleUpdateVisitStatus = async (visitId: string, status: VisitStatus, scheduledAtUtc?: string): Promise<boolean> => {
     const revMap: Record<VisitStatus, string> = {
       Pendiente: "pendiente",
       Aprobada: "aprobada",
@@ -610,126 +887,224 @@ export function InmobiliariaProvider({ children }: { children: React.ReactNode }
       "No se presentó": "no_se_presento",
       Rechazada: "rechazada",
     };
-    // Optimistic
-    setVisits((prev) => prev.map((v) => (v.id === visitId ? { ...v, status } : v)));
     try {
-      const res = await fetch(`/api/visitas/${visitId}/estado`, {
+      const res = await fetch(`/api/visitas/${encodeURIComponent(visitId)}/estado`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: revMap[status] ?? "pendiente" }),
+        body: JSON.stringify({ status: revMap[status], ...(scheduledAtUtc ? { scheduledAt: scheduledAtUtc } : {}) }),
       });
-      if (!res.ok) throw new Error("Error actualizando visita");
+      const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (!res.ok) throw new Error(data?.error?.message ?? "No se pudo actualizar la visita.");
+      await loadVisitas();
       pushToast("Cita actualizada", `Estatus: ${status}`);
-    } catch {
-      pushToast("Error al actualizar la visita", undefined, "error");
-      void loadVisitas();
+      return true;
+    } catch (error) {
+      pushToast("Error al actualizar la visita", error instanceof Error ? error.message : undefined, "error");
+      await loadVisitas();
+      return false;
     }
   };
 
-  const handleCreateVisit = async (visitData: Omit<Visit, "id">) => {
-    // Construir scheduledAt desde date + time
-    const scheduledAt = `${visitData.date}T${visitData.time}:00`;
+  const handleCreateVisit = async (visitData: Omit<Visit, "id">): Promise<boolean> => {
+    if (!visitData.scheduledAtUtc || Number.isNaN(Date.parse(visitData.scheduledAtUtc))) {
+      pushToast("Error al agendar la visita", "Selecciona un horario disponible.", "error");
+      return false;
+    }
     try {
       const res = await fetch("/api/visitas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           propertyId: visitData.propertyId,
+          listingId: visitData.listingId ?? null,
           leadId: visitData.leadId || null,
           advisorUserId: visitData.advisorId || null,
-          kind: "visita",
-          scheduledAt,
+          kind: visitData.kind ?? "visita",
+          scheduledAt: visitData.scheduledAtUtc,
           durationMinutes: visitData.durationMin || 60,
           notes: visitData.notes || null,
         }),
       });
-      if (!res.ok) throw new Error("Error creando visita");
+      const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (!res.ok) throw new Error(data?.error?.message ?? "No se pudo crear la visita.");
+      await loadVisitas();
       pushToast("Visita agendada", `${visitData.date} a las ${visitData.time}`);
-      void loadVisitas();
-    } catch {
-      pushToast("Error al agendar la visita", undefined, "error");
+      return true;
+    } catch (error) {
+      pushToast("Error al agendar la visita", error instanceof Error ? error.message : undefined, "error");
+      return false;
     }
   };
 
-  // ─── Pagos de Renta ───────────────────────────────────────────────────────
+  // ─── Contratos y cobranza ─────────────────────────────────────────────────
 
-  const handleMarkPaymentPaid = async (paymentId: string) => {
-    // Optimistic
-    const today = new Date().toISOString().slice(0, 10);
-    setPayments((prev) =>
-      prev.map((pay) =>
-        pay.id === paymentId
-          ? { ...pay, status: "Pagado", paidDate: today, method: "Transferencia SPEI" }
-          : pay
-      )
-    );
+  const loadRentalDetail = useCallback((contractId: string) => loadRentalContractDetail(contractId), []);
+
+  const handleCreateRental = async (input: CreateRentalInput) => {
     try {
-      const res = await fetch(`/api/rentas/cobros/${paymentId}/pagar`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ method: "transferencia", reference: null }),
-      });
-      if (!res.ok) throw new Error("Error registrando pago");
-      pushToast("Pago registrado", "Marcado como pagado vía SPEI.");
-    } catch {
-      pushToast("Error al registrar el pago", undefined, "error");
-      void loadRentas();
+      await createRental(input);
+      await Promise.all([loadRentas(), loadProperties()]);
+      pushToast("Contrato registrado", "El contrato, el cobro inicial y la publicación se guardaron en PostgreSQL.");
+    } catch (error) {
+      pushToast("No se pudo registrar el contrato", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handleUpdateRental = async (contractId: string, input: UpdateRentalInput) => {
+    try {
+      await updateRental(contractId, input);
+      await loadRentas();
+      pushToast("Contrato actualizado", "Los cambios quedaron auditados en PostgreSQL.");
+    } catch (error) {
+      pushToast("No se pudo actualizar el contrato", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handleIssueRentalCharge = async (contractId: string, periodKey: string) => {
+    try {
+      await issueRentalCharge(contractId, periodKey);
+      await loadRentas();
+      pushToast("Cobro emitido", `Periodo ${periodKey}; no se duplicó si ya existía.`);
+    } catch (error) {
+      pushToast("No se pudo emitir el cobro", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handleAdjustRentalRent = async (contractId: string, newMonthlyCents: number, effectiveDate: string) => {
+    try {
+      await adjustRentalRent(contractId, newMonthlyCents, effectiveDate);
+      await loadRentas();
+      pushToast("Renta ajustada", "La tasa histórica y el ajuste diario se guardaron correctamente.");
+    } catch (error) {
+      pushToast("No se pudo ajustar la renta", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handlePayRentalCharge = async (
+    chargeId: string,
+    input: { amountCents: number; method: RentalPaymentMethod; reference: string | null },
+  ) => {
+    try {
+      await payRentalCharge(chargeId, input);
+      await loadRentas();
+      pushToast("Pago registrado", "El saldo se recalculó con el pago confirmado por el servidor.");
+    } catch (error) {
+      await loadRentas();
+      pushToast("No se pudo registrar el pago", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handleApplyRentalCredit = async (sourceChargeId: string, targetChargeId: string, amountCents: number) => {
+    try {
+      await applyRentalCredit(sourceChargeId, targetChargeId, amountCents);
+      await loadRentas();
+      pushToast("Crédito aplicado", "Los saldos origen y destino quedaron actualizados.");
+    } catch (error) {
+      pushToast("No se pudo aplicar el crédito", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handleRefundRentalDeposit = async (
+    chargeId: string,
+    input: { amountCents: number; method: RentalPaymentMethod; reference: string | null; reason: string },
+  ) => {
+    try {
+      await refundRentalDeposit(chargeId, input);
+      await loadRentas();
+      pushToast("Depósito reembolsado", "La salida de efectivo quedó registrada en el historial.");
+    } catch (error) {
+      pushToast("No se pudo reembolsar el depósito", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handleRenewRental = async (
+    contractId: string,
+    input: {
+      endDate: string;
+      monthlyRentCents: number;
+      depositCents: number;
+      paymentDay: number;
+      advisorUserId: string;
+      notes: string | null;
+    },
+  ) => {
+    try {
+      await renewRental(contractId, input);
+      await loadRentas();
+      pushToast("Contrato renovado", "El nuevo periodo quedó enlazado al contrato anterior.");
+    } catch (error) {
+      pushToast("No se pudo renovar el contrato", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
+  const handleTerminateRental = async (contractId: string, terminatedOn: string, reason: string) => {
+    try {
+      await terminateRental(contractId, terminatedOn, reason);
+      await Promise.all([loadRentas(), loadProperties()]);
+      pushToast("Contrato terminado", "Se calculó el ajuste final y se revisó la publicación de la propiedad.");
+    } catch (error) {
+      pushToast("No se pudo terminar el contrato", error instanceof Error ? error.message : undefined, "error");
+      throw error;
     }
   };
 
   // ─── Expedientes ──────────────────────────────────────────────────────────
 
+  const handleCreateDossier = async (input: CreateDossierInput) => {
+    try {
+      await createDossier(input);
+      await loadExpedientes();
+      pushToast("Expediente creado", "La relación y el asesor quedaron guardados en PostgreSQL.");
+    } catch (error) {
+      pushToast("No se pudo crear el expediente", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
+  };
+
   const handleUpdateDocumentStatus = async (
     dossierId: string,
     docId: string,
-    status: DossierDocument["status"]
+    status: DossierDocument["status"],
+    notes?: string | null,
   ) => {
-    const revMap: Record<DossierDocument["status"], string> = {
+    const statusMap: Record<DossierDocument["status"], "pendiente" | "en_revision" | "aprobado" | "rechazado"> = {
       Pendiente: "pendiente",
       "En revisión": "en_revision",
       Aprobado: "aprobado",
       Rechazado: "rechazado",
     };
-    // Optimistic
-    setDossiers((prev) =>
-      prev.map((dos) =>
-        dos.id === dossierId
-          ? {
-              ...dos,
-              documents: dos.documents.map((d) => (d.id === docId ? { ...d, status } : d)),
-            }
-          : dos
-      )
-    );
+    void dossierId;
     try {
-      const res = await fetch(`/api/expedientes/documentos/${docId}/estado`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: revMap[status] }),
-      });
-      if (!res.ok) throw new Error("Error actualizando documento");
-      pushToast("Estatus de documento actualizado", status, "info");
-    } catch {
-      pushToast("Error al actualizar el documento", undefined, "error");
-      void loadExpedientes();
+      await reviewDossierDocument(docId, statusMap[status], notes);
+      await loadExpedientes();
+      pushToast("Revisión registrada", `${status}. El historial quedó guardado.`, "info");
+    } catch (error) {
+      pushToast("No se pudo actualizar el documento", error instanceof Error ? error.message : undefined, "error");
+      throw error;
     }
   };
 
   const handleAddDocument = async (
     dossierId: string,
-    doc: Omit<DossierDocument, "id">
+    file: File,
+    category: "contrato" | "identificacion" | "comprobante" | "escritura" | "adicional",
   ) => {
-    // Para subir documentos reales se requiere FormData — acá guardamos optimistic
-    const newDoc: DossierDocument = { ...doc, id: `doc-${Date.now()}` };
-    setDossiers((prev) =>
-      prev.map((dos) =>
-        dos.id === dossierId
-          ? { ...dos, documents: [...dos.documents, newDoc] }
-          : dos
-      )
-    );
-    pushToast("Documento subido al expediente", newDoc.name);
-    void loadExpedientes();
+    try {
+      await uploadDossierDocument(dossierId, file, category);
+      await loadExpedientes();
+      pushToast("Documento cargado", file.name);
+    } catch (error) {
+      pushToast("No se pudo cargar el documento", error instanceof Error ? error.message : undefined, "error");
+      throw error;
+    }
   };
 
   // ─── Mensajería (demo local) ───────────────────────────────────────────────
@@ -800,13 +1175,14 @@ export function InmobiliariaProvider({ children }: { children: React.ReactNode }
   // ─── Reset demo ───────────────────────────────────────────────────────────
 
   const onResetDemo = () => {
-    setAdvisors(INITIAL_ADVISORS);
-    setRolePermissions(INITIAL_ROLE_PERMISSIONS);
-    setConversations(INITIAL_CONVERSATIONS);
     void loadProperties();
+    void refreshLeads();
     void loadVisitas();
     void loadRentas();
     void loadExpedientes();
+    void loadParties();
+    void loadMembers();
+    void loadPermissions();
     pushToast("Datos recargados desde el servidor", undefined, "info");
   };
 
@@ -814,27 +1190,29 @@ export function InmobiliariaProvider({ children }: { children: React.ReactNode }
 
   const value: InmobiliariaContextValue = {
     activeRole,
-    setActiveRole: (role) => {
-      setActiveRole(role);
-      pushToast(
-        `Rol cambiado a ${role === "administrador" ? "Administrador" : "Asesor Inmobiliario"}`,
-        role === "administrador"
-          ? "Acceso total a inventario, cartera y configuración."
-          : "Vista y registros acotados a cartera asignada.",
-        "info"
-      );
-    },
+    setActiveRole,
     advisors,
     activeAdvisor,
     activeAdvisorId,
     setActiveAdvisorId,
+    sessionReady,
     rolePermissions,
+    permissionsPersisted,
+    permissionsLoading,
+    permissionsError,
+    permissionsSaving,
+    roleSavingUserId,
+    canEditPermissions,
+    canAssignRoles,
     onTogglePermission: handleTogglePermission,
     onAssignUserRole: handleAssignUserRole,
+    onToggleMemberSuspension: handleToggleMemberSuspension,
+    onResetPermissions: handleResetPermissions,
     visibleModules,
 
     properties,
     propertiesLoading,
+    propertiesError,
     selectedProperty,
     setSelectedProperty,
     formModalOpen,
@@ -842,9 +1220,20 @@ export function InmobiliariaProvider({ children }: { children: React.ReactNode }
     editingProperty,
     setEditingProperty,
     onSaveProperty: handleSaveProperty,
+    onDeletePhoto: handleDeletePhoto,
+    parties,
+    partiesLoading,
+    onAssignOwner: handleAssignOwner,
+    onRemoveOwner: handleRemoveOwner,
+    onCreateParty: handleCreateParty,
     refreshProperties: loadProperties,
 
     leads,
+    pipelineStages,
+    leadsLoading,
+    leadsError,
+    refreshLeads,
+    loadLeadDetail,
     onMoveLeadStage: handleMoveLeadStage,
     onAddLeadNote: handleAddLeadNote,
     onAssignAdvisor: handleAssignAdvisor,
@@ -856,12 +1245,26 @@ export function InmobiliariaProvider({ children }: { children: React.ReactNode }
     onCreateVisit: handleCreateVisit,
 
     contracts,
-    payments,
+    charges,
     rentasLoading,
-    onMarkPaymentPaid: handleMarkPaymentPaid,
+    rentasError,
+    refreshRentas: loadRentas,
+    loadRentalDetail,
+    onCreateRental: handleCreateRental,
+    onUpdateRental: handleUpdateRental,
+    onIssueRentalCharge: handleIssueRentalCharge,
+    onAdjustRentalRent: handleAdjustRentalRent,
+    onPayRentalCharge: handlePayRentalCharge,
+    onApplyRentalCredit: handleApplyRentalCredit,
+    onRefundRentalDeposit: handleRefundRentalDeposit,
+    onRenewRental: handleRenewRental,
+    onTerminateRental: handleTerminateRental,
 
     dossiers,
     dossiersLoading,
+    dossiersError,
+    refreshDossiers: loadExpedientes,
+    onCreateDossier: handleCreateDossier,
     onUpdateDocumentStatus: handleUpdateDocumentStatus,
     onAddDocument: handleAddDocument,
 

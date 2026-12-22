@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { puede } from "@/server/permisos/policy";
 import { transitionPropertyListing } from "@/server/propiedades/service";
 import { LISTING_STATUSES } from "@/server/propiedades/transitions";
@@ -16,7 +16,7 @@ const bodySchema = z
   })
   .strict();
 
-export const PATCH = withAuth(async (session, req: Request, { params }: Context) => {
+export const PATCH = withPermission("propiedades", "edit",async (session, req: Request, { params }: Context) => {
   if (!puede(session, "editar", "propiedad")) {
     return apiError(403, "forbidden", "Solo un administrador puede cambiar publicaciones");
   }

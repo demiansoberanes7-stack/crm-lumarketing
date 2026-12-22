@@ -1,5 +1,5 @@
 import { count, eq, inArray, isNull } from "drizzle-orm";
-import { withAuth } from "@/lib/api";
+import { withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  * en etapas `kind = won`; cotizados = cotizaciones del negocio (una misma
  * persona puede tener varias), por eso no son subconjuntos del total de leads.
  */
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("prospectos", "view",async (session) => {
   const db = getDb();
   const organizationId = session.organizationId;
 

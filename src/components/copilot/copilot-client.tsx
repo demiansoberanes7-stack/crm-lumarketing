@@ -170,7 +170,7 @@ export function CopilotClient() {
                   key={c.id}
                   className={cn(
                     "group flex items-center gap-2 rounded-md px-3 py-2.5 text-sm cursor-pointer transition-colors",
-                    activeId === c.id ? "bg-accent font-medium" : "hover:bg-accent/50"
+                    activeId === c.id ? "bg-accent font-medium" : "hover:bg-hover"
                   )}
                   onClick={() => void loadMessages(c.id)}
                 >
@@ -201,7 +201,7 @@ export function CopilotClient() {
             >
               ←
             </button>
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-tint">
               <Sparkles className="h-4 w-4 text-primary" />
             </div>
             <div>
@@ -261,7 +261,7 @@ export function CopilotClient() {
                   >
                     <p className="whitespace-pre-wrap">{m.content}</p>
                     {m.role === "assistant" && m.sources && m.sources.length > 0 && (
-                      <p className="mt-2 border-t border-current/10 pt-1.5 text-[10px] opacity-70">
+                      <p className="mt-2 border-t border-border pt-1.5 text-[10px] opacity-70">
                         Fuentes: {m.sources.map((source) => `${source.label} (${source.status === "available" ? "consultada" : source.status === "empty" ? "sin registros" : "no disponible"})`).join(" · ")}
                       </p>
                     )}

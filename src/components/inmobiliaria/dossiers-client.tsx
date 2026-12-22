@@ -8,8 +8,16 @@ import { InmobiliariaProvider, useInmobiliaria } from "./inmobiliaria-context";
 function DossiersClientInner() {
   const {
     dossiers,
+    dossiersLoading,
+    dossiersError,
+    refreshDossiers,
+    properties,
+    contracts,
+    leads,
+    advisors,
     activeRole,
     activeAdvisorId,
+    onCreateDossier,
     onUpdateDocumentStatus,
     onAddDocument,
   } = useInmobiliaria();
@@ -19,8 +27,16 @@ function DossiersClientInner() {
       <InmobiliariaBanner />
       <DossiersView
         dossiers={dossiers}
+        dossiersLoading={dossiersLoading}
+        dossiersError={dossiersError}
+        refreshDossiers={refreshDossiers}
+        properties={properties}
+        contracts={contracts}
+        leads={leads}
+        advisors={advisors}
         activeRole={activeRole}
         activeAdvisorId={activeAdvisorId}
+        onCreateDossier={onCreateDossier}
         onUpdateDocumentStatus={onUpdateDocumentStatus}
         onAddDocument={onAddDocument}
       />
@@ -35,4 +51,3 @@ export function DossiersClient() {
     </InmobiliariaProvider>
   );
 }
-

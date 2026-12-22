@@ -11,7 +11,7 @@ import {
   resolveAccentSet,
 } from "@/lib/branding";
 
-const DARK_BG = "#0a0a0a";
+const DARK_BG = "#0f1115";
 
 /** Contraste WCAG entre dos hex, para afirmar sobre legibilidad y no sobre
  *  valores concretos: lo que importa es que se LEA, no que dé cierto color. */
@@ -48,26 +48,28 @@ describe("white-label: acento", () => {
     expect(lum).toBeLessThan(0xd0);
   });
 
-  it("hex inválido cae al default (el lima de Zorro Tech)", () => {
-    expect(resolveAccentSet("rojo")).toEqual(ACCENT_PRESETS["#65a30d"]!.set);
+  it("hex inválido cae al default (Azul Lumark)", () => {
+    expect(resolveAccentSet("rojo")).toEqual(
+      ACCENT_PRESETS[DEFAULT_BRANDING.accent]!.set
+    );
   });
 
-  it("el lima de Zorro Tech es el default y conserva su preset", () => {
-    expect(DEFAULT_BRANDING.accent).toBe("#65a30d");
+  it("Azul Lumark es el default y conserva su preset", () => {
+    expect(DEFAULT_BRANDING.accent).toBe("#2563eb");
     expect(resolveAccentSet(DEFAULT_BRANDING.accent)).toEqual({
-      accent: "#65a30d",
-      hover: "#55890b",
-      soft: "#e3f6d3",
-      tint: "#f6fbf1",
-      text: "#497509",
-      fg: "#ffffff",
+      accent: "#2563EB",
+      hover: "#1D4ED8",
+      soft: "#DBEAFE",
+      tint: "#EFF6FF",
+      text: "#1E40AF",
+      fg: "#FFFFFF",
     });
   });
 });
 
 describe("white-label: acento en tema oscuro", () => {
   it("un acento pensado para fondo blanco se aclara hasta despegarse del fondo", () => {
-    // Azul profundo: sobre #101115 casi no se ve.
+    // Azul profundo: sobre #0f1115 casi no se ve.
     const oscuro = resolveAccentSet("#12305a", "dark");
     expect(contrast("#12305a", DARK_BG)).toBeLessThan(3.5);
     expect(contrast(oscuro.accent, DARK_BG)).toBeGreaterThanOrEqual(3.5);
@@ -108,7 +110,7 @@ describe("white-label: acento en tema oscuro", () => {
     // los acentos se calculan contra un fondo que ya no existe: aquí se cae.
     const css = readFileSync("src/app/globals.css", "utf8");
     const dark = css.slice(css.indexOf(':root[data-theme="dark"]'));
-    const bg = /--bg:\s*(#[0-9a-fA-F]{6})/.exec(dark)?.[1];
+    const bg = /--bg-app:\s*(#[0-9a-fA-F]{6})/.exec(dark)?.[1];
     expect(bg?.toLowerCase()).toBe(DARK_BG);
   });
 });
@@ -121,7 +123,7 @@ describe("white-label: normalización", () => {
   });
 
   it("acento inválido → default", () => {
-    expect(normalizeBranding({ accent: "azul" }).accent).toBe("#65a30d");
+    expect(normalizeBranding({ accent: "azul" }).accent).toBe(DEFAULT_BRANDING.accent);
     expect(normalizeBranding({ accent: "#3F6B66" }).accent).toBe("#3f6b66");
   });
 });

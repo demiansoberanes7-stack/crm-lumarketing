@@ -8,6 +8,7 @@ import { AppNav } from "@/components/app-nav";
 import { AppHeader } from "@/components/app-header";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
+import type { RolePermissionsMatrix } from "@/types/crm";
 
 /**
  * Cascaron de la app:
@@ -26,6 +27,7 @@ export function AppShell({
   userName,
   avatar,
   role,
+  permissions,
   theme,
   commit,
   agenda,
@@ -38,6 +40,7 @@ export function AppShell({
   /** Icono de avatar elegido (cat/fox/lion/dog) o null para iniciales. */
   avatar?: string | null;
   role: string;
+  permissions: RolePermissionsMatrix;
   theme: ThemePreference;
   /** Commit resuelto en el servidor (build-arg o variable de la plataforma). */
   commit?: string;
@@ -110,6 +113,7 @@ export function AppShell({
         userName={userName}
         avatar={avatar}
         role={role}
+        permissions={permissions}
         unread={unread}
         open={navOpen}
         onClose={() => setNavOpen(false)}
@@ -127,7 +131,7 @@ export function AppShell({
         <main className="min-h-0 min-w-0 flex-1 overflow-hidden">{children}</main>
       </div>
 
-      <CommandPalette open={searchOpen} agenda={agenda} onOpenChange={setSearchOpen} />
+      <CommandPalette open={searchOpen} agenda={agenda} permissions={permissions} role={role} onOpenChange={setSearchOpen} />
     </div>
   );
 }

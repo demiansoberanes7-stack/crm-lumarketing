@@ -112,8 +112,8 @@ const PRESET_RULES: AutomationRule[] = [
 ];
 
 const statusColors: Record<string, string> = {
-  active: "bg-emerald-500/15 text-emerald-600 border-emerald-200",
-  inactive: "bg-zinc-500/10 text-zinc-500 border-zinc-200",
+  active: "border-success-soft bg-success-tint text-success-text",
+  inactive: "border-border bg-panel text-text-3",
 };
 
 /** Fallback si /api/automations/channels no responde: siempre hay WhatsApp. */
@@ -309,26 +309,26 @@ export function AutomationsClient() {
         title="Automatizaciones"
         description="Flujos de trabajo automáticos para seguimiento y retargeting de leads"
         actions={
-          <div className="flex items-center gap-1.5 rounded-lg border bg-subtle px-3 py-1.5">
-            <span className={`h-2 w-2 rounded-full ${metrics?.schedulerReady ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
+          <div className="flex items-center gap-1.5 rounded-lg border border-border bg-subtle px-3 py-1.5">
+            <span className={`h-2 w-2 rounded-full ${metrics?.schedulerReady ? "bg-success animate-pulse" : "bg-warning"}`} />
             <span className="text-xs font-medium text-text-2">Programador {metrics?.schedulerReady ? "activo" : "iniciando"}</span>
           </div>
         }
       />
 
-      <main className="flex-1 overflow-auto p-6 space-y-8">
+      <main className="flex-1 space-y-6 overflow-auto p-4 sm:space-y-8 sm:p-6">
         <div className="grid gap-4 sm:grid-cols-3">
           {[
             { label: "Flujos activos", value: metrics?.activeFlows ?? rules.filter(r => r.enabled).length, icon: Zap, color: "text-brand" },
-            { label: "Enviados · últimos 30 días", value: metrics?.sent ?? "—", icon: MessageSquareMore, color: "text-blue-500" },
-            { label: "Tasa de respuesta · 7 días", value: metrics ? `${metrics.responseRate}%` : "—", icon: RefreshCw, color: "text-emerald-500" },
+            { label: "Enviados · últimos 30 días", value: metrics?.sent ?? "—", icon: MessageSquareMore, color: "text-info" },
+            { label: "Tasa de respuesta · 7 días", value: metrics ? `${metrics.responseRate}%` : "—", icon: RefreshCw, color: "text-success" },
           ].map(({ label, value, icon: Icon, color }) => (
-            <div key={label} className="flex items-center gap-4 rounded-xl border bg-card p-4 shadow-sm">
-              <div className={`rounded-lg bg-muted p-2.5 ${color}`}>
+            <div key={label} className="flex items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-xs">
+              <div className={`rounded-lg bg-panel p-2.5 ${color}`}>
                 <Icon className="h-5 w-5" />
               </div>
-              <div>
-                <p className="text-2xl font-bold">{value}</p>
+              <div className="min-w-0">
+                <p className="text-2xl font-bold tabular-nums">{value}</p>
                 <p className="text-xs text-muted-foreground">{label}</p>
               </div>
             </div>
@@ -339,12 +339,12 @@ export function AutomationsClient() {
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Reglas de automatización
           </h2>
-          {saveError && <p role="alert" className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
+          {saveError && <p role="alert" className="mb-3 rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{saveError}</p>}
           <div className="space-y-4">
             {rules.map((rule) => (
-              <div key={rule.id} className="rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md overflow-hidden">
+              <div key={rule.id} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-shadow hover:shadow-sm">
                 {editingId === rule.id ? (
-                  <div className="p-5 space-y-4 bg-muted/20">
+                  <div className="space-y-4 bg-subtle p-4 sm:p-5">
                     <div className="flex justify-between items-center mb-2">
                       <h3 className="font-semibold text-sm">Editando Regla</h3>
                       <div className="flex items-center gap-2">
@@ -373,7 +373,7 @@ export function AutomationsClient() {
                             onChange={(e) => setEditDelayValue(e.target.value)}
                           />
                           <select
-                            className="h-10 rounded-md border bg-background px-3 text-sm"
+                            className="ui-control w-auto"
                             value={editDelayUnit}
                             onChange={(e) => setEditDelayUnit(e.target.value as DelayUnit)}
                             aria-label="Unidad del tiempo de espera"
@@ -387,7 +387,7 @@ export function AutomationsClient() {
                         <label className="text-xs font-medium text-muted-foreground" htmlFor={`channel-${rule.id}`}>Canal de envío</label>
                         <select
                           id={`channel-${rule.id}`}
-                          className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                          className="ui-control"
                           value={editForm.channel ?? rule.channel}
                           onChange={e => setEditForm({ ...editForm, channel: e.target.value as AutomationChannel })}
                         >
@@ -405,7 +405,7 @@ export function AutomationsClient() {
                           El seguimiento solo se envía si la conversación está en este canal.
                         </p>
                         {((editForm.channel ?? rule.channel) === "whatsapp" && (editForm.delayHours ?? rule.delayHours) > 24) && (
-                          <p className="text-[11px] text-amber-600">
+                          <p className="rounded-md border border-warning-soft bg-warning-tint px-2.5 py-1.5 text-[11px] text-warning-text">
                             La ventana de WhatsApp se cierra a las 24 h: si el contacto no escribe antes, este mensaje no se enviará.
                           </p>
                         )}
@@ -418,9 +418,10 @@ export function AutomationsClient() {
                           const activos = editForm.triggers ?? rule.triggers ?? [];
                           const checked = activos.includes(key);
                           return (
-                            <label key={key} className="flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs">
+                            <label key={key} className={`flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors ${checked ? "border-primary-soft bg-primary-tint text-primary-text" : "border-border bg-card text-text-2 hover:bg-hover"}`}>
                               <input
                                 type="checkbox"
+                                className="accent-primary"
                                 checked={checked}
                                 onChange={() => {
                                   const current = editForm.triggers ?? rule.triggers ?? [];
@@ -445,7 +446,7 @@ export function AutomationsClient() {
                           </label>
                           <select
                             id={`stage-${rule.id}`}
-                            className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                            className="ui-control"
                             value={editForm.stageId ?? rule.stageId ?? ""}
                             onChange={(e) => setEditForm({ ...editForm, stageId: e.target.value || null })}
                           >
@@ -467,52 +468,52 @@ export function AutomationsClient() {
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start relative group">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                  <div className="group relative flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-text">
                       <GitBranch className="h-5 w-5" />
                     </div>
 
-                    <div className="flex-1 min-w-0 pr-12 sm:pr-0">
-                      <div className="flex items-center gap-3 mb-1">
+                    <div className="min-w-0 flex-1 pr-12 sm:pr-0">
+                      <div className="mb-1 flex flex-wrap items-center gap-3">
                         <p className="font-semibold text-sm">{rule.name}</p>
-                        <span className={`hidden sm:inline-flex shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${rule.enabled ? statusColors.active : statusColors.inactive}`}>
+                        <span className={`inline-flex shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${rule.enabled ? statusColors.active : statusColors.inactive}`}>
                           {rule.enabled ? "Activo" : "Inactivo"}
                         </span>
                       </div>
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground mb-3">
+                      <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <Zap className="h-3 w-3 text-orange-400 shrink-0" />
+                          <Zap className="h-3 w-3 shrink-0 text-warning" />
                           {rule.triggers?.length ? rule.triggers.map((key) => (
-                            <span key={key} className="rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-[10px] font-medium text-orange-600">
+                            <span key={key} className="rounded-full border border-warning-soft bg-warning-tint px-2 py-0.5 text-[10px] font-medium text-warning-text">
                               {AUTOMATION_TRIGGER_LABELS[key]}
                             </span>
                           )) : <span>{rule.trigger}</span>}
                         </span>
-                        <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-blue-400" />{describeDelay(rule.delayHours)}</span>
+                        <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-info" />{describeDelay(rule.delayHours)}</span>
                         <span className="flex items-center gap-1">{channelLabel(channels, rule.channel)}</span>
                         {rule.stageId && (
                           <span className="flex items-center gap-1">
-                            <GitBranch className="h-3 w-3 text-emerald-500" />
+                            <GitBranch className="h-3 w-3 text-success" />
                             {stages.find((stage) => stage.id === rule.stageId)?.name ?? "Etapa elegida"}
                           </span>
                         )}
                       </div>
                       {rule.enabled && rule.channel === "whatsapp" && rule.delayHours > 24 && (
-                        <p className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-700">
+                        <p className="mb-3 rounded-md border border-warning-soft bg-warning-tint px-2.5 py-1.5 text-[11px] text-warning-text">
                           La ventana de WhatsApp se cierra a las 24 h: si el contacto no escribe antes, este mensaje no se enviará.
                         </p>
                       )}
-                      <div className="bg-muted/40 p-3 rounded-lg text-sm italic border-l-2 border-brand/50">
+                      <div className="rounded-lg border-l-2 border-primary bg-subtle p-3 text-sm italic">
                         “{rule.messageText}”
                       </div>
                     </div>
 
                     <div className="absolute right-4 top-4 sm:relative sm:top-0 sm:right-0 flex items-center gap-2">
-                      <Button size="icon" variant="ghost" onClick={() => startEdit(rule)} aria-label={`Editar ${rule.name}`} className="h-8 w-8 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Button size="icon" variant="ghost" onClick={() => startEdit(rule)} aria-label={`Editar ${rule.name}`} className="h-8 w-8 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                         <Edit2 className="h-4 w-4" />
                       </Button>
-                      <button onClick={() => void toggleRule(rule.id)} disabled={savingRules} className="text-muted-foreground transition-colors hover:text-foreground" aria-label={rule.enabled ? "Desactivar" : "Activar"}>
-                        {rule.enabled ? <ToggleRight className="h-7 w-7 text-brand" /> : <ToggleLeft className="h-7 w-7" />}
+                      <button onClick={() => void toggleRule(rule.id)} disabled={savingRules} className="rounded text-text-3 transition-colors hover:text-foreground disabled:opacity-50" aria-label={rule.enabled ? "Desactivar" : "Activar"}>
+                        {rule.enabled ? <ToggleRight className="h-7 w-7 text-primary" /> : <ToggleLeft className="h-7 w-7" />}
                       </button>
                     </div>
                   </div>
@@ -522,9 +523,9 @@ export function AutomationsClient() {
           </div>
         </section>
 
-        <section className="rounded-xl border bg-card shadow-sm">
-          <div className="flex items-center gap-3 border-b px-5 py-4">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+        <section className="rounded-xl border border-border bg-card shadow-xs">
+          <div className="flex items-center gap-3 border-b px-4 py-4 sm:px-5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-warning-tint text-warning-text">
               <Play className="h-4 w-4" />
             </div>
             <div>
@@ -532,7 +533,7 @@ export function AutomationsClient() {
               <p className="text-xs text-muted-foreground">Inicia un seguimiento ahora para cualquier conversación</p>
             </div>
           </div>
-          <div className="p-5 space-y-4">
+          <div className="space-y-4 p-4 sm:p-5">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground" htmlFor="conversation-picker">Contacto / conversación</label>
@@ -541,7 +542,7 @@ export function AutomationsClient() {
                 ) : (
                   <select
                     id="conversation-picker"
-                    className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                    className="ui-control"
                     value={selectedConversationId}
                     onChange={e => setSelectedConversationId(e.target.value)}
                   >
@@ -553,9 +554,9 @@ export function AutomationsClient() {
                     ))}
                   </select>
                 )}
-                {conversationsError && !manualIdEnabled && <p className="text-xs text-destructive">{conversationsError}</p>}
+                {conversationsError && !manualIdEnabled && <p className="text-xs text-danger-text">{conversationsError}</p>}
                 <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <input type="checkbox" checked={manualIdEnabled} onChange={e => setManualIdEnabled(e.target.checked)} />
+                  <input type="checkbox" className="accent-primary" checked={manualIdEnabled} onChange={e => setManualIdEnabled(e.target.checked)} />
                   Ingresar ID manual (pruebas técnicas)
                 </label>
               </div>
@@ -563,7 +564,7 @@ export function AutomationsClient() {
                  <label className="text-xs font-medium text-muted-foreground">Esperar</label>
                  <div className="flex gap-2">
                    <Input type="number" min={0} step={1} value={manualDelayValue} onChange={e => setManualDelayValue(e.target.value)} />
-                   <select className="h-10 rounded-md border bg-background px-3 text-sm" value={manualDelayUnit} onChange={e => setManualDelayUnit(e.target.value as DelayUnit)} aria-label="Unidad de espera manual">
+                   <select className="ui-control w-auto" value={manualDelayUnit} onChange={e => setManualDelayUnit(e.target.value as DelayUnit)} aria-label="Unidad de espera manual">
                      <option value="hours">Horas</option>
                      <option value="days">Días</option>
                    </select>
@@ -571,11 +572,11 @@ export function AutomationsClient() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Button disabled={triggering || (manualIdEnabled ? !testConvId.trim() : !selectedConversationId)} onClick={() => void triggerManual()}>
                 {triggering ? <><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Iniciando…</> : <><Play className="mr-2 h-4 w-4" /> Iniciar flujo</>}
               </Button>
-               {testResult && <span className={`text-sm font-medium ${testResult.ok ? "text-emerald-600" : "text-amber-600"}`}>{testResult.msg}</span>}
+               {testResult && <span className={`text-sm font-medium ${testResult.ok ? "text-success-text" : "text-danger-text"}`}>{testResult.msg}</span>}
             </div>
             {metrics && <p className="text-xs text-muted-foreground">{metrics.responded} respuestas de {metrics.eligible} seguimientos con 7 días completos para responder, dentro de los últimos 30 días.</p>}
           </div>

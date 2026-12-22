@@ -14,6 +14,11 @@ function PropertiesClientInner() {
     activeRole,
     activeAdvisorId,
     rolePermissions,
+    sessionReady,
+    propertiesLoading,
+    propertiesError,
+    parties,
+    partiesLoading,
     selectedProperty,
     setSelectedProperty,
     formModalOpen,
@@ -21,6 +26,11 @@ function PropertiesClientInner() {
     editingProperty,
     setEditingProperty,
     onSaveProperty,
+    onDeletePhoto,
+    onAssignOwner,
+    onRemoveOwner,
+    onCreateParty,
+    refreshProperties,
     pushToast,
   } = useInmobiliaria();
 
@@ -35,6 +45,11 @@ function PropertiesClientInner() {
         activeRole={activeRole}
         activeAdvisorId={activeAdvisorId}
         rolePermissions={rolePermissions}
+        sessionReady={sessionReady}
+        propertiesLoading={propertiesLoading}
+        propertiesError={propertiesError}
+        parties={parties}
+        partiesLoading={partiesLoading}
         selectedProperty={selectedProperty}
         onSelectProperty={setSelectedProperty}
         formModalOpen={formModalOpen}
@@ -52,6 +67,11 @@ function PropertiesClientInner() {
           setEditingProperty(null);
         }}
         onSaveProperty={onSaveProperty}
+        onDeletePhoto={onDeletePhoto}
+        onAssignOwner={onAssignOwner}
+        onRemoveOwner={onRemoveOwner}
+        onCreateParty={onCreateParty}
+        onRefreshProperties={refreshProperties}
         onNotify={pushToast}
       />
     </div>

@@ -16,6 +16,7 @@ import {
 import { MessageSquareText, Settings2, Trophy, XCircle, Calendar, Filter, Plus } from "lucide-react";
 import type { LossReason, PriorityValue, StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
+import { ApiError, apiRequest } from "@/lib/crm/property-api";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { cn } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
@@ -54,9 +55,27 @@ const CHANNEL_FILTERS = [
   { value: "tiktok", label: "TikTok" },
 ] as const;
 
-export function PipelineClient() {
+const STAGE_ACCENTS: Record<string, string> = {
+  nuevo: "var(--chart-6)",
+  contactado: "var(--chart-1)",
+  visita_agendada: "var(--chart-4)",
+  visita_realizada: "var(--chart-2)",
+  oferta: "var(--chart-3)",
+  cerrado_ganado: "var(--success)",
+  perdido: "var(--danger)",
+};
+
+function stageAccent(stage: StageDto): string {
+  return STAGE_ACCENTS[stage.stageKey ?? ""] ?? (
+    stage.kind === "won" ? "var(--success)" : stage.kind === "lost" ? "var(--danger)" : "var(--accent)"
+  );
+}
+
+export function PipelineClient({ canManageStages }: { canManageStages: boolean }) {
   const [stages, setStages] = useState<StageDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [currency, setCurrency] = useState("MXN");
   const [leads, setLeads] = useState<BoardLead[]>([]);
   const [activeLead, setActiveLead] = useState<BoardLead | null>(null);
@@ -96,10 +115,12 @@ export function PipelineClient() {
   });
 
   const refetch = useCallback(async () => {
+    setLoading(true);
     const res = await fetch("/api/pipeline/board").catch(() => null);
     if (!res?.ok) {
       // Sin esto el tablero se quedaba en blanco puro: ni columnas ni aviso.
       setLoadFailed(true);
+      setLoading(false);
       return;
     }
     const data = (await res.json()) as {
@@ -111,6 +132,7 @@ export function PipelineClient() {
     setStages(data.stages);
     setLeads(data.leads);
     setLoadFailed(false);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -122,53 +144,55 @@ export function PipelineClient() {
     setActiveLead(lead ?? null);
   }
 
-  async function moverLead(
+  /** Optimista sólo mientras espera: ante cualquier error recarga el dato real. */
+  async function actualizarLead(
+    leadId: string,
+    patch: Record<string, unknown>,
+    optimistic: (lead: BoardLead) => BoardLead
+  ): Promise<boolean> {
+    setActionError(null);
+    setLeads((prev) => prev.map((lead) => lead.id === leadId ? optimistic(lead) : lead));
+    try {
+      await apiRequest(`/api/pipeline/leads/${encodeURIComponent(leadId)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      await refetch();
+      return true;
+    } catch (cause) {
+      setActionError(
+        cause instanceof ApiError
+          ? cause.message
+          : "No se pudo guardar el cambio. Revisa tu conexión e inténtalo de nuevo."
+      );
+      await refetch();
+      return false;
+    }
+  }
+
+  function moverLead(
     leadId: string,
     overStage: string,
     loss?: { reason: LossReason; note: string }
   ) {
     const position = leads.filter((l) => l.stageId === overStage).length;
-    // Optimista + persistencia
-    setLeads((prev) =>
-      prev.map((l) => (l.id === leadId ? { ...l, stageId: overStage, position } : l))
-    );
-    await fetch(`/api/pipeline/leads/${leadId}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        stageId: overStage,
-        position,
-        ...(loss
-          ? { lossReason: loss.reason, ...(loss.note ? { lossNote: loss.note } : {}) }
-          : {}),
-      }),
-    }).catch(() => null);
-    void refetch();
+    return actualizarLead(leadId, {
+      stageId: overStage,
+      position,
+      ...(loss
+        ? { lossReason: loss.reason, ...(loss.note ? { lossNote: loss.note } : {}) }
+        : {}),
+    }, (item) => ({ ...item, stageId: overStage, position }));
   }
 
-  async function guardarMonto(leadId: string, cents: number | null) {
-    setLeads((prev) =>
-      prev.map((l) => (l.id === leadId ? { ...l, amountCents: cents } : l))
-    );
-    await fetch(`/api/pipeline/leads/${leadId}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      // Sin `stageId`: esto NO mueve la tarjeta, solo escribe el importe.
-      body: JSON.stringify({ amountCents: cents }),
-    }).catch(() => null);
-    void refetch();
+  function guardarMonto(leadId: string, cents: number | null) {
+    // Sin `stageId`: esto NO mueve la tarjeta, solo escribe el importe.
+    return actualizarLead(leadId, { amountCents: cents }, (lead) => ({ ...lead, amountCents: cents }));
   }
 
-  async function guardarPrioridad(leadId: string, priority: PriorityValue | null) {
-    setLeads((prev) =>
-      prev.map((l) => (l.id === leadId ? { ...l, priority } : l))
-    );
-    await fetch(`/api/pipeline/leads/${leadId}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ priority }),
-    }).catch(() => null);
-    void refetch();
+  function guardarPrioridad(leadId: string, priority: PriorityValue | null) {
+    return actualizarLead(leadId, { priority }, (lead) => ({ ...lead, priority }));
   }
 
   async function quitarLeadDelPipeline(leadId: string, clientName: string) {
@@ -238,52 +262,57 @@ export function PipelineClient() {
             <Button variant="outline" size="sm" onClick={() => setNuevoAbierto(true)}>
               <Plus className="h-4 w-4" /> Nuevo prospecto
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
-              <Settings2 className="h-4 w-4" /> Gestionar etapas
-            </Button>
+            {canManageStages && (
+              <Button variant="outline" size="sm" onClick={() => setManaging(true)}>
+                <Settings2 className="h-4 w-4" /> Gestionar etapas
+              </Button>
+            )}
           </div>
         }
       >
         {/* Barra de filtros: canal + fechas */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-          <div className="flex flex-wrap gap-1">
+        <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3 lg:flex-row lg:flex-wrap lg:items-center">
+          <div className="flex items-center gap-2 text-xs font-semibold text-text-2"><Filter className="h-3.5 w-3.5 text-text-3" aria-hidden="true" />Canal</div>
+          <div className="flex flex-wrap gap-1.5">
             {CHANNEL_FILTERS.map((cf) => (
               <button
                 key={cf.value}
+                type="button"
+                aria-pressed={channelFilter === cf.value}
                 onClick={() => setChannelFilter(cf.value)}
                 className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  "rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   channelFilter === cf.value
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border-strong text-muted-foreground hover:bg-accent"
+                    : "border-border-strong bg-card text-text-2 hover:bg-hover hover:text-foreground"
                 )}
               >
                 {cf.label}
               </button>
             ))}
           </div>
-          <div className="ml-auto flex items-center gap-1.5">
-            <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+          <div className="flex flex-wrap items-center gap-1.5 lg:ml-auto">
+            <Calendar className="h-3.5 w-3.5 text-text-3" aria-hidden="true" />
             <Input
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
               aria-label="Desde"
-              className="h-8 w-36 text-xs"
+              className="h-9 w-full text-xs sm:w-36"
             />
-            <span className="text-xs text-muted-foreground">—</span>
+            <span className="text-xs text-text-3">—</span>
             <Input
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
               aria-label="Hasta"
-              className="h-8 w-36 text-xs"
+              className="h-9 w-full text-xs sm:w-36"
             />
             {(channelFilter !== "all" || dateFrom || dateTo) && (
               <button
+                type="button"
                 onClick={() => { setChannelFilter("all"); setDateFrom(""); setDateTo(""); }}
-                className="text-xs text-muted-foreground underline hover:text-foreground"
+                className="rounded px-1 py-1 text-xs font-semibold text-text-2 underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Limpiar
               </button>
@@ -291,6 +320,13 @@ export function PipelineClient() {
           </div>
         </div>
       </PageHeader>
+
+      {actionError && (
+        <div role="alert" className="mx-4 mt-3 flex items-start gap-2.5 rounded-xl border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text sm:mx-6">
+          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-danger" aria-hidden="true" />
+          {actionError}
+        </div>
+      )}
 
       {/* El tablero se arrastra en horizontal; en el teléfono cada columna
           se detiene en su sitio (snap) para no quedar a medio camino. */}
@@ -301,7 +337,16 @@ export function PipelineClient() {
           onDragEnd={(e) => void onDragEnd(e)}
         >
           <div className="flex h-full gap-3">
-            {stages.length === 0 ? (
+            {loading && stages.length === 0 ? (
+              <div className="flex h-full gap-3" aria-busy="true" aria-label="Cargando pipeline">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="h-full w-72 shrink-0 overflow-hidden rounded-xl border border-border bg-subtle">
+                    <div className="border-t-[3px] border-border bg-card p-4"><div className="ui-skeleton h-4 w-2/5" /><div className="ui-skeleton mt-2 h-3 w-1/3" /></div>
+                    <div className="space-y-3 p-3"><div className="ui-skeleton h-24 w-full" /><div className="ui-skeleton h-24 w-full" /></div>
+                  </div>
+                ))}
+              </div>
+            ) : stages.length === 0 ? (
               loadFailed ? (
                 <LoadError
                   message="No se pudo leer el pipeline."
@@ -309,9 +354,7 @@ export function PipelineClient() {
                   onRetry={() => void refetch()}
                 />
               ) : (
-                <p className="p-6 text-xs text-text-3">
-                  Esta organización aún no tiene etapas configuradas.
-                </p>
+                <div className="ui-empty m-1 min-w-[280px] flex-1"><p className="text-sm font-medium text-foreground">Esta organización aún no tiene etapas configuradas.</p><p className="mt-1 text-xs text-text-3">Gestiona las etapas para comenzar a registrar oportunidades.</p></div>
               )
             ) : stages.map((stage) => (
               <StageColumn
@@ -334,11 +377,13 @@ export function PipelineClient() {
         </DndContext>
       </div>
 
-      {managing && (
+      {managing && canManageStages && (
         <StageManager
           stages={stages}
+          pipelineKey="inmobiliario"
+          canManage={canManageStages}
           onClose={() => setManaging(false)}
-          onChanged={() => void refetch()}
+          onChanged={() => refetch()}
         />
       )}
 
@@ -351,8 +396,8 @@ export function PipelineClient() {
           currency={currency}
           onClose={() => setAbiertoId(null)}
           onMoveStage={(stageId) => moverDesdeCajon(abierto.id, stageId)}
-          onAmount={(cents) => void guardarMonto(abierto.id, cents)}
-          onPriority={(p) => void guardarPrioridad(abierto.id, p)}
+          onAmount={(cents) => guardarMonto(abierto.id, cents)}
+          onPriority={(p) => guardarPrioridad(abierto.id, p)}
           onArchive={() => quitarLeadDelPipeline(abierto.id, abierto.contact.name)}
         />
       )}
@@ -365,13 +410,13 @@ export function PipelineClient() {
           priority={editandoMonto.priority}
           onPriorityChange={(p) => {
             setEditandoMonto({ ...editandoMonto, priority: p });
-            void guardarPrioridad(editandoMonto.id, p);
+            return guardarPrioridad(editandoMonto.id, p);
           }}
           onCancel={() => setEditandoMonto(null)}
-          onSave={(cents) => {
-            const leadId = editandoMonto.id;
-            setEditandoMonto(null);
-            void guardarMonto(leadId, cents);
+          onSave={async (cents) => {
+            const saved = await guardarMonto(editandoMonto.id, cents);
+            if (saved) setEditandoMonto(null);
+            return saved;
           }}
         />
       )}
@@ -441,28 +486,33 @@ function StageColumn({
   onOpen: (lead: BoardLead) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
+  const accent = stageAccent(stage);
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        "flex h-full w-64 shrink-0 snap-start flex-col rounded-lg border border-border-strong bg-subtle transition-[box-shadow,border-color]",
-        isOver && "border-brand ring-[3px] ring-brand-soft"
+        "flex h-full min-h-[420px] w-72 shrink-0 snap-start flex-col overflow-hidden rounded-xl border bg-subtle shadow-xs transition-[border-color,box-shadow,background-color]",
+        isOver ? "border-primary bg-primary-tint ring-[3px] ring-primary-soft" : "border-border"
       )}
     >
-      <div className="flex items-center justify-between px-3 py-2.5">
-        <span className="flex items-center gap-1.5 text-[13.5px] font-bold tracking-tight">
-          {stage.kind === "won" && <Trophy className="h-3.5 w-3.5 text-primary" />}
-          {stage.kind === "lost" && (
-            <XCircle className="h-3.5 w-3.5 text-muted-foreground" />
-          )}
-          {stage.name}
-        </span>
-        <span className="rounded-full border border-border-strong bg-background px-2 py-0.5 font-mono text-[11px] text-text-3">
-          {leads.length}
-        </span>
-      </div>
-      <div className="flex-1 space-y-2 overflow-y-auto p-2">
-        {leads.map((lead) => (
+      <header className="shrink-0 border-t-[3px] px-3 py-3" style={{ borderTopColor: accent, backgroundColor: `color-mix(in srgb, ${accent} 9%, var(--bg))` }}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold tracking-tight text-foreground">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: accent }} aria-hidden="true" />
+            {stage.kind === "won" && <Trophy className="h-3.5 w-3.5 shrink-0 text-success-text" aria-hidden="true" />}
+            {stage.kind === "lost" && <XCircle className="h-3.5 w-3.5 shrink-0 text-danger-text" aria-hidden="true" />}
+            <span className="truncate">{stage.name}</span>
+          </span>
+          <span className="shrink-0 rounded-full border border-border bg-card px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-text-2">{leads.length}</span>
+        </div>
+      </header>
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5">
+        {leads.length === 0 ? (
+          <div className={cn("flex h-28 flex-col items-center justify-center rounded-lg border border-dashed px-4 text-center", isOver ? "border-primary bg-card text-primary-text" : "border-border-strong bg-card text-text-3")}>
+            <p className="text-xs font-medium">{isOver ? "Suelta para mover el trato" : "Sin tratos"}</p>
+            <p className="mt-1 text-[11px] text-text-3">{isOver ? "Se moverá a esta etapa" : "Arrastra una tarjeta aquí"}</p>
+          </div>
+        ) : leads.map((lead) => (
           <DraggableLead
             key={lead.id}
             lead={lead}
@@ -483,16 +533,16 @@ function StageFooter({ leads, currency }: { leads: BoardLead[]; currency: string
   const conMonto = leads.length - sinMonto - otraMoneda;
 
   return (
-    <div className="border-t px-3 py-2 text-[11px]">
+    <div className="shrink-0 border-t border-border bg-card px-3 py-2.5 text-[11px]">
       {conMonto === 0 ? (
         // Un "$0.00" aquí se lee como un error del sistema, no como un dato.
-        <p className="text-muted-foreground">Sin montos capturados</p>
+        <p className="text-text-3">Sin montos capturados</p>
       ) : (
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-muted-foreground">
+          <span className="text-text-3">
             Total{sinMonto > 0 ? ` · ${sinMonto} sin monto` : ""}
           </span>
-          <span className="font-semibold tabular-nums">
+          <span className="font-semibold tabular-nums text-foreground">
             {formatMoneyCents(totalCents, currency)}
           </span>
         </div>
@@ -542,7 +592,10 @@ function DraggableLead({
         }
       }}
       aria-label={`Abrir el trato de ${lead.contact.name}`}
-      className={cn(isDragging && "opacity-40")}
+      className={cn(
+        "cursor-grab rounded-xl transition-[opacity,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-subtle active:cursor-grabbing",
+        isDragging && "opacity-40"
+      )}
     >
       <LeadCard lead={lead} currency={currency} onEditAmount={onEditAmount} />
     </div>
@@ -563,8 +616,8 @@ function LeadCard({
   return (
     <div
       className={cn(
-        "cursor-grab rounded-md border border-border-strong bg-card p-3 shadow-sm transition-shadow hover:shadow-md",
-        overlay && "rotate-2 shadow-pop"
+        "cursor-grab rounded-xl border border-border bg-card p-3 shadow-xs transition-[border-color,box-shadow,transform] hover:border-border-strong hover:shadow-sm",
+        overlay && "rotate-2 border-primary-soft shadow-pop"
       )}
     >
       <div className="flex items-center gap-2.5">
@@ -580,7 +633,7 @@ function LeadCard({
             <Badge variant="outline" className="text-[10px]">
               {CHANNEL_LABEL[lead.channel as Channel] ?? lead.channel}
             </Badge>
-            <p className="truncate text-[11px] text-muted-foreground">
+            <p className="truncate text-[11px] text-text-3">
               {lead.lastActivityAt
                 ? `Actividad: ${formatTime(lead.lastActivityAt)}`
                 : "Sin actividad"}
@@ -593,7 +646,7 @@ function LeadCard({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             aria-label="Abrir conversación"
-            className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="rounded-md p-1 text-text-3 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MessageSquareText className="h-4 w-4" />
           </Link>
@@ -611,7 +664,7 @@ function LeadCard({
             onEditAmount(lead);
           }}
           className={cn(
-            "mt-1.5 w-full rounded px-1 py-0.5 text-right text-xs tabular-nums hover:bg-accent",
+            "mt-2 w-full rounded-md px-1 py-1 text-right text-xs tabular-nums transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             lead.amountCents === null
               ? "text-text-3"
               : "font-semibold text-foreground"

@@ -43,7 +43,7 @@ export function FunnelSection({ title, stages, hint }: { title: string; stages: 
               type="button"
               onClick={() => setSelected(selected === i + 1 ? null : i + 1)}
               className={`rounded-md border p-2 text-center transition-colors ${
-                selected === i + 1 ? "border-primary bg-primary/10" : "hover:bg-accent"
+                selected === i + 1 ? "border-primary bg-primary-tint" : "hover:bg-accent"
               }`}
             >
               <p className="text-lg font-bold tabular-nums">{rate != null ? `${rate.toFixed(0)}%` : "N/D"}</p>

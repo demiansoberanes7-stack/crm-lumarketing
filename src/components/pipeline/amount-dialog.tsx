@@ -29,14 +29,36 @@ export function AmountDialog({
   currency: string;
   amountCents: number | null;
   priority: PriorityValue | null;
-  /** Se guarda al instante: es un clic, no un formulario. */
-  onPriorityChange: (value: PriorityValue | null) => void;
+  /** Se guarda al instante; false mantiene el diálogo abierto para corregir. */
+  onPriorityChange: (value: PriorityValue | null) => Promise<boolean>;
   onCancel: () => void;
-  onSave: (cents: number | null) => void;
+  onSave: (cents: number | null) => Promise<boolean>;
 }) {
   const [texto, setTexto] = useState(
     amountCents === null ? "" : (amountCents / 100).toFixed(2)
   );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function changePriority(value: PriorityValue | null) {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    const saved = await onPriorityChange(value);
+    if (!saved) setError("No se pudo guardar la prioridad. Inténtalo de nuevo.");
+    setSaving(false);
+  }
+
+  async function save() {
+    if (saving || invalido) return;
+    setSaving(true);
+    setError(null);
+    const saved = await onSave(parsed);
+    if (!saved) {
+      setError("No se pudo guardar el monto. Inténtalo de nuevo.");
+      setSaving(false);
+    }
+  }
   const parsed = texto.trim() ? parseMoneyToCents(texto) : null;
   const invalido = texto.trim().length > 0 && parsed === null;
 
@@ -78,16 +100,18 @@ export function AmountDialog({
         <div className="mt-4">
           <p className="text-xs font-medium">Prioridad</p>
           <div className="mt-1.5">
-            <PriorityPicker value={priority} onChange={onPriorityChange} />
+            <PriorityPicker value={priority} onChange={(value) => void changePriority(value)} />
           </div>
         </div>
 
+        {error && <p role="alert" className="mt-3 text-xs text-danger-text">{error}</p>}
+
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onCancel}>
+          <Button variant="ghost" disabled={saving} onClick={onCancel}>
             Cancelar
           </Button>
-          <Button disabled={invalido} onClick={() => onSave(parsed)}>
-            Guardar
+          <Button disabled={invalido || saving} onClick={() => void save()}>
+            {saving ? "Guardando…" : "Guardar"}
           </Button>
         </div>
       </div>

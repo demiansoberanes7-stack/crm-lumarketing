@@ -1,3 +1,10 @@
+import { DEFAULT_ROLE_PERMISSIONS } from "@/lib/crm/permissions";
+import type {
+  ModuleId,
+  PermissionAction,
+  RolePermissionsMatrix,
+} from "@/types/crm";
+
 export const ACCIONES = ["ver", "crear", "editar", "borrar", "exportar", "asignar"] as const;
 export type Accion = (typeof ACCIONES)[number];
 
@@ -22,6 +29,9 @@ export type RolLumark = "administrador" | "asesor";
 export type SesionAutorizacion = {
   userId: string;
   role: string;
+  organizationId?: string;
+  /** Matriz efectiva cargada desde PostgreSQL. Ausente sólo en pruebas unitarias. */
+  permissions?: RolePermissionsMatrix;
 };
 
 export type ContextoPropiedad = {
@@ -44,24 +54,67 @@ export function normalizarRol(role: string): RolLumark | null {
   }
 }
 
+const RECURSO_MODULE: Record<Recurso, ModuleId> = {
+  propiedad: "propiedades",
+  foto: "propiedades",
+  etiqueta: "propiedades",
+  cliente: "prospectos",
+  lead: "prospectos",
+  visita: "agenda",
+  renta: "rentas",
+  contrato: "rentas",
+  expediente: "expedientes",
+  reporte: "reportes",
+  usuario: "roles",
+  configuracion: "configuracion",
+};
+
+const ACCION_PERMISSION: Record<Accion, PermissionAction> = {
+  ver: "view",
+  crear: "create",
+  editar: "edit",
+  borrar: "delete",
+  exportar: "view",
+  asignar: "assign",
+};
+
 /**
- * Política de servidor inicial. La pertenencia a organización y la asignación
- * deben comprobarse con datos de servidor; este helper nunca sustituye scoped().
+ * Autorización de módulo/acción. El owner siempre conserva el control del
+ * negocio; el resto de roles usa la matriz efectiva de la sesión. La posesión
+ * del recurso y el tenant siguen comprobándose en el servicio correspondiente.
  */
+export function tienePermiso(
+  sesion: SesionAutorizacion,
+  modulo: ModuleId,
+  accion: PermissionAction,
+): boolean {
+  const rol = normalizarRol(sesion.role);
+  if (!rol || !sesion.userId) return false;
+  if (sesion.role.trim().toLowerCase() === "owner") return true;
+
+  const matrix = sesion.permissions ?? DEFAULT_ROLE_PERMISSIONS;
+  return Boolean(matrix[rol]?.[modulo]?.[accion]);
+}
+
+/** Adaptador histórico usado por los servicios de propiedades. */
 export function puede(
   sesion: SesionAutorizacion,
   accion: Accion,
   recurso: Recurso,
-  propiedad?: ContextoPropiedad
+  propiedad?: ContextoPropiedad,
 ): boolean {
-  const rol = normalizarRol(sesion.role);
-  if (!rol || !sesion.userId) return false;
-  if (rol === "administrador") return true;
+  const modulo = RECURSO_MODULE[recurso];
+  if (!tienePermiso(sesion, modulo, ACCION_PERMISSION[accion])) return false;
 
-  if (recurso !== "propiedad" || !propiedad) return false;
-
-  const asignada = propiedad.asignadoAUserId === sesion.userId;
-  if (accion === "ver") return propiedad.estado === "activa" || asignada;
-  if (accion === "editar") return asignada;
-  return false;
+  if (modulo === "propiedades" && normalizarRol(sesion.role) === "asesor") {
+    if ((ACCION_PERMISSION[accion] === "view" || ACCION_PERMISSION[accion] === "edit") && !propiedad) {
+      return false;
+    }
+    if (propiedad) {
+      const asignada = propiedad.asignadoAUserId === sesion.userId;
+      if (ACCION_PERMISSION[accion] === "view") return propiedad.estado === "activa" || asignada;
+      if (ACCION_PERMISSION[accion] === "edit") return asignada;
+    }
+  }
+  return true;
 }

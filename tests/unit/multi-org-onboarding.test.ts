@@ -158,6 +158,9 @@ describe("provisionOrganization", () => {
       expect(rows.every((r) => r.organizationId === organizationId)).toBe(true);
     }
     expect(rowsInsertedInto(schema.pipelineStage)).toHaveLength(6);
+    expect(rowsInsertedInto(schema.pipelineStage).map((s) => s.stageKey)).toEqual([
+      "nuevo", "en_conversacion", "interesado", "calificado", "cliente", "perdido",
+    ]);
   });
 
   it("el slug repetido pasa al siguiente candidato", async () => {

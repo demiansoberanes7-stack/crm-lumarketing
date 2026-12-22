@@ -486,14 +486,14 @@ export function BroadcastsClient() {
       {(error || notice) && (
         <div
           role={error ? "alert" : "status"}
-          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${error ? "border-red-500/30 bg-red-500/5 text-red-700" : "border-emerald-500/30 bg-emerald-500/5 text-emerald-700"}`}
+          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${error ? "border-danger-soft bg-danger-tint text-danger-text" : "border-success-soft bg-success-tint text-success-text"}`}
         >
           <span>{error ?? notice}</span>
           <button
             type="button"
             aria-label="Cerrar aviso"
             onClick={() => { setError(null); setNotice(null); }}
-            className="rounded p-0.5 hover:bg-black/5"
+            className="rounded p-1 text-current hover:bg-hover"
           >
             <X className="h-4 w-4" />
           </button>
@@ -501,14 +501,14 @@ export function BroadcastsClient() {
       )}
 
       {accountsFailed && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-lg border border-warning-soft bg-warning-tint px-4 py-3 text-sm text-warning-text">
           No se pudieron leer las cuentas de correo. Sin remitente no se puede crear una campaña;
           reintenta con «Actualizar».
         </div>
       )}
 
       {!accountsFailed && accounts.length === 0 && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-lg border border-warning-soft bg-warning-tint px-4 py-3 text-sm text-warning-text">
           No hay cuentas de correo configuradas. Agrega una en{" "}
           <a className="font-medium underline" href="/inbox">Bandeja → Correo</a> y vuelve aquí.
         </div>
@@ -530,7 +530,7 @@ export function BroadcastsClient() {
             <label className="block space-y-1.5 text-sm font-medium">
               Cuenta remitente
               <select
-                className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                className="ui-control"
                 value={senderAccountId}
                 onChange={(event) => setSenderAccountId(event.target.value)}
                 aria-label="Cuenta remitente"
@@ -556,7 +556,7 @@ export function BroadcastsClient() {
             <label className="block space-y-1.5 text-sm font-medium">
               Plantilla HTML (opcional)
               <select
-                className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground"
+                className="ui-control"
                 value={templateId}
                 onChange={(event) => void chooseTemplate(event.target.value)}
                 disabled={templateBusy}
@@ -574,7 +574,7 @@ export function BroadcastsClient() {
               <p className="-mt-2 text-[11px] text-muted-foreground">Cargando plantilla…</p>
             )}
             {templatesFailed && (
-              <p className="-mt-2 text-[11px] text-amber-700">
+              <p className="-mt-2 text-[11px] text-warning-text">
                 No se pudieron leer las plantillas guardadas.{" "}
                 <button type="button" className="underline" onClick={() => void loadTemplates()}>Reintentar</button>
               </p>
@@ -661,7 +661,7 @@ export function BroadcastsClient() {
             </div>
 
             {audienceFailed && (
-              <p className="text-xs text-amber-700">
+              <p className="text-xs text-warning-text">
                 No se pudieron contar los contactos ni los remitentes.{" "}
                 <button type="button" className="underline" onClick={() => void loadAudience()}>Reintentar</button>
               </p>
@@ -691,7 +691,7 @@ export function BroadcastsClient() {
                   ref={fileInput}
                   type="file"
                   accept=".xlsx,.csv,.tsv,.txt"
-                  className="block w-full cursor-pointer rounded-md border bg-background px-3 py-2 text-xs file:mr-3 file:rounded file:border-0 file:bg-brand-tint file:px-2 file:py-1 file:text-brand-text"
+                  className="ui-control h-auto cursor-pointer px-3 py-2 text-xs file:mr-3 file:rounded file:border-0 file:bg-primary-tint file:px-2 file:py-1 file:text-primary-text"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     if (file) void uploadFile(file);
@@ -705,10 +705,10 @@ export function BroadcastsClient() {
                       <FileSpreadsheet className="h-3.5 w-3.5" /> {upload.filename}: {upload.count} correos
                     </p>
                     {upload.rowsWithoutEmail > 0 && (
-                      <p className="text-amber-700">{upload.rowsWithoutEmail} fila(s) sin correo se ignoraron.</p>
+                      <p className="text-warning-text">{upload.rowsWithoutEmail} fila(s) sin correo se ignoraron.</p>
                     )}
                     {upload.overLimit && (
-                      <p className="text-red-700">Supera el límite de {upload.limit} correos por campaña.</p>
+                      <p className="text-danger-text">Supera el límite de {upload.limit} correos por campaña.</p>
                     )}
                     <ListSummary count={upload.count} limit={upload.limit} sample={sample} />
                   </div>
@@ -753,7 +753,7 @@ export function BroadcastsClient() {
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">Guardadas ({templates.length})</h3>
             {templatesFailed ? (
-              <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800">
+              <p className="rounded-lg border border-warning-soft bg-warning-tint px-3 py-2 text-xs text-warning-text">
                 No se pudo leer la lista de plantillas.{" "}
                 <button type="button" className="underline" onClick={() => void loadTemplates()}>Reintentar</button>
               </p>
@@ -841,7 +841,7 @@ export function BroadcastsClient() {
                 ref={tplFileInput}
                 type="file"
                 accept=".html,.htm,text/html"
-                className="block w-full cursor-pointer rounded-md border bg-background px-3 py-2 text-xs file:mr-3 file:rounded file:border-0 file:bg-brand-tint file:px-2 file:py-1 file:text-brand-text"
+                className="ui-control h-auto cursor-pointer px-3 py-2 text-xs file:mr-3 file:rounded file:border-0 file:bg-primary-tint file:px-2 file:py-1 file:text-primary-text"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) void loadTemplateFile(file);
@@ -907,7 +907,7 @@ export function BroadcastsClient() {
             onRetry={() => void refresh()}
           />
         ) : campaigns.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+          <div className="ui-empty p-8 text-sm text-muted-foreground">
             Todavía no hay campañas de correo.
           </div>
         ) : campaigns.map((campaign) => {
@@ -919,12 +919,12 @@ export function BroadcastsClient() {
             ? Math.round(((campaign.sentCount + campaign.failedCount + campaign.skippedCount) / campaign.recipientCount) * 100)
             : 0;
           return (
-            <article key={campaign.id} className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+            <article key={campaign.id} className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-semibold">{campaign.name}</h3>
-                    <span className={`rounded-full border px-2 py-0.5 text-xs ${campaign.status === "sending" ? "border-blue-500/30 bg-blue-500/10 text-blue-700" : campaign.status === "completed" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" : "border-border bg-subtle text-muted-foreground"}`}>
+                    <span className={`rounded-full border px-2 py-0.5 text-xs ${campaign.status === "sending" ? "border-info-soft bg-info-tint text-info-text" : campaign.status === "completed" ? "border-success-soft bg-success-tint text-success-text" : "border-border bg-subtle text-muted-foreground"}`}>
                       {statusLabels[campaign.status] ?? campaign.status}
                     </span>
                   </div>
@@ -935,7 +935,7 @@ export function BroadcastsClient() {
                     {new Date(campaign.createdAt).toLocaleString("es-MX")}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {(campaign.status === "draft" || campaign.status === "paused") && (
                     <Button size="sm" onClick={() => void setCampaignState(campaign, "start")}>
                       <Play className="mr-1.5 h-3.5 w-3.5" /> {campaign.status === "paused" ? "Reanudar" : "Enviar"}
@@ -949,14 +949,14 @@ export function BroadcastsClient() {
                 </div>
               </div>
               {campaign.status === "sending" && (
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-subtle">
-                  <div className="h-full rounded-full bg-brand-text transition-all" style={{ width: `${progress}%` }} />
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-panel">
+                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
                 </div>
               )}
               <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Metric label="Enviados" value={campaign.sentCount} icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />} />
+                <Metric label="Enviados" value={campaign.sentCount} icon={<CheckCircle2 className="h-3.5 w-3.5 text-success-text" />} />
                 <Metric label="Pendientes" value={pending} />
-                <Metric label="Fallidos" value={campaign.failedCount} icon={campaign.failedCount > 0 ? <AlertCircle className="h-3.5 w-3.5 text-red-600" /> : undefined} />
+                <Metric label="Fallidos" value={campaign.failedCount} icon={campaign.failedCount > 0 ? <AlertCircle className="h-3.5 w-3.5 text-danger-text" /> : undefined} />
                 <Metric label="Omitidos" value={campaign.skippedCount} />
               </div>
             </article>
@@ -975,8 +975,8 @@ function AudienceOption(input: {
   count: number | null;
 }) {
   return (
-    <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition ${input.checked ? "border-brand-text/40 bg-background" : "border-transparent hover:bg-background/60"}`}>
-      <input type="radio" className="mt-1" checked={input.checked} onChange={input.onSelect} />
+    <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${input.checked ? "border-primary bg-primary-tint text-foreground" : "border-transparent text-text-2 hover:bg-hover"}`}>
+      <input type="radio" className="mt-1 accent-primary" checked={input.checked} onChange={input.onSelect} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center justify-between gap-2">
           <span className="font-medium">{input.title}</span>
@@ -992,8 +992,8 @@ function AudienceOption(input: {
 
 function ListSummary({ count, limit, sample }: { count: number; limit: number; sample: Recipient[] }) {
   return (
-    <div className="rounded-md border bg-background px-3 py-2 text-xs">
-      <p className={count > limit ? "font-medium text-red-700" : "font-medium"}>
+    <div className="rounded-md border border-border bg-card px-3 py-2 text-xs">
+      <p className={count > limit ? "font-medium text-danger-text" : "font-medium"}>
         {count} correo(s) válido(s){count > limit ? ` · máximo ${limit}` : ""}
       </p>
       {sample.length > 0 && (
@@ -1011,7 +1011,7 @@ function ListSummary({ count, limit, sample }: { count: number; limit: number; s
  */
 function TemplatePreview({ html, title }: { html: string; title: string }) {
   return (
-    <div className="overflow-hidden rounded-lg border bg-white">
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
       <div className="flex items-center justify-between gap-2 border-b bg-subtle px-3 py-1.5 text-[11px] text-muted-foreground">
         <span className="truncate">{title}</span>
         <span className="shrink-0">Vista previa aislada · sin scripts</span>
@@ -1020,7 +1020,7 @@ function TemplatePreview({ html, title }: { html: string; title: string }) {
         title={title}
         sandbox=""
         srcDoc={withSampleRecipient(html)}
-        className="h-72 w-full"
+        className="h-64 w-full bg-card sm:h-72"
       />
     </div>
   );

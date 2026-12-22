@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { normalizarRol } from "@/server/permisos/policy";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("reportes", "view",async (session) => {
   const rol = normalizarRol(session.role);
   if (!rol) return apiError(403, "forbidden", "Sin permiso");
   const orgId = session.organizationId;

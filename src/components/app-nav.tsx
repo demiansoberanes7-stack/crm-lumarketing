@@ -14,6 +14,7 @@ import {
 } from "@/config/nav";
 import { BrandLogo } from "@/components/brand-mark";
 import { APP_VERSION, BUILD_COMMIT, versionLabel } from "@/lib/version";
+import type { RolePermissionsMatrix } from "@/types/crm";
 
 /**
  * Preferencia del lateral en escritorio. Vive en localStorage y no en cookie a
@@ -31,12 +32,12 @@ const COLLAPSE_KEY = "lumark.nav.collapsed";
  */
 function navItemClass(active: boolean, collapsed: boolean) {
   return cn(
-    "group relative flex items-center rounded-lg text-[13.5px] font-semibold transition-colors duration-200",
+    "group relative flex items-center rounded-lg text-[13.5px] font-semibold transition-[color,background-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-subtle",
     collapsed
       ? "min-h-10 gap-[10px] px-2.5 py-2 lg:min-h-11 lg:w-11 lg:justify-center lg:px-0"
       : "min-h-10 gap-[10px] px-2.5 py-2",
     active
-      ? "bg-brand-tint text-foreground"
+      ? "bg-brand-tint text-brand-text ring-1 ring-inset ring-brand-soft"
       : "text-text-2 hover:bg-accent hover:text-foreground"
   );
 }
@@ -74,6 +75,7 @@ export function AppNav({
   userName,
   avatar: initialAvatar,
   role,
+  permissions,
   commit,
   agenda,
   unread,
@@ -87,6 +89,7 @@ export function AppNav({
   /** Icono elegido por el usuario; null = iniciales. */
   avatar?: string | null;
   role: string;
+  permissions: RolePermissionsMatrix;
   /**
    * Commit resuelto en el servidor. Gana al de build porque puede venir de la
    * plataforma cuando quien construyó no lo pasó como build-arg.
@@ -176,7 +179,10 @@ export function AppNav({
   const sha = commit || BUILD_COMMIT;
   // El menú de ESTA instancia, agrupado: «Citas» solo existe donde la agenda
   // está encendida; sin la bandera, /bookings responde 404.
-  const sections = useMemo(() => navSectionsFor({ agenda }), [agenda]);
+  const sections = useMemo(
+    () => navSectionsFor({ agenda }, { role, permissions }),
+    [agenda, role, permissions],
+  );
 
   return (
     <aside
@@ -208,7 +214,7 @@ export function AppNav({
         <button
           onClick={onClose}
           aria-label="Cerrar el menú"
-          className="-ml-1 rounded-md p-1.5 text-text-3 hover:bg-accent hover:text-foreground lg:hidden"
+          className="-ml-1 rounded-md p-1.5 text-text-3 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
         >
           <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </button>

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import {
   dismissProspect,
   prospectTargetOf,
@@ -16,9 +16,9 @@ export const dynamic = "force-dynamic";
  * siquiera hay contacto que borrar—, así que el historial de un cliente nunca
  * se pierde por limpiar la lista.
  *
- * `withAuth`, no `withOwner`: archivar y descartar gente es parte del trabajo
- * diario de cualquier miembro, igual que `PATCH /api/contacts/[id]` con
- * `archived`.
+ * `withPermission`, no `withOwner`: archivar y descartar gente es parte del
+ * trabajo diario de cualquier miembro con edición de prospectos, igual que
+ * `PATCH /api/contacts/[id]` con `archived`.
  */
 const bodySchema = z.object({
   contactId: z.string().trim().max(255).nullish(),
@@ -37,7 +37,7 @@ async function targetOf(body: z.infer<typeof bodySchema>) {
   return { target } as const;
 }
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("prospectos", "edit",async (session, req: Request) => {
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;
   const parsed = await targetOf(body.data);
@@ -52,7 +52,7 @@ export const POST = withAuth(async (session, req: Request) => {
  * garantizado por los intermediarios. La dirección va codificada —`?email=`
  * admite `@` y `.`, pero no cualquier carácter—.
  */
-export const DELETE = withAuth(async (session, req: Request) => {
+export const DELETE = withPermission("prospectos", "edit",async (session, req: Request) => {
   const url = new URL(req.url);
   const parsed = await targetOf({
     contactId: url.searchParams.get("contactId"),

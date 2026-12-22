@@ -437,7 +437,7 @@ export function QuoteDetail({
                 size="sm"
                 variant="outline"
                 disabled={statusBusy}
-                className="border-emerald-500 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
+                className="border-success-soft text-success-text hover:bg-success-tint hover:text-success-text"
                 onClick={() => void updateStatus("accepted")}
               >
                 <CheckCircle className="mr-1 h-3.5 w-3.5" /> Aprobar
@@ -446,7 +446,7 @@ export function QuoteDetail({
                 size="sm"
                 variant="outline"
                 disabled={statusBusy}
-                className="border-red-500 text-red-600 hover:bg-red-50 hover:text-red-700"
+                className="border-danger-soft text-danger-text hover:bg-danger-tint hover:text-danger-text"
                 onClick={() => void updateStatus("rejected")}
               >
                 <XCircle className="mr-1 h-3.5 w-3.5" /> Rechazar
@@ -543,7 +543,7 @@ export function QuoteDetail({
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   id="quote-chat"
-                  className="h-9 max-w-full flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                  className="ui-control h-9 max-w-full flex-1"
                   value={chatId}
                   onChange={(e) => setChatId(e.target.value)}
                 >
@@ -596,7 +596,7 @@ export function QuoteDetail({
               </div>
             )}
             {selectedChat && !selectedChat.windowOpen && selectedChat.channel !== "whatsapp" && (
-              <p className="text-xs text-amber-600">
+              <p className="text-xs text-warning-text">
                 {selectedChat.channel === "tiktok"
                   ? "Pasaron 48 horas desde el último mensaje. TikTok requiere que el cliente vuelva a escribir para abrir otra ventana de respuesta."
                   : `Pasaron 7 días desde el último mensaje. ${CHANNEL_LABEL[selectedChat.channel as Channel]} ya no admite la respuesta con etiqueta de agente humano; pide al cliente que vuelva a escribir.`}

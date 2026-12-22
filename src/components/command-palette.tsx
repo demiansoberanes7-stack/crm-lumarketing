@@ -3,22 +3,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
-import { NAV_FOOTER, navItemsFor } from "@/config/nav";
+import { navFooterItemsFor, navItemsFor } from "@/config/nav";
 import { cn } from "@/lib/utils";
+import type { RolePermissionsMatrix } from "@/types/crm";
 
 /**
  * Paleta de comandos ⌘K / Ctrl+K, sin dependencias: filtra las rutas del nav
  * y navega con Enter o clic. `onOpenChange` deja que la cabecera pinte el
  * botón que la invoca.
  */
-export function CommandPalette({ open, agenda, onOpenChange }: { open: boolean; agenda: boolean; onOpenChange: (open: boolean) => void }) {
+export function CommandPalette({ open, agenda, role, permissions, onOpenChange }: { open: boolean; agenda: boolean; role: string; permissions: RolePermissionsMatrix; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const items = useMemo(() => [...navItemsFor({ agenda }), ...NAV_FOOTER], [agenda]);
+  const items = useMemo(
+    () => [
+      ...navItemsFor({ agenda }, { role, permissions }),
+      ...navFooterItemsFor({ role, permissions }),
+    ],
+    [agenda, role, permissions],
+  );
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;

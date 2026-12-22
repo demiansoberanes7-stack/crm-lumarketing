@@ -2,11 +2,13 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { BookingTabsClient } from "@/components/inmobiliaria/booking-tabs-client";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { requirePageAccess } from "@/lib/auth/page-access";
 
 export const dynamic = "force-dynamic";
 
-export default function BookingsPage() {
+export default async function BookingsPage() {
   if (!agendaEnabled()) notFound();
+  await requirePageAccess("agenda");
   return (
     <div className="flex h-full flex-col">
       <PageHeader

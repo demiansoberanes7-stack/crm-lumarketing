@@ -1,6 +1,7 @@
 import type {
   Advisor,
   Conversation,
+  Currency,
   Dossier,
   Lead,
   ModuleId,
@@ -25,6 +26,7 @@ export interface PropertyFilterCriteria {
   neighborhood: string;
   status: 'Todos' | PropertyStatus;
   advisorId: string;
+  currency?: Currency;
   minPrice?: number;
   maxPrice?: number;
   sortBy: 'recent' | 'price-asc' | 'price-desc' | 'area-desc';
@@ -86,7 +88,7 @@ export function canEditProperty(
 ): boolean {
   if (!hasPermission(matrix, role, 'propiedades', 'edit')) return false;
   if (role === 'administrador') return true;
-  return property.advisorId === activeAdvisorId;
+  return property.assignments.some((assignment) => assignment.userId === activeAdvisorId);
 }
 
 export function filterProperties(
@@ -96,27 +98,40 @@ export function filterProperties(
   activeAdvisorId: string,
 ): Property[] {
   const q = filters.query.trim().toLowerCase();
+  const listingStatus: Record<Property['listings'][number]['status'], PropertyStatus> = {
+    borrador: 'Borrador',
+    activa: 'Disponible',
+    apartada: 'Apartada',
+    vendida: 'Vendida',
+    rentada: 'Rentada',
+    retirada: 'Retirada',
+  };
+
+  const priceOf = (property: Property) => {
+    const listing = property.listings.find((item) => item.currency === (filters.currency ?? property.currency))
+      ?? property.listings[0];
+    return listing ? listing.priceCents / 100 : property.priceMXN;
+  };
 
   const filtered = properties.filter((prop) => {
-    // Role-based visibility: Asesor sees active inventory + own assigned properties (including drafts)
+    const isOwn = prop.assignments.some((assignment) => assignment.userId === activeAdvisorId);
     if (role === 'asesor') {
-      const isOwn = prop.advisorId === activeAdvisorId;
-      const isActiveMarket = prop.status !== 'Borrador';
-      if (!isOwn && !isActiveMarket) return false;
+      const hasActiveListing = prop.listings.some((listing) => listing.status === 'activa' || listing.status === 'apartada');
+      if (!isOwn && !hasActiveListing) return false;
     }
 
-    if (filters.operation !== 'Todas' && prop.operation !== filters.operation) return false;
+    if (filters.operation !== 'Todas' && !prop.listings.some((listing) => listing.operation === filters.operation)) return false;
     if (filters.type !== 'Todos' && prop.type !== filters.type) return false;
     if (filters.city !== 'Todas' && prop.city !== filters.city) return false;
     if (filters.neighborhood !== 'Todas' && prop.neighborhood !== filters.neighborhood) return false;
-    if (filters.status !== 'Todos' && prop.status !== filters.status) return false;
-    if (filters.advisorId !== 'Todos' && prop.advisorId !== filters.advisorId) return false;
-    if (typeof filters.minPrice === 'number' && !Number.isNaN(filters.minPrice) && prop.priceMXN < filters.minPrice) {
-      return false;
-    }
-    if (typeof filters.maxPrice === 'number' && !Number.isNaN(filters.maxPrice) && prop.priceMXN > filters.maxPrice) {
-      return false;
-    }
+    if (filters.status !== 'Todos' && !prop.listings.some((listing) => listingStatus[listing.status] === filters.status)) return false;
+    if (filters.advisorId !== 'Todos' && !prop.assignments.some((assignment) => assignment.userId === filters.advisorId)) return false;
+
+    // Nunca se comparan importes de divisas distintas. El selector de moneda
+    // define qué publicación participa en el filtro de precio.
+    const price = priceOf(prop);
+    if (typeof filters.minPrice === 'number' && !Number.isNaN(filters.minPrice) && price < filters.minPrice) return false;
+    if (typeof filters.maxPrice === 'number' && !Number.isNaN(filters.maxPrice) && price > filters.maxPrice) return false;
 
     if (q) {
       const haystack = `${prop.code} ${prop.title} ${prop.city} ${prop.neighborhood} ${prop.address} ${prop.type}`.toLowerCase();
@@ -125,13 +140,12 @@ export function filterProperties(
     return true;
   });
 
-  const sorted = [...filtered];
-  sorted.sort((a, b) => {
+  return [...filtered].sort((a, b) => {
     switch (filters.sortBy) {
       case 'price-asc':
-        return a.priceMXN - b.priceMXN;
+        return priceOf(a) - priceOf(b);
       case 'price-desc':
-        return b.priceMXN - a.priceMXN;
+        return priceOf(b) - priceOf(a);
       case 'area-desc':
         return b.areaM2 - a.areaM2;
       case 'recent':
@@ -139,8 +153,6 @@ export function filterProperties(
         return b.createdAt.localeCompare(a.createdAt);
     }
   });
-
-  return sorted;
 }
 
 export function scopeLeadsByRole(
@@ -295,13 +307,19 @@ export function calculateDashboardSummary(params: {
     .reduce((acc, l) => acc + l.potentialValueMXN, 0);
 
   const advisorRanking = advisors
-    .filter((a) => a.role === 'asesor' || a.closedDealsQuarter > 0)
-    .map((advisor) => ({
-      advisor,
-      closedCount: advisor.closedDealsQuarter,
-      volumeMXN: advisor.monthlyVolumeMXN,
-    }))
-    .sort((a, b) => b.volumeMXN - a.volumeMXN);
+    .map((advisor) => {
+      const closed = scopedLeads.filter(
+        (lead) => lead.advisorId === advisor.id && lead.stage === 'Cerrado ganado',
+      );
+      const volumeMXN =
+        closed.reduce((total, lead) => total + lead.potentialValueMXN, 0) +
+        scopedContracts
+          .filter((contract) => contract.advisorId === advisor.id)
+          .reduce((total, contract) => total + contract.monthlyRentMXN, 0);
+      return { advisor, closedCount: closed.length, volumeMXN };
+    })
+    .filter((row) => row.advisor.role === 'asesor' || row.advisor.id === activeAdvisorId || row.closedCount > 0)
+    .sort((a, b) => b.volumeMXN - a.volumeMXN || b.closedCount - a.closedCount);
 
   return {
     activeProperties,

@@ -19,6 +19,7 @@ const STATUS_TONE_MAP: Record<string, BadgeTone> = {
   Vendida: 'indigo',
   Rentada: 'emerald',
   Borrador: 'slate',
+  Retirada: 'rose',
 
   // Visitas (10 estados)
   Pendiente: 'amber',
@@ -37,8 +38,14 @@ const STATUS_TONE_MAP: Record<string, BadgeTone> = {
   'Por vencer': 'amber',
   Vencido: 'rose',
   Renovado: 'blue',
+  Terminado: 'slate',
   Pagado: 'emerald',
+  Parcial: 'amber',
   Atrasado: 'rose',
+  Crédito: 'indigo',
+  Aplicado: 'blue',
+  Reembolsado: 'slate',
+  Cancelado: 'rose',
 
   // Documentos y Seguimiento
   Aprobado: 'emerald',
@@ -49,18 +56,12 @@ const STATUS_TONE_MAP: Record<string, BadgeTone> = {
 };
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  emerald:
-    'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
-  blue:
-    'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/70',
-  amber:
-    'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
-  rose:
-    'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70',
-  indigo:
-    'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70',
-  slate:
-    'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+  emerald: 'border-success-soft bg-success-tint text-success-text',
+  blue: 'border-info-soft bg-info-tint text-info-text',
+  amber: 'border-warning-soft bg-warning-tint text-warning-text',
+  rose: 'border-danger-soft bg-danger-tint text-danger-text',
+  indigo: 'border-primary-soft bg-primary-tint text-primary-text',
+  slate: 'border-border bg-panel text-text-2',
 };
 
 function renderStatusIcon(tone: BadgeTone, label: string) {

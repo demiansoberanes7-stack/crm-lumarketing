@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { eq } from "drizzle-orm";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -10,6 +11,7 @@ import {
   isInstanceOwner,
   onUserCreated,
   resolveActiveOrganizationId,
+  resolveMembership,
 } from "@/server/auth/on-signup";
 import { isPublicSignupAllowed } from "@/server/auth/registration";
 
@@ -44,10 +46,23 @@ const RATE_LIMITED_PATHS = new Set(["/sign-in/email", "/sign-up/email"]);
 
 function createAuth() {
   const env = getEnv();
-  const extraOrigins = (process.env.TRUSTED_ORIGINS ?? "")
-    .split(",")
-    .map((o) => o.trim())
-    .filter(Boolean);
+  const defaultLocalOrigins = [
+    "http://localhost:3000",
+    "http://localhost:3100",
+    "http://localhost:3200",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3100",
+    env.APP_BASE_URL,
+  ].filter(Boolean);
+  const extraOrigins = Array.from(
+    new Set([
+      ...defaultLocalOrigins,
+      ...(process.env.TRUSTED_ORIGINS ?? "")
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean),
+    ])
+  );
   // Verificación de email SOLO si hay SMTP configurado. Exigirla sin SMTP
   // dejaría a todo usuario nuevo fuera sin forma de verificar — el guard es
   // de activación progresiva, no un martillo.
@@ -134,6 +149,25 @@ function createAuth() {
             throw new APIError("TOO_MANY_REQUESTS", {
               message: "Demasiados intentos; espera unos minutos",
             });
+          }
+        }
+        // Una suspensión de membresía bloquea el acceso a esa organización sin
+        // modificar la cuenta global ni afectar otros tenants. Las sesiones de
+        // la membresía se revocan al suspender; este guard cubre inicios nuevos.
+        if (ctx.path === "/sign-in/email") {
+          const email = (ctx.body as { email?: unknown } | undefined)?.email;
+          if (typeof email === "string" && email.trim()) {
+            const [user] = await getDb()
+              .select({ id: schema.user.id })
+              .from(schema.user)
+              .where(eq(schema.user.email, email.trim().toLowerCase()))
+              .limit(1);
+            const membership = user ? await resolveMembership(user.id) : null;
+            if (membership?.suspendedAt) {
+              throw new APIError("FORBIDDEN", {
+                message: "Tu membresía en esta organización está suspendida. Contacta al administrador.",
+              });
+            }
           }
         }
         // Registro público cerrado tras la primera organización (FR-060). Con

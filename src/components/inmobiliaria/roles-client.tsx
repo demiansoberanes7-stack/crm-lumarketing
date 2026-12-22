@@ -1,22 +1,26 @@
 "use client";
 
-import React from "react";
 import { RolesAdminView } from "./modules/RolesAdminView";
 import { InmobiliariaBanner } from "./inmobiliaria-banner";
 import { InmobiliariaProvider, useInmobiliaria } from "./inmobiliaria-context";
 
 function RolesClientInner() {
   const {
+    activeAdvisorId,
     rolePermissions,
+    permissionsPersisted,
+    permissionsLoading,
+    permissionsError,
+    permissionsSaving,
+    roleSavingUserId,
+    canEditPermissions,
+    canAssignRoles,
     advisors,
     onTogglePermission,
     onAssignUserRole,
-    onResetDemo,
+    onToggleMemberSuspension,
+    onResetPermissions,
   } = useInmobiliaria();
-
-  const handleToggleUserActive = (_advisorId: string) => {
-    // Implementación client-side de alternar estado activo
-  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -24,10 +28,18 @@ function RolesClientInner() {
       <RolesAdminView
         rolePermissions={rolePermissions}
         advisors={advisors}
+        currentUserId={activeAdvisorId}
+        permissionsPersisted={permissionsPersisted}
+        permissionsLoading={permissionsLoading}
+        permissionsError={permissionsError}
+        permissionsSaving={permissionsSaving}
+        roleSavingUserId={roleSavingUserId}
+        canEditPermissions={canEditPermissions}
+        canAssignRoles={canAssignRoles}
         onTogglePermission={onTogglePermission}
         onAssignUserRole={onAssignUserRole}
-        onToggleUserActive={handleToggleUserActive}
-        onResetPermissions={onResetDemo}
+        onToggleMemberSuspension={onToggleMemberSuspension}
+        onResetPermissions={onResetPermissions}
       />
     </div>
   );

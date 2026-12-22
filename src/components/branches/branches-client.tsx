@@ -130,7 +130,7 @@ function BranchDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       onClick={onClose}
     >
       <div
@@ -209,7 +209,7 @@ function BranchDialog({
         </div>
 
         {error && (
-          <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <div className="mt-3 rounded-md border border-danger-soft bg-danger-tint px-3 py-2 text-sm text-danger-text">
             {error}
           </div>
         )}
@@ -540,7 +540,7 @@ export function BranchesClient() {
               />
             ) : branches.length === 0 ? (
               <div className="rounded-xl border bg-card p-6 text-center shadow-sm">
-                <Building2 className="mx-auto h-8 w-8 text-muted-foreground/50" />
+                <Building2 className="mx-auto h-8 w-8 text-text-3" />
                 <p className="mt-3 text-sm font-semibold">Sin sucursales todavía</p>
                 <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
                   Da de alta la primera para enlazarle productos y llevar la
@@ -635,7 +635,7 @@ export function BranchesClient() {
           >
             {!selected ? (
               <div className="flex min-h-[280px] flex-col items-center justify-center gap-2 text-center">
-                <Building2 className="h-8 w-8 text-muted-foreground/50" />
+                <Building2 className="h-8 w-8 text-text-3" />
                 <p className="text-sm font-semibold">
                   {branches.length === 0
                     ? "Crea tu primera sucursal"
@@ -702,7 +702,7 @@ export function BranchesClient() {
                 </div>
 
                 {actionError && (
-                  <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                  <div className="mt-3 rounded-md border border-danger-soft bg-danger-tint px-3 py-2 text-sm text-danger-text">
                     {actionError}
                   </div>
                 )}
@@ -721,7 +721,7 @@ export function BranchesClient() {
                   </p>
                 ) : items.length === 0 ? (
                   <div className="mt-4 rounded-lg border bg-background p-5 text-center">
-                    <Package className="mx-auto h-6 w-6 text-muted-foreground/50" />
+                    <Package className="mx-auto h-6 w-6 text-text-3" />
                     <p className="mt-2 text-sm font-medium">
                       Esta sucursal aún no tiene productos
                     </p>

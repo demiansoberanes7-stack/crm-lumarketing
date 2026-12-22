@@ -183,25 +183,30 @@ export function AgendaForm({
   }
 
   return (
-    <section className="space-y-3 rounded-md border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="ui-panel space-y-4 p-4 sm:p-5">
+      <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-start">
         <div>
-          <h3 className="text-sm font-semibold">Nueva cita</h3>
-          <p className="text-sm text-text-3">
+          <p className="kicker">Alta manual</p>
+          <h3 className="mt-1 text-base font-semibold tracking-tight text-foreground">Nueva cita</h3>
+          <p className="mt-1 text-sm text-text-3">
             Tú la creas, sin esperar a que la IA cierre el hueco en el chat.
           </p>
         </div>
-        <div className="flex gap-1" role="group" aria-label="Tipo de registro">
+        <div className="flex shrink-0 gap-1" role="group" aria-label="Tipo de registro">
           <Button
+            type="button"
             size="sm"
             variant={kind === "session" ? "default" : "outline"}
+            aria-pressed={kind === "session"}
             onClick={() => setKind("session")}
           >
             Cita
           </Button>
           <Button
+            type="button"
             size="sm"
             variant={kind === "block" ? "default" : "outline"}
+            aria-pressed={kind === "block"}
             onClick={() => setKind("block")}
           >
             Bloqueo
@@ -226,7 +231,7 @@ export function AgendaForm({
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="cita-day">Fecha</Label>
           <Input
@@ -234,7 +239,6 @@ export function AgendaForm({
             type="date"
             value={day}
             onChange={(e) => setDay(e.target.value)}
-            className="w-44"
           />
         </div>
         <div className="space-y-1.5">
@@ -245,30 +249,33 @@ export function AgendaForm({
             step={300}
             value={start}
             onChange={(e) => setStart(e.target.value)}
-            className="w-36"
           />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <div className="flex gap-1" role="group" aria-label="Cómo se fija el fin">
           <Button
+            type="button"
             size="sm"
             variant={endMode === "duration" ? "default" : "outline"}
+            aria-pressed={endMode === "duration"}
             onClick={() => setEndMode("duration")}
           >
             Duración
           </Button>
           <Button
+            type="button"
             size="sm"
             variant={endMode === "end" ? "default" : "outline"}
+            aria-pressed={endMode === "end"}
             onClick={() => setEndMode("end")}
           >
             Hasta
           </Button>
         </div>
         {endMode === "duration" ? (
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 sm:w-24">
             <Label htmlFor="cita-duration">Minutos</Label>
             <Input
               id="cita-duration"
@@ -278,11 +285,10 @@ export function AgendaForm({
               step={5}
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value) || 0)}
-              className="w-24"
             />
           </div>
         ) : (
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 sm:w-36">
             <Label htmlFor="cita-end">Fin</Label>
             <Input
               id="cita-end"
@@ -290,11 +296,10 @@ export function AgendaForm({
               step={300}
               value={end}
               onChange={(e) => setEnd(e.target.value)}
-              className="w-36"
             />
           </div>
         )}
-        <span className="pb-2 text-xs text-text-3">
+        <span className="pb-2 text-xs tabular-nums text-text-3">
           {start && effectiveDuration >= 5
             ? `${hhmm(minutesOfHHMM(start) ?? 0)}–${endHHMM(
                 start,
@@ -349,12 +354,12 @@ export function AgendaForm({
           rows={2}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Qué se va a atender, con quién, qué hay que llevar…"
-          className="w-full rounded-md border bg-card p-2 text-sm"
+          className="ui-control h-auto min-h-20 py-2"
         />
       </div>
 
       {(localError || error) && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">
           {localError ?? error}
         </p>
       )}

@@ -60,7 +60,8 @@ async function ownerPrincipal(principal: McpPrincipal | null): Promise<McpPrinci
       and(
         eq(schema.member.organizationId, principal.organizationId),
         eq(schema.member.userId, principal.userId),
-        eq(schema.member.role, "owner")
+        eq(schema.member.role, "owner"),
+        isNull(schema.member.suspendedAt)
       )
     )
     .limit(1);

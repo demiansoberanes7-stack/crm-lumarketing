@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * Estado de error para las listas del CRM.
@@ -26,19 +27,15 @@ export function LoadError({
 }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-      <AlertCircle className="h-8 w-8 text-destructive" strokeWidth={1.5} />
-      <p className="text-sm font-medium">{message}</p>
+      <AlertCircle className="h-8 w-8 text-danger-text" strokeWidth={1.5} />
+      <p className="text-sm font-medium text-foreground">{message}</p>
       {detail ? (
-        <p className="max-w-md text-xs text-muted-foreground">{detail}</p>
+        <p className="max-w-md text-xs text-text-3">{detail}</p>
       ) : null}
       {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:bg-accent"
-        >
-          <RefreshCw className="h-3 w-3" /> Reintentar
-        </button>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          <RefreshCw className="h-3 w-3" aria-hidden="true" /> Reintentar
+        </Button>
       ) : null}
     </div>
   );

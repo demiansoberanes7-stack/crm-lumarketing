@@ -35,6 +35,7 @@ import type {
   CreatePropertyInput,
   CreatePropertyListingInput,
   PatchPropertyInput,
+  PatchPropertyListingInput,
 } from "./schema";
 
 export type PropertyFilters = {
@@ -838,7 +839,8 @@ export async function assignPropertyToAdvisor(input: {
         .where(
           and(
             scoped(schema.member.organizationId, input.organizationId),
-            eq(schema.member.userId, input.advisorUserId)
+            eq(schema.member.userId, input.advisorUserId),
+            isNull(schema.member.suspendedAt)
           )
         )
         .limit(1);
@@ -1004,6 +1006,55 @@ export async function getPropertyPhotoPropertyId(
   return photo?.propertyId ?? null;
 }
 
+export type PatchPropertyListingResult =
+  | { ok: true }
+  | { ok: false; code: "not_found" | "stale_listing" };
+
+/** Actualiza sólo importe/moneda; la operación y el estado tienen sus propios contratos. */
+export async function patchPropertyListing(
+  organizationId: string,
+  listingId: string,
+  input: PatchPropertyListingInput
+): Promise<PatchPropertyListingResult> {
+  return getDb().transaction(async (tx) => {
+    const [listing] = await tx
+      .select()
+      .from(schema.propertyListing)
+      .where(
+        scoped(
+          schema.propertyListing.organizationId,
+          organizationId,
+          eq(schema.propertyListing.id, listingId)
+        )
+      )
+      .for("update")
+      .limit(1);
+    if (!listing) return { ok: false, code: "not_found" } as const;
+    if (
+      listing.priceCents !== input.expectedPriceCents
+      || listing.currency !== input.expectedCurrency
+    ) {
+      return { ok: false, code: "stale_listing" } as const;
+    }
+    await tx
+      .update(schema.propertyListing)
+      .set({
+        priceCents: input.priceCents,
+        currency: input.currency,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          scoped(schema.propertyListing.organizationId, organizationId),
+          eq(schema.propertyListing.id, listingId),
+          eq(schema.propertyListing.priceCents, input.expectedPriceCents),
+          eq(schema.propertyListing.currency, input.expectedCurrency)
+        )
+      );
+    return { ok: true as const };
+  });
+}
+
 export type TransitionPropertyListingResult =
   | { ok: true }
   | { ok: false; code: "not_found" | "stale_status" | "duplicate_open_listing" | TransitionError };
@@ -1035,12 +1086,28 @@ export async function transitionPropertyListing(input: {
         return { ok: false, code: "stale_status" } as const;
       }
 
+      let contractActivated = false;
+      if (input.nextStatus === "rentada") {
+        const [contract] = await tx
+          .select({ id: schema.rentalContract.id })
+          .from(schema.rentalContract)
+          .where(
+            and(
+              scoped(schema.rentalContract.organizationId, input.organizationId),
+              eq(schema.rentalContract.listingId, listing.id),
+              inArray(schema.rentalContract.status, ["vigente", "por_vencer"])
+            )
+          )
+          .limit(1);
+        contractActivated = Boolean(contract);
+      }
+
       const transition = validateListingTransition({
         from: listing.status as ListingStatus,
         to: input.nextStatus,
         operation: listing.operation as "venta" | "renta",
         reason: input.reason,
-        contractActivated: false,
+        contractActivated,
       });
       if (!transition.ok) return transition;
 

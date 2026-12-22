@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { intParam, parseBody, withAuth } from "@/lib/api";
+import { intParam, parseBody, withPermission } from "@/lib/api";
 import { listQuotes, createQuote, listQuotesForProjectLink } from "@/server/quotes/service";
 
 export const dynamic = "force-dynamic";
 
 /** GET — listar cotizaciones */
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withPermission("prospectos", "view",async (session, req: Request) => {
   const url = new URL(req.url);
   const status = url.searchParams.get("status") ?? undefined;
   // `intParam` y no `parseInt`: con `?limit=-5` el negativo llegaba directo a
@@ -47,7 +47,7 @@ const postSchema = z.object({
 });
 
 /** POST — crear cotización */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("prospectos", "create",async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
 

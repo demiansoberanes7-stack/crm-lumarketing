@@ -1,4 +1,4 @@
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import {
   getProperty,
   getPropertyPhotoPropertyId,
@@ -8,7 +8,7 @@ import {
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ photoId: string }> };
 
-export const GET = withAuth(async (session, _req: Request, { params }: Context) => {
+export const GET = withPermission("propiedades", "view", async (session, _req: Request, { params }: Context) => {
   const { photoId } = await params;
   const propertyId = await getPropertyPhotoPropertyId(session.organizationId, photoId);
   if (!propertyId) return apiError(404, "not_found", "Foto no encontrada");

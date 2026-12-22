@@ -1,10 +1,18 @@
-import { desc, eq, inArray, isNull, isNotNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, isNotNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
+import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
 import { digitsOnly, normalizeText } from "@/lib/search";
 import { createContact, serializeContact } from "@/server/contacts";
+import {
+  contactAccessCondition,
+  isAdminRole,
+  latestAssignments,
+  resolveAssignmentTarget,
+} from "@/server/pipeline-inmobiliario/access";
+import { PipelineInmobiliarioError, validatePipelineCreation } from "@/server/pipeline-inmobiliario/service";
 
 export const dynamic = "force-dynamic";
 
@@ -28,9 +36,13 @@ export const GET = withAuth(async (session, req: Request) => {
 
   const db = getDb();
 
-  // Etapa de cada contacto en una consulta aparte: una subconsulta
-  // correlacionada aquí choca con el `id` de `lead` ("column reference id is
-  // ambiguous"), y un join duplicaría contactos con más de un lead.
+  // Etapa de cada contacto en una consulta aparte. Para un asesor sólo entra su
+  // oportunidad asignada: tener acceso al contacto por una oportunidad no debe
+  // revelar etapa, prioridad o importe de otra oportunidad de otro asesor.
+  const latest = latestAssignments(db, session.organizationId);
+  const ownership = isAdminRole(session.role)
+    ? undefined
+    : and(eq(latest.rank, 1), eq(latest.assignedUserId, session.userId));
   const leadStages = await db
     .select({
       contactId: schema.lead.contactId,
@@ -42,24 +54,38 @@ export const GET = withAuth(async (session, req: Request) => {
     .from(schema.lead)
     .innerJoin(
       schema.pipelineStage,
-      eq(schema.pipelineStage.id, schema.lead.stageId)
+      and(
+        eq(schema.pipelineStage.id, schema.lead.stageId),
+        eq(schema.pipelineStage.organizationId, session.organizationId)
+      )
+    )
+    .leftJoin(
+      latest,
+      and(eq(latest.leadId, schema.lead.id), eq(latest.rank, 1))
     )
     .where(
       scoped(
         schema.lead.organizationId,
         session.organizationId,
-        isNull(schema.lead.archivedAt)
+        isNull(schema.lead.archivedAt),
+        ownership
       )
+    )
+    .orderBy(
+      desc(schema.lead.isPrimary),
+      descNullsLast(schema.lead.lastActivityAt),
+      desc(schema.lead.createdAt),
+      desc(schema.lead.id)
     );
-  const stageByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.stageName])
-  );
-  const priorityByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.priority])
-  );
-  const amountByContact = new Map(
-    leadStages.map((r) => [r.contactId, r.amountCents])
-  );
+  const stageByContact = new Map<string, string>();
+  const priorityByContact = new Map<string, "alta" | "media" | "baja" | null>();
+  const amountByContact = new Map<string, number | null>();
+  for (const row of leadStages) {
+    if (stageByContact.has(row.contactId)) continue;
+    stageByContact.set(row.contactId, row.stageName);
+    priorityByContact.set(row.contactId, row.priority as "alta" | "media" | "baja" | null);
+    amountByContact.set(row.contactId, row.amountCents);
+  }
 
   const qDigits = q ? digitsOnly(q) : "";
   // El patrón viaja normalizado igual que la columna, y con los comodines de
@@ -94,6 +120,7 @@ export const GET = withAuth(async (session, req: Request) => {
         schema.contact.organizationId,
         session.organizationId,
         search,
+        contactAccessCondition(session),
         stageContactIds ? inArray(schema.contact.id, stageContactIds) : undefined,
         soloClientes ? isNotNull(schema.contact.customerSince) : undefined
       )
@@ -116,6 +143,7 @@ export const GET = withAuth(async (session, req: Request) => {
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(255).nullable().optional(),
   /**
    * EXIGE código de país. Un número local crearía un contacto que jamás casaría
    * con los mensajes entrantes —Meta siempre manda la identidad completa— y el
@@ -137,7 +165,12 @@ const createSchema = z.object({
   medium: z.unknown().optional(),
   mediumDetail: z.unknown().optional(),
   /** Etapa inicial del lead; si no viene, la primera abierta del tablero. */
-  stageId: z.string().min(1).optional(),
+  stageId: z.string().min(1).max(255).optional(),
+  pipelineKey: z.enum(["general", "inmobiliario"]).optional(),
+  propertyId: z.string().min(1).max(255).nullable().optional(),
+  advisorUserId: z.string().min(1).max(255).nullable().optional(),
+  amountCents: z.number().int().min(0).max(1_000_000_000_00).nullable().optional(),
+  currency: z.enum(["MXN", "USD"]).nullable().optional(),
 });
 
 export const POST = withAuth(async (session, req: Request) => {
@@ -146,10 +179,37 @@ export const POST = withAuth(async (session, req: Request) => {
 
   // Toda la alta (lead + webhook + normalización) vive en el servicio para que
   // la UI y el MCP creen contactos idénticos; aquí solo se traduce a HTTP.
+  let pipeline: Awaited<ReturnType<typeof validatePipelineCreation>>;
+  let advisor: Awaited<ReturnType<typeof resolveAssignmentTarget>>;
+  try {
+    pipeline = await validatePipelineCreation({
+      organizationId: session.organizationId,
+      stageId: body.data.stageId,
+      pipelineKey: body.data.pipelineKey,
+      propertyId: body.data.propertyId,
+    });
+    advisor = await resolveAssignmentTarget({
+      session,
+      requestedUserId: body.data.advisorUserId,
+    });
+  } catch (error) {
+    if (error instanceof PipelineInmobiliarioError) {
+      return apiError(error.status, error.code, error.message);
+    }
+    throw error;
+  }
+  if (!advisor.ok) {
+    return apiError(advisor.code === "member_not_found" ? 422 : 403, advisor.code, advisor.message);
+  }
+
   const result = await createContact({
     organizationId: session.organizationId,
     actorUserId: session.userId,
     ...body.data,
+    stageId: pipeline.stageId,
+    pipelineKey: pipeline.pipelineKey,
+    propertyId: pipeline.propertyId,
+    assignedUserId: advisor.userId,
   });
   if (!result.ok) {
     const status = result.code === "duplicate" ? 409 : 422;

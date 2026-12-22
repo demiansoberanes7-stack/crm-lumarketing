@@ -115,7 +115,7 @@ export function ImportInventoryDialog({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed p-8 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed p-8 text-muted-foreground hover:border-primary hover:text-foreground"
           >
             <Upload className="h-8 w-8" />
             <span className="text-sm font-medium">Seleccionar archivo CSV</span>
@@ -132,7 +132,7 @@ export function ImportInventoryDialog({
             </div>
 
             {preview.length > 0 && (
-              <div className="max-h-32 overflow-y-auto rounded-md border bg-muted/30 p-2">
+              <div className="max-h-32 overflow-y-auto rounded-md border bg-subtle p-2">
                 {preview.map((line, i) => (
                   <p key={i} className="truncate font-mono text-[11px] text-text-2">{line}</p>
                 ))}

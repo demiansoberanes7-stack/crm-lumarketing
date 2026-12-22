@@ -76,13 +76,13 @@ export function NewAccountDialog({ open, onClose, onCreated, initial }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-4 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-4">
       <button
         aria-label="Cerrar"
         onClick={onClose}
         className="absolute inset-0 bg-overlay"
       />
-      <div className="relative z-10 my-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border border-border-strong bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-lg">
+      <div className="relative z-10 my-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-border bg-card p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-pop sm:rounded-xl sm:p-6">
         <h2 className="text-lg font-bold">{initial ? "Editar cuenta de correo" : "Nueva Cuenta de Correo"}</h2>
         <p className="mb-4 mt-1 text-sm text-text-2">
           Configura una cuenta IMAP/SMTP para recibir y enviar correos.
@@ -173,17 +173,17 @@ export function NewAccountDialog({ open, onClose, onCreated, initial }: Props) {
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
-          <p className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">
+          <p className="rounded-md border border-border bg-subtle p-3 text-xs text-text-2">
             Para mejorar la entrega, configura SPF, DKIM y DMARC en el DNS del dominio que envía. La prueba valida IMAP/SMTP, pero no puede garantizar que el destinatario lo reciba en Inbox.
           </p>
           {error && (
-            <p className="text-sm text-danger-text">{error}</p>
+            <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint px-3 py-2 text-sm text-danger-text">{error}</p>
           )}
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={onClose}>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="secondary" onClick={onClose} className="w-full sm:w-auto">
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
               {loading ? "Guardando..." : "Guardar"}
             </Button>
           </div>

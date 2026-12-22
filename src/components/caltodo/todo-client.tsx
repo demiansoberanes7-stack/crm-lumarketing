@@ -219,7 +219,7 @@ export function TodoClient({ tasks, settings, onTasksChange, refresh }: { tasks:
                   {incomplete.map((task, index) => (
                     <Draggable key={task.id} draggableId={task.id} index={index} isDragDisabled={busy}>
                       {(provided, snapshot) => (
-                        <div ref={provided.innerRef} {...provided.draggableProps} className={`rounded-lg border border-border-strong bg-card shadow-sm transition-shadow ${snapshot.isDragging ? "shadow-lg ring-2 ring-brand/20" : ""}`}>
+                        <div ref={provided.innerRef} {...provided.draggableProps} className={`rounded-lg border border-border-strong bg-card shadow-sm transition-shadow ${snapshot.isDragging ? "shadow-lg ring-2 ring-primary-soft" : ""}`}>
                           <CardContent className="p-4">
                             <div className="flex flex-wrap items-start gap-3">
                               <div {...provided.dragHandleProps} aria-label={`Reordenar ${task.title}`} className="mt-0.5 cursor-grab active:cursor-grabbing text-text-3"><GripVertical className="h-5 w-5" /></div>

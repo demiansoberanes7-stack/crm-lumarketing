@@ -15,7 +15,6 @@ describe("transiciones de publicaciones inmobiliarias", () => {
 
   it.each([
     ["vendida", "activa", "venta"],
-    ["rentada", "activa", "renta"],
     ["borrador", "vendida", "venta"],
     ["activa", "borrador", "renta"],
   ] as const)("rechaza %s → %s en operación %s", (from, to, operation) => {
@@ -42,6 +41,15 @@ describe("transiciones de publicaciones inmobiliarias", () => {
         reason: "Se reactivó por instrucción del dueño",
       })
     ).toEqual({ ok: true });
+  });
+
+  it("solo reactiva una publicación rentada al terminar realmente el contrato", () => {
+    expect(validateListingTransition({
+      from: "rentada", to: "activa", operation: "renta", reason: "Contrato terminado",
+    })).toEqual({ ok: false, code: "contract_required" });
+    expect(validateListingTransition({
+      from: "rentada", to: "activa", operation: "renta", reason: "Contrato terminado", contractTerminated: true,
+    })).toEqual({ ok: true });
   });
 
   it("valida que vendida sea venta y rentada espere contrato activo", () => {

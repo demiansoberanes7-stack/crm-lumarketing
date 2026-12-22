@@ -20,7 +20,7 @@ const TRANSITIONS: Record<ListingStatus, readonly ListingStatus[]> = {
   activa: ["apartada", "vendida", "rentada", "retirada"],
   apartada: ["activa", "vendida", "rentada", "retirada"],
   vendida: [],
-  rentada: [],
+  rentada: ["activa"],
   retirada: ["borrador", "activa"],
 };
 
@@ -30,6 +30,7 @@ export function validateListingTransition(input: {
   operation: ListingOperation;
   reason?: string | null;
   contractActivated?: boolean;
+  contractTerminated?: boolean;
 }): { ok: true } | { ok: false; code: TransitionError } {
   const reason = input.reason?.trim() ?? "";
   if (!TRANSITIONS[input.from].includes(input.to)) {
@@ -37,9 +38,13 @@ export function validateListingTransition(input: {
   }
   if (
     (input.from === "apartada" && input.to === "activa") ||
-    (input.from === "retirada" && (input.to === "activa" || input.to === "borrador"))
+    (input.from === "retirada" && (input.to === "activa" || input.to === "borrador")) ||
+    (input.from === "rentada" && input.to === "activa")
   ) {
     if (!reason) return { ok: false, code: "reason_required" };
+  }
+  if (input.from === "rentada" && input.to === "activa" && !input.contractTerminated) {
+    return { ok: false, code: "contract_required" };
   }
   if (input.to === "vendida" && input.operation !== "venta") {
     return { ok: false, code: "operation_mismatch" };

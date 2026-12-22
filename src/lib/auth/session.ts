@@ -2,11 +2,15 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth";
 import { resolveMembership } from "@/server/auth/on-signup";
+import { getRolePermissions } from "@/server/permisos/service";
+import type { RolePermissionsMatrix } from "@/types/crm";
 
 export type SessionContext = {
   userId: string;
   organizationId: string;
   role: string;
+  permissions: RolePermissionsMatrix;
+  permissionsPersisted: boolean;
 };
 
 export class UnauthorizedError extends Error {
@@ -29,14 +33,23 @@ export const requireSession = cache(async (): Promise<SessionContext> => {
   if (!session) throw new UnauthorizedError();
   // La sesión puede crearse antes de que la membresía exista (registro
   // inicial) — la membresía en BD es la fuente de verdad de org + rol.
-  const membership = await resolveMembership(session.user.id);
+  const membership = await resolveMembership(
+    session.user.id,
+    session.session.activeOrganizationId ?? undefined,
+  );
   if (!membership) {
     throw new UnauthorizedError("Sesión sin organización activa");
   }
+  if (membership.suspendedAt) {
+    throw new UnauthorizedError("Tu membresía en esta organización está suspendida");
+  }
+  const permissions = await getRolePermissions(membership.organizationId);
   return {
     userId: session.user.id,
     organizationId: membership.organizationId,
     role: membership.role,
+    permissions: permissions.matrix,
+    permissionsPersisted: permissions.persisted,
   };
 });
 

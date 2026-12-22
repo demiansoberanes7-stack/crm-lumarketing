@@ -1,21 +1,32 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getContactById } from "@/server/contacts";
-import { createLeadForContact } from "@/server/inbox/lead-activity";
-import { updateLead } from "@/server/leads/service";
+import {
+  createLeadForContact,
+  dispatchLeadCreatedEffects,
+  LeadCreationError,
+  type CreateLeadForContactInput,
+} from "@/server/inbox/lead-activity";
+import { canAccessContact, isAdminRole, resolveAssignmentTarget } from "@/server/pipeline-inmobiliario/access";
+import { PipelineInmobiliarioError, validatePipelineCreation } from "@/server/pipeline-inmobiliario/service";
 
 export const dynamic = "force-dynamic";
 
 const createSchema = z.object({
-  contactId: z.string().min(1),
-  stageId: z.string().min(1).optional(),
+  contactId: z.string().min(1).max(255),
+  stageId: z.string().min(1).max(255).optional(),
+  pipelineKey: z.enum(["general", "inmobiliario"]).optional(),
+  propertyId: z.string().min(1).max(255).nullable().optional(),
+  advisorUserId: z.string().min(1).max(255).nullable().optional(),
+  email: z.string().trim().email().max(255).nullable().optional(),
   amountCents: z.number().int().min(0).max(1_000_000_000_00).nullable().optional(),
+  currency: z.enum(["MXN", "USD"]).nullable().optional(),
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("prospectos", "create",async (session, req: Request) => {
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 
@@ -24,47 +35,89 @@ export const POST = withAuth(async (session, req: Request) => {
     return apiError(422, "invalid_contact", "El contacto no existe en esta organización.");
   }
 
-  if (body.data.stageId) {
-    const db = getDb();
-    const [stage] = await db
-      .select({ id: schema.pipelineStage.id, kind: schema.pipelineStage.kind })
-      .from(schema.pipelineStage)
-      .where(
-        scoped(
-          schema.pipelineStage.organizationId,
-          session.organizationId,
-          eq(schema.pipelineStage.id, body.data.stageId)
-        )
-      )
-      .limit(1);
-    if (!stage || (stage.kind !== "open" && stage.kind !== "qualified")) {
-      return apiError(422, "invalid_stage", "La etapa no existe o no admite prospectos nuevos.");
-    }
+  if (!isAdminRole(session.role) && !(await canAccessContact(session, contact.id))) {
+    return apiError(404, "not_found", "Contacto no encontrado");
   }
 
-  const created = await createLeadForContact({
+  let pipeline: Awaited<ReturnType<typeof validatePipelineCreation>>;
+  let advisor: Awaited<ReturnType<typeof resolveAssignmentTarget>>;
+  try {
+    pipeline = await validatePipelineCreation({
+      organizationId: session.organizationId,
+      stageId: body.data.stageId,
+      pipelineKey: body.data.pipelineKey,
+      propertyId: body.data.propertyId,
+    });
+    advisor = await resolveAssignmentTarget({
+      session,
+      requestedUserId: body.data.advisorUserId,
+    });
+  } catch (error) {
+    if (error instanceof PipelineInmobiliarioError) {
+      return apiError(error.status, error.code, error.message);
+    }
+    throw error;
+  }
+  if (!advisor.ok) {
+    return apiError(advisor.code === "member_not_found" ? 422 : 403, advisor.code, advisor.message);
+  }
+
+  const leadInput: CreateLeadForContactInput = {
     organizationId: session.organizationId,
     contactId: body.data.contactId,
-    stageId: body.data.stageId,
+    stageId: pipeline.stageId,
+    pipelineKey: pipeline.pipelineKey,
+    propertyId: pipeline.propertyId,
+    assignedUserId: advisor.userId,
+    assignedByUserId: session.userId,
+    amountCents: body.data.amountCents,
+    currency: body.data.currency,
     source: "dueno",
     actorUserId: session.userId,
-  });
+  };
+
+  let created: Awaited<ReturnType<typeof createLeadForContact>>;
+  try {
+    created = await getDb().transaction(async (tx) => {
+      if (body.data.email !== undefined) {
+        await tx
+          .update(schema.contact)
+          .set({ email: body.data.email?.trim() || null, updatedAt: new Date() })
+          .where(
+            scoped(
+              schema.contact.organizationId,
+              session.organizationId,
+              eq(schema.contact.id, body.data.contactId)
+            )
+          );
+      }
+      const lead = await createLeadForContact({
+        ...leadInput,
+        executor: tx,
+        deferSideEffects: true,
+      });
+      if (!lead) {
+        throw new PipelineInmobiliarioError(
+          422,
+          "no_open_stages",
+          "No hay etapas abiertas para crear el prospecto."
+        );
+      }
+      return lead;
+    });
+  } catch (error) {
+    if (error instanceof LeadCreationError) {
+      return apiError(422, error.code, error.message);
+    }
+    if (error instanceof PipelineInmobiliarioError) {
+      return apiError(error.status, error.code, error.message);
+    }
+    throw error;
+  }
   if (!created) {
     return apiError(422, "no_open_stages", "No hay etapas abiertas para crear el prospecto.");
   }
 
-  if (body.data.amountCents != null) {
-    const updated = await updateLead({
-      organizationId: session.organizationId,
-      actorUserId: session.userId,
-      leadId: created.id,
-      amountCents: body.data.amountCents,
-    });
-    if (!updated.ok) {
-      return apiError(500, "amount_update_failed", updated.message);
-    }
-    return Response.json({ lead: updated.lead }, { status: 201 });
-  }
-
-  return Response.json({ lead: { id: created.id, stageId: created.stageId } }, { status: 201 });
+  await dispatchLeadCreatedEffects(leadInput, created);
+  return Response.json({ lead: created }, { status: 201 });
 });

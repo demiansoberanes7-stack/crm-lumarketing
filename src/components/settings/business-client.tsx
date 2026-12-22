@@ -95,7 +95,17 @@ export function BusinessSettingsClient() {
     router.refresh();
   }
 
-  if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
+  if (!loaded) return (
+    <div role="status" aria-label="Cargando datos de empresa" className="space-y-4">
+      <div className="ui-skeleton h-24" />
+      <div className="ui-skeleton h-20" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="ui-skeleton h-20" />
+        <div className="ui-skeleton h-20" />
+      </div>
+      <div className="ui-skeleton h-20" />
+    </div>
+  );
 
   return (
     <Card>
@@ -110,7 +120,7 @@ export function BusinessSettingsClient() {
         {/* Logo */}
         <div className="space-y-2">
           <Label>Logo de la empresa</Label>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-3">
             Si subes un logo (PNG, JPG o SVG), se mostrará en el panel, las
             cotizaciones y los expedientes de proyecto. Si lo dejas vacío, se usa
             el nombre de la empresa como texto. Al quitar el logo, guarda los
@@ -127,7 +137,7 @@ export function BusinessSettingsClient() {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={settings.logoUrl} alt="Logo" className="h-full w-full object-contain p-1" />
-                <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-[9px] font-semibold text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">Cambiar</span>
+                <span className="absolute inset-0 flex items-center justify-center bg-overlay text-[9px] font-semibold text-overlay-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">Cambiar</span>
               </button>
             ) : (
               <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-border-strong bg-secondary text-muted-foreground">
@@ -226,8 +236,8 @@ export function BusinessSettingsClient() {
           />
         </div>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {saved && <p className="text-sm text-emerald-600">Datos guardados correctamente</p>}
+        {error && <p role="alert" className="rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
+        {saved && <p role="status" className="rounded-lg border border-success-soft bg-success-tint p-3 text-sm text-success-text">Datos guardados correctamente</p>}
         <Button disabled={saving} onClick={() => void save()}>
           {saving ? "Guardando…" : "Guardar datos de empresa"}
         </Button>

@@ -82,13 +82,13 @@ export function EmailComposeDialog({
         role="dialog"
         aria-label="Nuevo mensaje"
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 my-auto max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border bg-card pb-[env(safe-area-inset-bottom)] shadow-xl sm:rounded-2xl"
+        className="relative z-10 my-auto max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-pop sm:rounded-2xl"
       >
         <div className="flex items-center justify-between border-b px-5 py-3">
           <h2 className="text-sm font-semibold">Nuevo mensaje</h2>
-          <button onClick={onClose} aria-label="Cerrar" className="text-text-3 hover:text-foreground">
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar" className="h-8 w-8">
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         </div>
         <form onSubmit={(e) => void handleSend(e)} className="flex flex-col">
           {error && (
@@ -123,19 +123,20 @@ export function EmailComposeDialog({
             placeholder="Escribe tu mensaje..."
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            className="min-h-[200px] resize-none border-0 bg-transparent px-5 py-3 text-sm outline-none placeholder:text-muted-foreground/50"
+            className="ui-control h-auto min-h-[200px] resize-none border-0 bg-transparent px-5 py-3 text-sm shadow-none placeholder:text-text-3 focus-visible:ring-0"
           />
           {attachments.length > 0 && (
             <div className="border-t px-5 py-2">
               <ul className="space-y-1">
                 {attachments.map((a, i) => (
-                  <li key={i} className="flex items-center gap-2 rounded-md bg-muted px-3 py-1.5 text-xs">
+                  <li key={i} className="flex items-center gap-2 rounded-md bg-subtle px-3 py-1.5 text-xs text-text-2">
                     <Paperclip className="h-3 w-3 shrink-0 text-muted-foreground" />
                     <span className="flex-1 truncate">{a.filename}</span>
                     <button
                       type="button"
                       onClick={() => setAttachments((prev) => prev.filter((_, j) => j !== i))}
-                      className="text-muted-foreground hover:text-destructive"
+                      className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-danger-text"
+                      aria-label={`Quitar ${a.filename}`}
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -144,7 +145,7 @@ export function EmailComposeDialog({
               </ul>
             </div>
           )}
-          <div className="flex items-center justify-between border-t px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3">
             <div className="flex items-center gap-1">
               <Button type="submit" disabled={sending} className="px-6">
                 <Send className="mr-1.5 h-3.5 w-3.5" />
@@ -169,9 +170,15 @@ export function EmailComposeDialog({
                 <Paperclip className="h-4 w-4" />
               </Button>
             </div>
-            <button type="button" onClick={onClose} className="text-xs text-muted-foreground hover:text-foreground">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              className="text-text-2 hover:text-foreground"
+            >
               Descartar
-            </button>
+            </Button>
           </div>
         </form>
       </div>

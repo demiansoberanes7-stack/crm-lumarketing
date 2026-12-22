@@ -96,6 +96,9 @@ export type StageDto = {
   name: string;
   position: number;
   kind: StageKind;
+  /** Presente en el tablero; permite proteger y filtrar por pipeline en la UI. */
+  pipelineKey?: string;
+  stageKey?: string;
 };
 
 /** Un dato de la ficha. Escalar a propósito: ver `server/bot/ficha`. */

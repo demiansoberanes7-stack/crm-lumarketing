@@ -33,7 +33,7 @@ function Stars({ rating, onChange }: { rating: number; onChange?: (r: number) =>
         <button
           key={i}
           type="button"
-          className={`${i <= (hover || rating) ? "text-amber-500" : "text-muted-foreground/30"} ${onChange ? "cursor-pointer hover:text-amber-400" : "cursor-default"}`}
+          className={`${i <= (hover || rating) ? "text-warning" : "text-border-strong"} ${onChange ? "cursor-pointer hover:text-warning-text" : "cursor-default"}`}
           onClick={() => onChange?.(i === rating ? 0 : i)}
           onMouseEnter={() => onChange && setHover(i)}
           onMouseLeave={() => onChange && setHover(0)}
@@ -132,14 +132,16 @@ function SupplierDialog({
   }
 
   return (
-      <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/40 p-4 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div
-        className="my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-lg"
+        role="dialog"
+        aria-modal="true"
+        className="my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-pop sm:rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-bold">{initial ? "Editar proveedor" : "Nuevo proveedor"}</h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar" className="h-8 w-8"><X className="h-5 w-5" /></Button>
         </div>
         <div className="space-y-3">
           <div>
@@ -186,7 +188,7 @@ function SupplierDialog({
               <select
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                className="ui-control"
               >
                 <option value="">Sin categoria</option>
                 {SUPPLIER_CATEGORIES.map((c) => (
@@ -209,13 +211,13 @@ function SupplierDialog({
           </div>
         </div>
         {saveError && (
-          <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <div role="alert" className="mt-3 rounded-md border border-danger-soft bg-danger-tint px-3 py-2 text-sm text-danger-text">
             {saveError}
           </div>
         )}
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button onClick={save} disabled={saving || !form.name.trim()}>
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">Cancelar</Button>
+          <Button onClick={save} disabled={saving || !form.name.trim()} className="w-full sm:w-auto">
             {saving ? "Guardando..." : initial ? "Guardar cambios" : "Crear proveedor"}
           </Button>
         </div>
@@ -288,7 +290,7 @@ export function SuppliersClient() {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="rounded-md border bg-background px-2 py-1.5 text-xs"
+              className="ui-control h-9 w-auto rounded-lg px-2 py-1.5 text-xs"
             >
               <option value="">Todas las categorias</option>
               {SUPPLIER_CATEGORIES.map((c) => (
@@ -317,7 +319,7 @@ export function SuppliersClient() {
             onRetry={() => void refetch()}
           />
         ) : suppliers.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+          <div className="ui-empty h-full min-h-64">
             <p className="text-sm font-medium">Sin proveedores</p>
             <p className="max-w-sm text-xs text-muted-foreground">
               Agrega tus proveedores para tener su informacion centralizada.
@@ -343,34 +345,34 @@ export function SuppliersClient() {
                   }}
                   className="flex min-w-[60%] flex-1 cursor-pointer items-center gap-x-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-w-0"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-panel text-sm font-bold text-text-2">
                     {s.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-medium">{s.name}</span>
-                    {s.category && (
-                      <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                        {CATEGORY_LABELS[s.category] ?? s.category}
-                      </span>
-                    )}
-                    {s.archivedAt && (
-                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                        Archivado
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                    {s.contactName && <span>{s.contactName}</span>}
-                    {s.phone && <span>{s.phone}</span>}
-                    {s.email && <span className="truncate">{s.email}</span>}
-                    {s.rfc && <span className="font-mono">RFC: {s.rfc}</span>}
-                    {s.rating != null && s.rating > 0 && <span className="text-xs text-amber-500">{s.rating} ★</span>}
-                  </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-sm font-medium">{s.name}</span>
+                      {s.category && (
+                        <span className="inline-flex items-center rounded-full border border-border bg-panel px-2 py-0.5 text-[10px] font-medium text-text-2">
+                          {CATEGORY_LABELS[s.category] ?? s.category}
+                        </span>
+                      )}
+                      {s.archivedAt && (
+                        <span className="inline-flex items-center rounded-full border border-warning-soft bg-warning-tint px-2 py-0.5 text-[10px] font-medium text-warning-text">
+                          Archivado
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                      {s.contactName && <span>{s.contactName}</span>}
+                      {s.phone && <span>{s.phone}</span>}
+                      {s.email && <span className="truncate">{s.email}</span>}
+                      {s.rfc && <span className="font-mono">RFC: {s.rfc}</span>}
+                      {s.rating != null && s.rating > 0 && <span className="text-xs text-warning-text">{s.rating} ★</span>}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="ml-auto flex shrink-0 items-center gap-1">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -391,7 +393,7 @@ export function SuppliersClient() {
                     variant="ghost"
                     size="icon"
                     aria-label="Eliminar"
-                    className="text-destructive hover:text-destructive"
+                    className="text-danger-text hover:bg-danger-tint hover:text-danger-text"
                     onClick={() => void deleteSupplier(s.id, s.name)}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -444,12 +446,12 @@ function SupplierDetailDialog({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-0 sm:items-center sm:p-4" onClick={onClose}>
       <section
         role="dialog"
         aria-modal="true"
         aria-label={`Ficha de proveedor ${supplier.name}`}
-          className="my-auto max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
+        className="my-auto max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl border border-border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-pop sm:rounded-xl"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="mb-5 flex items-start justify-between gap-3">
@@ -457,10 +459,10 @@ function SupplierDetailDialog({
             <h2 className="text-lg font-semibold">{supplier.name}</h2>
             <p className="text-sm text-muted-foreground">Ficha del proveedor</p>
           </div>
-          <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="rounded px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground">×</button>
+          <Button variant="ghost" size="icon" aria-label="Cerrar ficha" onClick={onClose} className="h-8 w-8 shrink-0">×</Button>
         </header>
 
-        {supplier.archivedAt && <p className="mb-3 text-sm text-amber-700">Proveedor archivado</p>}
+        {supplier.archivedAt && <p className="mb-3 rounded-lg border border-warning-soft bg-warning-tint px-3 py-2 text-sm text-warning-text">Proveedor archivado</p>}
         <dl className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
           {fields.map(({ label, value }) => (
             <div key={label} className="min-w-0">
@@ -468,11 +470,11 @@ function SupplierDetailDialog({
               <dd className="break-words text-sm">
                 {value
                   ? label === "Correo"
-                    ? <a className="text-primary underline" href={mailtoHref(value) ?? undefined}>{value}</a>
+                    ? <a className="break-words text-primary-text underline hover:text-primary-hover" href={mailtoHref(value) ?? undefined}>{value}</a>
                     : label === "Teléfono"
-                      ? <a className="text-primary underline" href={dialHref(value)}>{value}</a>
+                      ? <a className="text-primary-text underline hover:text-primary-hover" href={dialHref(value)}>{value}</a>
                       : label === "Sitio web"
-                        ? <a className="text-primary underline" href={webHref(value) ?? undefined} target="_blank" rel="noreferrer">{value}</a>
+                        ? <a className="break-words text-primary-text underline hover:text-primary-hover" href={webHref(value) ?? undefined} target="_blank" rel="noreferrer">{value}</a>
                         : value
                   : "Sin capturar"}
               </dd>
@@ -480,14 +482,14 @@ function SupplierDetailDialog({
           ))}
         </dl>
         {supplier.notes && (
-          <div className="mt-4 rounded-lg border p-3">
+          <div className="mt-4 rounded-lg border border-border bg-subtle p-3">
             <h3 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Notas</h3>
             <p className="whitespace-pre-wrap text-sm">{supplier.notes}</p>
           </div>
         )}
-        <footer className="mt-5 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>Cerrar</Button>
-          <Button onClick={() => onEdit(supplier)}>Editar proveedor</Button>
+        <footer className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={onClose} className="w-full sm:w-auto">Cerrar</Button>
+          <Button onClick={() => onEdit(supplier)} className="w-full sm:w-auto">Editar proveedor</Button>
         </footer>
       </section>
     </div>

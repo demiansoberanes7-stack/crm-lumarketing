@@ -758,6 +758,56 @@ export async function retryMeetingLink(input: {
 }
 
 /**
+ * Entrega la reunión de una cita recién creada por otro flujo (p. ej. una
+ * visita inmobiliaria). Reutiliza deliverMeeting: nunca lanza y no duplica una
+ * referencia externa ya existente.
+ */
+export async function ensureBookingDelivery(
+  organizationId: string,
+  bookingId: string
+): Promise<void> {
+  const booking = await getOwnBooking(organizationId, bookingId);
+  const settings = await getSettings(organizationId, booking.userId);
+  const contactName = booking.contactId
+    ? await getContactName(organizationId, booking.contactId)
+    : "";
+  await deliverMeeting(booking, settings, contactName);
+}
+
+/** Mueve también la reunión externa de una cita reprogramada. */
+export async function moveBookingMeeting(
+  organizationId: string,
+  bookingId: string
+): Promise<void> {
+  const booking = await getOwnBooking(organizationId, bookingId);
+  const settings = await getSettings(organizationId, booking.userId);
+  await withConnector(booking, settings, async (conn, externalRef) => {
+    await conn.updateMeeting(externalRef, {
+      startUtc: booking.scheduledAt.toISOString(),
+      durationMinutes: booking.durationMinutes,
+      timezone: settings.timezone,
+      summary: await bookingSummary(organizationId, booking),
+      description: bookingDescription(booking),
+      location: booking.location ?? undefined,
+    });
+  });
+  await syncBookingEvent(organizationId, bookingId);
+}
+
+/** Retira la reunión externa aunque la cita ya esté marcada como cancelada. */
+export async function deleteBookingMeeting(
+  organizationId: string,
+  bookingId: string
+): Promise<void> {
+  const booking = await getOwnBooking(organizationId, bookingId);
+  const settings = await getSettings(organizationId, booking.userId);
+  await withConnector(booking, settings, async (conn, externalRef) => {
+    await conn.deleteMeeting(externalRef);
+  });
+  await syncBookingEvent(organizationId, bookingId);
+}
+
+/**
  * Crea la reunión en el proveedor y la guarda en la cita.
  *
  * SANDBOX: una cita del Laboratorio jamás llega a un conector. La aserción va

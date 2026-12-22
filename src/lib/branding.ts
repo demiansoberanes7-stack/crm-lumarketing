@@ -75,9 +75,9 @@ export function pdfInkOn(hex: string): Rgb {
 
 export const DEFAULT_BRANDING: Branding = {
   name: "ZORRO TECH",
-  // Lima luminoso: la instancia recién instalada se ve con la marca madre.
+  // Azul profesional: la instancia recién instalada usa la paleta de Lumark.
   // Se cambia en Configuración → Marca.
-  accent: "#65a30d",
+  accent: "#2563eb",
   currency: DEFAULT_CURRENCY,
   favicon: null,
   pdfColors: DEFAULT_PDF_COLORS,
@@ -88,8 +88,12 @@ export const DEFAULT_BRANDING: Branding = {
  * disponibles para quien quiera un CRM más discreto.
  */
 export const ACCENT_PRESETS: Record<string, { label: string; set: AccentSet }> = {
+  "#2563eb": {
+    label: "Azul Lumark",
+    set: { accent: "#2563EB", hover: "#1D4ED8", soft: "#DBEAFE", tint: "#EFF6FF", text: "#1E40AF", fg: "#FFFFFF" },
+  },
   "#65a30d": {
-    label: "Lima Zorro Tech",
+    label: "Verde lima",
     set: { accent: "#65a30d", hover: "#55890b", soft: "#e3f6d3", tint: "#f6fbf1", text: "#497509", fg: "#ffffff" },
   },
   "#b8963e": {
@@ -164,8 +168,8 @@ function contrast(a: Rgb, b: Rgb): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Fondo de referencia del tema oscuro (debe seguir a `--bg` de globals.css). */
-const DARK_BG: Rgb = { r: 0x0a, g: 0x0a, b: 0x0a };
+/** Fondo de referencia del tema oscuro (debe seguir a `--bg-app` de globals.css). */
+const DARK_BG: Rgb = { r: 0x0f, g: 0x11, b: 0x15 };
 
 /**
  * Set completo para cualquier acento, según el tema.

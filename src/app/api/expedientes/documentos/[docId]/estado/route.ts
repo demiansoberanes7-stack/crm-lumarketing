@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { normalizarRol } from "@/server/permisos/policy";
-import { updateExpedienteDocumentStatus } from "@/server/expedientes/service";
+import { updateExpedienteDocumentStatus, validateIdempotencyKey } from "@/server/expedientes/service";
 
 export const dynamic = "force-dynamic";
 
-export const PATCH = withAuth(async (session, req: Request, ctx: { params: Promise<{ docId: string }> }) => {
+export const PATCH = withPermission("expedientes", "edit",async (session, req: Request, ctx: { params: Promise<{ docId: string }> }) => {
   if (normalizarRol(session.role) !== "administrador") {
     return apiError(403, "forbidden", "Solo administrador puede aprobar o rechazar documentos");
   }
@@ -18,13 +18,16 @@ export const PATCH = withAuth(async (session, req: Request, ctx: { params: Promi
     })
   );
   if (!parsed.ok) return parsed.response;
-  const ok = await updateExpedienteDocumentStatus(
+  const idempotencyKey = validateIdempotencyKey(req.headers.get("Idempotency-Key"));
+  if (!idempotencyKey) return apiError(422, "invalid_idempotency_key", "Falta una clave de idempotencia válida");
+  const result = await updateExpedienteDocumentStatus(
     session.organizationId,
-    session.userId,
+    session,
     docId,
     parsed.data.status,
-    parsed.data.notes
+    parsed.data.notes,
+    idempotencyKey,
   );
-  if (!ok) return apiError(404, "not_found", "Documento no encontrado");
-  return Response.json({ ok: true });
+  if (!result.ok) return apiError(result.status, result.code, result.message);
+  return Response.json({ ok: true, replayed: result.replayed });
 });

@@ -1,7 +1,6 @@
 import type {
   Advisor,
   Conversation,
-  Dossier,
   Lead,
   ModuleId,
   PipelineStage,
@@ -9,7 +8,6 @@ import type {
   RentalContract,
   RentPayment,
   RoleDefinition,
-  RolePermissionsMatrix,
   Visit,
   VisitStatus,
 } from '@/types/crm';
@@ -80,32 +78,8 @@ export const ROLE_DEFINITIONS: RoleDefinition[] = [
   },
 ];
 
-export const INITIAL_ROLE_PERMISSIONS: RolePermissionsMatrix = {
-  administrador: {
-    dashboard: { view: true, create: true, edit: true, delete: true, assign: true },
-    propiedades: { view: true, create: true, edit: true, delete: true, assign: true },
-    prospectos: { view: true, create: true, edit: true, delete: true, assign: true },
-    agenda: { view: true, create: true, edit: true, delete: true, assign: true },
-    rentas: { view: true, create: true, edit: true, delete: true, assign: true },
-    expedientes: { view: true, create: true, edit: true, delete: true, assign: true },
-    mensajeria: { view: true, create: true, edit: true, delete: true, assign: true },
-    reportes: { view: true, create: true, edit: true, delete: true, assign: true },
-    roles: { view: true, create: true, edit: true, delete: true, assign: true },
-    configuracion: { view: true, create: true, edit: true, delete: true, assign: true },
-  },
-  asesor: {
-    dashboard: { view: true, create: false, edit: false, delete: false, assign: false },
-    propiedades: { view: true, create: true, edit: true, delete: false, assign: false },
-    prospectos: { view: true, create: true, edit: true, delete: false, assign: false },
-    agenda: { view: true, create: true, edit: true, delete: false, assign: false },
-    rentas: { view: true, create: false, edit: false, delete: false, assign: false },
-    expedientes: { view: true, create: true, edit: true, delete: false, assign: false },
-    mensajeria: { view: true, create: true, edit: true, delete: false, assign: false },
-    reportes: { view: false, create: false, edit: false, delete: false, assign: false },
-    roles: { view: false, create: false, edit: false, delete: false, assign: false },
-    configuracion: { view: false, create: false, edit: false, delete: false, assign: false },
-  },
-};
+// Compatibilidad para consumidores antiguos; la definición canónica vive en permissions.ts.
+export { DEFAULT_ROLE_PERMISSIONS as INITIAL_ROLE_PERMISSIONS } from "@/lib/crm/permissions";
 
 export const INITIAL_ADVISORS: Advisor[] = [
   {
@@ -189,7 +163,12 @@ export const VISIT_STATUSES: VisitStatus[] = [
   'Rechazada',
 ];
 
-export const INITIAL_PROPERTIES: Property[] = [
+type PropertySeed = Omit<
+  Property,
+  'currency' | 'listings' | 'photos' | 'assignments' | 'owners'
+>;
+
+const PROPERTY_SEEDS: PropertySeed[] = [
   {
     id: 'prop-101',
     code: 'LMK-TIJ-101',
@@ -472,6 +451,38 @@ export const INITIAL_PROPERTIES: Property[] = [
     ],
   },
 ];
+
+export const INITIAL_PROPERTIES: Property[] = PROPERTY_SEEDS.map((property) => {
+  const status: Property['listings'][number]['status'] =
+    property.status === 'Disponible'
+      ? 'activa'
+      : property.status === 'Apartada'
+        ? 'apartada'
+        : property.status === 'Vendida'
+          ? 'vendida'
+          : property.status === 'Rentada'
+            ? 'rentada'
+            : 'borrador';
+  return {
+    ...property,
+    currency: 'MXN',
+    listings: [{
+      id: `listing-${property.id}`,
+      operation: property.operation,
+      priceCents: Math.round(property.priceMXN * 100),
+      currency: 'MXN',
+      status,
+      createdAt: property.createdAt,
+    }],
+    photos: [],
+    assignments: [{
+      userId: property.advisorId,
+      name: 'Asesor asignado',
+      assignedAt: property.createdAt,
+    }],
+    owners: [],
+  };
+});
 
 export const INITIAL_LEADS: Lead[] = [
   {
@@ -892,176 +903,146 @@ export const INITIAL_CONTRACTS: RentalContract[] = [
   {
     id: 'ctr-1',
     propertyId: 'prop-104',
+    listingId: null,
+    tenantContactId: null,
     tenantName: 'Grupo Café Laurel S.A. de C.V.',
     tenantPhone: '+52 686 555 2100',
+    tenantEmail: null,
     advisorId: 'adv-mateo',
     startDate: '2025-11-01',
     endDate: '2028-10-31',
+    monthlyRentCents: 6_800_000,
     monthlyRentMXN: 68000,
+    depositCents: 0,
+    currency: 'MXN',
     paymentDay: 5,
     status: 'Vigente',
+    notes: null,
+    renewedFromContractId: null,
+    terminatedOn: null,
   },
   {
     id: 'ctr-2',
     propertyId: 'prop-108',
+    listingId: null,
+    tenantContactId: null,
     tenantName: 'Andrés Salvatierra',
     tenantPhone: '+52 664 412 8930',
+    tenantEmail: null,
     advisorId: 'adv-carlos',
     startDate: '2025-12-01',
     endDate: '2026-11-30',
+    monthlyRentCents: 4_200_000,
     monthlyRentMXN: 42000,
+    depositCents: 0,
+    currency: 'MXN',
     paymentDay: 1,
     status: 'Por vencer',
+    notes: null,
+    renewedFromContractId: null,
+    terminatedOn: null,
   },
   {
     id: 'ctr-3',
     propertyId: 'prop-105',
+    listingId: null,
+    tenantContactId: null,
     tenantName: 'Dra. Beatriz Lomelí (Reserva Corporativa)',
     tenantPhone: '+52 646 118 4092',
+    tenantEmail: null,
     advisorId: 'adv-valeria',
     startDate: '2026-06-01',
     endDate: '2027-05-31',
+    monthlyRentCents: 3_450_000,
     monthlyRentMXN: 34500,
+    depositCents: 0,
+    currency: 'MXN',
     paymentDay: 10,
     status: 'Vigente',
+    notes: null,
+    renewedFromContractId: null,
+    terminatedOn: null,
   },
   {
     id: 'ctr-4',
     propertyId: 'prop-107',
+    listingId: null,
+    tenantContactId: null,
     tenantName: 'Logística Frontera Norte',
     tenantPhone: '+52 686 219 0401',
+    tenantEmail: null,
     advisorId: 'adv-mateo',
     startDate: '2025-01-15',
     endDate: '2026-11-15',
+    monthlyRentCents: 5_100_000,
     monthlyRentMXN: 51000,
+    depositCents: 0,
+    currency: 'MXN',
     paymentDay: 15,
     status: 'Vencido',
+    notes: null,
+    renewedFromContractId: null,
+    terminatedOn: null,
   },
   {
     id: 'ctr-5',
     propertyId: 'prop-102',
+    listingId: null,
+    tenantContactId: null,
     tenantName: 'Estudio Arquitectónico Kora',
     tenantPhone: '+52 664 709 3114',
+    tenantEmail: null,
     advisorId: 'adv-carlos',
     startDate: '2026-09-01',
     endDate: '2027-08-31',
+    monthlyRentCents: 4_950_000,
     monthlyRentMXN: 49500,
+    depositCents: 0,
+    currency: 'MXN',
     paymentDay: 3,
     status: 'Renovado',
+    notes: null,
+    renewedFromContractId: null,
+    terminatedOn: null,
   },
 ];
 
 export const INITIAL_PAYMENTS: RentPayment[] = [
   {
-    id: 'pay-1',
-    contractId: 'ctr-1',
-    period: 'Noviembre 2026',
-    dueDate: '2026-11-05',
-    paidDate: '2026-11-04',
-    amountMXN: 68000,
-    status: 'Pagado',
-    method: 'Transferencia SPEI',
+    id: 'pay-1', contractId: 'ctr-1', period: '2026-11', dueDate: '2026-11-05', paidDate: '2026-11-04',
+    amountCents: 6_800_000, amountMXN: 68000, currency: 'MXN', kind: 'mensual', status: 'Pagado', method: 'Transferencia SPEI',
+    paidCents: 6_800_000, appliedCents: 0, usedCreditCents: 0, refundedCents: 0, balanceCents: 0,
+    availableCreditCents: 0, depositHeldCents: 0, prorationDays: 30, prorationTotalDays: 30, baseMonthlyCents: 6_800_000, notes: null,
   },
   {
-    id: 'pay-2',
-    contractId: 'ctr-2',
-    period: 'Noviembre 2026',
-    dueDate: '2026-11-01',
-    paidDate: '2026-11-01',
-    amountMXN: 42000,
-    status: 'Pagado',
-    method: 'Transferencia SPEI',
+    id: 'pay-2', contractId: 'ctr-2', period: '2026-11', dueDate: '2026-11-01', paidDate: '2026-11-01',
+    amountCents: 4_200_000, amountMXN: 42000, currency: 'MXN', kind: 'mensual', status: 'Pagado', method: 'Transferencia SPEI',
+    paidCents: 4_200_000, appliedCents: 0, usedCreditCents: 0, refundedCents: 0, balanceCents: 0,
+    availableCreditCents: 0, depositHeldCents: 0, prorationDays: 30, prorationTotalDays: 30, baseMonthlyCents: 4_200_000, notes: null,
   },
   {
-    id: 'pay-3',
-    contractId: 'ctr-3',
-    period: 'Noviembre 2026',
-    dueDate: '2026-11-10',
-    amountMXN: 34500,
-    status: 'Pendiente',
+    id: 'pay-3', contractId: 'ctr-3', period: '2026-11', dueDate: '2026-11-10',
+    amountCents: 3_450_000, amountMXN: 34500, currency: 'MXN', kind: 'mensual', status: 'Pendiente',
+    paidCents: 0, appliedCents: 0, usedCreditCents: 0, refundedCents: 0, balanceCents: 3_450_000,
+    availableCreditCents: 0, depositHeldCents: 0, prorationDays: 30, prorationTotalDays: 30, baseMonthlyCents: 3_450_000, notes: null,
   },
   {
-    id: 'pay-4',
-    contractId: 'ctr-4',
-    period: 'Noviembre 2026',
-    dueDate: '2026-11-15',
-    amountMXN: 51000,
-    status: 'Atrasado',
+    id: 'pay-4', contractId: 'ctr-4', period: '2026-11', dueDate: '2026-11-15',
+    amountCents: 5_100_000, amountMXN: 51000, currency: 'MXN', kind: 'mensual', status: 'Atrasado',
+    paidCents: 0, appliedCents: 0, usedCreditCents: 0, refundedCents: 0, balanceCents: 5_100_000,
+    availableCreditCents: 0, depositHeldCents: 0, prorationDays: 30, prorationTotalDays: 30, baseMonthlyCents: 5_100_000, notes: null,
   },
   {
-    id: 'pay-5',
-    contractId: 'ctr-5',
-    period: 'Noviembre 2026',
-    dueDate: '2026-11-03',
-    paidDate: '2026-11-03',
-    amountMXN: 49500,
-    status: 'Pagado',
-    method: 'Depósito referenciado',
+    id: 'pay-5', contractId: 'ctr-5', period: '2026-11', dueDate: '2026-11-03', paidDate: '2026-11-03',
+    amountCents: 4_950_000, amountMXN: 49500, currency: 'MXN', kind: 'mensual', status: 'Pagado', method: 'Depósito referenciado',
+    paidCents: 4_950_000, appliedCents: 0, usedCreditCents: 0, refundedCents: 0, balanceCents: 0,
+    availableCreditCents: 0, depositHeldCents: 0, prorationDays: 30, prorationTotalDays: 30, baseMonthlyCents: 4_950_000, notes: null,
   },
   {
-    id: 'pay-6',
-    contractId: 'ctr-2',
-    period: 'Diciembre 2026',
-    dueDate: '2026-12-01',
-    amountMXN: 42000,
-    status: 'Pendiente',
-  },
-];
-
-export const INITIAL_DOSSIERS: Dossier[] = [
-  {
-    id: 'dos-1',
-    scope: 'Propiedad',
-    title: 'Expediente LMK-TIJ-101 · Residencia Cumbres',
-    relatedName: 'Residencia Cumbres del Pacífico',
-    advisorId: 'adv-carlos',
-    updatedAt: '2026-11-18',
-    documents: [
-      { id: 'doc-1', name: 'Escritura Pública Copropiedad (Versión Demo)', category: 'Contrato', status: 'Aprobado', uploadedAt: '2026-10-15', responsible: 'Carlos Mendoza', fileSize: '2.4 MB' },
-      { id: 'doc-2', name: 'Contrato de Exclusividad Lumark', category: 'Contrato', status: 'Aprobado', uploadedAt: '2026-10-15', responsible: 'Sofía Castellanos', fileSize: '1.1 MB' },
-      { id: 'doc-3', name: 'Comprobante de Domicilio del Inmueble', category: 'Comprobante', status: 'Aprobado', uploadedAt: '2026-10-18', responsible: 'Carlos Mendoza', fileSize: '640 KB' },
-      { id: 'doc-4', name: 'Certificado Libertad de Gravamen (Referencia)', category: 'Adicional', status: 'En revisión', uploadedAt: '2026-11-16', responsible: 'Carlos Mendoza', fileSize: '980 KB' },
-    ],
-  },
-  {
-    id: 'dos-2',
-    scope: 'Propiedad',
-    title: 'Expediente LMK-ROS-103 · Mirador Bahía',
-    relatedName: 'Lote Macrolote Mirador Bahía',
-    advisorId: 'adv-valeria',
-    updatedAt: '2026-11-15',
-    documents: [
-      { id: 'doc-5', name: 'Plano Topográfico Georreferenciado', category: 'Adicional', status: 'Aprobado', uploadedAt: '2026-11-15', responsible: 'Valeria Ríos', fileSize: '4.2 MB' },
-      { id: 'doc-6', name: 'Constancia de Uso de Suelo', category: 'Adicional', status: 'Pendiente', uploadedAt: '2026-11-10', responsible: 'Valeria Ríos', fileSize: '—' },
-      { id: 'doc-7', name: 'Contrato de Intermediación', category: 'Contrato', status: 'Aprobado', uploadedAt: '2026-10-29', responsible: 'Sofía Castellanos', fileSize: '1.3 MB' },
-    ],
-  },
-  {
-    id: 'dos-3',
-    scope: 'Cliente',
-    title: 'Expediente Comprador · Lic. Fernando Garza',
-    relatedName: 'Lic. Fernando Garza',
-    advisorId: 'adv-carlos',
-    updatedAt: '2026-11-14',
-    documents: [
-      { id: 'doc-8', name: 'Identificación Oficial Vigente (Demo)', category: 'Identificación', status: 'Aprobado', uploadedAt: '2026-11-12', responsible: 'Carlos Mendoza', fileSize: '820 KB' },
-      { id: 'doc-9', name: 'Comprobante de Domicilio Reciente', category: 'Comprobante', status: 'Aprobado', uploadedAt: '2026-11-12', responsible: 'Carlos Mendoza', fileSize: '510 KB' },
-      { id: 'doc-10', name: 'Acuerdo de Apartado Firmado', category: 'Contrato', status: 'Aprobado', uploadedAt: '2026-11-14', responsible: 'Carlos Mendoza', fileSize: '1.5 MB' },
-      { id: 'doc-11', name: 'Carta Preaprobación Bancaria (Demo)', category: 'Comprobante', status: 'Aprobado', uploadedAt: '2026-11-14', responsible: 'Sofía Castellanos', fileSize: '720 KB' },
-    ],
-  },
-  {
-    id: 'dos-4',
-    scope: 'Cliente',
-    title: 'Expediente Arrendatario · Grupo Café Laurel',
-    relatedName: 'Grupo Café Laurel S.A. de C.V.',
-    advisorId: 'adv-mateo',
-    updatedAt: '2026-11-04',
-    documents: [
-      { id: 'doc-12', name: 'Contrato de Arrendamiento Comercial', category: 'Contrato', status: 'Aprobado', uploadedAt: '2025-11-01', responsible: 'Mateo Navarro', fileSize: '2.9 MB' },
-      { id: 'doc-13', name: 'Identificación Representante Legal (Demo)', category: 'Identificación', status: 'Aprobado', uploadedAt: '2025-10-28', responsible: 'Mateo Navarro', fileSize: '610 KB' },
-      { id: 'doc-14', name: 'Póliza Jurídica de Arrendamiento', category: 'Adicional', status: 'En revisión', uploadedAt: '2026-11-02', responsible: 'Mateo Navarro', fileSize: '1.8 MB' },
-    ],
+    id: 'pay-6', contractId: 'ctr-2', period: '2026-12', dueDate: '2026-12-01',
+    amountCents: 4_200_000, amountMXN: 42000, currency: 'MXN', kind: 'mensual', status: 'Pendiente',
+    paidCents: 0, appliedCents: 0, usedCreditCents: 0, refundedCents: 0, balanceCents: 4_200_000,
+    availableCreditCents: 0, depositHeldCents: 0, prorationDays: 31, prorationTotalDays: 31, baseMonthlyCents: 4_200_000, notes: null,
   },
 ];
 

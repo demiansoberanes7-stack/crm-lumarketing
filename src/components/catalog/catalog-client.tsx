@@ -196,7 +196,7 @@ export function CatalogClient({ compact = false, onClose }: { compact?: boolean;
           />
         ) : products.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <Package className="h-10 w-10 text-muted-foreground/40" />
+            <Package className="h-10 w-10 text-text-3" />
             <p className="text-sm font-medium">Sin productos</p>
             <p className="max-w-sm text-xs text-muted-foreground">
               Agrega productos o servicios a tu inventario. El bot los usará para

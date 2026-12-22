@@ -199,7 +199,7 @@ export function ProjectDetail({
                     disabled={busy}
                     aria-current={active ? "step" : undefined}
                     onClick={() => onOpenWizard?.(i)}
-                    className={`flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-accent disabled:cursor-default ${active ? "bg-primary/10 font-semibold" : ""}`}
+                    className={`flex w-full items-center gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-accent disabled:cursor-default ${active ? "bg-primary-tint font-semibold" : ""}`}
                   >
                     {done ? <CheckCircle2 className="h-4 w-4 text-success-text" /> : <Circle className="h-4 w-4" />}
                     <span className="flex-1">{i + 1}. {step.label}</span>

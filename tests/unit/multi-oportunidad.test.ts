@@ -86,6 +86,7 @@ describe("createLeadForContact — multi-oportunidad", () => {
 
   it("webhook sin lead abierto → crea uno nuevo con isPrimary=true", async () => {
     selectQueue.push(
+      [{ id: contact }],
       [{ id: "pst_1" }],
       [],
       [{ max: -1 }],
@@ -103,6 +104,7 @@ describe("createLeadForContact — multi-oportunidad", () => {
 
   it("webhook con lead abierto → lo reutiliza, no inserta", async () => {
     selectQueue.push(
+      [{ id: contact }],
       [{ id: "pst_1" }],
       [{ id: "lead_open", leadStageId: "pst_1" }],
     );
@@ -117,6 +119,7 @@ describe("createLeadForContact — multi-oportunidad", () => {
 
   it("todos los leads cerrados → abre uno nuevo con isPrimary=false", async () => {
     selectQueue.push(
+      [{ id: contact }],
       [{ id: "pst_1" }],
       [],
       [{ max: 3 }],
@@ -132,6 +135,8 @@ describe("createLeadForContact — multi-oportunidad", () => {
 
   it("captura manual con stageId → siempre crea (nunca reutiliza)", async () => {
     selectQueue.push(
+      [{ id: contact }],
+      [{ id: "pst_2", kind: "open", pipelineKey: "general" }],
       [{ max: 0 }],
       [{ id: "lead_existing" }],
     );
@@ -148,7 +153,7 @@ describe("createLeadForContact — multi-oportunidad", () => {
   });
 
   it("sin etapas abiertas → null, no revienta", async () => {
-    selectQueue.push([]);
+    selectQueue.push([{ id: contact }], []);
     const result = await createLeadForContact({ organizationId: org, contactId: contact });
     expect(result).toBeNull();
     expect(mocks.insert).not.toHaveBeenCalled();
@@ -156,6 +161,7 @@ describe("createLeadForContact — multi-oportunidad", () => {
 
   it("advisory lock se ejecuta en cada creación", async () => {
     selectQueue.push(
+      [{ id: contact }],
       [{ id: "pst_1" }],
       [],
       [{ max: -1 }],
@@ -182,6 +188,7 @@ describe("onLeadActivity — multi-oportunidad", () => {
   it("sin lead → delega en createLeadForContact", async () => {
     selectQueue.push(
       [],
+      [{ id: "ct_1" }],
       [{ id: "pst_1" }],
       [],
       [{ max: -1 }],

@@ -453,7 +453,7 @@ export function GanttChart({ items, height = 280 }: { items: GanttItem[]; height
                   {/* Línea de hoy */}
                   {idx === 0 && (
                     <div
-                      className="absolute inset-y-0 w-px bg-muted-foreground/40"
+                      className="absolute inset-y-0 w-px bg-border-strong"
                       style={{ left: `${((today.getTime() - minTime) / range) * 100}%` }}
                     />
                   )}

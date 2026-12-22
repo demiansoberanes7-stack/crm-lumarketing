@@ -9,6 +9,7 @@ import {
   updateBooking,
 } from "@/server/agenda/service";
 import { bookingErrorResponse } from "@/server/agenda/http";
+import { findVisitaIdByBookingId } from "@/server/visitas/service";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,20 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
+
+  // Una visita inmobiliaria y su booking son una sola reserva. Cambiar hora,
+  // duración o estado por el endpoint genérico dejaría dos historiales
+  // contradictorios; el ciclo se administra desde /api/visitas/[id]/estado.
+  const mutatesLifecycle = body.data.action === "reschedule"
+    || body.data.action === "cancel"
+    || body.data.action === "status"
+    || (body.data.action === "update" && body.data.durationMinutes !== undefined);
+  if (mutatesLifecycle && await findVisitaIdByBookingId(session.organizationId, id)) {
+    return Response.json({ error: {
+      code: "visit_linked",
+      message: "Esta cita pertenece a una visita. Actualízala desde la ficha de visita.",
+    } }, { status: 409 });
+  }
 
   try {
     switch (body.data.action) {

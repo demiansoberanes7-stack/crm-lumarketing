@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
+import { tienePermiso } from "@/server/permisos/policy";
+import type { ModuleId, PermissionAction } from "@/types/crm";
 
 /** Respuesta de error estándar de la API interna (contrato api.md). */
 export function apiError(
@@ -35,6 +37,20 @@ export function withAuth<Args extends unknown[]>(
       return apiError(500, "internal", "Error interno");
     }
   };
+}
+
+/** Igual que withAuth, pero exige la acción RBAC efectiva del módulo. */
+export function withPermission<Args extends unknown[]>(
+  module: ModuleId,
+  action: PermissionAction,
+  handler: (session: SessionContext, ...args: Args) => Promise<Response>,
+) {
+  return withAuth<Args>(async (session, ...args) => {
+    if (!tienePermiso(session, module, action)) {
+      return apiError(403, "forbidden", "No tienes permisos para realizar esta acción.");
+    }
+    return handler(session, ...args);
+  });
 }
 
 export function withOwner<Args extends unknown[]>(handler: (session: SessionContext, ...args: Args) => Promise<Response>) {

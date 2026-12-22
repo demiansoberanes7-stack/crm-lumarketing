@@ -202,8 +202,61 @@ export const member = pgTable("member", {
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
   role: varchar("role", { length: 50 }).notNull().default("member"),
+  // 0109 — La suspensión pertenece a la membresía, no al usuario global: una
+  // cuenta puede pertenecer a varias organizaciones sin quedar bloqueada en todas.
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspendedByUserId: varchar("suspended_by_user_id", { length: 255 })
+    .references(() => user.id, { onDelete: "set null" }),
+  suspensionReason: text("suspension_reason"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+/** 0108 — Sobrescrituras de la matriz RBAC por organización y rol. */
+export const organizationRolePermission = pgTable(
+  "organization_role_permission",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    role: varchar("role", { length: 30 }).notNull(),
+    module: varchar("module", { length: 40 }).notNull(),
+    canView: boolean("can_view").notNull().default(false),
+    canCreate: boolean("can_create").notNull().default(false),
+    canEdit: boolean("can_edit").notNull().default(false),
+    canDelete: boolean("can_delete").notNull().default(false),
+    canAssign: boolean("can_assign").notNull().default(false),
+    updatedByUserId: varchar("updated_by_user_id", { length: 255 }).references(
+      () => user.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("organization_role_permission_org_role_module_uq").on(
+      t.organizationId,
+      t.role,
+      t.module,
+    ),
+    index("organization_role_permission_org_idx").on(t.organizationId),
+    check(
+      "organization_role_permission_role_check",
+      sql`${t.role} in ('administrador', 'asesor')`,
+    ),
+    check(
+      "organization_role_permission_module_check",
+      sql`${t.module} in (
+        'dashboard', 'propiedades', 'prospectos', 'agenda', 'rentas',
+        'expedientes', 'mensajeria', 'reportes', 'roles', 'configuracion'
+      )`,
+    ),
+    check(
+      "organization_role_permission_actions_require_view_check",
+      sql`${t.canView} or not (${t.canCreate} or ${t.canEdit} or ${t.canDelete} or ${t.canAssign})`,
+    ),
+  ],
+);
 
 export const invitation = pgTable("invitation", {
   id: varchar("id", { length: 255 }).primaryKey(),
@@ -456,6 +509,7 @@ export const contact = pgTable(
       .default("whatsapp"),
     waIdentity: varchar("wa_identity", { length: 255 }).notNull(),
     phone: varchar("phone", { length: 20 }),
+    email: varchar("email", { length: 255 }),
     waUserId: varchar("wa_user_id", { length: 255 }),
     name: varchar("name", { length: 255 }).notNull(),
     nameSource: varchar("name_source", { length: 20 })
@@ -722,10 +776,13 @@ export const rentalContract = pgTable(
     depositCents: bigint("deposit_cents", { mode: "number" }).notNull().default(0),
     currency: varchar("currency", { length: 3 }).notNull().default("MXN"),
     paymentDay: integer("payment_day").notNull().default(1),
-    startDate: timestamp("start_date").notNull(),
-    endDate: timestamp("end_date").notNull(),
+    startDate: timestamp("start_date", { withTimezone: true }).notNull(),
+    endDate: timestamp("end_date", { withTimezone: true }).notNull(),
     status: varchar("status", { length: 20 }).notNull().default("vigente"),
     notes: text("notes"),
+    idempotencyKey: varchar("idempotency_key", { length: 200 }).notNull(),
+    renewedFromContractId: varchar("renewed_from_contract_id", { length: 255 }),
+    terminatedOn: timestamp("terminated_on", { withTimezone: true }),
     createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
       onDelete: "set null",
     }),
@@ -734,8 +791,24 @@ export const rentalContract = pgTable(
   },
   (t) => [
     uniqueIndex("rental_contract_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("rental_contract_org_idempotency_uq").on(t.organizationId, t.idempotencyKey),
     index("rental_contract_org_status_idx").on(t.organizationId, t.status),
+    index("rental_contract_org_property_dates_idx").on(
+      t.organizationId,
+      t.propertyId,
+      t.startDate,
+      t.endDate
+    ),
     index("rental_contract_org_advisor_idx").on(t.organizationId, t.advisorUserId),
+    check("rental_contract_rent_check", sql`${t.monthlyRentCents} >= 0`),
+    check("rental_contract_deposit_check", sql`${t.depositCents} >= 0`),
+    check("rental_contract_currency_check", sql`${t.currency} in ('MXN', 'USD')`),
+    check("rental_contract_payment_day_check", sql`${t.paymentDay} between 1 and 31`),
+    check("rental_contract_dates_check", sql`${t.endDate} >= ${t.startDate}`),
+    check(
+      "rental_contract_status_check",
+      sql`${t.status} in ('borrador', 'vigente', 'por_vencer', 'vencido', 'renovado', 'terminado')`
+    ),
     foreignKey({
       name: "rental_contract_org_property_fk",
       columns: [t.organizationId, t.propertyId],
@@ -767,7 +840,7 @@ export const rentalCharge = pgTable(
     idempotencyKey: varchar("idempotency_key", { length: 255 }).notNull(),
     amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
     currency: varchar("currency", { length: 3 }).notNull().default("MXN"),
-    dueDate: timestamp("due_date").notNull(),
+    dueDate: timestamp("due_date", { withTimezone: true }).notNull(),
     status: varchar("status", { length: 20 }).notNull().default("pendiente"),
     prorationDays: integer("proration_days"),
     prorationTotalDays: integer("proration_total_days"),
@@ -778,12 +851,23 @@ export const rentalCharge = pgTable(
   },
   (t) => [
     uniqueIndex("rental_charge_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("rental_charge_org_contract_id_uq").on(t.organizationId, t.contractId, t.id),
     uniqueIndex("rental_charge_org_contract_idem_uq").on(
       t.organizationId,
       t.contractId,
       t.idempotencyKey
     ),
     index("rental_charge_org_status_due_idx").on(t.organizationId, t.status, t.dueDate),
+    check("rental_charge_kind_check", sql`${t.kind} in ('mensual', 'ajuste', 'deposito')`),
+    check(
+      "rental_charge_amount_check",
+      sql`(${t.kind} in ('mensual', 'deposito') and ${t.amountCents} > 0) or (${t.kind} = 'ajuste' and ${t.amountCents} <> 0)`
+    ),
+    check("rental_charge_currency_check", sql`${t.currency} in ('MXN', 'USD')`),
+    check(
+      "rental_charge_status_check",
+      sql`${t.status} in ('pendiente', 'parcial', 'pagado', 'atrasado', 'credito', 'aplicado', 'cancelado', 'reembolsado')`
+    ),
     foreignKey({
       name: "rental_charge_org_contract_fk",
       columns: [t.organizationId, t.contractId],
@@ -805,14 +889,20 @@ export const rentalPayment = pgTable(
     currency: varchar("currency", { length: 3 }).notNull().default("MXN"),
     method: varchar("method", { length: 30 }).notNull().default("spei"),
     reference: varchar("reference", { length: 255 }),
-    paidAt: timestamp("paid_at").notNull().defaultNow(),
+    idempotencyKey: varchar("idempotency_key", { length: 200 }).notNull(),
+    requestHash: varchar("request_hash", { length: 64 }).notNull(),
+    paidAt: timestamp("paid_at", { withTimezone: true }).notNull().defaultNow(),
     recordedBy: varchar("recorded_by", { length: 255 }).references(() => user.id, {
       onDelete: "set null",
     }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex("rental_payment_org_idempotency_uq").on(t.organizationId, t.idempotencyKey),
     index("rental_payment_org_contract_idx").on(t.organizationId, t.contractId),
+    index("rental_payment_org_charge_idx").on(t.organizationId, t.chargeId),
+    check("rental_payment_amount_check", sql`${t.amountCents} > 0`),
+    check("rental_payment_currency_check", sql`${t.currency} in ('MXN', 'USD')`),
     foreignKey({
       name: "rental_payment_org_charge_fk",
       columns: [t.organizationId, t.chargeId],
@@ -820,6 +910,116 @@ export const rentalPayment = pgTable(
     }).onDelete("cascade"),
     foreignKey({
       name: "rental_payment_org_contract_fk",
+      columns: [t.organizationId, t.contractId],
+      foreignColumns: [rentalContract.organizationId, rentalContract.id],
+    }).onDelete("cascade"),
+  ]
+);
+
+/** Bitácora append-only de cambios contractuales y movimientos financieros. */
+export const rentalContractEvent = pgTable(
+  "rental_contract_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull(),
+    contractId: varchar("contract_id", { length: 255 }).notNull(),
+    eventType: varchar("event_type", { length: 40 }).notNull(),
+    idempotencyKey: varchar("idempotency_key", { length: 200 }).notNull(),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    effectiveDate: timestamp("effective_date", { withTimezone: true }),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("rental_contract_event_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("rental_contract_event_org_contract_idem_uq").on(
+      t.organizationId,
+      t.contractId,
+      t.idempotencyKey
+    ),
+    index("rental_contract_event_org_contract_time_idx").on(
+      t.organizationId,
+      t.contractId,
+      t.createdAt
+    ),
+    foreignKey({
+      name: "rental_contract_event_org_contract_fk",
+      columns: [t.organizationId, t.contractId],
+      foreignColumns: [rentalContract.organizationId, rentalContract.id],
+    }).onDelete("cascade"),
+  ]
+);
+
+/** Aplicación de un crédito (ajuste negativo o depósito) a un cargo positivo. */
+export const rentalChargeApplication = pgTable(
+  "rental_charge_application",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull(),
+    contractId: varchar("contract_id", { length: 255 }).notNull(),
+    sourceChargeId: varchar("source_charge_id", { length: 255 }).notNull(),
+    targetChargeId: varchar("target_charge_id", { length: 255 }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    idempotencyKey: varchar("idempotency_key", { length: 200 }).notNull(),
+    appliedBy: varchar("applied_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("rental_charge_application_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("rental_charge_application_org_idem_uq").on(t.organizationId, t.idempotencyKey),
+    check("rental_charge_application_amount_check", sql`${t.amountCents} > 0`),
+    check("rental_charge_application_distinct_check", sql`${t.sourceChargeId} <> ${t.targetChargeId}`),
+    check("rental_charge_application_currency_check", sql`${t.currency} in ('MXN', 'USD')`),
+    foreignKey({
+      name: "rental_charge_application_org_source_fk",
+      columns: [t.organizationId, t.contractId, t.sourceChargeId],
+      foreignColumns: [rentalCharge.organizationId, rentalCharge.contractId, rentalCharge.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "rental_charge_application_org_target_fk",
+      columns: [t.organizationId, t.contractId, t.targetChargeId],
+      foreignColumns: [rentalCharge.organizationId, rentalCharge.contractId, rentalCharge.id],
+    }).onDelete("cascade"),
+  ]
+);
+
+/** Salida de efectivo por devolución de depósito; no es un pago nuevo. */
+export const rentalRefund = pgTable(
+  "rental_refund",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull(),
+    contractId: varchar("contract_id", { length: 255 }).notNull(),
+    chargeId: varchar("charge_id", { length: 255 }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    method: varchar("method", { length: 30 }).notNull(),
+    reference: varchar("reference", { length: 255 }),
+    reason: varchar("reason", { length: 500 }).notNull(),
+    idempotencyKey: varchar("idempotency_key", { length: 200 }).notNull(),
+    refundedBy: varchar("refunded_by", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("rental_refund_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("rental_refund_org_idem_uq").on(t.organizationId, t.idempotencyKey),
+    index("rental_refund_org_charge_idx").on(t.organizationId, t.chargeId),
+    check("rental_refund_amount_check", sql`${t.amountCents} > 0`),
+    check("rental_refund_currency_check", sql`${t.currency} in ('MXN', 'USD')`),
+    foreignKey({
+      name: "rental_refund_org_charge_fk",
+      columns: [t.organizationId, t.contractId, t.chargeId],
+      foreignColumns: [rentalCharge.organizationId, rentalCharge.contractId, rentalCharge.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "rental_refund_org_contract_fk",
       columns: [t.organizationId, t.contractId],
       foreignColumns: [rentalContract.organizationId, rentalContract.id],
     }).onDelete("cascade"),
@@ -846,12 +1046,34 @@ export const expediente = pgTable(
     createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
       onDelete: "set null",
     }),
+    idempotencyKey: varchar("idempotency_key", { length: 200 }),
+    requestHash: varchar("request_hash", { length: 64 }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("expediente_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("expediente_org_idempotency_uq")
+      .on(t.organizationId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
     index("expediente_org_advisor_idx").on(t.organizationId, t.advisorUserId),
+    check("expediente_scope_check", sql`${t.scope} in ('propiedad', 'cliente', 'contrato')`),
+    check("expediente_status_check", sql`${t.status} in ('abierto', 'completo', 'cerrado')`),
+    foreignKey({
+      name: "expediente_org_property_fk",
+      columns: [t.organizationId, t.propertyId],
+      foreignColumns: [property.organizationId, property.id],
+    }).onDelete("set null"),
+    foreignKey({
+      name: "expediente_org_contract_fk",
+      columns: [t.organizationId, t.contractId],
+      foreignColumns: [rentalContract.organizationId, rentalContract.id],
+    }).onDelete("set null"),
+    foreignKey({
+      name: "expediente_org_contact_fk",
+      columns: [t.organizationId, t.contactId],
+      foreignColumns: [contact.organizationId, contact.id],
+    }).onDelete("set null"),
   ]
 );
 
@@ -878,16 +1100,81 @@ export const expedienteDocumento = pgTable(
     }),
     reviewedAt: timestamp("reviewed_at"),
     notes: text("notes"),
+    idempotencyKey: varchar("idempotency_key", { length: 200 }),
+    requestHash: varchar("request_hash", { length: 64 }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("expediente_doc_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("expediente_doc_org_idempotency_uq")
+      .on(t.organizationId, t.idempotencyKey)
+      .where(sql`${t.idempotencyKey} is not null`),
     index("expediente_doc_org_exp_idx").on(t.organizationId, t.expedienteId),
+    check(
+      "expediente_doc_category_check",
+      sql`${t.category} in ('contrato', 'identificacion', 'comprobante', 'escritura', 'adicional')`,
+    ),
+    check(
+      "expediente_doc_status_check",
+      sql`${t.status} in ('pendiente', 'en_revision', 'aprobado', 'rechazado')`,
+    ),
+    check("expediente_doc_size_check", sql`${t.sizeBytes} > 0`),
     foreignKey({
       name: "expediente_doc_org_exp_fk",
       columns: [t.organizationId, t.expedienteId],
       foreignColumns: [expediente.organizationId, expediente.id],
+    }).onDelete("cascade"),
+  ]
+);
+
+/** Historial inmutable de carga y revisión de cada documento privado. */
+export const expedienteDocumentoEvento = pgTable(
+  "expediente_documento_evento",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    documentoId: varchar("documento_id", { length: 255 }).notNull(),
+    eventType: varchar("event_type", { length: 40 }).notNull(),
+    fromStatus: varchar("from_status", { length: 20 }),
+    toStatus: varchar("to_status", { length: 20 }).notNull(),
+    notes: text("notes"),
+    idempotencyKey: varchar("idempotency_key", { length: 240 }).notNull(),
+    requestHash: varchar("request_hash", { length: 64 }).notNull(),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("expediente_doc_evento_org_id_uq").on(t.organizationId, t.id),
+    uniqueIndex("expediente_doc_evento_org_idempotency_uq").on(
+      t.organizationId,
+      t.idempotencyKey,
+    ),
+    index("expediente_doc_evento_org_doc_time_idx").on(
+      t.organizationId,
+      t.documentoId,
+      t.createdAt,
+    ),
+    check(
+      "expediente_doc_evento_type_check",
+      sql`${t.eventType} in ('documento_subido', 'documento_estado_actualizado')`,
+    ),
+    check(
+      "expediente_doc_evento_from_status_check",
+      sql`${t.fromStatus} is null or ${t.fromStatus} in ('pendiente', 'en_revision', 'aprobado', 'rechazado')`,
+    ),
+    check(
+      "expediente_doc_evento_to_status_check",
+      sql`${t.toStatus} in ('pendiente', 'en_revision', 'aprobado', 'rechazado')`,
+    ),
+    foreignKey({
+      name: "expediente_doc_evento_org_doc_fk",
+      columns: [t.organizationId, t.documentoId],
+      foreignColumns: [expedienteDocumento.organizationId, expedienteDocumento.id],
     }).onDelete("cascade"),
   ]
 );
@@ -914,7 +1201,7 @@ export const visitaInmobiliaria = pgTable(
     }),
     kind: varchar("kind", { length: 30 }).notNull().default("visita"),
     status: varchar("status", { length: 30 }).notNull().default("pendiente"),
-    scheduledAt: timestamp("scheduled_at").notNull(),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
     durationMinutes: integer("duration_minutes").notNull().default(60),
     notes: text("notes"),
     createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
@@ -944,7 +1231,7 @@ export const visitaInmobiliariaEvento = pgTable(
       onDelete: "set null",
     }),
     reason: varchar("reason", { length: 500 }),
-    scheduledAt: timestamp("scheduled_at"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -1031,6 +1318,8 @@ export const lead = pgTable(
     stageId: varchar("stage_id", { length: 255 })
       .notNull()
       .references(() => pipelineStage.id),
+    /** Inmueble asociado al trato; la FK compuesta impide vincular otro tenant. */
+    propertyId: varchar("property_id", { length: 255 }),
     position:   integer("position").notNull().default(0),
     amountCents:   integer("amount_cents"),
     currency: varchar("currency", { length: 10 }),
@@ -1057,6 +1346,12 @@ export const lead = pgTable(
     index("lead_org_active_stage_pos_idx")
       .on(t.organizationId, t.stageId, t.position)
       .where(sql`${t.archivedAt} IS NULL`),
+    index("lead_org_property_idx").on(t.organizationId, t.propertyId),
+    foreignKey({
+      name: "lead_org_property_fk",
+      columns: [t.organizationId, t.propertyId],
+      foreignColumns: [property.organizationId, property.id],
+    }).onDelete("restrict"),
   ]
 );
 
@@ -1130,9 +1425,25 @@ export const leadAsignacionEvento = pgTable(
       { onDelete: "set null" }
     ),
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    /** Orden monotónico de asignación; el timestamp puede empatar. */
+    sequence: bigint("sequence", { mode: "number" })
+      .notNull()
+      .default(sql`nextval('lead_asignacion_evento_seq')`),
   },
   (t) => [
     index("lead_asignacion_org_lead_idx").on(t.organizationId, t.leadId, t.createdAt),
+    index("lead_asignacion_org_lead_latest_idx").on(
+      t.organizationId,
+      t.leadId,
+      t.createdAt.desc(),
+      t.id.desc()
+    ),
+    index("lead_asignacion_org_lead_sequence_idx").on(
+      t.organizationId,
+      t.leadId,
+      t.sequence.desc(),
+      t.id.desc()
+    ),
     index("lead_asignacion_org_user_idx").on(t.organizationId, t.assignedUserId),
   ]
 );
@@ -1594,7 +1905,7 @@ export const booking = pgTable(
     userId: varchar("user_id", { length: 255 }).references(() => user.id, {
       onDelete: "set null",
     }),
-    scheduledAt: timestamp("scheduled_at").notNull(),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
     durationMinutes:   integer("duration_minutes").notNull(),
     connector: varchar("connector", { length: 50 }),
     externalRef: varchar("external_ref", { length: 255 }),

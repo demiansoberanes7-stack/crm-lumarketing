@@ -1,4 +1,4 @@
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { normalizarRol } from "@/server/permisos/policy";
 import {
   canEditProperty,
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-export const GET = withAuth(async (session, _req: Request, { params }: Context) => {
+export const GET = withPermission("propiedades", "view", async (session, _req: Request, { params }: Context) => {
   if (!normalizarRol(session.role)) {
     return apiError(403, "forbidden", "Rol sin permisos para el inventario");
   }
@@ -21,7 +21,7 @@ export const GET = withAuth(async (session, _req: Request, { params }: Context) 
   return Response.json({ property });
 });
 
-export const PATCH = withAuth(async (session, req: Request, { params }: Context) => {
+export const PATCH = withPermission("propiedades", "edit", async (session, req: Request, { params }: Context) => {
   const { id } = await params;
   const role = normalizarRol(session.role);
   if (!role) return apiError(403, "forbidden", "Rol sin permisos para el inventario");

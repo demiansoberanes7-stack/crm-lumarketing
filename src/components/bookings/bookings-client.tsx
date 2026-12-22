@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/load-error";
 import { useEvents } from "@/components/use-events";
+import { cn } from "@/lib/utils";
 import {
   rangeForView,
   rangeLabel,
@@ -204,80 +205,98 @@ export function BookingsClient() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1">
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label="Periodo anterior"
-            onClick={() => {
-              touched.current = true;
-              setAnchor((a) => shiftISO(a, view, -1));
-            }}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              touched.current = false;
-              setAnchor(today || anchor);
-            }}
-          >
-            Hoy
-          </Button>
-          <Button
-            size="icon"
-            variant="outline"
-            aria-label="Periodo siguiente"
-            onClick={() => {
-              touched.current = true;
-              setAnchor((a) => shiftISO(a, view, 1));
-            }}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <span className="ml-2 text-sm font-medium text-text-2">
+      <div className="ui-panel flex flex-col justify-between gap-3 p-3 sm:p-4 lg:flex-row lg:items-center">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1" role="group" aria-label="Periodo del calendario">
+            <Button
+              size="icon"
+              variant="outline"
+              aria-label="Periodo anterior"
+              onClick={() => {
+                touched.current = true;
+                setAnchor((a) => shiftISO(a, view, -1));
+              }}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={Boolean(today) && anchor === today}
+              onClick={() => {
+                touched.current = false;
+                setAnchor(today || anchor);
+              }}
+            >
+              Hoy
+            </Button>
+            <Button
+              size="icon"
+              variant="outline"
+              aria-label="Periodo siguiente"
+              onClick={() => {
+                touched.current = true;
+                setAnchor((a) => shiftISO(a, view, 1));
+              }}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+          <span className="min-w-0 text-sm font-semibold capitalize text-text-2">
             {rangeLabel(anchor, view)}
           </span>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="Vista">
-          {VIEWS.map((v) => (
-            <Button
-              key={v.id}
-              size="sm"
-              variant={view === v.id ? "default" : "outline"}
-              onClick={() => setView(v.id)}
-            >
-              {v.label}
-            </Button>
-          ))}
-          <Button size="sm" onClick={() => setFormOpen((o) => !o)}>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1" role="group" aria-label="Vista">
+            {VIEWS.map((v) => (
+              <Button
+                key={v.id}
+                size="sm"
+                variant={view === v.id ? "default" : "outline"}
+                aria-pressed={view === v.id}
+                onClick={() => setView(v.id)}
+              >
+                {v.label}
+              </Button>
+            ))}
+          </div>
+          <Button size="sm" aria-expanded={formOpen} onClick={() => setFormOpen((o) => !o)}>
             {formOpen ? "Ocultar alta" : "Nueva cita"}
           </Button>
         </div>
       </div>
 
-      <p className="text-xs text-text-3">
-        Zona del calendario: {timezone.replace(/_/g, " ")} ·{" "}
-        {slots.length > 0
-          ? `${slots.length} huecos libres en el rango`
-          : availFailed
-            ? "no se pudo leer la disponibilidad"
-            : "sin huecos libres en el rango"}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-subtle px-3 py-2 text-xs text-text-3">
+        <span className="font-medium text-text-2">Zona del calendario: {timezone.replace(/_/g, " ")}</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className={cn("status-dot", availFailed ? "bg-warning" : slots.length > 0 ? "bg-success" : "bg-text-4")} aria-hidden="true" />
+          {slots.length > 0
+            ? `${slots.length} huecos libres en el rango`
+            : availFailed
+              ? "no se pudo leer la disponibilidad"
+              : "sin huecos libres en el rango"}
+        </span>
+      </div>
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">
           {error}
         </p>
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
-          {!bookings && <p className="text-sm text-text-3">Cargando…</p>}
+          {!bookings && (
+            <div role="status" aria-label="Cargando agenda" className="ui-panel overflow-hidden p-4">
+              <div className="ui-skeleton mb-4 h-8 w-48" />
+              <div className="grid grid-cols-7 gap-2">
+                {Array.from({ length: 28 }, (_, index) => (
+                  <div key={index} className="ui-skeleton h-20" />
+                ))}
+              </div>
+            </div>
+          )}
           {listFailed && bookings?.length === 0 ? (
             <LoadError
               message="No se pudo leer la agenda."
@@ -320,28 +339,31 @@ export function BookingsClient() {
           )}
 
           {bookings && bookings.length === 0 && !listFailed && (
-            <p className="text-sm text-text-3">
-              Este rango está vacío. Pincha un día o un hueco para agendar ahí, o
-              configura tu horario en Ajustes → Calendario para que la IA empiece
-              a cerrar huecos sola.
-            </p>
+            <div className="ui-empty">
+              <p className="text-sm font-medium text-foreground">Este rango está vacío.</p>
+              <p className="mt-1 max-w-lg text-xs text-text-3">
+                Pincha un día o un hueco para agendar ahí, o configura tu horario en Ajustes → Calendario para que la IA empiece a cerrar huecos sola.
+              </p>
+            </div>
           )}
 
           {ordered.length > 0 && (
-            <ul className="divide-y rounded-md border">
+            <ul className="ui-table-shell divide-y">
               {ordered.slice(0, 60).map((b) => (
               <li key={b.id}>
                 <button
                   type="button"
                   onClick={() => setSelectedId(b.id)}
-                  className={`flex w-full flex-wrap items-center gap-2 p-2 text-left text-sm hover:bg-accent ${
-                    selectedId === b.id ? "bg-accent" : ""
-                  }`}
+                  aria-pressed={selectedId === b.id}
+                  className={cn(
+                    "flex w-full flex-wrap items-center gap-2 p-3 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    selectedId === b.id ? "bg-brand-tint" : "bg-card"
+                  )}
                 >
-                  <span className="text-text-3">
+                  <span className="text-xs tabular-nums text-text-3">
                     {b.weekday} {b.date} · {b.time}
                   </span>
-                  <span className="font-medium">
+                  <span className="font-semibold text-foreground">
                     {b.title ?? (b.kind === "block" ? "Bloqueo" : "Cita")}
                   </span>
                   {b.contact && (
@@ -385,9 +407,11 @@ export function BookingsClient() {
               onClose={() => setSelectedId(null)}
             />
           ) : (
-            <aside className="rounded-md border border-dashed p-4 text-sm text-text-3">
-              Selecciona una cita en la rejilla para verla y editarla. Pincha un
-              hueco libre para agendar ahí.
+            <aside className="ui-empty min-h-40 p-5 text-left text-sm text-text-3">
+              <p className="font-medium text-foreground">Detalle de la cita</p>
+              <p className="mt-1 max-w-xs text-xs leading-relaxed">
+                Selecciona una cita en la rejilla para verla y editarla. Pincha un hueco libre para agendar ahí.
+              </p>
             </aside>
           )}
           {availFailed && (

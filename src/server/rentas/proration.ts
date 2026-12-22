@@ -1,21 +1,12 @@
-/**
- * Cálculo puro de prorrateo de renta por días calendario.
- *
- * Regla de negocio:
- * - Los cargos ya emitidos son inmutables (nunca se reescriben).
- * - Un cambio de tarifa a mitad de mes se prorratea por días calendario del mes
- *   y la diferencia se emite como un cargo de ajuste con clave idempotente.
- */
+import {
+  assertPositiveMoney,
+  daysInMonthUTC,
+  parseBusinessDate,
+  periodKeyFromDate,
+  utcDate,
+} from "./domain";
 
-export function daysInMonthUTC(year: number, monthIndex0: number): number {
-  return new Date(Date.UTC(year, monthIndex0 + 1, 0)).getUTCDate();
-}
-
-export function periodKeyFromDate(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
+export { daysInMonthUTC, periodKeyFromDate } from "./domain";
 
 export type ProrationResult = {
   periodKey: string;
@@ -28,23 +19,32 @@ export type ProrationResult = {
   idempotencyKey: string;
 };
 
+/**
+ * Ajuste por días calendario desde la fecha efectiva hasta el fin del mes.
+ * El día de entrada en vigor se incluye. Si el contrato termina antes, el
+ * ajuste se limita a los días realmente cubiertos.
+ */
 export function calculateMidMonthRentAdjustment(input: {
   oldMonthlyCents: number;
   newMonthlyCents: number;
   effectiveDate: Date;
+  contractEndDate?: Date;
 }): ProrationResult {
-  const year = input.effectiveDate.getUTCFullYear();
-  const month = input.effectiveDate.getUTCMonth();
-  const day = input.effectiveDate.getUTCDate();
+  assertPositiveMoney(input.oldMonthlyCents, "La renta anterior");
+  assertPositiveMoney(input.newMonthlyCents, "La renta nueva");
+  const effectiveDate = parseBusinessDate(input.effectiveDate);
+  const year = effectiveDate.getUTCFullYear();
+  const month = effectiveDate.getUTCMonth();
   const totalDaysInMonth = daysInMonthUTC(year, month);
-  // Incluye el día de entrada en vigor hasta el último día del mes
-  const remainingDays = Math.max(0, totalDaysInMonth - day + 1);
+  const monthEnd = utcDate(year, month, totalDaysInMonth);
+  const coveredEnd = input.contractEndDate && input.contractEndDate < monthEnd
+    ? parseBusinessDate(input.contractEndDate)
+    : monthEnd;
+  const remainingDays = Math.max(0, Math.round((coveredEnd.getTime() - effectiveDate.getTime()) / 86_400_000) + 1);
   const diffMonthly = input.newMonthlyCents - input.oldMonthlyCents;
   const adjustmentCents = Math.round((diffMonthly * remainingDays) / totalDaysInMonth);
-
-  const periodKey = periodKeyFromDate(input.effectiveDate);
-  const effectiveDateIso = input.effectiveDate.toISOString().slice(0, 10);
-  const idempotencyKey = `ajuste:${periodKey}:${effectiveDateIso}:${input.newMonthlyCents}`;
+  const periodKey = periodKeyFromDate(effectiveDate);
+  const effectiveDateIso = effectiveDate.toISOString().slice(0, 10);
 
   return {
     periodKey,
@@ -54,6 +54,6 @@ export function calculateMidMonthRentAdjustment(input: {
     oldDailyCents: Math.round(input.oldMonthlyCents / totalDaysInMonth),
     newDailyCents: Math.round(input.newMonthlyCents / totalDaysInMonth),
     adjustmentCents,
-    idempotencyKey,
+    idempotencyKey: `ajuste:${periodKey}:${effectiveDateIso}:${input.newMonthlyCents}`,
   };
 }

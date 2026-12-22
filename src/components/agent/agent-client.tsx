@@ -142,7 +142,7 @@ export function AgentClient() {
 
   return (
     <div className="flex h-full min-w-0 flex-col overflow-y-auto">
-      <header className="sticky top-0 z-10 shrink-0 border-b bg-background/90 px-4 py-3 backdrop-blur sm:px-6">
+      <header className="header-surface sticky top-0 z-10 shrink-0 border-b px-4 py-3 backdrop-blur sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="kicker">Operación · Agente</p>

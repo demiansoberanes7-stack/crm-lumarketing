@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, intParam, parseBody, withAuth } from "@/lib/api";
+import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import { normalizarRol, puede } from "@/server/permisos/policy";
 import {
   createProperty,
@@ -14,7 +14,7 @@ const statuses = ["borrador", "activa", "apartada", "vendida", "rentada", "retir
 const operations = ["venta", "renta"] as const;
 
 /** GET — listado del inventario, siempre limitado a la organización activa. */
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withPermission("propiedades", "view", async (session, req: Request) => {
   if (!normalizarRol(session.role)) {
     return apiError(403, "forbidden", "Rol sin permisos para el inventario");
   }
@@ -52,7 +52,7 @@ export const GET = withAuth(async (session, req: Request) => {
 });
 
 /** POST — crear inmueble físico y su primera publicación en una transacción. */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("propiedades", "create", async (session, req: Request) => {
   if (!puede(session, "crear", "propiedad")) {
     return apiError(403, "forbidden", "Solo un administrador puede crear propiedades");
   }

@@ -16,8 +16,16 @@ import animate from "tailwindcss-animate";
  *    Tailwind 3 no sabe aplicarlo a un color `var(--x)` y descarta la regla en
  *    silencio. Usa un token propio (p. ej. `--accent-veil`) o `opacity-*`.
  */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 const config: Config = {
-  content: ["./src/**/*.{ts,tsx}"],
+  content: [
+    path.join(__dirname, "src/**/*.{ts,tsx}"),
+    "./src/**/*.{ts,tsx}",
+  ],
   theme: {
     extend: {
       colors: {
@@ -27,10 +35,17 @@ const config: Config = {
         ring: "var(--accent)",
         background: "var(--bg)",
         app: "var(--bg-app)",
+        canvas: "var(--bg-app)",
         foreground: "var(--text)",
         subtle: "var(--bg-subtle)",
+        panel: "var(--bg-panel)",
+        hover: "var(--bg-hover)",
         primary: {
           DEFAULT: "var(--accent)",
+          hover: "var(--accent-hover)",
+          soft: "var(--accent-soft)",
+          tint: "var(--accent-tint)",
+          text: "var(--accent-text)",
           foreground: "var(--accent-fg)",
         },
         secondary: {
@@ -99,7 +114,10 @@ const config: Config = {
           soft: "var(--info-soft)",
           text: "var(--info-text)",
         },
-        overlay: "var(--overlay)",
+        overlay: {
+          DEFAULT: "var(--overlay)",
+          foreground: "var(--overlay-fg)",
+        },
         knob: "var(--knob)",
       },
       borderRadius: {

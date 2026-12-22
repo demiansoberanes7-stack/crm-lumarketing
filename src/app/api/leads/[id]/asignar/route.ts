@@ -4,7 +4,7 @@ import { asignarLead } from "@/server/pipeline-inmobiliario/service";
 
 export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
-const bodySchema = z.object({ userId: z.string().min(1) });
+const bodySchema = z.object({ userId: z.string().min(1).max(255) });
 
 export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;

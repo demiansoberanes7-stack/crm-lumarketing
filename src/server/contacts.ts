@@ -5,10 +5,21 @@ import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
 import { isMediumValue, isSocialNetwork, normalizeMedium } from "@/lib/contact-medium";
 import { normalizeMx } from "@/lib/meta/client";
-import { createLeadForContact } from "@/server/inbox/lead-activity";
+import {
+  createLeadForContact,
+  dispatchLeadCreatedEffects,
+  LeadCreationError,
+  type CreateLeadForContactInput,
+  type CreatedLead,
+} from "@/server/inbox/lead-activity";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { upsertFicha } from "@/server/bot/ficha";
 import { effectiveSource } from "@/server/contact-source";
+import {
+  isAdminRole,
+  latestAssignments,
+  type SessionLike,
+} from "@/server/pipeline-inmobiliario/access";
 import type { FichaDto, PriorityValue } from "@/lib/types";
 
 export function serializeContact(
@@ -21,6 +32,7 @@ export function serializeContact(
     id: c.id,
     name: c.name,
     phone: c.phone,
+    email: c.email,
     notes: c.notes,
     channel: c.channel,
     stageName,
@@ -96,6 +108,55 @@ export async function getContactStage(
   return rows[0] ?? null;
 }
 
+/**
+ * Oportunidad visible para la sesión. Un asesor puede leer el contacto por una
+ * oportunidad propia, pero los datos comerciales devueltos salen sólo de una
+ * oportunidad que sigue asignada a él.
+ */
+export async function getAccessibleContactStage(
+  session: SessionLike,
+  contactId: string
+) {
+  const db = getDb();
+  const latest = latestAssignments(db, session.organizationId);
+  const ownership = isAdminRole(session.role)
+    ? undefined
+    : and(eq(latest.rank, 1), eq(latest.assignedUserId, session.userId));
+  const rows = await db
+    .select({ stage: schema.pipelineStage, lead: schema.lead })
+    .from(schema.lead)
+    .innerJoin(
+      schema.pipelineStage,
+      and(
+        eq(schema.pipelineStage.id, schema.lead.stageId),
+        eq(schema.pipelineStage.organizationId, session.organizationId)
+      )
+    )
+    .leftJoin(
+      latest,
+      and(eq(latest.leadId, schema.lead.id), eq(latest.rank, 1))
+    )
+    .where(
+      scoped(
+        schema.lead.organizationId,
+        session.organizationId,
+        and(
+          eq(schema.lead.contactId, contactId),
+          isNull(schema.lead.archivedAt),
+          ownership
+        )
+      )
+    )
+    .orderBy(
+      desc(schema.lead.isPrimary),
+      descNullsLast(schema.lead.lastActivityAt),
+      desc(schema.lead.createdAt),
+      desc(schema.lead.id)
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 /* ============================================================
  * Escrituras de contactos — única fuente de verdad, compartida
  * por la API interna del CRM y por el MCP. Toda alta crea lead,
@@ -116,11 +177,19 @@ export type CreateContactInput = {
   actorUserId: string;
   name: string;
   phone: string;
+  email?: string | null;
   notes?: string;
   source?: ContactSourceValue;
   medium?: unknown;
   mediumDetail?: unknown;
   stageId?: string;
+  pipelineKey?: string;
+  propertyId?: string | null;
+  /** Importe inicial de la oportunidad, en centavos. */
+  amountCents?: number | null;
+  currency?: "MXN" | "USD" | null;
+  /** Asesor resuelto por la ruta; por defecto, el actor crea su propio lead. */
+  assignedUserId?: string | null;
   /** Se crea desde la cartera Clientes, no desde una captura de prospecto. */
   isCustomer?: boolean;
 };
@@ -131,7 +200,7 @@ export type CreateContactResult =
       contact: ReturnType<typeof serializeContact>;
       lead: { id: string };
     }
-  | { ok: false; code: "medium" | "duplicate" | "no_stage"; message: string };
+  | { ok: false; code: "medium" | "duplicate" | "no_stage" | "invalid_contact" | "invalid_stage" | "invalid_property" | "member_not_found"; message: string };
 
 export async function createContact(
   input: CreateContactInput
@@ -148,37 +217,103 @@ export async function createContact(
   // 003: la identidad WhatsApp se deriva del teléfono normalizado.
   const phone = normalizeMx(input.phone);
   const contactId = newId("contact");
-  await db
-    .insert(schema.contact)
-    .values({
-      id: contactId,
-      organizationId: input.organizationId,
-      name: input.name,
-      phone,
-      waIdentity: phone,
-      notes: input.notes ?? null,
-      source: input.source ?? null,
-      medium: medium.medium,
-      mediumDetail: medium.mediumDetail,
-      customerSince: input.isCustomer ? new Date() : null,
-    })
-    // El canal entra en el target porque entra en el índice único desde 014
-    // (`contact_org_channel_identity_uq`). Postgres exige que el ON CONFLICT
-    // nombre EXACTAMENTE las columnas de un índice existente: sin `channel`,
-    // el alta manual falla con "no unique or exclusion constraint matching".
-    .onConflictDoNothing({
-      target: [
-        schema.contact.organizationId,
-        schema.contact.channel,
-        schema.contact.waIdentity,
-      ],
+  const leadInput: CreateLeadForContactInput = {
+    organizationId: input.organizationId,
+    contactId,
+    stageId: input.stageId,
+    pipelineKey: input.pipelineKey,
+    propertyId: input.propertyId,
+    assignedUserId: input.assignedUserId ?? input.actorUserId,
+    assignedByUserId: input.actorUserId,
+    amountCents: input.amountCents,
+    currency: input.currency,
+    source: "dueno",
+    actorUserId: input.actorUserId,
+  };
+
+  let outcome:
+    | { kind: "duplicate" }
+    | {
+        kind: "ok";
+        contact: typeof schema.contact.$inferSelect;
+        lead: CreatedLead;
+      };
+  try {
+    outcome = await db.transaction(async (tx) => {
+      await tx
+        .insert(schema.contact)
+        .values({
+          id: contactId,
+          organizationId: input.organizationId,
+          name: input.name,
+          phone,
+          email: input.email ?? null,
+          waIdentity: phone,
+          notes: input.notes ?? null,
+          source: input.source ?? null,
+          medium: medium.medium,
+          mediumDetail: medium.mediumDetail,
+          customerSince: input.isCustomer ? new Date() : null,
+        })
+        // El canal entra en el target porque entra en el índice único desde 014
+        // (`contact_org_channel_identity_uq`). Postgres exige que el ON CONFLICT
+        // nombre EXACTAMENTE las columnas de un índice existente: sin `channel`,
+        // el alta manual falla con "no unique or exclusion constraint matching".
+        .onConflictDoNothing({
+          target: [
+            schema.contact.organizationId,
+            schema.contact.channel,
+            schema.contact.waIdentity,
+          ],
+        });
+      const [existingContact] = await tx
+        .select()
+        .from(schema.contact)
+        .where(
+          scoped(
+            schema.contact.organizationId,
+            input.organizationId,
+            eq(schema.contact.id, contactId)
+          )
+        )
+        .limit(1);
+      if (!existingContact) return { kind: "duplicate" as const };
+
+      if (input.notes?.trim()) {
+        await tx.insert(schema.contactNote).values({
+          id: newId("contactNote"),
+          organizationId: input.organizationId,
+          contactId: existingContact.id,
+          body: input.notes,
+          source: "manual",
+          createdBy: input.actorUserId,
+        });
+      }
+
+      // Contacto, oportunidad, importe y primera asignación se confirman juntos.
+      // Si el lead no puede nacer, la transacción revierte también el contacto.
+      const lead = await createLeadForContact({
+        ...leadInput,
+        contactId: existingContact.id,
+        executor: tx,
+        deferSideEffects: true,
+      });
+      if (!lead) {
+        throw new LeadCreationError(
+          "no_stage",
+          "El tablero no tiene etapas abiertas donde colocar al prospecto"
+        );
+      }
+      return { kind: "ok" as const, contact: existingContact, lead };
     });
-  const [existingContact] = await db
-    .select()
-    .from(schema.contact)
-    .where(eq(schema.contact.id, contactId))
-    .limit(1);
-  if (!existingContact) {
+  } catch (error) {
+    if (error instanceof LeadCreationError) {
+      return { ok: false, code: error.code, message: error.message };
+    }
+    throw error;
+  }
+
+  if (outcome.kind === "duplicate") {
     return {
       ok: false,
       code: "duplicate",
@@ -186,47 +321,24 @@ export async function createContact(
     };
   }
 
-  if (input.notes?.trim()) {
-    await db.insert(schema.contactNote).values({
-      id: newId("contactNote"),
-      organizationId: input.organizationId,
-      contactId: existingContact.id,
-      body: input.notes,
-      source: "manual",
-      createdBy: input.actorUserId,
-    });
-  }
-
-  // Y su lead: un contacto sin lead es invisible en el Pipeline.
-  const lead = await createLeadForContact({
-    organizationId: input.organizationId,
-    contactId: existingContact.id,
-    stageId: input.stageId,
-    source: "dueno",
-    actorUserId: input.actorUserId,
-  });
-  if (!lead) {
-    return {
-      ok: false,
-      code: "no_stage",
-      message:
-        "El tablero no tiene etapas abiertas donde colocar al prospecto",
-    };
-  }
+  await dispatchLeadCreatedEffects(
+    { ...leadInput, contactId: outcome.contact.id },
+    outcome.lead
+  );
 
   publishWebhook(input.organizationId, "contact.created", {
     contact: {
-      id: existingContact.id,
-      name: existingContact.name,
-      phone: existingContact.phone,
+      id: outcome.contact.id,
+      name: outcome.contact.name,
+      phone: outcome.contact.phone,
     },
-    lead: { id: lead.id },
+    lead: { id: outcome.lead.id },
   });
 
   return {
     ok: true,
-    contact: serializeContact(existingContact),
-    lead: { id: lead.id },
+    contact: serializeContact(outcome.contact),
+    lead: { id: outcome.lead.id },
   };
 }
 
@@ -236,6 +348,7 @@ export type UpdateContactInput = {
   contactId: string;
   name?: string;
   phone?: string | null;
+  email?: string | null;
   notes?: string | null;
   archived?: boolean;
   ficha?: Record<string, unknown>;
@@ -300,6 +413,7 @@ export async function updateContact(
       set.waIdentity = phone;
     }
   }
+  if (input.email !== undefined) set.email = input.email?.trim() || null;
   if (input.notes !== undefined) set.notes = input.notes;
   if (input.archived !== undefined) {
     set.archivedAt = input.archived ? new Date() : null;

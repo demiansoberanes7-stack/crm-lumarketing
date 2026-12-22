@@ -8,6 +8,11 @@ import { InmobiliariaProvider, useInmobiliaria } from "./inmobiliaria-context";
 function PipelineClientInner() {
   const {
     leads,
+    pipelineStages,
+    leadsLoading,
+    leadsError,
+    refreshLeads,
+    loadLeadDetail,
     properties,
     advisors,
     activeRole,
@@ -24,6 +29,11 @@ function PipelineClientInner() {
       <InmobiliariaBanner />
       <PipelineView
         leads={leads}
+        stages={pipelineStages}
+        loading={leadsLoading}
+        error={leadsError}
+        onRefresh={refreshLeads}
+        onLoadDetail={loadLeadDetail}
         properties={properties}
         advisors={advisors}
         activeRole={activeRole}

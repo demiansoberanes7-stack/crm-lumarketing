@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { RotateCcw, Save } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export interface SettingsViewProps {
   theme: 'light' | 'dark';
@@ -25,76 +26,75 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           e.preventDefault();
           onSaveSettings(agencyName);
         }}
-        className="rounded-xl border border-slate-200/80 bg-white p-5 space-y-4 dark:border-slate-800 dark:bg-[#0F172A]"
+        className="ui-panel space-y-4 p-4 sm:p-5"
       >
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="text-base font-bold text-foreground">
             Configuración general de la inmobiliaria
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-text-3">
             Parámetros generales del espacio de trabajo administrado por ZORRO TECH.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="mb-1.5 block text-xs font-medium text-text-2">
               Nombre comercial
             </span>
             <input
               value={agencyName}
               onChange={(e) => setAgencyName(e.target.value)}
-              className="h-9.5 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              className="ui-control text-xs"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="mb-1.5 block text-xs font-medium text-text-2">
               Sede principal
             </span>
             <input
               value={officeCity}
               onChange={(e) => setOfficeCity(e.target.value)}
-              className="h-9.5 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              className="ui-control text-xs"
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="mb-1.5 block text-xs font-medium text-text-2">
               Moneda predeterminada
             </span>
             <input
               disabled
               value={currency}
-              className="h-9.5 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900"
+              className="ui-control cursor-not-allowed bg-subtle text-xs text-text-3 disabled:opacity-100"
             />
           </label>
           <div className="flex items-end">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={onToggleTheme}
-              className="h-9.5 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="w-full text-xs"
             >
               Tema actual: {theme === 'dark' ? 'Modo oscuro' : 'Modo claro'} (cambiar)
-            </button>
+            </Button>
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-          <button
+        <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
+          <Button
             type="button"
+            variant="outline"
             onClick={onResetDemo}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="w-full sm:w-auto"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Restaurar datos de demostración</span>
-          </button>
+          </Button>
 
-          <button
-            type="submit"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E3A8A] px-4 text-xs font-semibold text-white hover:bg-[#172554] dark:bg-blue-600"
-          >
+          <Button type="submit" className="w-full sm:w-auto">
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Guardar configuración</span>
-          </button>
+          </Button>
         </div>
       </form>
     </div>

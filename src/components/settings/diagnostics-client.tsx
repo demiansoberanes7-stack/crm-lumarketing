@@ -80,7 +80,7 @@ export function DiagnosticsClient() {
       <label>Nivel <select className="rounded border bg-background p-2" value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">Todos</option><option value="error">Error</option><option value="warning">Advertencia</option><option value="info">Información</option></select></label>
       <button className="rounded border px-3" disabled={busy} onClick={() => void load()}>{busy ? "Cargando…" : "Actualizar"}</button>
     </div>
-    {error && <p role="alert" className="text-red-600">{error}</p>}
+    {error && <p role="alert" className="rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
     <section className="space-y-3" aria-label="Eventos recientes">
       {data?.events.length === 0 && <p>No hay eventos para estos filtros.</p>}
       {data?.events.map((event) => {
@@ -104,7 +104,7 @@ export function DiagnosticsClient() {
           </p>
           <details className="mt-2">
             <summary className="cursor-pointer text-xs text-text-2">Detalles técnicos (credenciales y tokens ocultos)</summary>
-            <pre className="mt-2 max-h-[24rem] overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-3 text-[11px]">{JSON.stringify(event.metadata, null, 2)}</pre>
+            <pre className="mt-2 max-h-[24rem] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-subtle p-3 text-[11px] text-text-2">{JSON.stringify(event.metadata, null, 2)}</pre>
           </details>
           <button className="mt-3 rounded border px-3 py-1 text-sm" onClick={() => void resolve(event)}>{event.resolved_at ? "Resuelto · Reabrir" : "Marcar resuelto"}</button>
         </article>;

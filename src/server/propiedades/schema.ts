@@ -46,6 +46,17 @@ export type CreatePropertyInput = z.infer<typeof createPropertySchema>;
 export const createPropertyListingSchema = createPropertySchema.shape.listing;
 export type CreatePropertyListingInput = z.infer<typeof createPropertyListingSchema>;
 
+export const patchPropertyListingSchema = z
+  .object({
+    priceCents: z.number().int().safe().min(0),
+    currency: z.enum(PROPERTY_CURRENCIES),
+    expectedPriceCents: z.number().int().safe().min(0),
+    expectedCurrency: z.enum(PROPERTY_CURRENCIES),
+  })
+  .strict();
+
+export type PatchPropertyListingInput = z.infer<typeof patchPropertyListingSchema>;
+
 export const patchPropertySchema = z
   .object({ property: z.object(propertyFields).partial().strict() })
   .strict()

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -180,13 +181,13 @@ export function AgendaClient() {
   if (!settings) {
     if (loadFailed) {
       return (
-        <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
+        <div className="ui-empty min-h-40 p-5 text-sm text-text-3">
           <span>No se pudo cargar la configuración de la agenda.</span>
           <Button variant="outline" onClick={() => void load()}>Reintentar</Button>
         </div>
       );
     }
-    return <p className="text-sm text-text-3">Cargando…</p>;
+    return <div role="status" aria-label="Cargando configuración de agenda" className="max-w-2xl space-y-4"><div className="ui-skeleton h-64" /><div className="ui-skeleton h-48" /></div>;
   }
 
   return (
@@ -208,11 +209,12 @@ export function AgendaClient() {
                 <button
                   type="button"
                   onClick={() => toggleDay(day.key)}
+                  aria-pressed={open}
                   className={cn(
-                    "mt-1 w-24 shrink-0 rounded-sm px-2 py-1 text-left text-sm font-medium transition-colors",
+                    "mt-1 inline-flex min-h-9 w-24 shrink-0 items-center rounded-lg border px-2 py-1 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     open
-                      ? "bg-brand-tint text-brand-text"
-                      : "text-text-3 hover:bg-accent"
+                      ? "border-brand-soft bg-brand-tint text-brand-text"
+                      : "border-transparent text-text-3 hover:bg-accent"
                   )}
                 >
                   {day.label}
@@ -243,7 +245,7 @@ export function AgendaClient() {
                       <button
                         type="button"
                         onClick={() => removeInterval(day.key, i)}
-                        className="col-span-2 flex min-h-11 min-w-11 items-center justify-center justify-self-end text-sm text-text-3 hover:text-foreground sm:col-span-1 sm:min-h-0 sm:min-w-0"
+                        className="col-span-2 inline-flex min-h-11 min-w-11 items-center justify-center justify-self-end rounded-lg text-base text-text-3 transition-colors hover:bg-danger-tint hover:text-danger-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-1 sm:min-h-9 sm:min-w-9"
                         aria-label="Quitar franja"
                       >
                         ×
@@ -254,7 +256,7 @@ export function AgendaClient() {
                     <button
                       type="button"
                       onClick={() => addInterval(day.key)}
-                      className="text-xs text-brand-text hover:underline"
+                      className="inline-flex min-h-8 items-center rounded-md px-1 text-xs font-semibold text-brand-text hover:bg-brand-tint hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       + otra franja
                     </button>
@@ -345,10 +347,11 @@ export function AgendaClient() {
                 key={id}
                 type="button"
                 onClick={() => patch({ connector: id })}
+                aria-pressed={active}
                 className={cn(
-                  "block w-full rounded-sm border px-3 py-2.5 text-left transition-colors",
+                  "block w-full rounded-lg border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
                   active
-                    ? "border-brand bg-brand-tint"
+                    ? "border-primary bg-primary-tint"
                     : "border-border hover:bg-accent"
                 )}
               >
@@ -394,12 +397,12 @@ export function AgendaClient() {
         </Card>
       )}
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center">
         <Button onClick={save} disabled={saving}>
           {saving ? "Guardando…" : "Guardar"}
         </Button>
-        {saved && <span className="text-sm text-brand-text">Guardado</span>}
-        {error && <span className="text-sm text-destructive">{error}</span>}
+        {saved && <span role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-success-text"><CheckCircle2 className="h-4 w-4" /> Guardado</span>}
+        {error && <span role="alert" className="text-sm text-danger-text">{error}</span>}
       </div>
 
       {/* Las credenciales se guardan por su cuenta, no con el botón de arriba:

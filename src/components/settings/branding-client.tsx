@@ -102,7 +102,12 @@ export function BrandingClient() {
     router.refresh();
   }
 
-  if (!loaded) return <p className="text-sm text-text-3">Cargando…</p>;
+  if (!loaded) return (
+    <div role="status" aria-label="Cargando marca" className="max-w-2xl space-y-4">
+      <div className="ui-skeleton h-48" />
+      <div className="ui-skeleton h-56" />
+    </div>
+  );
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -120,7 +125,7 @@ export function BrandingClient() {
         <CardContent className="space-y-5">
           <div className="space-y-1.5">
             <Label>Nombre visible</Label>
-            <p className="rounded-md border border-input bg-muted px-3 py-2 text-sm">
+            <p className="rounded-lg border border-border-strong bg-subtle px-3 py-2 text-sm text-foreground">
               {name.trim() || DEFAULT_BRANDING.name}
             </p>
             <p className="text-xs text-text-3">
@@ -138,7 +143,7 @@ export function BrandingClient() {
               id="brand-currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as Currency)}
-              className="h-9 max-w-xs rounded-md border border-input bg-card px-2 text-sm"
+              className="ui-control max-w-xs"
             >
               {CURRENCIES.map((c) => (
                 <option key={c} value={c}>
@@ -161,10 +166,11 @@ export function BrandingClient() {
                   onClick={() => setAccent(hex)}
                   title={preset.label}
                   aria-label={preset.label}
+                  aria-pressed={accent.toLowerCase() === hex}
                   className={cn(
-                    "flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                    "flex min-h-9 items-center gap-2 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
                     accent.toLowerCase() === hex
-                      ? "border-text-2 bg-secondary"
+                      ? "border-primary bg-primary-tint text-primary-text"
                       : "border-border-strong hover:bg-accent"
                   )}
                 >
@@ -225,8 +231,8 @@ export function BrandingClient() {
             </div>
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {saved && <p className="text-sm" style={{ color: previewSet.text }}>Marca guardada ✓</p>}
+          {error && <p role="alert" className="rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
+          {saved && <p role="status" className="rounded-lg border border-success-soft bg-success-tint p-3 text-sm text-success-text">Marca guardada correctamente</p>}
           <Button disabled={saving} onClick={() => void save()}>
             {saving ? "Guardando…" : "Guardar marca"}
           </Button>

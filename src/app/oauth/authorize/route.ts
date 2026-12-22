@@ -45,9 +45,15 @@ export async function GET(request: Request): Promise<Response> {
     login.searchParams.set("callbackURL", request.url);
     return Response.redirect(login);
   }
-  const membership = await resolveMembership(session.user.id);
+  const membership = await resolveMembership(
+    session.user.id,
+    session.session.activeOrganizationId ?? undefined,
+  );
   if (!membership) {
     return oauthErrorRedirect(redirectUri, "access_denied", "The user has no organization", state);
+  }
+  if (membership.suspendedAt) {
+    return oauthErrorRedirect(redirectUri, "access_denied", "The organization membership is suspended", state);
   }
 
   const code = await createAuthorizationCode({

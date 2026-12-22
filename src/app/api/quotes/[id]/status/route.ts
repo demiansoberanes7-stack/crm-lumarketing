@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { changeQuoteStatus } from "@/server/quotes/service";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ const schema = z.object({
 });
 
 /** POST — cambiar estado de cotización a aceptada o rechazada */
-export const POST = withAuth(async (session, req: Request, { params }) => {
+export const POST = withPermission("prospectos", "edit",async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;

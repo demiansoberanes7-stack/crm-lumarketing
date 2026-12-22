@@ -1,4 +1,4 @@
-import { asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import type { StageKind } from "@/lib/types";
@@ -6,13 +6,13 @@ import { ACQUISITION_CHANNELS, UNKNOWN_CHANNEL } from "@/lib/acquisition-channel
 import { LOSS_REASON_KEYS, LOSS_REASON_KEY_LABELS } from "@/lib/loss-reason";
 
 /** Etapas sembradas del pipeline (US2). */
-const SEED_STAGES: { name: string; kind: StageKind }[] = [
-  { name: "Nuevo", kind: "open" },
-  { name: "En conversación", kind: "open" },
-  { name: "Interesado", kind: "open" },
-  { name: "Calificado", kind: "qualified" },
-  { name: "Cliente", kind: "won" },
-  { name: "Perdido", kind: "lost" },
+const SEED_STAGES: { name: string; key: string; kind: StageKind }[] = [
+  { name: "Nuevo", key: "nuevo", kind: "open" },
+  { name: "En conversación", key: "en_conversacion", kind: "open" },
+  { name: "Interesado", key: "interesado", kind: "open" },
+  { name: "Calificado", key: "calificado", kind: "qualified" },
+  { name: "Cliente", key: "cliente", kind: "won" },
+  { name: "Perdido", key: "perdido", kind: "lost" },
 ];
 
 type Db = ReturnType<typeof getDb>;
@@ -76,6 +76,7 @@ async function seedOrganization(tx: Tx, organizationId: string): Promise<void> {
       id: newId("stage"),
       organizationId,
       name: s.name,
+      stageKey: s.key,
       position: i,
       kind: s.kind,
     }))
@@ -220,19 +221,31 @@ export async function resolveActiveOrganizationId(
 }
 
 export async function resolveMembership(
-  userId: string
-): Promise<{ organizationId: string; role: string } | null> {
+  userId: string,
+  preferredOrganizationId?: string,
+): Promise<{ organizationId: string; role: string; suspendedAt: Date | null } | null> {
   const db = getDb();
   const rows = await db
     .select({
       organizationId: schema.member.organizationId,
       role: schema.member.role,
+      suspendedAt: schema.member.suspendedAt,
     })
     .from(schema.member)
-    .where(eq(schema.member.userId, userId))
-    // Orden determinista: con varias membresías, "la primera" sin ORDER BY
-    // dependía del plan de consulta y podía cambiar entre llamadas.
-    .orderBy(asc(schema.member.createdAt), asc(schema.member.id))
+    .where(and(
+      eq(schema.member.userId, userId),
+      preferredOrganizationId
+        ? eq(schema.member.organizationId, preferredOrganizationId)
+        : undefined,
+    ))
+    // La organización explícita de la sesión manda. Sin ella, una membresía
+    // activa permite entrar aunque otra esté suspendida; si todas lo están se
+    // devuelve la primera para que el guardián de acceso la rechace.
+    .orderBy(
+      asc(sql`CASE WHEN ${schema.member.suspendedAt} IS NULL THEN 0 ELSE 1 END`),
+      asc(schema.member.createdAt),
+      asc(schema.member.id),
+    )
     .limit(1);
   return rows[0] ?? null;
 }

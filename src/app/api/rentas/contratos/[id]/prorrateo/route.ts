@@ -1,30 +1,31 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { normalizarRol } from "@/server/permisos/policy";
+import { businessDateSchema, centsSchema, requestHash, requireIdempotencyKey } from "@/server/rentas/domain";
+import { rentalErrorResponse } from "@/server/rentas/http";
 import { changeContractRentWithProration } from "@/server/rentas/service";
 
 export const dynamic = "force-dynamic";
 
-export const POST = withAuth(async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
-  if (normalizarRol(session.role) !== "administrador") {
-    return apiError(403, "forbidden", "Solo administrador puede ajustar rentas");
+export const POST = withPermission("rentas", "edit",async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  try {
+    if (normalizarRol(session.role) !== "administrador") {
+      return apiError(403, "forbidden", "Solo administrador puede ajustar rentas");
+    }
+    const { id } = await ctx.params;
+    const parsed = await parseBody(req, z.object({
+      newMonthlyCents: centsSchema,
+      effectiveDate: businessDateSchema,
+    }));
+    if (!parsed.ok) return parsed.response;
+    const result = await changeContractRentWithProration(session.organizationId, session, id, {
+      ...parsed.data,
+      effectiveDate: new Date(`${parsed.data.effectiveDate}T00:00:00.000Z`),
+      idempotencyKey: requireIdempotencyKey(req),
+      requestHash: requestHash(parsed.data),
+    });
+    return Response.json(result);
+  } catch (error) {
+    return rentalErrorResponse(error);
   }
-  const { id } = await ctx.params;
-  const parsed = await parseBody(
-    req,
-    z.object({
-      newMonthlyCents: z.number().int().nonnegative(),
-      effectiveDate: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
-    })
-  );
-  if (!parsed.ok) return parsed.response;
-
-  const result = await changeContractRentWithProration(
-    session.organizationId,
-    id,
-    parsed.data.newMonthlyCents,
-    new Date(parsed.data.effectiveDate)
-  );
-  if (!result.updated) return apiError(404, "not_found", "Contrato no encontrado");
-  return Response.json(result);
 });

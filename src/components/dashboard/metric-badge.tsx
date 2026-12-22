@@ -19,18 +19,18 @@ export type MetricOrigin = "system" | "external" | "mixed";
 const ORIGIN_META: Record<MetricOrigin, { label: string; dot: string; chip: string }> = {
   system: {
     label: "Sistema",
-    dot: "bg-slate-400",
+    dot: "bg-text-4",
     chip: "bg-muted text-muted-foreground border-border",
   },
   external: {
     label: "Externa",
-    dot: "bg-blue-500",
-    chip: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-900",
+    dot: "bg-info",
+    chip: "border-info-soft bg-info-tint text-info-text",
   },
   mixed: {
     label: "Mixta",
-    dot: "bg-amber-500",
-    chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900",
+    dot: "bg-warning",
+    chip: "border-warning-soft bg-warning-tint text-warning-text",
   },
 };
 
@@ -64,7 +64,7 @@ const ORIGIN_DESCRIPTION: Record<MetricOrigin, string> = {
 /** Leyenda global: explica los tres orígenes una sola vez, arriba del dashboard. */
 export function OriginLegend() {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-muted/30 px-3 py-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-subtle px-3 py-2">
       <span className="text-[11px] font-medium text-muted-foreground">Origen de las métricas:</span>
       {(Object.keys(ORIGIN_META) as MetricOrigin[]).map((origin) => (
         <span key={origin} className="flex items-center gap-1.5" title={ORIGIN_DESCRIPTION[origin]}>

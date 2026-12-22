@@ -1,3 +1,10 @@
+import type {
+  ModuleId,
+  PermissionAction,
+  RoleId,
+  RolePermissionsMatrix,
+} from "@/types/crm";
+import { hasPermission } from "@/lib/crm/crmLogic";
 import {
   BarChart3,
   Bot,
@@ -41,6 +48,9 @@ export type NavItem = {
    * una puerta a la nada. La capa de servidor decide con `agendaEnabled()`.
    */
   agendaOnly?: boolean;
+  /** Módulo RBAC requerido para mostrar y abrir esta ruta. */
+  module?: ModuleId;
+  action?: PermissionAction;
   /** Grupo del menú. El orden del array `NAV` sigue siendo el orden visible. */
   section?: NavSectionId;
 };
@@ -80,51 +90,76 @@ const SECTION_ORDER: NavSectionId[] = [
 ];
 
 export const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, section: "home" },
-  { href: "/properties", label: "Propiedades", icon: Building2, section: "operacion" },
-  { href: "/inbox", label: "Bandeja", icon: Inbox, badge: true, section: "operacion" },
-  { href: "/pipeline", label: "Pipeline", icon: Kanban, section: "operacion" },
-  { href: "/rentals", label: "Rentas", icon: Receipt, section: "operacion" },
-  { href: "/bookings", label: "Citas", icon: CalendarDays, agendaOnly: true, section: "operacion" },
-  { href: "/contacts", label: "Clientes", icon: Users, section: "operacion" },
-  { href: "/expedientes", label: "Expedientes", icon: FolderKanban, section: "trabajo" },
-  { href: "/reports", label: "Reportes", icon: BarChart3, section: "comercial" },
-  { href: "/agent", label: "Agente IA", icon: Bot, section: "operacion" },
-  { href: "/prospects", label: "Prospectos", icon: UserPlus, section: "operacion" },
-  { href: "/quotes", label: "Cotizador", icon: FileText, section: "comercial" },
-  { href: "/catalog", label: "Inventario", icon: Package, section: "comercial" },
-  { href: "/branches", label: "Sucursales", icon: Store, section: "comercial" },
-  { href: "/balance", label: "Balance", icon: DollarSign, section: "comercial" },
-  { href: "/projects", label: "Proyectos", icon: FolderKanban, section: "trabajo" },
-  { href: "/todo", label: "Pendientes", icon: ListTodo, section: "trabajo" },
-  { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo" },
-  { href: "/suppliers", label: "Proveedores", icon: Truck, section: "trabajo" },
-  { href: "/lab", label: "Laboratorio", icon: FlaskConical, section: "herramientas" },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, section: "home", module: "dashboard" },
+  { href: "/properties", label: "Propiedades", icon: Building2, section: "operacion", module: "propiedades" },
+  { href: "/inbox", label: "Bandeja", icon: Inbox, badge: true, section: "operacion", module: "mensajeria" },
+  { href: "/pipeline", label: "Pipeline", icon: Kanban, section: "operacion", module: "prospectos" },
+  { href: "/rentals", label: "Rentas", icon: Receipt, section: "operacion", module: "rentas" },
+  { href: "/bookings", label: "Citas", icon: CalendarDays, agendaOnly: true, section: "operacion", module: "agenda" },
+  { href: "/contacts", label: "Clientes", icon: Users, section: "operacion", module: "prospectos" },
+  { href: "/expedientes", label: "Expedientes", icon: FolderKanban, section: "trabajo", module: "expedientes" },
+  { href: "/reports", label: "Reportes", icon: BarChart3, section: "comercial", module: "reportes" },
+  { href: "/agent", label: "Agente IA", icon: Bot, section: "operacion", module: "configuracion" },
+  { href: "/prospects", label: "Prospectos", icon: UserPlus, section: "operacion", module: "prospectos" },
+  { href: "/quotes", label: "Cotizador", icon: FileText, section: "comercial", module: "prospectos" },
+  { href: "/catalog", label: "Inventario", icon: Package, section: "comercial", module: "propiedades" },
+  { href: "/branches", label: "Sucursales", icon: Store, section: "comercial", module: "configuracion" },
+  { href: "/balance", label: "Balance", icon: DollarSign, section: "comercial", module: "rentas" },
+  { href: "/projects", label: "Proyectos", icon: FolderKanban, section: "trabajo", module: "prospectos" },
+  { href: "/todo", label: "Pendientes", icon: ListTodo, section: "trabajo", module: "agenda" },
+  { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo", module: "mensajeria" },
+  { href: "/suppliers", label: "Proveedores", icon: Truck, section: "trabajo", module: "configuracion" },
+  { href: "/lab", label: "Laboratorio", icon: FlaskConical, section: "herramientas", module: "configuracion" },
 ];
 
 /** Pie de la barra lateral: siempre visibles, fuera del grupo principal. */
 export const NAV_FOOTER: NavItem[] = [
-  { href: "/copiloto", label: "Copiloto", icon: Sparkles, section: "sistema" },
-  { href: "/settings/roles", label: "Roles RBAC", icon: ShieldCheck, section: "sistema" },
-  { href: "/settings", label: "Ajustes", icon: Settings, section: "sistema" },
+  { href: "/copiloto", label: "Copiloto", icon: Sparkles, section: "sistema", module: "configuracion" },
+  { href: "/settings/roles", label: "Roles RBAC", icon: ShieldCheck, section: "sistema", module: "roles" },
+  { href: "/settings", label: "Ajustes", icon: Settings, section: "sistema", module: "configuracion" },
 ];
 
-/**
- * El menú que le toca a ESTA instancia: las entradas de agenda solo existen
- * donde la agenda está encendida. Se filtra aquí y no en cada componente para
- * que la barra, los breadcrumbs y el ⌘K no discrepen nunca.
- */
-export function navItemsFor(features: { agenda: boolean }): NavItem[] {
-  return NAV.filter((item) => !item.agendaOnly || features.agenda);
+export type NavAccess = {
+  role: string;
+  permissions: RolePermissionsMatrix;
+};
+
+function productRole(role: string): RoleId | null {
+  const normalized = role.trim().toLowerCase();
+  if (normalized === "owner" || normalized === "admin" || normalized === "administrador") {
+    return "administrador";
+  }
+  if (normalized === "member" || normalized === "asesor") return "asesor";
+  return null;
+}
+
+function canOpenNavItem(item: NavItem, access?: NavAccess): boolean {
+  if (!item.module || !access) return true;
+  if (access.role.trim().toLowerCase() === "owner") return true;
+  const role = productRole(access.role);
+  return Boolean(role && hasPermission(access.permissions, role, item.module, item.action ?? "view"));
 }
 
 /**
- * El mismo menú, agrupado para el lateral. Solo agrupa lo que ya existe: si
- * un enlace no está en `NAV`, no aparece; el filtro de `agendaOnly` se aplica
- * igual que en `navItemsFor` para que ambos caminos no discrepen.
+ * El menú que le toca a ESTA instancia: agenda y permisos efectivos deciden
+ * qué enlaces existen. El servidor vuelve a autorizar cada página y API.
  */
-export function navSectionsFor(features: { agenda: boolean }): NavSection[] {
-  const items = [...navItemsFor(features), ...NAV_FOOTER];
+export function navItemsFor(features: { agenda: boolean }, access?: NavAccess): NavItem[] {
+  return NAV.filter(
+    (item) =>
+      (!item.agendaOnly || features.agenda) && canOpenNavItem(item, access),
+  );
+}
+
+export function navFooterItemsFor(access?: NavAccess): NavItem[] {
+  return NAV_FOOTER.filter((item) => canOpenNavItem(item, access));
+}
+
+export function navSectionsFor(features: { agenda: boolean }, access?: NavAccess): NavSection[] {
+  const items = [
+    ...navItemsFor(features, access),
+    ...navFooterItemsFor(access),
+  ];
   return SECTION_ORDER.map((id) => ({
     id,
     label: SECTION_LABELS[id],

@@ -1,4 +1,4 @@
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import { PROPERTY_PHOTO_MAX_BYTES } from "@/lib/property-images";
 import { normalizarRol } from "@/server/permisos/policy";
 import {
@@ -11,14 +11,14 @@ import {
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 
-export const GET = withAuth(async (session, _req: Request, { params }: Context) => {
+export const GET = withPermission("propiedades", "view", async (session, _req: Request, { params }: Context) => {
   const { id } = await params;
   const property = await getProperty(session.organizationId, session, id);
   if (!property) return apiError(404, "not_found", "Propiedad no encontrada");
   return Response.json({ photos: await listPropertyPhotos(session.organizationId, id) });
 });
 
-export const POST = withAuth(async (session, req: Request, { params }: Context) => {
+export const POST = withPermission("propiedades", "edit", async (session, req: Request, { params }: Context) => {
   const { id } = await params;
   const role = normalizarRol(session.role);
   if (!role) return apiError(403, "forbidden", "Rol sin permisos para el inventario");

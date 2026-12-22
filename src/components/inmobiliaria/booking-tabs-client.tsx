@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { CalendarDays, Network } from "lucide-react";
 import { AgendaInmobiliariaClient } from "./agenda-client";
 import { BookingsClient } from "@/components/bookings/bookings-client";
@@ -10,39 +10,53 @@ export function BookingTabsClient() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-4 flex items-center justify-between border-b pb-3">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="mb-4 overflow-x-auto pb-1">
+        <div className="ui-tab-list" role="tablist" aria-label="Tipo de agenda">
           <button
             type="button"
+            role="tab"
+            id="agenda-inmobiliaria-tab"
+            aria-controls="agenda-inmobiliaria-panel"
+            aria-selected={activeTab === "inmobiliaria"}
             onClick={() => setActiveTab("inmobiliaria")}
-            className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === "inmobiliaria"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-            }`}
+            className="ui-tab"
           >
-            <CalendarDays className="h-3.5 w-3.5" />
+            <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
             Agenda y Visitas a Propiedades
           </button>
           <button
             type="button"
+            role="tab"
+            id="agenda-conectores-tab"
+            aria-controls="agenda-conectores-panel"
+            aria-selected={activeTab === "conectores"}
             onClick={() => setActiveTab("conectores")}
-            className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === "conectores"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-            }`}
+            className="ui-tab"
           >
-            <Network className="h-3.5 w-3.5" />
+            <Network className="h-3.5 w-3.5" aria-hidden="true" />
             Conectores de Calendario
           </button>
         </div>
       </div>
 
       {activeTab === "inmobiliaria" ? (
-        <AgendaInmobiliariaClient />
+        <div
+          id="agenda-inmobiliaria-panel"
+          role="tabpanel"
+          aria-labelledby="agenda-inmobiliaria-tab"
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <AgendaInmobiliariaClient />
+        </div>
       ) : (
-        <BookingsClient />
+        <div
+          id="agenda-conectores-panel"
+          role="tabpanel"
+          aria-labelledby="agenda-conectores-tab"
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <BookingsClient />
+        </div>
       )}
     </div>
   );

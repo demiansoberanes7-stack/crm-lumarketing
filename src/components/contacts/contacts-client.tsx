@@ -37,8 +37,8 @@ import { ScheduleMessageDialog } from "./schedule-message-dialog";
 import { PageHeader } from "@/components/page-header";
 
 const STAGE_TONE: Record<string, string> = {
-  Customer: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  Cliente: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  Customer: "border-success-soft bg-success-tint text-success-text",
+  Cliente: "border-success-soft bg-success-tint text-success-text",
 };
 
 function stageTone(name: string | null): string {

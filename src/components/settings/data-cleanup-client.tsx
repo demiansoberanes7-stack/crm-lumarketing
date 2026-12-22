@@ -296,7 +296,7 @@ export function DataCleanupClient() {
                       </div>
                     );
                   })}
-                <div className="flex items-center justify-between rounded-md border border-primary bg-primary/5 px-3 py-2 font-medium">
+                <div className="flex items-center justify-between rounded-lg border border-primary-soft bg-primary-tint px-3 py-2 font-medium">
                   <span className="text-sm">Total</span>
                   <Badge>{totalRecords.toLocaleString()}</Badge>
                 </div>
@@ -308,7 +308,7 @@ export function DataCleanupClient() {
 
       {result && (
         <div className={`flex items-center gap-2 rounded-md border p-3 text-sm ${
-          result.ok ? "border-green-200 bg-green-50 text-green-800" : "border-red-200 bg-red-50 text-red-800"
+          result.ok ? "border-success-soft bg-success-tint text-success-text" : "border-danger-soft bg-danger-tint text-danger-text"
         }`}>
           {result.ok ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
           {result.message}
@@ -316,7 +316,7 @@ export function DataCleanupClient() {
       )}
 
       {error && !result && (
-        <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        <div className="flex items-center gap-2 rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">
           <AlertTriangle className="h-4 w-4" />
           {error}
         </div>

@@ -95,7 +95,7 @@ export function BookingDetail({
   }
 
   return (
-    <aside className="space-y-4 rounded-md border bg-card p-4">
+    <aside className="ui-panel space-y-4 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold">
@@ -210,8 +210,8 @@ export function BookingDetail({
       </div>
 
       {booking.linkPending && booking.status !== "cancelada" && (
-        <div className="space-y-2 rounded-sm bg-subtle p-2">
-          <p className="text-sm text-text-2">
+        <div className="space-y-2 rounded-lg border border-warning-soft bg-warning-tint p-3">
+          <p className="text-sm text-warning-text">
             Esta cita quedó sin enlace: el proveedor no respondió.
           </p>
           <Button
@@ -267,7 +267,7 @@ export function BookingDetail({
       )}
 
       {rescheduling && (
-        <div className="space-y-2 rounded-sm bg-subtle p-2">
+        <div className="space-y-2 rounded-lg bg-subtle p-2">
           <p className="text-xs text-text-3">
             Huecos libres de tu horario. Si el que quieres no está, impón la hora
             y el servidor dirá por qué no.
@@ -320,7 +320,7 @@ export function BookingDetail({
               Mover
             </Button>
           </div>
-          {moveError && <p className="text-xs text-danger">{moveError}</p>}
+          {moveError && <p role="alert" className="text-xs text-danger-text">{moveError}</p>}
         </div>
       )}
     </aside>

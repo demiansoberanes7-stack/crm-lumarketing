@@ -42,6 +42,29 @@ export function ChartContainer({
   );
 }
 
+export function ChartLegend({
+  items,
+  className,
+}: {
+  items: Array<{ label: string; color: string }>;
+  className?: string;
+}) {
+  return (
+    <ul className={cn("flex flex-wrap items-center gap-x-4 gap-y-2", className)}>
+      {items.map((item) => (
+        <li key={item.label} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-text-2">
+          <span
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: item.color }}
+            aria-hidden="true"
+          />
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Tooltip con estilo neutro del chrome (sin depender de shadcn/radix). */
 export function ChartSimpleTooltip({
   active,
@@ -59,6 +82,7 @@ export function ChartSimpleTooltip({
             className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
             style={{ background: entry.color }}
           />
+          {entry.name ? `${entry.name}: ` : ''}
           {format ? format(Number(entry.value)) : String(entry.value)}
         </p>
       ))}

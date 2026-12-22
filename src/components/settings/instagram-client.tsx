@@ -165,7 +165,7 @@ export function InstagramClient() {
     <div className="max-w-3xl space-y-6">
       {connection?.status === "reconnect_required" && (
         <div className="flex items-start gap-2 rounded-lg border border-danger-soft bg-danger-tint p-4 text-sm">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger-text" />
           <div>
             <p className="font-medium text-danger-text">
               El token expiró o fue revocado.
@@ -179,9 +179,9 @@ export function InstagramClient() {
       )}
 
       {connection?.status === "connected" && (
-        <div className="flex items-center gap-3 rounded-lg border border-success-soft bg-success-tint p-4">
-          <CheckCircle2 className="h-5 w-5 text-success" />
-          <div className="flex-1 text-sm">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-success-soft bg-success-tint p-4">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
+          <div className="min-w-0 flex-1 text-sm">
             <p className="font-medium text-success-text">
               Conectado por {connection.source === "zernio" ? "Zernio" : "Meta"}
               {connection.username ? `: @${connection.username}` : ""}
@@ -193,7 +193,7 @@ export function InstagramClient() {
               · token que termina en ····{connection.tokenLast4}
             </p>
           </div>
-          <Badge variant="success">Instagram activo</Badge>
+          <Badge variant="success" className="shrink-0">Instagram activo</Badge>
         </div>
       )}
 
@@ -220,8 +220,8 @@ export function InstagramClient() {
                   className={cn(
                     "rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors",
                     source === s
-                      ? "border-brand bg-brand-tint text-brand-text"
-                      : "border-border-strong hover:bg-accent"
+                      ? "border-primary bg-primary-tint text-primary-text"
+                      : "border-border-strong bg-card text-text-2 hover:bg-hover hover:text-foreground"
                   )}
                 >
                   {s === "zernio" ? "Zernio (API unificada)" : "App propia de Meta"}
@@ -288,8 +288,15 @@ export function InstagramClient() {
             )}
           </div>
 
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          {saved && <p role="status" className="text-sm text-success-text">{saved} ✓</p>}
+          {error && (
+            <div role="alert" className="flex items-start gap-2 rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>{error}</p>
+            </div>
+          )}
+          {saved && (
+            <p role="status" className="rounded-lg border border-success-soft bg-success-tint px-3 py-2 text-sm text-success-text">{saved} ✓</p>
+          )}
 
           <Button disabled={saving || disconnecting || !canSave} onClick={() => void save()}>
             {saving ? "Probando…" : "Probar y guardar"}
@@ -302,7 +309,7 @@ export function InstagramClient() {
               </p>
               <Button
                 variant="outline"
-                className="text-destructive hover:bg-destructive/10"
+                className="border-danger-soft text-danger-text hover:border-danger hover:bg-danger-tint hover:text-danger-text"
                 disabled={saving || disconnecting}
                 onClick={() => void disconnect()}
               >
@@ -338,11 +345,12 @@ export function InstagramClient() {
           <CardContent className="space-y-3">
             <div className="space-y-1.5">
               <Label>URL de callback</Label>
-              <div className="flex gap-2">
-                <Input readOnly value={webhook.instagramUrl} className="font-mono text-xs" />
+              <div className="flex min-w-0 gap-2">
+                <Input readOnly value={webhook.instagramUrl} className="min-w-0 font-mono text-xs" />
                 <Button
                   variant="outline"
                   size="icon"
+                  className="shrink-0"
                   aria-label="Copiar la URL"
                   onClick={() => void copy(webhook.instagramUrl!, "url")}
                 >
@@ -353,11 +361,12 @@ export function InstagramClient() {
             {source === "meta" && (
               <div className="space-y-1.5">
                 <Label>Token de verificación</Label>
-                <div className="flex gap-2">
-                  <Input readOnly value={webhook.verifyToken} className="font-mono text-xs" />
+                <div className="flex min-w-0 gap-2">
+                  <Input readOnly value={webhook.verifyToken} className="min-w-0 font-mono text-xs" />
                   <Button
                     variant="outline"
                     size="icon"
+                    className="shrink-0"
                     aria-label="Copiar el token de verificación"
                     onClick={() => void copy(webhook.verifyToken, "token")}
                   >
@@ -367,7 +376,7 @@ export function InstagramClient() {
               </div>
             )}
             <p className="flex items-start gap-2 text-xs text-text-2">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-info" />
               {source === "zernio"
                 ? "Con secreto configurado, cada entrega se verifica con su firma HMAC; sin él, la protección es el segmento secreto de la URL."
                 : webhook.signatureLayer

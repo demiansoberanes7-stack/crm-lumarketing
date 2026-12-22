@@ -80,7 +80,7 @@ describe("icono generado", () => {
     const svg = generatedFaviconSvg({ ...DEFAULT_BRANDING, name: "Acme" });
     expect(svg.startsWith("<svg")).toBe(true);
     expect(svg).toContain(">A<");
-    expect(svg).toContain(DEFAULT_BRANDING.accent);
+    expect(svg.toLowerCase()).toContain(DEFAULT_BRANDING.accent.toLowerCase());
   });
 
   it("escapa un nombre que empiece por un carácter de marcado", () => {

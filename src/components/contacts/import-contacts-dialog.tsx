@@ -96,7 +96,7 @@ export function ImportContactsDialog({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed p-8 text-muted-foreground hover:border-primary/50 hover:text-foreground"
+            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed p-8 text-muted-foreground hover:border-primary hover:text-foreground"
           >
             <Upload className="h-8 w-8" />
             <span className="text-sm font-medium">Seleccionar archivo CSV</span>
@@ -117,7 +117,7 @@ export function ImportContactsDialog({
             </div>
 
             {preview.length > 0 && (
-              <div className="max-h-32 overflow-y-auto rounded-md border bg-muted/30 p-2">
+              <div className="max-h-32 overflow-y-auto rounded-md border bg-subtle p-2">
                 {preview.map((p, i) => (
                   <p key={i} className="truncate font-mono text-[10px] text-muted-foreground">{p.raw}</p>
                 ))}
@@ -129,12 +129,12 @@ export function ImportContactsDialog({
             {result && (
               <div className="rounded-md border p-3 text-sm">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  <CheckCircle2 className="h-4 w-4 text-success-text" />
                   <span>{result.imported} importados</span>
                 </div>
                 {result.skipped > 0 && (
                   <div className="mt-1 flex items-center gap-2">
-                    <XCircle className="h-4 w-4 text-yellow-500" />
+                    <XCircle className="h-4 w-4 text-warning-text" />
                     <span>{result.skipped} omitidos</span>
                   </div>
                 )}

@@ -22,6 +22,17 @@ export function isTerminal(key: string): boolean {
   return key === "cerrado_ganado" || key === "perdido";
 }
 
+/** Las siete etapas base son parte del contrato, no etapas desechables. */
+export function isCanonicalInmobiliarioStage(
+  pipelineKey: string,
+  stageKey: string
+): boolean {
+  return (
+    pipelineKey === PIPELINE_INMOBILIARIO_KEY &&
+    ORDER.includes(stageKey as InmobiliarioStageKey)
+  );
+}
+
 export function canAdvance(fromKey: string, toKey: string): boolean {
   if (fromKey === "perdido") return false;
   const from = stageIndex(fromKey);

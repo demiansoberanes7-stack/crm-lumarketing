@@ -24,8 +24,14 @@ function transactionDb() {
         return chain;
       };
       chain.leftJoin = () => chain;
+      chain.innerJoin = () => chain;
       chain.where = () => chain;
-      chain.limit = () => Promise.resolve(rows());
+      chain.limit = () => chain;
+      chain.for = () => chain;
+      (chain as { then: unknown }).then = (
+        resolve: (value: unknown[]) => unknown,
+        reject?: (reason: unknown) => unknown
+      ) => Promise.resolve(rows()).then(resolve, reject);
       return chain;
     },
     update: (tableObject: unknown) => {
@@ -74,6 +80,7 @@ beforeEach(() => {
   };
   state.rowsByTable = {
     lead: [
+      [{ id: "lead_1", archivedAt: null }],
       [{ lead, stage: { id: "stage_open", name: "Nuevo", kind: "open" } }],
       [{ ...lead, stageId: "stage_won" }],
     ],

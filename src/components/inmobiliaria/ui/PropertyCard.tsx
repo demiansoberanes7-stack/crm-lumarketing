@@ -11,7 +11,7 @@ import {
   Maximize2,
 } from 'lucide-react';
 import type { Advisor, Property } from '@/types/crm';
-import { formatMXN } from '@/lib/crm/crmLogic';
+import { formatMoney, primaryListing } from '@/lib/crm/property-mapping';
 import { StatusBadge } from './StatusBadge';
 
 export interface PropertyCardConfig {
@@ -53,6 +53,37 @@ export interface PropertyCardProps {
   className?: string;
 }
 
+export const PropertyThumbnail: React.FC<{
+  src?: string;
+  title: string;
+  className?: string;
+}> = ({ src, title, className = '' }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (!src || failed) {
+    return (
+      <span
+        className={`flex shrink-0 items-center justify-center border border-border bg-panel text-text-3 ${className}`}
+        role="img"
+        aria-label={`${title}: sin fotografía`}
+      >
+        <Building2 className="h-4 w-4" aria-hidden="true" />
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={title}
+      referrerPolicy="no-referrer"
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className={`shrink-0 border border-border bg-panel object-cover ${className}`}
+    />
+  );
+};
+
 export const PropertyCard: React.FC<PropertyCardProps> = ({
   property,
   advisor,
@@ -65,38 +96,44 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
   onBookmark,
   className = '',
 }) => {
-  const [imgError, setImgError] = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [failed, setFailed] = useState<Record<number, boolean>>({});
   const cfg = { ...DEFAULT_PROPERTY_CARD_CONFIG, ...config };
-  const mainImage = property.images[0];
+  const safeImageIndex = Math.min(activeImageIndex, Math.max(0, property.photos.length - 1));
+  const mainImage = property.photos[safeImageIndex]?.url ?? property.images[0];
+  const primary = primaryListing(property);
   const isCompact = variant === 'compact';
 
   return (
     <article
       data-testid={`property-card-${property.id}`}
-      className={`group flex flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white transition-all duration-150 hover:border-slate-300 hover:shadow-sm dark:border-slate-800 dark:bg-[#0F172A] dark:hover:border-slate-700 ${className}`}
+      className={`group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md ${className}`}
     >
       {cfg.showImage && (
-        <div className={`relative w-full overflow-hidden bg-slate-100 dark:bg-slate-900 ${isCompact ? 'aspect-[16/9]' : 'aspect-[16/10]'}`}>
-          {mainImage && !imgError ? (
+        <div className={`relative w-full overflow-hidden bg-panel ${isCompact ? 'aspect-[16/9]' : 'aspect-[4/3] sm:aspect-[16/10]'}`}>
+          {mainImage && !failed[safeImageIndex] ? (
             <img
               src={mainImage}
               alt={`${property.title} en ${property.neighborhood}, ${property.city}`}
               referrerPolicy="no-referrer"
-              onError={() => setImgError(true)}
+              loading="lazy"
+              onError={() => setFailed((prev) => ({ ...prev, [safeImageIndex]: true }))}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             />
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-100 to-slate-200 p-4 text-slate-500 dark:from-slate-800 dark:to-slate-900 dark:text-slate-400">
-              <Building2 className="h-8 w-8" aria-hidden="true" />
-              <span className="text-xs font-medium text-center">{property.title}</span>
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-subtle to-panel p-4 text-text-3">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-card shadow-xs">
+                <Building2 className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <span className="text-xs font-semibold">Sin fotografía</span>
+              <span className="max-w-[16rem] truncate text-[11px] text-text-4">{property.type} · {property.code}</span>
             </div>
           )}
 
-          {/* Subtle contrast scrim for top overlay controls */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/45 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-overlay to-transparent" />
 
           <div className="absolute left-3 top-3 flex items-center gap-1.5">
-            {cfg.showStatus && <StatusBadge status={property.status} />}
+            {cfg.showStatus && <StatusBadge status={property.status} className="shadow-sm" />}
           </div>
 
           {onBookmark && (
@@ -107,14 +144,46 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
                 onBookmark(property.id);
               }}
               aria-label={isBookmarked ? `Quitar ${property.title} de guardados` : `Guardar ${property.title}`}
-              className={`absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg border backdrop-blur-sm transition-colors ${
+              className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-lg border shadow-sm backdrop-blur-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 isBookmarked
-                  ? 'border-blue-500 bg-[#1E3A8A] text-white'
-                  : 'border-white/30 bg-slate-950/50 text-white hover:bg-slate-950/75'
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border-strong bg-card text-text-2 hover:bg-hover hover:text-foreground'
               }`}
             >
               <Bookmark className={`h-4 w-4 ${isBookmarked ? 'fill-current' : ''}`} aria-hidden="true" />
             </button>
+          )}
+
+          {!isCompact && property.photos.length > 1 && (
+            <div className="absolute bottom-3 left-3 flex max-w-[calc(100%_-_1.5rem)] gap-1.5 overflow-x-auto rounded-lg border border-border bg-card p-1 shadow-sm backdrop-blur-sm">
+              {property.photos.slice(0, 4).map((photo, index) => (
+                <button
+                  key={photo.id}
+                  type="button"
+                  onClick={() => setActiveImageIndex(index)}
+                  aria-label={`Ver fotografía ${index + 1} de ${property.title}`}
+                  aria-pressed={safeImageIndex === index}
+                  className={`h-9 w-12 shrink-0 overflow-hidden rounded-md border-2 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    safeImageIndex === index ? 'border-primary opacity-100' : 'border-transparent opacity-65 hover:opacity-100'
+                  }`}
+                >
+                  {!failed[index] ? (
+                    <img
+                      src={photo.url}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      onError={() => setFailed((prev) => ({ ...prev, [index]: true }))}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center bg-panel text-text-3">
+                      <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -122,37 +191,42 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       <div className={`flex flex-1 flex-col justify-between ${isCompact ? 'p-3.5' : 'p-4'}`}>
         <div>
           {(cfg.showType || cfg.showOperation) && (
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="mb-2 flex min-h-4 flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] font-medium text-text-3">
               {cfg.showType && <span>{property.type}</span>}
               {cfg.showType && cfg.showOperation && <span aria-hidden="true">·</span>}
               {cfg.showOperation && (
-                <span className="text-[#1E3A8A] dark:text-blue-400 font-semibold">
-                  {property.operation}
+                <span className="font-semibold text-primary-text">
+                  {Array.from(new Set(property.listings.map((listing) => listing.operation))).join(' · ') || 'Sin publicación'}
                 </span>
               )}
               <span aria-hidden="true">·</span>
-              <span className="font-mono text-[11px] tabular-nums">{property.code}</span>
+              <span className="font-mono tabular-nums">{property.code}</span>
             </div>
           )}
 
-          <h3 className="text-[15px] font-semibold leading-snug text-slate-900 dark:text-slate-100 line-clamp-1">
+          <h3 className={`${isCompact ? 'line-clamp-1' : 'line-clamp-2 min-h-10'} text-[15px] font-semibold leading-5 text-foreground`}>
             {property.title}
           </h3>
 
           {cfg.showPrice && (
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white tabular-nums">
-                {formatMXN(property.priceMXN)}
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+              <span className="text-xl font-bold tracking-tight text-foreground tabular-nums">
+                {primary ? formatMoney(primary.priceCents, primary.currency) : 'Sin precio'}
               </span>
-              {property.operation === 'Renta' && (
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">/ mes</span>
+              {primary?.operation === 'Renta' && (
+                <span className="text-xs font-medium text-text-3">/ mes</span>
+              )}
+              {property.listings.length > 1 && (
+                <span className="rounded-full border border-primary-soft bg-primary-tint px-2 py-0.5 text-[10px] font-semibold text-primary-text">
+                  {property.listings.length} publicaciones
+                </span>
               )}
             </div>
           )}
 
           {cfg.showLocation && (
-            <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-text-2">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-text-3" aria-hidden="true" />
               <span className="truncate">
                 {property.neighborhood}, {property.city}
               </span>
@@ -160,39 +234,38 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           )}
 
           {cfg.showTags && property.tags.length > 0 && !isCompact && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
-              {property.tags.slice(0, 3).map((tag, idx) => (
-                <React.Fragment key={tag}>
-                  {idx > 0 && <span aria-hidden="true">·</span>}
-                  <span>{tag}</span>
-                </React.Fragment>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {property.tags.slice(0, 3).map((tag) => (
+                <span key={tag} className="rounded-md border border-border bg-subtle px-2 py-1 text-[10px] font-medium text-text-2">
+                  {tag}
+                </span>
               ))}
             </div>
           )}
         </div>
 
-        <div className="mt-3.5 border-t border-slate-100 pt-3 dark:border-slate-800/80">
+        <div className="mt-4 border-t border-border pt-3">
           {cfg.showSpecs && (
-            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-xs font-medium text-text-2 tabular-nums">
               <span className="inline-flex items-center gap-1" title="Superficie">
-                <Maximize2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <Maximize2 className="h-3.5 w-3.5 text-text-3" aria-hidden="true" />
                 {property.areaM2} m²
               </span>
               {property.bedrooms > 0 && (
                 <span className="inline-flex items-center gap-1" title="Recámaras">
-                  <BedDouble className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <BedDouble className="h-3.5 w-3.5 text-text-3" aria-hidden="true" />
                   {property.bedrooms} rec.
                 </span>
               )}
               {property.bathrooms > 0 && (
                 <span className="inline-flex items-center gap-1" title="Baños">
-                  <Bath className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <Bath className="h-3.5 w-3.5 text-text-3" aria-hidden="true" />
                   {property.bathrooms} baños
                 </span>
               )}
               {property.parking > 0 && (
                 <span className="inline-flex items-center gap-1" title="Estacionamientos">
-                  <Car className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <Car className="h-3.5 w-3.5 text-text-3" aria-hidden="true" />
                   {property.parking} est.
                 </span>
               )}
@@ -204,12 +277,12 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
               {cfg.showAdvisor && advisor ? (
                 <div className="flex min-w-0 items-center gap-2">
                   <span
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-overlay-foreground ring-2 ring-card"
                     style={{ backgroundColor: advisor.avatarColor }}
                   >
                     {advisor.avatarInitials}
                   </span>
-                  <span className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <span className="truncate text-xs font-medium text-text-2">
                     {advisor.name}
                   </span>
                 </div>
@@ -218,13 +291,13 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
               )}
 
               {cfg.showQuickActions && (
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex shrink-0 items-center gap-1.5">
                   {canEdit && onEdit && (
                     <button
                       type="button"
                       onClick={() => onEdit(property)}
                       aria-label={`Editar ${property.title}`}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 whitespace-nowrap"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-strong bg-card px-2.5 text-xs font-semibold text-text-2 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Editar</span>
@@ -235,7 +308,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
                       type="button"
                       onClick={() => onSelect(property)}
                       aria-label={`Ver detalle de ${property.title}`}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#1E3A8A] px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#172554] dark:bg-blue-600 dark:hover:bg-blue-500 whitespace-nowrap"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                     >
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Ver ficha</span>

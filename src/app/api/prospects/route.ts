@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import { listProspects } from "@/server/prospects/query";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ const querySchema = z.object({
   archived: z.boolean().optional(),
 });
 
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withPermission("prospectos", "view",async (session, req: Request) => {
   const url = new URL(req.url);
   const parsed = querySchema.safeParse({
     q: url.searchParams.get("q") ?? undefined,

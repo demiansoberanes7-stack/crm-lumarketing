@@ -166,7 +166,7 @@ export function ScheduleMessageDialog({
             <label className="flex items-start gap-2 rounded-lg border bg-subtle px-3 py-2 text-sm">
               <input
                 type="checkbox"
-                className="mt-0.5"
+                className="mt-0.5 h-4 w-4 rounded border-border-strong accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 checked={useTemplate}
                 onChange={(event) => {
                   setUseTemplate(event.target.checked);
@@ -214,10 +214,10 @@ export function ScheduleMessageDialog({
           )}
 
           {needsOptIn && (
-            <label className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-snug text-amber-800">
+            <label className="flex items-start gap-2 rounded-lg border border-warning-soft bg-warning-tint px-3 py-2 text-xs leading-snug text-warning-text">
               <input
                 type="checkbox"
-                className="mt-0.5"
+                className="mt-0.5 h-4 w-4 rounded border-border-strong accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 checked={optInConfirmed}
                 onChange={(event) => setOptInConfirmed(event.target.checked)}
               />
@@ -228,7 +228,7 @@ export function ScheduleMessageDialog({
             </label>
           )}
           {useTemplate && marketing && alreadyOptedIn && (
-            <p className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700">
+            <p className="rounded-lg border border-success-soft bg-success-tint px-3 py-2 text-xs text-success-text">
               Este contacto ya tiene opt-in de marketing registrado
               {contact.waMarketingOptInAt
                 ? ` el ${new Date(contact.waMarketingOptInAt).toLocaleDateString("es-MX")}`
@@ -237,7 +237,7 @@ export function ScheduleMessageDialog({
             </p>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="sm-date">
                 Fecha
@@ -270,9 +270,9 @@ export function ScheduleMessageDialog({
           </p>
         </div>
 
-        {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="mt-3 rounded-lg border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
 
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button
             disabled={!contentReady || !date || !time || saving}

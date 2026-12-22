@@ -55,15 +55,15 @@ describe("la tarjeta de Prospectos", () => {
 
 describe("el contrato de la ruta", () => {
   it("restaurar se pide por query, no con body en un DELETE", () => {
-    expect(ruta.match(/export const DELETE = withAuth/)).not.toBeNull();
+    expect(ruta.match(/export const DELETE = withPermission\("prospectos", "edit"/)).not.toBeNull();
     expect(ruta.match(/new URL\(req\.url\)/)).not.toBeNull();
     expect(ruta.match(/searchParams\.get\("contactId"\)/)).not.toBeNull();
     expect(ruta).not.toMatch(/DELETE[\s\S]{0,200}parseBody\(req/);
   });
 
-  it("descartar es para cualquier miembro autenticado, no solo el dueño", () => {
-    expect(ruta.match(/export const POST = withAuth/)).not.toBeNull();
-    expect(ruta.match(/export const DELETE = withAuth/)).not.toBeNull();
+  it("descartar usa el permiso de prospectos, no es exclusivo del dueño", () => {
+    expect(ruta.match(/export const POST = withPermission\("prospectos", "edit"/)).not.toBeNull();
+    expect(ruta.match(/export const DELETE = withPermission\("prospectos", "edit"/)).not.toBeNull();
     // El comentario del archivo explica justamente por qué NO es withOwner, así
     // que se ancla al manejador y no a la palabra suelta.
     expect(ruta).not.toMatch(/export const (POST|DELETE) = withOwner/);

@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { transitionVisitaStatus, VISITA_STATUSES } from "@/server/visitas/service";
 
 export const dynamic = "force-dynamic";
 
-export const PATCH = withAuth(async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
+export const PATCH = withPermission("agenda", "edit",async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const { id } = await ctx.params;
   const parsed = await parseBody(
     req,
@@ -22,7 +22,8 @@ export const PATCH = withAuth(async (session, req: Request, ctx: { params: Promi
     scheduledAt: parsed.data.scheduledAt ? new Date(parsed.data.scheduledAt) : null,
   });
   if (!res.ok) {
-    return apiError(res.status ?? 400, res.status === 403 ? "forbidden" : "not_found", "No se pudo actualizar la visita");
+    const status = res.code === "forbidden" ? 403 : res.code === "not_found" ? 404 : res.code === "invalid_transition" || res.code === "slot_taken" ? 409 : 422;
+    return apiError(status, res.code, res.message);
   }
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, bookingId: res.bookingId });
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import type { SessionContext } from "@/lib/auth/session";
 import { getAuth, runInternalSignup } from "@/lib/auth";
 import {
@@ -38,7 +38,7 @@ async function isInstanceOperator(session: SessionContext): Promise<boolean> {
 }
 
 /** El listado cruza tenants, así que es exclusivamente del operador. */
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("configuracion", "view",async (session) => {
   if (!(await isInstanceOperator(session))) return notInstanceOwner();
 
   return Response.json(
@@ -59,7 +59,7 @@ const createSchema = z
   .strict();
 
 /** Alta de un negocio con su cuenta administradora (contraseña temporal, FR-061). */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("configuracion", "create",async (session, req: Request) => {
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Solo el propietario puede crear cuentas");
   }
@@ -119,7 +119,7 @@ const resetPasswordSchema = z
  * siendo miembro del negocio indicado —lo revalida el servicio dentro de la
  * transacción— y se revocan todas sus sesiones y tokens MCP.
  */
-export const PATCH = withAuth(async (session, req: Request) => {
+export const PATCH = withPermission("configuracion", "edit",async (session, req: Request) => {
   if (!(await isInstanceOperator(session))) return notInstanceOwner();
 
   const body = await parseBody(req, resetPasswordSchema);
@@ -152,7 +152,7 @@ const deleteSchema = z
  * activa y el último de la instancia están protegidos. La confirmación por
  * nombre no sustituye a la autorización: es la barrera contra un clic de más.
  */
-export const DELETE = withAuth(async (session, req: Request) => {
+export const DELETE = withPermission("configuracion", "delete",async (session, req: Request) => {
   if (!(await isInstanceOperator(session))) return notInstanceOwner();
 
   const body = await parseBody(req, deleteSchema);

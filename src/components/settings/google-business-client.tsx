@@ -39,7 +39,7 @@ function Stars({ rating }: { rating: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`h-3.5 w-3.5 ${i <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40"}`}
+          className={`h-3.5 w-3.5 ${i <= rating ? "fill-warning text-warning" : "text-text-4"}`}
         />
       ))}
     </span>
@@ -137,7 +137,7 @@ export function GoogleBusinessClient() {
       {message && (
         <p
           role={message.ok ? "status" : "alert"}
-          className={`flex items-start gap-2 rounded-md border p-3 text-sm ${message.ok ? "border-success/30 bg-success/10 text-success" : "border-danger-soft bg-danger-tint text-danger-text"}`}
+          className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${message.ok ? "border-success-soft bg-success-tint text-success-text" : "border-danger-soft bg-danger-tint text-danger-text"}`}
         >
           {message.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0" />}
           {message.text}

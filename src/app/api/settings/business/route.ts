@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody, withPermission } from "@/lib/api";
 import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("configuracion", "view",async (session) => {
   const settings = await getBusinessSettings(session.organizationId);
   return Response.json({ settings });
 });
@@ -19,7 +19,7 @@ const putSchema = z.object({
   website: z.string().max(254).optional(),
 });
 
-export const PUT = withAuth(async (session, req: Request) => {
+export const PUT = withPermission("configuracion", "edit",async (session, req: Request) => {
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
   const current = await getBusinessSettings(session.organizationId);

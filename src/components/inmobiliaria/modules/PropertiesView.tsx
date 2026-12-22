@@ -20,9 +20,13 @@ import {
 } from 'lucide-react';
 import type {
   Advisor,
+  Currency,
   Lead,
+  ListingStatus,
   OperationType,
   Property,
+  PropertyListingInput,
+  PropertySaveData,
   PropertyStatus,
   PropertyType,
   RoleId,
@@ -30,25 +34,25 @@ import type {
   Visit,
 } from '@/types/crm';
 import {
-  IMG_CASA_TIJUANA,
-  IMG_DEPTO_PLAYAS,
-  IMG_INTERIOR_ENSENADA,
-  IMG_LOCAL_MEXICALI,
-  IMG_TERRENO_ROSARITO,
-} from '@/lib/crm/mockData';
+  formatMoney,
+  mapStatusToFrontend,
+  parseMoneyToCents,
+  primaryListing,
+} from '@/lib/crm/property-mapping';
 import {
   canEditProperty,
   filterProperties,
-  formatMXN,
   hasPermission,
   type PropertyFilterCriteria,
 } from '@/lib/crm/crmLogic';
 import {
   DEFAULT_PROPERTY_CARD_CONFIG,
   PropertyCard,
+  PropertyThumbnail,
   type PropertyCardConfig,
 } from '@/components/inmobiliaria/ui/PropertyCard';
 import { PropertyGallery } from '@/components/inmobiliaria/ui/PropertyGallery';
+import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/inmobiliaria/ui/StatusBadge';
 import {
   DataTable,
@@ -68,6 +72,11 @@ export interface PropertiesViewProps {
   activeRole: RoleId;
   activeAdvisorId: string;
   rolePermissions: RolePermissionsMatrix;
+  sessionReady: boolean;
+  propertiesLoading: boolean;
+  propertiesError: string | null;
+  parties: Array<{ id: string; name: string; kind: 'fisica' | 'moral' }>;
+  partiesLoading: boolean;
   selectedProperty: Property | null;
   onSelectProperty: (prop: Property | null) => void;
   formModalOpen: boolean;
@@ -75,7 +84,12 @@ export interface PropertiesViewProps {
   onOpenCreateForm: () => void;
   onOpenEditForm: (prop: Property) => void;
   onCloseFormModal: () => void;
-  onSaveProperty: (propData: Omit<Property, 'id' | 'createdAt' | 'viewsCount' | 'activities'>, existingId?: string) => void;
+  onSaveProperty: (data: PropertySaveData, existingId?: string) => Promise<void>;
+  onDeletePhoto: (propertyId: string, photoId: string) => Promise<void>;
+  onAssignOwner: (propertyId: string, owner: { parteId: string; ownershipPercent: number | null; validFrom: string | null; validTo: string | null }) => Promise<void>;
+  onRemoveOwner: (propertyId: string, parteId: string) => Promise<void>;
+  onCreateParty: (name: string, kind: 'fisica' | 'moral') => Promise<void>;
+  onRefreshProperties: () => Promise<void>;
   onNotify: (title: string, description?: string) => void;
 }
 
@@ -87,17 +101,11 @@ const DEFAULT_FILTERS: PropertyFilterCriteria = {
   neighborhood: 'Todas',
   status: 'Todos',
   advisorId: 'Todos',
+  currency: 'MXN',
   sortBy: 'recent',
 };
 
 const PAGE_SIZE = 6;
-
-const IMAGE_PRESETS: Record<PropertyType, string[]> = {
-  Casa: [IMG_CASA_TIJUANA, IMG_INTERIOR_ENSENADA, IMG_DEPTO_PLAYAS, IMG_TERRENO_ROSARITO],
-  Departamento: [IMG_DEPTO_PLAYAS, IMG_INTERIOR_ENSENADA, IMG_CASA_TIJUANA, IMG_LOCAL_MEXICALI],
-  Terreno: [IMG_TERRENO_ROSARITO, IMG_DEPTO_PLAYAS, IMG_CASA_TIJUANA, IMG_INTERIOR_ENSENADA],
-  Local: [IMG_LOCAL_MEXICALI, IMG_INTERIOR_ENSENADA, IMG_CASA_TIJUANA, IMG_DEPTO_PLAYAS],
-};
 
 export const PropertiesView: React.FC<PropertiesViewProps> = ({
   properties,
@@ -107,6 +115,11 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
   activeRole,
   activeAdvisorId,
   rolePermissions,
+  sessionReady,
+  propertiesLoading,
+  propertiesError,
+  parties,
+  partiesLoading,
   selectedProperty,
   onSelectProperty,
   formModalOpen,
@@ -115,6 +128,11 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
   onOpenEditForm,
   onCloseFormModal,
   onSaveProperty,
+  onDeletePhoto,
+  onAssignOwner,
+  onRemoveOwner,
+  onCreateParty,
+  onRefreshProperties,
   onNotify,
 }) => {
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
@@ -173,22 +191,21 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
       key: 'title',
       header: 'Propiedad',
       render: (prop) => (
-        <div className="flex items-center gap-3">
-          <img
-            src={prop.images[0]}
-            alt={prop.title}
-            referrerPolicy="no-referrer"
-            className="h-10 w-14 shrink-0 rounded-md object-cover bg-slate-100"
+        <div className="flex min-w-0 items-center gap-3">
+          <PropertyThumbnail
+            src={prop.photos[0]?.url ?? prop.images[0]}
+            title={prop.title}
+            className="h-11 w-16 rounded-lg"
           />
           <div className="min-w-0">
             <button
               type="button"
               onClick={() => onSelectProperty(prop)}
-              className="text-left text-xs font-semibold text-slate-900 hover:text-[#1E3A8A] dark:text-white dark:hover:text-blue-400"
+              className="block max-w-full truncate text-left text-xs font-semibold text-foreground transition-colors hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {prop.title}
             </button>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <p className="mt-0.5 font-mono text-[11px] text-text-3 tabular-nums">
               {prop.code} · {prop.type}
             </p>
           </div>
@@ -199,8 +216,8 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
       key: 'operation',
       header: 'Operación',
       render: (prop) => (
-        <span className="text-xs font-semibold text-[#1E3A8A] dark:text-blue-400">
-          {prop.operation}
+        <span className="text-xs font-semibold text-primary-text">
+          {Array.from(new Set(prop.listings.map((listing) => listing.operation))).join(' · ')}
         </span>
       ),
     },
@@ -208,7 +225,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
       key: 'location',
       header: 'Ubicación',
       render: (prop) => (
-        <span className="text-xs text-slate-600 dark:text-slate-300">
+        <span className="text-xs text-text-2">
           {prop.neighborhood}, {prop.city}
         </span>
       ),
@@ -223,11 +240,14 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
       key: 'price',
       header: 'Precio',
       align: 'right',
-      render: (prop) => (
-        <span className="text-xs font-bold text-slate-900 dark:text-white">
-          {formatMXN(prop.priceMXN)}
-        </span>
-      ),
+      render: (prop) => {
+        const listing = primaryListing(prop);
+        return (
+          <span className="text-xs font-bold text-foreground tabular-nums">
+            {listing ? formatMoney(listing.priceCents, listing.currency) : 'Sin precio'}
+          </span>
+        );
+      },
     },
     {
       key: 'status',
@@ -238,8 +258,8 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
       key: 'advisor',
       header: 'Asesor',
       render: (prop) => {
-        const adv = advisors.find((a) => a.id === prop.advisorId);
-        return <span className="text-xs text-slate-600 dark:text-slate-300">{adv?.name ?? '—'}</span>;
+        const names = prop.assignments.map((assignment) => assignment.name);
+        return <span className="text-xs text-text-2">{names.join(', ') || 'Sin asignar'}</span>;
       },
     },
     {
@@ -255,7 +275,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                 type="button"
                 onClick={() => onOpenEditForm(prop)}
                 aria-label={`Editar ${prop.title}`}
-                className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 px-2 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-strong bg-card px-2.5 text-[11px] font-semibold text-text-2 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Edit3 className="h-3 w-3" aria-hidden="true" />
                 <span>Editar</span>
@@ -265,7 +285,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
               type="button"
               onClick={() => onSelectProperty(prop)}
               aria-label={`Ver ficha de ${prop.title}`}
-              className="inline-flex h-7 items-center gap-1 rounded-md bg-[#1E3A8A] px-2 text-[11px] font-medium text-white hover:bg-[#172554] dark:bg-blue-600"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-primary bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             >
               <Eye className="h-3 w-3" aria-hidden="true" />
               <span>Ver</span>
@@ -279,7 +299,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Top Toolbar */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-4 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-[#0F172A]">
+      <div className="ui-panel flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">
           <SearchInput
             value={filters.query}
@@ -293,10 +313,10 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
             type="button"
             onClick={() => setShowFilters((v) => !v)}
             aria-expanded={showFilters}
-            className={`inline-flex h-9.5 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               showFilters
-                ? 'border-[#1E3A8A]/30 bg-blue-50/70 text-[#1E3A8A] dark:border-blue-500/40 dark:bg-blue-950/40 dark:text-blue-300'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                ? 'border-primary-soft bg-primary-tint text-primary-text'
+                : 'border-border-strong bg-card text-text-2 hover:bg-hover hover:text-foreground'
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -307,7 +327,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
             type="button"
             onClick={() => setShowCardConfig((v) => !v)}
             aria-expanded={showCardConfig}
-            className="inline-flex h-9.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 whitespace-nowrap"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-xs font-semibold text-text-2 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span>Personalizar tarjetas</span>
           </button>
@@ -317,17 +337,17 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
           <div
             role="group"
             aria-label="Cambiar vista de propiedades"
-            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-700 dark:bg-slate-800"
+            className="inline-flex items-center rounded-lg border border-border bg-panel p-1"
           >
             <button
               type="button"
               onClick={() => setViewMode('cards')}
               aria-label="Vista de tarjetas"
               aria-pressed={viewMode === 'cards'}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 viewMode === 'cards'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-text-2 hover:bg-hover hover:text-foreground'
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
@@ -338,10 +358,10 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
               onClick={() => setViewMode('table')}
               aria-label="Vista de tabla"
               aria-pressed={viewMode === 'table'}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 viewMode === 'table'
-                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-text-2 hover:bg-hover hover:text-foreground'
               }`}
             >
               <TableIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -353,7 +373,8 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
             <button
               type="button"
               onClick={onOpenCreateForm}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E3A8A] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#172554] dark:bg-blue-600 dark:hover:bg-blue-500 whitespace-nowrap"
+              disabled={!sessionReady}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>Registrar propiedad</span>
@@ -364,15 +385,15 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
 
       {/* Card Configurator (demonstrates configurable PropertyCard) */}
       {showCardConfig && (
-        <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-4 dark:border-blue-900/50 dark:bg-blue-950/20">
-          <p className="mb-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+        <div className="ui-panel border-primary-soft bg-primary-tint p-4">
+          <p className="mb-2.5 text-xs font-semibold text-foreground">
             Campos visibles en el componente reutilizable PropertyCard:
           </p>
           <div className="flex flex-wrap gap-3">
             {(
               [
                 ['showImage', 'Fotografía'],
-                ['showPrice', 'Precio MXN'],
+                ['showPrice', 'Precio y moneda'],
                 ['showType', 'Tipo de inmueble'],
                 ['showOperation', 'Operación'],
                 ['showLocation', 'Ubicación'],
@@ -383,14 +404,14 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                 ['showQuickActions', 'Acciones rápidas'],
               ] as [keyof PropertyCardConfig, string][]
             ).map(([key, label]) => (
-              <label key={key} className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+              <label key={key} className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-text-2">
                 <input
                   type="checkbox"
                   checked={cardConfig[key]}
                   onChange={() =>
                     setCardConfig((prev) => ({ ...prev, [key]: !prev[key] }))
                   }
-                  className="h-3.5 w-3.5 rounded border-slate-300 accent-[#1E3A8A]"
+                  className="h-4 w-4 rounded border-border-strong accent-primary"
                 />
                 <span>{label}</span>
               </label>
@@ -455,10 +476,10 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
               { value: 'Todos', label: 'Todos los estatus' },
               { value: 'Disponible', label: 'Disponible' },
               { value: 'Apartada', label: 'Apartada' },
-              { value: 'En negociación', label: 'En negociación' },
               { value: 'Vendida', label: 'Vendida' },
               { value: 'Rentada', label: 'Rentada' },
               { value: 'Borrador', label: 'Borrador' },
+              { value: 'Retirada', label: 'Retirada' },
             ]}
           />
           <DropdownSelect
@@ -471,9 +492,19 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
             ]}
           />
 
+          <DropdownSelect
+            label="Moneda del filtro"
+            value={filters.currency ?? 'MXN'}
+            onChange={(v) => updateFilter('currency', v as Currency)}
+            options={[
+              { value: 'MXN', label: 'MXN — Peso mexicano' },
+              { value: 'USD', label: 'USD — Dólar' },
+            ]}
+          />
+
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Precio mínimo (MXN)
+            <span className="text-[11px] font-medium text-text-3">
+              Precio mínimo ({filters.currency ?? 'MXN'})
             </span>
             <input
               type="number"
@@ -483,13 +514,13 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
               onChange={(e) =>
                 updateFilter('minPrice', e.target.value ? Number(e.target.value) : undefined)
               }
-              className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs tabular-nums focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-[#090D16] dark:text-slate-100"
+              className="ui-control h-9 text-xs tabular-nums"
             />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Precio máximo (MXN)
+            <span className="text-[11px] font-medium text-text-3">
+              Precio máximo ({filters.currency ?? 'MXN'})
             </span>
             <input
               type="number"
@@ -499,7 +530,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
               onChange={(e) =>
                 updateFilter('maxPrice', e.target.value ? Number(e.target.value) : undefined)
               }
-              className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs tabular-nums focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-[#090D16] dark:text-slate-100"
+              className="ui-control h-9 text-xs tabular-nums"
             />
           </label>
 
@@ -518,10 +549,10 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
       )}
 
       {/* Results Header */}
-      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex items-center justify-between text-xs text-text-3">
         <span className="tabular-nums">
-          Mostrando <strong className="text-slate-900 dark:text-white">{paginated.length}</strong> de{' '}
-          <strong className="text-slate-900 dark:text-white">{filtered.length}</strong> inmuebles
+          Mostrando <strong className="text-foreground">{paginated.length}</strong> de{' '}
+          <strong className="text-foreground">{filtered.length}</strong> inmuebles
         </span>
         {activeRole === 'asesor' && (
           <span>Visualizando catálogo activo y tus propiedades asignadas</span>
@@ -529,7 +560,34 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
       </div>
 
       {/* Catalog Content */}
-      {filtered.length === 0 ? (
+      {propertiesLoading ? (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3" aria-label="Cargando propiedades" aria-busy="true">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+              <div className="ui-skeleton aspect-[4/3] rounded-none border-0 sm:aspect-[16/10]" />
+              <div className="space-y-3 p-4">
+                <div className="ui-skeleton h-3 w-2/5 rounded-md" />
+                <div className="ui-skeleton h-5 w-4/5 rounded-md" />
+                <div className="ui-skeleton h-6 w-1/2 rounded-md" />
+                <div className="ui-skeleton h-3 w-3/4 rounded-md" />
+                <div className="flex gap-2 border-t border-border pt-3">
+                  <div className="ui-skeleton h-4 flex-1 rounded-md" />
+                  <div className="ui-skeleton h-4 flex-1 rounded-md" />
+                  <div className="ui-skeleton h-4 flex-1 rounded-md" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : propertiesError ? (
+        <EmptyState
+          icon={<Building2 className="h-6 w-6" />}
+          title="No se pudo cargar el inventario"
+          description={propertiesError}
+          actionLabel="Reintentar"
+          onAction={() => void onRefreshProperties()}
+        />
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Building2 className="h-6 w-6" />}
           title="Sin propiedades coincidentes"
@@ -563,8 +621,8 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-slate-200/80 pt-4 dark:border-slate-800">
-          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+        <div className="flex items-center justify-between border-t border-border pt-4">
+          <span className="text-xs text-text-3 tabular-nums">
             Página {safePage} de {totalPages}
           </span>
           <div className="flex items-center gap-1.5">
@@ -573,7 +631,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               aria-label="Página anterior"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-border-strong bg-card px-3 text-xs font-semibold text-text-2 transition-colors hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Anterior</span>
@@ -583,7 +641,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               aria-label="Página siguiente"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-border-strong bg-card px-3 text-xs font-semibold text-text-2 transition-colors hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>Siguiente</span>
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -598,15 +656,16 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
           open={Boolean(selectedProperty)}
           onClose={() => onSelectProperty(null)}
           title={selectedProperty.title}
-          subtitle={`${selectedProperty.code} · ${selectedProperty.type} en ${selectedProperty.operation} · ${selectedProperty.neighborhood}, ${selectedProperty.city}`}
+          subtitle={`${selectedProperty.code} · ${selectedProperty.type} · ${selectedProperty.neighborhood}, ${selectedProperty.city}`}
           size="xl"
         >
           <PropertyDetailContent
             property={selectedProperty}
-            advisor={advisors.find((a) => a.id === selectedProperty.advisorId)}
+            advisor={advisors.find((a) => a.id === selectedProperty.assignments[0]?.userId)}
             relatedLeads={leads.filter((l) => l.propertyId === selectedProperty.id)}
             relatedVisits={visits.filter((v) => v.propertyId === selectedProperty.id)}
             canEdit={canEditProperty(selectedProperty, activeRole, activeAdvisorId, rolePermissions)}
+            onDeletePhoto={(photoId) => onDeletePhoto(selectedProperty.id, photoId)}
             onEdit={() => {
               const target = selectedProperty;
               onSelectProperty(null);
@@ -622,13 +681,19 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
           open={formModalOpen}
           onClose={onCloseFormModal}
           title={editingProperty ? `Editar ${editingProperty.title}` : 'Registrar nueva propiedad'}
-          subtitle="Completa la ficha comercial del inmueble (datos de demostración en MXN)."
+          subtitle="Los datos se guardan en PostgreSQL. Una propiedad puede tener publicaciones independientes de venta y renta."
           size="lg"
         >
           <PropertyForm
             initial={editingProperty}
             advisors={advisors}
-            defaultAdvisorId={activeRole === 'asesor' ? activeAdvisorId : 'adv-carlos'}
+            canAdminister={activeRole === 'administrador'}
+            sessionReady={sessionReady}
+            parties={parties}
+            partiesLoading={partiesLoading}
+            onAssignOwner={onAssignOwner}
+            onRemoveOwner={onRemoveOwner}
+            onCreateParty={onCreateParty}
             onCancel={onCloseFormModal}
             onSave={onSaveProperty}
           />
@@ -646,83 +711,112 @@ const PropertyDetailContent: React.FC<{
   relatedVisits: Visit[];
   canEdit: boolean;
   onEdit: () => void;
-}> = ({ property, advisor, relatedLeads, relatedVisits, canEdit, onEdit }) => (
+  onDeletePhoto: (photoId: string) => Promise<void>;
+}> = ({ property, advisor, relatedLeads, relatedVisits, canEdit, onEdit, onDeletePhoto }) => (
   <div className="space-y-6">
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="lg:col-span-7">
-        <PropertyGallery images={property.images} title={property.title} />
+        <PropertyGallery
+          images={property.images}
+          photos={property.photos}
+          title={property.title}
+          canDelete={canEdit}
+          onDeletePhoto={onDeletePhoto}
+        />
       </div>
 
       <div className="flex flex-col justify-between space-y-4 lg:col-span-5">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <StatusBadge status={property.status} size="md" />
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+            <span className="text-xs font-medium text-text-3 tabular-nums">
               {property.viewsCount} visualizaciones
             </span>
           </div>
 
           <div>
-            <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
-              {formatMXN(property.priceMXN)}
-              {property.operation === 'Renta' && (
-                <span className="ml-1 text-sm font-normal text-slate-500">/ mes</span>
-              )}
-            </p>
-            <p className="mt-1 flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <h4 className="mb-2 text-xs font-semibold text-foreground">Publicaciones</h4>
+            <div className="space-y-2">
+              {property.listings.map((listing) => (
+                <div key={listing.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-subtle px-3 py-2.5">
+                  <div>
+                    <p className="text-sm font-bold text-foreground tabular-nums">
+                      {formatMoney(listing.priceCents, listing.currency)}
+                      {listing.operation === 'Renta' && <span className="ml-1 text-xs font-normal text-text-3">/ mes</span>}
+                    </p>
+                    <p className="text-[11px] text-text-3">{listing.operation}</p>
+                  </div>
+                  <StatusBadge status={mapStatusToFrontend(listing.status)} />
+                </div>
+              ))}
+              {property.listings.length === 0 && <p className="text-xs text-text-3">Sin publicaciones registradas.</p>}
+            </div>
+          </div>
+
+          <div>
+            <p className="mt-1 flex items-start gap-1.5 text-xs text-text-2">
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-text-3" aria-hidden="true" />
               <span>{property.address}</span>
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60 tabular-nums">
+          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border bg-subtle p-3 tabular-nums">
             <div className="flex items-center gap-2 text-xs">
-              <Maximize2 className="h-4 w-4 text-[#1E3A8A] dark:text-blue-400" aria-hidden="true" />
+              <Maximize2 className="h-4 w-4 text-primary-text" aria-hidden="true" />
               <span><strong>{property.areaM2} m²</strong> superficie</span>
             </div>
             <div className="flex items-center gap-2 text-xs">
-              <BedDouble className="h-4 w-4 text-[#1E3A8A] dark:text-blue-400" aria-hidden="true" />
+              <BedDouble className="h-4 w-4 text-primary-text" aria-hidden="true" />
               <span><strong>{property.bedrooms}</strong> recámaras</span>
             </div>
             <div className="flex items-center gap-2 text-xs">
-              <Bath className="h-4 w-4 text-[#1E3A8A] dark:text-blue-400" aria-hidden="true" />
+              <Bath className="h-4 w-4 text-primary-text" aria-hidden="true" />
               <span><strong>{property.bathrooms}</strong> baños</span>
             </div>
             <div className="flex items-center gap-2 text-xs">
-              <Car className="h-4 w-4 text-[#1E3A8A] dark:text-blue-400" aria-hidden="true" />
+              <Car className="h-4 w-4 text-primary-text" aria-hidden="true" />
               <span><strong>{property.parking}</strong> estacionamientos</span>
             </div>
           </div>
 
           <div>
-            <h4 className="text-xs font-semibold text-slate-900 dark:text-white">Descripción</h4>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            <h4 className="text-xs font-semibold text-foreground">Descripción</h4>
+            <p className="mt-1 text-xs leading-relaxed text-text-2">
               {property.description}
             </p>
           </div>
 
           <div>
-            <h4 className="text-xs font-semibold text-slate-900 dark:text-white">Características</h4>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-              {property.amenities.join(' · ')}
-            </p>
+            <h4 className="text-xs font-semibold text-foreground">Características</h4>
+            {property.amenities.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {property.amenities.map((amenity) => (
+                  <span key={amenity} className="inline-flex items-center gap-1 rounded-md border border-border bg-subtle px-2 py-1 text-[11px] font-medium text-text-2">
+                    <span className="status-dot bg-success" aria-hidden="true" />
+                    {amenity}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-text-3">Sin características registradas.</p>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           {advisor && (
             <div className="flex items-center gap-2.5">
               <span
-                className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-overlay-foreground"
                 style={{ backgroundColor: advisor.avatarColor }}
               >
                 {advisor.avatarInitials}
               </span>
               <div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                <p className="text-xs font-semibold text-foreground">
                   {advisor.name}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Asesor responsable</p>
+                <p className="text-[11px] text-text-3">Asesor responsable</p>
               </div>
             </div>
           )}
@@ -732,7 +826,7 @@ const PropertyDetailContent: React.FC<{
               href={`/api/propiedades/${property.id}/ficha-pdf`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 text-xs font-semibold text-text-2 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Descargar Ficha PDF</span>
@@ -741,7 +835,7 @@ const PropertyDetailContent: React.FC<{
               <button
                 type="button"
                 onClick={onEdit}
-                className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-[#1E3A8A] px-3 text-xs font-semibold text-white hover:bg-[#172554] dark:bg-blue-600"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
               >
                 <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Editar ficha</span>
@@ -753,205 +847,349 @@ const PropertyDetailContent: React.FC<{
     </div>
 
     {/* Map preview + Related Leads + Visits + Activity */}
-    <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-5 md:grid-cols-3 dark:border-slate-800">
-      <div className="rounded-xl border border-slate-200/80 p-3.5 dark:border-slate-800">
+    <div className="grid grid-cols-1 gap-4 border-t border-border pt-5 md:grid-cols-3">
+      <div className="ui-panel p-4">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-            <MapPin className="h-3.5 w-3.5 text-[#1E3A8A] dark:text-blue-400" aria-hidden="true" />
+          <h4 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <MapPin className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
             <span>Ubicación geográfica</span>
           </h4>
-          <a
-            href={`https://www.openstreetmap.org/?mlat=${property.coordinates.lat}&mlon=${property.coordinates.lng}#map=16/${property.coordinates.lat}/${property.coordinates.lng}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[11px] font-medium text-[#1E3A8A] hover:underline dark:text-blue-400"
-          >
-            Abrir mapa
-          </a>
+          {property.coordinates && (
+            <a
+              href={`https://www.openstreetmap.org/?mlat=${property.coordinates.lat}&mlon=${property.coordinates.lng}#map=16/${property.coordinates.lat}/${property.coordinates.lng}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] font-medium text-primary-text hover:underline"
+            >
+              Abrir mapa
+            </a>
+          )}
         </div>
-        <div className="mt-2.5 overflow-hidden rounded-lg border border-slate-200/80 dark:border-slate-700">
-          <iframe
-            title={`Mapa de ${property.title}`}
-            className="h-28 w-full border-0"
-            loading="lazy"
-            src={`https://www.openstreetmap.org/export/embed.html?bbox=${(property.coordinates.lng - 0.008).toFixed(5)}%2C${(property.coordinates.lat - 0.005).toFixed(5)}%2C${(property.coordinates.lng + 0.008).toFixed(5)}%2C${(property.coordinates.lat + 0.005).toFixed(5)}&layer=mapnik&marker=${property.coordinates.lat.toFixed(5)}%2C${property.coordinates.lng.toFixed(5)}`}
-          />
-          <div className="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/70">
-            <span className="truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
-              {property.neighborhood}, {property.city}
-            </span>
-            <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
-              {property.coordinates.lat.toFixed(4)}, {property.coordinates.lng.toFixed(4)}
-            </span>
+        {property.coordinates ? (
+          <div className="mt-2.5 overflow-hidden rounded-lg border border-border">
+            <iframe
+              title={`Mapa de ${property.title}`}
+              className="h-28 w-full border-0"
+              loading="lazy"
+              src={`https://www.openstreetmap.org/export/embed.html?bbox=${(property.coordinates.lng - 0.008).toFixed(5)}%2C${(property.coordinates.lat - 0.005).toFixed(5)}%2C${(property.coordinates.lng + 0.008).toFixed(5)}%2C${(property.coordinates.lat + 0.005).toFixed(5)}&layer=mapnik&marker=${property.coordinates.lat.toFixed(5)}%2C${property.coordinates.lng.toFixed(5)}`}
+            />
+            <div className="flex items-center justify-between border-t border-border bg-subtle px-2.5 py-1.5">
+              <span className="truncate text-[11px] font-medium text-text-2">
+                {property.neighborhood}, {property.city}
+              </span>
+              <span className="font-mono text-[10px] text-text-3 tabular-nums">
+                {property.coordinates.lat.toFixed(4)}, {property.coordinates.lng.toFixed(4)}
+              </span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <p className="mt-3 text-xs text-text-3">
+            No se han registrado coordenadas para esta propiedad.
+          </p>
+        )}
       </div>
 
-      <div className="rounded-xl border border-slate-200/80 p-3.5 dark:border-slate-800">
-        <h4 className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-          <Users className="h-3.5 w-3.5 text-[#1E3A8A] dark:text-blue-400" aria-hidden="true" />
+      <div className="ui-panel p-4">
+        <h4 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <Users className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
           <span>Prospectos interesados ({relatedLeads.length})</span>
         </h4>
         <ul className="mt-2.5 space-y-2">
           {relatedLeads.length === 0 ? (
-            <li className="text-xs text-slate-500">Sin prospectos asociados aún.</li>
+            <li className="text-xs text-text-3">Sin prospectos asociados aún.</li>
           ) : (
             relatedLeads.map((l) => (
               <li key={l.id} className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                <span className="font-medium text-foreground truncate">
                   {l.name}
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">{l.stage}</span>
+                <span className="text-[11px] text-text-3">{l.stage}</span>
               </li>
             ))
           )}
         </ul>
       </div>
 
-      <div className="rounded-xl border border-slate-200/80 p-3.5 dark:border-slate-800">
-        <h4 className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-          <Calendar className="h-3.5 w-3.5 text-[#1E3A8A] dark:text-blue-400" aria-hidden="true" />
+      <div className="ui-panel p-4">
+        <h4 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <Calendar className="h-3.5 w-3.5 text-primary-text" aria-hidden="true" />
           <span>Visitas y actividad ({relatedVisits.length})</span>
         </h4>
         <ul className="mt-2.5 space-y-2">
           {relatedVisits.slice(0, 2).map((v) => (
             <li key={v.id} className="flex items-center justify-between text-xs tabular-nums">
-              <span className="text-slate-700 dark:text-slate-300">
+              <span className="text-text-2">
                 {v.date} · {v.time}
               </span>
               <StatusBadge status={v.status} />
             </li>
           ))}
           {property.activities.slice(0, 2).map((act) => (
-            <li key={act.id} className="text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="font-medium text-slate-700 dark:text-slate-300">{act.date}:</span>{' '}
+            <li key={act.id} className="text-[11px] text-text-3">
+              <span className="font-medium text-text-2">{act.date}:</span>{' '}
               {act.description}
             </li>
           ))}
         </ul>
       </div>
     </div>
+
+    <div className="grid grid-cols-1 gap-4 border-t border-border pt-5 sm:grid-cols-2">
+      <div className="ui-panel p-4">
+        <h4 className="text-xs font-semibold text-foreground">Asesores asignados</h4>
+        <p className="mt-2 text-xs text-text-2">
+          {property.assignments.map((assignment) => assignment.name).join(', ') || 'Sin asignar'}
+        </p>
+      </div>
+      <div className="ui-panel p-4">
+        <h4 className="text-xs font-semibold text-foreground">Titulares</h4>
+        {property.owners.length ? (
+          <ul className="mt-2 space-y-1 text-xs text-text-2">
+            {property.owners.map((owner) => (
+              <li key={owner.parteId} className="flex justify-between gap-3">
+                <span>{owner.name}</span>
+                <span>{owner.ownershipPercent === null ? 'Sin %' : `${owner.ownershipPercent}%`}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-2 text-xs text-text-3">Sin titulares registrados.</p>}
+      </div>
+    </div>
   </div>
 );
 
 /* -------------------- Property Create / Edit Form -------------------- */
+type PartyOption = { id: string; name: string; kind: 'fisica' | 'moral' };
+type ListingDraft = PropertyListingInput & { price: string };
+
+const STATUS_LABELS: Record<ListingStatus, string> = {
+  borrador: 'Borrador',
+  activa: 'Disponible',
+  apartada: 'Apartada',
+  vendida: 'Vendida',
+  rentada: 'Rentada',
+  retirada: 'Retirada',
+};
+
+const NEXT_STATUSES: Record<ListingStatus, ListingStatus[]> = {
+  borrador: ['borrador', 'activa', 'retirada'],
+  activa: ['activa', 'apartada', 'vendida', 'rentada', 'retirada'],
+  apartada: ['apartada', 'activa', 'vendida', 'rentada', 'retirada'],
+  vendida: ['vendida'],
+  rentada: ['rentada'],
+  retirada: ['retirada', 'borrador', 'activa'],
+};
+
+function requiresTransitionReason(from: ListingStatus, to: ListingStatus) {
+  return (from === 'apartada' && to === 'activa') || (from === 'retirada' && (to === 'activa' || to === 'borrador'));
+}
+
 const PropertyForm: React.FC<{
   initial: Property | null;
   advisors: Advisor[];
-  defaultAdvisorId: string;
+  canAdminister: boolean;
+  sessionReady: boolean;
+  parties: PartyOption[];
+  partiesLoading: boolean;
+  onAssignOwner: (propertyId: string, owner: { parteId: string; ownershipPercent: number | null; validFrom: string | null; validTo: string | null }) => Promise<void>;
+  onRemoveOwner: (propertyId: string, parteId: string) => Promise<void>;
+  onCreateParty: (name: string, kind: 'fisica' | 'moral') => Promise<void>;
   onCancel: () => void;
-  onSave: (
-    data: Omit<Property, 'id' | 'createdAt' | 'viewsCount' | 'activities'>,
-    existingId?: string,
-  ) => void;
-}> = ({ initial, advisors, defaultAdvisorId, onCancel, onSave }) => {
-  const [title, setTitle] = useState(initial?.title ?? '');
-  const [code, setCode] = useState(initial?.code ?? `LMK-BC-${Math.floor(200 + Math.random() * 700)}`);
+  onSave: (data: PropertySaveData, existingId?: string) => Promise<void>;
+}> = ({
+  initial,
+  advisors,
+  canAdminister,
+  sessionReady,
+  parties,
+  partiesLoading,
+  onAssignOwner,
+  onRemoveOwner,
+  onCreateParty,
+  onCancel,
+  onSave,
+}) => {
+  const [code, setCode] = useState(initial?.code ?? `LMK-${Date.now().toString(36).toUpperCase()}`);
   const [type, setType] = useState<PropertyType>(initial?.type ?? 'Casa');
-  const [operation, setOperation] = useState<OperationType>(initial?.operation ?? 'Venta');
-  const [priceMXN, setPriceMXN] = useState(String(initial?.priceMXN ?? ''));
+  const [listings, setListings] = useState<ListingDraft[]>(() => {
+    const source = initial?.listings.length ? initial.listings : [{
+      id: undefined,
+      operation: 'Venta' as OperationType,
+      priceCents: 0,
+      currency: 'MXN' as Currency,
+      status: 'borrador' as ListingStatus,
+      createdAt: '',
+    }];
+    return source.map((listing) => ({
+      ...listing,
+      price: listing.priceCents ? String(listing.priceCents / 100) : '',
+      originalStatus: listing.status,
+      originalPriceCents: listing.priceCents,
+      originalCurrency: listing.currency,
+      transitionReason: '',
+    }));
+  });
   const [city, setCity] = useState(initial?.city ?? 'Tijuana');
   const [neighborhood, setNeighborhood] = useState(initial?.neighborhood ?? '');
   const [address, setAddress] = useState(initial?.address ?? '');
-  const [areaM2, setAreaM2] = useState(String(initial?.areaM2 ?? '220'));
-  const [bedrooms, setBedrooms] = useState(String(initial?.bedrooms ?? '3'));
-  const [bathrooms, setBathrooms] = useState(String(initial?.bathrooms ?? '2.5'));
-  const [parking, setParking] = useState(String(initial?.parking ?? '2'));
-  const [status, setStatus] = useState<PropertyStatus>(initial?.status ?? 'Disponible');
-  const [advisorId, setAdvisorId] = useState(initial?.advisorId ?? defaultAdvisorId);
+  const [areaM2, setAreaM2] = useState(initial ? String(initial.areaM2) : '');
+  const [bedrooms, setBedrooms] = useState(initial ? String(initial.bedrooms) : '');
+  const [bathrooms, setBathrooms] = useState(initial ? String(initial.bathrooms) : '');
+  const [parking, setParking] = useState(initial ? String(initial.parking) : '');
+  const [advisorIds, setAdvisorIds] = useState<string[]>(initial?.assignments.map((assignment) => assignment.userId) ?? []);
   const [description, setDescription] = useState(initial?.description ?? '');
+  const [latitude, setLatitude] = useState(initial?.coordinates ? String(initial.coordinates.lat) : '');
+  const [longitude, setLongitude] = useState(initial?.coordinates ? String(initial.coordinates.lng) : '');
+  const [photos, setPhotos] = useState<File[]>([]);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [selectedPartyId, setSelectedPartyId] = useState('');
+  const [ownershipPercent, setOwnershipPercent] = useState('');
+  const [ownerValidFrom, setOwnerValidFrom] = useState('');
+  const [ownerValidTo, setOwnerValidTo] = useState('');
+  const [newPartyName, setNewPartyName] = useState('');
+  const [newPartyKind, setNewPartyKind] = useState<'fisica' | 'moral'>('fisica');
+  const [ownerPending, setOwnerPending] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const updateListing = (index: number, patch: Partial<ListingDraft>) => {
+    setListings((current) => current.map((listing, listingIndex) => listingIndex === index ? { ...listing, ...patch } : listing));
+  };
+
+  const addListing = () => {
+    setListings((current) => [...current, {
+      operation: 'Venta',
+      price: '',
+      priceCents: 0,
+      currency: 'MXN',
+      status: 'borrador',
+      createdAt: '',
+    }]);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !neighborhood.trim() || !priceMXN || Number(priceMXN) <= 0) {
-      setError('Completa título, colonia y un precio válido en MXN.');
+    setError('');
+    if (!code.trim() || !neighborhood.trim() || !address.trim()) {
+      setError('Completa código, colonia y dirección.');
+      return;
+    }
+    if (listings.length === 0) {
+      setError('Incluye al menos una publicación.');
       return;
     }
 
-    onSave(
-      {
-        code: code.trim() || 'LMK-NEW',
-        title: title.trim(),
+    const parsedListings: PropertyListingInput[] = [];
+    for (const [index, listing] of listings.entries()) {
+      const priceCents = parseMoneyToCents(listing.price);
+      if (priceCents === null || priceCents <= 0) {
+        setError(`La publicación ${index + 1} necesita un precio válido con máximo dos decimales.`);
+        return;
+      }
+      if (canAdminister && requiresTransitionReason(listing.originalStatus ?? listing.status, listing.status) && !listing.transitionReason?.trim()) {
+        setError(`Indica el motivo del cambio de estado de la publicación ${index + 1}.`);
+        return;
+      }
+      parsedListings.push({
+        id: listing.id,
+        operation: listing.operation,
+        priceCents,
+        currency: listing.currency,
+        status: listing.status,
+        originalStatus: listing.originalStatus,
+        originalPriceCents: listing.originalPriceCents,
+        originalCurrency: listing.originalCurrency,
+        transitionReason: listing.transitionReason?.trim() || null,
+      });
+    }
+
+    let coordinates: { lat: number; lng: number } | null = null;
+    if (latitude.trim() || longitude.trim()) {
+      const lat = Number(latitude);
+      const lng = Number(longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        setError('Las coordenadas no son válidas.');
+        return;
+      }
+      coordinates = { lat, lng };
+    }
+
+    const optionalNumber = (value: string) => value.trim() === '' ? null : Number(value);
+    setSaving(true);
+    try {
+      await onSave({
+        code: code.trim(),
         type,
-        operation,
-        priceMXN: Number(priceMXN),
+        address: address.trim(),
         city: city.trim(),
         neighborhood: neighborhood.trim(),
-        address: address.trim() || `${neighborhood.trim()}, ${city.trim()}, B.C.`,
-        areaM2: Number(areaM2) || 150,
-        bedrooms: Number(bedrooms) || 0,
-        bathrooms: Number(bathrooms) || 0,
-        parking: Number(parking) || 0,
-        status,
-        advisorId,
-        tags: [operation, city.trim(), status],
-        images: initial?.images ?? IMAGE_PRESETS[type],
-        description:
-          description.trim() ||
-          `${type} en ${operation.toLowerCase()} ubicado en ${neighborhood.trim()}, ${city.trim()}.`,
-        amenities: initial?.amenities ?? ['Seguridad', 'Escrituración lista', 'Excelente ubicación'],
-        coordinates: initial?.coordinates ?? { lat: 32.5149, lng: -117.0382 },
-      },
-      initial?.id,
-    );
+        areaM2: optionalNumber(areaM2),
+        bedrooms: optionalNumber(bedrooms),
+        bathrooms: optionalNumber(bathrooms),
+        parking: optionalNumber(parking),
+        description: description.trim() || null,
+        coordinates,
+        listings: parsedListings,
+        advisorIds: canAdminister ? advisorIds : initial?.assignments.map((assignment) => assignment.userId) ?? [],
+        photos,
+      }, initial?.id);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const inputCls =
-    'h-9.5 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-[#090D16] dark:text-slate-100';
+  const assignSelectedOwner = async () => {
+    if (!initial || !selectedPartyId) return;
+    setOwnerPending(true);
+    setError('');
+    try {
+      await onAssignOwner(initial.id, {
+        parteId: selectedPartyId,
+        ownershipPercent: ownershipPercent.trim() === '' ? null : Number(ownershipPercent),
+        validFrom: ownerValidFrom || null,
+        validTo: ownerValidTo || null,
+      });
+      setSelectedPartyId('');
+      setOwnershipPercent('');
+      setOwnerValidFrom('');
+      setOwnerValidTo('');
+    } catch (ownerError) {
+      setError(ownerError instanceof Error ? ownerError.message : 'No se pudo asignar el titular.');
+    } finally {
+      setOwnerPending(false);
+    }
+  };
+
+  const createParty = async () => {
+    if (!newPartyName.trim()) return;
+    setOwnerPending(true);
+    setError('');
+    try {
+      await onCreateParty(newPartyName.trim(), newPartyKind);
+      setNewPartyName('');
+    } catch (partyError) {
+      setError(partyError instanceof Error ? partyError.message : 'No se pudo crear el titular.');
+    } finally {
+      setOwnerPending(false);
+    }
+  };
+
+  const inputCls = 'ui-control text-xs';
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300">
+        <div role="alert" className="rounded-lg border border-danger-soft bg-danger-tint px-3 py-2 text-xs font-medium text-danger-text">
           {error}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-        <label className="sm:col-span-2">
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Título del inmueble *
-          </span>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Ej. Residencia Vista Bahía"
-            className={inputCls}
-          />
-        </label>
-
         <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Código interno
-          </span>
-          <input
-            type="text"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className={`${inputCls} font-mono`}
-          />
+          <span className="mb-1 block text-xs font-medium text-text-2">Código interno *</span>
+          <input type="text" required value={code} onChange={(e) => setCode(e.target.value)} className={`${inputCls} font-mono`} />
         </label>
-
         <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Precio (MXN) *
-          </span>
-          <input
-            type="number"
-            min={1000}
-            value={priceMXN}
-            onChange={(e) => setPriceMXN(e.target.value)}
-            placeholder="Ej. 6500000"
-            className={`${inputCls} tabular-nums`}
-          />
-        </label>
-
-        <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Tipo de propiedad
-          </span>
+          <span className="mb-1 block text-xs font-medium text-text-2">Tipo de propiedad</span>
           <select value={type} onChange={(e) => setType(e.target.value as PropertyType)} className={inputCls}>
             <option value="Casa">Casa</option>
             <option value="Departamento">Departamento</option>
@@ -959,137 +1197,206 @@ const PropertyForm: React.FC<{
             <option value="Local">Local</option>
           </select>
         </label>
-
         <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Operación
-          </span>
-          <select
-            value={operation}
-            onChange={(e) => setOperation(e.target.value as OperationType)}
-            className={inputCls}
-          >
-            <option value="Venta">Venta</option>
-            <option value="Renta">Renta</option>
-          </select>
+          <span className="mb-1 block text-xs font-medium text-text-2">Ciudad *</span>
+          <input type="text" required value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} />
         </label>
-
         <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Ciudad
-          </span>
-          <select value={city} onChange={(e) => setCity(e.target.value)} className={inputCls}>
-            <option value="Tijuana">Tijuana</option>
-            <option value="Playas de Tijuana">Playas de Tijuana</option>
-            <option value="Rosarito">Rosarito</option>
-            <option value="Ensenada">Ensenada</option>
-            <option value="Mexicali">Mexicali</option>
-          </select>
+          <span className="mb-1 block text-xs font-medium text-text-2">Colonia *</span>
+          <input type="text" required value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)} className={inputCls} />
         </label>
-
-        <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Colonia *
-          </span>
-          <input
-            type="text"
-            value={neighborhood}
-            onChange={(e) => setNeighborhood(e.target.value)}
-            placeholder="Ej. Zona Río"
-            className={inputCls}
-          />
-        </label>
-
         <label className="sm:col-span-2">
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Dirección completa
-          </span>
-          <input
-            type="text"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Calle, número y código postal"
-            className={inputCls}
-          />
+          <span className="mb-1 block text-xs font-medium text-text-2">Dirección completa *</span>
+          <input type="text" required value={address} onChange={(e) => setAddress(e.target.value)} className={inputCls} />
         </label>
-
         <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Superficie (m²)
-          </span>
-          <input type="number" value={areaM2} onChange={(e) => setAreaM2(e.target.value)} className={inputCls} />
+          <span className="mb-1 block text-xs font-medium text-text-2">Superficie (m²)</span>
+          <input type="number" min="0" step="0.01" value={areaM2} onChange={(e) => setAreaM2(e.target.value)} className={inputCls} />
         </label>
-
         <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Estatus
-          </span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as PropertyStatus)}
-            className={inputCls}
-          >
-            <option value="Disponible">Disponible</option>
-            <option value="Apartada">Apartada</option>
-            <option value="En negociación">En negociación</option>
-            <option value="Vendida">Vendida</option>
-            <option value="Rentada">Rentada</option>
-            <option value="Borrador">Borrador</option>
-          </select>
-        </label>
-
-        <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Recámaras / Baños / Est.
-          </span>
+          <span className="mb-1 block text-xs font-medium text-text-2">Recámaras / Baños / Est.</span>
           <div className="grid grid-cols-3 gap-2">
-            <input type="number" aria-label="Recámaras" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} className={inputCls} />
-            <input type="number" step="0.5" aria-label="Baños" value={bathrooms} onChange={(e) => setBathrooms(e.target.value)} className={inputCls} />
-            <input type="number" aria-label="Estacionamientos" value={parking} onChange={(e) => setParking(e.target.value)} className={inputCls} />
+            <input type="number" min="0" aria-label="Recámaras" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} className={inputCls} />
+            <input type="number" min="0" step="0.5" aria-label="Baños" value={bathrooms} onChange={(e) => setBathrooms(e.target.value)} className={inputCls} />
+            <input type="number" min="0" aria-label="Estacionamientos" value={parking} onChange={(e) => setParking(e.target.value)} className={inputCls} />
           </div>
         </label>
-
         <label>
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Asesor responsable
-          </span>
-          <select value={advisorId} onChange={(e) => setAdvisorId(e.target.value)} className={inputCls}>
-            {advisors.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+          <span className="mb-1 block text-xs font-medium text-text-2">Latitud</span>
+          <input type="number" step="any" value={latitude} onChange={(e) => setLatitude(e.target.value)} className={inputCls} />
         </label>
-
+        <label>
+          <span className="mb-1 block text-xs font-medium text-text-2">Longitud</span>
+          <input type="number" step="any" value={longitude} onChange={(e) => setLongitude(e.target.value)} className={inputCls} />
+        </label>
         <label className="sm:col-span-2">
-          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-            Descripción comercial
-          </span>
-          <textarea
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe acabados, amenidades y entorno..."
-            className="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-[#090D16] dark:text-slate-100"
-          />
+          <span className="mb-1 block text-xs font-medium text-text-2">Descripción comercial</span>
+          <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="ui-control h-auto min-h-20 py-2 text-xs" />
         </label>
       </div>
 
-      <div className="flex justify-end gap-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="h-9 rounded-lg border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-        >
-          Cancelar
-        </button>
-        <button
-          type="submit"
-          className="h-9 rounded-lg bg-[#1E3A8A] px-4 text-xs font-semibold text-white hover:bg-[#172554] dark:bg-blue-600 dark:hover:bg-blue-500"
-        >
-          {initial ? 'Guardar cambios' : 'Publicar propiedad'}
-        </button>
+      <section className="space-y-3 rounded-xl border border-border p-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-xs font-semibold text-foreground">Publicaciones</h3>
+            <p className="mt-0.5 text-[11px] text-text-3">Cada operación conserva su precio, moneda y estado sin conversiones implícitas.</p>
+          </div>
+          {canAdminister && (
+            <Button type="button" onClick={addListing} variant="outline" size="sm" className="shrink-0">
+              <Plus className="h-3.5 w-3.5" /> Añadir publicación
+            </Button>
+          )}
+        </div>
+
+        {listings.map((listing, index) => {
+          const currentStatus = listing.originalStatus ?? listing.status;
+          const availableStatuses = NEXT_STATUSES[currentStatus].filter((status) => {
+            if (status === 'vendida') return listing.operation === 'Venta';
+            if (status === 'rentada') return listing.operation === 'Renta';
+            return true;
+          });
+          return (
+            <div key={listing.id ?? `new-${index}`} className="space-y-3 rounded-lg bg-subtle p-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                <label>
+                  <span className="mb-1 block text-[11px] font-medium text-text-3">Operación</span>
+                  <select
+                    value={listing.operation}
+                    disabled={!canAdminister || Boolean(listing.id)}
+                    onChange={(e) => updateListing(index, { operation: e.target.value as OperationType, status: 'borrador' })}
+                    className={inputCls}
+                  >
+                    <option value="Venta">Venta</option>
+                    <option value="Renta">Renta</option>
+                  </select>
+                </label>
+                <label>
+                  <span className="mb-1 block text-[11px] font-medium text-text-3">Precio *</span>
+                  <input type="text" inputMode="decimal" required disabled={!canAdminister} value={listing.price} onChange={(e) => updateListing(index, { price: e.target.value })} className={`${inputCls} tabular-nums`} />
+                </label>
+                <label>
+                  <span className="mb-1 block text-[11px] font-medium text-text-3">Moneda</span>
+                  <select value={listing.currency} disabled={!canAdminister} onChange={(e) => updateListing(index, { currency: e.target.value as Currency })} className={inputCls}>
+                    <option value="MXN">MXN</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </label>
+                <label>
+                  <span className="mb-1 block text-[11px] font-medium text-text-3">Estado</span>
+                  <select value={listing.status} disabled={!canAdminister} onChange={(e) => updateListing(index, { status: e.target.value as ListingStatus, transitionReason: '' })} className={inputCls}>
+                    {availableStatuses.map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
+                  </select>
+                </label>
+              </div>
+              {canAdminister && requiresTransitionReason(currentStatus, listing.status) && (
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-medium text-text-3">Motivo del cambio de estado *</span>
+                  <input type="text" required value={listing.transitionReason ?? ''} onChange={(e) => updateListing(index, { transitionReason: e.target.value })} className={inputCls} />
+                </label>
+              )}
+              {listing.operation === 'Renta' && listing.status === 'rentada' && currentStatus !== 'rentada' && (
+                <p className="text-[11px] text-warning-text">Para marcar como rentada debe existir un contrato de renta vigente vinculado a esta publicación.</p>
+              )}
+              {!listing.id && canAdminister && listings.length > 1 && (
+                <Button type="button" onClick={() => setListings((current) => current.filter((_, listingIndex) => listingIndex !== index))} variant="ghost" size="sm" className="h-auto min-h-8 px-1 text-[11px] text-danger-text hover:bg-danger-tint hover:text-danger-text">Quitar publicación sin guardar</Button>
+              )}
+            </div>
+          );
+        })}
+      </section>
+
+      {canAdminister && (
+        <section className="space-y-3 rounded-xl border border-border p-3.5">
+          <h3 className="text-xs font-semibold text-foreground">Asesores asignados</h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {advisors.map((advisor) => (
+              <label key={advisor.id} className="inline-flex items-center gap-2 text-xs text-text-2">
+                <input type="checkbox" checked={advisorIds.includes(advisor.id)} disabled={!advisor.active && !advisorIds.includes(advisor.id)} onChange={() => setAdvisorIds((current) => current.includes(advisor.id) ? current.filter((id) => id !== advisor.id) : [...current, advisor.id])} className="rounded border-border-strong accent-primary disabled:opacity-50" />
+                {advisor.name}{!advisor.active ? " (suspendido)" : ""}
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="space-y-3 rounded-xl border border-border p-3.5">
+        <div>
+          <h3 className="text-xs font-semibold text-foreground">Fotografías</h3>
+          <p className="mt-0.5 text-[11px] text-text-3">JPG o PNG. Máximo 10 MiB por archivo. Se almacenan de forma privada.</p>
+        </div>
+        <input
+          type="file"
+          accept="image/jpeg,image/png"
+          multiple
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            const invalid = files.find((file) => file.size > 10 * 1024 * 1024);
+            if (invalid) {
+              setError(`${invalid.name} supera el límite de 10 MiB.`);
+              return;
+            }
+            setPhotos(files);
+          }}
+          className="block w-full text-xs text-text-2 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-tint file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-text"
+        />
+        {photos.length > 0 && <p className="text-[11px] text-text-3">{photos.length} archivo(s) listo(s) para subir al guardar.</p>}
+      </section>
+
+      {canAdminister && initial && (
+        <section className="space-y-3 rounded-xl border border-border p-3.5">
+          <h3 className="text-xs font-semibold text-foreground">Titulares de la propiedad</h3>
+          {initial.owners.map((owner) => (
+            <div key={owner.parteId} className="flex items-center justify-between gap-3 text-xs text-text-2">
+              <span>{owner.name} · {owner.ownershipPercent === null ? 'Sin porcentaje' : `${owner.ownershipPercent}%`}</span>
+              <Button type="button" variant="ghost" size="sm" disabled={ownerPending} onClick={async () => {
+                setOwnerPending(true);
+                try { await onRemoveOwner(initial.id, owner.parteId); } finally { setOwnerPending(false); }
+              }} className="min-h-8 px-1 text-xs font-medium text-danger-text hover:bg-danger-tint hover:text-danger-text disabled:opacity-50">Retirar</Button>
+            </div>
+          ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <label className="sm:col-span-2">
+              <span className="mb-1 block text-[11px] font-medium text-text-3">Titular existente</span>
+              <select value={selectedPartyId} disabled={partiesLoading} onChange={(e) => setSelectedPartyId(e.target.value)} className={inputCls}>
+                <option value="">{partiesLoading ? 'Cargando…' : 'Selecciona un titular'}</option>
+                {parties.map((party) => <option key={party.id} value={party.id}>{party.name}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="mb-1 block text-[11px] font-medium text-text-3">% propiedad</span>
+              <input type="number" min="0" max="100" step="0.01" value={ownershipPercent} onChange={(e) => setOwnershipPercent(e.target.value)} className={inputCls} />
+            </label>
+            <label>
+              <span className="mb-1 block text-[11px] font-medium text-text-3">Válido desde</span>
+              <input type="date" value={ownerValidFrom} onChange={(e) => setOwnerValidFrom(e.target.value)} className={inputCls} />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-48 flex-1">
+              <span className="mb-1 block text-[11px] font-medium text-text-3">Válido hasta</span>
+              <input type="date" value={ownerValidTo} onChange={(e) => setOwnerValidTo(e.target.value)} className={inputCls} />
+            </label>
+            <Button type="button" variant="outline" size="sm" disabled={!selectedPartyId || ownerPending} onClick={() => void assignSelectedOwner()}>Asignar titular</Button>
+          </div>
+          <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
+            <label className="min-w-48 flex-1">
+              <span className="mb-1 block text-[11px] font-medium text-text-3">Nuevo titular</span>
+              <input type="text" value={newPartyName} onChange={(e) => setNewPartyName(e.target.value)} className={inputCls} />
+            </label>
+            <select aria-label="Tipo de titular" value={newPartyKind} onChange={(e) => setNewPartyKind(e.target.value as 'fisica' | 'moral')} className={inputCls}>
+              <option value="fisica">Persona física</option>
+              <option value="moral">Persona moral</option>
+            </select>
+            <Button type="button" variant="outline" size="sm" disabled={!newPartyName.trim() || ownerPending} onClick={() => void createParty()}>Crear titular</Button>
+          </div>
+        </section>
+      )}
+
+      <div className="flex justify-end gap-2.5 border-t border-border pt-4">
+        <Button type="button" variant="outline" size="sm" disabled={saving} onClick={onCancel}>Cancelar</Button>
+        <Button type="submit" size="sm" disabled={saving || !sessionReady}>
+          {saving ? 'Guardando…' : initial ? 'Guardar cambios' : 'Registrar propiedad'}
+        </Button>
       </div>
     </form>
   );

@@ -10,39 +10,43 @@ export function CatalogTabsClient() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-4 flex items-center justify-between border-b pb-3">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="mb-4 border-b pb-3">
+        <div className="ui-tab-list" role="tablist" aria-label="Tipo de catálogo">
           <button
             type="button"
+            role="tab"
+            id="catalog-inmuebles-tab"
+            aria-controls="catalog-inmuebles-panel"
+            aria-selected={activeTab === "inmuebles"}
             onClick={() => setActiveTab("inmuebles")}
-            className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === "inmuebles"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-            }`}
+            className="ui-tab"
           >
-            <Building2 className="h-3.5 w-3.5" />
+            <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
             Catálogo Inmobiliario (Casas, Deptos, Terrenos)
           </button>
           <button
             type="button"
+            role="tab"
+            id="catalog-productos-tab"
+            aria-controls="catalog-productos-panel"
+            aria-selected={activeTab === "productos"}
             onClick={() => setActiveTab("productos")}
-            className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-              activeTab === "productos"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-            }`}
+            className="ui-tab"
           >
-            <Package className="h-3.5 w-3.5" />
+            <Package className="h-3.5 w-3.5" aria-hidden="true" />
             Inventario / Catálogo de Productos
           </button>
         </div>
       </div>
 
       {activeTab === "inmuebles" ? (
-        <PropertiesClient />
+        <div id="catalog-inmuebles-panel" role="tabpanel" aria-labelledby="catalog-inmuebles-tab" className="flex min-h-0 flex-1 flex-col">
+          <PropertiesClient />
+        </div>
       ) : (
-        <CatalogClient />
+        <div id="catalog-productos-panel" role="tabpanel" aria-labelledby="catalog-productos-tab" className="flex min-h-0 flex-1 flex-col">
+          <CatalogClient />
+        </div>
       )}
     </div>
   );

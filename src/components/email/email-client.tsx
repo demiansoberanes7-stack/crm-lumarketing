@@ -61,14 +61,18 @@ function getInitials(name: string): string {
     .join("");
 }
 
-function getAvatarColor(name: string): string {
-  const colors = [
-    "bg-blue-500", "bg-emerald-500", "bg-violet-500", "bg-amber-500",
-    "bg-rose-500", "bg-cyan-500", "bg-indigo-500", "bg-pink-500",
+function getAvatarStyle(name: string): { backgroundColor: string; color: string } {
+  const palette = [
+    { backgroundColor: "var(--accent-tint)", color: "var(--accent-text)" },
+    { backgroundColor: "var(--success-tint)", color: "var(--success-text)" },
+    { backgroundColor: "var(--warning-tint)", color: "var(--warning-text)" },
+    { backgroundColor: "var(--danger-tint)", color: "var(--danger-text)" },
+    { backgroundColor: "var(--info-tint)", color: "var(--info-text)" },
+    { backgroundColor: "var(--bg-panel)", color: "var(--text-2)" },
   ];
   let hash = 0;
   for (const ch of name) hash = ((hash << 5) - hash + ch.charCodeAt(0)) | 0;
-  return colors[Math.abs(hash) % colors.length]!;
+  return palette[Math.abs(hash) % palette.length]!;
 }
 
 function formatTime(dateStr: string): string {
@@ -318,13 +322,13 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
   return (
     <div className="flex h-full flex-col bg-background">
       {/* ═══ TOP BAR ═══ */}
-      <header className="flex items-center gap-3 border-b px-4 py-2.5">
-        <div className="flex items-center gap-2">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5">
+        <div className="flex shrink-0 items-center gap-2">
           <Mail className="h-5 w-5 text-muted-foreground" />
           <span className="text-sm font-semibold tracking-tight">Correo</span>
         </div>
         {selectedAccount && (
-          <div className="relative ml-4 flex-1 max-w-xl">
+          <div className="relative order-3 w-full min-w-0 sm:order-none sm:ml-4 sm:max-w-xl sm:flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               ref={searchRef}
@@ -332,33 +336,33 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
               placeholder="Buscar en el correo"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full rounded-full border bg-muted/50 py-2 pl-10 pr-4 text-sm outline-none transition-colors focus:border-blue-400 focus:bg-white focus:shadow-sm dark:focus:bg-gray-800"
+              className="ui-control h-9 rounded-full bg-subtle pl-10 pr-4 focus-visible:bg-card"
             />
           </div>
         )}
         <div className="ml-auto flex items-center gap-1">
           {selectedAccount && (
             <>
-              <Button variant="ghost" size="sm" onClick={handleSync} disabled={syncing} className="rounded-full">
+              <Button variant="ghost" size="sm" onClick={handleSync} disabled={syncing} className="rounded-full" aria-label="Sincronizar">
                 <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
               </Button>
               {syncCount !== null && (
-                <span className="text-xs text-muted-foreground mr-2">{syncCount} nuevos</span>
+                <span className="mr-2 text-xs text-muted-foreground">{syncCount} nuevos</span>
               )}
             </>
           )}
-          <Link href="/settings/email" className="text-xs text-muted-foreground hover:text-foreground">
+          <Link href="/settings/email" className="rounded px-2 py-1 text-xs text-muted-foreground hover:bg-hover hover:text-foreground">
             Configurar
           </Link>
         </div>
       </header>
 
-      <div className={settingsOnly ? "flex min-h-0 flex-1 flex-col sm:flex-row" : "flex flex-1 overflow-hidden"}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
         {/* ═══ LEFT SIDEBAR ═══ */}
-        <aside className={settingsOnly ? "flex w-full shrink-0 flex-col border-b sm:w-[260px] sm:border-b-0 sm:border-r" : "flex w-[260px] shrink-0 flex-col border-r"}>
+        <aside className={settingsOnly ? "flex max-h-[45vh] w-full shrink-0 flex-col overflow-hidden border-b sm:max-h-none sm:w-[260px] sm:border-b-0 sm:border-r" : "flex max-h-[45vh] w-full shrink-0 flex-col overflow-hidden border-b sm:max-h-none sm:w-[260px] sm:border-b-0 sm:border-r"}>
           <div className="p-3">
             <Button
-              className="w-full justify-start gap-2 rounded-full bg-blue-600 px-4 py-2.5 text-white hover:bg-blue-700 shadow-sm"
+              className="w-full justify-start gap-2 rounded-full px-4"
               onClick={() => { setEditing(undefined); setShowCompose(true); }}
             >
               <Pencil className="h-4 w-4" />
@@ -366,10 +370,11 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
             </Button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-2">
+          <nav className="min-h-0 flex-1 overflow-y-auto px-2">
             <button
               onClick={() => setSelectedAccount(null)}
-              className={`mb-0.5 flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm transition-colors hover:bg-muted ${!selectedAccount ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300" : "text-foreground"}`}
+              aria-current={!selectedAccount ? "page" : undefined}
+              className={`mb-0.5 flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm transition-colors hover:bg-hover ${!selectedAccount ? "bg-primary-tint font-medium text-primary-text" : "text-foreground"}`}
             >
               <Mail className="h-4 w-4" />
               Bandeja de entrada
@@ -382,7 +387,7 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-6 px-2 text-[11px] text-blue-600 hover:text-blue-700"
+                className="h-6 min-h-6 px-2 text-[11px] text-primary-text hover:bg-primary-tint hover:text-primary-hover"
                 onClick={() => { setEditing(undefined); setShowNewAccount(true); }}
               >
                 + Nueva
@@ -426,9 +431,10 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
               <div key={acc.id}>
                 <button
                   onClick={() => setSelectedAccount(acc.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-sm transition-colors hover:bg-muted ${selectedAccount === acc.id ? "bg-blue-50 font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300" : ""}`}
+                  aria-current={selectedAccount === acc.id ? "page" : undefined}
+                  className={`flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-sm transition-colors hover:bg-hover ${selectedAccount === acc.id ? "bg-primary-tint font-medium text-primary-text" : "text-foreground"}`}
                 >
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-[11px] font-bold text-blue-700 dark:bg-blue-900 dark:text-blue-300">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-tint text-[11px] font-bold text-primary-text">
                     {getInitials(acc.email)}
                   </div>
                   <span className="truncate">{acc.label ?? acc.email.split("@")[0]}</span>
@@ -469,22 +475,22 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
         {/* ═══ MAIN CONTENT ═══ */}
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {error && (
-            <div className="mx-4 mt-3 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-              {error}
-              <button onClick={() => setError("")} className="ml-2 text-red-500 hover:text-red-700"><X className="inline h-3 w-3" /></button>
+            <div role="alert" className="mx-4 mt-3 flex items-start justify-between gap-2 rounded-lg border border-danger-soft bg-danger-tint px-4 py-2 text-sm text-danger-text">
+              <span>{error}</span>
+              <button onClick={() => setError("")} aria-label="Cerrar aviso" className="rounded p-0.5 hover:bg-hover"><X className="inline h-3 w-3" /></button>
             </div>
           )}
           {success && (
-            <div className="mx-4 mt-3 rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-              {success}
-              <button onClick={() => setSuccess("")} className="ml-2 text-emerald-700 hover:text-emerald-900"><X className="inline h-3 w-3" /></button>
+            <div role="status" className="mx-4 mt-3 flex items-start justify-between gap-2 rounded-lg border border-success-soft bg-success-tint px-4 py-2 text-sm text-success-text">
+              <span>{success}</span>
+              <button onClick={() => setSuccess("")} aria-label="Cerrar aviso" className="rounded p-0.5 hover:bg-hover"><X className="inline h-3 w-3" /></button>
             </div>
           )}
 
           {settingsOnly && (
             <div className="p-4 text-sm text-muted-foreground">
               Configura tus cuentas IMAP/SMTP. Consulta y responde en{" "}
-              <Link className="text-blue-600 underline" href="/inbox?channel=email">Bandeja → Buzon</Link>.
+              <Link className="font-medium text-primary-text underline hover:text-primary-hover" href="/inbox?channel=email">Bandeja → Buzon</Link>.
             </div>
           )}
 
@@ -494,7 +500,7 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
               {/* Toolbar */}
               <div className="flex items-center gap-2 border-b px-4 py-2">
                 <div className="flex items-center gap-1">
-                  <input type="checkbox" className="h-4 w-4 accent-blue-600" />
+                  <input type="checkbox" className="h-4 w-4 accent-primary" />
                   <Button variant="ghost" size="icon" className="h-8 w-8">
                     <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} onClick={handleSync} />
                   </Button>
@@ -504,7 +510,7 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                   <select
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
-                    className="rounded-full border bg-transparent px-3 py-1 text-xs text-muted-foreground"
+                    className="ui-control h-8 w-auto rounded-full px-3 py-1 text-xs text-muted-foreground"
                   >
                     <option value="all">Todos</option>
                     <option value="unread">No leidos</option>
@@ -516,8 +522,8 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
               <div className="flex-1 overflow-y-auto">
                 {filteredThreads.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-                    <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
-                      <Mail className="h-10 w-10 text-muted-foreground/50" />
+                    <div className="flex h-20 w-20 items-center justify-center rounded-full bg-panel">
+                      <Mail className="h-10 w-10 text-text-4" />
                     </div>
                     <p className="text-sm font-medium text-muted-foreground">
                       {messages.length === 0
@@ -526,7 +532,7 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                           : "No hay mensajes"
                         : "Sin resultados"}
                     </p>
-                    <p className="max-w-xs text-xs text-muted-foreground/70">
+                    <p className="max-w-xs text-xs text-text-3">
                       {messages.length === 0
                         ? loadFailed.messages
                           ? "Los correos no llegaron a la pantalla; puede que sí estén. Reintenta o presiona sincronizar."
@@ -552,18 +558,21 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                     <button
                       key={thread.id}
                       onClick={() => handleSelectMessage(msg.id)}
-                      className={`flex w-full items-start gap-3 border-b border-transparent px-4 py-3 text-left transition-colors hover:bg-muted/50 ${thread.unread ? "bg-blue-50/50 dark:bg-blue-950/20" : ""}`}
+                      className={`flex w-full items-start gap-3 border-b border-transparent px-4 py-3 text-left transition-colors hover:bg-hover ${thread.unread ? "bg-primary-tint" : ""}`}
                     >
                       {/* Checkbox */}
-                      <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-blue-600" onClick={(e) => e.stopPropagation()} />
+                      <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-primary" onClick={(e) => e.stopPropagation()} />
 
                       {/* Star */}
-                      <button className="mt-0.5 shrink-0 text-muted-foreground/30 hover:text-amber-400" onClick={(e) => e.stopPropagation()}>
+                      <button className="mt-0.5 shrink-0 rounded text-border-strong hover:text-warning" onClick={(e) => e.stopPropagation()} aria-label="Destacar correo">
                         <Star className="h-4 w-4" />
                       </button>
 
                       {/* Avatar */}
-                      <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${getAvatarColor(correspondent)}`}>
+                      <div
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                        style={getAvatarStyle(correspondent)}
+                      >
                         {getInitials(correspondent)}
                       </div>
 
@@ -583,14 +592,14 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                             {msg.subject}
                           </span>
                         </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground/70">
+                        <p className="mt-0.5 truncate text-xs text-text-3">
                           {msg.direction === "outbound" ? "Tú: " : ""}{getPreview(msg.bodyText)}
                         </p>
                       </div>
 
                       {/* Unread dot */}
                       {thread.unread && (
-                        <div className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-600" />
+                        <div className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
                       )}
                     </button>
                     );
@@ -629,12 +638,12 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                 {selectedThreadMessages.map((message) => {
                   const outbound = message.direction === "outbound";
                   return (
-                    <article key={message.id} className={`max-w-[92%] rounded-xl border p-3 sm:max-w-[82%] ${outbound ? "ml-auto border-blue-200 bg-blue-50/70 dark:border-blue-900 dark:bg-blue-950/30" : "mr-auto bg-card"}`}>
+                    <article key={message.id} className={`max-w-[92%] rounded-xl border p-3 sm:max-w-[82%] ${outbound ? "ml-auto border-bubble-out-border bg-bubble-out" : "mr-auto border-bubble-in-border bg-bubble-in"}`}>
                       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
                         <span className="font-semibold">{outbound ? "Tú" : message.from}</span>
                         <time className="text-muted-foreground">{new Date(message.createdAt).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
                       </header>
-                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90">{message.bodyText || "(sin contenido de texto)"}</p>
+                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{message.bodyText || "(sin contenido de texto)"}</p>
                       {message.to.value.length > 0 && (
                         <p className="mt-2 text-[11px] text-muted-foreground">Para: {message.to.value.map((recipient) => recipient.address).join(", ")}</p>
                       )}
@@ -652,10 +661,10 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                       <p className="truncate text-xs text-muted-foreground">{replySubject}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <button type="button" onClick={() => setReplyOptionsOpen((open) => !open)} className="text-xs text-primary hover:underline">
+                      <button type="button" onClick={() => setReplyOptionsOpen((open) => !open)} className="rounded text-xs text-primary-text hover:underline">
                         {replyOptionsOpen ? "Ocultar campos" : "Editar para/asunto"}
                       </button>
-                      <button type="button" aria-label="Cerrar respuesta" onClick={() => setShowReply(false)} className="rounded p-1 text-muted-foreground hover:bg-accent">
+                      <button type="button" aria-label="Cerrar respuesta" onClick={() => setShowReply(false)} className="rounded p-1 text-muted-foreground hover:bg-hover hover:text-foreground">
                         <X className="h-4 w-4" />
                       </button>
                     </div>
@@ -685,16 +694,16 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                         event.currentTarget.form?.requestSubmit();
                       }
                     }}
-                    className="max-h-40 min-h-[72px] w-full resize-y rounded-lg border bg-card px-3 py-2 text-sm outline-none placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring"
+                    className="ui-control h-auto max-h-40 min-h-[72px] resize-y placeholder:text-text-3"
                   />
 
                   {attachments.length > 0 && (
                     <ul className="mt-2 flex flex-wrap gap-2">
                       {attachments.map((attachment, index) => (
-                        <li key={`${attachment.filename}-${index}`} className="flex max-w-full items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs">
+                        <li key={`${attachment.filename}-${index}`} className="flex max-w-full items-center gap-2 rounded-full bg-subtle px-3 py-1 text-xs text-text-2">
                           <Paperclip className="h-3 w-3 shrink-0" />
                           <span className="truncate">{attachment.filename}</span>
-                          <button type="button" aria-label={`Quitar ${attachment.filename}`} onClick={() => removeAttachment(index)}><X className="h-3 w-3" /></button>
+                          <button type="button" aria-label={`Quitar ${attachment.filename}`} onClick={() => removeAttachment(index)} className="rounded p-0.5 hover:bg-hover hover:text-danger-text"><X className="h-3 w-3" /></button>
                         </li>
                       ))}
                     </ul>
@@ -707,7 +716,7 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                         <Paperclip className="h-4 w-4" />
                       </Button>
                     </div>
-                    <Button type="submit" disabled={sending || !replyBody.trim()} className="rounded-full bg-blue-600 px-5 text-white hover:bg-blue-700">
+                    <Button type="submit" disabled={sending || !replyBody.trim()} className="rounded-full px-5">
                       <Send className="mr-2 h-4 w-4" /> {sending ? "Enviando…" : "Enviar"}
                     </Button>
                   </div>
@@ -716,7 +725,7 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                 <div className="border-t px-4 py-3 sm:px-6">
                   <button
                     onClick={handleOpenReply}
-                    className="w-full rounded-lg border bg-muted/30 px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/60"
+                    className="w-full rounded-lg border border-border bg-subtle px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                   >
                     Responder a {replyRecipient || selectedMsg.from}…
                   </button>
@@ -728,8 +737,8 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
           {/* ═══ EMPTY STATE ═══ */}
           {!settingsOnly && !selectedAccount && (
             <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-muted">
-                <Mail className="h-12 w-12 text-muted-foreground/40" />
+              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-panel">
+                <Mail className="h-12 w-12 text-text-4" />
               </div>
               <div>
                 <p className="text-lg font-medium text-foreground">Selecciona una cuenta</p>
@@ -755,13 +764,13 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
       {/* ═══ COMPOSE MODAL ═══ */}
       {showCompose && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-          <button aria-label="Cerrar" onClick={() => setShowCompose(false)} className="absolute inset-0 bg-black/30" />
-          <div className="relative z-10 max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border bg-card pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-2xl">
+          <button aria-label="Cerrar" onClick={() => setShowCompose(false)} className="absolute inset-0 bg-overlay" />
+          <div className="relative z-10 max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-pop sm:rounded-2xl">
             <div className="flex items-center justify-between border-b px-5 py-3">
               <h2 className="text-sm font-semibold">Nuevo mensaje</h2>
-              <button onClick={() => setShowCompose(false)} className="text-muted-foreground hover:text-foreground">
+              <Button variant="ghost" size="icon" onClick={() => setShowCompose(false)} aria-label="Cerrar" className="h-8 w-8">
                 <X className="h-5 w-5" />
-              </button>
+              </Button>
             </div>
             <form onSubmit={handleSendCompose} className="flex flex-col">
               <div className="flex items-center gap-2 border-b px-5 py-2.5">
@@ -791,16 +800,16 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                 placeholder="Escribe tu mensaje..."
                 value={composeBody}
                 onChange={(e) => setComposeBody(e.target.value)}
-                className="min-h-[200px] resize-none border-0 bg-transparent px-5 py-3 text-sm outline-none placeholder:text-muted-foreground/50"
+                className="ui-control h-auto min-h-[200px] resize-none border-0 bg-transparent px-5 py-3 text-sm shadow-none placeholder:text-text-3 focus-visible:ring-0"
               />
               {attachments.length > 0 && (
                 <div className="border-t px-5 py-2">
                   <ul className="space-y-1">
                     {attachments.map((a, i) => (
-                      <li key={i} className="flex items-center gap-2 rounded-md bg-muted px-3 py-1.5 text-xs">
-                        <Paperclip className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      <li key={i} className="flex items-center gap-2 rounded-md bg-subtle px-3 py-1.5 text-xs text-text-2">
+                        <Paperclip className="h-3 w-3 shrink-0" />
                         <span className="flex-1 truncate">{a.filename}</span>
-                        <button type="button" onClick={() => removeAttachment(i)} className="text-muted-foreground hover:text-destructive">
+                        <button type="button" onClick={() => removeAttachment(i)} aria-label={`Quitar ${a.filename}`} className="rounded p-1 hover:bg-hover hover:text-danger-text">
                           <X className="h-3 w-3" />
                         </button>
                       </li>
@@ -808,20 +817,20 @@ export function EmailClient({ settingsOnly = false }: { settingsOnly?: boolean }
                   </ul>
                 </div>
               )}
-              <div className="flex items-center justify-between border-t px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3">
                 <div className="flex items-center gap-1">
-                  <Button type="submit" disabled={sending || !selectedAccount} className="rounded-full bg-blue-600 px-6 text-white hover:bg-blue-700">
+                  <Button type="submit" disabled={sending || !selectedAccount} className="rounded-full px-6">
                     <Send className="mr-1.5 h-3.5 w-3.5" />
                     {sending ? "Enviando..." : "Enviar"}
                   </Button>
                   <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" multiple className="hidden" onChange={(e) => void handleFileChange(e)} />
-                  <Button type="button" variant="ghost" size="icon" className="h-9 w-9" onClick={() => fileInputRef.current?.click()}>
+                  <Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label="Adjuntar archivo" onClick={() => fileInputRef.current?.click()}>
                     <Paperclip className="h-4 w-4" />
                   </Button>
                 </div>
-                <button type="button" onClick={() => setShowCompose(false)} className="text-xs text-muted-foreground hover:text-foreground">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setShowCompose(false)} className="text-text-2 hover:text-foreground">
                   Descartar
-                </button>
+                </Button>
               </div>
             </form>
           </div>

@@ -349,7 +349,7 @@ function BusinessRow({
     <div className="rounded-lg border bg-card">
       <button
         type="button"
-        className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-muted/50"
+        className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-hover"
         aria-expanded={open}
         aria-controls={`business-${business.id}`}
         onClick={() => setOpen((v) => !v)}
@@ -408,7 +408,7 @@ function BusinessRow({
             </div>
 
             {isSelf && (
-              <p className="text-xs text-amber-600">
+              <p className="text-xs text-warning-text">
                 Es tu propia cuenta: al guardar se cerrará también esta sesión.
               </p>
             )}

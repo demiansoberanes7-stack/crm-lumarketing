@@ -14,15 +14,15 @@ import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { formatTime, previewText } from "./helpers";
 
-/* Puntos de etapa con la paleta de la landing: azul, ámbar, verde WhatsApp. */
+/* Puntos de etapa con la paleta semántica y de gráficas del sistema. */
 const STAGE_DOT: Record<string, string> = {
-  Nuevo: "#8391aa",
-  "En conversación": "#0d5bff",
-  Interesado: "#f2a71b",
-  Cliente: "#1fb35b",
-  Perdido: "#d94a4a",
+  Nuevo: "var(--text-4)",
+  "En conversación": "var(--chart-1)",
+  Interesado: "var(--warning)",
+  Cliente: "var(--success)",
+  Perdido: "var(--danger)",
 };
-const STAGE_DOT_FALLBACK = "#8391aa";
+const STAGE_DOT_FALLBACK = "var(--text-4)";
 
 function EmptyState({ onSeeded }: { onSeeded: () => void }) {
   const [seeding, setSeeding] = useState(false);

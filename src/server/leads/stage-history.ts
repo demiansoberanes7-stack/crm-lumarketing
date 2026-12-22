@@ -21,12 +21,29 @@ import { publishWebhook } from "@/server/webhooks/dispatcher";
  */
 
 type LeadRow = typeof schema.lead.$inferSelect;
+// Conexión o transacción; el caller que crea el lead puede incluir su bitácora.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type DbOrTx = any;
 
 export type MoveResult =
-  | { ok: true; lead: LeadRow; changed: boolean }
+  | {
+      ok: true;
+      lead: LeadRow;
+      changed: boolean;
+      fromStageId: string | null;
+      fromStageName: string | null;
+      toStageId: string;
+      toStageName: string;
+      toStageKind: StageKind;
+      movedArchivedLead: boolean;
+    }
   | {
       ok: false;
-      reason: "lead_not_found" | "stage_not_found" | "loss_reason_required";
+      reason:
+        | "lead_not_found"
+        | "stage_not_found"
+        | "loss_reason_required"
+        | "stage_conflict";
     };
 
 export type MoveInput = {
@@ -51,175 +68,206 @@ export type MoveInput = {
    * la tarjeta y toca el monto en la misma acción.
    */
   extra?: Record<string, unknown>;
+  /** Permite participar en una transacción mayor (p. ej. borrar una etapa). */
+  executor?: DbOrTx;
+  /** Si la etapa cambió desde que se autorizó, se responde 409 sin escribir. */
+  expectedStageId?: string;
+  /** El caller mayor publicará los efectos después de confirmar su transacción. */
+  deferSideEffects?: boolean;
 };
+
+export type MoveSuccess = Extract<MoveResult, { ok: true }>;
+
+async function executeMove(
+  input: MoveInput,
+  tx: DbOrTx,
+  occurredAt: Date
+): Promise<MoveResult> {
+  // Bloquear el lead en una sentencia sin JOIN evita un 404 falso cuando otra
+  // transacción cambia stage_id mientras ésta espera el candado. La lectura
+  // enlazada se hace después, con la etapa ya confirmada.
+  const [locked] = await tx
+    .select({ id: schema.lead.id, archivedAt: schema.lead.archivedAt })
+    .from(schema.lead)
+    .where(scoped(schema.lead.organizationId, input.organizationId, eq(schema.lead.id, input.leadId)))
+    .limit(1)
+    .for("update");
+  if (!locked || (locked.archivedAt && !input.allowArchived)) {
+    return { ok: false, reason: "lead_not_found" };
+  }
+
+  const leadRows = await tx
+    .select({ lead: schema.lead, stage: schema.pipelineStage })
+    .from(schema.lead)
+    .innerJoin(
+      schema.pipelineStage,
+      and(
+        eq(schema.lead.stageId, schema.pipelineStage.id),
+        eq(schema.pipelineStage.organizationId, input.organizationId)
+      )
+    )
+    .where(
+      scoped(
+        schema.lead.organizationId,
+        input.organizationId,
+        eq(schema.lead.id, input.leadId)
+      )
+    )
+    .limit(1);
+
+  const current = leadRows[0];
+  if (!current || (current.lead.archivedAt && !input.allowArchived)) {
+    return { ok: false, reason: "lead_not_found" };
+  }
+  if (
+    input.expectedStageId !== undefined &&
+    current.lead.stageId !== input.expectedStageId
+  ) {
+    return { ok: false, reason: "stage_conflict" };
+  }
+
+  const targetRows = await tx
+    .select()
+    .from(schema.pipelineStage)
+    .where(
+      scoped(
+        schema.pipelineStage.organizationId,
+        input.organizationId,
+        eq(schema.pipelineStage.id, input.toStageId)
+      )
+    )
+    .limit(1);
+
+  const target = targetRows[0];
+  if (!target || target.pipelineKey !== current.stage.pipelineKey) {
+    return { ok: false, reason: "stage_not_found" };
+  }
+
+  const changed = current.lead.stageId !== target.id;
+  if (changed && target.kind === "lost" && !input.lossReason) {
+    return { ok: false, reason: "loss_reason_required" };
+  }
+
+  await tx
+    .update(schema.lead)
+    .set({
+      ...(input.extra ?? {}),
+      stageId: target.id,
+      ...(input.position !== undefined ? { position: input.position } : {}),
+      updatedAt: new Date(),
+    })
+    .where(
+      scoped(
+        schema.lead.organizationId,
+        input.organizationId,
+        eq(schema.lead.id, input.leadId)
+      )
+    );
+
+  const [leadRow] = await tx
+    .select()
+    .from(schema.lead)
+    .where(
+      scoped(
+        schema.lead.organizationId,
+        input.organizationId,
+        eq(schema.lead.id, input.leadId)
+      )
+    )
+    .limit(1);
+  if (!leadRow) return { ok: false, reason: "lead_not_found" };
+
+  if (changed) {
+    await tx.insert(schema.leadStageEvent).values({
+      id: newId("leadStageEvent"),
+      organizationId: input.organizationId,
+      leadId: leadRow.id,
+      contactId: leadRow.contactId,
+      fromStageId: current.stage.id,
+      fromStageName: current.stage.name,
+      toStageId: target.id,
+      toStageName: target.name,
+      toStageKind: target.kind,
+      occurredAt,
+      actorUserId: input.actorUserId ?? null,
+      source: input.source,
+      approximate: false,
+      lossReason: target.kind === "lost" ? input.lossReason ?? null : null,
+      lossNote: target.kind === "lost" ? input.lossNote ?? null : null,
+    });
+  }
+
+  // La marca de cliente es histórica y sticky. Archivar o mover después la
+  // oportunidad no quita al contacto de la cartera.
+  if (target.kind === "won" && leadRow.contactId && !leadRow.archivedAt) {
+    await tx
+      .update(schema.contact)
+      .set({ customerSince: occurredAt, updatedAt: new Date() })
+      .where(
+        scoped(
+          schema.contact.organizationId,
+          input.organizationId,
+          and(
+            eq(schema.contact.id, leadRow.contactId),
+            isNull(schema.contact.customerSince)
+          )
+        )
+      );
+  }
+
+  return {
+    ok: true,
+    lead: leadRow,
+    changed,
+    fromStageId: current.stage.id,
+    fromStageName: current.stage.name,
+    toStageId: target.id,
+    toStageName: target.name,
+    toStageKind: target.kind as StageKind,
+    movedArchivedLead: Boolean(leadRow.archivedAt),
+  };
+}
+
+/** Efectos de red/automatización: siempre fuera de la transacción que movió. */
+export async function dispatchLeadMovedEffects(
+  input: MoveInput,
+  result: MoveSuccess
+): Promise<void> {
+  if (!result.changed || result.movedArchivedLead) return;
+
+  publishWebhook(input.organizationId, "lead.stage_changed", {
+    leadId: result.lead.id,
+    contactId: result.lead.contactId,
+    fromStageId: result.fromStageId,
+    fromStageName: result.fromStageName,
+    toStageId: result.toStageId,
+    toStageName: result.toStageName,
+    source: input.source,
+  });
+
+  try {
+    const { onStageChanged } = await import("@/server/automation-events");
+    await onStageChanged({
+      organizationId: input.organizationId,
+      contactId: result.lead.contactId,
+      toStageId: result.lead.stageId,
+      toStageKind: result.toStageKind,
+    });
+  } catch (err) {
+    console.error("[automations] No se pudo evaluar el cambio de etapa:", err);
+  }
+}
 
 export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
   const db = getDb();
   const occurredAt = input.occurredAt ?? new Date();
+  const result = input.executor
+    ? await executeMove(input, input.executor, occurredAt)
+    : await db.transaction((tx) => executeMove(input, tx, occurredAt));
 
-  // 016: se anota aquí dentro y se reporta a Meta DESPUÉS del commit. Una
-  // llamada de red dentro de la transacción la mantendría abierta mientras
-  // Meta piensa, y una conversión jamás vale una transacción larga.
-  let toStageKind: StageKind | null = null;
-  let movingArchivedLead = false;
-
-  const result = await db.transaction(async (tx) => {
-    const leadRows = await tx
-      .select({ lead: schema.lead, stage: schema.pipelineStage })
-      .from(schema.lead)
-      .leftJoin(
-        schema.pipelineStage,
-        eq(schema.lead.stageId, schema.pipelineStage.id)
-      )
-      .where(
-        scoped(
-          schema.lead.organizationId,
-          input.organizationId,
-          eq(schema.lead.id, input.leadId)
-        )
-      )
-      .limit(1);
-
-    const current = leadRows[0];
-    if (!current || (current.lead.archivedAt && !input.allowArchived)) {
-      return { ok: false as const, reason: "lead_not_found" as const };
-    }
-    movingArchivedLead = Boolean(current.lead.archivedAt);
-
-    const targetRows = await tx
-      .select()
-      .from(schema.pipelineStage)
-      .where(
-        scoped(
-          schema.pipelineStage.organizationId,
-          input.organizationId,
-          eq(schema.pipelineStage.id, input.toStageId)
-        )
-      )
-      .limit(1);
-
-    const target = targetRows[0];
-    if (!target) return { ok: false as const, reason: "stage_not_found" as const };
-
-    const changed = current.lead.stageId !== target.id;
-    toStageKind = target.kind as StageKind;
-
-    // El motivo se exige al ENTRAR a la etapa perdida. Reordenar una tarjeta
-    // que ya estaba ahí no vuelve a preguntar.
-    if (changed && target.kind === "lost" && !input.lossReason) {
-      return { ok: false as const, reason: "loss_reason_required" as const };
-    }
-
-    await tx
-      .update(schema.lead)
-      .set({
-        ...(input.extra ?? {}),
-        stageId: target.id,
-        ...(input.position !== undefined ? { position: input.position } : {}),
-        updatedAt: new Date(),
-      })
-      .where(
-        scoped(
-          schema.lead.organizationId,
-          input.organizationId,
-          eq(schema.lead.id, input.leadId)
-        )
-      );
-
-    const [leadRow] = await tx
-      .select()
-      .from(schema.lead)
-      .where(
-        scoped(
-          schema.lead.organizationId,
-          input.organizationId,
-          eq(schema.lead.id, input.leadId)
-        )
-      )
-      .limit(1);
-    if (!leadRow) return { ok: false as const, reason: "lead_not_found" as const };
-
-    if (changed) {
-      await tx.insert(schema.leadStageEvent).values({
-        id: newId("leadStageEvent"),
-        organizationId: input.organizationId,
-        leadId: leadRow.id,
-        contactId: leadRow.contactId,
-        fromStageId: current.stage?.id ?? null,
-        fromStageName: current.stage?.name ?? null,
-        toStageId: target.id,
-        toStageName: target.name,
-        toStageKind: target.kind,
-        occurredAt,
-        actorUserId: input.actorUserId ?? null,
-        source: input.source,
-        approximate: false,
-        lossReason: target.kind === "lost" ? input.lossReason ?? null : null,
-        lossNote: target.kind === "lost" ? input.lossNote ?? null : null,
-      });
-    }
-
-    // La marca de cliente es histórica y sticky. Archivar o mover después la
-    // oportunidad no quita al contacto de la cartera.
-    if (target.kind === "won" && leadRow.contactId && !movingArchivedLead) {
-      await tx
-        .update(schema.contact)
-        .set({ customerSince: occurredAt, updatedAt: new Date() })
-        .where(
-          scoped(
-            schema.contact.organizationId,
-            input.organizationId,
-            and(
-              eq(schema.contact.id, leadRow.contactId),
-              isNull(schema.contact.customerSince)
-            )
-          )
-        );
-    }
-
-    return {
-      ok: true as const,
-      lead: leadRow,
-      changed,
-      fromStageId: current.stage?.id ?? null,
-      fromStageName: current.stage?.name ?? null,
-      toStageId: target.id,
-      toStageName: target.name,
-    };
-  });
-
-  // Webhooks de salida: el sistema externo del dueño se entera del movimiento
-  // por aquí. Best-effort y ya fuera de la transacción, igual que arriba.
-  if (result.ok && result.changed && !movingArchivedLead) {
-    publishWebhook(input.organizationId, "lead.stage_changed", {
-      leadId: result.lead.id,
-      contactId: result.lead.contactId,
-      fromStageId: result.fromStageId,
-      fromStageName: result.fromStageName,
-      toStageId: result.toStageId,
-      toStageName: result.toStageName,
-      source: input.source,
-    });
-
-    // Reglas de automatización con trigger "cambió de etapa". Best-effort y con
-    // import dinámico: `automation-events` entra al mismo grafo por este lado y
-    // un ciclo estático dejaría módulos sin definir en el arranque. Un fallo
-    // aquí jamás debe deshacer el movimiento, que ya está en firme.
-    if (toStageKind !== null) {
-      try {
-        const { onStageChanged } = await import("@/server/automation-events");
-        await onStageChanged({
-          organizationId: input.organizationId,
-          contactId: result.lead.contactId,
-          toStageId: result.lead.stageId,
-          toStageKind,
-        });
-      } catch (err) {
-        console.error("[automations] No se pudo evaluar el cambio de etapa:", err);
-      }
-    }
+  if (result.ok && !input.deferSideEffects) {
+    await dispatchLeadMovedEffects(input, result);
   }
-
   return result;
 }
 
@@ -227,9 +275,9 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
  * Evento de nacimiento del lead. Sin él, el embudo no tendría de dónde arrancar
  * y "prospectos que entraron" no podría contarse desde la bitácora.
  *
- * Best-effort a propósito: quien lo llama viene de crear un lead (a veces desde
- * la ingesta de un mensaje de WhatsApp), y un fallo aquí jamás debe tumbar esa
- * ruta. El lead sin evento aparecería con su fecha de creación de todos modos.
+ * Las rutas de creación pasan su transacción para que lead y evento nazcan o se
+ * reviertan juntos. Un fallo aquí aborta esa operación en vez de dejar una
+ * oportunidad sin su primer registro de historial.
  */
 export async function recordLeadCreated(input: {
   organizationId: string;
@@ -239,8 +287,10 @@ export async function recordLeadCreated(input: {
   occurredAt?: Date;
   actorUserId?: string | null;
   source?: StageChangeSource;
+  /** Permite registrar el nacimiento en la misma transacción que el lead. */
+  executor?: DbOrTx;
 }): Promise<void> {
-  const db = getDb();
+  const db = input.executor ?? getDb();
   const stage = await db
     .select({
       id: schema.pipelineStage.id,
@@ -281,59 +331,123 @@ export async function recordLeadCreated(input: {
   });
 }
 
+export class LeadRelocationError extends Error {
+  constructor(public code: "stage_not_found" | "stage_conflict") {
+    super(
+      code === "stage_not_found"
+        ? "La etapa destino no existe o pertenece a otro pipeline"
+        : "Una tarjeta cambió de etapa durante la reubicación"
+    );
+  }
+}
+
+export type RelocationResult = { moved: number; movements: MoveSuccess[] };
+
 /**
- * Reubicación masiva al eliminar una etapa. Un evento por lead: el embudo debe
- * poder explicar por qué 30 tarjetas cambiaron de columna el mismo minuto.
+ * Reubicación masiva al eliminar una etapa. Todos los movimientos y sus eventos
+ * se confirman juntos; si uno falla, no se mueve ninguno. El caller mayor puede
+ * pasar su transacción para que el borrado de la etapa también sea atómico.
  */
 export async function relocateLeadsFromStage(input: {
   organizationId: string;
   fromStageId: string;
   toStageId: string;
   actorUserId?: string | null;
-}): Promise<number> {
+  executor?: DbOrTx;
+}): Promise<RelocationResult> {
   const db = getDb();
-  const leads = await db
-    .select({ id: schema.lead.id })
-    .from(schema.lead)
-    .where(
-      scoped(
-        schema.lead.organizationId,
-        input.organizationId,
-        eq(schema.lead.stageId, input.fromStageId)
+  const run = async (tx: DbOrTx): Promise<RelocationResult> => {
+    const [from] = await tx
+      .select()
+      .from(schema.pipelineStage)
+      .where(
+        scoped(
+          schema.pipelineStage.organizationId,
+          input.organizationId,
+          eq(schema.pipelineStage.id, input.fromStageId)
+        )
       )
-    )
-    .orderBy(asc(schema.lead.position));
-
-  const stageRows = await db
-    .select({ name: schema.pipelineStage.name })
-    .from(schema.pipelineStage)
-    .where(
-      scoped(
-        schema.pipelineStage.organizationId,
-        input.organizationId,
-        eq(schema.pipelineStage.id, input.fromStageId)
+      .limit(1)
+      .for("update");
+    const [target] = await tx
+      .select()
+      .from(schema.pipelineStage)
+      .where(
+        scoped(
+          schema.pipelineStage.organizationId,
+          input.organizationId,
+          eq(schema.pipelineStage.id, input.toStageId)
+        )
       )
-    )
-    .limit(1);
-  const fromName = stageRows[0]?.name ?? "una etapa eliminada";
+      .limit(1);
+    if (
+      !from ||
+      !target ||
+      from.id === target.id ||
+      from.pipelineKey !== target.pipelineKey
+    ) {
+      throw new LeadRelocationError("stage_not_found");
+    }
 
-  let moved = 0;
-  for (const l of leads) {
-    const res = await moveLeadToStage({
-      organizationId: input.organizationId,
-      leadId: l.id,
-      toStageId: input.toStageId,
-      actorUserId: input.actorUserId ?? null,
-      source: "sistema",
-      allowArchived: true,
-      // Si el destino resulta ser la etapa perdida, el motivo no se puede
-      // inventar pero tampoco puede faltar: se registra lo que de verdad pasó.
-      lossReason: "otro",
-      lossNote: `Reubicado al eliminar la etapa "${fromName}"`,
-    });
-    if (res.ok) moved += 1;
+    const leads = await tx
+      .select({ id: schema.lead.id })
+      .from(schema.lead)
+      .where(
+        scoped(
+          schema.lead.organizationId,
+          input.organizationId,
+          eq(schema.lead.stageId, input.fromStageId)
+        )
+      )
+      .orderBy(asc(schema.lead.position));
+
+    const movements: MoveSuccess[] = [];
+    for (const lead of leads) {
+      const moveInput: MoveInput = {
+        organizationId: input.organizationId,
+        leadId: lead.id,
+        toStageId: input.toStageId,
+        actorUserId: input.actorUserId ?? null,
+        source: "sistema",
+        allowArchived: true,
+        expectedStageId: input.fromStageId,
+        executor: tx,
+        deferSideEffects: true,
+        lossReason: "otro",
+        lossNote: `Reubicado al eliminar la etapa "${from.name}"`,
+      };
+      const result = await moveLeadToStage(moveInput);
+      if (!result.ok) {
+        throw new LeadRelocationError(
+          result.reason === "stage_conflict" ? "stage_conflict" : "stage_not_found"
+        );
+      }
+      movements.push(result);
+    }
+    return { moved: movements.length, movements };
+  };
+
+  const result = input.executor
+    ? await run(input.executor)
+    : await db.transaction(run);
+
+  // Si esta función abrió la transacción, ya está confirmada y puede publicar.
+  // Con executor, el caller publica después de confirmar la transacción mayor.
+  if (!input.executor) {
+    for (const movement of result.movements) {
+      await dispatchLeadMovedEffects(
+        {
+          organizationId: input.organizationId,
+          leadId: movement.lead.id,
+          toStageId: input.toStageId,
+          actorUserId: input.actorUserId ?? null,
+          source: "sistema",
+        },
+        movement
+      );
+    }
   }
-  return moved;
+  return result;
 }
 
 /** El último motivo de pérdida registrado de un lead, si lo hay. */

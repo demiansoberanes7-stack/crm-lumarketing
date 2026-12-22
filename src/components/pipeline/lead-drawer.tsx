@@ -38,14 +38,17 @@ export function LeadDrawer({
   onClose: () => void;
   /** Pasa por el mismo camino que el arrastre: perder exige motivo. */
   onMoveStage: (stageId: string) => void;
-  onAmount: (cents: number | null) => void;
-  onPriority: (value: PriorityValue | null) => void;
+  onAmount: (cents: number | null) => Promise<boolean>;
+  onPriority: (value: PriorityValue | null) => Promise<boolean>;
   onArchive: () => Promise<void>;
 }) {
   const [ficha, setFicha] = useState<FichaDto>({});
   const [monto, setMonto] = useState("");
   const [editandoMonto, setEditandoMonto] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const [savingAmount, setSavingAmount] = useState(false);
+  const [savingPriority, setSavingPriority] = useState(false);
+  const [amountError, setAmountError] = useState<string | null>(null);
 
   const contactId = lead.contact.id;
   const moneda = lead.currency ?? currency;
@@ -101,6 +104,25 @@ export function LeadDrawer({
 
   const montoParseado = monto.trim() ? parseMoneyToCents(monto) : null;
   const montoInvalido = monto.trim().length > 0 && montoParseado === null;
+
+  async function guardarMonto() {
+    if (savingAmount || montoInvalido) return;
+    setSavingAmount(true);
+    setAmountError(null);
+    const saved = await onAmount(montoParseado);
+    if (saved) setEditandoMonto(false);
+    else setAmountError("No se pudo guardar el monto. Inténtalo de nuevo.");
+    setSavingAmount(false);
+  }
+
+  async function guardarPrioridad(value: PriorityValue | null) {
+    if (savingPriority) return;
+    setSavingPriority(true);
+    setAmountError(null);
+    const saved = await onPriority(value);
+    if (!saved) setAmountError("No se pudo guardar la prioridad. Inténtalo de nuevo.");
+    setSavingPriority(false);
+  }
 
   return (
     <>
@@ -175,8 +197,7 @@ export function LeadDrawer({
                   onChange={(e) => setMonto(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !montoInvalido) {
-                      setEditandoMonto(false);
-                      onAmount(montoParseado);
+                      void guardarMonto();
                     }
                     if (e.key === "Escape") setEditandoMonto(false);
                   }}
@@ -194,22 +215,21 @@ export function LeadDrawer({
                 <div className="mt-2 flex gap-1.5">
                   <Button
                     size="sm"
-                    disabled={montoInvalido}
-                    onClick={() => {
-                      setEditandoMonto(false);
-                      onAmount(montoParseado);
-                    }}
+                    disabled={montoInvalido || savingAmount}
+                    onClick={() => void guardarMonto()}
                   >
-                    Guardar
+                    {savingAmount ? "Guardando…" : "Guardar"}
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
+                    disabled={savingAmount}
                     onClick={() => setEditandoMonto(false)}
                   >
                     Cancelar
                   </Button>
                 </div>
+                {amountError && <p role="alert" className="mt-2 text-xs text-danger-text">{amountError}</p>}
               </>
             ) : (
               <button
@@ -234,7 +254,10 @@ export function LeadDrawer({
             <p className="mb-2 kicker">
               Prioridad
             </p>
-            <PriorityPicker value={lead.priority} onChange={onPriority} />
+            <PriorityPicker value={lead.priority} onChange={(value) => void guardarPrioridad(value)} />
+            {amountError && !editandoMonto && (
+              <p role="alert" className="mt-2 text-xs text-danger-text">{amountError}</p>
+            )}
           </section>
 
           {/* Dónde va */}
@@ -271,7 +294,7 @@ export function LeadDrawer({
           <section className="border-t p-4">
             <Button
               variant="outline"
-              className="w-full border-destructive/40 text-destructive hover:border-destructive"
+              className="w-full border-danger-soft text-danger-text hover:border-danger hover:bg-danger-tint"
               disabled={archiving}
               onClick={() => void archivarLead()}
             >

@@ -1,4 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { and, eq, isNull } from "drizzle-orm";
+import { getDb, schema } from "@/lib/db";
 import { createMcpServer } from "@/server/mcp/server";
 import { withMcpPrincipal } from "@/server/mcp/context";
 import { resolveMcpBearerToken, unauthorizedChallengeResponse } from "@/server/mcp/oauth";
@@ -15,6 +17,21 @@ export const dynamic = "force-dynamic";
 async function handleMcpPost(request: Request): Promise<Response> {
   const principal = await resolveMcpBearerToken(request);
   if (!principal) return unauthorizedChallengeResponse();
+  const [membership] = await getDb()
+    .select({ id: schema.member.id })
+    .from(schema.member)
+    .where(and(
+      eq(schema.member.organizationId, principal.organizationId),
+      eq(schema.member.userId, principal.userId),
+      isNull(schema.member.suspendedAt),
+    ))
+    .limit(1);
+  if (!membership) {
+    return Response.json({
+      jsonrpc: "2.0",
+      error: { code: -32003, message: "La membresía está suspendida o fue revocada" },
+    }, { status: 403 });
+  }
 
   const server = createMcpServer();
   const transport = new WebStandardStreamableHTTPServerTransport({

@@ -1,4 +1,8 @@
+import { and, eq } from "drizzle-orm";
 import { withAuth } from "@/lib/api";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
+import { isAdminRole } from "@/server/pipeline-inmobiliario/access";
 import type { SlotDto } from "@/lib/agenda/dto";
 import { toSlotDto } from "@/lib/agenda/slot-view";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
@@ -34,7 +38,26 @@ export const GET = withAuth(async (session, req: Request) => {
     ? Math.max(5, Math.min(600, Math.round(rawDuration)))
     : undefined;
 
-  const settings = await getSettings(session.organizationId, session.userId);
+  const requestedUserId = url.searchParams.get("userId")?.trim() || null;
+  if (requestedUserId && requestedUserId !== session.userId && !isAdminRole(session.role)) {
+    return Response.json({ error: { code: "forbidden", message: "No puedes consultar la agenda de otro asesor" } }, { status: 403 });
+  }
+  const userId = requestedUserId ?? session.userId;
+  if (requestedUserId) {
+    const [member] = await getDb()
+      .select({ userId: schema.member.userId })
+      .from(schema.member)
+      .where(and(
+        scoped(schema.member.organizationId, session.organizationId),
+        eq(schema.member.userId, userId)
+      ))
+      .limit(1);
+    if (!member) {
+      return Response.json({ error: { code: "not_found", message: "Asesor no encontrado" } }, { status: 404 });
+    }
+  }
+
+  const settings = await getSettings(session.organizationId, userId);
   const now = new Date();
   const slots = await computeAvailability(session.organizationId, {
     fromISO: from && ISO_DATE.test(from) ? from : undefined,

@@ -715,6 +715,55 @@
       "when": 1795203200000,
       "tag": "0102_rentas_expedientes_etiquetas_visitas",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1795203400000,
+      "tag": "0103_pipeline_comercial_real",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1795203600000,
+      "tag": "0104_assignment_sequence",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1795203800000,
+      "tag": "0105_agenda_timestamptz",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1795204000000,
+      "tag": "0106_rentas_fase4",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1795204200000,
+      "tag": "0107_expedientes_documentos_seguros",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1795204400000,
+      "tag": "0108_rbac_organizacion",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1795204600000,
+      "tag": "0109_member_suspension",
+      "breakpoints": true
     }
   ]
 }

@@ -32,7 +32,7 @@ function formatCurrencyMXN(cents: number): string {
 }
 
 function ReportsClientInner() {
-  const { properties, leads, payments, advisors } = useInmobiliaria();
+  const { properties, leads, charges: payments, advisors } = useInmobiliaria();
   const [reporte, setReporte] = useState<ReporteApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -67,35 +67,35 @@ function ReportsClientInner() {
       <InmobiliariaBanner />
       <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+            <p className="text-[11px] font-medium text-text-3">
               Propiedades en BD
             </p>
-            <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums dark:text-white">
+            <p className="mt-1 text-lg font-bold text-foreground tabular-nums">
               {loading ? "…" : totalPropsApi}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+            <p className="text-[11px] font-medium text-text-3">
               Cobrado en rentas
             </p>
-            <p className="mt-1 text-lg font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
+            <p className="mt-1 text-lg font-bold text-success-text tabular-nums">
               {loading ? "…" : formatCurrencyMXN(totalPagadoCents)}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+            <p className="text-[11px] font-medium text-text-3">
               Por cobrar en rentas
             </p>
-            <p className="mt-1 text-lg font-bold text-amber-600 tabular-nums dark:text-amber-400">
+            <p className="mt-1 text-lg font-bold text-warning-text tabular-nums">
               {loading ? "…" : formatCurrencyMXN(totalPendienteCents)}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+            <p className="text-[11px] font-medium text-text-3">
               Fichas PDF (desc. / env.)
             </p>
-            <p className="mt-1 text-lg font-bold text-[#1E3A8A] tabular-nums dark:text-blue-400">
+            <p className="mt-1 text-lg font-bold text-brand-text tabular-nums">
               {loading
                 ? "…"
                 : `${reporte?.fichasPdf.descargadas ?? 0} / ${reporte?.fichasPdf.enviadas ?? 0}`}

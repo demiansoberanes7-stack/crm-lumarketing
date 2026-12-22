@@ -1,9 +1,11 @@
 import { PageHeader } from "@/components/page-header";
 import { ReportsClient } from "@/components/inmobiliaria/reports-client";
+import { requirePageAccess } from "@/lib/auth/page-access";
 
 export const dynamic = "force-dynamic";
 
-export default function ReportsPage() {
+export default async function ReportsPage() {
+  await requirePageAccess("reportes");
   return (
     <div className="flex h-full flex-col">
       <PageHeader

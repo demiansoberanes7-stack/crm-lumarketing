@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
     createPropertyListing: vi.fn(),
     getProperty: vi.fn(),
     patchProperty: vi.fn(),
+    patchPropertyListing: vi.fn(),
     transitionPropertyListing: vi.fn(),
     assignPropertyToAdvisor: vi.fn(),
     endPropertyAssignment: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("@/server/propiedades/service", () => ({
   createPropertyListing: mocks.createPropertyListing,
   getProperty: mocks.getProperty,
   patchProperty: mocks.patchProperty,
+  patchPropertyListing: mocks.patchPropertyListing,
   transitionPropertyListing: mocks.transitionPropertyListing,
   assignPropertyToAdvisor: mocks.assignPropertyToAdvisor,
   endPropertyAssignment: mocks.endPropertyAssignment,
@@ -39,6 +41,7 @@ import { GET, POST } from "@/app/api/propiedades/route";
 import { GET as GET_ONE, PATCH } from "@/app/api/propiedades/[id]/route";
 import { POST as POST_LISTING } from "@/app/api/propiedades/[id]/publicaciones/route";
 import { PATCH as PATCH_STATUS } from "@/app/api/publicaciones/[id]/estado/route";
+import { PATCH as PATCH_LISTING } from "@/app/api/publicaciones/[id]/route";
 import {
   GET as GET_ASSIGNMENTS,
   POST as POST_ASSIGNMENT,
@@ -81,6 +84,7 @@ beforeEach(() => {
   mocks.createPropertyListing.mockResolvedValue({ ok: true, id: "pub_new" });
   mocks.getProperty.mockResolvedValue(null);
   mocks.patchProperty.mockResolvedValue(true);
+  mocks.patchPropertyListing.mockResolvedValue({ ok: true });
   mocks.transitionPropertyListing.mockResolvedValue({ ok: true });
   mocks.assignPropertyToAdvisor.mockResolvedValue({ ok: true, id: "pasg_1", created: true });
   mocks.endPropertyAssignment.mockResolvedValue(true);
@@ -281,6 +285,60 @@ describe("asignaciones de propiedad", () => {
       endedByUserId: "user_1",
       reason: "Cambio de zona",
     });
+  });
+});
+
+describe("PATCH /api/publicaciones/:id", () => {
+  const body = {
+    priceCents: 455_000_000,
+    currency: "MXN",
+    expectedPriceCents: 450_500_000,
+    expectedCurrency: "MXN",
+  };
+
+  it("edita precio y moneda con control de concurrencia y tenant de sesión", async () => {
+    const res = await PATCH_LISTING(
+      json("PATCH", body, "http://local/api/publicaciones/pub_1"),
+      context("pub_1"),
+    );
+    expect(res.status).toBe(200);
+    expect(mocks.patchPropertyListing).toHaveBeenCalledWith("org_session", "pub_1", body);
+  });
+
+  it("rechaza al asesor incluso si puede editar la propiedad física", async () => {
+    useSession("member");
+    const res = await PATCH_LISTING(
+      json("PATCH", body, "http://local/api/publicaciones/pub_1"),
+      context("pub_1"),
+    );
+    expect(res.status).toBe(403);
+    expect(mocks.patchPropertyListing).not.toHaveBeenCalled();
+  });
+
+  it("rechaza una edición sin el estado esperado", async () => {
+    const res = await PATCH_LISTING(
+      json("PATCH", { priceCents: 1, currency: "USD" }, "http://local/api/publicaciones/pub_1"),
+      context("pub_1"),
+    );
+    expect(res.status).toBe(422);
+    expect(mocks.patchPropertyListing).not.toHaveBeenCalled();
+  });
+
+  it("distingue una publicación ausente de una edición obsoleta", async () => {
+    mocks.patchPropertyListing.mockResolvedValueOnce({ ok: false, code: "not_found" });
+    const missing = await PATCH_LISTING(
+      json("PATCH", body, "http://local/api/publicaciones/pub_ajena"),
+      context("pub_ajena"),
+    );
+    expect(missing.status).toBe(404);
+
+    mocks.patchPropertyListing.mockResolvedValueOnce({ ok: false, code: "stale_listing" });
+    const stale = await PATCH_LISTING(
+      json("PATCH", body, "http://local/api/publicaciones/pub_1"),
+      context("pub_1"),
+    );
+    expect(stale.status).toBe(409);
+    expect((await stale.json()).error.code).toBe("state_conflict");
   });
 });
 

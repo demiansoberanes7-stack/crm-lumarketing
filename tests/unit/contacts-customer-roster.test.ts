@@ -26,6 +26,8 @@ function fakeDb() {
         return chain;
       };
       chain.innerJoin = () => chain;
+      chain.leftJoin = () => chain;
+      chain.as = () => chain;
       chain.where = (condition: unknown) => {
         const query = new PgDialect().sqlToQuery(condition as never);
         state.filters.push({ table, sql: query.sql, params: query.params });

@@ -1,17 +1,22 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { normalizarRol } from "@/server/permisos/policy";
-import { createVisita, listVisitas, VISITA_KINDS } from "@/server/visitas/service";
+import {
+  createVisita,
+  listVisitas,
+  VisitaError,
+  VISITA_KINDS,
+} from "@/server/visitas/service";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("agenda", "view",async (session) => {
   if (!normalizarRol(session.role)) return apiError(403, "forbidden", "Sin permiso");
   const visitas = await listVisitas(session.organizationId, session);
   return Response.json({ visitas });
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("agenda", "create",async (session, req: Request) => {
   const rol = normalizarRol(session.role);
   if (!rol) return apiError(403, "forbidden", "Sin permiso");
   const parsed = await parseBody(
@@ -30,10 +35,18 @@ export const POST = withAuth(async (session, req: Request) => {
   );
   if (!parsed.ok) return parsed.response;
 
-  const id = await createVisita(session.organizationId, session.userId, {
-    ...parsed.data,
-    advisorUserId: rol === "asesor" ? session.userId : parsed.data.advisorUserId ?? session.userId,
-    scheduledAt: new Date(parsed.data.scheduledAt),
-  });
-  return Response.json({ ok: true, id }, { status: 201 });
+  try {
+    const result = await createVisita(session.organizationId, session, {
+      ...parsed.data,
+      advisorUserId: rol === "asesor" ? session.userId : parsed.data.advisorUserId ?? session.userId,
+      scheduledAt: new Date(parsed.data.scheduledAt),
+    });
+    return Response.json({ ok: true, ...result }, { status: 201 });
+  } catch (error) {
+    if (error instanceof VisitaError) {
+      const status = error.code === "forbidden" ? 403 : error.code === "not_found" ? 404 : error.code === "slot_taken" ? 409 : 422;
+      return apiError(status, error.code, error.message);
+    }
+    throw error;
+  }
 });

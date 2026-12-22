@@ -326,7 +326,7 @@ export function ProjectWizard({
                   className={cn(
                     "flex items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
                     active
-                      ? "border-brand bg-primary/10 text-foreground"
+                      ? "border-brand bg-primary-tint text-foreground"
                       : done
                         ? "border-border text-success-text hover:bg-accent"
                         : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"

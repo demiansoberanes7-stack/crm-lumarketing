@@ -44,3 +44,6 @@ Thumbs.db
 .dev-media/
 # Capturas y salidas de los self-tests (p. ej. scripts/e2e-responsive.mjs)
 scratch/
+
+# --- Copia de despliegue standalone generada localmente ---
+SISTEMA LUMARK PROPIEDADES/

@@ -143,7 +143,7 @@ export function SendProductDialog({
                   ))}
                 </select>
                 {selectedChat && !selectedChat.windowOpen && selectedChat.channel !== "whatsapp" && (
-                  <p className="text-xs text-amber-600">
+                  <p className="text-xs text-warning-text">
                     {selectedChat.channel === "tiktok"
                       ? "Pasaron 48 horas desde el último mensaje. TikTok requiere que el cliente vuelva a escribir."
                       : "Pasaron 7 días desde el último mensaje; puede que ya no se pueda responder. Pide al cliente que vuelva a escribir."}

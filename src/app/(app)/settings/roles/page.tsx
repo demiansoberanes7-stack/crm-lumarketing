@@ -1,9 +1,11 @@
 import { PageHeader } from "@/components/page-header";
 import { RolesClient } from "@/components/inmobiliaria/roles-client";
+import { requirePageAccess } from "@/lib/auth/page-access";
 
 export const dynamic = "force-dynamic";
 
-export default function RolesSettingsPage() {
+export default async function RolesSettingsPage() {
+  await requirePageAccess("roles");
   return (
     <div className="flex h-full flex-col">
       <PageHeader

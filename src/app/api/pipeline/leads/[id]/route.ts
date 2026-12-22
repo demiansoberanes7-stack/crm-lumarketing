@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
-import { archiveLeadFromPipeline, updateLead } from "@/server/leads/service";
+import { apiError, parseBody, withPermission } from "@/lib/api";
+import { archiveLeadFromPipeline } from "@/server/leads/service";
+import { updateLeadFromPipeline } from "@/server/pipeline-inmobiliario/service";
 
 export const dynamic = "force-dynamic";
 
@@ -37,45 +38,53 @@ const patchSchema = z.object({
    * uno no debe pisar al otro.
    */
   amountCents: z.number().int().min(0).max(1_000_000_000_00).nullable().optional(),
-  currency: z.string().length(3).nullable().optional(),
+  currency: z.enum(["MXN", "USD"]).nullable().optional(),
   /** `null` explícito la quita; ausente la deja como estaba. */
   priority: z.enum(["alta", "media", "baja"]).nullable().optional(),
 });
 
-export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
+export const PATCH = withPermission("prospectos", "edit",async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
-  // Misma fuente que el MCP: mover, capturar monto y cambiar prioridad viven
-  // en un solo lugar (server/leads/service.ts).
-  const result = await updateLead({
-    organizationId: session.organizationId,
-    actorUserId: session.userId,
-    leadId: id,
-    stageId: body.data.stageId,
-    position: body.data.position,
-    lossReason: body.data.lossReason ?? null,
-    lossNote: body.data.lossNote ?? null,
-    amountCents: body.data.amountCents,
-    currency: body.data.currency,
-    priority: body.data.priority,
-  });
+  // Misma fuente que el MCP para escribir; la puerta inmobiliaria añade
+  // ownership y transiciones controladas sin cambiar el pipeline general.
+  try {
+    const result = await updateLeadFromPipeline({
+      session,
+      leadId: id,
+      stageId: body.data.stageId,
+      position: body.data.position,
+      lossReason: body.data.lossReason ?? null,
+      lossNote: body.data.lossNote ?? null,
+      amountCents: body.data.amountCents,
+      currency: body.data.currency,
+      priority: body.data.priority,
+    });
 
-  if (!result.ok) {
-    const status = result.code === "not_found" ? 404 : 422;
-    return apiError(status, result.code, result.message);
+    return Response.json({ lead: result.lead });
+  } catch (error) {
+    const e = error as { status?: number; code?: string; message?: string };
+    return apiError(e?.status ?? 500, e?.code ?? "internal", e?.message ?? "Error interno");
   }
-  return Response.json({ lead: result.lead });
 });
 
 /** Quitar del kanban conserva el cliente y el historial del lead. */
-export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
+export const DELETE = withPermission("prospectos", "delete",async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const result = await archiveLeadFromPipeline({
-    organizationId: session.organizationId,
+    session,
     leadId: id,
   });
-  if (!result.ok) return apiError(404, "not_found", "Oportunidad no encontrada");
+  if (!result.ok) {
+    return apiError(
+      result.code === "forbidden" ? 403 : 404,
+      result.code,
+      result.code === "forbidden"
+        ? "Oportunidad no asignada a este asesor"
+        : "Oportunidad no encontrada"
+    );
+  }
   return Response.json({ archived: true });
 });

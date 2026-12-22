@@ -1,14 +1,14 @@
 import { writeFileSync, mkdirSync, existsSync } from "fs";
 import { join } from "path";
 import { nanoid } from "nanoid";
-import { withAuth } from "@/lib/api";
+import { withPermission } from "@/lib/api";
 import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
 
 export const dynamic = "force-dynamic";
 
 const MEDIA_DIR = process.env.MEDIA_DIR ?? "/data/media";
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("configuracion", "edit",async (session, req: Request) => {
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.includes("multipart/form-data")) {
     return Response.json({ error: { code: "invalid_type", message: "Se esperaba multipart/form-data" } }, { status: 422 });

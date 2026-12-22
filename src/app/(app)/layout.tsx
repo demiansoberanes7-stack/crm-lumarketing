@@ -36,6 +36,7 @@ export default async function AppLayout({
       userName={viewer?.name || "Usuario"}
       avatar={viewer?.image ?? null}
       role={session.role}
+      permissions={session.permissions}
       theme={theme}
       commit={resolveBuildCommit()}
       agenda={agendaEnabled()}

@@ -3,9 +3,15 @@ import type { LossReason } from "@/lib/types";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getBranding } from "@/server/branding";
+import { PIPELINE_INMOBILIARIO_KEY } from "@/lib/pipeline-inmobiliario/stages";
 import { publish } from "@/server/events/bus";
 import { moveLeadToStage } from "@/server/leads/stage-history";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
+import {
+  getCurrentAssignment,
+  isAdminRole,
+  type SessionLike,
+} from "@/server/pipeline-inmobiliario/access";
 
 /**
  * Escritura de leads — única fuente de verdad, compartida por el PATCH del
@@ -15,6 +21,9 @@ import { publishWebhook } from "@/server/webhooks/dispatcher";
  */
 
 export type LeadRow = typeof schema.lead.$inferSelect;
+// Conexión o transacción para que autorización, cambio y bitácora compartan lock.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type DbOrTx = any;
 
 export type UpdateLeadInput = {
   organizationId: string;
@@ -31,6 +40,12 @@ export type UpdateLeadInput = {
   currency?: string | null;
   /** `null` explícito la quita; ausente la deja como estaba. */
   priority?: "alta" | "media" | "baja" | null;
+  /** Transacción mayor ya autorizada. */
+  executor?: DbOrTx;
+  /** Etapa leída bajo el lock; si cambió, el update no procede. */
+  expectedStageId?: string;
+  /** El caller mayor publicará webhooks/eventos después del commit. */
+  deferSideEffects?: boolean;
 };
 
 export type UpdateLeadResult =
@@ -42,7 +57,12 @@ export type UpdateLeadResult =
     }
   | {
       ok: false;
-      code: "not_found" | "nothing_to_update" | "invalid_stage" | "loss_reason_required";
+      code:
+        | "not_found"
+        | "nothing_to_update"
+        | "invalid_stage"
+        | "loss_reason_required"
+        | "stage_conflict";
       message: string;
     };
 
@@ -55,7 +75,7 @@ export type UpdateLeadResult =
  * contra el valor ANTES del update, para que guardar el mismo monto de nuevo
  * no dispare un evento.
  */
-function emitLeadFieldChanges(
+export function emitLeadFieldChanges(
   organizationId: string,
   before: LeadRow,
   after: LeadRow
@@ -75,6 +95,30 @@ function emitLeadFieldChanges(
       contactId: after.contactId,
       from: before.priority,
       to: after.priority,
+    });
+  }
+}
+
+export async function notifyConversationUpdated(
+  organizationId: string,
+  contactId: string
+): Promise<void> {
+  const db = getDb();
+  const convRows = await db
+    .select({ id: schema.conversation.id })
+    .from(schema.conversation)
+    .where(
+      and(
+        eq(schema.conversation.organizationId, organizationId),
+        eq(schema.conversation.contactId, contactId),
+        eq(schema.conversation.isTest, false)
+      )
+    )
+    .limit(1);
+  if (convRows[0]) {
+    publish(organizationId, {
+      type: "conversation.updated",
+      data: { conversation: { id: convRows[0].id } },
     });
   }
 }
@@ -105,7 +149,8 @@ export async function updateLead(input: UpdateLeadInput): Promise<UpdateLeadResu
 
   // Se lee el lead ANTES del update: es la única forma de saber si el monto o
   // la prioridad cambiaron de verdad para disparar su webhook.
-  const db = getDb();
+  const db = input.executor ?? getDb();
+  const deferSideEffects = input.deferSideEffects ?? false;
   const [before] = await db
     .select()
     .from(schema.lead)
@@ -155,7 +200,7 @@ export async function updateLead(input: UpdateLeadInput): Promise<UpdateLeadResu
     if (!lead) {
       return { ok: false, code: "not_found", message: "Lead no encontrado" };
     }
-    emitLeadFieldChanges(organizationId, before, lead);
+    if (!deferSideEffects) emitLeadFieldChanges(organizationId, before, lead);
     return { ok: true, lead, changed: false };
   }
 
@@ -169,6 +214,9 @@ export async function updateLead(input: UpdateLeadInput): Promise<UpdateLeadResu
     lossReason: input.lossReason ?? null,
     lossNote: input.lossNote ?? null,
     extra,
+    executor: input.executor,
+    expectedStageId: input.expectedStageId,
+    deferSideEffects,
   });
 
   if (!res.ok) {
@@ -177,6 +225,13 @@ export async function updateLead(input: UpdateLeadInput): Promise<UpdateLeadResu
     }
     if (res.reason === "stage_not_found") {
       return { ok: false, code: "invalid_stage", message: "Etapa inexistente" };
+    }
+    if (res.reason === "stage_conflict") {
+      return {
+        ok: false,
+        code: "stage_conflict",
+        message: "La etapa cambió durante la actualización; vuelve a intentarlo",
+      };
     }
     // El tablero abre su diálogo con este código: perder un trato sin decir
     // por qué deja el embudo sin la mitad que importa.
@@ -187,26 +242,9 @@ export async function updateLead(input: UpdateLeadInput): Promise<UpdateLeadResu
     };
   }
 
-  emitLeadFieldChanges(organizationId, before, res.lead);
-
-  // Notifica a la bandeja para que la etapa se refleje en vivo (panel de
-  // detalles y punto de etapa de la lista) sin recargar.
-  const convRows = await db
-    .select({ id: schema.conversation.id })
-    .from(schema.conversation)
-    .where(
-      and(
-        eq(schema.conversation.organizationId, organizationId),
-        eq(schema.conversation.contactId, res.lead.contactId),
-        eq(schema.conversation.isTest, false)
-      )
-    )
-    .limit(1);
-  if (convRows[0]) {
-    publish(organizationId, {
-      type: "conversation.updated",
-      data: { conversation: { id: convRows[0].id } },
-    });
+  if (!deferSideEffects) {
+    emitLeadFieldChanges(organizationId, before, res.lead);
+    await notifyConversationUpdated(organizationId, res.lead.contactId);
   }
 
   return { ok: true, lead: res.lead, changed: res.changed };
@@ -218,30 +256,60 @@ export async function updateLead(input: UpdateLeadInput): Promise<UpdateLeadResu
  * el lead siga visible en el kanban.
  */
 export async function archiveLeadFromPipeline(input: {
-  organizationId: string;
+  session: SessionLike;
   leadId: string;
-}): Promise<{ ok: true } | { ok: false }> {
+}): Promise<
+  | { ok: true }
+  | { ok: false; code: "not_found" | "forbidden" }
+> {
   const db = getDb();
-  const [lead] = await db
-    .select({ id: schema.lead.id, archivedAt: schema.lead.archivedAt })
-    .from(schema.lead)
-    .where(
-      scoped(schema.lead.organizationId, input.organizationId, eq(schema.lead.id, input.leadId))
-    )
-    .limit(1);
-  if (!lead) return { ok: false };
-  if (lead.archivedAt) return { ok: true };
-
-  await db
-    .update(schema.lead)
-    .set({ archivedAt: new Date(), updatedAt: new Date() })
-    .where(
-      scoped(
-        schema.lead.organizationId,
-        input.organizationId,
-        eq(schema.lead.id, input.leadId),
-        isNull(schema.lead.archivedAt)
+  const organizationId = input.session.organizationId;
+  return db.transaction(async (tx) => {
+    // El lock serializa el borrado con una reasignación simultánea: el permiso
+    // se comprueba contra el propietario que sigue vigente al confirmar.
+    const [row] = await tx
+      .select({ lead: schema.lead, stage: schema.pipelineStage })
+      .from(schema.lead)
+      .innerJoin(
+        schema.pipelineStage,
+        and(
+          eq(schema.lead.stageId, schema.pipelineStage.id),
+          eq(schema.pipelineStage.organizationId, organizationId)
+        )
       )
-    );
-  return { ok: true };
+      .where(
+        scoped(
+          schema.lead.organizationId,
+          organizationId,
+          eq(schema.lead.id, input.leadId)
+        )
+      )
+      .limit(1)
+      .for("update");
+    if (!row) return { ok: false as const, code: "not_found" as const };
+
+    if (!isAdminRole(input.session.role)) {
+      const assignment = await getCurrentAssignment(organizationId, input.leadId, tx);
+      if (
+        !["general", PIPELINE_INMOBILIARIO_KEY].includes(row.stage.pipelineKey) ||
+        assignment?.assignedUserId !== input.session.userId
+      ) {
+        return { ok: false as const, code: "forbidden" as const };
+      }
+    }
+    if (row.lead.archivedAt) return { ok: true as const };
+
+    await tx
+      .update(schema.lead)
+      .set({ archivedAt: new Date(), updatedAt: new Date() })
+      .where(
+        scoped(
+          schema.lead.organizationId,
+          organizationId,
+          eq(schema.lead.id, input.leadId),
+          isNull(schema.lead.archivedAt)
+        )
+      );
+    return { ok: true as const };
+  });
 }

@@ -235,7 +235,7 @@ export function ProjectTypePicker({
                 className={cn(
                   "rounded-lg border transition-colors",
                   active && !manageOnly
-                    ? "border-brand bg-primary/10 ring-1 ring-brand"
+                    ? "border-brand bg-primary-tint ring-1 ring-brand"
                     : "border-border"
                 )}
               >

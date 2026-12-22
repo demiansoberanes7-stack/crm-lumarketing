@@ -246,7 +246,7 @@ export function WebchatPanel({ publicKey }: { publicKey: string }) {
                 b.mine
                   ? "rounded-br-md bg-brand text-brand-fg"
                   : "rounded-bl-md border bg-background",
-                b.failed && "border-destructive/50 bg-destructive/10 text-destructive"
+                b.failed && "border-danger-soft bg-danger-tint text-danger-text"
               )}
             >
               {b.text}

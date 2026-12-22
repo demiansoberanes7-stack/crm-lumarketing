@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import type { Advisor, Lead, Property, RentPayment } from '@/types/crm';
 import { formatMXN } from '@/lib/crm/crmLogic';
+import { ChartLegend, ChartSimpleTooltip } from '@/components/ui/chart';
 
 export interface ReportsViewProps {
   properties: Property[];
@@ -83,10 +84,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Demo Disclaimer + Period Selector */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-blue-200/80 bg-blue-50/50 p-4 sm:flex-row sm:items-center dark:border-blue-900/50 dark:bg-blue-950/20">
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-info-soft bg-info-tint p-4 sm:flex-row sm:items-center">
         <div className="flex items-start gap-2.5">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1E3A8A] dark:text-blue-400" />
-          <p className="text-xs text-slate-700 dark:text-slate-300">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />
+          <p className="text-xs text-text-2">
             <strong>Datos de demostración:</strong> Los indicadores y series históricas presentadas corresponden al dataset de prueba de Lumark Propiedades para evaluación visual del módulo analítico.
           </p>
         </div>
@@ -95,7 +96,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           aria-label="Seleccionar periodo de reporte"
           value={period}
           onChange={(e) => setPeriod(e.target.value as PeriodOption)}
-          className="h-9 shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+          className="ui-control h-11 w-full shrink-0 text-xs font-semibold sm:w-auto"
         >
           <option value="30d">Últimos 30 días</option>
           <option value="trimestre">Trimestre actual</option>
@@ -106,42 +107,42 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Summary Indicators */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#0F172A]">
-          <span className="text-xs text-slate-500 dark:text-slate-400">Tiempo promedio de cierre</span>
-          <p className="mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+        <div className="ui-panel p-4">
+          <span className="text-xs text-text-3">Tiempo promedio de cierre</span>
+          <p className="mt-1.5 font-display text-2xl font-bold text-foreground tabular-nums">
             34 días
           </p>
-          <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+          <span className="text-[11px] text-success-text">
             Demo: -4 días vs. trimestre previo
           </span>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#0F172A]">
-          <span className="text-xs text-slate-500 dark:text-slate-400">Conversión de prospectos</span>
-          <p className="mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+        <div className="ui-panel p-4">
+          <span className="text-xs text-text-3">Conversión de prospectos</span>
+          <p className="mt-1.5 font-display text-2xl font-bold text-foreground tabular-nums">
             {Math.round(
               (leads.filter((l) => l.stage === 'Cerrado ganado').length / Math.max(1, leads.length)) *
                 100,
             )}
             %
           </p>
-          <span className="text-[11px] text-slate-500">De ingreso a cierre ganado</span>
+          <span className="text-[11px] text-text-3">De ingreso a cierre ganado</span>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#0F172A]">
-          <span className="text-xs text-slate-500 dark:text-slate-400">Inventario disponible</span>
-          <p className="mt-1.5 font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+        <div className="ui-panel p-4">
+          <span className="text-xs text-text-3">Inventario disponible</span>
+          <p className="mt-1.5 font-display text-2xl font-bold text-foreground tabular-nums">
             {properties.filter((p) => p.status === 'Disponible').length} inmuebles
           </p>
-          <span className="text-[11px] text-slate-500">De {properties.length} en cartera</span>
+          <span className="text-[11px] text-text-3">De {properties.length} en cartera</span>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#0F172A]">
-          <span className="text-xs text-slate-500 dark:text-slate-400">Efectividad de cobranza</span>
-          <p className="mt-1.5 font-display text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+        <div className="ui-panel p-4">
+          <span className="text-xs text-text-3">Efectividad de cobranza</span>
+          <p className="mt-1.5 font-display text-2xl font-bold text-success-text tabular-nums">
             {collectionRate}%
           </p>
-          <span className="text-[11px] text-slate-500 tabular-nums">
+          <span className="text-[11px] text-text-3 tabular-nums">
             {formatMXN(paidPayments)} cobrados
           </span>
         </div>
@@ -149,36 +150,45 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Charts */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="rounded-xl border border-slate-200/80 bg-white p-5 lg:col-span-6 dark:border-slate-800 dark:bg-[#0F172A]">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Ventas vs. rentas por periodo (Millones MXN · Demo)
-          </h3>
+        <div className="chart-card min-w-0 rounded-xl border p-4 sm:p-5 lg:col-span-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <h3 className="text-sm font-semibold text-foreground">
+              Ventas vs. rentas por periodo (Millones MXN · Demo)
+            </h3>
+            <ChartLegend
+              items={[
+                { label: 'Ventas (M)', color: 'var(--chart-1)' },
+                { label: 'Rentas (M)', color: 'var(--chart-2)' },
+              ]}
+              className="sm:justify-end"
+            />
+          </div>
           <div className="mt-4 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={salesVsRentalsData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" opacity={0.4} />
-                <XAxis dataKey="mes" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ borderRadius: '8px', fontSize: '12px' }} />
-                <Bar dataKey="ventas" name="Ventas (M)" fill="#1E3A8A" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="rentas" name="Rentas (M)" fill="#059669" radius={[6, 6, 0, 0]} />
+              <BarChart data={salesVsRentalsData} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis dataKey="mes" tick={{ fontSize: 11, fill: 'var(--chart-text)' }} axisLine={false} tickLine={false} tickMargin={8} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--chart-text)' }} axisLine={false} tickLine={false} tickMargin={6} />
+                <Tooltip cursor={{ fill: 'var(--chart-track)', opacity: 0.45 }} content={<ChartSimpleTooltip />} />
+                <Bar dataKey="ventas" name="Ventas (M)" fill="var(--chart-1)" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="rentas" name="Rentas (M)" fill="var(--chart-2)" radius={[6, 6, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-5 lg:col-span-6 dark:border-slate-800 dark:bg-[#0F172A]">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="chart-card min-w-0 rounded-xl border p-4 sm:p-5 lg:col-span-6">
+          <h3 className="text-sm font-semibold text-foreground">
             Conversión del embudo comercial
           </h3>
           <div className="mt-4 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={funnelStages}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" opacity={0.4} />
-                <XAxis dataKey="etapa" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ borderRadius: '8px', fontSize: '12px' }} />
-                <Line type="monotone" dataKey="cantidad" name="Prospectos" stroke="#2563EB" strokeWidth={2.5} dot={{ r: 4 }} />
+              <LineChart data={funnelStages} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis dataKey="etapa" tick={{ fontSize: 11, fill: 'var(--chart-text)' }} axisLine={false} tickLine={false} tickMargin={8} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--chart-text)' }} axisLine={false} tickLine={false} tickMargin={6} />
+                <Tooltip content={<ChartSimpleTooltip />} />
+                <Line type="monotone" dataKey="cantidad" name="Prospectos" stroke="var(--chart-1)" strokeWidth={2.5} dot={{ r: 4, fill: 'var(--chart-1)' }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -187,39 +197,39 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Advisor Performance & Top Viewed Properties */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="rounded-xl border border-slate-200/80 bg-white p-5 lg:col-span-6 dark:border-slate-800 dark:bg-[#0F172A]">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="chart-card min-w-0 rounded-xl border p-4 sm:p-5 lg:col-span-6">
+          <h3 className="text-sm font-semibold text-foreground">
             Rendimiento por asesor (Volumen M MXN · Demo)
           </h3>
           <div className="mt-4 h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={advisorPerformance} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" opacity={0.4} />
-                <XAxis type="number" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis dataKey="nombre" type="category" tick={{ fontSize: 12, fill: '#64748B' }} axisLine={false} tickLine={false} width={75} />
-                <Tooltip contentStyle={{ borderRadius: '8px', fontSize: '12px' }} />
-                <Bar dataKey="volumenM" name="Volumen (M MXN)" fill="#1E3A8A" radius={[0, 6, 6, 0]} />
+              <BarChart data={advisorPerformance} layout="vertical" margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
+                <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-text)' }} axisLine={false} tickLine={false} tickMargin={8} />
+                <YAxis dataKey="nombre" type="category" tick={{ fontSize: 11, fill: 'var(--chart-text)' }} axisLine={false} tickLine={false} width={75} />
+                <Tooltip cursor={{ fill: 'var(--chart-track)', opacity: 0.45 }} content={<ChartSimpleTooltip />} />
+                <Bar dataKey="volumenM" name="Volumen (M MXN)" fill="var(--chart-1)" radius={[0, 6, 6, 0]} maxBarSize={24} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-5 lg:col-span-6 dark:border-slate-800 dark:bg-[#0F172A]">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="ui-panel min-w-0 p-4 sm:p-5 lg:col-span-6">
+          <h3 className="text-sm font-semibold text-foreground">
             Propiedades más consultadas
           </h3>
-          <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="mt-3 divide-y divide-border">
             {topViewedProperties.map((p) => (
-              <div key={p.id} className="flex items-center justify-between gap-3 py-2.5">
+              <div key={p.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                  <p className="truncate text-xs font-semibold text-foreground">
                     {p.title}
                   </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-[11px] text-text-3">
                     {p.city} · {formatMXN(p.priceMXN)}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-200 tabular-nums">
+                <span className="shrink-0 rounded-lg bg-panel px-2.5 py-1 text-xs font-bold text-text-2 tabular-nums">
                   {p.viewsCount} vistas
                 </span>
               </div>

@@ -3,16 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import type { ModuleId, RoleId, RolePermissionsMatrix } from "@/types/crm";
+import { hasPermission } from "@/lib/crm/crmLogic";
 import { cn } from "@/lib/utils";
 
-type Tab = { href: string; label: string };
+type Tab = { href: string; label: string; module?: ModuleId };
 type TabGroup = { label: string; tabs: Tab[] };
+type Access = { role: string; permissions: RolePermissionsMatrix };
 
 // Ajustes generales no relacionados con credenciales o con la configuración global de IA.
 const CORE_TABS: Tab[] = [
-  { href: "/settings/branding", label: "Marca" },
-  { href: "/settings/business", label: "Datos de Empresa" },
-  { href: "/settings/team", label: "Equipo" },
+  { href: "/settings/branding", label: "Marca", module: "configuracion" },
+  { href: "/settings/business", label: "Datos de Empresa", module: "configuracion" },
+  { href: "/settings/team", label: "Equipo", module: "roles" },
+  { href: "/settings/roles", label: "Roles y Permisos", module: "roles" },
 ];
 
 // Configuración global de IA: solo la administra el owner.
@@ -26,43 +30,51 @@ const AI_TABS: Tab[] = [
 // y /settings/email). El nav solo enseña el destino, no cada integración.
 const CONNECTIONS_TAB: Tab = { href: "/settings/connections", label: "Conexiones" };
 
-/**
- * El horario de atención vive en `/settings/calendar`, no en Conexiones: no es
- * una credencial, es una decisión del negocio. `bad4369` lo sacó del menú y
- * desde entonces la pantalla existía pero nadie podía abrirla. Solo con
- * `AGENDA`, porque sin la bandera la ruta responde 404.
- */
-const CALENDAR_TAB: Tab = { href: "/settings/calendar", label: "Calendario" };
+/** El horario de atención vive en `/settings/calendar`, no en Conexiones. */
+const CALENDAR_TAB: Tab = { href: "/settings/calendar", label: "Calendario", module: "agenda" };
 
 const WEBHOOKS_TAB: Tab = { href: "/settings/webhooks", label: "Webhooks" };
 const DIAGNOSTICS_TAB: Tab = { href: "/settings/diagnostics", label: "Diagnóstico" };
 const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza de Datos" };
 
-/**
- * Para un miembro, `/settings/google` no es una credencial del negocio: la
- * pantalla solo le enseña SU calendario personal, y Conexiones no es un destino
- * al que pueda llegar. Sin esta entrada no tendría forma de abrir la página más
- * que escribiendo la URL. Con `AGENDA`, porque sin la bandera responde 404.
- */
-const PERSONAL_CALENDAR_TAB: Tab = { href: "/settings/google", label: "Mi calendario" };
+/** Para un miembro, `/settings/google` es su calendario personal. */
+const PERSONAL_CALENDAR_TAB: Tab = { href: "/settings/google", label: "Mi calendario", module: "agenda" };
 
-export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean; agenda?: boolean }) {
+function productRole(role: string): RoleId | null {
+  const normalized = role.trim().toLowerCase();
+  if (normalized === "owner" || normalized === "admin" || normalized === "administrador") {
+    return "administrador";
+  }
+  if (normalized === "member" || normalized === "asesor") return "asesor";
+  return null;
+}
+
+function canView(tab: Tab, access: Access): boolean {
+  if (!tab.module) return access.role === "owner";
+  if (access.role === "owner") return true;
+  const role = productRole(access.role);
+  return Boolean(role && hasPermission(access.permissions, role, tab.module, "view"));
+}
+
+export function SettingsNav({ owner = false, agenda = false, role, permissions }: {
+  owner?: boolean;
+  agenda?: boolean;
+  role: string;
+  permissions: RolePermissionsMatrix;
+}) {
   const pathname = usePathname();
   const activeTabRef = useRef<HTMLAnchorElement | null>(null);
+  const access = { role, permissions };
+  const coreTabs = CORE_TABS.filter((tab) => canView(tab, access));
 
-  // Conexiones es el destino único de integraciones (sus tarjetas enlazan a las
-  // páginas de cada una); Ajustes agrupa lo demás (marca, equipo, IA, webhooks, mantenimiento).
   const groups: TabGroup[] = owner
     ? [
-        {
-          label: "Conexiones",
-          tabs: [CONNECTIONS_TAB],
-        },
+        { label: "Conexiones", tabs: [CONNECTIONS_TAB] },
         {
           label: "Ajustes",
           tabs: [
             ...AI_TABS,
-            ...CORE_TABS,
+            ...coreTabs,
             ...(agenda ? [CALENDAR_TAB] : []),
             WEBHOOKS_TAB,
             DIAGNOSTICS_TAB,
@@ -73,7 +85,7 @@ export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean
     : [
         {
           label: "Ajustes",
-          tabs: [...CORE_TABS, ...(agenda ? [PERSONAL_CALENDAR_TAB] : [])],
+          tabs: [...coreTabs, ...(agenda ? [PERSONAL_CALENDAR_TAB] : [])],
         },
       ];
 
@@ -86,31 +98,35 @@ export function SettingsNav({ owner = false, agenda = false }: { owner?: boolean
   return (
     <nav
       aria-label="Secciones de configuración"
-      className="flex shrink-0 gap-1 overflow-x-auto scroll-smooth border-b p-2 sm:w-48 sm:flex-col sm:gap-4 sm:overflow-visible sm:border-b-0 sm:border-r sm:p-3"
+      className="flex shrink-0 gap-1 overflow-x-auto border-b bg-subtle px-2 pb-2 pt-2 sm:w-56 sm:flex-col sm:gap-5 sm:overflow-visible sm:border-b-0 sm:border-r sm:p-3"
     >
       {groups.map((group) => (
         <div key={group.label} className="flex shrink-0 gap-1 sm:flex-col sm:gap-1">
           <p
-            className="hidden shrink-0 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-text-3 sm:block"
+            className="hidden shrink-0 px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-text-3 sm:block"
             aria-hidden="true"
           >
             {group.label}
           </p>
-          {group.tabs.map((t) => (
-            <Link
-              key={t.href}
-              href={t.href}
-              ref={pathname.startsWith(t.href) ? activeTabRef : undefined}
-              className={cn(
-                "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm px-3 text-[13.5px] font-semibold transition-colors",
-                pathname.startsWith(t.href)
-                  ? "bg-brand-tint text-brand-text"
-                  : "text-text-2 hover:bg-accent hover:text-foreground"
-              )}
-            >
-              {t.label}
-            </Link>
-          ))}
+          {group.tabs.map((tab) => {
+            const active = pathname.startsWith(tab.href);
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                ref={active ? activeTabRef : undefined}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "ui-tab min-h-11 scroll-mx-4 sm:min-h-10 sm:w-full sm:justify-start sm:px-3 sm:text-[13px]",
+                  active
+                    ? "bg-brand-tint text-brand-text shadow-xs"
+                    : "text-text-2 hover:bg-hover hover:text-foreground"
+                )}
+              >
+                {tab.label}
+              </Link>
+            );
+          })}
         </div>
       ))}
     </nav>
