@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-type Contact = { id: string; name: string | null; phone: string | null; assignedUserId?: string | null };
-export function ContactPicker({ value, onChange }: { value: string | null; onChange: (id: string | null, contact?: Contact) => void }) {
+export type ContactPickerOption = { id: string; name: string | null; phone?: string | null; assignedUserId?: string | null };
+export function ContactPicker({ value, onChange, selectedContact }: { value: string | null; onChange: (id: string | null, contact?: ContactPickerOption) => void; selectedContact?: ContactPickerOption | null }) {
   const [query, setQuery] = useState("");
-  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [contacts, setContacts] = useState<ContactPickerOption[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
     const q = query.trim();
@@ -31,7 +31,7 @@ export function ContactPicker({ value, onChange }: { value: string | null; onCha
       onChange(id, id ? contacts.find((contact) => contact.id === id) : undefined);
     }}>
       <option value="">Sin contacto</option>
-      {value && !contacts.some((c) => c.id === value) && <option value={value}>Contacto actual</option>}
+      {value && !contacts.some((c) => c.id === value) && <option value={value}>{selectedContact?.name ?? "Contacto actual"}{selectedContact?.phone ? ` · ${selectedContact.phone}` : ""}</option>}
       {contacts.map((c) => <option key={c.id} value={c.id}>{c.name ?? "Sin nombre"} · {c.phone ?? "Sin teléfono"}</option>)}
     </select>{error && <p role="alert">{error}</p>}
   </div>;

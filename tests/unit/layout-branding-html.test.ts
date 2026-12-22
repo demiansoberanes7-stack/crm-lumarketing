@@ -121,18 +121,19 @@ describe("layout raíz: el color guardado llega al navegador", () => {
     expect(filtrada).toBe(false);
   });
 
-  it("el negocio en sesión es otro: su nombre manda en el <title>", async () => {
+  it("mantiene la identidad pública de CRM ARVEO aunque cambie el negocio", async () => {
     mocks.getSessionOrNull.mockResolvedValue(session);
     dbReturning([honeycat]);
     await expect(generateMetadata()).resolves.toMatchObject({
       title: {
-        default: "Honeycat — CRM de WhatsApp",
-        template: "%s — Honeycat",
+        default: "CRM ARVEO",
+        template: "%s — CRM ARVEO",
       },
+      description: "CRM especializado para pymes y control de canales de comunicación",
     });
   });
 
-  it("la pestaña usa el nombre de Datos de Empresa, no el de Marca", async () => {
+  it("la pestaña conserva la identidad pública incluso con otro nombre de empresa", async () => {
     mocks.getSessionOrNull.mockResolvedValue(session);
     dbReturning([{
       id: "org_2",
@@ -143,8 +144,8 @@ describe("layout raíz: el color guardado llega al navegador", () => {
     }]);
     await expect(generateMetadata()).resolves.toMatchObject({
       title: {
-        default: "Honeycat — CRM de WhatsApp",
-        template: "%s — Honeycat",
+        default: "CRM ARVEO",
+        template: "%s — CRM ARVEO",
       },
     });
   });
@@ -245,14 +246,14 @@ describe("ninguna página impone otra marca en la pestaña", () => {
     }
   });
 
-  it("la plantilla del layout sigue añadiendo el negocio a esas secciones", async () => {
+  it("la plantilla del layout añade CRM ARVEO a los títulos de sección", async () => {
     mocks.getSessionOrNull.mockResolvedValue(session);
     dbReturning([honeycat]);
     const { title } = await generateMetadata();
     const plantilla = (title as { template: string }).template;
-    expect(plantilla).toContain("Honeycat");
+    expect(plantilla).toContain("CRM ARVEO");
     for (const { archivo, titulo } of titulosDePagina()) {
-      expect(plantilla.replace("%s", titulo), archivo).toBe(`${titulo} — Honeycat`);
+      expect(plantilla.replace("%s", titulo), archivo).toBe(`${titulo} — CRM ARVEO`);
     }
   });
 });

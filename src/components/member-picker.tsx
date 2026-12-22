@@ -5,11 +5,13 @@ import { teamRoleLabel } from "@/lib/auth/team-roles";
 
 export type CrmMember = { userId: string; name: string; email: string; role?: string };
 
-export function MemberPicker({ value, onChange, members, disabled, label = "Responsable", emptyLabel = "Sin asignar" }: {
+export function MemberPicker({ value, onChange, members, disabled, label = "Responsable", emptyLabel = "Sin asignar", id: providedId }: {
   value: string | null; onChange: (userId: string | null) => void; members?: CrmMember[]; disabled?: boolean; label?: string; emptyLabel?: string;
+  id?: string;
 }) {
   const [loaded, setLoaded] = useState<CrmMember[]>([]);
-  const id = useId();
+  const generatedId = useId();
+  const id = providedId ?? generatedId;
   const [error, setError] = useState("");
   useEffect(() => {
     if (members) return;

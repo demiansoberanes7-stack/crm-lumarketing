@@ -11,6 +11,8 @@ import { webHref } from "@/lib/safe-url";
 import { hhmm } from "@/lib/agenda/view-model";
 import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
+import { ContactPicker } from "@/components/contact-picker";
+import { MemberPicker } from "@/components/member-picker";
 
 /**
  * El panel de una cita: primero se lee, luego se edita.
@@ -49,6 +51,8 @@ export function BookingDetail({
 }) {
   const isBlock = booking.kind === "block";
   const [title, setTitle] = useState(booking.title ?? "");
+  const [contactId, setContactId] = useState(booking.contact?.id ?? null);
+  const [userId, setUserId] = useState(booking.userId);
   const [location, setLocation] = useState(booking.location ?? "");
   const [duration, setDuration] = useState(booking.durationMinutes);
   const [notes, setNotes] = useState(booking.notes ?? "");
@@ -59,6 +63,8 @@ export function BookingDetail({
 
   const dirty =
     title !== (booking.title ?? "") ||
+    contactId !== (booking.contact?.id ?? null) ||
+    userId !== booking.userId ||
     location !== (booking.location ?? "") ||
     duration !== booking.durationMinutes ||
     notes !== (booking.notes ?? "");
@@ -72,6 +78,8 @@ export function BookingDetail({
     const ok = await onAct({
       action: "update",
       title: title.trim() || null,
+      contactId,
+      userId,
       location: location.trim() || null,
       notes: notes.trim() || null,
       durationMinutes: duration,
@@ -162,6 +170,19 @@ export function BookingDetail({
           para esto: corregir una nota jamás debe re-validar el hueco. */}
       <div className="space-y-2 border-t pt-3">
         <div className="grid gap-2 sm:grid-cols-2">
+          {!isBlock && (
+            <ContactPicker
+              value={contactId}
+              selectedContact={booking.contact ? { ...booking.contact, phone: null } : null}
+              onChange={(id) => setContactId(id)}
+            />
+          )}
+          <MemberPicker
+            id="det-assignee"
+            value={userId}
+            onChange={setUserId}
+            label="Responsable"
+          />
           <div className="space-y-1">
             <Label htmlFor="det-title">Motivo</Label>
             <Input

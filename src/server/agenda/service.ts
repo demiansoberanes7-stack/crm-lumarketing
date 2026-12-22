@@ -661,9 +661,9 @@ export async function markBookingStatus(input: {
 }
 
 /**
- * Edita lo que la cita ES —motivo, lugar/modalidad, notas, duración— sin mover
- * el instante. Para mover el instante está `rescheduleBooking`; separarlos es lo
- * que impide que corregir una nota re-valide el hueco y, de paso, lo pierda.
+ * Edita lo que la cita ES —contacto, responsable, motivo, lugar/modalidad, notas
+ * y duración— sin mover el instante. Para mover el instante está
+ * `rescheduleBooking`; separarlos impide que corregir una nota revalide el hueco.
  *
  * La duración sí puede invadir a la cita que sigue (acortar nunca, alargar sí),
  * así que ese cambio vuelve por el mismo candado y chequeo de solape que la
@@ -674,6 +674,8 @@ export async function updateBooking(input: {
   organizationId: string;
   bookingId: string;
   title?: string | null;
+  contactId?: string | null;
+  userId?: string | null;
   location?: string | null;
   notes?: string | null;
   durationMinutes?: number | null;
@@ -682,6 +684,40 @@ export async function updateBooking(input: {
   const settings = await getSettings(input.organizationId, booking.userId);
   if (booking.kind !== "block" && input.durationMinutes != null && input.durationMinutes > 600) {
     throw new BookingError("invalid", "La duración de una cita no puede superar 600 minutos.");
+  }
+  const contactId = input.contactId === undefined ? booking.contactId : input.contactId;
+  if (contactId && contactId !== booking.contactId) {
+    await requireContactName(input.organizationId, contactId);
+  }
+  const userId = input.userId === undefined ? booking.userId : input.userId;
+  if (userId && userId !== booking.userId) {
+    const members = await getDb().select({ userId: schema.member.userId })
+      .from(schema.member)
+      .where(scoped(
+        schema.member.organizationId,
+        input.organizationId,
+        eq(schema.member.userId, userId)
+      ))
+      .limit(1);
+    if (!members[0]) throw new BookingError("invalid", "El responsable no pertenece a esta organización.");
+  }
+  let leadId = booking.leadId;
+  if (contactId !== booking.contactId) {
+    if (!contactId) {
+      leadId = null;
+    } else {
+      const leads = await getDb().select({ id: schema.lead.id })
+        .from(schema.lead)
+        .where(scoped(
+          schema.lead.organizationId,
+          input.organizationId,
+          eq(schema.lead.contactId, contactId),
+          isNull(schema.lead.archivedAt)
+        ))
+        .orderBy(desc(schema.lead.isPrimary), descNullsLast(schema.lead.lastActivityAt))
+        .limit(1);
+      leadId = leads[0]?.id ?? null;
+    }
   }
   const durationMinutes =
     input.durationMinutes === undefined || input.durationMinutes === null
@@ -692,6 +728,9 @@ export async function updateBooking(input: {
   const longer = durationMinutes !== booking.durationMinutes;
 
   const values = {
+    contactId,
+    userId,
+    leadId,
     // `undefined` = no se tocó; `null` = se borró. Distintos, y el cliente
     // manda null explícito cuando limpia el campo.
     title:
@@ -709,6 +748,7 @@ export async function updateBooking(input: {
   // proveedor debe conocer: con Google el evento de calendario ES la reunión, y
   // sin ese PATCH el dueño se quedaría viendo el motivo viejo en su agenda.
   const contentChanged =
+    values.contactId !== booking.contactId ||
     values.title !== booking.title ||
     values.location !== booking.location ||
     values.notes !== booking.notes;

@@ -12,8 +12,22 @@ describe("detalle de citas desde el calendario", () => {
     expect(client).toContain('role="dialog"');
     expect(client).toContain("onDelete={deleteSelectedBooking}");
     expect(detail).toContain("Guardar cambios");
+    expect(detail).toContain("<ContactPicker");
+    expect(detail).toContain("<MemberPicker");
+    expect(detail).toContain("contactId,");
+    expect(detail).toContain("userId,");
     expect(detail).toContain("Reagendar");
     expect(detail).toContain("Eliminar cita");
+  });
+
+  it("valida contacto y responsable dentro de la organización al guardar", () => {
+    const route = read("src", "app", "api", "bookings", "[id]", "route.ts");
+    const service = read("src", "server", "agenda", "service.ts");
+    expect(route).toContain("contactId: z.string().min(1).nullable().optional()");
+    expect(route).toContain("userId: z.string().min(1).nullable().optional()");
+    expect(service).toContain('await requireContactName(input.organizationId, contactId)');
+    expect(service).toContain("schema.member.organizationId");
+    expect(service).toContain("values.contactId !== booking.contactId");
   });
 
   it("expone eliminación autenticada y aislada por organización", () => {

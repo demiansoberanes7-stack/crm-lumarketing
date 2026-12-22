@@ -28,6 +28,8 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("update"),
     title: z.string().max(255).nullish(),
+    contactId: z.string().min(1).nullable().optional(),
+    userId: z.string().min(1).nullable().optional(),
     location: z.string().max(255).nullish(),
     notes: z.string().nullish(),
     durationMinutes: z.number().int().min(5).max(1440).nullish(),
@@ -85,6 +87,8 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
           organizationId: session.organizationId,
           bookingId: id,
           title: body.data.title,
+          contactId: body.data.contactId,
+          userId: body.data.userId,
           location: body.data.location,
           notes: body.data.notes,
           durationMinutes: body.data.durationMinutes,

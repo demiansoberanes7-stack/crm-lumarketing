@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Poppins } from "next/font/google";
 import localFont from "next/font/local";
-import { BRAND_TAGLINE } from "@/lib/brand";
 import { accentCssVariables, DEFAULT_BRANDING } from "@/lib/branding";
 import { faviconHref } from "@/lib/favicon";
 import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
@@ -40,10 +39,10 @@ export async function generateMetadata(): Promise<Metadata> {
     // propio borraba el nombre del negocio de la pestaña (y dos páginas lo
     // tenían escrito a mano con el nombre de otra empresa).
     title: {
-      default: `${branding.name} — CRM de WhatsApp`,
-      template: `%s — ${branding.name}`,
+      default: "CRM ARVEO",
+      template: "%s — CRM ARVEO",
     },
-    description: `${branding.name} — ${BRAND_TAGLINE}`,
+    description: "CRM especializado para pymes y control de canales de comunicación",
 
     // El `?v=` cambia con la marca: los navegadores guardan el favicon con una
     // insistencia notable y, sin eso, el logo nuevo tarda días en aparecer.
