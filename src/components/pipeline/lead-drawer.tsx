@@ -173,6 +173,7 @@ export function LeadDrawer({
                 name={lead.contact.name}
                 seed={lead.contact.id}
                 size="md"
+                gendered
               />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-[650]">{lead.contact.name}</p>

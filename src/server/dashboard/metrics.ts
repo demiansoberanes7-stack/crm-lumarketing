@@ -169,7 +169,13 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
   return {
     period: label, range: { from: from.toISOString(), to: to.toISOString(), timezone: "UTC" }, currency: "MXN",
     projects, tasks, quotes, receivables, payments: paymentsData, expenses: expensesData, profitability,
-    inbox: { active: conversations.length, byChannel: counts(conversations, (c) => c.channel) },
+    inbox: {
+      active: conversations.length,
+      unreadCount: input.conversations
+        .filter((conversation) => !conversation.isTest)
+        .reduce((total, conversation) => total + (conversation.unreadCount ?? 0), 0),
+      byChannel: counts(conversations, (c) => c.channel),
+    },
       contacts: { total: contacts.length, active: activeContactIds.size, newThisPeriod: contacts.filter((c) => c.customerSince && within(c.customerSince)).length, prospectsNewThisPeriod, activityRate: percent(activeContactIds.size, contacts.length), bySource: counts(contacts, (c) => c.source ?? "directo") },
     offers,
     gantt: { projects: [] as { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[], tasks: [] as { id: string; title: string; status: string; priority: string | null; startDate: string; endDate: string | null }[] },
