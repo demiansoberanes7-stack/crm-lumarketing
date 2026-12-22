@@ -332,7 +332,18 @@ export async function queryDashboard(
       active_pipeline_leads as (
         select count(*) as n from pipeline_leads where kind in ('open', 'qualified')
       ),
+      pipeline_by_stage as (
+        select coalesce(pipeline_stage.name, 'Sin etapa') as stage, count(*)::int as count,
+          min(pipeline_stage.position) as position
+        from lead
+        inner join pipeline_stage on pipeline_stage.id = lead.stage_id and pipeline_stage.organization_id = ${orgId}
+        inner join contact on contact.id = lead.contact_id and contact.organization_id = lead.organization_id
+        where ${scope(schema.lead)} and lead.archived_at is null and pipeline_stage.pipeline = 'prospectos'
+          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
+        group by 1
+      ),
       months as (select to_char(m, 'YYYY-MM') as month from generate_series(date_trunc('month', ${from}), ${to}, interval '1 month') m),
+      months_local as (select to_char(m, 'YYYY-MM') as month from generate_series(date_trunc('month', ${localFrom}), ${localNow}, interval '1 month') m),
       weeks as (select to_char(w, 'YYYY-MM-DD') as week from generate_series(date_trunc('week', ${from}), ${to}, interval '1 week') w),
       income_month as (select to_char(fecha, 'YYYY-MM') as month, sum(monto) as amount from income group by 1),
       expense_month as (select to_char(fecha, 'YYYY-MM') as month, sum(monto) as amount from exp group by 1),
@@ -379,7 +390,7 @@ export async function queryDashboard(
           'pipelineValue', (select coalesce(sum(total), 0) from q_open),
           'avgDiscount', coalesce(avg(discount_amount) filter (where status = 'accepted'), 0),
           'excludedCurrency', (select count(*) from q_cohort where currency <> 'MXN'),
-          'byMonth', ${list(sql`select months.month, count(q.created_at) filter (where status in ('sent', 'accepted', 'rejected', 'expired')) as sent, count(q.created_at) filter (where status = 'accepted') as approved from months left join q on to_char(q.created_at, 'YYYY-MM') = months.month group by 1 order by month`)},
+          'byMonth', ${list(sql`select months_local.month, count(q.created_at) filter (where status in ('sent', 'accepted', 'rejected', 'expired')) as sent, count(q.created_at) filter (where status = 'accepted') as approved from months_local left join q on to_char((q.created_at at time zone 'UTC') at time zone ${timezone}, 'YYYY-MM') = months_local.month group by 1 order by month`)},
           'byChannel', ${list(sql`select coalesce(send_channel, 'Sin canal') as name, count(*) as count from q where status in ('sent', 'accepted', 'rejected', 'expired') group by 1 order by count desc, name`)}
         ) from q),
         'offers', (select jsonb_build_object(
@@ -444,6 +455,7 @@ export async function queryDashboard(
             count(*) filter (where approximate)::int as approximate_records
             from stage_durations group by stage order by stage`)}
         ),
+        'pipelineByStage', ${list(sql`select stage as name, count from pipeline_by_stage order by position, stage`)},
         'customerSources', ${list(sql`
           select coalesce(nullif(trim(source), ''), 'Sin origen') as name, count(*)::int as count
           from contact where ${scope(schema.contact)} and archived_at is null
