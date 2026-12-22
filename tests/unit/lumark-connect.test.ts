@@ -32,11 +32,12 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     expect(client).not.toContain('api_secret');
   });
 
-  it("conecta con una sola clave de conexión que incluye la URL del CRM", () => {
-    expect(integrationApi).toContain("buildConnectionKey");
-    expect(integrationApi).toContain("connectionKey: buildConnectionKey");
+  it("conecta el plugin unificado con una clave lmkp1 que incluye la URL del CRM", () => {
+    expect(integrationApi).toContain("buildPanelKey");
+    expect(integrationApi).toContain("connectionKey: buildPanelKey");
     expect(client).toContain("parse_connection_key");
     expect(client).toContain("str_starts_with($value, 'lmk1.')");
+    expect(client).toContain("str_starts_with($value, 'lmkp1.')");
     expect(admin).toContain('name="connection_key"');
     expect(admin).not.toContain('name="crm_url" required');
   });
@@ -161,7 +162,7 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     expect(permissions).toContain("Lumark_Connect_Client::protect((string) $legacy['api_key'])");
     expect(permissions).toContain("delete_option('lumark_connect_inventory')");
     expect(admin).toContain("connection_selected[");
-    expect(admin).toContain("Conectar inventario");
+    expect(admin).toContain("Conectar sitio y funciones autorizadas");
     expect(client).toContain("api_key_cipher");
     expect(client).toContain("CONNECTIONS_OPTION");
     expect(client).toContain("if (!$verified && $secret !== '')");
@@ -349,7 +350,8 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
   it("acepta la clave de conexión lmk1 como credencial del plugin anterior", () => {
     expect(auth).toContain('apiKey.startsWith("lmk1.")');
     expect(auth).toContain("parseConnectionKey(apiKey)");
-    expect(auth).toContain("const rawKey = parsedKey?.k ?? apiKey");
+    expect(auth).toContain("const parsedPanelKey = apiKey.startsWith(\"lmkp1.\") ? parsePanelKey(apiKey) : null");
+    expect(auth).toContain("const rawKey = parsedKey?.k ?? parsedPanelKey?.k ?? apiKey");
     expect(auth).toContain("hashSecret(rawKey)");
   });
 
