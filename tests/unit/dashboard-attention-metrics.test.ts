@@ -67,6 +67,7 @@ describe("consultas reales de métricas", () => {
   it("calcula estancias por transiciones consecutivas e indica aproximaciones", () => {
     expect(query).toContain("inner join lateral (");
     expect(query).toContain("next_event.occurred_at, next_event.approximate");
+    expect(query).toContain("event.organization_id = ${orgId}");
     expect(query).toContain("count(*) filter (where approximate)::int as approximate_records");
   });
 
