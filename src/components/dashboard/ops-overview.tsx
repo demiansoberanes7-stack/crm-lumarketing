@@ -17,6 +17,8 @@ import {
 import type { OpsData } from "@/server/dashboard/ops";
 import { cn } from "@/lib/utils";
 import { dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
+import { AreaChartCard } from "./charts";
+import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 
 /**
  * Inicio al estilo panel de operaciones.
@@ -30,7 +32,8 @@ import { dashboardCurrencyValue, type DashboardCurrency } from "./currency-conte
 
 export type OverviewKpis = {
   newProspects: number;
-  quotesSent: number;
+  unreadMessages: number;
+  unfinishedTasks: number;
   grossIncome: number;
   incomeCount: number;
   grossExpenses: number;
@@ -77,12 +80,14 @@ export function OpsOverview({
   period,
   kpis,
   userName,
+  inboundByChannel,
   currency = "MXN",
   usdMxnRate = null,
 }: {
   period: string;
   kpis: OverviewKpis;
   userName: string;
+  inboundByChannel: { name: string; count: number }[];
   currency?: DashboardCurrency;
   usdMxnRate?: number | null;
 }) {
@@ -122,6 +127,7 @@ export function OpsOverview({
     day: "numeric",
     month: "long",
   }).format(new Date());
+  const inboundTotal = inboundByChannel.reduce((total, row) => total + row.count, 0);
 
   return (
     <section className="space-y-4">
@@ -163,10 +169,10 @@ export function OpsOverview({
       {/* Métricas clave */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric
-          icon={<Sparkles className="h-4 w-4" />}
-          label="Respuestas del agente (24 h)"
-          value={ops ? String(ops.agent.aiReplies24h) : "—"}
-          hint={ops ? `${ops.agent.manualReplies24h} del equipo` : "Cargando…"}
+          icon={<MessagesSquare className="h-4 w-4" />}
+          label="Mensajes sin abrir"
+          value={String(kpis.unreadMessages)}
+          hint="pendientes de leer en la bandeja"
         />
         <Metric
           icon={<Inbox className="h-4 w-4" />}
@@ -175,10 +181,10 @@ export function OpsOverview({
           hint="en el período elegido"
         />
         <Metric
-          icon={<MessagesSquare className="h-4 w-4" />}
-          label="Cotizaciones enviadas"
-          value={String(kpis.quotesSent)}
-          hint="en el período elegido"
+          icon={<ListTodo className="h-4 w-4" />}
+          label="Tareas sin concluir"
+          value={String(kpis.unfinishedTasks)}
+          hint="pendientes y sin iniciar en proyectos activos"
         />
         <Metric
           label="Ingresos registrados"
@@ -186,6 +192,49 @@ export function OpsOverview({
           hint={`Egresos ${dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate)}`}
           detail={`${kpis.incomeCount} ${kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"}`}
         />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <Panel
+          title="Actividad de mensajería"
+          subtitle="Mensajes entrantes frente a respuestas del agente y del equipo"
+          action={
+            <Link href="/inbox" className="inline-flex items-center gap-1 text-[12px] font-medium text-text-2 hover:text-foreground">
+              Bandeja <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          }
+        >
+          {loading ? (
+            <ChartSkeleton />
+          ) : failed ? (
+            <InlineError onRetry={() => void load()} />
+          ) : ops ? (
+            <AreaChartCard
+              data={ops.series}
+              xKey="day"
+              yKeys={["inbound", "manual", "ai"]}
+              labels={{ inbound: "Entrantes", manual: "Equipo", ai: "Agente IA" }}
+              height={236}
+            />
+          ) : null}
+        </Panel>
+
+        <Panel title="Origen de mensajes" subtitle={`${inboundTotal} entrantes en el período`}>
+          {inboundByChannel.length > 0 ? (
+            <ul className="divide-y divide-border">
+              {inboundByChannel.map((row, index) => (
+                <li key={row.name} className="flex items-center gap-3 py-3">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: `var(--chart-${(index % 6) + 1})` }} />
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-text-2">{CHANNEL_LABEL[row.name as Channel] ?? row.name}</span>
+                  <span className="text-[12px] font-semibold tabular-nums">{row.count}</span>
+                  <span className="w-9 text-right text-[11px] tabular-nums text-text-3">{inboundTotal ? `${Math.round((row.count / inboundTotal) * 100)}%` : "0%"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="Sin mensajes en el período" hint="Los canales aparecerán aquí cuando recibas mensajes." />
+          )}
+        </Panel>
       </div>
 
       {/* Historial de citas reemplaza el gráfico sin actividad del agente. */}

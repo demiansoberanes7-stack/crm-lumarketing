@@ -275,7 +275,11 @@ export async function queryDashboard(
           'incomeVsExpenses', ${list(sql`select months.month, coalesce(income_month.amount, 0) as income, coalesce(expense_month.amount, 0) as expense from months left join income_month using (month) left join expense_month using (month) order by month`)},
           'weeklyCashFlow', ${list(sql`select weeks.week, coalesce(income_week.amount, 0) as income, coalesce(expense_week.amount, 0) as expense, coalesce(income_week.amount, 0) - coalesce(expense_week.amount, 0) as net from weeks left join income_week using (week) left join expense_week using (week) order by week`)}
         ),
-        'inbox', jsonb_build_object('active', (select count(*) from conv), 'byChannel', ${list(sql`select channel as name, count(*) as count from conv group by 1 order by count desc, name`)}),
+        'inbox', jsonb_build_object(
+          'active', (select count(*) from conv),
+          'unreadCount', (select coalesce(sum(unread_count), 0) from conversation where ${scope(schema.conversation)} and is_test = false),
+          'byChannel', ${list(sql`select channel as name, count(*) as count from conv group by 1 order by count desc, name`)}
+        ),
         'contacts', (select jsonb_build_object(
           'total', count(*), 'active', count(*) filter (where id in (select contact_id from active_p)),
            'newThisPeriod', count(*) filter (where customer_since >= ${from}),

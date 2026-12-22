@@ -109,7 +109,7 @@ interface DashboardData {
     incomeVsExpenses: { month: string; income: number; expense: number }[];
     weeklyCashFlow: { week: string; income: number; expense: number; net: number }[];
   };
-  inbox: { active: number; byChannel: { name: string; count: number }[] };
+  inbox: { active: number; unreadCount: number; byChannel: { name: string; count: number }[] };
   contacts: {
     total: number; active: number; newThisPeriod: number; prospectsNewThisPeriod: number; activityRate: number | null;
     bySource: { name: string; count: number }[];
@@ -213,9 +213,11 @@ export function DashboardClient({ userName }: { userName: string }) {
           currency={currency}
           usdMxnRate={data.usdMxnRate}
           userName={userName}
+          inboundByChannel={data.funnels.byChannel}
           kpis={{
             newProspects: data.contacts.prospectsNewThisPeriod,
-            quotesSent: data.quotes.sent,
+            unreadMessages: data.inbox.unreadCount,
+            unfinishedTasks: data.tasks.total - data.tasks.completed,
             grossIncome: data.payments.grossIncome,
             incomeCount: data.payments.count,
             grossExpenses: data.expenses.total,
