@@ -31,6 +31,7 @@ import {
   AreaChartCard,
   BarChartCard,
   FunnelChart,
+  HorizontalBarChart,
   PieChartCard,
   StackedBarChart,
 } from "./charts";
@@ -116,6 +117,7 @@ interface DashboardData {
     lossReasons: { name: string; count: number }[];
     avgDaysByStage: { name: string; avg_days: number; records: number; approximate_records: number }[];
   };
+  pipelineByStage: { name: string; count: number }[];
   customerSources: { name: string; count: number }[];
   googleBusiness: { locations: number; reviews: number; averageRating: number | null; newReviews: number; unansweredReviews: number };
   email: { accounts: number; unread: number; received: number; sent: number };
@@ -318,12 +320,19 @@ export function DashboardClient({ userName }: { userName: string }) {
             <Metric icon={<FileText className="h-4 w-4" />} label="Ofertas abiertas" value={String(data.offers.negotiating)} hint={`${data.offers.accepted} aceptadas · ${data.offers.rejected} rechazadas`} />
             <Metric icon={<Handshake className="h-4 w-4" />} label="Conversión de ofertas" value={formatPercent(data.quotes.approvalRate)} hint={`${data.quotes.approved} aprobadas de ${data.quotes.sent} enviadas`} />
           </div>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+          <div className="grid gap-4 xl:grid-cols-3">
             <Panel title="Cotizaciones por período" subtitle="Enviadas y aprobadas">
-              <AreaChartCard data={data.quotes.byMonth.map((row) => ({ mes: row.month.slice(5), Enviadas: row.sent, Aprobadas: row.approved }))} xKey="mes" yKeys={["Enviadas", "Aprobadas"]} height={236} />
+              {data.quotes.byMonth.some((row) => row.sent > 0 || row.approved > 0) ? (
+                <AreaChartCard data={data.quotes.byMonth.map((row) => ({ mes: row.month.slice(5), Enviadas: row.sent, Aprobadas: row.approved }))} xKey="mes" yKeys={["Enviadas", "Aprobadas"]} height={236} />
+              ) : <p className="py-10 text-center text-sm text-muted-foreground">Sin cotizaciones enviadas en el período.</p>}
             </Panel>
             <Panel title="Embudo comercial" subtitle="De prospecto a cierre">
               <FunnelChart data={data.funnels.commercial} height={236} />
+            </Panel>
+            <Panel title="Pipeline por etapa" subtitle="Prospectos activos por etapa">
+              {data.pipelineByStage.length ? (
+                <HorizontalBarChart data={data.pipelineByStage.map((row) => ({ etapa: row.name, Tratos: row.count }))} yKey="etapa" xKey="Tratos" height={236} />
+              ) : <p className="py-10 text-center text-sm text-muted-foreground">Sin prospectos en el pipeline.</p>}
             </Panel>
           </div>
         </Department>

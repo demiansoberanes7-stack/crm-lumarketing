@@ -204,6 +204,7 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
       appointments: { leads: 0, withBooking: 0, rate: null as number | null },
       lossReasons: [], avgDaysByStage: [],
     } satisfies LeadAttentionSalesMetrics,
+    pipelineByStage: [] as { name: string; count: number }[],
     customerSources: [] as { name: string; count: number }[],
     googleBusiness: { locations: 0, reviews: 0, averageRating: null as number | null, newReviews: 0, unansweredReviews: 0 },
     email: { accounts: 0, unread: 0, received: 0, sent: 0 },

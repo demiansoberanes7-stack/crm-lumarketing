@@ -82,6 +82,17 @@ describe("consultas reales de métricas", () => {
     expect(query).toContain("loss_reason is null then 'sin_motivo'");
   });
 
+  it("agrupa cotizaciones por mes en la zona horaria del negocio", () => {
+    expect(query).toContain("months_local as (select to_char(m, 'YYYY-MM') as month from generate_series(date_trunc('month', ${localFrom}), ${localNow}, interval '1 month') m)");
+    expect(query).toContain("to_char((q.created_at at time zone 'UTC') at time zone ${timezone}, 'YYYY-MM') = months_local.month");
+  });
+
+  it("cuenta prospectos por etapa solo del pipeline de prospectos", () => {
+    expect(query).toContain("pipeline_stage.pipeline = 'prospectos'");
+    expect(query).toContain("'pipelineByStage', ${list(sql`select stage as name, count from pipeline_by_stage order by position, stage`)}");
+    expect(query).toContain("group by 1");
+  });
+
   it("agrupa clientes por origen e incluye los que no tienen", () => {
     expect(query).toContain("customer_since is not null and customer_since >= ${localFrom}");
     expect(query).toContain("coalesce(nullif(trim(source), ''), 'Sin origen')");
