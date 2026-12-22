@@ -30,6 +30,14 @@ describe("detalle de citas desde el calendario", () => {
     expect(service).toContain("values.contactId !== booking.contactId");
   });
 
+  it("carga contactos al abrir el selector y mantiene la búsqueda por nombre o teléfono", () => {
+    const picker = read("src", "components", "contact-picker.tsx");
+    expect(picker).toContain('limit: q.length >= 2 ? "20" : "200"');
+    expect(picker).toContain('if (q.length >= 2) params.set("q", q)');
+    expect(picker).toContain("Cargando contactos…");
+    expect(picker).toContain("Sin resultados");
+  });
+
   it("expone eliminación autenticada y aislada por organización", () => {
     const route = read("src", "app", "api", "bookings", "[id]", "route.ts");
     const service = read("src", "server", "agenda", "service.ts");
