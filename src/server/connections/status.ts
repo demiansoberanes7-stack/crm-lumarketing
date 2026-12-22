@@ -1,3 +1,6 @@
+import { and, eq } from "drizzle-orm";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
 import { getIntegration } from "@/server/integrations";
 import { getBusinessGoogleCredentials } from "@/server/agenda/connectors/google-credentials";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -21,7 +24,8 @@ import { intelEnabled } from "@/server/intel/flag";
  * solo banderas de estado e identificadores públicos de la cuenta.
  */
 export async function getConnectionsStatus(organizationId: string) {
-  const [metaAds, ga4, googleAds, googleCreds, capi, emailAccounts, gbCreds, mlCreds, intelCreds] =
+  const db = getDb();
+  const [metaAds, ga4, googleAds, googleCreds, capi, emailAccounts, gbCreds, mlCreds, intelCreds, whatsappMeta, waha, instagramMeta, messengerMeta] =
     await Promise.all([
       getIntegration(organizationId, "meta_ads"),
       getIntegration(organizationId, "ga4"),
@@ -32,6 +36,22 @@ export async function getConnectionsStatus(organizationId: string) {
       googleBusinessEnabled() ? getGoogleBusinessCredentials(organizationId) : null,
       isChannelEnabled("mercado_libre") ? getMarketplaceCredentials(organizationId) : null,
       intelEnabled() ? getIntelCredentials(organizationId) : null,
+      db.select({ status: schema.metaCredentials.status })
+        .from(schema.metaCredentials)
+        .where(scoped(schema.metaCredentials.organizationId, organizationId))
+        .limit(1),
+      db.select({ status: schema.wahaCredentials.status })
+        .from(schema.wahaCredentials)
+        .where(scoped(schema.wahaCredentials.organizationId, organizationId))
+        .limit(1),
+      db.select({ status: schema.instagramCredentials.status })
+        .from(schema.instagramCredentials)
+        .where(scoped(schema.instagramCredentials.organizationId, organizationId, eq(schema.instagramCredentials.source, "meta")))
+        .limit(1),
+      db.select({ status: schema.messengerCredentials.status })
+        .from(schema.messengerCredentials)
+        .where(scoped(schema.messengerCredentials.organizationId, organizationId, eq(schema.messengerCredentials.source, "meta")))
+        .limit(1),
     ]);
 
   const enabledEmailAccounts = emailAccounts.filter((account) => account.enabled);
@@ -65,6 +85,10 @@ export async function getConnectionsStatus(organizationId: string) {
           : "not_configured",
       intel: !intelEnabled() ? "disabled" : intelCreds ? "connected" : "not_configured",
       email: enabledEmailAccounts.length > 0 ? "connected" : "not_configured",
+      whatsapp_meta: whatsappMeta[0]?.status ?? "not_configured",
+      waha: waha[0]?.status ?? "not_configured",
+      instagram_meta: !isChannelEnabled("instagram") ? "disabled" : instagramMeta[0]?.status ?? "not_configured",
+      messenger_meta: !isChannelEnabled("messenger") ? "disabled" : messengerMeta[0]?.status ?? "not_configured",
     },
     meta_ads_account: (metaAds?.credentials.adAccountId as string | null) ?? null,
     ga4_property: (ga4?.credentials.propertyId as string | null) ?? null,

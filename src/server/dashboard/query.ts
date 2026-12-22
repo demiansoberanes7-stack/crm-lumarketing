@@ -280,6 +280,22 @@ export async function queryDashboard(
           'unreadCount', (select coalesce(sum(unread_count), 0) from conversation where ${scope(schema.conversation)} and is_test = false),
           'byChannel', ${list(sql`select channel as name, count(*) as count from conv group by 1 order by count desc, name`)}
         ),
+        'googleBusiness', jsonb_build_object(
+          'locations', (select count(*) from google_business_location where ${scope(schema.googleBusinessLocation)}),
+          'reviews', (select coalesce(sum(review_count), 0) from google_business_location where ${scope(schema.googleBusinessLocation)}),
+          'averageRating', (select sum(average_rating * review_count) / nullif(sum(review_count) filter (where average_rating is not null), 0) from google_business_location where ${scope(schema.googleBusinessLocation)}),
+          'newReviews', (select count(*) from google_business_review where ${scope(schema.googleBusinessReview)} and create_time between ${from} and ${to}),
+          'unansweredReviews', (select count(*) from google_business_review where ${scope(schema.googleBusinessReview)} and reply_comment is null)
+        ),
+        'email', jsonb_build_object(
+          'accounts', (select count(*) from email_account where ${scope(schema.emailAccount)} and enabled = true),
+          'unread', (select count(*) from email_message where ${scope(schema.emailMessage)} and direction = 'inbound' and seen = false),
+          'received', (select count(*) from email_message where ${scope(schema.emailMessage)} and direction = 'inbound' and created_at between ${from} and ${to}),
+          'sent', (select count(*) from email_message where ${scope(schema.emailMessage)} and direction = 'outbound' and created_at between ${from} and ${to})
+        ),
+        'intel', jsonb_build_object(
+          'activeTerms', (select count(*) from intel_term where ${scope(schema.intelTerm)} and active = true)
+        ),
         'contacts', (select jsonb_build_object(
           'total', count(*), 'active', count(*) filter (where id in (select contact_id from active_p)),
            'newThisPeriod', count(*) filter (where customer_since >= ${from}),

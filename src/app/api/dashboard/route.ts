@@ -2,6 +2,7 @@ import { apiError, withAuth } from "@/lib/api";
 import { queryDashboard } from "@/server/dashboard/query";
 import { getBusinessSettings } from "@/server/business-settings";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { getConnectionsStatus } from "@/server/connections/status";
 
 export const dynamic = "force-dynamic";
 export const GET = withAuth(async (session, req: Request) => {
@@ -11,6 +12,18 @@ export const GET = withAuth(async (session, req: Request) => {
     userId: session.userId,
     admin: canManageTeam(session.role),
   });
-  const business = await getBusinessSettings(session.organizationId);
-  return Response.json({ ...data, usdMxnRate: business.usdMxnRate });
+  const [business, connections] = await Promise.all([
+    getBusinessSettings(session.organizationId),
+    getConnectionsStatus(session.organizationId).catch(() => null),
+  ]);
+  return Response.json({
+    ...data,
+    usdMxnRate: business.usdMxnRate,
+    integrationStatus: connections?.status ?? {},
+    integrationFreshness: {
+      googleBusinessLastSync: connections?.google_business_last_sync ?? null,
+      mercadoLibreLastPolled: connections?.mercado_libre_last_polled ?? null,
+      intelLastIngest: connections?.intel_last_ingest ?? null,
+    },
+  });
 });
