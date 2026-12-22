@@ -1,0 +1,224 @@
+import { spawn, spawnSync } from "node:child_process";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import { getEnv } from "@/lib/env";
+
+export type ParsedDatabaseUrl = {
+  host: string;
+  port: string;
+  user: string;
+  password: string;
+  database: string;
+  sslmode: string;
+};
+
+/** Parsea DATABASE_URL sin exponer credenciales en argv ni en logs. */
+export function parseDatabaseUrl(url: string): ParsedDatabaseUrl | null {
+  try {
+    const parsed = new URL(url);
+    if (!["postgres:", "postgresql:"].includes(parsed.protocol)) return null;
+    const database = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+    if (!parsed.hostname || !parsed.username || !database) return null;
+    return {
+      host: parsed.hostname,
+      port: parsed.port || "5432",
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+      database,
+      sslmode: parsed.searchParams.get("sslmode") ?? "prefer",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function pgEnv(url: string): NodeJS.ProcessEnv {
+  const parsed = parseDatabaseUrl(url);
+  if (!parsed) throw new Error("URL de PostgreSQL inválida.");
+  return {
+    ...process.env,
+    PGHOST: parsed.host,
+    PGPORT: parsed.port,
+    PGUSER: parsed.user,
+    PGPASSWORD: parsed.password,
+    PGDATABASE: parsed.database,
+    PGSSLMODE: parsed.sslmode,
+    PGAPPNAME: "crm-saas-backup",
+  };
+}
+
+/** Comprueba si el runtime tiene las herramientas officiales de PostgreSQL. */
+export function pgToolsAvailable(): { pgDump: boolean; pgRestore: boolean } {
+  const dump = spawnSync("pg_dump", ["--version"], { stdio: "ignore", timeout: 5000 });
+  const restore = spawnSync("pg_restore", ["--version"], { stdio: "ignore", timeout: 5000 });
+  return { pgDump: dump.status === 0, pgRestore: restore.status === 0 };
+}
+
+function key(): Buffer {
+  const value = Buffer.from(getEnv().ENCRYPTION_KEY, "base64");
+  if (value.length !== 32) throw new Error("ENCRYPTION_KEY inválida para respaldos.");
+  return value;
+}
+
+export type EncryptedArtifact = {
+  ciphertextPath: string;
+  iv: string;
+  tag: string;
+  plaintextSha256: string;
+  plaintextBytes: number;
+  ciphertextSha256: string;
+  ciphertextBytes: number;
+};
+
+/** pg_dump (custom) → AES-256-GCM en disco, sin bufferizar el volumen en memoria. */
+export async function createEncryptedDump(databaseUrl: string, destinationPath: string): Promise<EncryptedArtifact> {
+  const args = ["--format=custom", "--no-owner", "--no-acl", "--compress=9"];
+  const child = spawn("pg_dump", args, {
+    shell: false,
+    env: pgEnv(databaseUrl),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key(), iv);
+  const plainHash = createHash("sha256");
+  const cipherHash = createHash("sha256");
+  let plaintextBytes = 0;
+  let ciphertextBytes = 0;
+  let stderr = "";
+
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderr += chunk.toString("utf8");
+    if (stderr.length > 4000) stderr = stderr.slice(-4000);
+  });
+
+  const out = createWriteStream(destinationPath);
+  // Formato autocontenido: IV (12 bytes) al inicio, tag GCM (16 bytes) al final.
+  // Así el archivo subido a Drive se puede restaurar sin metadatos sueltos y su
+  // SHA-256 cubre también la cabecera y el tag.
+  let tag: Buffer = Buffer.alloc(0);
+  const collect = (async () => {
+    out.write(iv);
+    ciphertextBytes += iv.length;
+    cipherHash.update(iv);
+    for await (const chunk of child.stdout) {
+      const buffer = chunk as Buffer;
+      plaintextBytes += buffer.length;
+      plainHash.update(buffer);
+      const encrypted = cipher.update(buffer);
+      if (encrypted.length) {
+        ciphertextBytes += encrypted.length;
+        cipherHash.update(encrypted);
+        if (!out.write(encrypted)) {
+          await new Promise<void>((resolve) => out.once("drain", resolve));
+        }
+      }
+    }
+    const tail = cipher.final();
+    if (tail.length) {
+      ciphertextBytes += tail.length;
+      cipherHash.update(tail);
+      if (!out.write(tail)) await new Promise<void>((resolve) => out.once("drain", resolve));
+    }
+    tag = cipher.getAuthTag();
+    ciphertextBytes += tag.length;
+    cipherHash.update(tag);
+    out.write(tag);
+    out.end();
+    await new Promise<void>((resolve, reject) => {
+      out.on("finish", resolve);
+      out.on("error", reject);
+    });
+  })();
+
+  const [exitCode] = await Promise.all([
+    new Promise<number | null>((resolve) => child.on("close", resolve)),
+    collect,
+  ]);
+  if (exitCode !== 0 || plaintextBytes === 0) {
+    throw new Error(`pg_dump falló (código ${exitCode}): ${stderr.slice(0, 300)}`);
+  }
+  return {
+    ciphertextPath: destinationPath,
+    iv: iv.toString("base64"),
+    tag: tag.toString("base64"),
+    plaintextSha256: plainHash.digest("hex"),
+    plaintextBytes,
+    ciphertextSha256: cipherHash.digest("hex"),
+    ciphertextBytes,
+  };
+}
+
+/** Descifra y restaura un dump en PostgreSQL de staging, nunca en producción. */
+export async function restoreEncryptedDump(input: {
+  ciphertextPath: string;
+  expectedSha256: string;
+  stagingDatabaseUrl: string;
+}): Promise<void> {
+  const production = parseDatabaseUrl(getEnv().DATABASE_URL);
+  const staging = parseDatabaseUrl(input.stagingDatabaseUrl);
+  if (!production || !staging) throw new Error("URL de base de datos inválida.");
+  if (
+    production.host === staging.host &&
+    production.port === staging.port &&
+    production.database === staging.database
+  ) {
+    throw new Error("La restauración de prueba está bloqueada: el destino coincide con producción.");
+  }
+
+  const { createReadStream } = await import("node:fs");
+  const { open, stat } = await import("node:fs/promises");
+  const size = (await stat(input.ciphertextPath)).size;
+  if (size < 64) throw new Error("El archivo de respaldo no tiene cabecera válida.");
+  const handle = await open(input.ciphertextPath, "r");
+  let iv: Buffer;
+  let tag: Buffer;
+  try {
+    const head = Buffer.alloc(12);
+    const tailBuf = Buffer.alloc(16);
+    const readHead = await handle.read(head, 0, 12, 0);
+    const readTail = await handle.read(tailBuf, 0, 16, size - 16);
+    if (readHead.bytesRead !== 12 || readTail.bytesRead !== 16) {
+      throw new Error("El archivo de respaldo no tiene cabecera válida.");
+    }
+    iv = head;
+    tag = tailBuf;
+  } finally {
+    await handle.close();
+  }
+
+  const decipher = createDecipheriv("aes-256-gcm", key(), iv);
+  decipher.setAuthTag(tag);
+  const plainHash = createHash("sha256");
+  const chunks: Buffer[] = [];
+  for await (const chunk of createReadStream(input.ciphertextPath, { start: 12, end: size - 17 })) {
+    chunks.push(decipher.update(chunk as Buffer));
+  }
+  chunks.push(decipher.final());
+  const plaintext = Buffer.concat(chunks);
+  const digest = plainHash.update(plaintext).digest("hex");
+  if (digest !== input.expectedSha256) {
+    throw new Error("El respaldo no pasó la verificación de integridad (SHA-256).");
+  }
+
+  await pipeline(
+    (async function* () { yield plaintext; })(),
+    createWriteStream(`${input.ciphertextPath}.restore`)
+  );
+
+  const child = spawn(
+    "pg_restore",
+    ["--clean", "--if-exists", "--no-owner", "--no-acl", "--dbname", staging.database, `${input.ciphertextPath}.restore`],
+    { shell: false, env: pgEnv(input.stagingDatabaseUrl), stdio: ["ignore", "ignore", "pipe"] }
+  );
+  let stderr = "";
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderr += chunk.toString("utf8");
+    if (stderr.length > 4000) stderr = stderr.slice(-4000);
+  });
+  const exitCode = await new Promise<number | null>((resolve) => child.on("close", resolve));
+  if (exitCode !== 0) {
+    throw new Error(`pg_restore falló (código ${exitCode}): ${stderr.slice(0, 300)}`);
+  }
+}

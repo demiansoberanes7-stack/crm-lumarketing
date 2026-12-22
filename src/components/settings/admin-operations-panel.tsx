@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AdminBackupsPanel } from "@/components/settings/admin-backups-panel";
 
 type OrganizationOption = { id: string; name: string };
 type QueueCount = { queue: string; status: string; count: number };
@@ -238,6 +239,7 @@ export function AdminOperationsPanel() {
               {!snapshot.activities.length && <p className="py-3 text-sm text-muted-foreground">No hay acciones del operador registradas.</p>}
             </CardContent>
           </Card>
+          <AdminBackupsPanel />
         </>
       ) : <p role="status" className="text-sm text-muted-foreground">Sin negocios disponibles en esta instancia.</p>}
     </section>

@@ -48,6 +48,10 @@ vi.mock("@/lib/crypto", () => ({
   encryptSecret: (value: string) => ({ cipher: `test:${value}`, iv: "iv", tag: "tag" }),
 }));
 
+vi.mock("@/server/backups/service", () => ({
+  requireVerifiedBackupBeforeCleanup: vi.fn(async () => undefined),
+}));
+
 import { POST } from "@/app/api/admin/data-cleanup/route";
 import { schema } from "@/lib/db";
 

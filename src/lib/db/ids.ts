@@ -148,6 +148,8 @@ const prefixes = {
   inboundWebhookEvent: "whev",
   agentTurn: "atrn",
   dataCleanupBackup: "dcb",
+  saasBackupConfig: "sbc",
+  saasBackupRun: "sbr",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

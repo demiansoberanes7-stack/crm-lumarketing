@@ -52,5 +52,16 @@ export async function register(): Promise<void> {
     await start("purga de respaldos de limpieza", startCleanupBackupPruner);
     const { startMcpMaintenance } = await import("./server/mcp/maintenance");
     await start("mantenimiento MCP", startMcpMaintenance);
+    // Respaldos diarios: solo si hay configuración cifrada y herramientas pg_*.
+    // Un fallo aquí nunca bloquea el arranque ni toca producción.
+    void import("./server/backups/service")
+      .then(({ runDailyBackupOnce }) => runDailyBackupOnce())
+      .catch((error) => console.error("[boot] respaldo diario no pudo iniciarse:", error));
+    const backupTimer = setInterval(() => {
+      void import("./server/backups/service")
+        .then(({ runDailyBackupOnce }) => runDailyBackupOnce())
+        .catch((error) => console.error("[backups] ciclo diario falló:", error));
+    }, 60 * 60 * 1000);
+    backupTimer.unref?.();
   }
 }

@@ -4323,3 +4323,55 @@ export const contractDocument = pgTable(
   },
   (t) => [index("contract_document_org_created_idx").on(t.organizationId, t.createdAt)]
 );
+
+/**
+ * Configuración cifrada de respaldos externos de la instancia (Drive + Sheets).
+ * Una sola fila ('default'); los secretos se cifran con AES-256-GCM en reposo.
+ */
+export const saasBackupConfig = pgTable("saas_backup_config", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  ownerUserId: varchar("owner_user_id", { length: 255 })
+    .notNull()
+    .references(() => user.id, { onDelete: "restrict" }),
+  serviceAccountCipher: text("service_account_cipher").notNull(),
+  serviceAccountIv: varchar("service_account_iv", { length: 32 }).notNull(),
+  serviceAccountTag: varchar("service_account_tag", { length: 32 }).notNull(),
+  driveFolderId: varchar("drive_folder_id", { length: 255 }).notNull(),
+  spreadsheetId: varchar("spreadsheet_id", { length: 255 }).notNull(),
+  stagingDatabaseCipher: text("staging_database_cipher").notNull(),
+  stagingDatabaseIv: varchar("staging_database_iv", { length: 32 }).notNull(),
+  stagingDatabaseTag: varchar("staging_database_tag", { length: 32 }).notNull(),
+  retentionDays: integer("retention_days").notNull().default(30),
+  enabled: boolean("enabled").notNull().default(false),
+  lastDailyAt: timestamp("last_daily_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** Historial verificable de cada respaldo cifrado y su prueba de restauración. */
+export const saasBackupRun = pgTable(
+  "saas_backup_run",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    status: varchar("status", { length: 20 }).notNull(),
+    sha256: varchar("sha256", { length: 64 }),
+    plaintextBytes: bigint("plaintext_bytes", { mode: "number" }),
+    ciphertextBytes: bigint("ciphertext_bytes", { mode: "number" }),
+    driveFileId: varchar("drive_file_id", { length: 255 }),
+    driveWebViewLink: text("drive_web_view_link"),
+    sheetRow: integer("sheet_row"),
+    verifiedAt: timestamp("verified_at"),
+    restoreTestedAt: timestamp("restore_tested_at"),
+    failureCode: varchar("failure_code", { length: 64 }),
+    failureMessage: text("failure_message"),
+    actorUserId: varchar("actor_user_id", { length: 255 }),
+    startedAt: timestamp("started_at").notNull().defaultNow(),
+    finishedAt: timestamp("finished_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("saas_backup_run_created_idx").on(t.createdAt),
+    index("saas_backup_run_status_idx").on(t.status),
+  ]
+);

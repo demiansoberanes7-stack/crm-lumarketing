@@ -7,6 +7,7 @@ import { newId } from "@/lib/db/ids";
 import { encryptSecret } from "@/lib/crypto";
 import { buildCleanupPlan, CleanupSnapshotTooLargeError, CrossOrganizationCascadeError, sealLegacyCleanupBackups, TABLE_MAP } from "@/server/data-cleanup";
 import { buildCleanupFileArchive, CleanupAttachmentError } from "@/server/data-cleanup-files";
+import { requireVerifiedBackupBeforeCleanup } from "@/server/backups/service";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,14 @@ export const POST = withOwner(async (session, req: Request) => {
   const unknownTable = tables.find((key) => !TABLE_MAP[key]);
   if (unknownTable) {
     return Response.json({ error: { code: "unknown_table", message: `Tabla desconocida: ${unknownTable}` } }, { status: 422 });
+  }
+  try {
+    await requireVerifiedBackupBeforeCleanup();
+  } catch (error) {
+    return Response.json(
+      { error: { code: "verified_backup_required", message: error instanceof Error ? error.message : "Se requiere un respaldo verificado antes de limpiar." } },
+      { status: 409 }
+    );
   }
   if (!allDates && (!startDate || !endDate)) {
     return Response.json({ error: { code: "missing_dates", message: "Selecciona ambas fechas o elige todo el historial." } }, { status: 422 });
