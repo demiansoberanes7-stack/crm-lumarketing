@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { Copy, Download, Globe2, KeyRound, ShieldCheck } from "lucide-react";
 
 type Integration = { id: string; publicId: string; name: string; siteUrl: string };
@@ -53,6 +52,8 @@ export function WordPressPanelCrmClient() {
 
   async function generateKey() {
     if (!selectedId) return;
+    const activeKey = state?.keys.find((key) => key.integrationId === selectedId);
+    if (activeKey && !window.confirm("Ya hay una clave personal activa para este sitio. Generar otra revocará la anterior y el plugin deberá conectarse de nuevo. ¿Continuar?")) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -138,7 +139,7 @@ export function WordPressPanelCrmClient() {
 
         {state.integrations.length === 0 ? (
           <p className="rounded-md border border-dashed p-5 text-sm text-text-3">
-            Primero conecta un sitio en <Link className="font-semibold underline" href="/settings/integrations">WordPress Connect</Link>.
+            Primero conecta un sitio en la sección «Conectar un sitio» de esta pantalla.
           </p>
         ) : (
           <>
@@ -160,9 +161,12 @@ export function WordPressPanelCrmClient() {
                 onClick={() => void generateKey()}
                 className="self-end inline-flex items-center gap-2 rounded-sm bg-brand px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
-                <KeyRound size={15} /> {busy ? "Generando…" : "Generar clave de acceso"}
+                <KeyRound size={15} /> {busy ? "Generando…" : state.keys.some((key) => key.integrationId === selectedId) ? "Reemplazar clave activa" : "Generar clave de acceso"}
               </button>
             </div>
+            {state.keys.some((key) => key.integrationId === selectedId) ? (
+              <p className="text-xs text-amber-700">Este usuario ya tiene una clave activa. Si el plugin usa esa misma clave para inventario, al reemplazarla tendrás que pegar la nueva en WordPress.</p>
+            ) : null}
 
             {issuedKey ? (
               <div className="rounded-md border border-green-300 bg-green-50 p-4">

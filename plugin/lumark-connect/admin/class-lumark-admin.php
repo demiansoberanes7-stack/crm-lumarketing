@@ -7,7 +7,7 @@ final class Lumark_Connect_Admin {
     private const TABS = [
         'inicio' => 'Inicio',
         'conexion' => 'Conexión',
-        'acceso' => 'Acceso individual',
+        'acceso' => 'Panel CRM',
         'permisos' => 'Permisos y campos',
         'inventario' => 'Inventario',
         'diseno' => 'Diseño',
@@ -30,7 +30,7 @@ final class Lumark_Connect_Admin {
     }
 
     public function menu(): void {
-        add_menu_page(__('WordPress Connect', 'lumark-connect'), __('WordPress Connect', 'lumark-connect'),
+        add_menu_page(__('WordPress Panel CRM', 'lumark-connect'), __('WordPress Panel CRM', 'lumark-connect'),
             'manage_options', self::SLUG, [$this, 'page'], 'dashicons-admin-links', 58);
     }
 
@@ -230,8 +230,8 @@ final class Lumark_Connect_Admin {
             return;
         }
         echo '<header class="lumark-header">';
-        echo '<div><p class="lumark-eyebrow">INTEGRACIÓN OFICIAL · LUMARK CRM</p><h1>WordPress Connect</h1>'
-            . '<p class="lumark-lead">Los catálogos seleccionados de cada instancia Lumark CRM, sincronizados de forma segura.</p></div>';
+        echo '<div><p class="lumark-eyebrow">INTEGRACIÓN OFICIAL · LUMARK CRM</p><h1>WordPress Panel CRM</h1>'
+            . '<p class="lumark-lead">Un solo plugin para publicar inventario y mostrar el panel CRM según la clave personal de cada usuario.</p></div>';
         echo '<span class="lumark-pill">' . esc_html($this->status_label()) . '</span></header>';
         echo '<nav class="lumark-tabs">';
         foreach (self::TABS as $key => $label) {
@@ -280,9 +280,9 @@ final class Lumark_Connect_Admin {
     }
 
     private function welcome(): void {
-        echo '<header class="lumark-header"><div><p class="lumark-eyebrow">WORDPRESS CONNECT</p>'
-            . '<h1>Conecta tu sitio con Lumark CRM</h1>'
-            . '<p class="lumark-lead">Conecta los inventarios que cada dueño haya autorizado para publicar en tu sitio.</p></div></header>';
+        echo '<header class="lumark-header"><div><p class="lumark-eyebrow">WORDPRESS PANEL CRM</p>'
+            . '<h1>Conecta WordPress Panel CRM</h1>'
+            . '<p class="lumark-lead">Un solo plugin para el panel personal del CRM y el inventario autorizado de tu sitio.</p></div></header>';
         if (isset($_GET['lc_notice'])) {
             printf('<div class="notice notice-%s is-dismissible"><p>%s</p></div>',
                 $_GET['lc_notice'] === 'ok' ? 'success' : 'error',
@@ -293,13 +293,13 @@ final class Lumark_Connect_Admin {
         wp_nonce_field('lumark_connect', 'lc_nonce');
         echo '<input type="hidden" name="lc_action" value="connect"><input type="hidden" name="lc_tab" value="inicio">';
         echo '<h2>Conectar con Lumark CRM</h2>';
-        echo '<label>Clave de conexión<input type="text" name="connection_key" required autocomplete="off" placeholder="lmk1...." value=""></label>';
-        echo '<button type="submit" class="button button-primary button-hero">' . esc_html__('Conectar con Lumark CRM', 'lumark-connect') . '</button>';
-        echo '<p class="lumark-hint">' . esc_html__('Obtén la clave en Lumark CRM → Configuración → Integraciones → WordPress Connect.', 'lumark-connect') . '</p>';
+        echo '<label>Clave del sitio<input type="text" name="connection_key" required autocomplete="off" placeholder="lmk1.… o lmkp1.…" value=""></label>';
+        echo '<button type="submit" class="button button-primary button-hero">' . esc_html__('Conectar WordPress Panel CRM', 'lumark-connect') . '</button>';
+        echo '<p class="lumark-hint">' . esc_html__('Genera una clave lmk1 para inventario, o una clave personal lmkp1 en WordPress Panel CRM. La clave lmkp1 habilita inventario de solo lectura y el panel con el alcance de su usuario.', 'lumark-connect') . '</p>';
         echo '</form>';
         echo '<aside class="lumark-guide"><h2>Cómo empezar</h2><ol>'
             . '<li>Descarga el plugin desde el CRM e instálalo aquí.</li>'
-            . '<li>En el CRM escribe la URL de este sitio y genera la clave.</li>'
+            . '<li>En el CRM registra la URL de este sitio y genera una clave lmk1 o una clave personal lmkp1.</li>'
             . '<li>Copia la clave de conexión.</li>'
             . '<li>Pega la clave aquí y pulsa Conectar.</li>'
             . '<li>El plugin valida la clave, registra el webhook y sincroniza el inventario autorizado.</li>'
@@ -336,7 +336,7 @@ final class Lumark_Connect_Admin {
         $s = Lumark_Connect_Permissions::settings();
         $connections = Lumark_Connect_Permissions::connections();
         echo '<h2>Conexiones e inventarios</h2>';
-        echo '<p>' . esc_html__('Cada dueño autoriza su inventario con una clave de su propia instancia. Marca cuáles catálogos quieres publicar en el shortcode [lumark_inventory].', 'lumark-connect') . '</p>';
+        echo '<p>' . esc_html__('Cada clave lmk1 o lmkp1 conecta una instancia autorizada. Una clave personal lmkp1 también habilita el panel de su usuario y la lectura del inventario.', 'lumark-connect') . '</p>';
         if (!$connections) echo '<div class="lumark-empty">' . esc_html__('Aún no hay inventarios conectados.', 'lumark-connect') . '</div>';
         foreach ($connections as $id => $connection) {
             $id = (string) $id;
@@ -356,10 +356,10 @@ final class Lumark_Connect_Admin {
             if (!empty($connection['last_error'])) echo '<p class="lumark-error">' . esc_html((string) $connection['last_error']) . '</p>';
             echo '</div>';
         }
-        echo '<h3>' . esc_html__('Agregar inventario de otra instancia', 'lumark-connect') . '</h3>';
-        echo '<p>' . esc_html__('Pide al dueño que genere una clave de conexión para este sitio desde su propia instancia de Lumark CRM.', 'lumark-connect') . '</p>';
-        echo '<label class="lumark-field"><span>' . esc_html__('Clave de conexión', 'lumark-connect') . '</span><input type="text" name="connection_key" autocomplete="off" placeholder="lmk1...."></label>';
-        $this->action('connect', __('Conectar inventario', 'lumark-connect'), 'button button-primary');
+        echo '<h3>' . esc_html__('Agregar otro sitio CRM', 'lumark-connect') . '</h3>';
+        echo '<p>' . esc_html__('Pide una clave lmk1 de inventario o una clave personal lmkp1 desde la instancia del CRM que quieres conectar.', 'lumark-connect') . '</p>';
+        echo '<label class="lumark-field"><span>' . esc_html__('Clave del sitio', 'lumark-connect') . '</span><input type="text" name="connection_key" autocomplete="off" placeholder="lmk1.… o lmkp1.…"></label>';
+        $this->action('connect', __('Conectar sitio y funciones autorizadas', 'lumark-connect'), 'button button-primary');
         echo '<p><strong>Última comunicación:</strong> ' . esc_html(!empty($s['last_success']) ? date_i18n('d/m/Y H:i', (int) $s['last_success']) : __('nunca', 'lumark-connect')) . '</p>';
         echo '<h3>' . esc_html__('Opciones avanzadas', 'lumark-connect') . '</h3>';
         $this->number('timeout', __('Tiempo de espera (s)', 'lumark-connect'), (int) ($s['timeout'] ?? 15));
@@ -367,26 +367,13 @@ final class Lumark_Connect_Admin {
     }
 
     private function tab_acceso(): void {
-        echo '<h2>' . esc_html__('Acceso individual al CRM', 'lumark-connect') . '</h2>';
-        echo '<p>' . esc_html__('Cada persona inicia sesión con su cuenta en el CRM, nunca en WordPress. El CRM emite un token de sesión ligado a su usuario y devuelve al sitio; WordPress no recibe ni guarda contraseñas del CRM.', 'lumark-connect') . '</p>';
-        echo '<p>' . esc_html__('Los asesores ven únicamente sus prospectos, citas, tareas y métricas. Los administradores ven los datos de toda la organización, incluidas las finanzas.', 'lumark-connect') . '</p>';
-        $login = Lumark_Connect_Session::login_url();
-        echo $login
-            ? '<p><a class="button button-primary" href="' . esc_url($login) . '">' . esc_html__('Iniciar sesión en el CRM', 'lumark-connect') . '</a></p>'
-            : '<p class="lumark-error">' . esc_html__('Conecta primero con el CRM para habilitar el acceso individual.', 'lumark-connect') . '</p>';
-        echo '<h3>' . esc_html__('Publicar el panel', 'lumark-connect') . '</h3>';
-        echo '<p>' . esc_html__('Inserta el shortcode [lumark_panel] en la página donde quieras mostrar el resumen de la persona que inició sesión.', 'lumark-connect') . '</p>';
-        echo '<p><code>[lumark_panel]</code></p>';
-        $session = Lumark_Connect_Session::current();
-        echo '<h3>' . esc_html__('Sesión de este navegador', 'lumark-connect') . '</h3>';
-        if ($session) {
-            $user = (array) ($session['user'] ?? []);
-            printf('<p>%s · %s</p>',
-                esc_html((string) ($user['name'] ?? '')),
-                esc_html((string) ($user['scope'] ?? '') === 'admin' ? __('Administrador', 'lumark-connect') : __('Asesor', 'lumark-connect')));
-        } else {
-            echo '<p>' . esc_html__('Sin sesión individual activa.', 'lumark-connect') . '</p>';
-        }
+        echo '<h2>' . esc_html__('Panel CRM por usuario', 'lumark-connect') . '</h2>';
+        echo '<p>' . esc_html__('Este plugin incluye inventario y panel CRM. Cada usuario de WordPress inicia sesión y vincula su propia clave lmkp1 generada desde WordPress Panel CRM en el CRM. La misma clase de clave también autoriza la lectura del inventario conectado.', 'lumark-connect') . '</p>';
+        echo '<p>' . esc_html__('Los asesores solo reciben sus propios datos; los administradores y propietarios ven la organización completa. El rol siempre lo determina el CRM.', 'lumark-connect') . '</p>';
+        echo '<h3>' . esc_html__('Shortcodes del plugin único', 'lumark-connect') . '</h3>';
+        echo '<p><code>[wppc_panel]</code> · <code>[lumark_panel]</code> ' . esc_html__('muestran el panel de la cuenta WordPress vinculada.', 'lumark-connect') . '</p>';
+        echo '<p><code>[lumark_inventory]</code> · <code>[lumark_property id="…"]</code> ' . esc_html__('publican el inventario y las fichas del sitio.', 'lumark-connect') . '</p>';
+        echo '<p class="lumark-hint">' . esc_html__('Las claves antiguas lmk1 siguen funcionando para inventario. Para usar el panel y el inventario con el mismo hash, pega una clave lmkp1 en Conexión y vincula la misma clave al usuario WordPress.', 'lumark-connect') . '</p>';
     }
 
     private function tab_permisos(): void {

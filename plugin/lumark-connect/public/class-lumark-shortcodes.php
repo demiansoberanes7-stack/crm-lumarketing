@@ -14,7 +14,6 @@ final class Lumark_Connect_Shortcodes {
     private function __construct() {
         add_shortcode('lumark_inventory', [$this, 'inventory']);
         add_shortcode('lumark_property', [$this, 'property']);
-        add_shortcode('lumark_panel', [$this, 'panel']);
         add_action('wp_head', [$this, 'seo']);
         add_filter('the_content', [$this, 'property_from_rewrite']);
     }
@@ -160,81 +159,6 @@ final class Lumark_Connect_Shortcodes {
         $html .= '<div class="' . esc_attr(Lumark_Connect_Render::wrapper_class(3)) . '" style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">';
         foreach ($items as $item) $html .= Lumark_Connect_Render::card((array) $item);
         return $html . '</div>';
-    }
-
-    /** Panel del usuario CRM: cada persona ve solo los datos autorizados a su cuenta. */
-    public function panel(): string {
-        self::assets();
-        $out = '<div class="lumark-panel">';
-        if (isset($_GET['lumark_connect_error'])) {
-            $out .= '<p class="lumark-panel__error">' . esc_html__('No se pudo iniciar la sesión con el CRM. Vuelve a intentarlo.', 'lumark-connect') . '</p>';
-        }
-        $session = Lumark_Connect_Session::current();
-        if (!$session) {
-            $login = Lumark_Connect_Session::login_url();
-            $out .= '<h2>' . esc_html__('Acceso individual al CRM', 'lumark-connect') . '</h2>';
-            $out .= '<p>' . esc_html__('Inicia sesión con tu cuenta del CRM para ver únicamente tus prospectos, citas, tareas y métricas. Los administradores ven los datos de toda la organización.', 'lumark-connect') . '</p>';
-            $out .= $login
-                ? '<p><a class="lumark-panel__button" href="' . esc_url($login) . '">' . esc_html__('Iniciar sesión en el CRM', 'lumark-connect') . '</a></p>'
-                : '<p class="lumark-panel__error">' . esc_html__('Conecta primero este sitio con el CRM.', 'lumark-connect') . '</p>';
-            return $out . '</div>';
-        }
-
-        $result = Lumark_Connect_Client::overview((string) $session['token']);
-        if (!$result['ok']) {
-            Lumark_Connect_Session::clear();
-            $out .= '<p class="lumark-panel__error">' . esc_html__('Tu sesión expiró o fue revocada en el CRM.', 'lumark-connect') . '</p>';
-            $out .= '<p><a class="lumark-panel__button" href="' . esc_url(Lumark_Connect_Session::login_url()) . '">' . esc_html__('Iniciar sesión de nuevo', 'lumark-connect') . '</a></p>';
-            return $out . '</div>';
-        }
-
-        $body = $result['body'];
-        $user = (array) ($session['user'] ?? []);
-        $scope = (string) ($body['scope'] ?? ($user['scope'] ?? 'advisor'));
-        $name = (string) ($user['name'] ?? '');
-        $metrics = (array) ($body['metrics'] ?? []);
-        $out .= '<div class="lumark-panel__head"><div><h2>' . esc_html($name !== '' ? sprintf(__('Hola, %s', 'lumark-connect'), $name) : __('Resumen', 'lumark-connect')) . '</h2>'
-            . '<p>' . esc_html($scope === 'admin' ? __('Administrador · Todos los datos', 'lumark-connect') : __('Asesor · Mis datos', 'lumark-connect')) . '</p></div>';
-        $out .= '<form method="post">'
-            . wp_nonce_field('lumark_connect_panel', 'lumark_connect_nonce', true, false)
-            . '<button type="submit" class="lumark-panel__link" name="lumark_connect_logout" value="1">' . esc_html__('Cerrar sesión', 'lumark-connect') . '</button></form></div>';
-
-        $cards = [
-            __('Respuestas del agente (24 h)', 'lumark-connect') => (string) (int) ($metrics['agentResponses24h'] ?? 0),
-            __('Prospectos nuevos', 'lumark-connect') => (string) (int) ($metrics['newLeads'] ?? 0),
-            __('Cotizaciones', 'lumark-connect') => (string) (int) ($metrics['quotes'] ?? 0),
-        ];
-        if ($scope === 'admin' && isset($metrics['netCents'])) {
-            $cards[__('Neto del período (MXN)', 'lumark-connect')] = '$' . number_format(((int) $metrics['netCents']) / 100, 2);
-        }
-        $out .= '<div class="lumark-panel__metrics">';
-        foreach ($cards as $label => $value) {
-            $out .= '<div><span>' . esc_html($label) . '</span><strong>' . esc_html($value) . '</strong></div>';
-        }
-        $out .= '</div>';
-
-        foreach ([
-            'appointments' => __('Próximas citas', 'lumark-connect'),
-            'activities' => __('Actividad reciente', 'lumark-connect'),
-            'tasks' => __('Tareas programadas', 'lumark-connect'),
-        ] as $key => $heading) {
-            $rows = (array) ($body[$key] ?? []);
-            $out .= '<h3>' . esc_html($heading) . '</h3>';
-            if (!$rows) {
-                $out .= '<p class="lumark-panel__empty">' . esc_html__('Sin registros en el período.', 'lumark-connect') . '</p>';
-                continue;
-            }
-            $out .= '<ul class="lumark-panel__list">';
-            foreach (array_slice($rows, 0, 10) as $item) {
-                $item = (array) $item;
-                $label = (string) ($item['title'] ?? '');
-                $when = (string) ($item['scheduledAt'] ?? ($item['occurredAt'] ?? ($item['dueDate'] ?? '')));
-                $out .= '<li><span>' . esc_html($label !== '' ? $label : __('Registro', 'lumark-connect')) . '</span>'
-                    . ($when !== '' ? '<small>' . esc_html(mb_substr($when, 0, 16)) . '</small>' : '') . '</li>';
-            }
-            $out .= '</ul>';
-        }
-        return $out . '</div>';
     }
 
     public function seo(): void {

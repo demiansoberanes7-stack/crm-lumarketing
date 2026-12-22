@@ -26,7 +26,6 @@
     "test:e2e:messenger": "node --env-file=.env scripts/e2e-messenger.mjs",
     "test:e2e:projects": "node scripts/e2e-projects-tasks.mjs",
     "plugin:build:wordpress-connect": "node scripts/build-wordpress-connect-plugin.mjs",
-    "plugin:build:wordpress-panel-crm": "node scripts/build-wordpress-panel-crm-plugin.mjs",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:guard": "node scripts/check-migrations.mjs",

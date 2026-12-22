@@ -1,7 +1,7 @@
-import { WordPressPanelCrmClient } from "@/components/settings/wordpress-panel-crm-client";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default function WordPressPanelCrmSettingsPage() {
-  return <WordPressPanelCrmClient />;
+export default function WordPressPanelCrmSettingsPage(): never {
+  redirect("/settings/integrations");
 }

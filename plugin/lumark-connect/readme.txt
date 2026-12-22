@@ -1,23 +1,24 @@
-# WordPress Connect 2.7.0
+# WordPress Panel CRM 3.0.0
 
-Plugin de WordPress que publica los productos o propiedades autorizados de Lumark CRM.
-Cada instancia se conecta con la **clave de conexión de su dueño**, que incluye la URL del CRM y limita el inventario a lo autorizado por ese dueño.
+Un solo plugin de WordPress para publicar inventario autorizado y mostrar el panel individual de Lumark CRM. Conserva los shortcodes y la compatibilidad de WordPress Connect.
 
 ## Requisitos
 
 - WordPress 6.4 o superior.
 - PHP 8.1 o superior.
-- CRM con WordPress Connect y una integración activa.
+- CRM con WordPress Panel CRM y un sitio activo.
 
 ## Flujo de conexión
 
-1. En el CRM: Configuración → Integraciones → WordPress Connect → Conectar sitio web.
+1. En el CRM: Ajustes → Conexiones → WordPress Panel CRM → conecta el sitio y genera una clave.
 2. Descargar el ZIP e instalarlo en WordPress.
-3. En WordPress: WordPress Connect → Conexión → pegar la clave → Conectar inventario.
+3. En WordPress: WordPress Panel CRM → Conexión → pega la clave → Conectar.
 4. Repite con cada instancia cuyo dueño te haya autorizado.
 5. Marca en el panel qué catálogos quieres mostrar en tu sitio.
 6. El plugin descubre permisos y campos de cada instancia, registra sus webhooks y sincroniza cada catálogo por separado.
-7. Usa el mismo shortcode `[lumark_inventory]` para mostrar en conjunto los catálogos seleccionados.
+7. Usa `[lumark_inventory]` para mostrar inventario y `[wppc_panel]` (o `[lumark_panel]`) para mostrar el panel de la cuenta WordPress vinculada.
+
+Las claves `lmk1.…` anteriores siguen habilitando el inventario. Una clave personal `lmkp1.…` puede conectar en un solo paso el inventario autorizado y el panel del usuario que la generó.
 
 ## Handshake
 
@@ -57,19 +58,20 @@ configurar endpoints, headers ni secretos de firma.
 
 ## Acceso individual
 
-`[lumark_panel]` muestra el resumen de la persona que inició sesión con su cuenta del CRM:
+`[wppc_panel]` y su alias `[lumark_panel]` muestran el resumen del usuario WordPress que inició sesión y vinculó su clave personal:
 
-1. En el CRM, Configuración → Integraciones → WordPress Connect ofrece el enlace «Iniciar sesión en el CRM» de cada sitio.
-2. El usuario inicia sesión en el CRM y este emite un token opaco ligado a su cuenta, a la organización y a la integración.
-3. El CRM devuelve al sitio registrado; WordPress valida el token con `/api/connect/v1/me`, guarda la sesión en una cookie HttpOnly con un identificador aleatorio y el token cifrado en un transient temporal.
-4. El shortcode consulta `/api/connect/v1/overview` con `X-API-Key` y `X-Lumark-User-Token`. Los asesores ven solo sus registros asignados; los administradores ven toda la organización, incluidas las finanzas.
-5. WordPress nunca solicita, recibe ni almacena contraseñas del CRM.
+1. Cada persona inicia sesión en el CRM y genera su propia clave `lmkp1.…` en Ajustes → Conexiones → WordPress Panel CRM.
+2. En la página privada de WordPress, el usuario inicia sesión con su cuenta WordPress, pega la clave en el shortcode y la vincula.
+3. La clave se cifra en el metadato privado de ese usuario WordPress; no se guarda en una opción compartida del sitio.
+4. El shortcode envía la clave al endpoint de panel; los asesores ven registros asignados y los administradores ven la organización y las finanzas.
+5. La clave también funciona como credencial de solo lectura para inventario. WordPress nunca solicita, recibe ni almacena contraseñas del CRM.
 
 ## Registro de cambios
 
-### 2.8.0
-- Añade acceso individual con sesión emitida por el CRM (`[lumark_panel]`), sin contraseñas en WordPress.
-- Filtra el resumen por rol del usuario: asesores ven solo sus registros y administradores ven la organización completa.
+### 3.0.0
+- Unifica el panel CRM individual y la publicación de inventario en un solo plugin.
+- Acepta claves personales `lmkp1.…` para panel por usuario y lectura del inventario; conserva claves de integración `lmk1.…`.
+- Añade los shortcodes `[wppc_panel]` y `[lumark_panel]`.
 
 ### 2.7.0
 - Cambia el nombre visible del plugin a WordPress Connect y conserva el slug/protocolo existente para las instalaciones actuales.

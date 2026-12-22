@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name: WordPress Connect
+ * Plugin Name: WordPress Panel CRM
  * Plugin URI: https://lumarkpropiedades.com/
- * Description: Conecta varios inventarios Lumark CRM autorizados por sus dueños, con sincronización, webhooks firmados y diseño configurable.
- * Version: 2.8.0
+ * Description: Un plugin para publicar inventario Lumark CRM y mostrar el panel personal de cada usuario WordPress mediante una clave revocable.
+ * Version: 3.0.0
  * Requires at least: 6.4
  * Requires PHP: 8.1
  * License: MIT
@@ -12,26 +12,27 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('LUMARK_CONNECT_VERSION', '2.8.0');
+define('LUMARK_CONNECT_VERSION', '3.0.0');
 define('LUMARK_CONNECT_FILE', __FILE__);
 define('LUMARK_CONNECT_PATH', plugin_dir_path(__FILE__));
 define('LUMARK_CONNECT_URL', plugin_dir_url(__FILE__));
 
 require_once LUMARK_CONNECT_PATH . 'includes/class-lumark-permissions.php';
 require_once LUMARK_CONNECT_PATH . 'includes/class-lumark-client.php';
-require_once LUMARK_CONNECT_PATH . 'includes/class-lumark-session.php';
+require_once LUMARK_CONNECT_PATH . 'includes/class-wppc-client.php';
 require_once LUMARK_CONNECT_PATH . 'includes/class-lumark-sync.php';
 require_once LUMARK_CONNECT_PATH . 'includes/class-lumark-render.php';
 require_once LUMARK_CONNECT_PATH . 'includes/class-lumark-webhooks.php';
 require_once LUMARK_CONNECT_PATH . 'admin/class-lumark-admin.php';
 require_once LUMARK_CONNECT_PATH . 'public/class-lumark-shortcodes.php';
+require_once LUMARK_CONNECT_PATH . 'public/class-wppc-shortcodes.php';
 
 function lumark_connect_boot(): void {
     lumark_connect_upgrade_settings();
     Lumark_Connect_Admin::instance();
     Lumark_Connect_Shortcodes::instance();
     Lumark_Connect_Webhooks::instance();
-    Lumark_Connect_Session::instance();
+    Wppc_Shortcodes::instance();
 }
 add_action('plugins_loaded', 'lumark_connect_boot');
 
@@ -72,7 +73,7 @@ function lumark_connect_intervals(array $schedules): array {
     $seconds = max(60, (int) (Lumark_Connect_Permissions::settings()['sync_interval'] ?? 300));
     $schedules['lumark_connect'] = [
         'interval' => $seconds,
-        'display' => sprintf(__('WordPress Connect (%d s)', 'lumark-connect'), $seconds),
+        'display' => sprintf(__('WordPress Panel CRM (%d s)', 'lumark-connect'), $seconds),
     ];
     return $schedules;
 }

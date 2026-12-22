@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
@@ -26,10 +26,12 @@ const panelSettingsApi = read("src", "app", "api", "settings", "wordpress-panel-
 const handshake = read("src", "app", "api", "connect", "v1", "integrations", "route.ts");
 const integrationsUi = read("src", "components", "settings", "integrations-client.tsx");
 const client = read("plugin", "lumark-connect", "includes", "class-lumark-client.php");
-const session = read("plugin", "lumark-connect", "includes", "class-lumark-session.php");
 const shortcodes = read("plugin", "lumark-connect", "public", "class-lumark-shortcodes.php");
+const panelClient = read("plugin", "lumark-connect", "includes", "class-wppc-client.php");
+const panelShortcode = read("plugin", "lumark-connect", "public", "class-wppc-shortcodes.php");
 const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
 const boot = read("plugin", "lumark-connect", "lumark-connect.php");
+const buildScript = read("scripts", "build-wordpress-connect-plugin.mjs");
 const preview = read("public", "wordpress-connect-preview.html");
 const previewJs = read("public", "wordpress-connect-preview.js");
 
@@ -72,7 +74,7 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     expect(userTokenApi).toContain("Response.redirect(returnUrl.toString(), 302)");
     expect(userTokenApi).not.toContain("password");
     expect(panelSettingsApi).toContain("/api/connect/v1/panel");
-    expect(integrationsUi).toContain("/settings/wordpress-panel-crm");
+    expect(integrationsUi).toContain("<WordPressPanelCrmClient />");
     expect(panelSettingsApi).not.toContain("password");
     expect(preview).not.toContain('type="password"');
     expect(preview).toContain("Clave de acceso del CRM");
@@ -102,32 +104,36 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     expect(panelApi).toContain("getConnectOverview(user)");
   });
 
-  it("almacena la sesión del visitante en cookie HttpOnly sin contraseñas", () => {
+  it("usa una sola clave lmkp1 para inventario y panel, y conserva lmk1", () => {
     expect(client).toContain("X-Lumark-User-Token");
-    expect(client).toContain("public static function me(string $userToken): array");
-    expect(client).toContain("public static function overview(string $userToken): array");
-    expect(session).toContain("'httponly' => true");
-    expect(session).toContain("'samesite' => 'Lax'");
-    expect(session).toContain("Lumark_Connect_Client::protect($token)");
-    expect(session).toContain("str_starts_with($token, 'lmk_u_')");
-    expect(session).toContain("wp_safe_redirect(");
-    expect(session).not.toContain("password");
-    expect(boot).toContain("class-lumark-session.php");
-    expect(boot).toContain("Lumark_Connect_Session::instance()");
+    expect(client).toContain("str_starts_with($value, 'lmkp1.')");
+    expect(client).toContain("str_starts_with($value, 'lmk1.')");
+    expect(client).toContain("'user_token_cipher'");
+    expect(userAuth).toContain("const readOnlyPermissions");
+    expect(userAuth).toContain("eq(schema.connectUserToken.tokenHash, hashSecret(rawKey))");
+    expect(panelClient).toContain("update_user_meta($wpUserId, self::USER_META");
+    expect(panelClient).toContain("self::encrypt($parsed['key'])");
+    expect(panelClient).toContain("public static function connect_user(");
+    expect(panelShortcode).toContain("is_user_logged_in()");
+    expect(panelShortcode).toContain("add_shortcode('wppc_panel'");
+    expect(panelShortcode).toContain("add_shortcode('lumark_panel'");
+    expect(boot).toContain("class-wppc-client.php");
+    expect(boot).toContain("class-wppc-shortcodes.php");
+    expect(boot).not.toContain("Lumark_Connect_Session");
   });
 
   it("publica el shortcode del panel y la pestaña de acceso individual", () => {
-    expect(shortcodes).toContain("add_shortcode('lumark_panel'");
-    expect(shortcodes).toContain("Lumark_Connect_Session::login_url()");
-    expect(shortcodes).toContain("Lumark_Connect_Client::overview((string) $session['token'])");
-    expect(admin).toContain("'acceso' => 'Acceso individual'");
+    expect(panelShortcode).toContain("add_shortcode('lumark_panel'");
+    expect(admin).toContain("'acceso' => 'Panel CRM'");
     expect(admin).toContain("private function tab_acceso(): void");
-    expect(admin).toContain("[lumark_panel]");
+    expect(admin).toContain("[wppc_panel]");
   });
 
   it("incluye la clase de sesión en el ZIP distribuido", () => {
     const zip = unzipSync(new Uint8Array(readFileSync(path.join(ROOT, "public", "plugin", "lumark-connect.zip"))));
-    expect(zip["lumark-connect/includes/class-lumark-session.php"]).toBeDefined();
+    expect(zip["lumark-connect/includes/class-wppc-client.php"]).toBeDefined();
+    expect(zip["lumark-connect/public/class-wppc-shortcodes.php"]).toBeDefined();
+    expect(zip["lumark-connect/assets/wppc-panel.css"]).toBeDefined();
     expect(zip["lumark-connect/lumark-connect.php"]).toBeDefined();
   });
 
@@ -138,35 +144,36 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     expect(parsePanelKey("lmkp1.invalid")).toBeNull();
   });
 
-  it("liga WordPress Panel CRM al usuario de WordPress y no expone panel público", () => {
-    const panelPlugin = read("plugin", "wordpress-panel-crm", "includes", "class-wppc-client.php");
-    const panelShortcode = read("plugin", "wordpress-panel-crm", "public", "class-wppc-shortcodes.php");
-    const panelAdmin = read("plugin", "wordpress-panel-crm", "admin", "class-wppc-admin.php");
-    const buildScript = read("scripts", "build-wordpress-panel-crm-plugin.mjs");
-    expect(panelPlugin).toContain("lmkp1.");
-    expect(panelPlugin).toContain("X-Lumark-User-Token");
-    expect(panelPlugin).toContain("update_user_meta($wpUserId, self::USER_META");
-    expect(panelPlugin).toContain("self::encrypt($parsed['key'])");
+  it("incluye ambas funciones en el único plugin y shortcode panel privado por usuario", () => {
+    expect(panelClient).toContain("lmkp1.");
+    expect(panelClient).toContain("X-Lumark-User-Token");
+    expect(panelClient).toContain("update_user_meta($wpUserId, self::USER_META");
+    expect(panelClient).toContain("self::encrypt($parsed['key'])");
     expect(panelShortcode).toContain("add_shortcode('wppc_panel'");
     expect(panelShortcode).toContain("is_user_logged_in()");
-    expect(panelAdmin).toContain("add_options_page(");
+    expect(buildScript).toContain('"includes/class-wppc-client.php"');
     expect(buildScript).toContain('"public/class-wppc-shortcodes.php"');
+    expect(boot).toContain("Plugin Name: WordPress Panel CRM");
   });
 
-  it("muestra WordPress Panel CRM dentro de Ajustes → Conexiones", () => {
+  it("muestra una sola sección WordPress Panel CRM dentro de Ajustes → Conexiones", () => {
     const settingsNav = read("src", "components", "settings", "settings-nav.tsx");
     const nav = read("src", "config", "nav.ts");
     const page = read("src", "app", "(app)", "settings", "wordpress-panel-crm", "page.tsx");
     expect(settingsNav).toContain('label: "WordPress Panel CRM"');
-    expect(settingsNav).toContain("PANEL_CRM_TAB");
-    expect(nav).toContain('href: "/settings/wordpress-panel-crm", label: "WordPress Panel CRM"');
-    expect(page).toContain("WordPressPanelCrmClient");
+    expect(settingsNav).not.toContain("PANEL_CRM_TAB");
+    expect(settingsNav).toContain("tabs: [CONNECTIONS_TAB, CONNECT_TAB, ADVISOR_PORTALS_TAB, EMAIL_TAB]");
+    expect(nav).toContain('href: "/settings/integrations", label: "WordPress Panel CRM"');
+    expect(page).toContain('redirect("/settings/integrations")');
+    expect(integrationsUi).toContain("<WordPressPanelCrmClient />");
   });
 
-  it("incluye el ZIP independiente WordPress Panel CRM", () => {
-    const zip = unzipSync(new Uint8Array(readFileSync(path.join(ROOT, "public", "plugin", "wordpress-panel-crm.zip"))));
-    expect(zip["wordpress-panel-crm/wordpress-panel-crm.php"]).toBeDefined();
-    expect(zip["wordpress-panel-crm/includes/class-wppc-client.php"]).toBeDefined();
-    expect(zip["wordpress-panel-crm/public/class-wppc-shortcodes.php"]).toBeDefined();
+  it("distribuye solo un ZIP de plugin con shortcodes de inventario y panel", () => {
+    const zip = unzipSync(new Uint8Array(readFileSync(path.join(ROOT, "public", "plugin", "lumark-connect.zip"))));
+    expect(zip["lumark-connect/public/class-lumark-shortcodes.php"]).toBeDefined();
+    expect(zip["lumark-connect/public/class-wppc-shortcodes.php"]).toBeDefined();
+    expect(zip["lumark-connect/includes/class-wppc-client.php"]).toBeDefined();
+    expect(existsSync(path.join(ROOT, "scripts", "build-wordpress-panel-crm-plugin.mjs"))).toBe(false);
+    expect(existsSync(path.join(ROOT, "public", "plugin", "wordpress-panel-crm.zip"))).toBe(false);
   });
 });

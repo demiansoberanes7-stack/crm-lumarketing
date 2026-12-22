@@ -45,8 +45,7 @@ const EMAIL_TAB: Tab = { href: "/settings/email", label: "Correo" };
  */
 const CALENDAR_TAB: Tab = { href: "/settings/calendar", label: "Calendario" };
 
-const CONNECT_TAB: Tab = { href: "/settings/integrations", label: "WordPress Connect" };
-const PANEL_CRM_TAB: Tab = { href: "/settings/wordpress-panel-crm", label: "WordPress Panel CRM" };
+const CONNECT_TAB: Tab = { href: "/settings/integrations", label: "WordPress Panel CRM" };
 const WEBHOOKS_TAB: Tab = { href: "/settings/webhooks", label: "Webhooks" };
 const DIAGNOSTICS_TAB: Tab = { href: "/settings/diagnostics", label: "Diagnóstico" };
 const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza de Datos" };
@@ -78,7 +77,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false, navP
         },
         {
           label: "Conexiones",
-          tabs: [CONNECTIONS_TAB, CONNECT_TAB, PANEL_CRM_TAB, ADVISOR_PORTALS_TAB, EMAIL_TAB],
+          tabs: [CONNECTIONS_TAB, CONNECT_TAB, ADVISOR_PORTALS_TAB, EMAIL_TAB],
         },
         {
           label: "Operación",

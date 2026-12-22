@@ -12,7 +12,7 @@ import {
   CONNECT_DEFAULT_PERMISSIONS,
   CONNECT_DEFAULT_FIELDS,
 } from "@/lib/connect/contract";
-import { buildConnectionKey } from "@/lib/connect/connection-key";
+import { buildPanelKey } from "@/lib/connect/panel-key";
 import {
   createCredentials,
   normalizePermissions,
@@ -27,11 +27,12 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { getEnv } from "@/lib/env";
 import { getBusinessSettings } from "@/server/business-settings";
+import { createConnectUserToken } from "@/server/connect/user-auth";
 import { CONNECT_INVENTORY_TYPES, connectCatalogCategory } from "@/lib/connect/catalog";
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 
 export const dynamic = "force-dynamic";
-const LUMARK_CONNECT_PLUGIN_VERSION = "2.8.0";
+const LUMARK_CONNECT_PLUGIN_VERSION = "3.0.0";
 
 const createSchema = z.object({
   siteUrl: z.string().min(3).max(1024),
@@ -171,9 +172,9 @@ export const GET = withPermission("settings:access", async (session) => {
   const zipPath = path.join(process.cwd(), "public", "plugin", "lumark-connect.zip");
   const zipBytes = existsSync(zipPath) ? readFileSync(zipPath) : null;
   const plugin = {
-    name: "WordPress Connect",
+    name: "WordPress Panel CRM",
     version: LUMARK_CONNECT_PLUGIN_VERSION,
-    description: "Publica el inventario autorizado de Lumark CRM en WordPress.",
+    description: "Un plugin para publicar inventario y mostrar el panel CRM por usuario en WordPress.",
     requiresWordPress: "6.4+",
     requiresPHP: "8.1+",
     updatedAt: "2026-12-17",
@@ -181,8 +182,8 @@ export const GET = withPermission("settings:access", async (session) => {
     sha256: zipBytes ? createHash("sha256").update(zipBytes).digest("hex") : null,
     downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`,
     changelog: [
-      "Nombre visible WordPress Connect; protocolo anterior conservado para compatibilidad",
-      "Conexión con URL y API Key y descubrimiento automático",
+      "Plugin unificado WordPress Panel CRM; conserva el protocolo y los shortcodes anteriores",
+      "Una clave personal lmkp1 conecta el panel por rol y el inventario de solo lectura",
       "Webhooks autorregistrados y sincronización WP-Cron",
       "Panel progresivo y personalización visual",
     ],
@@ -254,13 +255,19 @@ export const POST = withPermission("settings:access", async (session, req: Reque
     permissions: normalizePermissions(permissions),
   });
   const crmUrl = getEnv().APP_BASE_URL.replace(/\/$/, "");
+  const panelToken = await createConnectUserToken({
+    organizationId: session.organizationId,
+    integrationId: id,
+    userId: session.userId,
+  });
+  if (!panelToken) return apiError(500, "panel_key_failed", "No se pudo crear la clave de acceso del sitio.");
   return Response.json({
     integration: publicIntegration({
       ...(await getDb().select().from(schema.connectIntegration).where(eq(schema.connectIntegration.id, id)).limit(1))[0]!,
     }),
     credentials: {
-      connectionKey: buildConnectionKey(crmUrl, creds.apiKey),
-      apiKey: creds.apiKey,
+      connectionKey: buildPanelKey(crmUrl, panelToken.token),
+      apiKey: panelToken.token,
       integrationId: publicId,
       apiBaseUrl: "/api/connect/v1",
       crmUrl,
@@ -397,12 +404,18 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
     expiresAt: d.expiresInDays ? new Date(Date.now() + d.expiresInDays * 86_400_000) : null,
   });
   const crmUrl = getEnv().APP_BASE_URL.replace(/\/$/, "");
+  const panelToken = await createConnectUserToken({
+    organizationId: session.organizationId,
+    integrationId: integration.id,
+    userId: session.userId,
+  });
+  if (!panelToken) return apiError(500, "panel_key_failed", "No se pudo crear la clave personal del sitio.");
   return Response.json({
     ok: true,
     credentials: {
-      connectionKey: buildConnectionKey(crmUrl, creds.apiKey),
-      apiKey: creds.apiKey,
-      keyPrefix: creds.apiKey.slice(0, 16),
+      connectionKey: buildPanelKey(crmUrl, panelToken.token),
+      apiKey: panelToken.token,
+      keyPrefix: panelToken.token.slice(0, 16),
     },
   }, { status: 201 });
 });

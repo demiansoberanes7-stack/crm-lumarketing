@@ -11,6 +11,7 @@ import {
 } from "@/lib/connect/contract";
 import { validateWebhookUrl } from "@/server/webhooks/url";
 import { parseConnectionKey } from "@/lib/connect/connection-key";
+import { parsePanelKey } from "@/lib/connect/panel-key";
 import { requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit, CONNECT_AUTH_RATE_LIMIT } from "@/lib/rate-limit";
 
@@ -82,7 +83,8 @@ export async function authenticateApiKey(
   // El plugin anterior guarda la clave de conexión completa en el campo de API
   // Key. Se acepta para no exigirle al sitio una actualización del plugin.
   const parsedKey = apiKey.startsWith("lmk1.") ? parseConnectionKey(apiKey) : null;
-  const rawKey = parsedKey?.k ?? apiKey;
+  const parsedPanelKey = apiKey.startsWith("lmkp1.") ? parsePanelKey(apiKey) : null;
+  const rawKey = parsedKey?.k ?? parsedPanelKey?.k ?? apiKey;
   if (!rawKey.startsWith("lmk_")) return null;
   const db = getDb();
   const keys = await db
@@ -100,7 +102,57 @@ export async function authenticateApiKey(
     )
     .limit(1);
   const key = keys[0];
-  if (!key) return null;
+  if (!key) {
+    // Una clave lmkp1/lmk_u personal también habilita el inventario público del
+    // sitio ligado a esa sesión. Nunca concede escritura: solo lectura del
+    // inventario y recepción de webhooks que ya concedió esa integración.
+    if (!rawKey.startsWith("lmk_u_")) return null;
+    const tokenRows = await db
+      .select()
+      .from(schema.connectUserToken)
+      .where(and(
+        eq(schema.connectUserToken.tokenHash, hashSecret(rawKey)),
+        isNull(schema.connectUserToken.revokedAt),
+        gt(schema.connectUserToken.expiresAt, new Date())
+      ))
+      .limit(1);
+    const token = tokenRows[0];
+    if (!token) return null;
+    const [integrationRows, memberRows] = await Promise.all([
+      db.select().from(schema.connectIntegration).where(scoped(
+        schema.connectIntegration.organizationId,
+        token.organizationId,
+        eq(schema.connectIntegration.id, token.integrationId),
+        eq(schema.connectIntegration.status, "activa")
+      )).limit(1),
+      db.select({ id: schema.member.id }).from(schema.member).where(scoped(
+        schema.member.organizationId,
+        token.organizationId,
+        eq(schema.member.userId, token.userId)
+      )).limit(1),
+    ]);
+    const integration = integrationRows[0];
+    if (!integration || !memberRows[0]) return null;
+    const readOnlyPermissions = new Set([
+      "inventory.read", "property.read", "photo.read", "price.read",
+      "features.read", "availability.read", "advisor.read", "webhook.receive",
+    ]);
+    const permissions = new Set(
+      (integration.permissions ?? []).filter((permission): permission is ConnectPermission =>
+        readOnlyPermissions.has(permission) && (CONNECT_PERMISSIONS as readonly string[]).includes(permission)
+      )
+    );
+    await db.update(schema.connectUserToken).set({ lastUsedAt: new Date() })
+      .where(eq(schema.connectUserToken.id, token.id));
+    return {
+      organizationId: token.organizationId,
+      integrationId: integration.id,
+      integrationName: integration.name,
+      permissions,
+      keyId: token.id,
+      siteUrl: integration.siteUrl,
+    };
+  }
   if (key.secretHash && (!apiSecret || hashSecret(apiSecret) !== key.secretHash)) return null;
 
   const rows = await db

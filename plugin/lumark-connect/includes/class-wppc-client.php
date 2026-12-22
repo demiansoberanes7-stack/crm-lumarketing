@@ -41,7 +41,7 @@ final class Wppc_Client {
             'headers' => [
                 'Accept' => 'application/json',
                 'X-Lumark-User-Token' => $token,
-                'User-Agent' => 'WordPressPanelCRM/' . WPPC_VERSION,
+                'User-Agent' => 'WordPressPanelCRM/' . LUMARK_CONNECT_VERSION,
             ],
             'timeout' => 15,
             'redirection' => 0,

@@ -18,6 +18,7 @@ final class Lumark_Connect_Client {
         }
         $base = rtrim((string) ($base ?? ($settings['crm_base_url'] ?? '')), '/');
         $key = (string) ($key ?? ($settings['api_key'] ?? ''));
+        if (($userToken === null || $userToken === '') && str_starts_with($key, 'lmk_u_')) $userToken = $key;
         if ($base === '' || ($useKey && $key === '')) {
             return self::error(__('Faltan URL del CRM o API Key.', 'lumark-connect'));
         }
@@ -68,13 +69,15 @@ final class Lumark_Connect_Client {
     }
 
     /**
-     * Clave de conexión de un solo campo: contiene la URL del CRM y la API Key.
-     * Acepta también la pareja URL + API Key de versiones anteriores.
+     * Clave de conexión de un solo campo: acepta lmk1 (inventario) y lmkp1
+     * (Panel CRM + lectura de inventario con la identidad/alcance del usuario).
      */
     public static function parse_connection_key(string $value): array {
         $value = trim($value);
-        if (str_starts_with($value, 'lmk1.')) {
-            $encoded = substr($value, 5);
+        $panelKey = str_starts_with($value, 'lmkp1.');
+        if ($panelKey || str_starts_with($value, 'lmk1.')) {
+            $prefixLength = $panelKey ? 6 : 5;
+            $encoded = substr($value, $prefixLength);
             $encoded = strtr($encoded, '-_', '+/');
             $encoded .= str_repeat('=', (4 - strlen($encoded) % 4) % 4);
             $json = base64_decode($encoded, true);
@@ -88,7 +91,8 @@ final class Lumark_Connect_Client {
             if ($url === '' || $key === '' || !self::valid_url($url)) {
                 return self::error(__('La clave de conexión no es válida.', 'lumark-connect'));
             }
-            return ['ok' => true, 'base' => $url, 'key' => $key, 'message' => ''];
+            if ($panelKey && !str_starts_with($key, 'lmk_u_')) return self::error(__('La clave de acceso no es válida.', 'lumark-connect'));
+            return ['ok' => true, 'base' => $url, 'key' => $key, 'user_token' => $panelKey ? $key : '', 'message' => ''];
         }
         return ['ok' => false, 'base' => '', 'key' => '', 'message' => ''];
     }
@@ -96,9 +100,11 @@ final class Lumark_Connect_Client {
     /** Handshake: cada clave crea o actualiza una instancia aislada en este sitio. */
     public static function connect(string $baseOrKey, string $keyOrBase = ''): array {
         $parsed = self::parse_connection_key($baseOrKey);
+        $userToken = '';
         if ($parsed['ok']) {
             $base = (string) $parsed['base'];
             $key = (string) $parsed['key'];
+            $userToken = (string) ($parsed['user_token'] ?? '');
         } elseif (self::valid_url(rtrim($keyOrBase, '/'))) {
             // Compatibilidad: el formulario anterior enviaba URL y API Key por separado.
             $base = rtrim($keyOrBase, '/');
@@ -109,7 +115,7 @@ final class Lumark_Connect_Client {
         }
         if ($base === '') return self::error(__('Introduce la clave de conexión.', 'lumark-connect'));
         if ($key === '') return self::error(__('Introduce la clave de conexión.', 'lumark-connect'));
-        $result = self::request('api/connect/v1/integrations', [], true, $base, $key);
+        $result = self::request('api/connect/v1/integrations', [], true, $base, $key, $userToken);
         if (!$result['ok']) return $result;
         $body = $result['body'];
             if (($body['protocol'] ?? '') !== 'lumark-connect' || empty($body['apiVersion'])) {
@@ -137,6 +143,7 @@ final class Lumark_Connect_Client {
             'public_id' => $publicId,
             'crm_base_url' => $base,
             'api_key_cipher' => self::protect($key),
+            'user_token_cipher' => $userToken !== '' ? self::protect($userToken) : (string) ($existing['user_token_cipher'] ?? ''),
             'crm_name' => sanitize_text_field((string) ($body['crm']['name'] ?? 'Lumark CRM')),
             'crm_organization_name' => sanitize_text_field((string) ($body['crm']['organizationName'] ?? '')),
             'crm_business_name' => sanitize_text_field((string) ($body['crm']['businessName'] ?? '')),
@@ -183,6 +190,11 @@ final class Lumark_Connect_Client {
                 'last_error' => '',
             ]);
         }
+        // Una clave personal lmkp1 también vincula automáticamente el panel
+        // para el usuario WordPress que está instalando/configurando el plugin.
+        if ($userToken !== '' && is_user_logged_in()) {
+            Wppc_Client::connect_user($baseOrKey, get_current_user_id());
+        }
         $result['message'] = sprintf(__('Conectado con %s · API %s', 'lumark-connect'),
             (string) ($body['crm']['name'] ?? 'Lumark CRM'), (string) $body['apiVersion']);
         $result['connection_id'] = $id;
@@ -204,6 +216,9 @@ final class Lumark_Connect_Client {
         } else {
             $connection['api_key'] = '';
         }
+        $connection['user_token'] = !empty($connection['user_token_cipher'])
+            ? self::unprotect((string) $connection['user_token_cipher'])
+            : (str_starts_with((string) ($connection['api_key'] ?? ''), 'lmk_u_') ? (string) $connection['api_key'] : '');
         return $connection;
     }
 

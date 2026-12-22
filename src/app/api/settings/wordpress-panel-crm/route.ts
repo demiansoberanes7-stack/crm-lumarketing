@@ -1,7 +1,7 @@
 import { desc, eq, gt, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { apiError } from "@/lib/api";
+import { apiError, requireAdvisorSettingsModule } from "@/lib/api";
 import { requireSession, UnauthorizedError } from "@/lib/auth/session";
 import { checkConnectRateLimit } from "@/server/connect/auth";
 import {
@@ -15,7 +15,7 @@ import { getEnv } from "@/lib/env";
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
-const PLUGIN_VERSION = "1.0.0";
+const PLUGIN_VERSION = "3.0.0";
 
 async function sessionOrResponse(): Promise<
   | { userId: string; organizationId: string; role: string }
@@ -33,6 +33,8 @@ async function sessionOrResponse(): Promise<
 export async function GET(): Promise<Response> {
   const session = await sessionOrResponse();
   if (session instanceof Response) return session;
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/integrations");
+  if (blocked) return blocked;
   const db = getDb();
   const [integrations, keys, userRows] = await Promise.all([
     db
@@ -93,7 +95,7 @@ export async function GET(): Promise<Response> {
     plugin: {
       name: "WordPress Panel CRM",
       version: PLUGIN_VERSION,
-      downloadUrl: `/plugin/wordpress-panel-crm.zip?v=${PLUGIN_VERSION}`,
+      downloadUrl: `/plugin/lumark-connect.zip?v=${PLUGIN_VERSION}`,
     },
     endpoint: "/api/connect/v1/panel",
     ttlMs: CONNECT_USER_TOKEN_TTL_MS,
@@ -107,6 +109,8 @@ export async function POST(req: Request): Promise<Response> {
   }
   const session = await sessionOrResponse();
   if (session instanceof Response) return session;
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/integrations");
+  if (blocked) return blocked;
   let integrationId = "";
   try {
     integrationId = String((await req.json())?.integrationId ?? "");
@@ -132,6 +136,8 @@ export async function POST(req: Request): Promise<Response> {
 export async function DELETE(req: Request): Promise<Response> {
   const session = await sessionOrResponse();
   if (session instanceof Response) return session;
+  const blocked = await requireAdvisorSettingsModule(session, "/settings/integrations");
+  if (blocked) return blocked;
   let integrationId = "";
   try {
     integrationId = String((await req.json())?.integrationId ?? "");

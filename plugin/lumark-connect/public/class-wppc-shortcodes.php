@@ -10,10 +10,11 @@ final class Wppc_Shortcodes {
 
     private function __construct() {
         add_shortcode('wppc_panel', [$this, 'panel']);
+        add_shortcode('lumark_panel', [$this, 'panel']);
     }
 
     private static function assets(): void {
-        wp_enqueue_style('wppc-panel', WPPC_URL . 'assets/wppc-panel.css', [], WPPC_VERSION);
+        wp_enqueue_style('wppc-panel', LUMARK_CONNECT_URL . 'assets/wppc-panel.css', [], LUMARK_CONNECT_VERSION);
     }
 
     private static function money($cents): string {
