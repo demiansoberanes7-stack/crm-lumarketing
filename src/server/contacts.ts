@@ -132,7 +132,8 @@ export type ContactSourceValue =
 
 export type CreateContactInput = {
   organizationId: string;
-  actorUserId: string;
+  /** null = alta automática (formulario web): no hay un miembro que la firme. */
+  actorUserId: string | null;
   name?: string;
   phone?: string;
   notes?: string;
@@ -283,7 +284,7 @@ export async function createContact(
     organizationId: input.organizationId,
     contactId: existingContact.id,
     stageId,
-    source: "dueno",
+    source: input.actorUserId ? "dueno" : "sistema",
     actorUserId: input.actorUserId,
   });
   if (!lead || "blocked" in lead) {

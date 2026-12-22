@@ -1,6 +1,16 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Versión: 1.4.0 → 1.5.0
+
+Cambios:
+  - Principio III "Multi-Tenancy Real" → EXPANDIDO: admite lecturas entre
+    organizaciones SOLO en módulos con ADR propio, apagados por defecto y
+    administrados por la instancia principal. Primer caso: ADR-003.
+
+Bump: MINOR — una instancia default conserva el aislamiento total.
+
+--- Informe anterior ---
 Versión: 1.3.0 → 1.4.0
 
 Cambios:
@@ -132,6 +142,9 @@ exigible y no cerrar la puerta a evoluciones.
 - El identificador de tenant (`organization_id`) es un parámetro de primer nivel en
   el modelo de datos y en la capa de acceso a datos, no un campo opcional añadido a
   posteriori. Toda tabla de dominio lo lleva NOT NULL e indexado org-first.
+- Cruzar organizaciones está PROHIBIDO salvo en un módulo opcional con ADR propio,
+  apagado por defecto, administrado solo desde la instancia principal y limitado a
+  datos ya publicados (ver ADR-003).
 
 **Rationale**: Multi-tenancy diseñado desde el inicio evita reescrituras costosas y
 hace cumplible el aislamiento del Principio I.
@@ -334,4 +347,4 @@ práctica, convención o preferencia; ante un conflicto, gana la constitución.
 - **Propagación**: al enmendar la constitución se revisan y, si procede, se actualizan
   las plantillas dependientes (plan, spec, tasks).
 
-**Version**: 1.4.0 | **Ratified**: 2026-07-09 | **Last Amended**: 2026-08-26
+**Version**: 1.5.0 | **Ratified**: 2026-07-09 | **Last Amended**: 2026-12-22

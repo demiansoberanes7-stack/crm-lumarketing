@@ -51,6 +51,10 @@ const envSchema = z.object({
   // Apagado por defecto (patrón ADR-001): sin la bandera, /inteligencia y
   // /api/intel/* responden 404. Ej.: INTEL=on
   INTEL: z.string().optional(),
+  // Monitoreo y Conexión Web (Multi-Instancia): entrega a sitios externos el
+  // inventario publicado de TODOS los negocios. Apagado por defecto (ADR-003).
+  // Ej.: GLOBAL_CHANNEL=on
+  GLOBAL_CHANNEL: z.string().optional(),
   // B4: transcripción de notas de voz. Apagada por defecto; el adaptador
   // acepta proveedores OpenAI-compatible cloud o self-hosted.
   TRANSCRIPTION: z.string().optional(),

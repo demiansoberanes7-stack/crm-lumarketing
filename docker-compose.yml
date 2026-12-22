@@ -48,6 +48,7 @@ services:
       # del servidor (editado a mano), así que levantar este archivo dejaba
       # /inteligencia y /api/intel/* en 404 sin explicación aparente.
       INTEL: ${INTEL:-}
+      GLOBAL_CHANNEL: ${GLOBAL_CHANNEL:-}
       BOT_API_KEY: ${BOT_API_KEY:-}
       AUTH_SMTP_HOST: ${AUTH_SMTP_HOST:-}
       AUTH_SMTP_PORT: ${AUTH_SMTP_PORT:-587}
