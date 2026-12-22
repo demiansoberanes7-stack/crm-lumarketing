@@ -1002,6 +1002,13 @@
       "when": 1798700000001,
       "tag": "0144_saas_backup_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1798700000002,
+      "tag": "0145_global_channel",
+      "breakpoints": true
     }
   ]
 }

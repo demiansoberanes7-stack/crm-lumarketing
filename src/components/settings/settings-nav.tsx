@@ -46,6 +46,8 @@ const EMAIL_TAB: Tab = { href: "/settings/email", label: "Correo" };
 const CALENDAR_TAB: Tab = { href: "/settings/calendar", label: "Calendario" };
 
 const CONNECT_TAB: Tab = { href: "/settings/integrations", label: "WordPress Panel CRM" };
+/** Solo para quien administra la instancia principal; lo decide el servidor en el layout. */
+const GLOBAL_CHANNEL_TAB: Tab = { href: "/settings/monitoreo-web", label: "Monitoreo y Conexión Web (Multi-Instancia)" };
 const WEBHOOKS_TAB: Tab = { href: "/settings/webhooks", label: "Webhooks" };
 const DIAGNOSTICS_TAB: Tab = { href: "/settings/diagnostics", label: "Diagnóstico" };
 const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza de Datos" };
@@ -58,7 +60,7 @@ const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza
  */
 const PERSONAL_CALENDAR_TAB: Tab = { href: "/settings/google", label: "Mi calendario" };
 
-export function SettingsNav({ owner = false, admin = false, agenda = false, navPreferences = EMPTY_NAV_PREFERENCES }: { owner?: boolean; admin?: boolean; agenda?: boolean; navPreferences?: NavPreferences }) {
+export function SettingsNav({ owner = false, admin = false, agenda = false, globalChannel = false, navPreferences = EMPTY_NAV_PREFERENCES }: { owner?: boolean; admin?: boolean; agenda?: boolean; globalChannel?: boolean; navPreferences?: NavPreferences }) {
   const pathname = usePathname();
   const activeTabRef = useRef<HTMLAnchorElement | null>(null);
 
@@ -103,6 +105,8 @@ export function SettingsNav({ owner = false, admin = false, agenda = false, navP
           tabs: agenda ? [PERSONAL_CALENDAR_TAB] : [],
         },
       ];
+
+  if (globalChannel) groups.push({ label: "Instancias", tabs: [GLOBAL_CHANNEL_TAB] });
 
   useEffect(() => {
     if (window.matchMedia("(max-width: 639px)").matches) {

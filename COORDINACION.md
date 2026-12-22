@@ -381,6 +381,12 @@ Reglas vigentes:
 - **Archivos nuevos principales:** `src/server/offers/*`, `src/app/api/ofertas/*`, `src/components/offers/offers-client.tsx`, `src/app/api/search/route.ts`, `src/server/expedientes/folders.ts`, `src/app/api/expedientes/carpetas/route.ts`, `src/server/rentas/schema.ts`, `src/server/catalog/code.ts`, `src/server/catalog/inventory-settings.ts`, y pruebas de notas, carpetas, ofertas/búsqueda e inventario.
 - **Verificación:** `db:guard`, `tsc --noEmit`, `eslint .`, `vitest run` (2062/2062) y `next build` OK; migraciones 0098 y 0099 aplicadas en la BD local.
 
+## Monitoreo y Conexión Web (Multi-Instancia)
+
+- Módulo opcional tras `GLOBAL_CHANNEL`: panel `/settings/monitoreo-web`, API `/api/lumark-connect/v1/{global-channel/inventory,team,clients,contacts}` y migración `0145_global_channel.sql`. Decisión en `docs/adr-003-canal-web-multi-instancia.md`.
+- Los datos del formulario web se guardan en la ficha del cliente y en una nota; no hay columnas nuevas en Clientes.
+- Verificación: `db:guard`, `typecheck`, `build`, `test:e2e:global-channel` OK. `test` y `lint` conservan los fallos que ya tenía `main` (4 pruebas de WordPress Connect y 1 aviso en `connect-user-session.test.ts`).
+
 ## Conflictos
 
 (sin conflictos)

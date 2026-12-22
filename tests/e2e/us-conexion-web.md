@@ -1,0 +1,20 @@
+# Guion E2E — Monitoreo y Conexión Web (Multi-Instancia)
+
+> Automatizado: `pnpm test:e2e:global-channel` contra la app viva, con
+> `GLOBAL_CHANNEL=on`, `ALLOW_SIGNUP=true` y una BD de pruebas **vacía**.
+
+1. Propietario y administrador de la principal abren
+   `/settings/monitoreo-web`. ✅ Miembros y otras instancias reciben 403.
+2. Crear una conexión. ✅ Clave y contraseña se ven una vez; la API no las
+   vuelve a entregar.
+3. Leer el inventario. ✅ Dos instancias, solo publicadas, precio en pesos, sin
+   datos del propietario. Contraseña incorrecta → 401.
+4. Quitar una propiedad y una instancia; agregar una sola propiedad de la
+   instancia quitada. ✅ El inventario lo refleja de inmediato.
+5. Enviar una solicitud de propiedad y una asesoría sin correo. ✅ La primera
+   llega a la instancia dueña; la segunda, a la principal.
+6. Reintentar el mismo envío, repetir teléfono y enviar cuatro a la vez.
+   ✅ Un solo cliente.
+7. Pausar → 403. Reactivar → 200. Regenerar contraseña → la anterior da 401.
+   Revocar → 403 y no se puede reactivar.
+8. Sin la bandera: rutas en 404 y la página muestra "no encontrada" (manual).

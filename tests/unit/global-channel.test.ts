@@ -1,0 +1,151 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  isOrganizationIncluded,
+  isPropertyIncluded,
+  isPublishedProperty,
+  propertySlug,
+  toChannelProperty,
+} from "@/lib/global-channel/property";
+import { channelLeadSchema, leadFicha, leadNote } from "@/lib/global-channel/lead";
+import {
+  createChannelKey,
+  extractChannelKey,
+  hashChannelPassword,
+  verifyChannelPassword,
+} from "@/server/global-channel/credentials";
+import { globalChannelEnabled } from "@/server/global-channel/flag";
+
+const product = {
+  id: "prod_AbC-12345678",
+  name: "Torre Ñandú 3",
+  price: 325_000_050,
+  currency: "MXN",
+  estado: "disponible",
+  description: "Vista al parque",
+  shortDescription: null,
+  longDescription: null,
+  caracteristicas: {
+    Operación: "Venta",
+    Recámaras: "3",
+    Baños: "2.5",
+    "Superficie de construcción": "1,250 m2",
+    Colonia: "Altozano",
+    Ciudad: "Morelia",
+    Propietario: "Nombre Privado",
+    "Observaciones internas": "acepta menos",
+  },
+};
+const opts = { crmBaseUrl: "https://crm.example.com", siteUrl: "https://web.example.com/" };
+
+describe("propiedad del canal", () => {
+  it("convierte centavos a pesos y lee la ficha con acentos", () => {
+    const result = toChannelProperty(product, ["/api/media/a.webp"], opts);
+    expect(result).toMatchObject({
+      precio: 3_250_000.5,
+      operacion: "Venta",
+      recamaras: 3,
+      banos: 2.5,
+      construccion_m2: 1250,
+      ubicacion: "Altozano, Morelia",
+      image: "https://crm.example.com/api/media/a.webp",
+      url: "https://web.example.com/propiedades.html?slug=torre-nandu-3-12345678",
+    });
+  });
+
+  it("no filtra datos internos de la ficha", () => {
+    const json = JSON.stringify(toChannelProperty(product, [], opts));
+    expect(json).not.toContain("Nombre Privado");
+    expect(json).not.toContain("acepta menos");
+  });
+
+  it("sin precio capturado entrega null, no cero", () => {
+    expect(toChannelProperty({ ...product, price: 0 }, [], opts).precio).toBeNull();
+  });
+
+  it("distingue el slug de propiedades homónimas", () => {
+    expect(propertySlug("Romano", "prod_aaaaaaaa")).not.toBe(propertySlug("Romano", "prod_bbbbbbbb"));
+  });
+
+  it.each([
+    ["inmueble", "disponible", true, true],
+    ["producto", "disponible", true, false],
+    ["inmueble", "vendido", true, false],
+    ["inmueble", "disponible", false, false],
+  ])("%s / %s / available=%s → publicada=%s", (tipo, estado, available, expected) => {
+    expect(isPublishedProperty({ id: "p", tipo, estado, available, caracteristicas: null })).toBe(expected);
+  });
+});
+
+describe("selección por instancia y propiedad", () => {
+  const rules = [
+    { organizationId: "a", productId: null, included: false },
+    { organizationId: "a", productId: "a1", included: true },
+    { organizationId: "b", productId: "b1", included: false },
+  ];
+  it("incluye todo lo que no tiene regla", () => {
+    expect(isOrganizationIncluded(rules, "nueva")).toBe(true);
+    expect(isPropertyIncluded(rules, "b", "b2")).toBe(true);
+  });
+  it("la propiedad manda sobre su instancia", () => {
+    expect(isPropertyIncluded(rules, "a", "a1")).toBe(true);
+    expect(isPropertyIncluded(rules, "a", "a2")).toBe(false);
+    expect(isPropertyIncluded(rules, "b", "b1")).toBe(false);
+  });
+});
+
+describe("lead del sitio", () => {
+  const base = { name: "Juan Pérez", phone: "55 1234 5678", leadType: "propiedad" as const };
+
+  it("agrega 52 a diez dígitos y acepta la asesoría sin correo", () => {
+    const lead = channelLeadSchema.parse({ ...base, leadType: "asesoria_gratuita", notes: "Crédito" });
+    expect(lead.phone).toBe("525512345678");
+    expect(lead.email).toBeNull();
+  });
+
+  it("rechaza teléfono corto, correo inválido y tipo desconocido", () => {
+    expect(channelLeadSchema.safeParse({ ...base, phone: "12345" }).success).toBe(false);
+    expect(channelLeadSchema.safeParse({ ...base, email: "no-es-correo" }).success).toBe(false);
+    expect(channelLeadSchema.safeParse({ ...base, leadType: "otro" }).success).toBe(false);
+  });
+
+  it("la ficha omite lo vacío para no borrar datos previos", () => {
+    const lead = channelLeadSchema.parse({ ...base, email: "Juan@Example.com", budget: "$3,000,000", creditType: "" });
+    expect(leadFicha(lead, "Romano")).toEqual({
+      email: "juan@example.com",
+      presupuesto: "$3,000,000",
+      propiedad_interes: "Romano",
+    });
+    expect(leadNote(lead, "Web", "Romano")).toContain("Propiedad de interés: Romano");
+  });
+});
+
+describe("credenciales", () => {
+  it("guarda huellas, nunca los valores", async () => {
+    const { key, keyHash, keyPrefix } = createChannelKey();
+    expect(key).toMatch(/^lmk_global_[a-f0-9]{48}$/);
+    expect(keyHash).not.toContain(key);
+    expect(key.startsWith(keyPrefix)).toBe(true);
+    const hash = await hashChannelPassword("contraseña-larga");
+    expect(hash).not.toContain("contraseña-larga");
+    expect(await verifyChannelPassword(hash, "contraseña-larga")).toBe(true);
+    expect(await verifyChannelPassword(hash, "otra")).toBe(false);
+    expect(await verifyChannelPassword(hash, "")).toBe(false);
+  });
+
+  it("lee la clave de ambos encabezados y descarta claves de otro tipo", () => {
+    expect(extractChannelKey(new Headers({ "x-channel-key": "lmk_global_a" }))).toBe("lmk_global_a");
+    expect(extractChannelKey(new Headers({ authorization: "Bearer lmk_global_b" }))).toBe("lmk_global_b");
+    expect(extractChannelKey(new Headers({ authorization: "Bearer lmk_live_c" }))).toBeNull();
+    expect(extractChannelKey(new Headers())).toBeNull();
+  });
+});
+
+describe("bandera", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("está apagada salvo valor explícito", () => {
+    vi.stubEnv("GLOBAL_CHANNEL", "");
+    expect(globalChannelEnabled()).toBe(false);
+    vi.stubEnv("GLOBAL_CHANNEL", "on");
+    expect(globalChannelEnabled()).toBe(true);
+  });
+});

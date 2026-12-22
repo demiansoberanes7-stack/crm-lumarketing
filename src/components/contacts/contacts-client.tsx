@@ -502,6 +502,7 @@ function noteSourceLabel(source: string): string {
   if (source === "ai" || source === "bot") return "IA";
   if (source === "sistema") return "Sistema";
   if (source === "legacy") return "Anterior";
+  if (source === "web") return "Sitio web";
   return "Manual";
 }
 

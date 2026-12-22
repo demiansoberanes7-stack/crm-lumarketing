@@ -4331,6 +4331,89 @@ export const connectAudit = pgTable(
   ]
 );
 
+/** Sitio externo conectado al inventario de TODOS los negocios (0145). */
+export const globalChannel = pgTable(
+  "global_channel",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    /** Siempre el negocio principal: es quien administra el canal. */
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    siteUrl: varchar("site_url", { length: 1024 }).notNull(),
+    keyPrefix: varchar("key_prefix", { length: 32 }).notNull(),
+    /** SHA-256 de la clave; el valor completo solo se muestra al crearla. */
+    keyHash: varchar("key_hash", { length: 64 }).notNull(),
+    /** scrypt (`better-auth/crypto`), nunca texto plano. */
+    passwordHash: varchar("password_hash", { length: 255 }).notNull(),
+    status: varchar("status", { length: 16 }).notNull().default("activo"),
+    lastSyncAt: timestamp("last_sync_at"),
+    lastOrigin: varchar("last_origin", { length: 255 }),
+    lastInstanceCount: integer("last_instance_count").notNull().default(0),
+    lastPropertyCount: integer("last_property_count").notNull().default(0),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    revokedAt: timestamp("revoked_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("global_channel_key_hash_uq").on(t.keyHash),
+    index("global_channel_org_idx").on(t.organizationId, t.createdAt),
+  ]
+);
+
+/**
+ * Selección del canal. Sin regla, todo entra. `product_id` NULL = regla del
+ * negocio completo; con producto, manda sobre la regla de su negocio.
+ */
+export const globalChannelRule = pgTable(
+  "global_channel_rule",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    /** El negocio al que aplica la regla (no el dueño del canal). */
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    channelId: varchar("channel_id", { length: 255 })
+      .notNull()
+      .references(() => globalChannel.id, { onDelete: "cascade" }),
+    productId: varchar("product_id", { length: 255 }).references(() => catalogProduct.id, { onDelete: "cascade" }),
+    included: boolean("included").notNull(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("global_channel_rule_org_uq").on(t.channelId, t.organizationId).where(sql`${t.productId} IS NULL`),
+    uniqueIndex("global_channel_rule_product_uq").on(t.channelId, t.productId).where(sql`${t.productId} IS NOT NULL`),
+  ]
+);
+
+/** Bitácora del canal: sincronizaciones, leads, rechazos y cambios del panel. */
+export const globalChannelEvent = pgTable(
+  "global_channel_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    channelId: varchar("channel_id", { length: 255 })
+      .notNull()
+      .references(() => globalChannel.id, { onDelete: "cascade" }),
+    action: varchar("action", { length: 40 }).notNull(),
+    statusCode: integer("status_code").notNull().default(200),
+    origin: varchar("origin", { length: 255 }),
+    detail: varchar("detail", { length: 500 }).notNull().default(""),
+    /** Id del envío que manda la web: un reintento no registra el lead dos veces. */
+    requestId: varchar("request_id", { length: 128 }),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("global_channel_event_request_uq").on(t.channelId, t.requestId).where(sql`${t.requestId} IS NOT NULL`),
+    index("global_channel_event_channel_idx").on(t.channelId, t.createdAt),
+  ]
+);
+
 export const contractDocument = pgTable(
   "contract_document",
   {

@@ -129,6 +129,10 @@ const prefixes = {
   connectUserToken: "cut",
   connectEvent: "cie",
   connectAudit: "cia",
+  // Monitoreo y Conexión Web (0145)
+  globalChannel: "gch",
+  globalChannelRule: "gcr",
+  globalChannelEvent: "gce",
   account: "acc",
   instanceAdminAudit: "iaud",
   // Ciclo comercial: vínculo cotización ↔ proyecto y orden de servicio
