@@ -43,7 +43,7 @@ export const siteSettingsSchema = z.object({
     privacidad: httpsUrl("Escribe la dirección completa del aviso de privacidad, con https://"),
   }).optional(),
   redes: z.array(z.object({
-    nombre: text(60).min(1),
+    nombre: text(60).min(1, "Cada red necesita un nombre."),
     url: optionalUrl("Escribe la dirección completa de cada red, con https://"),
   })).max(20).optional(),
   servicios: z.array(z.object({
