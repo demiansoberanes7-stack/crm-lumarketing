@@ -36,7 +36,7 @@ const bodySchema = catalogConfigSchema.extend({
   }).default({ facebook: "", instagram: "", tiktok: "" }),
   showProperties: z.boolean().default(true),
   showProducts: z.boolean().default(false),
-  photoPath: z.string().regex(/^advisor\/photo-advisor-[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/).nullable().default(null),
+  photoPath: z.string().regex(/^advisor\/(?:[a-f0-9]{16}\/)?photo-advisor-[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/).nullable().default(null),
   logoPath: z.string().regex(/^logo-advisor-[A-Za-z0-9_-]+\.(?:jpg|png)$/).nullable().default(null),
 });
 
@@ -69,7 +69,12 @@ export const GET = withPermission("settings:access", async (session) => {
     const portal = portalByUser.get(member.userId);
     return {
       ...member,
-      portal: portal ? { ...portal, webLinkTokenHash: undefined } : null,
+      portal: portal ? {
+        ...portal,
+        webLinkTokenHash: undefined,
+        photoUrl: portal.photoPath ? `/api/media/public/${session.organizationId}/${portal.photoPath}` : null,
+        logoUrl: portal.logoPath ? `/api/media/public/${session.organizationId}/${portal.logoPath}` : null,
+      } : null,
       config: config ? { ...config } : null,
       binding: binding ? {
         id: binding.id,

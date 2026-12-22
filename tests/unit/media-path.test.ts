@@ -106,6 +106,7 @@ describe("isPublicMediaPath", () => {
   it("publica el catálogo y el logo", () => {
     expect(isPublicMediaPath(["catalog", "abc123.png"])).toBe(true);
     expect(isPublicMediaPath(["advisor", "photo-advisor-abc123.jpg"])).toBe(true);
+    expect(isPublicMediaPath(["advisor", "0123456789abcdef", "photo-advisor-abc123.jpg"])).toBe(true);
     expect(isPublicMediaPath(["advisor", "logo-advisor-abc123.jpg"])).toBe(false);
     expect(isPublicMediaPath(["logo-zorro.png"])).toBe(true);
     expect(isPublicMediaPath(["logo-zorro.svg"])).toBe(true);
@@ -119,6 +120,8 @@ describe("isPublicMediaPath", () => {
     ["el favicon generado", ["favicon"]],
     ["una carpeta que empieza igual", ["catalogo", "abc.png"]],
     ["un logo anidado", ["nested", "logo-zorro.png"]],
+    ["una foto bajo un directorio de asesor no válido", ["advisor", "../../private", "photo-advisor-abc.jpg"]],
+    ["un adjunto bajo el directorio del asesor", ["advisor", "0123456789abcdef", "media_asset_123.jpg"]],
     ["nada", []],
   ])("NO publica %s", (_label, segments) => {
     expect(isPublicMediaPath(segments)).toBe(false);

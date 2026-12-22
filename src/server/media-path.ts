@@ -55,7 +55,10 @@ export function isPublicMediaPath(segments: string[]): boolean {
     return segments.length === 2;
   }
   if (segments[0] === "advisor") {
-    return segments.length === 2 && segments[1]!.startsWith("photo-");
+    if (segments.length === 2) return segments[1]!.startsWith("photo-");
+    return segments.length === 3
+      && /^[a-f0-9]{16}$/.test(segments[1]!)
+      && segments[2]!.startsWith("photo-");
   }
   return segments.length === 1 && segments[0]!.startsWith("logo-");
 }

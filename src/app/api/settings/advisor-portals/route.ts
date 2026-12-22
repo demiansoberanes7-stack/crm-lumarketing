@@ -14,7 +14,7 @@ const portalSchema = z.object({
   headline: z.string().trim().min(1).max(120),
   subtitle: z.string().trim().max(240),
   description: z.string().trim().max(1200),
-  photoPath: z.string().regex(/^advisor\/photo-advisor-[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/).nullable(),
+  photoPath: z.string().regex(/^advisor\/(?:[a-f0-9]{16}\/)?photo-advisor-[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/).nullable(),
   logoPath: z.string().regex(/^logo-advisor-[A-Za-z0-9_-]+\.(?:jpg|png)$/).nullable(),
   websiteOrigin: z.string().trim().max(255),
   whatsappNumber: z.string().max(24),

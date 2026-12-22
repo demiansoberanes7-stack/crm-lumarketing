@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +18,9 @@ type Portal = {
   subtitle: string;
   description: string;
   photoPath: string | null;
+  photoUrl: string | null;
   logoPath: string | null;
+  logoUrl: string | null;
   whatsappNumber: string;
   whatsappMessage: string;
   displayName: string | null;
@@ -48,7 +51,9 @@ const emptyPortal = (member: Member): Portal => ({
   subtitle: "Encuentra tu próxima propiedad con asesoría personalizada.",
   description: "Explora las propiedades disponibles y contáctame para conocer más.",
   photoPath: null,
+  photoUrl: null,
   logoPath: null,
+  logoUrl: null,
   whatsappNumber: "",
   whatsappMessage: "Hola, me interesa {producto} ({codigo}).",
   displayName: member.name || member.email,
@@ -119,16 +124,28 @@ export function AdvisorPortalsClient() {
     if (!file) return;
     setBusy(true); setError(""); setNotice("");
     const formData = new FormData();
+    const targetUserId = userId;
     formData.set("kind", kind);
+    formData.set("userId", targetUserId);
     formData.set("file", file);
     const response = await fetch("/api/settings/advisor-portals/media", { method: "POST", body: formData }).catch(() => null);
-    const data = await response?.json().catch(() => null) as { path?: string; error?: { message?: string } } | null;
+    const data = await response?.json().catch(() => null) as { path?: string; url?: string; error?: { message?: string } } | null;
     setBusy(false);
     if (!response?.ok || !data?.path) {
       setError(apiMessage(data, "No se pudo subir la imagen."));
       return;
     }
-    updatePortal(kind === "photo" ? { photoPath: data.path } : { logoPath: data.path });
+    setMembers((current) => current.map((member) => member.userId === targetUserId
+      ? {
+          ...member,
+          portal: {
+            ...(member.portal ?? emptyPortal(member)),
+            ...(kind === "photo"
+              ? { photoPath: data.path!, photoUrl: data.url ?? null }
+              : { logoPath: data.path!, logoUrl: data.url ?? null }),
+          },
+        }
+      : member));
     setNotice("Imagen cargada. Guarda o publica la web para aplicarla.");
   }
 
@@ -282,8 +299,26 @@ export function AdvisorPortalsClient() {
       <div className="space-y-1"><Label htmlFor="public-email">Correo público</Label><Input id="public-email" type="email" value={portal.publicEmail ?? ""} onChange={(event) => updatePortal({ publicEmail: event.target.value })} /></div>
       <div className="space-y-1"><Label htmlFor="phone">Teléfono</Label><Input id="phone" type="tel" value={portal.phone ?? ""} onChange={(event) => updatePortal({ phone: event.target.value })} /></div>
       <div className="space-y-1 sm:col-span-2"><Label htmlFor="visit-address">Dirección para “Visítanos”</Label><Input id="visit-address" value={portal.visitAddress ?? ""} maxLength={255} onChange={(event) => updatePortal({ visitAddress: event.target.value })} placeholder="Ciudad, estado o domicilio de atención" /></div>
-      <label className="space-y-1 text-sm"><span className="block font-medium">Fotografía</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void upload("photo", event.target.files?.[0])} className="block w-full text-xs" /></label>
-      <label className="space-y-1 text-sm"><span className="block font-medium">Logotipo</span><input type="file" accept="image/jpeg,image/png" onChange={(event) => void upload("logo", event.target.files?.[0])} className="block w-full text-xs" /></label>
+      <div className="space-y-2 text-sm">
+        <span className="block font-medium">Fotografía de {portal.displayName || selected.name}</span>
+        {portal.photoUrl ? (
+          <Image src={portal.photoUrl} alt={`Fotografía de ${portal.displayName || selected.name}`} width={112} height={112} unoptimized className="h-28 w-28 rounded-lg border object-cover" />
+        ) : (
+          <div className="grid h-28 w-28 place-items-center rounded-lg border border-dashed bg-subtle px-2 text-center text-xs text-text-3">Sin fotografía cargada</div>
+        )}
+        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void upload("photo", file); }} className="block w-full text-xs" />
+        {portal.photoPath && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => updatePortal({ photoPath: null, photoUrl: null })}>Quitar foto de esta web</Button>}
+      </div>
+      <div className="space-y-2 text-sm">
+        <span className="block font-medium">Logotipo de {portal.displayName || selected.name}</span>
+        {portal.logoUrl ? (
+          <Image src={portal.logoUrl} alt={`Logotipo de ${portal.displayName || selected.name}`} width={160} height={80} unoptimized className="h-20 max-w-40 rounded-lg border bg-white object-contain p-2" />
+        ) : (
+          <div className="grid h-20 w-40 place-items-center rounded-lg border border-dashed bg-subtle text-xs text-text-3">Sin logotipo cargado</div>
+        )}
+        <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void upload("logo", file); }} className="block w-full text-xs" />
+        {portal.logoPath && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => updatePortal({ logoPath: null, logoUrl: null })}>Quitar logotipo de esta web</Button>}
+      </div>
       <div className="space-y-1 sm:col-span-2"><Label htmlFor="bio">Breve biografía</Label><Textarea id="bio" rows={3} value={portal.bio ?? ""} onChange={(event) => updatePortal({ bio: event.target.value })} /></div>
       <div className="sm:col-span-2"><p className="mb-2 text-sm font-medium">Conecta · redes sociales</p><div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1"><Label htmlFor="social-facebook">Facebook</Label><Input id="social-facebook" type="url" value={portal.socialLinks?.facebook ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, facebook: event.target.value } })} placeholder="https://facebook.com/tu-pagina" /></div>
