@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
   Building2,
+  CircleAlert,
   DollarSign,
   FileText,
   Factory,
