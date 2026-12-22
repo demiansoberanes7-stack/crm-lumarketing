@@ -148,6 +148,8 @@ export function IntegrationsClient() {
   const [state, setState] = useState<State | null>(null);
   const [siteUrl, setSiteUrl] = useState("");
   const [credentials, setCredentials] = useState<Credentials | null>(null);
+  const [editingSiteId, setEditingSiteId] = useState<string | null>(null);
+  const [editingSiteUrl, setEditingSiteUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -210,6 +212,11 @@ export function IntegrationsClient() {
     setNotice(`${label} copiada al portapapeles.`);
   }
 
+  function beginEditSite(integration: Integration) {
+    setEditingSiteId(integration.id);
+    setEditingSiteUrl(integration.siteUrl);
+  }
+
   return (
     <div data-module="lumark-connect" className="space-y-6 pb-10">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -268,7 +275,7 @@ export function IntegrationsClient() {
                   type="url"
                   value={siteUrl}
                   onChange={(event) => setSiteUrl(event.target.value)}
-                  placeholder="https://lumarkpropiedades.com"
+                  placeholder="https://tu-dominio-wordpress.com"
                   className="w-full rounded-sm border bg-background px-3 py-2"
                 />
               </label>
@@ -316,7 +323,28 @@ export function IntegrationsClient() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="flex items-center gap-2 font-semibold"><Globe2 size={16} /> {integration.name}</p>
-                          <p className="truncate text-sm text-text-2">{integration.siteUrl.replace(/\/$/, "")}</p>
+                          {editingSiteId === integration.id ? (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <input
+                                type="url"
+                                value={editingSiteUrl}
+                                onChange={(event) => setEditingSiteUrl(event.target.value)}
+                                className="min-w-[18rem] flex-1 rounded-sm border bg-background px-3 py-1.5 text-sm"
+                                aria-label="URL del sitio WordPress"
+                              />
+                              <button
+                                type="button"
+                                disabled={busy || !editingSiteUrl.trim()}
+                                onClick={() => void request("PATCH", { integrationId: integration.id, siteUrl: editingSiteUrl.trim() }, "URL del sitio actualizada.").then((result) => {
+                                  if (result) setEditingSiteId(null);
+                                })}
+                                className="rounded-sm bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+                              >Guardar URL</button>
+                              <button type="button" onClick={() => setEditingSiteId(null)} className="rounded-sm border px-3 py-1.5 text-sm">Cancelar</button>
+                            </div>
+                          ) : (
+                            <p className="truncate text-sm text-text-2">{integration.siteUrl.replace(/\/$/, "")}</p>
+                          )}
                         </div>
                         <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-accent text-text-2">{integration.status}</span>
                       </div>
@@ -326,6 +354,9 @@ export function IntegrationsClient() {
                         <span>Sync: {fmt(integration.lastSyncAt)}</span>
                       </div>
                         <div className="mt-3 flex flex-wrap gap-2">
+                          {editingSiteId !== integration.id ? (
+                            <button type="button" disabled={busy} onClick={() => beginEditSite(integration)} className="rounded-sm border px-3 py-1.5 text-sm">Cambiar URL</button>
+                          ) : null}
                           {integration.status !== "revocada" ? (
                             <>
                               <button

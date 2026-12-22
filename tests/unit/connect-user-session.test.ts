@@ -29,6 +29,7 @@ const client = read("plugin", "lumark-connect", "includes", "class-lumark-client
 const shortcodes = read("plugin", "lumark-connect", "public", "class-lumark-shortcodes.php");
 const panelClient = read("plugin", "lumark-connect", "includes", "class-wppc-client.php");
 const panelShortcode = read("plugin", "lumark-connect", "public", "class-wppc-shortcodes.php");
+const panelUi = read("src", "components", "settings", "wordpress-panel-crm-client.tsx");
 const admin = read("plugin", "lumark-connect", "admin", "class-lumark-admin.php");
 const boot = read("plugin", "lumark-connect", "lumark-connect.php");
 const buildScript = read("scripts", "build-wordpress-connect-plugin.mjs");
@@ -166,6 +167,9 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     expect(nav).toContain('href: "/settings/integrations", label: "WordPress Panel CRM"');
     expect(page).toContain('redirect("/settings/integrations")');
     expect(integrationsUi).toContain("<WordPressPanelCrmClient />");
+    expect(integrationsUi).toContain("Cambiar URL");
+    expect(integrationsUi).not.toContain("lumarkpropiedades.com");
+    expect(panelUi).not.toContain("<Download");
   });
 
   it("distribuye solo un ZIP de plugin con shortcodes de inventario y panel", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Download, Globe2, KeyRound, ShieldCheck } from "lucide-react";
+import { Copy, Globe2, KeyRound, ShieldCheck } from "lucide-react";
 
 type Integration = { id: string; publicId: string; name: string; siteUrl: string };
 type PanelKey = {
@@ -132,9 +132,6 @@ export function WordPressPanelCrmClient() {
               Tu cuenta: <strong>{state.user.name}</strong> · {state.user.scope === "admin" ? "Administrador · toda la organización" : "Asesor · solo tus datos"}
             </p>
           </div>
-          <a href={state.plugin.downloadUrl} download className="inline-flex items-center gap-2 rounded-sm border px-3 py-2 text-sm font-semibold">
-            <Download size={15} /> Descargar plugin {state.plugin.name}
-          </a>
         </div>
 
         {state.integrations.length === 0 ? (
@@ -152,7 +149,7 @@ export function WordPressPanelCrmClient() {
                   className="w-full rounded-sm border bg-background px-3 py-2"
                 >
                   {state.integrations.map((i) => (
-                    <option key={i.id} value={i.id}>{i.name} · {i.siteUrl}</option>
+                    <option key={i.id} value={i.id}>{i.name}</option>
                   ))}
                 </select>
               </label>

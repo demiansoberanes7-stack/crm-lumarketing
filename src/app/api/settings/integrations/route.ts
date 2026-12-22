@@ -289,7 +289,18 @@ export const PATCH = withPermission("settings:access", async (session, req: Requ
   const set: Record<string, unknown> = { updatedAt: new Date() };
   if (d.name) set.name = d.name;
   if (d.siteUrl) {
-    try { set.siteUrl = parseDomain(d.siteUrl).toString(); }
+    try {
+      const nextSiteUrl = parseDomain(d.siteUrl).toString();
+      set.siteUrl = nextSiteUrl;
+      if (nextSiteUrl !== current.siteUrl) {
+        // The old webhook points to the previous WordPress domain. Force the
+        // unified plugin to reconnect instead of silently delivering nowhere.
+        set.webhookUrl = null;
+        set.webhookSecretCipher = null;
+        set.webhookSecretIv = null;
+        set.webhookSecretTag = null;
+      }
+    }
     catch (err) { return apiError(422, "invalid_site", err instanceof Error ? err.message : "Dominio inválido"); }
   }
   if (d.description !== undefined) set.description = d.description;
