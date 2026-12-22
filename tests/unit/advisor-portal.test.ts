@@ -11,7 +11,7 @@ describe("advisor portal public links", () => {
     expect(path).toBe("/c/org_abc123--maria-jose-lopez");
     expect(parseAdvisorPortalPath("org_abc123--maria-jose-lopez")).toEqual({ organizationId: "org_abc123", slug: "maria-jose-lopez" });
     expect(parseAdvisorPortalPath("org_abc123--axel-soberanes-4ugEtZ")).toEqual({ organizationId: "org_abc123", slug: "axel-soberanes-4ugetz" });
-    expect(advisorCatalogPublicOrigin("https://crm.lumarketing.digital")).toBe("https://catalogos.crm.lumarketing.digital");
+    expect(advisorCatalogPublicOrigin("https://crm.lumarketing.digital")).toBe("https://crm.lumarketing.digital");
     expect(advisorCatalogPublicOrigin("http://localhost:3100")).toBe("http://localhost:3100");
     expect(parseAdvisorPortalPath("../../secret")).toBeNull();
   });
@@ -71,7 +71,8 @@ describe("advisor portal public links", () => {
     expect(frame).toContain("/advisor-web-template/index.html?catalog=");
     expect(template).toContain("catalogUrl");
     expect(template).toContain("snapshot.properties");
-    expect(template).toContain("snapshot.advisor?.photoUrl");
+    expect(template).toContain("hero.src = 'assets/hero-person.png'");
+    expect(template).not.toContain("snapshot.advisor?.photoUrl");
     expect(template).not.toContain("watsi-tab");
     expect(templateHtml).not.toContain("Propiedades</button>");
     expect(templateCss).toContain("border-radius: 0 !important");

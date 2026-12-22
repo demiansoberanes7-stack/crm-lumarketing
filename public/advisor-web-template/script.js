@@ -42,7 +42,7 @@ if (invGrid && catalogUrl) {
       const footerLogo = document.querySelector('[data-footer-logo]');
       if (footerLogo && snapshot.branding?.logoUrl) footerLogo.src = snapshot.branding.logoUrl;
       const hero = document.querySelector('[data-business-hero]');
-      if (hero) hero.src = snapshot.advisor?.photoUrl || 'assets/hero-person.png';
+      if (hero) hero.src = 'assets/hero-person.png';
       const advisor = document.querySelector('[data-advisor-name]');
       if (advisor) advisor.textContent = advisorName;
       const advisorFooterName = document.querySelector('[data-advisor-name-footer]');

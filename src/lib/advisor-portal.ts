@@ -38,9 +38,6 @@ export function advisorLandingPath(advisorSlug: string): string {
 export function advisorCatalogPublicOrigin(currentOrigin: string): string {
   try {
     const url = new URL(currentOrigin);
-    if (url.hostname.toLowerCase() === "crm.lumarketing.digital") {
-      url.hostname = "catalogos.crm.lumarketing.digital";
-    }
     return url.origin;
   } catch {
     return currentOrigin;
