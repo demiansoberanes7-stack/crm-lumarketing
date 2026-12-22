@@ -293,7 +293,7 @@ export async function queryDashboard(
             and (next_event.occurred_at, next_event.id) > (event.occurred_at, event.id)
           order by next_event.occurred_at, next_event.id limit 1
         ) following on true
-        where ${scope(schema.leadStageEvent)} and lead.archived_at is null
+        where event.organization_id = ${orgId} and lead.archived_at is null
           and following.occurred_at > event.occurred_at
           and following.occurred_at >= ${localFrom} and following.occurred_at <= ${localNow}
           ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
