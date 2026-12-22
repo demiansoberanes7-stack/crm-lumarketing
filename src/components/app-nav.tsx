@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Cat, Crown, Dog, PanelLeftClose, PanelLeftOpen, PawPrint, X } from "lucide-react";
+import { Cat, Crown, Dog, PawPrint, X } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import { cn, initials } from "@/lib/utils";
 import { signOut } from "@/lib/auth/client";
@@ -90,7 +90,6 @@ export function AppNav({
   projectTaskCounts,
   open = false,
   collapsed,
-  onToggleCollapsed,
   onClose,
 }: {
   branding: Branding;
@@ -119,7 +118,6 @@ export function AppNav({
   open?: boolean;
   /** Preferencia de rail expandido/colapsado, compartida con el botón global. */
   collapsed: boolean;
-  onToggleCollapsed: () => void;
   onClose?: () => void;
 }) {
   const pathname = usePathname();
@@ -136,11 +134,6 @@ export function AppNav({
    * `<aside>`, no en el renglón, porque el `nav` ahora tiene scroll.
    */
   const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
-  function toggleCollapsed() {
-    onToggleCollapsed();
-    setTip(null);
-  }
-
   function showTip(target: HTMLElement, label: string) {
     if (!collapsed) return;
     const aside = asideRef.current;
@@ -233,20 +226,6 @@ export function AppNav({
             <span className={cn("truncate text-[13px] font-semibold text-text-2", collapsed && "lg:hidden")}>{branding.name}</span>
           )}
         </Link>
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          aria-label={collapsed ? "Mostrar etiquetas del menú" : "Ocultar el menú lateral"}
-          aria-pressed={collapsed}
-          title={collapsed ? "Mostrar etiquetas" : "Ocultar menú"}
-          className="ml-auto hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-3 transition-colors hover:bg-accent hover:text-foreground lg:flex"
-        >
-          {collapsed ? (
-            <PanelLeftOpen className="h-[17px] w-[17px]" strokeWidth={1.8} />
-          ) : (
-            <PanelLeftClose className="h-[17px] w-[17px]" strokeWidth={1.8} />
-          )}
-        </button>
       </div>
 
       {/* Nav: en escritorio es la única región con scroll del lateral (ventanas

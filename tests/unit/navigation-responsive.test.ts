@@ -15,7 +15,7 @@ describe("navegación global responsiva", () => {
     expect(shell).toContain("collapsed={navCollapsed}");
     expect(header).toContain('aria-label={navOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"}');
     expect(header).toContain('aria-label={navCollapsed ? "Abrir menú lateral" : "Contraer menú lateral"}');
-    expect(nav).toContain("onToggleCollapsed");
+    expect(nav).not.toContain("onToggleCollapsed");
   });
 
   it("Expedientes aplica márgenes y presenta una sola vista a la vez en móvil", () => {

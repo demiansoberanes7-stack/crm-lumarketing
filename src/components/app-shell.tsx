@@ -159,7 +159,6 @@ export function AppShell({
         projectTaskCounts={projectTaskCounts}
         open={navOpen}
         collapsed={navCollapsed}
-        onToggleCollapsed={toggleCollapsedNavigation}
         onClose={() => setNavOpen(false)}
       />
 
