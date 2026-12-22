@@ -10,7 +10,6 @@ import {
   CalendarCheck,
   CircleAlert,
   DollarSign,
-  FileText,
   Factory,
   Handshake,
   ListTodo,
@@ -31,7 +30,6 @@ import {
   AreaChartCard,
   BarChartCard,
   FunnelChart,
-  HorizontalBarChart,
   PieChartCard,
   StackedBarChart,
 } from "./charts";
@@ -41,6 +39,31 @@ import {
 // bundle inicial no arrastra la librería de gráficas.
 const OpsOverview = dynamic(() => import("./ops-overview").then((m) => m.OpsOverview), { ssr: false });
 const MarketingIntegrationsSection = dynamic(() => import("./marketing-integrations-section").then((m) => m.MarketingIntegrationsSection), { ssr: false });
+
+/** Hasta 7 etapas con color propio; el resto se agrupa para no repetir tonos. */
+const STREAM_MAX_STAGES = 7;
+
+function buildStageStream(rows: { week: string; stage: string; count: number }[]) {
+  const totals = new Map<string, number>();
+  for (const row of rows) totals.set(row.stage, (totals.get(row.stage) ?? 0) + row.count);
+  const ranked = [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const top = ranked.slice(0, STREAM_MAX_STAGES).map(([stage]) => stage);
+  const keep = new Set(top);
+  const hasOther = ranked.length > STREAM_MAX_STAGES;
+  const stages = hasOther ? [...top, "Otras etapas"] : top;
+  const weeks = [...new Set(rows.map((row) => row.week))].sort();
+  const data = weeks.map((week) => {
+    const point: Record<string, string | number> = { semana: week.slice(5) };
+    for (const stage of stages) point[stage] = 0;
+    for (const row of rows) {
+      if (row.week !== week) continue;
+      const stage = keep.has(row.stage) ? row.stage : "Otras etapas";
+      point[stage] = (point[stage] as number) + row.count;
+    }
+    return point;
+  });
+  return { data, stages };
+}
 
 /** Sección por departamento, con el mismo estilo de tarjetas y paneles del bloque superior. */
 function Department({ title, icon, origin, children }: {
@@ -117,7 +140,8 @@ interface DashboardData {
     lossReasons: { name: string; count: number }[];
     avgDaysByStage: { name: string; avg_days: number; records: number; approximate_records: number }[];
   };
-  pipelineByStage: { name: string; count: number }[];
+  pipelineSummary: { total: number; active: number; won: number };
+  stageStream: { week: string; stage: string; count: number }[];
   customerSources: { name: string; count: number }[];
   googleBusiness: { locations: number; reviews: number; averageRating: number | null; newReviews: number; unansweredReviews: number };
   email: { accounts: number; unread: number; received: number; sent: number };
@@ -206,6 +230,7 @@ export function DashboardClient({ userName }: { userName: string }) {
   const waitingHint = data.attention.oldestWaitingMinutes == null
     ? "Sin conversaciones esperando respuesta"
     : `Más antigua: ${Math.floor(data.attention.oldestWaitingMinutes / 60)} h ${Math.round(data.attention.oldestWaitingMinutes % 60)} min`;
+  const stream = buildStageStream(data.stageStream);
   return (
     <DashboardCurrencyProvider value={{ currency, usdMxnRate: data.usdMxnRate, formatCurrency: formatMoney }}>
     <div className="flex h-full flex-col overflow-y-auto">
@@ -317,10 +342,10 @@ export function DashboardClient({ userName }: { userName: string }) {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Metric icon={<Users className="h-4 w-4" />} label="Prospectos nuevos" value={String(data.contacts.prospectsNewThisPeriod)} hint="en el período" />
             <Metric icon={<TrendingUp className="h-4 w-4" />} label="Pipeline" value={formatMoney(data.quotes.pipelineValue)} hint="cotizaciones abiertas" />
-            <Metric icon={<FileText className="h-4 w-4" />} label="Ofertas abiertas" value={String(data.offers.negotiating)} hint={`${data.offers.accepted} aceptadas · ${data.offers.rejected} rechazadas`} />
-            <Metric icon={<Handshake className="h-4 w-4" />} label="Conversión de ofertas" value={formatPercent(data.quotes.approvalRate)} hint={`${data.quotes.approved} aprobadas de ${data.quotes.sent} enviadas`} />
+            <Metric icon={<Users className="h-4 w-4" />} label="Leads activos" value={String(data.pipelineSummary.active)} hint={`de ${data.pipelineSummary.total} leads en Prospectos`} />
+            <Metric icon={<Handshake className="h-4 w-4" />} label="Conversión de pipeline" value={data.pipelineSummary.total ? `${((data.pipelineSummary.won / data.pipelineSummary.total) * 100).toFixed(1)}%` : "Sin datos"} hint={`${data.pipelineSummary.won} ganados de ${data.pipelineSummary.total} leads`} />
           </div>
-          <div className="grid gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-2">
             <Panel title="Cotizaciones por período" subtitle="Enviadas y aprobadas">
               {data.quotes.byMonth.some((row) => row.sent > 0 || row.approved > 0) ? (
                 <AreaChartCard data={data.quotes.byMonth.map((row) => ({ mes: row.month.slice(5), Enviadas: row.sent, Aprobadas: row.approved }))} xKey="mes" yKeys={["Enviadas", "Aprobadas"]} height={236} />
@@ -329,12 +354,12 @@ export function DashboardClient({ userName }: { userName: string }) {
             <Panel title="Embudo comercial" subtitle="De prospecto a cierre">
               <FunnelChart data={data.funnels.commercial} height={236} />
             </Panel>
-            <Panel title="Pipeline por etapa" subtitle="Prospectos activos por etapa">
-              {data.pipelineByStage.length ? (
-                <HorizontalBarChart data={data.pipelineByStage.map((row) => ({ etapa: row.name, Tratos: row.count }))} yKey="etapa" xKey="Tratos" height={236} />
-              ) : <p className="py-10 text-center text-sm text-muted-foreground">Sin prospectos en el pipeline.</p>}
-            </Panel>
           </div>
+          <Panel title="Etapas del pipeline" subtitle="Leads por etapa a lo largo del período">
+            {stream.data.length && stream.stages.length ? (
+              <AreaChartCard data={stream.data} xKey="semana" yKeys={stream.stages} height={264} stacked />
+            ) : <p className="py-10 text-center text-sm text-muted-foreground">Sin movimientos de etapa en el período.</p>}
+          </Panel>
         </Department>
 
         {/* ── MARKETING Y ADQUISICIÓN ──────────── */}

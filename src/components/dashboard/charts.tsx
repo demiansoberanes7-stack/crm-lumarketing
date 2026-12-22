@@ -238,7 +238,7 @@ export function PieChartCard({ data, nameKey, valueKey, height = 250, inner = fa
 }
 
 /** Area with a translucent vertical gradient and a glowing gradient stroke. */
-export function AreaChartCard({ data, xKey, yKeys, labels, height = 250 }: ChartProps & { xKey: string; yKeys: string[]; labels?: Record<string, string> }) {
+export function AreaChartCard({ data, xKey, yKeys, labels, height = 250, stacked = false }: ChartProps & { xKey: string; yKeys: string[]; labels?: Record<string, string>; stacked?: boolean }) {
   const id = useChartId();
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -252,13 +252,15 @@ export function AreaChartCard({ data, xKey, yKeys, labels, height = 250 }: Chart
         {yKeys.map((key, index) => (
           <Area
             key={key}
-            type="monotone"
+            type={stacked ? "natural" : "monotone"}
             dataKey={key}
             name={labels?.[key] ?? key}
+            stackId={stacked ? "stream" : undefined}
             stroke={`url(#${gradientId(id, index, "line")})`}
-            strokeWidth={2.4}
-            fill={`url(#${gradientId(id, index, "area")})`}
-            filter={`url(#${gradientId(id, index, "glow")})`}
+            strokeWidth={stacked ? 1 : 2.4}
+            fill={`url(#${gradientId(id, index, "series")})`}
+            fillOpacity={stacked ? 0.9 : undefined}
+            filter={stacked ? undefined : `url(#${gradientId(id, index, "glow")})`}
             activeDot={{ r: 4, stroke: "var(--bg-panel)", strokeWidth: 2 }}
           />
         ))}

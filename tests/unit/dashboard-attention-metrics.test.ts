@@ -87,10 +87,18 @@ describe("consultas reales de métricas", () => {
     expect(query).toContain("to_char((q.created_at at time zone 'UTC') at time zone ${timezone}, 'YYYY-MM') = months_local.month");
   });
 
-  it("cuenta prospectos por etapa solo del pipeline de prospectos", () => {
+  it("resume el pipeline de prospectos con resumen y series por etapa", () => {
     expect(query).toContain("pipeline_stage.pipeline = 'prospectos'");
-    expect(query).toContain("'pipelineByStage', ${list(sql`select stage as name, count from pipeline_by_stage order by position, stage`)}");
-    expect(query).toContain("group by 1");
+    expect(query).toContain("'pipelineSummary', (select jsonb_build_object('total', total, 'active', active, 'won', won) from pipeline_summary)");
+    expect(query).toContain("'stageStream', ${list(sql`select week, stage, count from stage_weeks order by week, stage`)}");
+  });
+
+  it("calcula estancias por etapa con alias explícito y ventana por lead", () => {
+    expect(query).toContain("from lead_stage_event event");
+    expect(query).toContain("where event.organization_id = ${orgId} and lead.archived_at is null");
+    expect(query).toContain("lead(event.occurred_at) over (partition by event.lead_id order by event.occurred_at, event.id)");
+    expect(query).toContain("stage_intervals.started_at < weeks.week_start + interval '1 week'");
+    expect(query).toContain("coalesce(stage_intervals.ended_at, ${localNow}) > weeks.week_start");
   });
 
   it("agrupa clientes por origen e incluye los que no tienen", () => {
