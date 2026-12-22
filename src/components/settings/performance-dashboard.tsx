@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadError } from "@/components/load-error";
 
 type RouteMetric = { route: string; requests: number; errors: number; errorRate: number; p50Ms: number | null; p95Ms: number | null; maxMs: number | null };
+type MetricSummary = Omit<RouteMetric, "route">;
 type UserMetric = { userKey: string; requests: number; errors: number; errorRate: number; p50Ms: number | null; p95Ms: number | null; maxMs: number | null };
 type TenantMetric = { tenantKey: string; organizationName: string; requests: number; errors: number; errorRate: number; p50Ms: number | null; p95Ms: number | null; maxMs: number | null };
 type Snapshot = {
@@ -16,6 +17,9 @@ type Snapshot = {
   sampleCapacity: number;
   sampleCount: number;
   process: { uptimeSeconds: number; rssBytes: number; heapUsedBytes: number; heapTotalBytes: number; externalBytes: number; eventLoopUtilization: number };
+  summary: MetricSummary;
+  database: { status: "available" | "unavailable"; latencyMs: number | null; checkedAt: string; failureCode: string | null };
+  diagnostics: { available: boolean; unresolvedErrors: number | null };
   routes: RouteMetric[];
   users: UserMetric[];
   tenants: TenantMetric[];
@@ -85,13 +89,24 @@ export function PerformanceDashboard() {
   }
 
   const process = snapshot?.process;
+  const alerts = snapshot ? [
+    ...(snapshot.database.status === "unavailable"
+      ? [{ key: "database", text: "No respondió la comprobación PostgreSQL (SELECT 1).", level: "critical" as const }]
+      : []),
+    ...(snapshot.summary.errors > 0
+      ? [{ key: "http-5xx", text: `${snapshot.summary.errors} respuesta(s) HTTP 5xx observada(s) en la ventana.`, level: "warning" as const }]
+      : []),
+    ...(snapshot.diagnostics.available && (snapshot.diagnostics.unresolvedErrors ?? 0) > 0
+      ? [{ key: "diagnostics", text: `${snapshot.diagnostics.unresolvedErrors} error(es) de diagnóstico sin resolver en la ventana.`, level: "warning" as const }]
+      : []),
+  ] : [];
   return (
     <div className="space-y-5 p-4 sm:p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Operación de instancia · solo desarrollador</p>
           <h1 className="mt-1 text-2xl font-semibold">Rendimiento y recursos</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Ventana de 15 minutos. Identificadores de usuario y tenant se muestran como huellas irreversibles.</p>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Ventana de 15 minutos; peticiones registradas por los handlers API instrumentados en este proceso. No agrega réplicas ni recursos del host. Identificadores de usuario y tenant se muestran como huellas irreversibles.</p>
         </div>
         <Button variant="outline" disabled={loading} onClick={() => { setLoading(true); void refresh(); }}>
           <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Actualizar
@@ -103,12 +118,36 @@ export function PerformanceDashboard() {
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {snapshot && process ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Activity className="h-4 w-4" />Errores HTTP 5xx</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{snapshot.summary.errors}<p className="mt-1 text-xs font-normal text-muted-foreground">{(snapshot.summary.errorRate * 100).toFixed(1)}% de {snapshot.summary.requests.toLocaleString("es-MX")} peticiones</p></CardContent></Card>
             <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Activity className="h-4 w-4" />Solicitudes muestreadas</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{snapshot.sampleCount.toLocaleString("es-MX")}<span className="ml-2 text-xs font-normal text-muted-foreground">/ {snapshot.sampleCapacity.toLocaleString("es-MX" )}</span></CardContent></Card>
             <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Cpu className="h-4 w-4" />Memoria del proceso</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{bytes(process.rssBytes)}<p className="mt-1 text-xs font-normal text-muted-foreground">Heap {bytes(process.heapUsedBytes)} / {bytes(process.heapTotalBytes)}</p></CardContent></Card>
             <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Timer className="h-4 w-4" />Event loop / uptime</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{(process.eventLoopUtilization * 100).toFixed(1)}%<p className="mt-1 text-xs font-normal text-muted-foreground">Uptime {uptime(process.uptimeSeconds)}</p></CardContent></Card>
             <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Database className="h-4 w-4" />Memoria externa</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{bytes(process.externalBytes)}<p className="mt-1 text-xs font-normal text-muted-foreground">Métrica del proceso Node</p></CardContent></Card>
           </div>
+          <section className="grid gap-4 lg:grid-cols-2" aria-label="Estado de servicios y alertas">
+            <Card>
+              <CardHeader><CardTitle>Base de datos</CardTitle></CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <p className={snapshot.database.status === "available" ? "text-success-text" : "text-danger-text"}>
+                  {snapshot.database.status === "available" ? "Disponible" : "Sin respuesta"}
+                </p>
+                <p className="text-muted-foreground">
+                  {snapshot.database.latencyMs === null ? "SELECT 1 sin tiempo medible" : `SELECT 1 · ${snapshot.database.latencyMs.toFixed(2)} ms`}
+                </p>
+                <p className="text-xs text-muted-foreground">Última comprobación: {new Date(snapshot.database.checkedAt).toLocaleTimeString("es-MX")}. No se informan conexiones ni capacidad del servidor PostgreSQL.</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>Alertas observadas</CardTitle></CardHeader>
+              <CardContent className="space-y-2 text-sm" aria-live="polite">
+                {alerts.length ? alerts.map((alert) => (
+                  <p key={alert.key} className={alert.level === "critical" ? "text-danger-text" : "text-warning-text"}>{alert.text}</p>
+                )) : <p className="text-muted-foreground">No se observaron errores HTTP 5xx ni fallos en la comprobación de base de datos durante la ventana.</p>}
+                {!snapshot.diagnostics.available && <p className="text-xs text-muted-foreground">Los errores diagnósticos no están disponibles; no se interpretan como cero errores.</p>}
+              </CardContent>
+            </Card>
+          </section>
           <section className="grid gap-4 xl:grid-cols-2">
             <Card><CardHeader><CardTitle>Rutas lentas (p95)</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Ruta</th><th className="p-2">Requests</th><th className="p-2">p50</th><th className="p-2">p95</th><th className="p-2">5xx</th></tr></thead><tbody>{snapshot.routes.map((row) => <tr key={row.route} className="border-b last:border-0"><td className="p-2 font-mono text-xs">{row.route}</td><td className="p-2">{row.requests}</td><td className="p-2">{duration(row.p50Ms)}</td><td className="p-2">{duration(row.p95Ms)}</td><td className="p-2">{row.errors} ({(row.errorRate * 100).toFixed(1)}%)</td></tr>)}</tbody></table>{snapshot.routes.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aún no hay suficientes solicitudes en esta instancia.</p>}</CardContent></Card>
             <Card><CardHeader><CardTitle>Latencia por usuario (huella anónima)</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Huella</th><th className="p-2">Requests</th><th className="p-2">p95</th><th className="p-2">5xx</th></tr></thead><tbody>{snapshot.users.map((row) => <tr key={row.userKey} className="border-b last:border-0"><td className="p-2 font-mono text-xs">{row.userKey}</td><td className="p-2">{row.requests}</td><td className="p-2">{duration(row.p95Ms)}</td><td className="p-2">{row.errors}</td></tr>)}</tbody></table>{snapshot.users.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aún no hay solicitudes autenticadas en la ventana.</p>}</CardContent></Card>

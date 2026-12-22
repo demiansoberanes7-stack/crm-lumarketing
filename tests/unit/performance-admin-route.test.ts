@@ -28,9 +28,20 @@ describe("API privada de rendimiento", () => {
     mocks.isInstanceOwner.mockResolvedValue(true);
     const response = await GET(new Request("http://local/api/admin/performance?minutes=1"));
     expect(response.status).toBe(200);
-    const body = await response.json() as { windowMs: number; process: { rssBytes: number } };
+    const body = await response.json() as {
+      windowMs: number;
+      process: { rssBytes: number };
+      summary: { requests: number; errors: number };
+      database: { status: string; latencyMs: number | null; checkedAt: string };
+      diagnostics: { available: boolean; unresolvedErrors: number | null };
+    };
     expect(body.windowMs).toBe(60_000);
     expect(body.process.rssBytes).toBeGreaterThan(0);
+    expect(body.summary.requests).toBeGreaterThanOrEqual(0);
+    expect(body.summary.errors).toBeGreaterThanOrEqual(0);
+    expect(["available", "unavailable"]).toContain(body.database.status);
+    expect(body.database.checkedAt).toBeTruthy();
+    expect(typeof body.diagnostics.available).toBe("boolean");
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 });

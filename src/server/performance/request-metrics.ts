@@ -115,12 +115,14 @@ export function getRequestPerformanceSnapshot(windowMs = 15 * 60_000) {
       maxMs: durations.length ? Math.max(...durations) : null,
     };
   };
+  const totals = aggregate(samples);
   const memory = process.memoryUsage();
   return {
     generatedAt: new Date(now).toISOString(),
     windowMs,
     sampleCapacity: CAPACITY,
     sampleCount: samples.length,
+    summary: totals,
     process: {
       uptimeSeconds: Math.round(process.uptime()),
       rssBytes: memory.rss,
