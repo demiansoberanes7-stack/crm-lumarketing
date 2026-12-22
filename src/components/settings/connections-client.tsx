@@ -34,7 +34,7 @@ type ConnectionsStatus = {
 
 const CONNECTIONS = [
   { key: "zernio", statusKey: "zernio", channel: "whatsapp", name: "WhatsApp · Zernio", href: "/settings/whatsapp", detail: "Número de WhatsApp Business conectado mediante Zernio.", activationSetting: "WHATSAPP_ZERNIO_ENABLED=true" },
-  { key: "waha", statusKey: "waha", channel: "whatsapp", name: "WhatsApp · WAHA", href: "/settings/waha", detail: "Servidor WAHA self-hosted para enviar y recibir mensajes de WhatsApp.", activationSetting: null },
+  { key: "meta", statusKey: "meta", channel: "whatsapp", name: "WhatsApp · Meta", href: "/settings/whatsapp/meta", detail: "WhatsApp Business Platform (Cloud API), conectado directamente con Meta.", activationSetting: null },
   { key: "instagram", statusKey: "instagram", channel: "instagram", name: "Instagram · Zernio / Meta", href: "/settings/instagram", detail: "Cuenta de Instagram para recibir y responder mensajes.", activationSetting: "CHANNELS=whatsapp,instagram,messenger,tiktok" },
   { key: "messenger", statusKey: "messenger", channel: "messenger", name: "Messenger · Zernio / Meta", href: "/settings/messenger", detail: "Página de Facebook para mensajes de Messenger.", activationSetting: "CHANNELS=whatsapp,instagram,messenger,tiktok" },
   { key: "tiktok", statusKey: "tiktok", channel: "tiktok", name: "TikTok · Zernio", href: "/settings/tiktok", detail: "Cuenta de TikTok conectada mediante Zernio.", activationSetting: "CHANNELS=whatsapp,instagram,messenger,tiktok" },
@@ -168,6 +168,7 @@ export function ConnectionsClient() {
       setData(payload);
       setConnections(connectionsPayload);
       const endpoints = [
+        ["meta", payload.status.channels.includes("whatsapp") ? "/api/settings/whatsapp" : null],
         ["zernio", payload.status.zernio !== "disabled" ? "/api/settings/whatsapp/zernio" : null],
         ["instagram", payload.status.channels.includes("instagram") ? "/api/settings/instagram" : null],
         ["messenger", payload.status.channels.includes("messenger") ? "/api/settings/messenger" : null],
@@ -179,6 +180,8 @@ export function ConnectionsClient() {
         if (!result?.ok) return [key, null] as const;
         const detail = await result.json().catch(() => null) as { connection?: {
           displayPhone?: string | null;
+          displayPhoneNumber?: string | null;
+          verifiedName?: string | null;
           accountId?: string | null;
           username?: string | null;
           accountRef?: string | null;
@@ -188,9 +191,11 @@ export function ConnectionsClient() {
         const connection = detail?.connection;
         const account = key === "zernio"
           ? connection?.displayPhone ?? connection?.accountId
-          : key === "messenger"
-            ? connection?.pageName ?? connection?.pageId
-            : connection?.username ?? connection?.accountRef;
+          : key === "meta"
+            ? connection?.displayPhoneNumber ?? connection?.verifiedName
+            : key === "messenger"
+              ? connection?.pageName ?? connection?.pageId
+              : connection?.username ?? connection?.accountRef;
         return [key, account?.trim() || null] as const;
       }));
       setAccounts(Object.fromEntries(details));
@@ -219,11 +224,9 @@ export function ConnectionsClient() {
 
       <section aria-label="Conexiones de mensajería" className="grid min-w-0 gap-3 sm:grid-cols-2">
         {CONNECTIONS.map((connection) => {
-          const isEnabled = data ? (connection.key === "waha"
-            ? true
-            : connection.channel === "whatsapp"
-              ? data.status.zernio !== "disabled"
-              : data.status.channels.includes(connection.channel)) : false;
+          const isEnabled = data ? connection.key === "zernio"
+            ? data.status.zernio !== "disabled"
+            : data.status.channels.includes(connection.channel) : false;
           const status = data?.status[connection.statusKey];
           const disabled = Boolean(data && (!isEnabled || status === "disabled"));
           return (
