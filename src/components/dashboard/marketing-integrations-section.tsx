@@ -1,0 +1,183 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { BarChart3, DollarSign, Eye, MousePointerClick, Users } from "lucide-react";
+import { AreaChartCard, BarChartCard, HorizontalBarChart } from "./charts";
+import { Metric, Panel } from "./overview-ui";
+
+type Ga4Metrics = {
+  sessions: number;
+  users: number;
+  newUsers: number;
+  bounceRate: number;
+  sources: { name: string; sessions: number }[];
+  daily: { date: string; sessions: number }[];
+  cities: { name: string; region: string; sessions: number }[];
+};
+
+type GoogleAdsMetrics = {
+  campaigns: { id: string; name: string; spend: number; impressions: number; clicks: number; conversions: number; conversionValue: number }[];
+  totals: { spend: number; impressions: number; clicks: number; conversions: number; conversionValue: number; ctr: number | null; cpc: number | null; roas: number | null };
+  currency: string;
+};
+
+type AnalyticsResponse = {
+  connections: Record<string, { status: string; message?: string }>;
+  ga4: Ga4Metrics | null;
+  googleAds: { status: string; message?: string; metrics: GoogleAdsMetrics | null };
+};
+
+type MetaCampaign = { name: string; spendCents: number; impressions: number; clicks: number; conversions: number };
+type MetaResponse = {
+  campaigns: MetaCampaign[];
+  totals: { spendCents: number; impressions: number; clicks: number; conversions: number; ctr: number | null; roas: number | null; cpcCents: number | null };
+  connection: { status: string; message?: string };
+  currency: string;
+};
+
+function money(cents: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("es-MX", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
+  } catch {
+    return `${(cents / 100).toLocaleString("es-MX", { maximumFractionDigits: 0 })} ${currency}`;
+  }
+}
+
+function ConnectionNote({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="flex min-h-40 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-subtle px-4 text-center">
+      <BarChart3 className="h-6 w-6 text-text-3" aria-hidden="true" />
+      <p className="mt-2 text-xs font-semibold text-text-2">{title}</p>
+      <p className="mt-1 max-w-[42ch] text-[11px] text-text-3">{detail}</p>
+    </div>
+  );
+}
+
+export function MarketingIntegrationsSection({
+  period,
+}: {
+  period: string;
+}) {
+  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
+  const [meta, setMeta] = useState<MetaResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setFailed(false);
+    void Promise.all([
+      fetch(`/api/analytics/dashboard?period=${encodeURIComponent(period)}`, { signal: controller.signal })
+        .then((response) => response.ok ? response.json() as Promise<AnalyticsResponse> : Promise.reject(new Error("analytics_failed"))),
+      fetch(`/api/ads/campaigns?period=${encodeURIComponent(period)}`, { signal: controller.signal })
+        .then((response) => response.ok ? response.json() as Promise<MetaResponse> : Promise.reject(new Error("meta_ads_failed"))),
+    ])
+      .then(([analyticsData, metaData]) => {
+        if (controller.signal.aborted) return;
+        setAnalytics(analyticsData);
+        setMeta(metaData);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [period]);
+
+  const ga4 = analytics?.ga4 ?? null;
+  const googleAds = analytics?.googleAds;
+  const metaTotals = meta?.totals;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Panel
+          title="Google Analytics 4"
+          subtitle={analytics?.connections.ga4?.status === "connected" ? "Lectura real · período seleccionado" : analytics?.connections.ga4?.message ?? "Métricas web, solo con conexión activa"}
+        >
+          {loading ? (
+            <div className="h-[230px] animate-pulse rounded-lg bg-subtle" />
+          ) : failed ? (
+            <ConnectionNote title="No se pudieron leer GA4" detail="Revisa la integración y vuelve a cargar el dashboard." />
+          ) : ga4 ? (
+            <div className="space-y-4">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Metric label="Sesiones" value={ga4.sessions.toLocaleString("es-MX")} hint="en el período" icon={<Eye className="h-4 w-4" />} />
+                <Metric label="Usuarios" value={ga4.users.toLocaleString("es-MX")} hint={`${ga4.newUsers.toLocaleString("es-MX")} nuevos`} icon={<Users className="h-4 w-4" />} />
+                <Metric label="Usuarios nuevos" value={ga4.newUsers.toLocaleString("es-MX")} hint="en el período" icon={<Users className="h-4 w-4" />} />
+                <Metric label="Rebote" value={`${(ga4.bounceRate * 100).toFixed(1)}%`} hint="tasa de sesiones sin interacción" />
+              </div>
+              <div className="grid gap-3 lg:grid-cols-2">
+                <Panel title="Sesiones por día" subtitle="Visitas a la propiedad GA4">
+                  <AreaChartCard data={ga4.daily.map((row) => ({ dia: `${row.date.slice(6, 8)}/${row.date.slice(4, 6)}`, sesiones: row.sessions }))} xKey="dia" yKeys={["sesiones"]} labels={{ sesiones: "Sesiones" }} height={190} />
+                </Panel>
+                <Panel title="Canales de adquisición" subtitle="Sesiones por fuente">
+                  {ga4.sources.length > 0 ? <HorizontalBarChart data={ga4.sources.map((row) => ({ nombre: row.name, sesiones: row.sessions }))} yKey="nombre" xKey="sesiones" height={190} /> : <ConnectionNote title="Sin canales registrados" detail="GA4 no devolvió fuentes para este período." />}
+                </Panel>
+              </div>
+            </div>
+          ) : (
+            <ConnectionNote
+              title={analytics?.connections.ga4?.status === "error" ? "GA4 necesita atención" : analytics?.connections.ga4?.status === "configured" ? "GA4 configurado, sin lectura" : "GA4 no está conectado"}
+              detail={analytics?.connections.ga4?.message ?? "Configura la propiedad y service account en Ajustes → Marketing. No se muestra un cero como si fuese dato real."}
+            />
+          )}
+        </Panel>
+
+        <Panel
+          title="Meta Business · Ads"
+          subtitle={meta?.connection.status === "configured" ? "Campañas sincronizadas por el CRM" : meta?.connection.message ?? "Resultados de campañas, con conexión activa"}
+        >
+          {loading ? (
+            <div className="h-[230px] animate-pulse rounded-lg bg-subtle" />
+          ) : failed ? (
+            <ConnectionNote title="No se pudieron leer Meta Ads" detail="Revisa la conexión y el permiso ads_read." />
+          ) : metaTotals && (meta?.campaigns.length ?? 0) > 0 ? (
+            <div className="space-y-4">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Metric label="Inversión" value={money(metaTotals.spendCents, meta?.currency ?? "MXN")} hint="Meta Ads · período" icon={<DollarSign className="h-4 w-4" />} />
+                <Metric label="Alcance" value={metaTotals.impressions.toLocaleString("es-MX")} hint="impresiones registradas" icon={<Eye className="h-4 w-4" />} />
+                <Metric label="Clics" value={metaTotals.clicks.toLocaleString("es-MX")} hint={metaTotals.ctr != null ? `CTR ${metaTotals.ctr.toFixed(2)}%` : "CTR no disponible"} icon={<MousePointerClick className="h-4 w-4" />} />
+                <Metric label="Resultados" value={metaTotals.conversions.toLocaleString("es-MX")} hint={metaTotals.roas != null ? `ROAS ${metaTotals.roas.toFixed(2)}x` : "ROAS no disponible"} />
+              </div>
+              <Panel title="Inversión por campaña" subtitle={`${meta?.campaigns.length ?? 0} campañas · moneda de Meta`}>
+                {meta?.campaigns.length ? <BarChartCard data={meta.campaigns.slice(0, 8).map((row) => ({ campaña: row.name, inversión: row.spendCents / 100 }))} xKey="campaña" yKey="inversión" height={190} /> : <ConnectionNote title="Sin gasto de campaña" detail="Hay conexión, pero no campañas con gasto en el período." />}
+              </Panel>
+            </div>
+          ) : meta?.connection.status === "configured" ? (
+            <ConnectionNote title="Meta Ads configurado, sin campañas con gasto" detail="Los datos aparecerán cuando el sincronizador registre actividad en el período seleccionado." />
+          ) : (
+            <ConnectionNote title="Meta Ads no está conectado" detail="Conecta Meta Ads con permiso ads_read para mostrar inversión y resultados." />
+          )}
+        </Panel>
+      </div>
+
+      <Panel
+        title="Google Ads"
+        subtitle={googleAds?.status === "connected" ? "Lectura directa de campañas · período seleccionado" : googleAds?.message ?? "Estado de la conexión de Google Ads"}
+      >
+        {loading ? (
+          <div className="h-24 animate-pulse rounded-lg bg-subtle" />
+        ) : googleAds?.metrics && googleAds.metrics.campaigns.length > 0 ? (
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric label="Inversión" value={money(googleAds.metrics.totals.spend, googleAds.metrics.currency)} hint="en el período" icon={<DollarSign className="h-4 w-4" />} />
+            <Metric label="Impresiones" value={googleAds.metrics.totals.impressions.toLocaleString("es-MX")} hint={`${googleAds.metrics.campaigns.length} campañas`} icon={<Eye className="h-4 w-4" />} />
+            <Metric label="Clics" value={googleAds.metrics.totals.clicks.toLocaleString("es-MX")} hint={googleAds.metrics.totals.ctr != null ? `CTR ${googleAds.metrics.totals.ctr.toFixed(2)}%` : "CTR N/D"} icon={<MousePointerClick className="h-4 w-4" />} />
+            <Metric label="Conversiones" value={googleAds.metrics.totals.conversions.toLocaleString("es-MX")} hint={googleAds.metrics.totals.roas != null ? `ROAS ${googleAds.metrics.totals.roas.toFixed(2)}x` : "ROAS N/D"} />
+          </div>
+        ) : googleAds?.status === "connected" ? (
+          <ConnectionNote title="Google Ads conectado, sin campañas con actividad" detail="No se recibieron impresiones ni costo en el período seleccionado." />
+        ) : googleAds?.status === "configured" ? (
+          <ConnectionNote title="Credenciales guardadas; falta completar lectura" detail={googleAds.message ?? "Revisa el Refresh Token de Google Ads para habilitar métricas reales."} />
+        ) : googleAds?.status === "error" ? (
+          <ConnectionNote title="Google Ads requiere atención" detail={googleAds.message ?? "No se pudo consultar la cuenta."} />
+        ) : (
+          <ConnectionNote title="Google Ads no está conectado" detail="Conecta la cuenta en Ajustes → Marketing para habilitar métricas." />
+        )}
+      </Panel>
+    </div>
+  );
+}
