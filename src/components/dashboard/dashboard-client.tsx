@@ -164,7 +164,7 @@ export function DashboardClient({ userName }: { userName: string }) {
   if (!data) return null;
 
   const formatMoney = (cents: number) => dashboardCurrencyValue(cents, currency, data.usdMxnRate);
-  const divisor = 100 * (currency === "USD" ? data.usdMxnRate ?? 1 : 1);
+  const divisor = 100;
   return (
     <DashboardCurrencyProvider value={{ currency, usdMxnRate: data.usdMxnRate, formatCurrency: formatMoney }}>
     <div className="flex h-full flex-col overflow-y-auto">
