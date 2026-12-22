@@ -132,7 +132,9 @@ async function saveContact(
   }
 
   const db = getDb();
-  await upsertFicha({ organizationId, contactId, ficha: leadFicha(lead, propertyName) });
+  // El formulario es público: no puede cambiar los datos de un cliente que ya
+  // existe con solo saber su teléfono. Lo que envió queda completo en la nota.
+  if (created.ok) await upsertFicha({ organizationId, contactId, ficha: leadFicha(lead, propertyName) });
   await db.insert(schema.contactNote).values({
     id: newId("contactNote"),
     organizationId,

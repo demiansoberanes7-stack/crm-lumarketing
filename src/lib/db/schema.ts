@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import type { SiteSettings } from "@/lib/global-channel/settings";
 import type { AgentFichaField, AgentRules } from "@/lib/agent-config";
 import type {
   ProjectStepDefinition,
@@ -13,6 +14,7 @@ import {
   index,
   integer,
   jsonb,
+  primaryKey,
   numeric,
   pgTable,
   text,
@@ -4348,6 +4350,8 @@ export const globalChannel = pgTable(
     /** scrypt (`better-auth/crypto`), nunca texto plano. */
     passwordHash: varchar("password_hash", { length: 255 }).notNull(),
     status: varchar("status", { length: 16 }).notNull().default("activo"),
+    /** Contacto, redes y servicios que muestra el sitio. Público por definición. */
+    settings: jsonb("settings").$type<SiteSettings>().notNull().default({}),
     lastSyncAt: timestamp("last_sync_at"),
     lastOrigin: varchar("last_origin", { length: 255 }),
     lastInstanceCount: integer("last_instance_count").notNull().default(0),
@@ -4386,6 +4390,25 @@ export const globalChannelRule = pgTable(
     uniqueIndex("global_channel_rule_org_uq").on(t.channelId, t.organizationId).where(sql`${t.productId} IS NULL`),
     uniqueIndex("global_channel_rule_product_uq").on(t.channelId, t.productId).where(sql`${t.productId} IS NOT NULL`),
   ]
+);
+
+/** Toques por artículo en el sitio. Solo un total: nada de quien toca. */
+export const globalChannelClick = pgTable(
+  "global_channel_click",
+  {
+    /** El negocio dueño del artículo. */
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    channelId: varchar("channel_id", { length: 255 })
+      .notNull()
+      .references(() => globalChannel.id, { onDelete: "cascade" }),
+    productId: varchar("product_id", { length: 255 })
+      .notNull()
+      .references(() => catalogProduct.id, { onDelete: "cascade" }),
+    total: integer("total").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.productId] })]
 );
 
 /** Bitácora del canal: sincronizaciones, leads, rechazos y cambios del panel. */

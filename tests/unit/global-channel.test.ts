@@ -7,6 +7,7 @@ import {
   toChannelProperty,
 } from "@/lib/global-channel/property";
 import { channelLeadSchema, leadFicha, leadNote } from "@/lib/global-channel/lead";
+import { siteAddress, siteOrigin, siteSettingsSchema } from "@/lib/global-channel/settings";
 import {
   createChannelKey,
   extractChannelKey,
@@ -151,5 +152,35 @@ describe("bandera", () => {
     expect(globalChannelEnabled()).toBe(false);
     vi.stubEnv("GLOBAL_CHANNEL", "on");
     expect(globalChannelEnabled()).toBe(true);
+  });
+});
+
+describe("sitio estático", () => {
+  it.each([
+    ["https://hol.github.io/portafolio/", "https://hol.github.io/portafolio"],
+    ["https://hol.github.io/portafolio/index.html?x=1#y", "https://hol.github.io/portafolio"],
+    ["https://web.test", "https://web.test"],
+  ])("conserva la ruta de %s", (value, expected) => {
+    expect(siteAddress(value)).toBe(expected);
+    expect(siteOrigin(value)).toBe(new URL(value).origin);
+  });
+
+  const contacto = { telefono: "+52 443 111 2233", correo: "a@b.mx", whatsapp: "+52 443 111 2233", privacidad: "https://b.mx/aviso" };
+
+  it("convierte el número de WhatsApp en enlace y respeta los enlaces", () => {
+    expect(siteSettingsSchema.parse({ contacto }).contacto?.whatsapp).toBe("https://wa.me/524431112233");
+    expect(siteSettingsSchema.parse({ contacto: { ...contacto, whatsapp: "https://wa.link/abc" } }).contacto?.whatsapp).toBe("https://wa.link/abc");
+  });
+
+  it.each([
+    { contacto: { ...contacto, whatsapp: "4431112233" } },
+    { contacto: { ...contacto, whatsapp: "https://wa.me.otro.test/52" } },
+    { contacto: { ...contacto, telefono: "123" } },
+    { contacto: { ...contacto, privacidad: "http://b.mx" } },
+    { redes: [{ nombre: "X", url: "javascript:alert(1)" }] },
+    { servicios: [{ titulo: "X", foto: "assets/../../x\"onerror" }] },
+    { otra: 1 },
+  ])("rechaza %j", (value) => {
+    expect(siteSettingsSchema.safeParse(value).success).toBe(false);
   });
 });

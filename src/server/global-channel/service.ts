@@ -3,6 +3,8 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { z } from "zod";
+import { siteOrigin } from "@/lib/global-channel/settings";
+import { forgetSiteContent } from "./site-cache";
 import type { SessionContext } from "@/lib/auth/session";
 import { logChannelEvent, type GlobalChannelRow } from "./authorize";
 import { createChannelKey, generateChannelPassword, hashChannelPassword } from "./credentials";
@@ -43,6 +45,11 @@ export async function createChannel(
   session: SessionContext,
   input: { name: string; siteUrl: string; password?: string }
 ) {
+  // El sitio público se reconoce por su origen: dos conexiones vivas con el mismo
+  // dejarían en duda cuál manda.
+  const live = await getDb().select({ siteUrl: schema.globalChannel.siteUrl }).from(schema.globalChannel)
+    .where(scoped(schema.globalChannel.organizationId, session.organizationId, isNull(schema.globalChannel.revokedAt)));
+  if (live.some((row) => siteOrigin(row.siteUrl) === siteOrigin(input.siteUrl))) return null;
   const { key, keyHash, keyPrefix } = createChannelKey();
   const password = input.password || generateChannelPassword();
   const [row] = await getDb().insert(schema.globalChannel).values({
@@ -134,6 +141,7 @@ export async function setChannelRule(
       included: input.included,
     });
   });
+  forgetSiteContent(channel.id);
   await logChannelEvent({
     channel,
     action: input.included ? "seleccion.agregada" : "seleccion.quitada",

@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS global_channel (
   key_hash varchar(64) NOT NULL,
   password_hash varchar(255) NOT NULL,
   status varchar(16) NOT NULL DEFAULT 'activo',
+  settings jsonb NOT NULL DEFAULT '{}'::jsonb,
   last_sync_at timestamp,
   last_origin varchar(255),
   last_instance_count integer NOT NULL DEFAULT 0,
@@ -38,6 +39,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS global_channel_rule_org_uq
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS global_channel_rule_product_uq
   ON global_channel_rule (channel_id, product_id) WHERE product_id IS NOT NULL;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS global_channel_click (
+  organization_id varchar(255) NOT NULL REFERENCES organization(id) ON DELETE CASCADE,
+  channel_id varchar(255) NOT NULL REFERENCES global_channel(id) ON DELETE CASCADE,
+  product_id varchar(255) NOT NULL REFERENCES catalog_product(id) ON DELETE CASCADE,
+  total integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (channel_id, product_id)
+);
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS global_channel_event (
   id varchar(255) PRIMARY KEY,

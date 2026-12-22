@@ -28,11 +28,22 @@ negocios a propósito, y una excepción sin límites escritos acaba copiándose.
    sobre la de su instancia. Se edita en el CRM o en el sitio, con las
    credenciales del canal, y solo afecta a ese canal.
 7. **Revocar es definitivo**; pausar es reversible.
+8. **El sitio puede ser estático** (GitHub Pages). `/api/lumark-connect/v1/site`
+   atiende al navegador con CORS solo para el origen registrado. La página no
+   lleva credenciales: lee lo publicado, manda solicitudes y cuenta toques. El
+   panel del sitio (`/site/admin`) sí exige clave y contraseña, que escribe el
+   administrador. `Origin` se puede falsificar fuera de un navegador, así que
+   esa superficie solo entrega lo que ya es público.
+9. **Contacto, redes y servicios del sitio** viven en `global_channel.settings`.
+   Una solicitud pública nunca cambia la ficha de un cliente existente: queda
+   como nota.
 
 ## Consecuencias
 
 - Las instancias nuevas publican su inventario en la web sin otro paso. Quien no
   lo quiera debe quitarla en el panel.
-- La pausa bloquea el CRM al instante; la web retira las propiedades en su
-  siguiente sincronización (5 minutos por defecto).
+- La pausa y los cambios de selección se ven en la siguiente visita a la web.
+  Un cambio en el catálogo tarda hasta 30 segundos.
+- Si el CRM no responde, la web no muestra propiedades y ofrece WhatsApp.
+- Cada origen admite una sola conexión vigente.
 - Otra lectura entre negocios necesita su propia decisión: esta no la autoriza.

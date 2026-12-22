@@ -100,7 +100,7 @@ try {
   await page.goto(`${BASE}/settings/monitoreo-web`);
   await page.getByText("Aún no hay sitios conectados.").waitFor();
   await page.locator("#channel-name").fill("Portafolio Web Principal");
-  await page.locator("#channel-url").fill("https://web.example.test");
+  await page.locator("#channel-url").fill("https://web.example.test/portafolio/");
   await page.getByRole("button", { name: "Crear conexión" }).click();
   const secrets = page.getByRole("status").filter({ hasText: "Credenciales de" });
   await secrets.waitFor();
@@ -122,6 +122,10 @@ try {
   check("entrega solo lo publicado", [a1, a2, b1].every((id) => ids(inventory).includes(id)) && !ids(inventory).includes(sold), ids(inventory));
   check("un producto no se publica solo", !ids(inventory).includes(bProduct));
   check("entrega el WhatsApp de la instancia principal", /^\d{11,15}$/.test(inventory.json.whatsapp ?? ""), inventory.json.whatsapp);
+  check("conserva la ruta del sitio en los enlaces",
+    inventory.json.instances[0].properties[0].url.startsWith("https://web.example.test/portafolio/propiedades.html?slug="), inventory.json.instances[0].properties[0].url);
+  const twin = await owner.call(PANEL, "POST", { name: "Repetida", siteUrl: "https://web.example.test/otra" });
+  check("no acepta dos conexiones del mismo sitio", twin.status === 409, twin);
   check("el precio va en pesos", inventory.json.instances[0].properties[0].precio === 2_500_000);
   check("no filtra datos del propietario", !JSON.stringify(inventory.json).includes("PRIVADO-E2E"));
   const bearer = await fetch(`${BASE}${V1}/global-channel/inventory`, { headers: { authorization: `Bearer ${key}`, "x-channel-password": password } });
@@ -149,17 +153,57 @@ try {
   check("se puede agregar una sola propiedad de una instancia quitada", ids(inventory).includes(b1));
   await admin.call(`${PANEL}/${channelId}/inventory`, "PUT", { organizationId: orgB, included: true });
 
-  console.log("Selección desde el sitio");
-  const select = (body) => channel("/global-channel/selection", credentials, { method: "PUT", body });
-  const listing = await channel("/global-channel/selection", credentials);
-  check("el sitio ve también lo que está apagado", JSON.stringify(listing.json).includes(bProduct) && JSON.stringify(listing.json).includes(a1));
-  check("el sitio enciende un producto", (await select({ organizationId: orgB, productId: bProduct, included: true })).status === 200 &&
-    ids(await channel("/global-channel/inventory", credentials)).includes(bProduct));
+  console.log("Sitio estático: panel");
+  const SITE = "https://web.example.test";
+  // Como el navegador: sin servidor propio y con el origen puesto por él.
+  const site = async (path = "", { method = "GET", body, origin = SITE, auth } = {}) => {
+    const response = await fetch(`${BASE}${V1}/site${path}`, {
+      method,
+      headers: {
+        ...(origin ? { origin } : {}),
+        ...(auth ? { "x-channel-key": auth.key, "x-channel-password": auth.password } : {}),
+        ...(body && typeof body !== "string" ? { "content-type": "application/json" } : {}),
+      },
+      body: typeof body === "string" ? body : body && JSON.stringify(body),
+    });
+    return { status: response.status, cors: response.headers.get("access-control-allow-origin"), json: await response.json().catch(() => null) };
+  };
+  const select = (selection, auth = credentials) => site("/admin", { method: "PUT", body: { selection }, auth });
+  const configure = (settings) => site("/admin", { method: "PUT", body: { settings }, auth: credentials });
+  const preflight = await fetch(`${BASE}${V1}/site/admin`, { method: "OPTIONS", headers: { origin: SITE } });
+  check("preflight permite las credenciales del panel", preflight.status === 204 &&
+    preflight.headers.get("access-control-allow-headers")?.includes("x-channel-password"), preflight.status);
+  const listing = await site("/admin", { auth: credentials });
+  check("el panel ve también lo que está apagado", JSON.stringify(listing.json).includes(bProduct) && JSON.stringify(listing.json).includes(a1), listing);
+  const wrong = await select({ organizationId: orgB, included: false }, { key, password: "incorrecta-123" });
+  check("contraseña incorrecta: 401 legible por el navegador", wrong.status === 401 && wrong.cors === SITE, wrong);
+  check("sin credenciales no hay panel", (await site("/admin")).status === 401);
+  check("la clave no sirve desde otro origen", (await site("/admin", { auth: credentials, origin: "https://otro.test" })).status === 403);
+  await site();
+  check("el panel enciende un producto y la web lo muestra al instante",
+    (await select({ organizationId: orgB, productId: bProduct, included: true })).status === 200 && ids(await site()).includes(bProduct));
   const panelView = await admin.call(`${PANEL}/${channelId}/inventory`);
   check("el panel del CRM muestra el mismo cambio", panelView.json.instances.flatMap((i) => i.properties).find((p) => p.id === bProduct)?.included === true);
   check("no acepta un artículo de otra instancia", (await select({ organizationId: orgB, productId: a1, included: true })).status === 404);
-  check("sin contraseña no se cambia la selección",
-    (await channel("/global-channel/selection", { key, password: "incorrecta-123" }, { method: "PUT", body: { organizationId: orgB, included: false } })).status === 401);
+  const contacto = { telefono: "+52 443 111 2233", correo: "hola@example.com", whatsapp: "524431112233", privacidad: "https://example.com/aviso" };
+  check("guarda los datos de contacto", (await configure({ contacto })).status === 200);
+  check("guarda redes sin borrar el contacto", (await configure({ redes: [{ nombre: "Instagram", url: "https://instagram.com/x" }] })).json?.settings.contacto?.correo === contacto.correo);
+  const badLink = await configure({ redes: [{ nombre: "X", url: "javascript:alert(1)" }] });
+  check("rechaza un enlace peligroso con un mensaje claro", badLink.status === 422 && badLink.json.error.message.includes("https://"), badLink);
+
+  console.log("Sitio estático: página pública");
+  const view = await site();
+  check("lee sin credenciales desde el sitio registrado", view.status === 200 && view.cors === SITE && ids(view).includes(b1) && !ids(view).includes(a1), view);
+  check("entrega contacto y redes", view.json.settings.contacto?.whatsapp === "https://wa.me/524431112233" && view.json.settings.redes?.length === 1, view.json.settings);
+  check("no filtra credenciales ni datos internos", !/PRIVADO-E2E|lmk_global_|hash|@zorro\.test/i.test(JSON.stringify(view.json)));
+  const foreign = await site("", { origin: "https://otro.test" });
+  check("otro origen: 403 y sin CORS", foreign.status === 403 && foreign.cors === null, foreign);
+  check("sin origen: 403", (await site("", { origin: null })).status === 403);
+  await site("/clicks", { method: "POST", body: b1 });
+  await site("/clicks", { method: "POST", body: b1 });
+  check("un id ajeno no se cuenta ni falla", (await site("/clicks", { method: "POST", body: sold })).status === 204);
+  const clicks = (await site("/admin", { auth: credentials })).json.instances.flatMap((i) => i.properties);
+  check("cuenta los toques", clicks.find((p) => p.id === b1)?.clicks === 2);
 
   console.log("Solicitudes");
   const post = (body, path = "/clients") => channel(path, credentials, { method: "POST", body });
@@ -184,6 +228,19 @@ try {
   check("asesoría sin correo por el alias /contacts: 201",
     (await post({ name: "Ana", phone: "4431112233", leadType: "asesoria_gratuita", notes: "Orientación de crédito" }, "/contacts")).status === 201);
   check("la asesoría llega a la principal", (await find(owner, "4431112233")).length === 1);
+  const visitor = (body) => site("/leads", { method: "POST", body });
+  const webLead = { name: "Visitante", phone: "4439990001", email: "v@example.com", leadType: "propiedad", requestId: "web-solicitud-1" };
+  check("la página registra la solicitud", (await visitor(webLead)).status === 201 && (await find(owner, "4439990001")).length === 1);
+  await visitor(webLead);
+  await visitor({ ...webLead, email: "otro@example.com", budget: "$1", requestId: "web-solicitud-2" });
+  const known = (await find(owner, "4439990001"))[0];
+  const knownDetail = JSON.stringify((await owner.call(`/api/contacts/${known.id}`)).json);
+  const knownNotes = JSON.stringify((await owner.call(`/api/contacts/${known.id}/notes`)).json);
+  check("otra solicitud del mismo teléfono queda en nota sin cambiar la ficha",
+    knownNotes.includes("otro@example.com") && !knownDetail.replace(knownNotes, "").includes('"email":"otro@example.com"'), knownDetail.slice(0, 900));
+  check("un robot que llena el campo oculto no registra nada",
+    (await visitor({ ...webLead, phone: "4439990002", sitio_web: "x", requestId: "web-solicitud-3" })).status === 201 && (await find(owner, "4439990002")).length === 0);
+  check("la página recibe el error de un teléfono inválido", (await visitor({ ...webLead, phone: "12", requestId: "web-solicitud-4" })).status === 422);
   const invalid = await post({ ...lead, phone: "123", requestId: "e2e-solicitud-4" });
   check("teléfono inválido se rechaza", [400, 422].includes(invalid.status), invalid);
 
@@ -192,6 +249,8 @@ try {
   await button("Pausar");
   await page.locator('[data-channel-status="pausado"]').waitFor();
   check("pausado: 403 en inventario", (await channel("/global-channel/inventory", credentials)).status === 403);
+  check("pausado: la página y el panel del sitio reciben 403 legible",
+    (await site()).json?.error.code === "channel_inactive" && (await site("/admin", { auth: credentials })).json?.error.code === "channel_inactive");
   check("pausado: 403 en solicitudes", (await post({ ...lead, requestId: "e2e-solicitud-5" })).status === 403);
   await button("Reactivar");
   await page.locator('[data-channel-status="activo"]').waitFor();
@@ -205,6 +264,7 @@ try {
   await button("Revocar");
   await page.locator('[data-channel-status="revocado"]').waitFor();
   check("revocado: 403", (await channel("/global-channel/inventory", { key, password: newPassword })).status === 403);
+  check("revocado: el sitio deja de estar conectado", (await site()).status === 403);
   check("revocado no se reactiva", (await owner.call(`${PANEL}/${channelId}`, "PATCH", { action: "reactivar" })).status === 409);
   check("sin errores en el navegador", consoleErrors.length === 0, consoleErrors);
 
