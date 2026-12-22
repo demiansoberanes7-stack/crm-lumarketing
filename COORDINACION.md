@@ -385,7 +385,7 @@ Reglas vigentes:
 
 - Módulo opcional tras `GLOBAL_CHANNEL`: panel `/settings/monitoreo-web`, API `/api/lumark-connect/v1/{global-channel/inventory,team,clients,contacts}` y migración `0145_global_channel.sql`. Decisión en `docs/adr-003-canal-web-multi-instancia.md`.
 - Los datos del formulario web se guardan en la ficha del cliente y en una nota; no hay columnas nuevas en Clientes.
-- Verificación: `db:guard`, `typecheck`, `build`, `test:e2e:global-channel` OK. `test` y `lint` conservan los fallos que ya tenía `main` (4 pruebas de WordPress Connect y 1 aviso en `connect-user-session.test.ts`).
+- Verificación: `db:guard`, `typecheck`, `build` y `test:e2e:global-channel` OK. `test` y `lint` OK tras integrar el arreglo de pruebas de `main`.
 
 ## Conflictos
 
