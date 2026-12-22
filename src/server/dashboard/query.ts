@@ -332,15 +332,34 @@ export async function queryDashboard(
       active_pipeline_leads as (
         select count(*) as n from pipeline_leads where kind in ('open', 'qualified')
       ),
-      pipeline_by_stage as (
-        select coalesce(pipeline_stage.name, 'Sin etapa') as stage, count(*)::int as count,
-          min(pipeline_stage.position) as position
+      pipeline_summary as (
+        select count(*)::int as total,
+          count(*) filter (where pipeline_stage.kind in ('open', 'qualified'))::int as active,
+          count(*) filter (where pipeline_stage.kind = 'won')::int as won
         from lead
         inner join pipeline_stage on pipeline_stage.id = lead.stage_id and pipeline_stage.organization_id = ${orgId}
         inner join contact on contact.id = lead.contact_id and contact.organization_id = lead.organization_id
         where ${scope(schema.lead)} and lead.archived_at is null and pipeline_stage.pipeline = 'prospectos'
           ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
-        group by 1
+      ),
+      -- Estancia de cada lead en cada etapa: desde que entra hasta el siguiente evento.
+      stage_intervals as (
+        select coalesce(event.to_stage_name, 'Sin etapa') as stage,
+          event.occurred_at as started_at,
+          lead(event.occurred_at) over (partition by event.lead_id order by event.occurred_at, event.id) as ended_at
+        from lead_stage_event event
+        inner join lead on lead.id = event.lead_id and lead.organization_id = event.organization_id
+        inner join contact on contact.id = lead.contact_id and contact.organization_id = lead.organization_id
+        where event.organization_id = ${orgId} and lead.archived_at is null
+          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
+      ),
+      stage_weeks as (
+        select to_char(weeks.week_start, 'YYYY-MM-DD') as week, stage_intervals.stage, count(*)::int as count
+        from generate_series(date_trunc('week', ${localFrom}), ${localNow}, interval '1 week') as weeks(week_start)
+        cross join stage_intervals
+        where stage_intervals.started_at < weeks.week_start + interval '1 week'
+          and coalesce(stage_intervals.ended_at, ${localNow}) > weeks.week_start
+        group by 1, 2
       ),
       months as (select to_char(m, 'YYYY-MM') as month from generate_series(date_trunc('month', ${from}), ${to}, interval '1 month') m),
       months_local as (select to_char(m, 'YYYY-MM') as month from generate_series(date_trunc('month', ${localFrom}), ${localNow}, interval '1 month') m),
@@ -455,7 +474,8 @@ export async function queryDashboard(
             count(*) filter (where approximate)::int as approximate_records
             from stage_durations group by stage order by stage`)}
         ),
-        'pipelineByStage', ${list(sql`select stage as name, count from pipeline_by_stage order by position, stage`)},
+        'pipelineSummary', (select jsonb_build_object('total', total, 'active', active, 'won', won) from pipeline_summary),
+        'stageStream', ${list(sql`select week, stage, count from stage_weeks order by week, stage`)},
         'customerSources', ${list(sql`
           select coalesce(nullif(trim(source), ''), 'Sin origen') as name, count(*)::int as count
           from contact where ${scope(schema.contact)} and archived_at is null
