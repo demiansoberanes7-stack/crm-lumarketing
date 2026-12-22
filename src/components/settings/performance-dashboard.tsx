@@ -6,6 +6,7 @@ import { Activity, Cpu, Database, RefreshCw, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadError } from "@/components/load-error";
+import { AdminOperationsPanel } from "@/components/settings/admin-operations-panel";
 
 type RouteMetric = { route: string; requests: number; errors: number; errorRate: number; p50Ms: number | null; p95Ms: number | null; maxMs: number | null };
 type MetricSummary = Omit<RouteMetric, "route">;
@@ -154,6 +155,7 @@ export function PerformanceDashboard() {
             <Card><CardHeader><CardTitle>Latencia y errores por instancia</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[500px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Instancia</th><th className="p-2">Requests</th><th className="p-2">p95</th><th className="p-2">5xx</th></tr></thead><tbody>{snapshot.tenants.map((row) => <tr key={row.tenantKey} className="border-b last:border-0"><td className="p-2"><span className="block truncate">{row.organizationName}</span><span className="font-mono text-[10px] text-muted-foreground">{row.tenantKey}</span></td><td className="p-2">{row.requests}</td><td className="p-2">{duration(row.p95Ms)}</td><td className="p-2">{row.errors} ({(row.errorRate * 100).toFixed(1)}%)</td></tr>)}</tbody></table>{snapshot.tenants.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aún no hay solicitudes de tenants en la ventana.</p>}</CardContent></Card>
           </section>
           <Card><CardHeader><CardTitle>Solicitudes más lentas</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Hora</th><th className="p-2">Ruta</th><th className="p-2">Duración</th><th className="p-2">Status</th><th className="p-2">Tenant</th><th className="p-2">Usuario</th></tr></thead><tbody>{snapshot.slowestRequests.map((row, index) => <tr key={`${row.at}-${index}`} className="border-b last:border-0"><td className="whitespace-nowrap p-2">{new Date(row.at).toLocaleTimeString("es-MX")}</td><td className="p-2 font-mono text-xs">{row.route}</td><td className="p-2">{duration(row.durationMs)}</td><td className="p-2">{row.status}</td><td className="p-2 font-mono text-xs">{row.tenantKey ?? "—"}</td><td className="p-2 font-mono text-xs">{row.userKey ?? "—"}</td></tr>)}</tbody></table></CardContent></Card>
+          <AdminOperationsPanel />
           <p className="text-xs text-muted-foreground">{snapshot.scope} Última actualización: {new Date(snapshot.generatedAt).toLocaleTimeString("es-MX")}.</p>
         </>
       ) : <p className="text-sm text-muted-foreground">Cargando métricas…</p>}
