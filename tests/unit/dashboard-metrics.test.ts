@@ -80,9 +80,14 @@ describe("dashboard: fórmulas de negocio", () => {
   });
   it("no inventa retención y excluye conversaciones de pruebas y actividad fuera del período", () => {
     const input = empty();
-    input.conversations = [{ isTest: true, lastMessageAt: now, channel: "whatsapp" }, { isTest: false, lastMessageAt: d("2026-09-10"), channel: "instagram" }, { isTest: false, lastMessageAt: now, channel: "whatsapp" }] as DashboardInput["conversations"];
+    input.conversations = [
+      { isTest: true, unreadCount: 9, lastMessageAt: now, channel: "whatsapp" },
+      { isTest: false, unreadCount: 3, lastMessageAt: d("2026-09-10"), channel: "instagram" },
+      { isTest: false, unreadCount: 2, lastMessageAt: now, channel: "whatsapp" },
+    ] as DashboardInput["conversations"];
     const result = buildDashboard(input, "7d", now);
     expect(result.inbox.active).toBe(1); expect(result.inbox.byChannel).toEqual([{ name: "whatsapp", count: 1 }]);
+    expect(result.inbox.unreadCount).toBe(5);
     expect(result.contacts.activityRate).toBeNull(); expect(result.contacts).not.toHaveProperty("retentionRate");
     expect(result.profitability.margin).toBeNull(); expect(result.quotes.approvalRate).toBeNull();
   });

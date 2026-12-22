@@ -146,7 +146,13 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
   return {
     period: label, range: { from: from.toISOString(), to: to.toISOString(), timezone: "UTC" }, currency: "MXN",
     projects, tasks, quotes, receivables, payments: paymentsData, expenses: expensesData, profitability,
-    inbox: { active: conversations.length, byChannel: counts(conversations, (c) => c.channel) },
+    inbox: {
+      active: conversations.length,
+      unreadCount: input.conversations
+        .filter((c) => !c.isTest)
+        .reduce((total, c) => total + (c.unreadCount ?? 0), 0),
+      byChannel: counts(conversations, (c) => c.channel),
+    },
      contacts: { total: contacts.length, active: activeContactIds.size, newThisPeriod: contacts.filter((c) => c.customerSince && within(c.customerSince)).length, activityRate: percent(activeContactIds.size, contacts.length), bySource: counts(contacts, (c) => c.source ?? "directo") },
     gantt: { projects: [] as { id: string; name: string; progress: number; startDate: string; endDate: string | null; status: string; risk: string | null }[], tasks: [] as { id: string; title: string; status: string; priority: string | null; startDate: string; endDate: string | null }[] },
      velocity: { closedThisPeriod: 0, avgDaysToClose: 0, fastestCloseDays: 0, slowestCloseDays: 0 },

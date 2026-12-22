@@ -8,7 +8,6 @@ import {
   CircleAlert,
   Inbox,
   MessagesSquare,
-  Sparkles,
   Wallet,
 } from "lucide-react";
 import type { OpsData } from "@/server/dashboard/ops";
@@ -26,8 +25,8 @@ import { cn } from "@/lib/utils";
  */
 
 export type OverviewKpis = {
-  newProspects: number;
-  quotesSent: number;
+  unreadMessages: number;
+  unfinishedTasks: number;
   pipelineValue: number;
   grossIncome: number;
   activeConversations: number;
@@ -127,22 +126,22 @@ export function OpsOverview({
       {/* Métricas clave */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric
-          icon={<Sparkles className="h-4 w-4" />}
-          label="Respuestas del agente (24 h)"
-          value={ops ? String(ops.agent.aiReplies24h) : "—"}
-          hint={ops ? `${ops.agent.manualReplies24h} del equipo` : "Cargando…"}
+          icon={<MessagesSquare className="h-4 w-4" />}
+          label="Mensajes sin abrir"
+          value={String(kpis.unreadMessages)}
+          hint="pendientes de leer en la bandeja"
         />
         <Metric
           icon={<Inbox className="h-4 w-4" />}
-          label="Prospectos nuevos"
-          value={String(kpis.newProspects)}
-          hint="en el período elegido"
+          label="Conversaciones activas"
+          value={String(kpis.activeConversations)}
+          hint="con mensajes en el período"
         />
         <Metric
-          icon={<MessagesSquare className="h-4 w-4" />}
-          label="Cotizaciones enviadas"
-          value={String(kpis.quotesSent)}
-          hint="en el período elegido"
+          icon={<CircleAlert className="h-4 w-4" />}
+          label="Tareas sin concluir"
+          value={String(kpis.unfinishedTasks)}
+          hint="pendientes en proyectos no archivados"
         />
         <Metric
           icon={<Wallet className="h-4 w-4" />}
