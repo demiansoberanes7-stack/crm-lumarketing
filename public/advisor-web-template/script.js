@@ -42,7 +42,19 @@ if (invGrid && catalogUrl) {
       const footerLogo = document.querySelector('[data-footer-logo]');
       if (footerLogo && snapshot.branding?.logoUrl) footerLogo.src = snapshot.branding.logoUrl;
       const hero = document.querySelector('[data-business-hero]');
-      if (hero) hero.src = 'assets/hero-person.png';
+      const advisorPhoto = snapshot.advisor?.photoUrl;
+      if (hero) {
+        hero.alt = advisorPhoto ? `Fotografía de ${advisorName}` : `Imagen de ${advisorName}`;
+        if (advisorPhoto) {
+          hero.onerror = () => {
+            hero.onerror = null;
+            hero.src = 'assets/hero-person.png';
+          };
+          hero.src = advisorPhoto;
+        } else {
+          hero.src = 'assets/hero-person.png';
+        }
+      }
       const advisor = document.querySelector('[data-advisor-name]');
       if (advisor) advisor.textContent = advisorName;
       const advisorFooterName = document.querySelector('[data-advisor-name-footer]');
