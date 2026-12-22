@@ -38,6 +38,14 @@ export async function listConversations(
     order by m.created_at desc
     limit 1
   )`;
+  const lastDirectionSql = sql<"in" | "out" | null>`(
+    select m.direction
+    from message m
+    where m.conversation_id = ${schema.conversation.id}
+      and m.organization_id = ${schema.conversation.organizationId}
+    order by m.created_at desc, m.id desc
+    limit 1
+  )`;
   const stageSql = sql<string | null>`(
     select s.name from lead l
     join pipeline_stage s on s.id = l.stage_id
@@ -50,6 +58,7 @@ export async function listConversations(
       conversation: schema.conversation,
       contact: schema.contact,
       preview: previewSql,
+      lastMessageDirection: lastDirectionSql,
       stageName: stageSql,
       effectiveLastInboundAt: effectiveLastInboundAtSql(),
     })
@@ -86,7 +95,8 @@ export async function listConversations(
       r.contact,
       r.preview,
       r.stageName,
-      !disabledChannels.includes(conversation.channel as Channel)
+      !disabledChannels.includes(conversation.channel as Channel),
+      r.lastMessageDirection
     );
   });
 }
@@ -282,7 +292,8 @@ export function serializeConversation(
   contact: typeof schema.contact.$inferSelect,
   preview: string | null = null,
   stageName: string | null = null,
-  channelAiEnabled = true
+  channelAiEnabled = true,
+  lastMessageDirection: "in" | "out" | null = null
 ): ConversationDto {
   // Ventana según el canal, no un supuesto de WhatsApp:
   // - google_business (sin ventana): siempre enviable.
@@ -310,6 +321,7 @@ export function serializeConversation(
     handoffReason: c.handoffReason,
     lastInboundAt: c.lastInboundAt?.toISOString() ?? null,
     lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
+    lastMessageDirection,
     unreadCount: c.unreadCount,
     windowOpen,
     windowRemainingMs: caps.windowMs === null

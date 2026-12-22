@@ -3,6 +3,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { dashboardRange, type DashboardData } from "./metrics";
+import { percentageOrNull } from "./attention-metrics";
 import { ensurePropertyOffersSchema } from "@/server/offers/schema";
 import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 
@@ -18,10 +19,11 @@ export async function queryDashboard(
   orgId: string,
   period: string,
   now = new Date(),
-  access?: { userId: string; admin: boolean }
+  access?: { userId: string; admin: boolean; timezone?: string }
 ): Promise<DashboardData> {
   const accessKey = access ? access.admin ? "admin" : `user:${access.userId}` : "all";
-  const cacheKey = `${orgId}:${period}:${accessKey}`;
+  const timezone = access?.timezone ?? "America/Tijuana";
+  const cacheKey = `${orgId}:${period}:${accessKey}:${timezone}`;
   const cached = dashboardCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.data;
 
@@ -31,6 +33,12 @@ export async function queryDashboard(
   const from = sql`${range.from.toISOString()}::timestamp`;
   const to = sql`${now.toISOString()}::timestamp`;
   const today = sql`date_trunc('day', ${to})`;
+  const periodDays = ({ "7d": 7, "30d": 30, "90d": 90, "1y": 365 } as Record<string, number>)[period] ?? 30;
+  const localNow = sql`${now.toISOString()}::timestamp`;
+  const localInstant = sql`${now.toISOString()}::timestamptz`;
+  const localDayStart = sql`date_trunc('day', ${localInstant} AT TIME ZONE ${timezone})`;
+  const localFrom = sql`((${localDayStart} - (${periodDays - 1} * interval '1 day')) AT TIME ZONE ${timezone}) AT TIME ZONE 'UTC'`;
+  const localSevenDaysAgo = sql`(((${localInstant} AT TIME ZONE ${timezone}) - interval '7 days') AT TIME ZONE ${timezone}) AT TIME ZONE 'UTC'`;
   const scope = (table: { organizationId: PgColumn }) => scoped(table.organizationId, orgId);
   const projectAssigneeFilter = access && !access.admin
     ? sql`and assigned_user_id = ${access.userId}`
@@ -154,6 +162,141 @@ export async function queryDashboard(
       conv as (
         select channel from conversation where ${scope(schema.conversation)}
           and is_test = false and last_message_at between ${from} and ${to}
+      ),
+      latest_conversation_message as (
+        select distinct on (message.conversation_id)
+          message.conversation_id, message.direction, message.created_at
+        from message inner join conversation on conversation.id = message.conversation_id
+          and ${scope(schema.conversation)} and conversation.is_test = false
+        where ${scope(schema.message)}
+        order by message.conversation_id, message.created_at desc, message.id desc
+      ),
+      waiting_conversations as (
+        select conversation.id, latest_conversation_message.created_at as last_in_at
+        from latest_conversation_message
+        inner join conversation on conversation.id = latest_conversation_message.conversation_id
+        inner join contact on contact.id = conversation.contact_id
+          and ${scope(schema.contact)}
+          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
+        where latest_conversation_message.direction = 'in'
+          and ${scope(schema.conversation)} and conversation.is_test = false
+      ),
+      conversation_first_in as (
+        select conversation.id as conversation_id, min(message.created_at) as first_in_at
+        from conversation
+        inner join contact on contact.id = conversation.contact_id
+          and ${scope(schema.contact)}
+          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
+        inner join message on message.conversation_id = conversation.id
+          and ${scope(schema.message)} and message.direction = 'in'
+        where ${scope(schema.conversation)} and conversation.is_test = false
+        group by conversation.id
+        having min(message.created_at) >= ${localFrom} and min(message.created_at) <= ${localNow}
+      ),
+      first_responses as (
+        select conversation_first_in.conversation_id, conversation_first_in.first_in_at,
+          min(response.created_at) filter (where response.created_at > conversation_first_in.first_in_at) as first_out_at
+        from conversation_first_in
+        left join message response on response.conversation_id = conversation_first_in.conversation_id
+          and response.organization_id = ${orgId} and response.direction = 'out'
+        group by conversation_first_in.conversation_id, conversation_first_in.first_in_at
+      ),
+      reply_metrics as (
+        select
+          count(*) filter (where first_out_at is not null or first_in_at <= ${localNow} - interval '15 minutes')::int as mature_conversations,
+          count(*) filter (where first_out_at is not null and first_out_at <= first_in_at + interval '15 minutes')::int as within_15_minutes
+        from first_responses
+      ),
+      incoming_by_hour as (
+        select extract(hour from (message.created_at at time zone 'UTC') at time zone ${timezone})::int as hour, count(*)::int as count
+        from message inner join conversation on conversation.id = message.conversation_id
+          and ${scope(schema.conversation)} and conversation.is_test = false
+        where ${scope(schema.message)} and message.direction = 'in'
+          and message.created_at >= ${localFrom} and message.created_at <= ${localNow}
+          ${access && !access.admin ? sql`and exists (select 1 from contact where contact.id = conversation.contact_id and ${scope(schema.contact)} and contact.assigned_user_id = ${access.userId})` : sql``}
+        group by 1
+      ),
+      reply_share as (
+        select count(*) filter (where ai_generated = true)::int as ai_replies, count(*)::int as all_replies
+        from message inner join conversation on conversation.id = message.conversation_id
+          and ${scope(schema.conversation)} and conversation.is_test = false
+        where ${scope(schema.message)} and message.direction = 'out'
+          and message.created_at >= ${localFrom} and message.created_at <= ${localNow}
+          ${access && !access.admin ? sql`and exists (select 1 from contact where contact.id = conversation.contact_id and ${scope(schema.contact)} and contact.assigned_user_id = ${access.userId})` : sql``}
+      ),
+      lead_last_touch as (
+        select lead.id,
+          greatest(lead.created_at, lead.updated_at, contact.updated_at,
+            coalesce(lead.last_activity_at, lead.created_at),
+            coalesce((select max(event.occurred_at) from lead_stage_event event
+              where event.organization_id = lead.organization_id and event.lead_id = lead.id), lead.created_at),
+            coalesce((select max(message.created_at) from message
+              inner join conversation on conversation.id = message.conversation_id
+                and conversation.organization_id = lead.organization_id and conversation.is_test = false
+              where message.organization_id = lead.organization_id and conversation.contact_id = lead.contact_id), lead.created_at),
+            coalesce((select max(booking.updated_at) from booking
+              where booking.organization_id = lead.organization_id and booking.lead_id = lead.id and booking.is_test = false), lead.created_at)
+          ) as touched_at
+        from lead
+        inner join contact on contact.id = lead.contact_id and contact.organization_id = lead.organization_id
+          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
+        inner join pipeline_stage on pipeline_stage.id = lead.stage_id and pipeline_stage.organization_id = lead.organization_id
+        where ${scope(schema.lead)} and lead.archived_at is null
+          and pipeline_stage.pipeline = 'prospectos' and pipeline_stage.kind in ('open', 'qualified')
+      ),
+      leads_needing_followup as (
+        select count(*)::int as open_leads,
+          count(*) filter (where touched_at <= ${localSevenDaysAgo})::int as count
+        from lead_last_touch
+      ),
+      lead_booking as (
+        select count(distinct lead.id)::int as leads,
+          count(distinct lead.id) filter (where exists (
+            select 1 from booking where booking.organization_id = lead.organization_id
+              and booking.lead_id = lead.id and booking.is_test = false and booking.status <> 'cancelada'
+          ))::int as with_booking
+        from lead inner join contact on contact.id = lead.contact_id and contact.organization_id = lead.organization_id
+        where ${scope(schema.lead)} and lead.archived_at is null
+          and lead.created_at >= ${localFrom} and lead.created_at <= ${localNow}
+          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
+      ),
+      loss_reasons as (
+        select case
+            when lead_stage_event.loss_reason is null then 'sin_motivo'
+            when lead_stage_event.loss_reason = 'no_es_perfil' then 'fuera_de_alcance'
+            when lead_stage_event.loss_reason = 'sin_presupuesto' then 'presupuesto_insuficiente'
+            when lead_stage_event.loss_reason = 'eligio_otro' then 'eligio_otro_proveedor'
+            when lead_stage_event.loss_reason = 'nunca_contesto' then 'no_respondio'
+            when lead_stage_event.loss_reason = 'otro' then 'otros'
+            when lead_stage_event.loss_reason in ('precio', 'no_respondio', 'no_interesado', 'eligio_otro_proveedor',
+              'servicio_no_disponible', 'presupuesto_insuficiente', 'fuera_de_alcance', 'tiempo_entrega',
+              'oportunidad_duplicada', 'otros') then lead_stage_event.loss_reason
+            else 'otros' end as reason,
+          count(*)::int as count
+        from lead_stage_event inner join lead on lead.id = lead_stage_event.lead_id and lead.organization_id = lead_stage_event.organization_id
+          inner join contact on contact.id = lead.contact_id and contact.organization_id = lead.organization_id
+        where ${scope(schema.leadStageEvent)} and lead.archived_at is null and lead_stage_event.to_stage_kind = 'lost'
+          and lead_stage_event.occurred_at >= ${localFrom} and lead_stage_event.occurred_at <= ${localNow}
+          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
+        group by 1 order by count(*) desc
+      ),
+      stage_durations as (
+        select coalesce(event.to_stage_name, 'Etapa sin nombre') as stage,
+          extract(epoch from (following.occurred_at - event.occurred_at)) / 86400.0 as days,
+          (event.approximate or following.approximate) as approximate
+        from lead_stage_event event
+        inner join lead on lead.id = event.lead_id and lead.organization_id = event.organization_id
+        inner join contact on contact.id = lead.contact_id and contact.organization_id = lead.organization_id
+        inner join lateral (
+          select next_event.occurred_at, next_event.approximate from lead_stage_event next_event
+          where next_event.organization_id = event.organization_id and next_event.lead_id = event.lead_id
+            and (next_event.occurred_at, next_event.id) > (event.occurred_at, event.id)
+          order by next_event.occurred_at, next_event.id limit 1
+        ) following on true
+        where ${scope(schema.leadStageEvent)} and lead.archived_at is null
+          and following.occurred_at > event.occurred_at
+          and following.occurred_at >= ${localFrom} and following.occurred_at <= ${localNow}
+          ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
       ),
       ct as (
         select id, source, created_at, customer_since from contact where ${scope(schema.contact)}
@@ -280,6 +423,33 @@ export async function queryDashboard(
           'unreadCount', (select coalesce(sum(unread_count), 0) from conversation where ${scope(schema.conversation)} and is_test = false),
           'byChannel', ${list(sql`select channel as name, count(*) as count from conv group by 1 order by count desc, name`)}
         ),
+        'attention', jsonb_build_object(
+          'waitingCount', (select count(*) from waiting_conversations),
+          'oldestWaitingMinutes', (select max(extract(epoch from (${localNow} - last_in_at)) / 60) from waiting_conversations),
+          'medianFirstReplyMinutes', (select percentile_cont(0.5) within group (order by extract(epoch from (first_out_at - first_in_at)) / 60) from first_responses where first_out_at is not null),
+          'repliedWithin15Count', (select within_15_minutes from reply_metrics),
+          'matureResponseCount', (select mature_conversations from reply_metrics),
+          'incomingByHour', ${list(sql`select hour as name, count from incoming_by_hour order by hour`)},
+          'aiReplies', (select ai_replies from reply_share),
+          'outboundReplies', (select all_replies from reply_share)
+        ),
+        'leadFollowup', jsonb_build_object(
+          'openLeads', (select open_leads from leads_needing_followup),
+          'untouched7Days', (select count from leads_needing_followup)
+        ),
+        'leadAttentionSales', jsonb_build_object(
+          'appointments', (select jsonb_build_object('leads', leads, 'withBooking', with_booking) from lead_booking),
+          'lossReasons', ${list(sql`select reason as name, count from loss_reasons`)},
+          'avgDaysByStage', ${list(sql`select stage as name, avg(days) as avg_days, count(*)::int as records,
+            count(*) filter (where approximate)::int as approximate_records
+            from stage_durations group by stage order by stage`)}
+        ),
+        'customerSources', ${list(sql`
+          select coalesce(nullif(trim(source), ''), 'Sin origen') as name, count(*)::int as count
+          from contact where ${scope(schema.contact)} and archived_at is null
+            and customer_since is not null and customer_since >= ${localFrom} and customer_since <= ${localNow}
+            ${access && !access.admin ? sql`and assigned_user_id = ${access.userId}` : sql``}
+          group by 1 order by count desc, name`)},
         'googleBusiness', jsonb_build_object(
           'locations', (select count(*) from google_business_location where ${scope(schema.googleBusinessLocation)}),
           'reviews', (select coalesce(sum(review_count), 0) from google_business_location where ${scope(schema.googleBusinessLocation)}),
@@ -370,7 +540,23 @@ export async function queryDashboard(
       ) as data from cash
     `);
     if (!row) throw new Error("Dashboard aggregation returned no result");
-    dashboardCache.set(cacheKey, { data: row.data, expiresAt: Date.now() + CACHE_TTL_MS });
-    return row.data;
+    const raw = row.data as DashboardData;
+    const data: DashboardData = {
+      ...raw,
+      attention: {
+        ...raw.attention,
+        repliedWithin15Rate: percentageOrNull(raw.attention.repliedWithin15Count, raw.attention.matureResponseCount),
+        aiReplyRate: percentageOrNull(raw.attention.aiReplies, raw.attention.outboundReplies),
+      },
+      leadAttentionSales: {
+        ...raw.leadAttentionSales,
+        appointments: {
+          ...raw.leadAttentionSales.appointments,
+          rate: percentageOrNull(raw.leadAttentionSales.appointments.withBooking, raw.leadAttentionSales.appointments.leads),
+        },
+      },
+    };
+    dashboardCache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
+    return data;
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }

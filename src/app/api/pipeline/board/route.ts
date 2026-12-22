@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -17,6 +17,7 @@ export const GET = withAuth(async (session, req: Request) => {
   await ensureReadSchema();
   const db = getDb();
   const requested = new URL(req.url).searchParams.get("pipeline") ?? "prospectos";
+  const untouchedOnly = new URL(req.url).searchParams.get("sinSeguimiento") === "1";
   const pipeline = await getVisiblePipeline(
     session.organizationId,
     session.userId,
@@ -26,6 +27,9 @@ export const GET = withAuth(async (session, req: Request) => {
   if (!pipeline) return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
   const key = pipeline.key;
 
+  const business = await getBusinessSettings(session.organizationId);
+  const now = new Date();
+  const untouchedCutoff = sql`((${now.toISOString()}::timestamptz AT TIME ZONE ${business.timezone}) - interval '7 days') AT TIME ZONE ${business.timezone}`;
   const stages = await listPipelineStages(session.organizationId, key);
 
   const leads = await db
@@ -65,17 +69,28 @@ export const GET = withAuth(async (session, req: Request) => {
             ? undefined
             : eq(schema.contact.assignedUserId, session.userId)
         ),
-        eq(schema.pipelineStage.pipeline, key)
+        eq(schema.pipelineStage.pipeline, key),
+        untouchedOnly ? sql`${schema.pipelineStage.kind} in ('open', 'qualified') and greatest(
+          ${schema.lead.createdAt},
+          coalesce(${schema.lead.updatedAt}, ${schema.lead.createdAt}),
+          ${schema.contact.updatedAt},
+          coalesce(${schema.lead.lastActivityAt}, ${schema.lead.createdAt}),
+          coalesce((select max(event.occurred_at) from lead_stage_event event
+            where event.organization_id = ${schema.lead.organizationId} and event.lead_id = ${schema.lead.id}), ${schema.lead.createdAt}),
+          coalesce((select max(message.created_at) from message
+            inner join conversation on conversation.id = message.conversation_id
+              and conversation.organization_id = ${schema.lead.organizationId} and conversation.is_test = false
+            where message.organization_id = ${schema.lead.organizationId} and conversation.contact_id = ${schema.lead.contactId}), ${schema.lead.createdAt}),
+          coalesce((select max(booking.updated_at) from booking
+            where booking.organization_id = ${schema.lead.organizationId} and booking.lead_id = ${schema.lead.id} and booking.is_test = false), ${schema.lead.createdAt})
+        ) <= ${untouchedCutoff}` : undefined
       )
     )
     .orderBy(asc(schema.lead.position));
 
   // La moneda del negocio viaja con el tablero: el cliente suma sus columnas y
   // necesita saber cuál es la única sumable, sin adivinarla ni pedirla aparte.
-  const [{ currency }, business] = await Promise.all([
-    getBranding(session.organizationId),
-    getBusinessSettings(session.organizationId),
-  ]);
+  const { currency } = await getBranding(session.organizationId);
 
   return Response.json({
     currency,

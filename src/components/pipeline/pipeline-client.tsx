@@ -162,6 +162,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const [sourceFilter, setSourceFilter] = useState("todos");
   const [ticketFilter, setTicketFilter] = useState("todos");
   const [pipelineMenuOpen, setPipelineMenuOpen] = useState(false);
+  const [onlyUntouched, setOnlyUntouched] = useState(false);
 
   const selectedDefinition = definitions.find((def) => def.key === pipeline) ?? null;
   // El catálogo heredado solo cubre las claves del sistema; el nombre de un
@@ -195,6 +196,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     const params = new URLSearchParams(window.location.search);
     const search = params.get("search");
     if (search) setQuery(search);
+    setOnlyUntouched(params.get("sinSeguimiento") === "1");
 
     let alive = true;
     void fetchDefinitions().then(({ list, ok }) => {
@@ -246,7 +248,9 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const origenes = Array.from(new Set(leads.map(sourceText)));
 
   const refetch = useCallback(async () => {
-    const res = await fetch(`/api/pipeline/board?pipeline=${pipeline}`).catch(() => null);
+    const params = new URLSearchParams({ pipeline });
+    if (onlyUntouched) params.set("sinSeguimiento", "1");
+    const res = await fetch(`/api/pipeline/board?${params}`).catch(() => null);
     if (!res?.ok) {
       // Sin esto el tablero se quedaba en blanco puro: ni columnas ni aviso.
       setLoadFailed(true);
@@ -267,7 +271,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     setLeads(data.leads);
     setLoadFailed(false);
     setLoadFailureDetail("");
-  }, [pipeline]);
+  }, [onlyUntouched, pipeline]);
 
   useEffect(() => {
     // Esperamos al catálogo: así nunca pedimos una clave invisible (ni la
@@ -610,6 +614,17 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
         <div className="mt-3 text-xs text-muted-foreground">
           {leads.length} {pipelineLabel.toLowerCase()} · Conversión {conversion}% · Ponderado {formatMoneyCents(pipelineTotal, currency)}
         </div>
+        {onlyUntouched && (
+          <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-border bg-subtle px-3 py-2 text-xs text-text-2">
+            <span>Filtro activo: prospectos sin actividad en 7 días o más</span>
+            <button type="button" className="font-semibold underline" onClick={() => {
+              setOnlyUntouched(false);
+              const url = new URL(window.location.href);
+              url.searchParams.delete("sinSeguimiento");
+              window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+            }}>Quitar filtro</button>
+          </div>
+        )}
         {/* Barra de filtros: canal + fechas */}
         <div className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Filter className="h-3.5 w-3.5 text-muted-foreground" />
@@ -635,9 +650,9 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="Desde" className="h-8 w-36 text-xs" />
             <span className="text-xs text-muted-foreground">—</span>
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label="Hasta" className="h-8 w-36 text-xs" />
-            {(query || channelFilter !== "all" || dateFrom || dateTo || advisorFilter !== "todos" || sourceFilter !== "todos" || ticketFilter !== "todos") && (
+            {(query || channelFilter !== "all" || dateFrom || dateTo || advisorFilter !== "todos" || sourceFilter !== "todos" || ticketFilter !== "todos" || onlyUntouched) && (
                <button
-                onClick={() => { setQuery(""); setChannelFilter("all"); setDateFrom(""); setDateTo(""); setAdvisorFilter("todos"); setSourceFilter("todos"); setTicketFilter("todos"); }}
+                onClick={() => { setQuery(""); setChannelFilter("all"); setDateFrom(""); setDateTo(""); setAdvisorFilter("todos"); setSourceFilter("todos"); setTicketFilter("todos"); setOnlyUntouched(false); const url = new URL(window.location.href); url.searchParams.delete("sinSeguimiento"); window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`); }}
                 className="text-xs text-muted-foreground underline hover:text-foreground"
               >
                 Limpiar
