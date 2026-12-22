@@ -75,7 +75,6 @@ if (invGrid && catalogUrl) {
         }
       }
       for (const [selector, url] of [
-        ['[data-social-email]', snapshot.advisor?.email ? `mailto:${snapshot.advisor.email}` : ''],
         ['[data-advisor-phone]', snapshot.advisor?.phone ? `tel:${String(snapshot.advisor.phone).replace(/[^\d+]/g, '')}` : ''],
         ['[data-advisor-email]', snapshot.advisor?.email ? `mailto:${snapshot.advisor.email}` : ''],
         ['[data-visit-phone]', snapshot.advisor?.phone ? `tel:${String(snapshot.advisor.phone).replace(/[^\d+]/g, '')}` : ''],

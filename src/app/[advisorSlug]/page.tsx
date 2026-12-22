@@ -15,8 +15,8 @@ export async function generateMetadata({ params }: { params: Promise<{ advisorSl
   const data = await resolveLanding(advisorSlug);
   if (!data) return { title: "Web del asesor no disponible" };
   const siteOrigin = advisorCatalogPublicOrigin(getEnv().APP_BASE_URL);
-  const title = `${data.snapshot.advisor.displayName} · ${data.snapshot.branding.headline}`;
-  const description = data.snapshot.advisor.bio || data.snapshot.branding.description || data.snapshot.branding.subtitle;
+  const title = data.snapshot.branding.headline;
+  const description = data.snapshot.branding.description;
   const imagePath = data.snapshot.advisor.photoUrl || data.snapshot.branding.logoUrl;
   const imageUrl = imagePath ? new URL(imagePath, siteOrigin).toString() : undefined;
   const publicUrl = new URL(advisorLandingPath(data.publishedSlug), siteOrigin).toString();

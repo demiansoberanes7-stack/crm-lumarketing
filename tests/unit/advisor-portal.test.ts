@@ -75,6 +75,11 @@ describe("advisor portal public links", () => {
     expect(template).not.toContain("snapshot.advisor?.photoUrl");
     expect(template).not.toContain("watsi-tab");
     expect(templateHtml).not.toContain("Propiedades</button>");
+    expect(templateHtml).not.toContain("data-social-email");
+    expect(templateHtml).not.toContain("api.faviconkit.com");
+    expect(templateHtml).toContain("https://www.google.com/s2/favicons?domain=facebook.com&sz=64");
+    expect(templateHtml).toContain("https://www.google.com/s2/favicons?domain=instagram.com&sz=64");
+    expect(templateHtml).toContain("https://www.google.com/s2/favicons?domain=tiktok.com&sz=64");
     expect(templateCss).toContain("border-radius: 0 !important");
     expect(templateCss).toContain("background: transparent !important");
     expect(template).not.toContain("Propiedad de");
@@ -82,6 +87,8 @@ describe("advisor portal public links", () => {
     expect(publicLanding).toContain("resolveAdvisorLandingByOrganizationSlug");
     expect(landing).toContain("permanentRedirect(advisorLandingPath");
     expect(shortLanding).toContain("resolveAdvisorLandingByPublishedSlug");
+    expect(shortLanding).toContain("const title = data.snapshot.branding.headline");
+    expect(shortLanding).toContain("const description = data.snapshot.branding.description");
     expect(publicLanding).toContain("permanentRedirect(advisorLandingPath");
     expect(landing).toContain("openGraph:");
     const listTemplate = readFileSync(new URL("../../public/advisor-web-template/properties.js", import.meta.url), "utf8");
