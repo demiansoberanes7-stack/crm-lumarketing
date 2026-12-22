@@ -17,6 +17,7 @@ const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "ut
 const schema = read("src", "lib", "db", "schema.ts");
 const migration = read("drizzle", "0143_connect_user_token.sql");
 const userAuth = read("src", "server", "connect", "user-auth.ts");
+const connectAuth = read("src", "server", "connect", "auth.ts");
 const userTokenApi = read("src", "app", "api", "connect", "user-token", "route.ts");
 const meApi = read("src", "app", "api", "connect", "v1", "me", "route.ts");
 const overviewApi = read("src", "app", "api", "connect", "v1", "overview", "route.ts");
@@ -26,7 +27,6 @@ const panelSettingsApi = read("src", "app", "api", "settings", "wordpress-panel-
 const handshake = read("src", "app", "api", "connect", "v1", "integrations", "route.ts");
 const integrationsUi = read("src", "components", "settings", "integrations-client.tsx");
 const client = read("plugin", "lumark-connect", "includes", "class-lumark-client.php");
-const shortcodes = read("plugin", "lumark-connect", "public", "class-lumark-shortcodes.php");
 const panelClient = read("plugin", "lumark-connect", "includes", "class-wppc-client.php");
 const panelShortcode = read("plugin", "lumark-connect", "public", "class-wppc-shortcodes.php");
 const panelUi = read("src", "components", "settings", "wordpress-panel-crm-client.tsx");
@@ -110,8 +110,8 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     expect(client).toContain("str_starts_with($value, 'lmkp1.')");
     expect(client).toContain("str_starts_with($value, 'lmk1.')");
     expect(client).toContain("'user_token_cipher'");
-    expect(userAuth).toContain("const readOnlyPermissions");
-    expect(userAuth).toContain("eq(schema.connectUserToken.tokenHash, hashSecret(rawKey))");
+    expect(connectAuth).toContain("const readOnlyPermissions");
+    expect(connectAuth).toContain("eq(schema.connectUserToken.tokenHash, hashSecret(rawKey))");
     expect(panelClient).toContain("update_user_meta($wpUserId, self::USER_META");
     expect(panelClient).toContain("self::encrypt($parsed['key'])");
     expect(panelClient).toContain("public static function connect_user(");
