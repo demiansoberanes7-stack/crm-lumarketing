@@ -89,12 +89,15 @@ export function ConversationList({
   onSelect: (id: string) => void;
   onSeeded: () => void;
 }) {
+  const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "waiting">(() =>
+    searchParams.get("filter") === "waiting" ? "waiting" : "all"
+  );
   const [stage, setStage] = useState<string>("all");
   const [advisor, setAdvisor] = useState("all");
   const [advisors, setAdvisors] = useState<CrmMember[]>([]);
-  const channelParam = useSearchParams().get("channel");
+  const channelParam = searchParams.get("channel");
   // Un enlace a un canal apagado no debe dejar la lista vacía sin explicación:
   // se abre en "Todas" y el aviso sale al pulsar el chip.
   const [inbox, setInbox] = useState<Channel | "all">(
@@ -174,8 +177,12 @@ export function ConversationList({
   const inboxCount = (ch: Channel) =>
     searched.filter((c) => c.channel === ch).length;
   const unreadCount = inInbox.filter((c) => c.unreadCount > 0).length;
-  const visible =
-    filter === "unread" ? inInbox.filter((c) => c.unreadCount > 0) : inInbox;
+  const waitingCount = inInbox.filter((c) => c.lastMessageDirection === "in").length;
+  const visible = filter === "unread"
+    ? inInbox.filter((c) => c.unreadCount > 0)
+    : filter === "waiting"
+      ? inInbox.filter((c) => c.lastMessageDirection === "in")
+      : inInbox;
   // Con un solo canal encendido no hay bandejas que distinguir: ni marca en
   // los renglones ni filtro. La pantalla queda exactamente como antes de 014.
   const multiChannel = channels.length > 1;
@@ -310,6 +317,7 @@ export function ConversationList({
           [
             { id: "all", label: "Todas", count: inInbox.length },
             { id: "unread", label: "No leídas", count: unreadCount },
+            { id: "waiting", label: "Esperando respuesta", count: waitingCount },
           ] as const
         ).map((f) => (
           <button

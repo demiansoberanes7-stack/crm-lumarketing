@@ -16,6 +16,24 @@ export type DashboardInput = {
   members: { id: string; name: string }[];
   timezone?: string;
 };
+
+export type AttentionMetrics = {
+  waitingCount: number;
+  oldestWaitingMinutes: number | null;
+  medianFirstReplyMinutes: number | null;
+  repliedWithin15Rate: number | null;
+  repliedWithin15Count: number;
+  matureResponseCount: number;
+  incomingByHour: { name: number; count: number }[];
+  aiReplyRate: number | null;
+  aiReplies: number;
+  outboundReplies: number;
+};
+export type LeadAttentionSalesMetrics = {
+  appointments: { leads: number; withBooking: number; rate: number | null };
+  lossReasons: { name: string; count: number }[];
+  avgDaysByStage: { name: string; avg_days: number; records: number; approximate_records: number }[];
+};
 const DAY = 86400000;
 export function dashboardRange(period: string, now = new Date()) {
   const days = ({ "7d": 7, "30d": 30, "90d": 90, "1y": 365 } as Record<string, number>)[period] ?? 30;
@@ -176,6 +194,17 @@ export function buildDashboard(input: DashboardInput, period: string, now = new 
         .reduce((total, conversation) => total + (conversation.unreadCount ?? 0), 0),
       byChannel: counts(conversations, (c) => c.channel),
     },
+    attention: {
+      waitingCount: 0, oldestWaitingMinutes: null as number | null, medianFirstReplyMinutes: null as number | null,
+      repliedWithin15Rate: null as number | null, repliedWithin15Count: 0, matureResponseCount: 0,
+      incomingByHour: [], aiReplyRate: null as number | null, aiReplies: 0, outboundReplies: 0,
+    } satisfies AttentionMetrics,
+    leadFollowup: { openLeads: 0, untouched7Days: 0 },
+    leadAttentionSales: {
+      appointments: { leads: 0, withBooking: 0, rate: null as number | null },
+      lossReasons: [], avgDaysByStage: [],
+    } satisfies LeadAttentionSalesMetrics,
+    customerSources: [] as { name: string; count: number }[],
     googleBusiness: { locations: 0, reviews: 0, averageRating: null as number | null, newReviews: 0, unansweredReviews: 0 },
     email: { accounts: 0, unread: 0, received: 0, sent: 0 },
     intel: { activeTerms: 0 },

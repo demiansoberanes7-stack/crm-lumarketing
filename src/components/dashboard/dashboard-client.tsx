@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
   Building2,
+  CalendarCheck,
   CircleAlert,
   DollarSign,
   FileText,
@@ -19,6 +21,8 @@ import {
   Users,
 } from "lucide-react";
 import { formatPercent } from "./kpi-card";
+import { approximateStageRecords, weightedStageAverage } from "@/server/dashboard/attention-metrics";
+import { LOSS_REASON_KEY_LABELS } from "@/lib/loss-reason";
 import { OriginLegend, MetricBadge, type MetricOrigin } from "./metric-badge";
 import { DashboardCurrencyProvider, dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
 import { Metric, Panel } from "./overview-ui";
@@ -99,6 +103,20 @@ interface DashboardData {
     weeklyCashFlow: { week: string; income: number; expense: number; net: number }[];
   };
   inbox: { active: number; unreadCount: number; byChannel: { name: string; count: number }[] };
+  attention: {
+    waitingCount: number; oldestWaitingMinutes: number | null;
+    medianFirstReplyMinutes: number | null; repliedWithin15Rate: number | null;
+    repliedWithin15Count: number; matureResponseCount: number;
+    incomingByHour: { name: number; count: number }[];
+    aiReplyRate: number | null; aiReplies: number; outboundReplies: number;
+  };
+  leadFollowup: { openLeads: number; untouched7Days: number };
+  leadAttentionSales: {
+    appointments: { leads: number; withBooking: number; rate: number | null };
+    lossReasons: { name: string; count: number }[];
+    avgDaysByStage: { name: string; avg_days: number; records: number; approximate_records: number }[];
+  };
+  customerSources: { name: string; count: number }[];
   googleBusiness: { locations: number; reviews: number; averageRating: number | null; newReviews: number; unansweredReviews: number };
   email: { accounts: number; unread: number; received: number; sent: number };
   intel: { activeTerms: number };
@@ -183,6 +201,9 @@ export function DashboardClient({ userName }: { userName: string }) {
 
   const formatMoney = (cents: number) => dashboardCurrencyValue(cents, currency, data.usdMxnRate);
   const divisor = 100;
+  const waitingHint = data.attention.oldestWaitingMinutes == null
+    ? "Sin conversaciones esperando respuesta"
+    : `Más antigua: ${Math.floor(data.attention.oldestWaitingMinutes / 60)} h ${Math.round(data.attention.oldestWaitingMinutes % 60)} min`;
   return (
     <DashboardCurrencyProvider value={{ currency, usdMxnRate: data.usdMxnRate, formatCurrency: formatMoney }}>
     <div className="flex h-full flex-col overflow-y-auto">
@@ -226,6 +247,50 @@ export function DashboardClient({ userName }: { userName: string }) {
         />
 
         <OriginLegend />
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link href="/inbox?filter=waiting" className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Metric icon={<MessagesSquare className="h-4 w-4" />} label="Clientes esperando respuesta" value={String(data.attention.waitingCount)} hint={waitingHint} />
+          </Link>
+          <Link href="/pipeline?pipeline=prospectos&sinSeguimiento=1" className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Metric icon={<AlertTriangle className="h-4 w-4" />} label="Prospectos sin seguimiento" value={String(data.leadFollowup.untouched7Days)} hint={`${data.leadFollowup.openLeads} oportunidades abiertas o calificadas`} />
+          </Link>
+        </div>
+
+        <Department title="Atención" icon={<MessagesSquare className="h-4 w-4" />} origin="system">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Metric label="Primera respuesta" value={data.attention.medianFirstReplyMinutes != null ? `${Math.round(data.attention.medianFirstReplyMinutes)} min` : "Sin datos"} hint="mediana de conversaciones iniciadas en el período" />
+            <Metric label="Respondidas antes de 15 min" value={data.attention.repliedWithin15Rate != null ? `${data.attention.repliedWithin15Rate.toFixed(1)}%` : "Sin datos"} hint={data.attention.matureResponseCount ? `${data.attention.repliedWithin15Count} de ${data.attention.matureResponseCount} conversaciones con plazo vencido` : "Aún no hay conversaciones con 15 min de observación"} />
+            <Metric label="Respuestas de IA" value={data.attention.aiReplyRate != null ? `${data.attention.aiReplyRate.toFixed(1)}%` : "Sin datos"} hint={data.attention.outboundReplies ? `${data.attention.aiReplies} de ${data.attention.outboundReplies} mensajes salientes` : "Sin mensajes salientes en el período"} />
+          </div>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <Panel title="Horas con más mensajes entrantes" subtitle="Hora local del negocio">
+              {data.attention.incomingByHour.length ? <BarChartCard data={data.attention.incomingByHour.map((row) => ({ hora: `${String(row.name).padStart(2, "0")}:00`, Mensajes: row.count }))} xKey="hora" yKey="Mensajes" height={236} /> : <p className="py-10 text-center text-sm text-muted-foreground">Sin datos de mensajes entrantes.</p>}
+            </Panel>
+            <Panel title="Atención de conversaciones" subtitle="Clientes que siguen esperando respuesta">
+              <Metric icon={<MessagesSquare className="h-4 w-4" />} label="Esperando" value={String(data.attention.waitingCount)} hint={waitingHint} />
+            </Panel>
+          </div>
+        </Department>
+
+        <Department title="Ventas" icon={<ShoppingBag className="h-4 w-4" />} origin="system">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <Metric icon={<CalendarCheck className="h-4 w-4" />} label="Prospecto a cita" value={data.leadAttentionSales.appointments.rate != null ? `${data.leadAttentionSales.appointments.rate.toFixed(1)}%` : "Sin datos"} hint={`${data.leadAttentionSales.appointments.withBooking} de ${data.leadAttentionSales.appointments.leads} leads creados`} />
+            <Metric icon={<Users className="h-4 w-4" />} label="Clientes nuevos" value={data.customerSources.length ? String(data.customerSources.reduce((sum, row) => sum + row.count, 0)) : "Sin datos"} hint="con fecha de alta en el período" />
+            <Metric icon={<Handshake className="h-4 w-4" />} label="Días promedio por etapa" value={weightedStageAverage(data.leadAttentionSales.avgDaysByStage) != null ? `${weightedStageAverage(data.leadAttentionSales.avgDaysByStage)!.toFixed(1)} días` : "Sin datos"} hint={`${approximateStageRecords(data.leadAttentionSales.avgDaysByStage)} registros aproximados`} />
+          </div>
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Panel title="Motivos de pérdida" subtitle="Leads perdidos en el período">
+              {data.leadAttentionSales.lossReasons.length ? <BarChartCard data={data.leadAttentionSales.lossReasons.map((row) => ({ motivo: row.name === "sin_motivo" ? "Sin motivo" : LOSS_REASON_KEY_LABELS[row.name as keyof typeof LOSS_REASON_KEY_LABELS] ?? "Otros", Leads: row.count }))} xKey="motivo" yKey="Leads" height={220} /> : <p className="py-10 text-center text-sm text-muted-foreground">Sin pérdidas registradas en el período.</p>}
+            </Panel>
+            <Panel title="Tiempo promedio por etapa" subtitle={`${data.leadAttentionSales.avgDaysByStage.reduce((sum, row) => sum + row.records, 0)} transiciones · ${approximateStageRecords(data.leadAttentionSales.avgDaysByStage)} aproximadas`}>
+              {data.leadAttentionSales.avgDaysByStage.length ? <BarChartCard data={data.leadAttentionSales.avgDaysByStage.map((row) => ({ etapa: row.name, Días: Number(row.avg_days.toFixed(1)) }))} xKey="etapa" yKey="Días" height={220} /> : <p className="py-10 text-center text-sm text-muted-foreground">Sin transiciones de etapa suficientes.</p>}
+            </Panel>
+            <Panel title="Origen de clientes nuevos" subtitle="Clientes con customer_since en el período">
+              {data.customerSources.length ? <PieChartCard data={data.customerSources} nameKey="name" valueKey="count" inner height={220} /> : <p className="py-10 text-center text-sm text-muted-foreground">Sin clientes nuevos en el período.</p>}
+            </Panel>
+          </div>
+        </Department>
 
         {/* ── DIRECCIÓN Y CAJA ─────────────────── */}
         <Department title="Dirección y caja" icon={<Building2 className="h-4 w-4" />} origin="system">

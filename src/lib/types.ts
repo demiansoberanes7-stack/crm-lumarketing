@@ -16,6 +16,7 @@ export type ConversationDto = {
   handoffReason: string | null;
   lastInboundAt: string | null;
   lastMessageAt: string | null;
+  lastMessageDirection?: "in" | "out" | null;
   unreadCount: number;
   windowOpen: boolean;
   windowRemainingMs: number;

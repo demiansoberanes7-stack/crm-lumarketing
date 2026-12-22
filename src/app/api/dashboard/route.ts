@@ -8,14 +8,13 @@ export const dynamic = "force-dynamic";
 export const GET = withAuth(async (session, req: Request) => {
   const period = new URL(req.url).searchParams.get("period") ?? "30d";
   if (!["7d", "30d", "90d", "1y"].includes(period)) return apiError(422, "invalid_period", "Período inválido");
+  const business = await getBusinessSettings(session.organizationId);
   const data = await queryDashboard(session.organizationId, period, new Date(), {
     userId: session.userId,
     admin: canManageTeam(session.role),
+    timezone: business.timezone,
   });
-  const [business, connections] = await Promise.all([
-    getBusinessSettings(session.organizationId),
-    getConnectionsStatus(session.organizationId).catch(() => null),
-  ]);
+  const connections = await getConnectionsStatus(session.organizationId).catch(() => null);
   return Response.json({
     ...data,
     usdMxnRate: business.usdMxnRate,
