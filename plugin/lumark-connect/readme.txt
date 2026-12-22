@@ -52,9 +52,24 @@ configurar endpoints, headers ni secretos de firma.
 [lumark_inventory tipo="producto" categoria="Servicios profesionales"]
 [lumark_inventory tipo="inmueble" categoria="Casa"]
 [lumark_property id="cat_..."]
+[lumark_panel]
 ```
 
+## Acceso individual
+
+`[lumark_panel]` muestra el resumen de la persona que inició sesión con su cuenta del CRM:
+
+1. En el CRM, Configuración → Integraciones → WordPress Connect ofrece el enlace «Iniciar sesión en el CRM» de cada sitio.
+2. El usuario inicia sesión en el CRM y este emite un token opaco ligado a su cuenta, a la organización y a la integración.
+3. El CRM devuelve al sitio registrado; WordPress valida el token con `/api/connect/v1/me`, guarda la sesión en una cookie HttpOnly con un identificador aleatorio y el token cifrado en un transient temporal.
+4. El shortcode consulta `/api/connect/v1/overview` con `X-API-Key` y `X-Lumark-User-Token`. Los asesores ven solo sus registros asignados; los administradores ven toda la organización, incluidas las finanzas.
+5. WordPress nunca solicita, recibe ni almacena contraseñas del CRM.
+
 ## Registro de cambios
+
+### 2.8.0
+- Añade acceso individual con sesión emitida por el CRM (`[lumark_panel]`), sin contraseñas en WordPress.
+- Filtra el resumen por rol del usuario: asesores ven solo sus registros y administradores ven la organización completa.
 
 ### 2.7.0
 - Cambia el nombre visible del plugin a WordPress Connect y conserva el slug/protocolo existente para las instalaciones actuales.

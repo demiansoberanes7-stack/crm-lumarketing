@@ -71,6 +71,7 @@ export type NavRoleVisibility = "all" | "admin" | "member";
 /** Pestañas de configuración que el propietario puede habilitar para asesores. */
 export const ADVISOR_SETTINGS_MODULES = [
   { href: "/settings/integrations", label: "WordPress Connect", agendaOnly: false },
+  { href: "/settings/wordpress-panel-crm", label: "WordPress Panel CRM", agendaOnly: false },
   { href: "/settings/ficha", label: "Diseño de fichas comerciales", agendaOnly: false },
   { href: "/settings/portales", label: "Vinculación de Web", agendaOnly: false },
   { href: "/settings/email", label: "Correo", agendaOnly: false },

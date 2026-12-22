@@ -444,3 +444,57 @@ th {
     color: var(--crm-text);
   }
 }
+
+/* Panel de resumen y alcance por usuario de la vista previa. */
+.summary-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.summary-tags span { padding: 6px 10px; border: 1px solid var(--crm-border); border-radius: 999px; color: var(--crm-text-2); background: var(--crm-surface); font-size: 11px; font-weight: 550; }
+.appointments-panel, .activity-panel, .tasks-panel, .agent-panel { min-width: 0; }
+.appointment-list { display: grid; }
+.appointment-row { display: flex; gap: 13px; padding: 15px 0; border-bottom: 1px solid var(--crm-border); }
+.appointment-row:last-child { border-bottom: 0; }
+.appointment-icon { flex: 0 0 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; color: var(--crm-primary); background: var(--crm-primary-tint); }
+.appointment-copy { min-width: 0; display: grid; gap: 6px; }
+.appointment-copy strong { color: var(--crm-text); font-size: 12px; line-height: 1.5; }
+.appointment-copy small { color: var(--crm-text-2); font-size: 10px; line-height: 1.5; }
+.appointment-summary { display: flex; flex-wrap: wrap; gap: 30px; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--crm-border); }
+.appointment-summary div { display: grid; gap: 4px; }
+.appointment-summary span { color: var(--crm-text-3); font-size: 10px; }
+.appointment-summary strong { color: var(--crm-text); font-size: 18px; }
+.activity-list { display: grid; }
+.activity-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--crm-border); }
+.activity-row:last-child { border-bottom: 0; }
+.activity-row > div { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.activity-row strong { color: var(--crm-text); font-size: 11px; line-height: 1.5; }
+.activity-row small, .activity-row time { color: var(--crm-text-3); font-size: 9px; line-height: 1.5; }
+.activity-row time { flex: 0 0 auto; }
+.empty-scope { margin: 12px 0 0; color: var(--crm-text-3); font-size: 11px; }
+.agent-identity { display: flex; align-items: center; gap: 10px; padding: 12px 0; }
+.agent-identity > div { flex: 1; display: grid; gap: 4px; }
+.agent-identity strong { color: var(--crm-text); font-size: 12px; }
+.agent-identity small { color: var(--crm-text-3); font-size: 10px; }
+.agent-icon { flex: 0 0 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: var(--crm-primary); background: var(--crm-primary-tint); }
+.agent-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--crm-border); border-radius: var(--crm-radius); background: var(--crm-border); }
+.agent-metrics div { display: grid; gap: 6px; padding: 12px; background: var(--crm-surface); }
+.agent-metrics span { color: var(--crm-text-3); font-size: 9px; }
+.agent-metrics strong { color: var(--crm-text); font-size: 15px; }
+.agent-link { margin-top: 13px; }
+.login-panel { max-width: 760px; margin-bottom: 18px; }
+.login-description { max-width: 620px; color: var(--crm-text-2); font-size: 12px; line-height: 1.7; }
+.crm-login-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 13px; margin-top: 18px; }
+.crm-login-form label { display: grid; gap: 7px; color: var(--crm-text); font-size: 11px; font-weight: 600; }
+.crm-login-form input { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--crm-border-strong); border-radius: var(--crm-radius); color: var(--crm-text); background: var(--crm-surface); font: inherit; }
+.crm-login-form input:focus { outline: 2px solid var(--crm-primary); outline-offset: 2px; }
+.crm-login-form button { min-height: 42px; }
+.login-feedback { margin: 14px 0 0; color: var(--crm-text-3); font-size: 10px; line-height: 1.6; }
+.login-demo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; color: var(--crm-text-3); font-size: 10px; }
+.login-demo-actions .text-link { font-size: 10px; }
+.advisor-mode [data-owner-only] { display: none !important; }
+.advisor-mode [data-owner-only-nav] { display: none; }
+
+@media (max-width: 700px) {
+  .crm-login-form { grid-template-columns: 1fr; }
+  .appointment-copy strong { font-size: 10px; }
+  .appointment-copy small { font-size: 9px; }
+  .activity-row time { display: none; }
+  .summary-tags span { font-size: 9px; }
+}

@@ -11,6 +11,7 @@ const files = [
   "admin/class-lumark-admin.php",
   "includes/class-lumark-client.php",
   "includes/class-lumark-permissions.php",
+  "includes/class-lumark-session.php",
   "includes/class-lumark-render.php",
   "includes/class-lumark-sync.php",
   "includes/class-lumark-webhooks.php",

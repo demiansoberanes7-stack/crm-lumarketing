@@ -77,3 +77,21 @@
 .lumark-error{border:1px solid #edc2bd;border-radius:10px;background:#fff6f5;padding:14px;color:#8a2b23}
 @media(max-width:900px){.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:repeat(2,minmax(0,1fr))}.lumark-property{grid-template-columns:1fr}}
 @media(max-width:600px){.lumark-inventory.lumark-cols-2,.lumark-inventory.lumark-cols-3,.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:1fr}.lumark-property{margin:20px auto;padding:14px}.lumark-property__specs dl{grid-template-columns:1fr 1fr}.lumark-card__body{padding:16px}}
+.lumark-panel{max-width:960px;margin:0 auto;padding:24px;background:#f8f8fa;border:1px solid #e5e7eb;border-radius:16px;font-family:"Poppins",system-ui,sans-serif;color:#111827}
+.lumark-panel h2,.lumark-panel h3{color:#111827;font-weight:700}
+.lumark-panel h2{margin:0 0 4px;font-size:1.5em}
+.lumark-panel h3{margin:24px 0 8px;font-size:1.05em}
+.lumark-panel p{color:#4b5563;line-height:1.6}
+.lumark-panel__head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
+.lumark-panel__button{display:inline-block;padding:11px 18px;border-radius:10px;background:#374151;color:#fff;text-decoration:none;font-weight:600}
+.lumark-panel__link{border:0;background:none;color:#374151;text-decoration:underline;cursor:pointer;font:inherit}
+.lumark-panel__metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:18px}
+.lumark-panel__metrics>div{display:grid;gap:6px;padding:14px;background:#fff;border:1px solid #e5e7eb;border-radius:12px}
+.lumark-panel__metrics span{font-size:.78em;color:#6b7280}
+.lumark-panel__metrics strong{font-size:1.45em;color:#111827}
+.lumark-panel__list{margin:0;padding:0;list-style:none;background:#fff;border:1px solid #e5e7eb;border-radius:12px}
+.lumark-panel__list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;border-bottom:1px solid #f0f0f3;font-size:.9em}
+.lumark-panel__list li:last-child{border-bottom:0}
+.lumark-panel__list small{color:#9ca3af}
+.lumark-panel__empty{margin:0;color:#9ca3af;font-size:.9em}
+.lumark-panel__error{border:1px solid #edc2bd;border-radius:10px;background:#fff6f5;padding:12px;color:#8a2b23}

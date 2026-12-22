@@ -3,7 +3,7 @@ if (!defined('ABSPATH')) exit;
 
 final class Lumark_Connect_Client {
     /** @return array{ok:bool,status:int,body:array,message:string} */
-    public static function request(string $path, array $query = [], bool $useKey = true, ?string $base = null, ?string $key = null): array {
+    public static function request(string $path, array $query = [], bool $useKey = true, ?string $base = null, ?string $key = null, ?string $userToken = null): array {
         $settings = Lumark_Connect_Permissions::settings();
         if ($base === null || ($useKey && $key === null)) {
             $primaryId = (string) ($settings['integration_public_id'] ?? '');
@@ -32,6 +32,7 @@ final class Lumark_Connect_Client {
             'User-Agent' => 'LumarkConnect/' . LUMARK_CONNECT_VERSION,
         ];
         if ($useKey) $headers['X-API-Key'] = $key;
+        if ($userToken !== null && $userToken !== '') $headers['X-Lumark-User-Token'] = $userToken;
         $headers['X-Lumark-Site-Url'] = home_url('/');
 
         $response = wp_remote_get($url, [
@@ -331,6 +332,43 @@ final class Lumark_Connect_Client {
         }
         $settings = $connectionId ? (Lumark_Connect_Permissions::connection($connectionId) ?? []) : Lumark_Connect_Permissions::settings();
         return self::decrypt((string) ($settings['webhook_secret'] ?? ''));
+    }
+
+    /** Conexión principal para las consultas de sesión individual. */
+    private static function primary_connection(): array {
+        $settings = Lumark_Connect_Permissions::settings();
+        $primaryId = (string) ($settings['integration_public_id'] ?? '');
+        foreach (Lumark_Connect_Permissions::connections() as $connectionId => $connection) {
+            if ($primaryId !== '' && ($connection['public_id'] ?? '') === $primaryId) {
+                return self::connection_settings((string) $connectionId);
+            }
+        }
+        foreach (Lumark_Connect_Permissions::connections() as $connectionId => $connection) {
+            if (($connection['connection_status'] ?? '') === 'connected') {
+                return self::connection_settings((string) $connectionId);
+            }
+        }
+        return [];
+    }
+
+    /** Valida un token de usuario del CRM sin pedir ni guardar contraseñas. */
+    public static function me(string $userToken): array {
+        return self::user_request('me', '/api/connect/v1/me', $userToken);
+    }
+
+    /** Resumen del panel filtrado por el rol del usuario en el CRM. */
+    public static function overview(string $userToken): array {
+        return self::user_request('overview', '/api/connect/v1/overview', $userToken);
+    }
+
+    private static function user_request(string $endpointKey, string $fallback, string $userToken): array {
+        $settings = self::primary_connection();
+        if (empty($settings['crm_base_url']) || empty($settings['api_key'])) {
+            return self::error(__('Conecta primero con el CRM.', 'lumark-connect'));
+        }
+        $endpoint = (string) ($settings['endpoints'][$endpointKey] ?? $fallback);
+        return self::request($endpoint, [], true,
+            (string) $settings['crm_base_url'], (string) $settings['api_key'], $userToken);
     }
 
     public static function protect(string $value): string { return self::encrypt($value); }

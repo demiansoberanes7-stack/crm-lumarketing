@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { AlertCircle, Check, Copy, Download, Globe2, Loader2, ShieldCheck } from "lucide-react";
 import { CONNECT_DEFAULT_FIELDS, CONNECT_DEFAULT_PERMISSIONS } from "@/lib/connect/contract";
 
@@ -324,10 +325,10 @@ export function IntegrationsClient() {
                         <span>Webhook: {lastEvent?.status ?? "pendiente"}</span>
                         <span>Sync: {fmt(integration.lastSyncAt)}</span>
                       </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {integration.status !== "revocada" ? (
-                          <>
-                            <button
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {integration.status !== "revocada" ? (
+                            <>
+                              <button
                               disabled={busy}
                               onClick={() => void request("PUT", { integrationId: integration.id, action: "rotar" }, "Clave rotada. Copia la nueva clave de conexión.")}
                               className="rounded-sm border px-3 py-1.5 text-sm"
@@ -369,6 +370,9 @@ export function IntegrationsClient() {
                 })}
               </div>
             )}
+            <p className="text-xs text-text-3">
+              Para mostrar el resumen por usuario en el sitio, genera una clave de acceso en <Link className="font-semibold underline" href="/settings/wordpress-panel-crm">WordPress Panel CRM</Link> y pégala en el plugin WordPress Panel CRM.
+            </p>
           </section>
         </>
       ) : null}

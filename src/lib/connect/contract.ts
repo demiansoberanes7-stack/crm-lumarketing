@@ -98,18 +98,27 @@ export const CONNECT_WEBHOOK_HEADERS = {
   signature: "X-Lumark-Signature",
 } as const;
 
+/** Credencial de sesión individual: jamás una contraseña del CRM. */
+export const CONNECT_USER_TOKEN_HEADER = "X-Lumark-User-Token";
+export const CONNECT_USER_TOKEN_PREFIX = "lmk_u_";
+export const CONNECT_USER_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 export const CONNECT_RATE_LIMIT = { windowMs: 60_000, max: 120 } as const;
 export const CONNECT_MAX_RETRIES = 3;
 export const CONNECT_RETRY_DELAYS_MS = [5_000, 30_000, 120_000] as const;
 
 /** Contrato versionado: el plugin descubre todo desde /integrations. */
-export const CONNECT_API_VERSION = "1.1.0";
+export const CONNECT_API_VERSION = "1.2.0";
 export const CONNECT_ENDPOINTS = {
   handshake: "/api/connect/v1/integrations",
   inventory: "/api/connect/v1/inventory",
   property: "/api/connect/v1/inventory/{id}",
   webhookRegister: "/api/connect/v1/webhooks/register",
   report: "/api/connect/v1/report",
+  me: "/api/connect/v1/me",
+  overview: "/api/connect/v1/overview",
+  userToken: "/api/connect/v1/user-token",
+  panel: "/api/connect/v1/panel",
 } as const;
 export const CONNECT_CAPABILITIES = [
   "inventory.paged",
@@ -118,4 +127,7 @@ export const CONNECT_CAPABILITIES = [
   "webhooks.signed",
   "permissions.discovery",
   "fields.discovery",
+  "user.session",
+  "user.scoped-overview",
+  "panel.key-access",
 ] as const;

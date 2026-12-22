@@ -4253,6 +4253,33 @@ export const connectApiKey = pgTable(
   ]
 );
 
+/** Token de sesión individual emitido por el CRM para un usuario de WordPress Connect. */
+export const connectUserToken = pgTable(
+  "connect_user_token",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    integrationId: varchar("integration_id", { length: 255 })
+      .notNull()
+      .references(() => connectIntegration.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 })
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** SHA-256 del token; el valor completo solo se entrega al usuario una vez. */
+    tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+    expiresAt: timestamp("expires_at").notNull(),
+    revokedAt: timestamp("revoked_at"),
+    lastUsedAt: timestamp("last_used_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("connect_user_token_hash_idx").on(t.tokenHash),
+    index("connect_user_token_integration_user_idx").on(t.integrationId, t.userId),
+  ]
+);
+
 export const connectEvent = pgTable(
   "connect_event",
   {

@@ -7,6 +7,7 @@ final class Lumark_Connect_Admin {
     private const TABS = [
         'inicio' => 'Inicio',
         'conexion' => 'Conexión',
+        'acceso' => 'Acceso individual',
         'permisos' => 'Permisos y campos',
         'inventario' => 'Inventario',
         'diseno' => 'Diseño',
@@ -363,6 +364,29 @@ final class Lumark_Connect_Admin {
         echo '<h3>' . esc_html__('Opciones avanzadas', 'lumark-connect') . '</h3>';
         $this->number('timeout', __('Tiempo de espera (s)', 'lumark-connect'), (int) ($s['timeout'] ?? 15));
         $this->number('sync_interval', __('Intervalo de sincronización (s)', 'lumark-connect'), (int) ($s['sync_interval'] ?? 300));
+    }
+
+    private function tab_acceso(): void {
+        echo '<h2>' . esc_html__('Acceso individual al CRM', 'lumark-connect') . '</h2>';
+        echo '<p>' . esc_html__('Cada persona inicia sesión con su cuenta en el CRM, nunca en WordPress. El CRM emite un token de sesión ligado a su usuario y devuelve al sitio; WordPress no recibe ni guarda contraseñas del CRM.', 'lumark-connect') . '</p>';
+        echo '<p>' . esc_html__('Los asesores ven únicamente sus prospectos, citas, tareas y métricas. Los administradores ven los datos de toda la organización, incluidas las finanzas.', 'lumark-connect') . '</p>';
+        $login = Lumark_Connect_Session::login_url();
+        echo $login
+            ? '<p><a class="button button-primary" href="' . esc_url($login) . '">' . esc_html__('Iniciar sesión en el CRM', 'lumark-connect') . '</a></p>'
+            : '<p class="lumark-error">' . esc_html__('Conecta primero con el CRM para habilitar el acceso individual.', 'lumark-connect') . '</p>';
+        echo '<h3>' . esc_html__('Publicar el panel', 'lumark-connect') . '</h3>';
+        echo '<p>' . esc_html__('Inserta el shortcode [lumark_panel] en la página donde quieras mostrar el resumen de la persona que inició sesión.', 'lumark-connect') . '</p>';
+        echo '<p><code>[lumark_panel]</code></p>';
+        $session = Lumark_Connect_Session::current();
+        echo '<h3>' . esc_html__('Sesión de este navegador', 'lumark-connect') . '</h3>';
+        if ($session) {
+            $user = (array) ($session['user'] ?? []);
+            printf('<p>%s · %s</p>',
+                esc_html((string) ($user['name'] ?? '')),
+                esc_html((string) ($user['scope'] ?? '') === 'admin' ? __('Administrador', 'lumark-connect') : __('Asesor', 'lumark-connect')));
+        } else {
+            echo '<p>' . esc_html__('Sin sesión individual activa.', 'lumark-connect') . '</p>';
+        }
     }
 
     private function tab_permisos(): void {

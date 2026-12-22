@@ -988,6 +988,13 @@
       "when": 1798610000000,
       "tag": "0142_saas_backups",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0143_connect_user_token",
+      "breakpoints": true
     }
   ]
 }

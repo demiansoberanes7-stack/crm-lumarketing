@@ -126,6 +126,7 @@ const prefixes = {
   // WordPress Connect — integraciones WordPress
   connectIntegration: "ci",
   connectApiKey: "cik",
+  connectUserToken: "cut",
   connectEvent: "cie",
   connectAudit: "cia",
   account: "acc",
