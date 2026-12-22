@@ -1,0 +1,446 @@
+/* Tokens de Lumark CRM / CRM ARVEO (globals.css). */
+:root {
+  color-scheme: light;
+  font-family: "Poppins", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #111827;
+  background: #f4f4f6;
+  --crm-app: #f4f4f6;
+  --crm-surface: #ffffff;
+  --crm-subtle: #f8f8fa;
+  --crm-panel: #f0f0f3;
+  --crm-hover: #e8e8ec;
+  --crm-text: #111827;
+  --crm-text-2: #4b5563;
+  --crm-text-3: #9ca3af;
+  --crm-border: #e5e7eb;
+  --crm-border-strong: #9ca3af;
+  --crm-primary: #374151;
+  --crm-primary-hover: #4b5563;
+  --crm-primary-soft: #d1d5db;
+  --crm-primary-tint: #f3f4f6;
+  --crm-radius-sm: 8px;
+  --crm-radius: 12px;
+  --crm-radius-lg: 16px;
+  --crm-radius-card: 24px;
+  --crm-shadow-sm: 0 2px 8px rgba(17, 24, 39, .06), 0 1px 2px rgba(17, 24, 39, .04);
+  --crm-shadow-md: 0 12px 32px rgba(17, 24, 39, .08), 0 4px 10px rgba(17, 24, 39, .04);
+  --navy: #111827;
+  --blue: #4b5563;
+  --text: #111827;
+  --muted: #9ca3af;
+  --line: #e5e7eb;
+}
+
+body {
+  color: var(--crm-text);
+  background: var(--crm-app);
+  font-family: "Poppins", system-ui, sans-serif;
+  letter-spacing: -.01em;
+}
+
+.demo-banner {
+  color: var(--crm-text-2);
+  background: #e8e8ec;
+  font-weight: 500;
+}
+
+.sidebar {
+  color: var(--crm-text-2);
+  background: var(--crm-subtle);
+  border-right-color: var(--crm-border);
+  box-shadow: inset -1px 0 rgba(17, 24, 39, .02);
+}
+
+.brand {
+  color: var(--crm-text);
+  border-bottom-color: var(--crm-border);
+}
+
+.brand-symbol {
+  color: #fff;
+  background: var(--crm-primary);
+  border-radius: 12px;
+  box-shadow: var(--crm-shadow-sm);
+}
+
+.brand-text strong {
+  color: var(--crm-text);
+  font-family: "Poppins", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -.055em;
+}
+
+.brand-text small,
+.workspace small,
+.nav-caption {
+  color: var(--crm-text-3);
+}
+
+.workspace {
+  border-color: var(--crm-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-surface);
+  box-shadow: var(--crm-shadow-sm);
+}
+
+.workspace-mark {
+  color: var(--crm-primary);
+  background: var(--crm-primary-tint);
+  border-radius: var(--crm-radius-sm);
+}
+
+.workspace strong,
+.connection-pill strong,
+.user-row strong {
+  color: var(--crm-text);
+}
+
+.workspace-chevron,
+.connection-pill small,
+.user-row small,
+.more {
+  color: var(--crm-text-3);
+}
+
+.nav-item {
+  color: var(--crm-text-2);
+  border-radius: var(--crm-radius);
+  font-weight: 550;
+}
+
+.nav-item:hover {
+  color: var(--crm-text);
+  background: var(--crm-hover);
+}
+
+.nav-item.active {
+  color: var(--crm-primary);
+  background: var(--crm-primary-tint);
+  box-shadow: inset 3px 0 var(--crm-primary);
+  font-weight: 650;
+}
+
+.nav-icon {
+  color: var(--crm-text-3);
+}
+
+.nav-item.active .nav-icon {
+  color: var(--crm-primary);
+}
+
+.nav-count {
+  color: var(--crm-primary);
+  background: #e5e7eb;
+}
+
+.connection-pill {
+  border: 1px solid var(--crm-border);
+  background: var(--crm-surface);
+  border-radius: var(--crm-radius);
+}
+
+.user-row {
+  border-top-color: var(--crm-border);
+}
+
+.topbar {
+  color: var(--crm-text);
+  background: rgba(244, 244, 246, .9);
+  border-bottom-color: var(--crm-border);
+}
+
+.crumb strong {
+  color: var(--crm-text);
+}
+
+.live-chip {
+  border-color: var(--crm-border);
+  color: var(--crm-primary);
+  background: var(--crm-surface);
+}
+
+.content-wrap {
+  background: var(--crm-app);
+}
+
+.page-heading h1,
+.panel-heading h2,
+.metric-value,
+.property-info h3,
+.modal-heading h2 {
+  color: var(--crm-text);
+  font-family: "Poppins", system-ui, sans-serif;
+}
+
+.eyebrow,
+.subheading,
+.metric-label,
+.panel-heading p,
+.metric-foot,
+td,
+th {
+  color: var(--crm-text-2);
+}
+
+.metric-card,
+.panel,
+.property-card,
+.modal {
+  border-color: var(--crm-border);
+  border-radius: var(--crm-radius-card);
+  background: var(--crm-surface);
+  box-shadow: var(--crm-shadow-sm);
+}
+
+.metric-card:hover,
+.panel:hover,
+.property-card:hover {
+  box-shadow: var(--crm-shadow-md);
+}
+
+.metric-icon.blue,
+.metric-icon.violet,
+.metric-icon.amber,
+.metric-icon.green,
+.source-web,
+.source-social,
+.source-referral {
+  color: var(--crm-primary);
+  background: var(--crm-primary-tint);
+}
+
+.metric-foot,
+.source-copy small,
+.source-percent,
+.chart-x,
+.chart-y,
+.muted-cell,
+.table-bottom {
+  color: var(--crm-text-3);
+}
+
+.text-link,
+.panel-link,
+.shortcode-line button {
+  color: var(--crm-primary);
+}
+
+.text-link:hover,
+.panel-link:hover,
+.shortcode-line button:hover {
+  color: var(--crm-primary-hover);
+}
+
+.line-path {
+  stroke: var(--crm-primary);
+}
+
+.chart svg circle {
+  stroke: var(--crm-primary);
+}
+
+.chart svg stop:first-child {
+  stop-color: #9ca3af;
+}
+
+.select-button,
+.button-outline,
+.shortcode-line,
+.permission-pill {
+  color: var(--crm-text-2);
+  border-color: var(--crm-border);
+  border-radius: var(--crm-radius);
+  background: var(--crm-surface);
+}
+
+.select-button:hover,
+.button-outline:hover {
+  background: var(--crm-hover);
+}
+
+.button-primary {
+  color: #fff;
+  border-color: var(--crm-primary);
+  border-radius: var(--crm-radius);
+  background: var(--crm-primary);
+  box-shadow: var(--crm-shadow-sm);
+}
+
+.button-primary:hover {
+  background: var(--crm-primary-hover);
+}
+
+.permission-note {
+  border-color: var(--crm-border);
+  border-radius: var(--crm-radius-lg);
+  background: var(--crm-primary-tint);
+}
+
+.permission-note .note-icon,
+.financial-note .note-icon {
+  color: var(--crm-primary);
+  background: #e5e7eb;
+  border-radius: var(--crm-radius);
+}
+
+.permission-note strong,
+.financial-note strong {
+  color: var(--crm-text);
+}
+
+.permission-note small,
+.financial-note small {
+  color: var(--crm-text-2);
+}
+
+.status-pill.blue-pill,
+.status-pill.neutral {
+  color: var(--crm-text-2);
+  background: var(--crm-primary-tint);
+}
+
+.property-tag {
+  background: var(--crm-primary);
+  border-radius: var(--crm-radius-sm);
+}
+
+.property-code {
+  border-radius: var(--crm-radius-sm);
+}
+
+.property-info {
+  color: var(--crm-text);
+}
+
+.property-type,
+.preview-badge {
+  color: var(--crm-primary);
+}
+
+.preview-badge {
+  background: var(--crm-primary-tint);
+  border-radius: var(--crm-radius-sm);
+}
+
+.search-field,
+.setting-label input,
+.setting-label select,
+.lead-form input,
+.lead-form select,
+.lead-form textarea,
+.modal-form input,
+.modal-form select {
+  border-color: var(--crm-border-strong);
+  border-radius: var(--crm-radius);
+  color: var(--crm-text);
+  font-family: "Poppins", system-ui, sans-serif;
+}
+
+.setting-label,
+.lead-form > label,
+.modal-form > label {
+  color: var(--crm-text);
+}
+
+.lead-form {
+  border-color: var(--crm-border);
+  border-radius: var(--crm-radius-card);
+  box-shadow: var(--crm-shadow-md);
+}
+
+.form-brand-mark {
+  color: #fff;
+  background: var(--crm-primary);
+  border-radius: var(--crm-radius);
+}
+
+.form-brand strong,
+.form-brand small {
+  color: var(--crm-text-2);
+}
+
+.form-brand strong {
+  color: var(--crm-text);
+}
+
+.lead-form h3 {
+  color: var(--crm-text);
+  font-family: "Poppins", system-ui, sans-serif;
+}
+
+.connection-large .brand-symbol {
+  border-radius: var(--crm-radius-lg);
+}
+
+.connection-large strong {
+  color: var(--crm-text);
+  font-family: "Poppins", system-ui, sans-serif;
+}
+
+.connection-large small,
+.integration-stats span {
+  color: var(--crm-text-3);
+}
+
+.integration-stats strong {
+  color: var(--crm-text-2);
+}
+
+.modal-close {
+  color: var(--crm-text-2);
+  border-radius: var(--crm-radius-sm);
+  background: var(--crm-primary-tint);
+}
+
+.toast {
+  border-color: var(--crm-border);
+  border-radius: var(--crm-radius-lg);
+  color: #fff;
+  background: var(--crm-primary);
+  box-shadow: var(--crm-shadow-md);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --crm-app: #090a0b;
+    --crm-surface: #151617;
+    --crm-subtle: #111214;
+    --crm-panel: #1b1c1e;
+    --crm-hover: #242527;
+    --crm-text: #f9fafb;
+    --crm-text-2: #9ca3af;
+    --crm-text-3: #6b7280;
+    --crm-border: #374151;
+    --crm-border-strong: #4b5563;
+    --crm-primary: #9ca3af;
+    --crm-primary-hover: #d1d5db;
+    --crm-primary-tint: #202124;
+    background: var(--crm-app);
+  }
+
+  .demo-banner {
+    color: #d1d5db;
+    background: #151617;
+  }
+
+  .select-button,
+  .button-outline,
+  .shortcode-line,
+  .permission-pill {
+    color: var(--crm-text-2);
+    border-color: var(--crm-border);
+    background: var(--crm-surface);
+  }
+
+  .metric-value,
+  .panel-heading h2,
+  .property-info h3,
+  .modal-heading h2,
+  .brand,
+  .brand-text strong,
+  .workspace strong,
+  .connection-large strong {
+    color: var(--crm-text);
+  }
+}
