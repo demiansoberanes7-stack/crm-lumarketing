@@ -17,8 +17,7 @@ import {
 import type { OpsData } from "@/server/dashboard/ops";
 import { cn } from "@/lib/utils";
 import { dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
-import { AreaChartCard } from "./charts";
-import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import { Metric, Panel } from "./overview-ui";
 
 /**
  * Inicio al estilo panel de operaciones.
@@ -80,14 +79,12 @@ export function OpsOverview({
   period,
   kpis,
   userName,
-  inboundByChannel,
   currency = "MXN",
   usdMxnRate = null,
 }: {
   period: string;
   kpis: OverviewKpis;
   userName: string;
-  inboundByChannel: { name: string; count: number }[];
   currency?: DashboardCurrency;
   usdMxnRate?: number | null;
 }) {
@@ -127,7 +124,6 @@ export function OpsOverview({
     day: "numeric",
     month: "long",
   }).format(new Date());
-  const inboundTotal = inboundByChannel.reduce((total, row) => total + row.count, 0);
 
   return (
     <section className="space-y-4">
@@ -192,49 +188,6 @@ export function OpsOverview({
           hint={`Egresos ${dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate)}`}
           detail={`${kpis.incomeCount} ${kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"}`}
         />
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <Panel
-          title="Actividad de mensajería"
-          subtitle="Mensajes entrantes frente a respuestas del agente y del equipo"
-          action={
-            <Link href="/inbox" className="inline-flex items-center gap-1 text-[12px] font-medium text-text-2 hover:text-foreground">
-              Bandeja <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          }
-        >
-          {loading ? (
-            <ChartSkeleton />
-          ) : failed ? (
-            <InlineError onRetry={() => void load()} />
-          ) : ops ? (
-            <AreaChartCard
-              data={ops.series}
-              xKey="day"
-              yKeys={["inbound", "manual", "ai"]}
-              labels={{ inbound: "Entrantes", manual: "Equipo", ai: "Agente IA" }}
-              height={236}
-            />
-          ) : null}
-        </Panel>
-
-        <Panel title="Origen de mensajes" subtitle={`${inboundTotal} entrantes en el período`}>
-          {inboundByChannel.length > 0 ? (
-            <ul className="divide-y divide-border">
-              {inboundByChannel.map((row, index) => (
-                <li key={row.name} className="flex items-center gap-3 py-3">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: `var(--chart-${(index % 6) + 1})` }} />
-                  <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-text-2">{CHANNEL_LABEL[row.name as Channel] ?? row.name}</span>
-                  <span className="text-[12px] font-semibold tabular-nums">{row.count}</span>
-                  <span className="w-9 text-right text-[11px] tabular-nums text-text-3">{inboundTotal ? `${Math.round((row.count / inboundTotal) * 100)}%` : "0%"}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="Sin mensajes en el período" hint="Los canales aparecerán aquí cuando recibas mensajes." />
-          )}
-        </Panel>
       </div>
 
       {/* Historial de citas reemplaza el gráfico sin actividad del agente. */}
@@ -395,61 +348,6 @@ export function OpsOverview({
         ) : null}
       </Panel>
     </section>
-  );
-}
-
-function Panel({
-  title,
-  subtitle,
-  action,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-[14px] font-semibold tracking-[-0.01em]">{title}</h3>
-          {subtitle ? <p className="mt-0.5 text-[12px] text-text-2">{subtitle}</p> : null}
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Metric({
-  icon,
-  label,
-  value,
-  hint,
-  detail,
-}: {
-  icon?: React.ReactNode;
-  label: string;
-  value: string;
-  hint: string;
-  detail?: string;
-}) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-xs transition-shadow duration-200 hover:shadow-sm">
-      <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-[12px] font-medium text-text-2">{label}</p>
-        {icon && <div className="flex shrink-0 items-center gap-1.5">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-subtle text-text-2">{icon}</span>
-        </div>}
-      </div>
-      <p className="mt-2 text-[24px] font-semibold tabular-nums leading-none tracking-[-0.02em]">
-        {value}
-      </p>
-      <p className="mt-1.5 truncate text-[11.5px] text-text-3">{hint}</p>
-      {detail && <p className="mt-1 truncate text-[10.5px] text-text-3">{detail}</p>}
-    </div>
   );
 }
 
