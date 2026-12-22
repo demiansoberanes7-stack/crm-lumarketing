@@ -47,6 +47,7 @@ export async function uploadEncryptedToDrive(input: {
         name: input.name,
         parents: [input.folderId],
         description: "Respaldo cifrado AES-256-GCM generado por el CRM.",
+        appProperties: { crmSaasBackup: "true" },
       }),
       signal: AbortSignal.timeout(30_000),
     }
@@ -71,7 +72,8 @@ export async function uploadEncryptedToDrive(input: {
       signal: AbortSignal.timeout(300_000),
     });
     const complete = response.status === 200 || response.status === 201;
-    if (!response.ok && !complete) throw new Error("Falló un bloque de la subida a Google Drive.");
+    const resumable = response.status === 308;
+    if (!complete && !resumable) throw new Error("Falló un bloque de la subida a Google Drive.");
     if (complete) {
       const body = (await response.json().catch(() => null)) as { id?: string; webViewLink?: string } | null;
       if (!body?.id) throw new Error("Google Drive no confirmó el archivo subido.");
@@ -111,15 +113,22 @@ export async function pruneOldDriveBackups(input: {
 }): Promise<number> {
   const authorization = await authHeader(input.account, [DRIVE_SCOPE]);
   const cutoff = new Date(Date.now() - input.retentionDays * 86_400_000).toISOString();
-  const query = `'${input.folderId.replace(/'/g, "")}' in parents and name contains 'crm-backup-' and trashed = false and createdTime < '${cutoff}'`;
-  const list = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id)&pageSize=100`,
-    { headers: { authorization }, signal: AbortSignal.timeout(30_000) }
-  );
-  if (!list.ok) return 0;
-  const body = (await list.json().catch(() => null)) as { files?: Array<{ id: string }> } | null;
+  const query = `'${input.folderId.replace(/'/g, "")}' in parents and appProperties has { key='crmSaasBackup' and value='true' } and trashed = false and createdTime < '${cutoff}'`;
+  const oldFiles: Array<{ id: string }> = [];
+  let pageToken = "";
+  do {
+    const params = new URLSearchParams({ q: query, fields: "nextPageToken,files(id)", pageSize: "100" });
+    if (pageToken) params.set("pageToken", pageToken);
+    const list = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`, {
+      headers: { authorization }, signal: AbortSignal.timeout(30_000),
+    });
+    if (!list.ok) throw new Error("No se pudo aplicar la retención en Google Drive.");
+    const body = (await list.json().catch(() => null)) as { files?: Array<{ id: string }>; nextPageToken?: string } | null;
+    oldFiles.push(...(body?.files ?? []));
+    pageToken = body?.nextPageToken ?? "";
+  } while (pageToken);
   let deleted = 0;
-  for (const file of body?.files ?? []) {
+  for (const file of oldFiles) {
     const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}`, {
       method: "DELETE",
       headers: { authorization },
@@ -153,20 +162,61 @@ export async function appendBackupManifest(input: {
   return match ? Number(match[1]) : null;
 }
 
-export async function verifyDriveAccess(account: ServiceAccount, folderId: string, spreadsheetId: string): Promise<boolean> {
+export type DriveSetupCheck = {
+  drive: boolean;
+  folder: boolean;
+  folderWritable: boolean;
+  sheet: boolean;
+  sheetWritable: boolean;
+  backupsTab: boolean;
+  detail: string;
+};
+
+/** Verifica cuenta de servicio, carpeta, hoja y pestaña `Backups` antes de guardar. */
+export async function verifyDriveAccess(account: ServiceAccount, folderId: string, spreadsheetId: string): Promise<DriveSetupCheck> {
   const [driveAuth, sheetsAuth] = await Promise.all([
     authHeader(account, [DRIVE_SCOPE]),
     authHeader(account, [SHEETS_SCOPE]),
   ]);
-  const [folder, sheet] = await Promise.all([
-    fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}?fields=id,mimeType`, {
+  const [folderRes, sheetFileRes, sheetRes] = await Promise.all([
+    fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}?fields=id,mimeType,capabilities(canAddChildren)`, {
       headers: { authorization: driveAuth }, signal: AbortSignal.timeout(20_000),
-    }),
-    fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=spreadsheetId`, {
+    }).catch(() => null),
+    fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=id,mimeType,capabilities(canEdit)`, {
+      headers: { authorization: driveAuth }, signal: AbortSignal.timeout(20_000),
+    }).catch(() => null),
+    fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=spreadsheetId,sheets(properties(title))`, {
       headers: { authorization: sheetsAuth }, signal: AbortSignal.timeout(20_000),
-    }),
+    }).catch(() => null),
   ]);
-  return folder.ok && sheet.ok;
+  const folderBody = folderRes?.ok
+    ? (await folderRes.json().catch(() => null)) as { mimeType?: string; capabilities?: { canAddChildren?: boolean } } | null
+    : null;
+  const sheetFileBody = sheetFileRes?.ok
+    ? (await sheetFileRes.json().catch(() => null)) as { mimeType?: string; capabilities?: { canEdit?: boolean } } | null
+    : null;
+  const sheetBody = sheetRes?.ok
+    ? (await sheetRes.json().catch(() => null)) as { spreadsheetId?: string; sheets?: Array<{ properties?: { title?: string } }> } | null
+    : null;
+  const folder = folderBody?.mimeType === "application/vnd.google-apps.folder";
+  const folderWritable = folder && folderBody?.capabilities?.canAddChildren === true;
+  const sheet = Boolean(sheetBody?.spreadsheetId);
+  const sheetWritable = sheetFileBody?.mimeType === "application/vnd.google-apps.spreadsheet" && sheetFileBody?.capabilities?.canEdit === true;
+  const backupsTab = Boolean(sheetBody?.sheets?.some((item) => item.properties?.title === "Backups"));
+  const detail = !folderRes?.ok
+    ? "No se pudo abrir la carpeta de Drive; compártela con el correo de la cuenta de servicio."
+    : !folder
+      ? "El ID indicado de Drive no es una carpeta."
+      : !folderBody?.capabilities?.canAddChildren
+        ? "La cuenta de servicio no tiene permiso para crear archivos dentro de la carpeta."
+      : !sheetRes?.ok
+        ? "No se pudo abrir la hoja de cálculo; compártela con el correo de la cuenta de servicio."
+        : !sheetWritable
+          ? "La cuenta de servicio no tiene permiso de edición sobre la hoja de cálculo."
+        : !backupsTab
+          ? "La hoja no tiene una pestaña llamada «Backups»."
+          : "Drive, carpeta, hoja y pestaña Backups verificados.";
+  return { drive: Boolean(folderRes?.ok && sheetFileRes?.ok), folder, folderWritable, sheet, sheetWritable, backupsTab, detail };
 }
 
 export async function hashFile(path: string): Promise<string> {

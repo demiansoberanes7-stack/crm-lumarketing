@@ -151,6 +151,7 @@ const prefixes = {
   dataCleanupBackup: "dcb",
   saasBackupConfig: "sbc",
   saasBackupRun: "sbr",
+  saasBackupJob: "sbj",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

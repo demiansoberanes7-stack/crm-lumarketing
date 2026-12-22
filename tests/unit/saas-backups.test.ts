@@ -70,4 +70,19 @@ describe("respaldos SaaS cifrados y verificables", () => {
     expect(route).not.toContain("serviceAccountJson,");
     expect(read("Dockerfile")).toContain("postgresql-client");
   });
+
+  it("valida Drive, pestaña Backups y staging antes de guardar y evita duplicados diarios", () => {
+    const service = read("src", "server", "backups", "service.ts");
+    expect(service).toContain("await verifyDriveAccess(account, input.driveFolderId, input.spreadsheetId)");
+    expect(service).toContain("await verifyStagingDatabase(input.stagingDatabaseUrl)");
+    expect(service).toContain('eq(schema.saasBackupJob.activeKey, "backup")');
+    expect(service).toContain('activeKey: "backup"');
+    expect(service).toContain("__saasBackupTick");
+    expect(service).toContain("la configuración de respaldo cambió después del último respaldo verificado");
+    const drive = read("src", "server", "backups", "google-drive.ts");
+    expect(drive).toContain("item.properties?.title === \"Backups\"");
+    expect(drive).toContain("application/vnd.google-apps.folder");
+    expect(read("drizzle", "0144_saas_backup_jobs.sql")).toContain("CREATE TABLE IF NOT EXISTS saas_backup_job");
+    expect(read("drizzle", "0142_saas_backups.sql")).not.toContain("saas_backup_job");
+  });
 });

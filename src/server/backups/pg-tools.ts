@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
+import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { getEnv } from "@/lib/env";
 
@@ -48,7 +49,28 @@ function pgEnv(url: string): NodeJS.ProcessEnv {
   };
 }
 
-/** Comprueba si el runtime tiene las herramientas officiales de PostgreSQL. */
+/** Prueba de conexión de solo lectura al staging (SELECT 1), sin tocar datos. */
+export async function verifyStagingDatabase(stagingDatabaseUrl: string): Promise<boolean> {
+  const parsed = parseDatabaseUrl(stagingDatabaseUrl);
+  if (!parsed) return false;
+  const postgres = (await import("postgres")).default;
+  const client = postgres(stagingDatabaseUrl, {
+    max: 1,
+    connect_timeout: 10,
+    idle_timeout: 2,
+    ssl: parsed.sslmode === "require" || parsed.sslmode === "verify-ca" || parsed.sslmode === "verify-full" ? "require" : false,
+  });
+  try {
+    const rows = await client`SELECT 1 AS ok`;
+    return rows[0]?.ok === 1;
+  } catch {
+    return false;
+  } finally {
+    await client.end({ timeout: 3 }).catch(() => undefined);
+  }
+}
+
+/** Comprueba si el runtime tiene las herramientas oficiales de PostgreSQL. */
 export function pgToolsAvailable(): { pgDump: boolean; pgRestore: boolean } {
   const dump = spawnSync("pg_dump", ["--version"], { stdio: "ignore", timeout: 5000 });
   const restore = spawnSync("pg_restore", ["--version"], { stdio: "ignore", timeout: 5000 });
@@ -168,7 +190,7 @@ export async function restoreEncryptedDump(input: {
   }
 
   const { createReadStream } = await import("node:fs");
-  const { open, stat } = await import("node:fs/promises");
+  const { open, rm, stat } = await import("node:fs/promises");
   const size = (await stat(input.ciphertextPath)).size;
   if (size < 64) throw new Error("El archivo de respaldo no tiene cabecera válida.");
   const handle = await open(input.ciphertextPath, "r");
@@ -191,25 +213,28 @@ export async function restoreEncryptedDump(input: {
   const decipher = createDecipheriv("aes-256-gcm", key(), iv);
   decipher.setAuthTag(tag);
   const plainHash = createHash("sha256");
-  const chunks: Buffer[] = [];
-  for await (const chunk of createReadStream(input.ciphertextPath, { start: 12, end: size - 17 })) {
-    chunks.push(decipher.update(chunk as Buffer));
-  }
-  chunks.push(decipher.final());
-  const plaintext = Buffer.concat(chunks);
-  const digest = plainHash.update(plaintext).digest("hex");
+  const hashStream = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      plainHash.update(chunk);
+      callback(null, chunk);
+    },
+  });
+  const restorePath = `${input.ciphertextPath}.restore`;
+  await pipeline(
+    createReadStream(input.ciphertextPath, { start: 12, end: size - 17 }),
+    decipher,
+    hashStream,
+    createWriteStream(restorePath)
+  );
+  const digest = plainHash.digest("hex");
   if (digest !== input.expectedSha256) {
+    await rm(restorePath, { force: true }).catch(() => undefined);
     throw new Error("El respaldo no pasó la verificación de integridad (SHA-256).");
   }
 
-  await pipeline(
-    (async function* () { yield plaintext; })(),
-    createWriteStream(`${input.ciphertextPath}.restore`)
-  );
-
   const child = spawn(
     "pg_restore",
-    ["--clean", "--if-exists", "--no-owner", "--no-acl", "--dbname", staging.database, `${input.ciphertextPath}.restore`],
+    ["--clean", "--if-exists", "--no-owner", "--no-acl", "--dbname", staging.database, restorePath],
     { shell: false, env: pgEnv(input.stagingDatabaseUrl), stdio: ["ignore", "ignore", "pipe"] }
   );
   let stderr = "";

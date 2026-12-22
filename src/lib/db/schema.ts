@@ -4402,3 +4402,33 @@ export const saasBackupRun = pgTable(
     index("saas_backup_run_status_idx").on(t.status),
   ]
 );
+
+/** Durable queue for manual/daily backups and isolated restore tests. */
+export const saasBackupJob = pgTable(
+  "saas_backup_job",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    kind: varchar("kind", { length: 20 }).notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("queued"),
+    backupRunId: varchar("backup_run_id", { length: 255 }).references(() => saasBackupRun.id, { onDelete: "set null" }),
+    idempotencyKey: varchar("idempotency_key", { length: 120 }),
+    activeKey: varchar("active_key", { length: 160 }),
+    actorUserId: varchar("actor_user_id", { length: 255 }).notNull(),
+    stage: varchar("stage", { length: 40 }).notNull().default("queued"),
+    progress: integer("progress").notNull().default(0),
+    result: jsonb("result"),
+    failureCode: varchar("failure_code", { length: 64 }),
+    failureMessage: text("failure_message"),
+    attempts: integer("attempts").notNull().default(0),
+    heartbeatAt: timestamp("heartbeat_at"),
+    startedAt: timestamp("started_at"),
+    finishedAt: timestamp("finished_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("saas_backup_job_idempotency_uq").on(t.idempotencyKey).where(sql`${t.idempotencyKey} IS NOT NULL`),
+    uniqueIndex("saas_backup_job_active_uq").on(t.activeKey).where(sql`${t.activeKey} IS NOT NULL`),
+    index("saas_backup_job_queue_idx").on(t.status, t.createdAt),
+  ]
+);

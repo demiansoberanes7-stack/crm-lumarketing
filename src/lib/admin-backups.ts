@@ -14,4 +14,5 @@ export const backupActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("test_connection") }).strict(),
   z.object({ action: z.literal("create_backup") }).strict(),
   z.object({ action: z.literal("test_restore"), runId: z.string().min(1).max(255), confirmation: z.literal("RESTAURAR_STAGING") }).strict(),
+  z.object({ action: z.literal("cancel_job"), jobId: z.string().min(1).max(255), confirmation: z.literal("CANCELAR_RESPALDO") }).strict(),
 ]);

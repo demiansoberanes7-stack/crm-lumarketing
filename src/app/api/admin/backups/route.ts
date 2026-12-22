@@ -2,11 +2,12 @@ import { parseBody, withOwner } from "@/lib/api";
 import { backupActionSchema } from "@/lib/admin-backups";
 import {
   backupHttpError,
-  createVerifiedBackup,
+  cancelQueuedBackupJob,
+  enqueueBackupJob,
+  enqueueRestoreTestJob,
   getBackupOverview,
   saveBackupConfig,
   testBackupConnection,
-  testRestoreStaging,
 } from "@/server/backups/service";
 
 export const dynamic = "force-dynamic";
@@ -32,9 +33,12 @@ export const POST = withOwner(async (session, req: Request) => {
       return Response.json(await testBackupConnection(session.userId));
     }
     if (action.action === "create_backup") {
-      return Response.json(await createVerifiedBackup(session.userId, "manual"));
+      return Response.json(await enqueueBackupJob(session.userId, "manual"), { status: 202 });
     }
-    return Response.json(await testRestoreStaging(session.userId, action.runId));
+    if (action.action === "test_restore") {
+      return Response.json(await enqueueRestoreTestJob(session.userId, action.runId), { status: 202 });
+    }
+    return Response.json(await cancelQueuedBackupJob(session.userId, action.jobId));
   } catch (cause) {
     return backupHttpError(cause);
   }
