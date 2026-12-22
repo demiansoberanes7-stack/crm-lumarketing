@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101c32">
+  <title>WordPress Connect · Vista previa</title>
+  <link rel="stylesheet" href="/wordpress-connect-preview.css">
+  <script src="/wordpress-connect-preview.js" defer></script>
+</head>
+<body>
+  <div class="demo-banner"><span class="demo-dot"></span> Vista previa de diseño <span>·</span> Datos de ejemplo, no sincroniza con el CRM</div>
+  <div class="app-frame">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#inicio" aria-label="WordPress Connect, inicio">
+        <span class="brand-symbol">L</span>
+        <span class="brand-text"><strong>lumark</strong><small>WORDPRESS CONNECT</small></span>
+      </a>
+      <div class="workspace"><span class="workspace-mark">A</span><span><small>SITIO CONECTADO</small><strong>Arveo Propiedades</strong></span><span class="workspace-chevron">⌄</span></div>
+      <nav class="main-nav" aria-label="Navegación del panel">
+        <p class="nav-caption">PANEL</p>
+        <button class="nav-item active" type="button" data-view="inicio"><span class="nav-icon">◫</span><span>Resumen</span></button>
+        <button class="nav-item" type="button" data-view="prospectos"><span class="nav-icon">♙</span><span>Prospectos</span><span class="nav-count">12</span></button>
+        <button class="nav-item" type="button" data-view="inventario"><span class="nav-icon">◇</span><span>Inventario</span></button>
+        <button class="nav-item" type="button" data-view="tareas"><span class="nav-icon">☷</span><span>Proyectos y tareas</span></button>
+        <button class="nav-item" type="button" data-view="comercial"><span class="nav-icon">⇄</span><span>Ofertas y contratos</span></button>
+        <button class="nav-item" type="button" data-view="finanzas"><span class="nav-icon">＄</span><span>Finanzas</span><span class="lock-tag">PERMISO</span></button>
+        <p class="nav-caption nav-caption-spaced">HERRAMIENTAS</p>
+        <button class="nav-item" type="button" data-view="formularios"><span class="nav-icon">▤</span><span>Formularios</span></button>
+        <button class="nav-item" type="button" data-view="conexiones"><span class="nav-icon">⌁</span><span>Conexión CRM</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="connection-pill"><span class="status-dot"></span><span><strong>CRM conectado</strong><small>Sincronizado hace 4 min</small></span><span class="more">···</span></div>
+        <div class="user-row"><span class="avatar avatar-small">MR</span><span><strong>María Ramírez</strong><small>Administradora WordPress</small></span><span class="more">···</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Abrir menú">☰</button>
+        <div class="crumb"><span>WordPress Connect</span><b>/</b><strong id="breadcrumb-title">Resumen</strong></div>
+        <div class="top-actions">
+          <span class="live-chip"><i></i> CRM conectado</span>
+          <button class="icon-button" type="button" aria-label="Notificaciones">♧</button>
+          <span class="avatar">MR</span>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <section class="view" id="view-inicio">
+          <div class="page-heading">
+            <div><p class="eyebrow">LUNES, 22 DE DICIEMBRE</p><h1>Resumen</h1><p class="subheading">La actividad de tu sitio y los datos autorizados de Lumark CRM.</p></div>
+            <button class="button button-primary" type="button" data-open-lead><span>＋</span> Nuevo prospecto</button>
+          </div>
+          <div class="permission-note"><span class="note-icon">✦</span><span><strong>Conexión segura con Lumark CRM</strong><small>Este sitio puede ver los datos autorizados y crear prospectos. Los permisos los controla el propietario desde el CRM.</small></span><button type="button" class="text-link" data-go="conexiones">Ver permisos <span>→</span></button></div>
+          <div class="metric-grid">
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Prospectos captados</span><span class="metric-icon blue">♙</span></div><strong class="metric-value" id="lead-total">128</strong><div class="metric-foot"><span class="trend-up">↗ 18.4%</span><span>vs. mes anterior</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Nuevos este mes</span><span class="metric-icon violet">✳</span></div><strong class="metric-value">34</strong><div class="metric-foot"><span class="trend-up">↗ 12.0%</span><span>vs. mes anterior</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">En seguimiento</span><span class="metric-icon amber">◷</span></div><strong class="metric-value">19</strong><div class="metric-foot"><span class="neutral-text">7 requieren atención</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span class="metric-label">Propiedades visibles</span><span class="metric-icon green">⌂</span></div><strong class="metric-value">46</strong><div class="metric-foot"><span class="trend-up">↗ 3 nuevas</span><span>últimos 30 días</span></div></article>
+          </div>
+          <div class="dashboard-grid">
+            <article class="panel chart-panel">
+              <div class="panel-heading"><div><h2>Prospectos recibidos</h2><p>Últimos 30 días</p></div><button class="select-button" type="button">Últimos 30 días⌄</button></div>
+              <div class="chart-legend"><span><i class="legend-blue"></i> Prospectos</span><span class="chart-total">34 <small>este mes</small></span></div>
+              <div class="chart-wrap">
+                <div class="chart-y"><span>40</span><span>30</span><span>20</span><span>10</span><span>0</span></div>
+                <div class="chart"><div class="chart-lines"><i></i><i></i><i></i><i></i><i></i></div><svg viewBox="0 0 720 210" role="img" aria-label="Gráfica de prospectos en aumento"><defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4778ef" stop-opacity=".22"/><stop offset="1" stop-color="#4778ef" stop-opacity="0"/></linearGradient></defs><path class="area-path" d="M0 174 C34 164 42 155 72 160 S119 136 145 145 S188 120 216 130 S260 102 287 110 S327 80 360 90 S403 65 432 78 S474 48 502 59 S548 39 576 50 S620 17 648 30 S689 15 720 7 L720 210 L0 210Z"/><path class="line-path" d="M0 174 C34 164 42 155 72 160 S119 136 145 145 S188 120 216 130 S260 102 287 110 S327 80 360 90 S403 65 432 78 S474 48 502 59 S548 39 576 50 S620 17 648 30 S689 15 720 7"/><circle cx="720" cy="7" r="5"/></svg><div class="chart-x"><span>Nov 24</span><span>Dic 1</span><span>Dic 8</span><span>Dic 15</span><span>Dic 22</span></div></div>
+              </div>
+            </article>
+            <article class="panel source-panel">
+              <div class="panel-heading"><div><h2>Origen de prospectos</h2><p>Este mes</p></div><button class="more-button" aria-label="Más opciones" type="button">···</button></div>
+              <div class="source-list"><div class="source-row"><span class="source-mark source-web">⌘</span><span class="source-copy"><strong>Formulario web</strong><small>WordPress Connect</small></span><strong>18</strong><span class="source-percent">53%</span></div><div class="source-row"><span class="source-mark source-social">◎</span><span class="source-copy"><strong>Redes sociales</strong><small>Instagram y Facebook</small></span><strong>10</strong><span class="source-percent">29%</span></div><div class="source-row"><span class="source-mark source-referral">↗</span><span class="source-copy"><strong>Referencia directa</strong><small>Otros canales</small></span><strong>6</strong><span class="source-percent">18%</span></div></div>
+              <button class="panel-link" type="button" data-go="prospectos">Ver prospectos <span>→</span></button>
+            </article>
+          </div>
+          <article class="panel recent-panel"><div class="panel-heading"><div><h2>Prospectos recientes</h2><p>Últimos registros recibidos desde el sitio</p></div><button class="text-link" type="button" data-go="prospectos">Ver todos <span>→</span></button></div><div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Interés</th><th>Origen</th><th>Asesor</th><th>Etapa</th><th>Fecha</th></tr></thead><tbody id="recent-leads"></tbody></table></div></article>
+        </section>
+
+        <section class="view hidden" id="view-prospectos">
+          <div class="page-heading"><div><p class="eyebrow">CRM · CONTACTOS</p><h1>Prospectos</h1><p class="subheading">Consulta y administra los prospectos autorizados de tu organización.</p></div><button class="button button-primary" type="button" data-open-lead><span>＋</span> Nuevo prospecto</button></div>
+          <div class="toolbar"><label class="search-field"><span>⌕</span><input id="lead-search" type="search" placeholder="Buscar prospecto o propiedad…"></label><button class="select-button" type="button">Todas las etapas⌄</button><button class="select-button" type="button">Todos los asesores⌄</button><button class="button button-outline" id="download-leads" type="button">↓ Exportar</button></div>
+          <article class="panel"><div class="table-wrap"><table><thead><tr><th><input type="checkbox" aria-label="Seleccionar todos"></th><th>Prospecto</th><th>Contacto</th><th>Interés</th><th>Origen</th><th>Asesor</th><th>Etapa</th><th></th></tr></thead><tbody id="leads-table"></tbody></table></div><div class="table-bottom"><span>Mostrando <strong id="shown-count">6</strong> de 128 prospectos</span><div class="pagination"><button type="button" disabled>←</button><button type="button" class="page-current">1</button><button type="button">2</button><button type="button">3</button><button type="button">→</button></div></div></article>
+        </section>
+
+        <section class="view hidden" id="view-inventario">
+          <div class="page-heading"><div><p class="eyebrow">CRM · CATÁLOGO</p><h1>Inventario</h1><p class="subheading">Propiedades autorizadas por el propietario del CRM.</p></div><span class="sync-label"><i></i> Sincronizado hace 4 min</span></div>
+          <div class="toolbar"><label class="search-field"><span>⌕</span><input type="search" placeholder="Buscar por propiedad o código…"></label><button class="select-button" type="button">Todas las operaciones⌄</button><button class="select-button" type="button">Disponibles⌄</button></div>
+          <div class="property-grid"><article class="property-card"><div class="property-image image-house"><span class="property-tag">DESTACADA</span><span class="property-code">LMK-0038</span></div><div class="property-info"><span class="property-type">CASA · VENTA</span><h3>Casa en Valle de Guadalupe</h3><p>Valle de Guadalupe, Ensenada</p><div class="property-stats"><span>⌂ 3 rec.</span><span>♧ 2 baños</span><span>▱ 240 m²</span></div><div class="property-bottom"><strong>$4,850,000 <small>MXN</small></strong><span class="status-pill available">Disponible</span></div></div></article><article class="property-card"><div class="property-image image-condo"><span class="property-code">LMK-0032</span></div><div class="property-info"><span class="property-type">DEPARTAMENTO · RENTA</span><h3>Departamento Zona Río</h3><p>Zona Río, Tijuana</p><div class="property-stats"><span>⌂ 2 rec.</span><span>♧ 2 baños</span><span>▱ 118 m²</span></div><div class="property-bottom"><strong>$24,000 <small>MXN / mes</small></strong><span class="status-pill available">Disponible</span></div></div></article><article class="property-card"><div class="property-image image-land"><span class="property-code">LMK-0029</span></div><div class="property-info"><span class="property-type">TERRENO · VENTA</span><h3>Terreno residencial El Sauzal</h3><p>El Sauzal, Ensenada</p><div class="property-stats"><span>▱ 620 m²</span><span>◌ Uso residencial</span></div><div class="property-bottom"><strong>$3,100,000 <small>MXN</small></strong><span class="status-pill reserved">Apartado</span></div></div></article></div>
+        </section>
+
+        <section class="view hidden" id="view-tareas">
+          <div class="page-heading"><div><p class="eyebrow">CRM · OPERACIÓN</p><h1>Proyectos y tareas</h1><p class="subheading">Seguimiento operativo del equipo con permiso de la organización.</p></div><button class="button button-primary" type="button" data-toast="Formulario de tarea disponible al conectar el CRM.">＋ Nueva tarea</button></div>
+          <div class="metric-grid compact-grid"><article class="metric-card"><span class="metric-label">Tareas abiertas</span><strong class="metric-value">26</strong><div class="metric-foot">4 vencen hoy</div></article><article class="metric-card"><span class="metric-label">Proyectos activos</span><strong class="metric-value">8</strong><div class="metric-foot">2 requieren seguimiento</div></article><article class="metric-card"><span class="metric-label">Completadas este mes</span><strong class="metric-value">41</strong><div class="metric-foot"><span class="trend-up">↗ 9.2%</span></div></article></div>
+          <article class="panel"><div class="panel-heading"><div><h2>Actividad del equipo</h2><p>Datos de demostración</p></div><button class="select-button" type="button">Todos⌄</button></div><div class="list-row"><span class="task-check">✓</span><div class="list-main"><strong>Preparar documentación de Casa Valle</strong><small>Proyecto Valle de Guadalupe · Ana Torres</small></div><span class="status-pill attention">Hoy</span></div><div class="list-row"><span class="task-check empty"></span><div class="list-main"><strong>Confirmar visita con prospecto</strong><small>Seguimiento comercial · María Ramírez</small></div><span class="status-pill available">Mañana</span></div><div class="list-row"><span class="task-check empty"></span><div class="list-main"><strong>Actualizar fotos del inventario</strong><small>Marketing · Carlos Medina</small></div><span class="status-pill neutral">En curso</span></div></article>
+        </section>
+
+        <section class="view hidden" id="view-comercial">
+          <div class="page-heading"><div><p class="eyebrow">CRM · NEGOCIACIÓN</p><h1>Ofertas y contratos</h1><p class="subheading">Consulta el avance de las negociaciones vinculadas a tu negocio.</p></div><button class="button button-primary" type="button" data-toast="La creación de ofertas se habilita al conectar el CRM.">＋ Nueva oferta</button></div>
+          <div class="metric-grid compact-grid"><article class="metric-card"><span class="metric-label">Ofertas abiertas</span><strong class="metric-value">12</strong></article><article class="metric-card"><span class="metric-label">En negociación</span><strong class="metric-value">7</strong></article><article class="metric-card"><span class="metric-label">Contratos activos</span><strong class="metric-value">5</strong></article></div>
+          <article class="panel"><div class="panel-heading"><div><h2>Actividad comercial</h2><p>Negociaciones recientes</p></div><button class="select-button" type="button">Todas⌄</button></div><div class="table-wrap"><table><thead><tr><th>Folio</th><th>Prospecto</th><th>Propiedad</th><th>Oferta</th><th>Estado</th><th>Último cambio</th></tr></thead><tbody><tr><td><strong>OFR-0241</strong></td><td>Lucía Mendoza</td><td>Casa Valle de Guadalupe</td><td>$4,500,000</td><td><span class="status-pill attention">Contraoferta</span></td><td>Hoy · 10:42</td></tr><tr><td><strong>OFR-0238</strong></td><td>Diego Hernández</td><td>Departamento Zona Río</td><td>$23,000 / mes</td><td><span class="status-pill available">Aceptada</span></td><td>Ayer · 16:18</td></tr></tbody></table></div></article>
+        </section>
+
+        <section class="view hidden" id="view-finanzas">
+          <div class="page-heading"><div><p class="eyebrow">CRM · FINANZAS</p><h1>Finanzas</h1><p class="subheading">Resumen de cartera, cargos y créditos autorizados por el CRM.</p></div><span class="permission-pill">Acceso financiero</span></div>
+          <div class="permission-note financial-note"><span class="note-icon">▣</span><span><strong>Los movimientos financieros mantienen su historial</strong><small>Esta vista muestra métricas y acciones permitidas; las correcciones se registran como ajustes.</small></span></div>
+          <div class="metric-grid"><article class="metric-card"><span class="metric-label">Cartera pendiente</span><strong class="metric-value">$482,600</strong><div class="metric-foot">MXN · 24 cuentas</div></article><article class="metric-card"><span class="metric-label">Vencido</span><strong class="metric-value">$61,200</strong><div class="metric-foot"><span class="trend-down">12.7% de la cartera</span></div></article><article class="metric-card"><span class="metric-label">Cobrado este mes</span><strong class="metric-value">$136,800</strong><div class="metric-foot">32 pagos registrados</div></article><article class="metric-card"><span class="metric-label">Créditos activos</span><strong class="metric-value">9</strong><div class="metric-foot">Actualizado desde el CRM</div></article></div>
+          <article class="panel"><div class="panel-heading"><div><h2>Actividad de cartera</h2><p>Solo consulta en esta vista previa</p></div><button class="select-button" type="button">Este mes⌄</button></div><div class="finance-bars"><div><span>Oct</span><i style="height:45%"></i><i style="height:30%"></i></div><div><span>Nov</span><i style="height:68%"></i><i style="height:43%"></i></div><div><span>Dic</span><i style="height:88%"></i><i style="height:52%"></i></div></div><div class="chart-legend finance-legend"><span><i class="legend-blue"></i> Cobrado</span><span><i class="legend-amber"></i> Pendiente</span></div></article>
+        </section>
+
+        <section class="view hidden" id="view-formularios">
+          <div class="page-heading"><div><p class="eyebrow">WORDPRESS · CAPTACIÓN</p><h1>Formulario de prospectos</h1><p class="subheading">Diseña la captura que insertarás en una página de WordPress.</p></div><span class="status-pill available">Listo para insertar</span></div>
+          <div class="form-layout"><article class="panel settings-panel"><div class="panel-heading"><div><h2>Configuración</h2><p>El sitio enviará los registros al CRM de forma segura.</p></div></div><label class="setting-label">Nombre interno<input value="Formulario de contacto principal"></label><label class="setting-label">Prospectos asignados a<select><option>María Ramírez</option><option>Ana Torres</option><option>Carlos Medina</option></select></label><div class="setting-check"><input type="checkbox" checked id="email-field"><label for="email-field"><strong>Solicitar correo</strong><small>Campo opcional</small></label></div><div class="setting-check"><input type="checkbox" checked id="interest-field"><label for="interest-field"><strong>Solicitar propiedad de interés</strong><small>Lista tomada del inventario autorizado</small></label></div><div class="setting-check"><input type="checkbox" checked id="privacy-field"><label for="privacy-field"><strong>Incluir aceptación de privacidad</strong><small>No equivale a permiso de marketing por WhatsApp</small></label></div><button class="button button-primary full-button" type="button" data-toast="Configuración guardada en esta demostración.">Guardar formulario</button></article><article class="panel form-preview-panel"><div class="panel-heading"><div><h2>Vista previa</h2><p>Así lo verá una persona que visite tu sitio</p></div><span class="preview-badge">WORDPRESS</span></div><form id="public-lead-form" class="lead-form"><div class="form-brand"><span class="form-brand-mark">A</span><span><strong>Arveo Propiedades</strong><small>Asesoría inmobiliaria personalizada</small></span></div><h3>Encuentra tu próxima propiedad</h3><p>Déjanos tus datos y te contactaremos a la brevedad.</p><label>Nombre completo<input required placeholder="Tu nombre"></label><label>Teléfono con código de país<input required type="tel" placeholder="+52 664 123 4567"></label><label class="optional-field">Correo electrónico<input type="email" placeholder="tu@correo.com"></label><label class="optional-field">Propiedad de interés<select><option>Selecciona una propiedad</option><option>Casa en Valle de Guadalupe</option><option>Departamento Zona Río</option></select></label><label>¿Cómo podemos ayudarte?<textarea rows="3" placeholder="Cuéntanos brevemente qué estás buscando…"></textarea></label><label class="consent"><input type="checkbox" required><span>He leído y acepto el aviso de privacidad.</span></label><button class="button button-primary full-button" type="submit">Quiero recibir información <span>→</span></button><small class="form-disclaimer">Tu información se enviará al asesor asignado en el CRM.</small></form><div class="shortcode-line"><span>Shortcode para WordPress</span><code id="shortcode">[lumark_lead_form id="contacto-principal"]</code><button id="copy-shortcode" type="button">Copiar</button></div></article></div>
+        </section>
+
+        <section class="view hidden" id="view-conexiones">
+          <div class="page-heading"><div><p class="eyebrow">WORDPRESS CONNECT</p><h1>Conexión CRM</h1><p class="subheading">Permisos concedidos por el propietario y estado de sincronización.</p></div><span class="live-chip"><i></i> Conectado</span></div>
+          <article class="panel connection-detail"><div class="connection-large"><span class="brand-symbol">L</span><span><strong>Lumark CRM</strong><small>Arveo Propiedades · Producción</small></span><span class="status-pill available">Activa</span></div><div class="permission-grid"><div><span class="permission-check">✓</span> Consultar inventario</div><div><span class="permission-check">✓</span> Consultar precios y fotos</div><div><span class="permission-check">✓</span> Crear prospectos</div><div><span class="permission-check">✓</span> Consultar métricas</div><div><span class="permission-lock">▣</span> Actualizar registros (no concedido)</div><div><span class="permission-lock">▣</span> Borrar registros (archivado disponible)</div></div><div class="integration-stats"><div><span>Última sincronización</span><strong>Hoy · 10:42</strong></div><div><span>Elementos sincronizados</span><strong>46 propiedades</strong></div><div><span>Próxima sincronización</span><strong>En 5 minutos</strong></div></div><div class="connection-actions"><button class="button button-outline" type="button" data-toast="Se inició la sincronización de demostración.">Sincronizar ahora</button><button class="button button-outline" type="button" data-toast="La conexión se probaría desde WordPress Connect.">Probar conexión</button></div></article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="lead-modal" role="presentation">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-heading"><div><p class="eyebrow">CAPTURA EN EL CRM</p><h2 id="modal-title">Nuevo prospecto</h2></div><button class="modal-close" id="close-modal" type="button" aria-label="Cerrar">×</button></div>
+      <p class="modal-intro">El registro se asignará a María Ramírez y entrará en la primera etapa de Prospectos.</p>
+      <form id="new-lead-form" class="modal-form"><label>Nombre completo<input required name="name" placeholder="Ej. Daniela López"></label><label>Teléfono con código de país<input required name="phone" type="tel" placeholder="+52 664 123 4567"></label><label>Correo electrónico <span>Opcional</span><input name="email" type="email" placeholder="daniela@correo.com"></label><label>Propiedad de interés<select name="interest"><option>Sin propiedad seleccionada</option><option>Casa en Valle de Guadalupe</option><option>Departamento Zona Río</option></select></label><div class="modal-actions"><button class="button button-outline" id="cancel-modal" type="button">Cancelar</button><button class="button button-primary" type="submit">Crear prospecto</button></div></form>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
