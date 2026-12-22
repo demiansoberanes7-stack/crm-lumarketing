@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { authorizeGlobalChannel, logChannelEvent, pruneChannelEvents } from "@/server/global-channel/authorize";
+import { channelWhatsapp } from "@/server/global-channel/whatsapp";
 import { globalInventory } from "@/server/global-channel/inventory";
 
 export const dynamic = "force-dynamic";
@@ -24,5 +25,5 @@ export async function GET(req: Request): Promise<Response> {
     detail: `${instances.length} instancias, ${properties} propiedades`,
   });
   await pruneChannelEvents(channel);
-  return Response.json({ ok: true, instances }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ ok: true, whatsapp: await channelWhatsapp(channel.organizationId), instances }, { headers: { "cache-control": "no-store" } });
 }

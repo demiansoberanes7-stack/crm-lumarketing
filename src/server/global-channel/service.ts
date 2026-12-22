@@ -2,6 +2,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { z } from "zod";
 import type { SessionContext } from "@/lib/auth/session";
 import { logChannelEvent, type GlobalChannelRow } from "./authorize";
 import { createChannelKey, generateChannelPassword, hashChannelPassword } from "./credentials";
@@ -87,9 +88,16 @@ export async function applyChannelAction(
   return { channel: serialize(row), ...(password ? { password } : {}) };
 }
 
+/** Cuerpo de un cambio de selección, igual desde el panel del CRM que desde el sitio. */
+export const channelRuleSchema = z.object({
+  organizationId: z.string().min(1).max(255),
+  productId: z.string().min(1).max(255).optional(),
+  included: z.boolean(),
+}).strict();
+
 /** Quita o agrega un negocio completo (`productId` ausente) o una propiedad. */
 export async function setChannelRule(
-  session: SessionContext,
+  actor: { userId: string | null; origin?: string | null },
   channel: GlobalChannelRow,
   input: { organizationId: string; productId?: string; included: boolean }
 ): Promise<boolean> {
@@ -107,7 +115,7 @@ export async function setChannelRule(
   await db.transaction(async (tx) => {
     // El candado sobre el canal serializa dos clics simultáneos en el panel.
     await tx.select({ id: schema.globalChannel.id }).from(schema.globalChannel)
-      .where(scoped(schema.globalChannel.organizationId, session.organizationId, eq(schema.globalChannel.id, channel.id)))
+      .where(scoped(schema.globalChannel.organizationId, channel.organizationId, eq(schema.globalChannel.id, channel.id)))
       .for("update");
     // Cambiar el negocio completo descarta sus excepciones: «quitar» quita todo.
     await tx.delete(schema.globalChannelRule).where(scoped(
@@ -130,7 +138,8 @@ export async function setChannelRule(
     channel,
     action: input.included ? "seleccion.agregada" : "seleccion.quitada",
     detail: input.productId ? `propiedad ${input.productId}` : `instancia ${input.organizationId}`,
-    actorUserId: session.userId,
+    origin: actor.origin,
+    actorUserId: actor.userId,
   });
   return true;
 }

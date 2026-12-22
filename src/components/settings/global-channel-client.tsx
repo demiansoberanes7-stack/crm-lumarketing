@@ -22,7 +22,7 @@ type Instance = {
   id: string;
   name: string;
   included: boolean;
-  properties: { id: string; name: string; included: boolean }[];
+  properties: { id: string; name: string; tipo: string; included: boolean }[];
 };
 
 type Action = "pausar" | "reactivar" | "revocar" | "regenerar_contrasena";
@@ -196,7 +196,7 @@ export function GlobalChannelClient() {
                         <div className="flex flex-wrap gap-1.5">
                           <Button size="sm" variant="outline" disabled={busy}
                             onClick={() => setSelected((current) => (current === channel.id ? null : channel.id))}>
-                            {selected === channel.id ? "Cerrar selección" : "Elegir propiedades"}
+                            {selected === channel.id ? "Cerrar selección" : "Elegir inventario"}
                           </Button>
                           <Button size="sm" variant="outline" disabled={busy}
                             onClick={() => void run(channel, channel.status === "activo" ? "pausar" : "reactivar")}>
@@ -268,7 +268,7 @@ function SelectionPanel({ channel }: { channel: Channel }) {
       <div>
         <h4 className="font-semibold">Qué muestra {channel.name}</h4>
         <p className="text-sm text-muted-foreground">
-          Las instancias nuevas se agregan solas. Los cambios llegan a la web en su próxima sincronización.
+          Las instancias nuevas se agregan solas. Los productos se encienden uno por uno. Los cambios llegan a la web en su próxima sincronización.
         </p>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -282,19 +282,19 @@ function SelectionPanel({ channel }: { channel: Channel }) {
                 onChange={(event) => void toggle(instance.id, event.target.checked)} />
               <span className="min-w-0 flex-1">{instance.name}</span>
               <span className="text-xs font-normal text-muted-foreground">
-                {shown} de {instance.properties.length} propiedades
+                {shown} de {instance.properties.length} en la web
               </span>
             </label>
             {instance.properties.length > 0 && (
               <details className="mt-2">
-                <summary className="cursor-pointer text-xs text-muted-foreground">Ver propiedades</summary>
+                <summary className="cursor-pointer text-xs text-muted-foreground">Ver inventario</summary>
                 <ul className="mt-2 grid gap-1.5 pl-6 sm:grid-cols-2">
                   {instance.properties.map((property) => (
                     <li key={property.id}>
                       <label className="flex cursor-pointer items-center gap-2 text-sm">
                         <input type="checkbox" checked={property.included} disabled={saving}
                           onChange={(event) => void toggle(instance.id, event.target.checked, property.id)} />
-                        <span>{property.name}</span>
+                        <span>{property.name}{property.tipo === "producto" && " (producto)"}</span>
                       </label>
                     </li>
                   ))}

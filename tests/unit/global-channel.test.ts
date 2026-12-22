@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isOrganizationIncluded,
-  isPropertyIncluded,
-  isPublishedProperty,
+  isItemIncluded,
+  isPublishable,
   propertySlug,
   toChannelProperty,
 } from "@/lib/global-channel/property";
@@ -17,6 +17,7 @@ import { globalChannelEnabled } from "@/server/global-channel/flag";
 
 const product = {
   id: "prod_AbC-12345678",
+  tipo: "inmueble",
   name: "Torre Ñandú 3",
   price: 325_000_050,
   currency: "MXN",
@@ -68,11 +69,11 @@ describe("propiedad del canal", () => {
 
   it.each([
     ["inmueble", "disponible", true, true],
-    ["producto", "disponible", true, false],
+    ["producto", "disponible", true, true],
     ["inmueble", "vendido", true, false],
     ["inmueble", "disponible", false, false],
   ])("%s / %s / available=%s → publicada=%s", (tipo, estado, available, expected) => {
-    expect(isPublishedProperty({ id: "p", tipo, estado, available, caracteristicas: null })).toBe(expected);
+    expect(isPublishable({ id: "p", tipo, estado, available, caracteristicas: null })).toBe(expected);
   });
 });
 
@@ -84,12 +85,15 @@ describe("selección por instancia y propiedad", () => {
   ];
   it("incluye todo lo que no tiene regla", () => {
     expect(isOrganizationIncluded(rules, "nueva")).toBe(true);
-    expect(isPropertyIncluded(rules, "b", "b2")).toBe(true);
+    expect(isItemIncluded(rules, { organizationId: "b", id: "b2", tipo: "inmueble" })).toBe(true);
+  });
+  it("un producto sin regla propia no se publica", () => {
+    expect(isItemIncluded(rules, { organizationId: "b", id: "b9", tipo: "producto" })).toBe(false);
   });
   it("la propiedad manda sobre su instancia", () => {
-    expect(isPropertyIncluded(rules, "a", "a1")).toBe(true);
-    expect(isPropertyIncluded(rules, "a", "a2")).toBe(false);
-    expect(isPropertyIncluded(rules, "b", "b1")).toBe(false);
+    expect(isItemIncluded(rules, { organizationId: "a", id: "a1", tipo: "producto" })).toBe(true);
+    expect(isItemIncluded(rules, { organizationId: "a", id: "a2", tipo: "inmueble" })).toBe(false);
+    expect(isItemIncluded(rules, { organizationId: "b", id: "b1", tipo: "inmueble" })).toBe(false);
   });
 });
 

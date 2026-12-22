@@ -4,8 +4,8 @@ import { scoped } from "@/lib/db/tenant";
 import { getEnv } from "@/lib/env";
 import {
   isOrganizationIncluded,
-  isPropertyIncluded,
-  isPublishedProperty,
+  isItemIncluded,
+  isPublishable,
   toChannelProperty,
   type ChannelProperty,
   type ChannelRule,
@@ -38,13 +38,14 @@ function listOrganizations() {
     .orderBy(asc(schema.organization.createdAt), asc(schema.organization.id));
 }
 
-async function publishedProperties(organizationId: string) {
+async function publishableItems(organizationId: string) {
   const rows = await getDb()
     .select()
     .from(schema.catalogProduct)
-    .where(scoped(schema.catalogProduct.organizationId, organizationId, eq(schema.catalogProduct.tipo, "inmueble")))
-    .orderBy(asc(schema.catalogProduct.name), asc(schema.catalogProduct.id));
-  return rows.filter(isPublishedProperty);
+    .where(scoped(schema.catalogProduct.organizationId, organizationId))
+    // Los inmuebles primero: el panel y la web los listan antes que los productos.
+    .orderBy(asc(schema.catalogProduct.tipo), asc(schema.catalogProduct.name), asc(schema.catalogProduct.id));
+  return rows.filter(isPublishable);
 }
 
 export async function globalInventory(channel: GlobalChannelRow): Promise<ChannelInstance[]> {
@@ -53,7 +54,7 @@ export async function globalInventory(channel: GlobalChannelRow): Promise<Channe
   const instances: ChannelInstance[] = [];
   // En serie: una instalación con muchos negocios no debe agotar el pool.
   for (const org of organizations) {
-    const products = (await publishedProperties(org.id)).filter((p) => isPropertyIncluded(rules, org.id, p.id));
+    const products = (await publishableItems(org.id)).filter((p) => isItemIncluded(rules, p));
     if (products.length === 0 && !isOrganizationIncluded(rules, org.id)) continue;
     const galleries = await galleryByProducts(org.id, products.map((p) => p.id));
     instances.push({
@@ -74,7 +75,7 @@ export async function channelSelection(channel: GlobalChannelRow) {
   const [organizations, rules] = await Promise.all([listOrganizations(), channelRules(channel.id)]);
   const instances = [];
   for (const org of organizations) {
-    const products = await publishedProperties(org.id);
+    const products = await publishableItems(org.id);
     instances.push({
       id: org.id,
       name: org.name,
@@ -82,27 +83,28 @@ export async function channelSelection(channel: GlobalChannelRow) {
       properties: products.map((p) => ({
         id: p.id,
         name: p.name,
-        included: isPropertyIncluded(rules, org.id, p.id),
+        tipo: p.tipo,
+        included: isItemIncluded(rules, p),
       })),
     });
   }
   return instances;
 }
 
-/** Propiedad que el canal entrega ahora mismo; decide a qué negocio va un lead. */
+/** Artículo que el canal entrega ahora mismo: solo esos pueden citarse en un lead. */
 export async function findChannelProperty(
   channelId: string,
   productId: string
-): Promise<{ id: string; name: string; organizationId: string } | null> {
+): Promise<{ name: string; organizationName: string } | null> {
   const [product] = await getDb()
-    .select()
+    .select({ item: schema.catalogProduct, organizationName: schema.organization.name })
     .from(schema.catalogProduct)
+    .innerJoin(schema.organization, eq(schema.organization.id, schema.catalogProduct.organizationId))
     .where(eq(schema.catalogProduct.id, productId))
     .limit(1);
-  if (!product || !isPublishedProperty(product)) return null;
-  const rules = await channelRules(channelId);
-  if (!isPropertyIncluded(rules, product.organizationId, product.id)) return null;
-  return { id: product.id, name: product.name, organizationId: product.organizationId };
+  if (!product || !isPublishable(product.item)) return null;
+  if (!isItemIncluded(await channelRules(channelId), product.item)) return null;
+  return { name: product.item.name, organizationName: product.organizationName };
 }
 
 /**

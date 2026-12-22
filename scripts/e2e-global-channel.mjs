@@ -2,7 +2,7 @@
  * Monitoreo y Conexión Web (Multi-Instancia) de punta a punta. Guion: tests/e2e/us-conexion-web.md
  *
  * Requiere una BD de pruebas VACÍA (la primera cuenta crea la instancia principal),
- * GLOBAL_CHANNEL=on y ALLOW_SIGNUP=true. SCREENSHOT_DIR guarda la captura del panel.
+ * GLOBAL_CHANNEL=on, ALLOW_SIGNUP=true y los mocks de WhatsApp. SCREENSHOT_DIR guarda la captura del panel.
  */
 import { chromium } from "playwright";
 
@@ -68,6 +68,10 @@ try {
   const a1 = await property(owner, "Romano E2E");
   const a2 = await property(owner, "Calina E2E");
   const sold = await property(owner, "Vendida E2E", { estado: "vendido" });
+  const connected = await owner.call("/api/settings/whatsapp", "PUT", {
+    wabaId: "waba-global", phoneNumberId: "pn-global", token: "token-e2e-valido",
+  });
+  if (connected.status !== 200) throw new Error(`WhatsApp no conectó: ${JSON.stringify(connected)}`);
   for (const role of ["admin", "member"]) {
     const created = await owner.call("/api/settings/team", "POST", { name: role, email: `${role}@zorro.test`, password: PASSWORD, role });
     if (created.status !== 201) throw new Error(`No se creó ${role}: ${JSON.stringify(created)}`);
@@ -75,6 +79,7 @@ try {
   const second = await user("segunda@zorro.test", true);
   await second.call("/api/auth/organization", "POST", { name: "Segunda Instancia" });
   const b1 = await property(second, "Ventura E2E");
+  const bProduct = await property(second, "Silla E2E", { tipo: "producto" });
   const admin = await user("admin@zorro.test");
   const member = await user("member@zorro.test");
 
@@ -115,6 +120,8 @@ try {
   let inventory = await channel("/global-channel/inventory", credentials);
   check("entrega las dos instancias", inventory.status === 200 && inventory.json.ok && inventory.json.instances.length === 2, inventory);
   check("entrega solo lo publicado", [a1, a2, b1].every((id) => ids(inventory).includes(id)) && !ids(inventory).includes(sold), ids(inventory));
+  check("un producto no se publica solo", !ids(inventory).includes(bProduct));
+  check("entrega el WhatsApp de la instancia principal", /^\d{11,15}$/.test(inventory.json.whatsapp ?? ""), inventory.json.whatsapp);
   check("el precio va en pesos", inventory.json.instances[0].properties[0].precio === 2_500_000);
   check("no filtra datos del propietario", !JSON.stringify(inventory.json).includes("PRIVADO-E2E"));
   const bearer = await fetch(`${BASE}${V1}/global-channel/inventory`, { headers: { authorization: `Bearer ${key}`, "x-channel-password": password } });
@@ -125,22 +132,34 @@ try {
   console.log("Selección");
   await page.reload();
   check("el monitoreo muestra origen y totales", /https:\/\/web\.example\.test[\s\S]*2\s+3/.test(await row.innerText()), await row.innerText());
-  await page.getByRole("button", { name: "Elegir propiedades" }).click();
+  await page.getByRole("button", { name: "Elegir inventario" }).click();
   await page.locator("[data-instance] summary").first().click();
   if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/panel-monitoreo-web.png`, fullPage: true });
   await page.getByLabel("Romano E2E").click();
-  await page.getByText("1 de 2 propiedades").waitFor();
+  await page.getByText("1 de 2 en la web").waitFor();
   inventory = await channel("/global-channel/inventory", credentials);
   check("quitar una propiedad la retira", !ids(inventory).includes(a1) && ids(inventory).includes(a2), ids(inventory));
   const orgB = inventory.json.instances.find((i) => i.properties.some((p) => p.id === b1)).id;
   await page.locator(`[data-instance="${orgB}"] input`).first().click();
-  await page.locator(`[data-instance="${orgB}"]`).getByText("0 de 1 propiedades").waitFor();
+  await page.locator(`[data-instance="${orgB}"]`).getByText("0 de 2 en la web").waitFor();
   inventory = await channel("/global-channel/inventory", credentials);
   check("quitar una instancia la retira completa", inventory.json.instances.every((i) => i.id !== orgB));
   await admin.call(`${PANEL}/${channelId}/inventory`, "PUT", { organizationId: orgB, productId: b1, included: true });
   inventory = await channel("/global-channel/inventory", credentials);
   check("se puede agregar una sola propiedad de una instancia quitada", ids(inventory).includes(b1));
   await admin.call(`${PANEL}/${channelId}/inventory`, "PUT", { organizationId: orgB, included: true });
+
+  console.log("Selección desde el sitio");
+  const select = (body) => channel("/global-channel/selection", credentials, { method: "PUT", body });
+  const listing = await channel("/global-channel/selection", credentials);
+  check("el sitio ve también lo que está apagado", JSON.stringify(listing.json).includes(bProduct) && JSON.stringify(listing.json).includes(a1));
+  check("el sitio enciende un producto", (await select({ organizationId: orgB, productId: bProduct, included: true })).status === 200 &&
+    ids(await channel("/global-channel/inventory", credentials)).includes(bProduct));
+  const panelView = await admin.call(`${PANEL}/${channelId}/inventory`);
+  check("el panel del CRM muestra el mismo cambio", panelView.json.instances.flatMap((i) => i.properties).find((p) => p.id === bProduct)?.included === true);
+  check("no acepta un artículo de otra instancia", (await select({ organizationId: orgB, productId: a1, included: true })).status === 404);
+  check("sin contraseña no se cambia la selección",
+    (await channel("/global-channel/selection", { key, password: "incorrecta-123" }, { method: "PUT", body: { organizationId: orgB, included: false } })).status === 401);
 
   console.log("Solicitudes");
   const post = (body, path = "/clients") => channel(path, credentials, { method: "POST", body });
@@ -151,17 +170,17 @@ try {
     budget: "$3,000,000", zoneOfInterest: "Altozano", source: "landing-grupo-eleva", propertyId: b1, requestId: "e2e-solicitud-1",
   };
   check("propiedad: 201", (await post(lead)).status === 201);
-  const inSecond = await find(second, "5512345678");
-  check("llega a la instancia dueña de la propiedad", inSecond.length === 1 && (await find(owner, "5512345678")).length === 0, inSecond);
-  const detail = await second.call(`/api/contacts/${inSecond[0]?.id}`);
-  const text = JSON.stringify([detail.json, (await second.call(`/api/contacts/${inSecond[0]?.id}/notes`)).json]);
-  check("guarda correo, crédito, presupuesto, zona y propiedad", ["juan@example.com", "Infonavit", "$3,000,000", "Altozano", "Ventura E2E"].every((v) => text.includes(v)), text.slice(0, 900));
+  const saved = await find(owner, "5512345678");
+  check("llega solo a la instancia principal", saved.length === 1 && (await find(second, "5512345678")).length === 0, saved);
+  const detail = await owner.call(`/api/contacts/${saved[0]?.id}`);
+  const text = JSON.stringify([detail.json, (await owner.call(`/api/contacts/${saved[0]?.id}/notes`)).json]);
+  check("guarda correo, crédito, presupuesto, zona y propiedad", ["juan@example.com", "Infonavit", "$3,000,000", "Altozano", "Ventura E2E (Segunda Instancia)"].every((v) => text.includes(v)), text.slice(0, 900));
   const retry = await post(lead);
   check("reintentar el mismo envío no lo duplica", retry.status === 200 && retry.json.duplicate === true, retry);
   check("mismo teléfono con otra solicitud no duplica al cliente",
-    (await post({ ...lead, requestId: "e2e-solicitud-2" })).status === 201 && (await find(second, "5512345678")).length === 1);
+    (await post({ ...lead, requestId: "e2e-solicitud-2" })).status === 201 && (await find(owner, "5512345678")).length === 1);
   const burst = await Promise.all([1, 2, 3, 4].map(() => post({ ...lead, phone: "5511112222", requestId: "e2e-solicitud-3" })));
-  check("cuatro envíos simultáneos crean un solo cliente", burst.filter((r) => r.status === 201).length === 1 && (await find(second, "5511112222")).length === 1, burst.map((r) => r.status));
+  check("cuatro envíos simultáneos crean un solo cliente", burst.filter((r) => r.status === 201).length === 1 && (await find(owner, "5511112222")).length === 1, burst.map((r) => r.status));
   check("asesoría sin correo por el alias /contacts: 201",
     (await post({ name: "Ana", phone: "4431112233", leadType: "asesoria_gratuita", notes: "Orientación de crédito" }, "/contacts")).status === 201);
   check("la asesoría llega a la principal", (await find(owner, "4431112233")).length === 1);

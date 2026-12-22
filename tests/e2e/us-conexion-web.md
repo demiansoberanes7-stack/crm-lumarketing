@@ -8,11 +8,13 @@
 2. Crear una conexión. ✅ Clave y contraseña se ven una vez; la API no las
    vuelve a entregar.
 3. Leer el inventario. ✅ Dos instancias, solo publicadas, precio en pesos, sin
-   datos del propietario. Contraseña incorrecta → 401.
+   datos del propietario, y el WhatsApp de la principal. Un producto no aparece
+   hasta encenderlo. Contraseña incorrecta → 401.
 4. Quitar una propiedad y una instancia; agregar una sola propiedad de la
-   instancia quitada. ✅ El inventario lo refleja de inmediato.
-5. Enviar una solicitud de propiedad y una asesoría sin correo. ✅ La primera
-   llega a la instancia dueña; la segunda, a la principal.
+   instancia quitada. ✅ El inventario lo refleja de inmediato. El sitio puede
+   cambiar la misma selección con las credenciales del canal.
+5. Enviar una solicitud de propiedad y una asesoría sin correo. ✅ Las dos
+   llegan a la principal; la nota dice de qué instancia es la propiedad.
 6. Reintentar el mismo envío, repetir teléfono y enviar cuatro a la vez.
    ✅ Un solo cliente.
 7. Pausar → 403. Reactivar → 200. Regenerar contraseña → la anterior da 401.

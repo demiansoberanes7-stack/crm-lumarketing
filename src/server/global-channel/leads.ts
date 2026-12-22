@@ -69,8 +69,8 @@ async function claimRequest(
 }
 
 /**
- * Da de alta el lead en Clientes: en el negocio dueño de la propiedad, o en el
- * principal si es una asesoría o la propiedad ya no se publica. Un teléfono
+ * Da de alta el lead en Clientes de la instancia principal, que atiende toda la
+ * web. Si cita una propiedad, la nota dice de qué instancia es. Un teléfono
  * conocido no se duplica: suma la nota y reabre su oportunidad.
  */
 export async function registerChannelLead(ctx: ChannelContext, lead: ChannelLead): Promise<RegisterLeadResult> {
@@ -86,15 +86,14 @@ export async function registerChannelLead(ctx: ChannelContext, lead: ChannelLead
   );
   try {
     const property = lead.propertyId ? await findChannelProperty(ctx.channel.id, lead.propertyId) : null;
-    const organizationId = property?.organizationId ?? ctx.channel.organizationId;
-    const result = await saveContact(ctx, lead, organizationId, property?.name ?? null);
+    const result = await saveContact(ctx, lead, property ? `${property.name} (${property.organizationName})` : null);
     if (!result.ok) {
       await getDb().delete(schema.globalChannelEvent).where(event);
       return result;
     }
     // Sin datos personales en la bitácora: el lead vive en Clientes.
     await getDb().update(schema.globalChannelEvent)
-      .set({ statusCode: 201, detail: `${lead.leadType} → ${organizationId}` })
+      .set({ statusCode: 201, detail: lead.leadType })
       .where(event);
     return { ok: true, duplicateRequest: false };
   } catch (error) {
@@ -107,9 +106,9 @@ export async function registerChannelLead(ctx: ChannelContext, lead: ChannelLead
 async function saveContact(
   ctx: ChannelContext,
   lead: ChannelLead,
-  organizationId: string,
   propertyName: string | null
 ): Promise<{ ok: true } | Extract<RegisterLeadResult, { ok: false }>> {
+  const { organizationId } = ctx.channel;
   const created = await createContact({
     organizationId,
     actorUserId: null,
