@@ -15,7 +15,7 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const read = (...parts: string[]) => readFileSync(path.join(ROOT, ...parts), "utf8");
 
 const schema = read("src", "lib", "db", "schema.ts");
-const migration = read("drizzle", "0142_connect_user_token.sql");
+const migration = read("drizzle", "0143_connect_user_token.sql");
 const userAuth = read("src", "server", "connect", "user-auth.ts");
 const userTokenApi = read("src", "app", "api", "connect", "user-token", "route.ts");
 const meApi = read("src", "app", "api", "connect", "v1", "me", "route.ts");
