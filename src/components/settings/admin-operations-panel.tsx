@@ -180,7 +180,7 @@ export function AdminOperationsPanel() {
         </div>
         <label className="w-full max-w-sm space-y-1 text-sm font-medium">
           Negocio
-          <select aria-label="Negocio para operaciones" className="w-full rounded-md border bg-background px-3 py-2" value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
+          <select aria-label="Negocio para operaciones" className="w-full rounded-md border bg-background px-3 py-2" value={organizationId} onChange={(event) => { setSnapshot(null); setLoading(true); setOrganizationId(event.target.value); }}>
             {snapshot?.organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
           </select>
         </label>
