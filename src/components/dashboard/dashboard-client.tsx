@@ -29,7 +29,6 @@ import { IntegrationsSummary } from "./integrations-summary";
 import {
   AreaChartCard,
   BarChartCard,
-  FunnelChart,
   PieChartCard,
   StackedBarChart,
 } from "./charts";
@@ -344,16 +343,6 @@ export function DashboardClient({ userName }: { userName: string }) {
             <Metric icon={<TrendingUp className="h-4 w-4" />} label="Pipeline" value={formatMoney(data.quotes.pipelineValue)} hint="cotizaciones abiertas" />
             <Metric icon={<Users className="h-4 w-4" />} label="Leads activos" value={String(data.pipelineSummary.active)} hint={`de ${data.pipelineSummary.total} leads en Prospectos`} />
             <Metric icon={<Handshake className="h-4 w-4" />} label="Conversión de pipeline" value={data.pipelineSummary.total ? `${((data.pipelineSummary.won / data.pipelineSummary.total) * 100).toFixed(1)}%` : "Sin datos"} hint={`${data.pipelineSummary.won} ganados de ${data.pipelineSummary.total} leads`} />
-          </div>
-          <div className="grid gap-4 xl:grid-cols-2">
-            <Panel title="Cotizaciones por período" subtitle="Enviadas y aprobadas">
-              {data.quotes.byMonth.some((row) => row.sent > 0 || row.approved > 0) ? (
-                <AreaChartCard data={data.quotes.byMonth.map((row) => ({ mes: row.month.slice(5), Enviadas: row.sent, Aprobadas: row.approved }))} xKey="mes" yKeys={["Enviadas", "Aprobadas"]} height={236} />
-              ) : <p className="py-10 text-center text-sm text-muted-foreground">Sin cotizaciones enviadas en el período.</p>}
-            </Panel>
-            <Panel title="Embudo comercial" subtitle="De prospecto a cierre">
-              <FunnelChart data={data.funnels.commercial} height={236} />
-            </Panel>
           </div>
           <Panel title="Etapas del pipeline" subtitle="Leads por etapa a lo largo del período">
             {stream.data.length && stream.stages.length ? (
