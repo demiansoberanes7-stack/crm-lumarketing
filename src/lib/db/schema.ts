@@ -1050,8 +1050,9 @@ export const booking = pgTable(
       t.userId,
       t.scheduledAt
     ),
-    uniqueIndex("booking_org_active_slot_idx")
-      .on(t.organizationId, t.scheduledAt)
+    // Por persona: dos asesores sí pueden atender a la misma hora.
+    uniqueIndex("booking_org_user_active_slot_idx")
+      .on(t.organizationId, t.scheduledAt, sql`coalesce(${t.userId}, ${t.id})`)
       .where(sql`${t.status} = 'agendada' AND ${t.isTest} = false`),
   ]
 );

@@ -205,7 +205,21 @@ export function AgendaForm({
     endMode === "duration"
       ? duration
       : durationFromRange(start, end) ?? duration;
-  const daySlots = slots.filter((s) => s.dayIso === day);
+  // Los huecos que llegan son de quien mira la agenda. Si atiende otra persona se
+  // piden los suyos: sus citas son las que estorban, no las de quien captura.
+  const [assigneeSlots, setAssigneeSlots] = useState<SlotDto[] | null>(null);
+  useEffect(() => {
+    setAssigneeSlots(null);
+    if (!assignedUserId || !day) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ from: day, to: day, assignedUserId });
+    fetch(`/api/calendar/availability?${query}`, { signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<{ slots?: SlotDto[] }>) : null))
+      .then((data) => data?.slots && setAssigneeSlots(data.slots))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [assignedUserId, day]);
+  const daySlots = (assigneeSlots ?? slots).filter((s) => s.dayIso === day);
   const workingDay = fullWorkingDayRange(day, timezone, weeklyHours);
 
   async function submit() {
