@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { AUTH_RATE_LIMIT, checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
+import { AUTH_RATE_LIMIT, authRateLimitKey, checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 
 describe("rate limit por IP (FR-062: 10 / 10 min → 429)", () => {
   beforeEach(() => resetRateLimit());
@@ -39,5 +39,24 @@ describe("rate limit por IP (FR-062: 10 / 10 min → 429)", () => {
     expect(
       checkRateLimit("login:2.2.2.2", AUTH_RATE_LIMIT, t0 + 100).allowed
     ).toBe(true);
+  });
+});
+
+describe("a quién se le cuentan los intentos de login", () => {
+  const login = (email: unknown, ip = "unknown") => authRateLimitKey("/sign-in/email", ip, email);
+
+  it("sin IP fiable, los fallos de una cuenta no bloquean a las demás", () => {
+    expect(login("ana@negocio.test")).not.toBe(login("beto@negocio.test"));
+    expect(login("ana@negocio.test")).toBe(login(" Ana@Negocio.test "));
+    expect(login("ana@negocio.test")).not.toContain("ana@negocio.test");
+  });
+
+  it("con IP fiable cuenta por IP, y sin correo legible no se salta el límite", () => {
+    expect(login("ana@negocio.test", "1.2.3.4")).toBe(login("beto@negocio.test", "1.2.3.4"));
+    expect(login(undefined)).toBe("/sign-in/email:unknown");
+  });
+
+  it("el registro conserva el límite común", () => {
+    expect(authRateLimitKey("/sign-up/email", "unknown", "a@x.test")).toBe(authRateLimitKey("/sign-up/email", "unknown", "b@x.test"));
   });
 });

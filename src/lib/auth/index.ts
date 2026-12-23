@@ -5,7 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { organization } from "better-auth/plugins";
 import { getDb, schema } from "@/lib/db";
 import { getEnv } from "@/lib/env";
-import { AUTH_RATE_LIMIT, checkDistributedRateLimit } from "@/lib/rate-limit";
+import { AUTH_RATE_LIMIT, authRateLimitKey, checkDistributedRateLimit } from "@/lib/rate-limit";
 import {
   isInstanceOwner,
   onUserCreated,
@@ -113,10 +113,10 @@ function createAuth() {
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        // Rate limit por IP en login/registro (FR-062): 10 / 10 min → 429.
+        // Rate limit en login/registro (FR-062): 10 / 10 min → 429.
         if (RATE_LIMITED_PATHS.has(ctx.path)) {
           const ip = ctx.headers ? requestClientKeyFromHeaders(ctx.headers) : "unknown";
-          const result = await checkDistributedRateLimit(`${ctx.path}:${ip}`, AUTH_RATE_LIMIT);
+          const result = await checkDistributedRateLimit(authRateLimitKey(ctx.path, ip, ctx.body?.email), AUTH_RATE_LIMIT);
           if (!result.allowed) {
             throw new APIError("TOO_MANY_REQUESTS", {
               message: "Demasiados intentos; espera unos minutos",
