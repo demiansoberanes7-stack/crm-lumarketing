@@ -9,6 +9,7 @@
  */
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -19,6 +20,7 @@ import {
   isProjectTypeKey,
   parseStepData,
   statusToEstado,
+  stepTextOverLimit,
   stepsForType,
   type ProjectFieldDef,
   type ProjectStatus,
@@ -33,7 +35,7 @@ import { validateProjectMember } from "./members";
 export type StepStatus = "pendiente" | "en_proceso" | "completado";
 
 export const createProjectStepSchema = z.object({
-  label: z.string().trim().min(1).max(255),
+  label: z.string().trim().min(1).max(PDF_TEXT_LIMITS.stepLabel),
   description: z.string().trim().max(500).nullable().optional(),
 }).strict();
 
@@ -284,6 +286,15 @@ export async function saveProjectStep(
 
   const parsed = parseStepData(def, rawData);
   if (!parsed.ok) throw new ProjectError(422, parsed.message);
+
+  const tooLong = stepTextOverLimit(
+    def,
+    parsed.data,
+    def.kind === "project"
+      ? { name: project.name, notas: project.notas }
+      : ((stepRow?.data as Record<string, unknown> | undefined) ?? {})
+  );
+  if (tooLong) throw new ProjectError(422, tooLong);
 
   const position =
     stepRow?.position ??

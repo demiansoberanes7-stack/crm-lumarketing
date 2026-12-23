@@ -1,5 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -39,6 +40,12 @@ export async function createItem(
   if (input.productId && (!product || !product.available || (product.tipo === "producto" && product.stock !== null && product.stock <= 0))) {
     throw new ProjectError(422, "El producto o propiedad ya no está disponible en el inventario");
   }
+  // La partida del inventario usa el nombre de su ficha, mida lo que mida.
+  const tooLong = textOverLimit([
+    { label: "El nombre de la partida", value: product ? null : input.name, max: PDF_TEXT_LIMITS.itemName },
+    { label: "La descripción", value: input.description, max: PDF_TEXT_LIMITS.itemDescription },
+  ]);
+  if (tooLong) throw new ProjectError(422, tooLong);
   const id = newId("projectItem");
   // `position` al final: la sección del PDF es una lista, no un catálogo con
   // orden importado.
@@ -75,6 +82,12 @@ export async function updateItem(
   itemId: string,
   input: z.infer<typeof updateItemSchema>
 ) {
+  const saved = (await listItems(organizationId, projectId)).find((row) => row.id === itemId);
+  const tooLong = textOverLimit([
+    { label: "El nombre de la partida", value: input.name, max: PDF_TEXT_LIMITS.itemName, previous: saved?.name },
+    { label: "La descripción", value: input.description, max: PDF_TEXT_LIMITS.itemDescription, previous: saved?.description },
+  ]);
+  if (tooLong) throw new ProjectError(422, tooLong);
   const [item] = await getDb()
     .update(schema.projectItem)
     .set({ ...input, updatedAt: new Date() })

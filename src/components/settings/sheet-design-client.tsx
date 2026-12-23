@@ -4,16 +4,18 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LimitedInput } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_FICHA_DESIGN, type FichaDesign } from "@/lib/business-settings";
 
-const TEXT_FIELDS: Array<{ key: "headerText" | "subtitle" | "cta" | "flyerTagline" | "footer" | "notice"; label: string }> = [
-  { key: "headerText", label: "Encabezado" },
-  { key: "subtitle", label: "Subtítulo" },
-  { key: "cta", label: "Llamada a la acción" },
-  { key: "flyerTagline", label: "Frase del volante" },
-  { key: "footer", label: "Pie de página" },
-  { key: "notice", label: "Aviso comercial" },
+const TEXT_FIELDS: Array<{ key: "headerText" | "subtitle" | "cta" | "flyerTagline" | "footer" | "notice"; label: string; limit: number }> = [
+  { key: "headerText", label: "Encabezado", limit: PDF_TEXT_LIMITS.fichaHeader },
+  { key: "subtitle", label: "Subtítulo", limit: PDF_TEXT_LIMITS.fichaSubtitle },
+  { key: "cta", label: "Llamada a la acción", limit: PDF_TEXT_LIMITS.fichaCta },
+  { key: "flyerTagline", label: "Frase del volante", limit: PDF_TEXT_LIMITS.flyerTagline },
+  { key: "footer", label: "Pie de página", limit: PDF_TEXT_LIMITS.fichaFooter },
+  { key: "notice", label: "Aviso comercial", limit: PDF_TEXT_LIMITS.fichaNotice },
 ];
 
 const COLOR_FIELDS: Array<{ key: "primaryColor" | "secondaryColor" | "backgroundColor" | "textColor" | "headerColor" | "labelColor" | "buttonColor"; label: string }> = [
@@ -63,7 +65,11 @@ export function SheetDesignClient() {
       body: JSON.stringify(design),
     }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) { setError("No se pudo guardar la configuración."); return; }
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setError(data?.error?.message ?? "No se pudo guardar la configuración.");
+      return;
+    }
     setSaved(true);
   }
 
@@ -89,7 +95,7 @@ export function SheetDesignClient() {
             <CardContent className="grid gap-3 sm:grid-cols-2">
               {TEXT_FIELDS.map((field) => <div key={field.key} className="space-y-1">
                 <Label htmlFor={`design-${field.key}`}>{field.label}</Label>
-                <Input id={`design-${field.key}`} value={design[field.key]} onChange={(event) => setDesign({ ...design, [field.key]: event.target.value })} />
+                <LimitedInput id={`design-${field.key}`} limit={field.limit} value={design[field.key]} onChange={(event) => setDesign({ ...design, [field.key]: event.target.value })} />
               </div>)}
             </CardContent>
           </Card>

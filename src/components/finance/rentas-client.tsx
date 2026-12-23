@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LimitedInput } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { MemberPicker } from "@/components/member-picker";
 import { formatMoneyCents } from "@/lib/money";
@@ -277,7 +279,7 @@ export function RentasClient() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="deuda-concepto">Concepto</Label>
-            <Input id="deuda-concepto" value={debt.concept} onChange={(e) => setDebt((d) => ({ ...d, concept: e.target.value }))} placeholder="Ej. Pago de seguro" />
+            <LimitedInput id="deuda-concepto" limit={PDF_TEXT_LIMITS.financeConcept} value={debt.concept} onChange={(e) => setDebt((d) => ({ ...d, concept: e.target.value }))} placeholder="Ej. Pago de seguro" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="deuda-monto">Monto</Label>

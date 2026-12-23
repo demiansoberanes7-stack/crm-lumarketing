@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
 import { isValidTimeZone } from "@/lib/time/slots";
@@ -37,6 +38,14 @@ export const PUT = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
   const current = await getBusinessSettings(session.organizationId);
+  const tooLong = textOverLimit([
+    { label: "El nombre de la empresa", value: body.data.companyName, max: PDF_TEXT_LIMITS.companyName, previous: current.companyName },
+    { label: "El representante legal", value: body.data.legalRepresentativeName, max: PDF_TEXT_LIMITS.personName, previous: current.legalRepresentativeName },
+    { label: "La dirección", value: body.data.address, max: PDF_TEXT_LIMITS.companyAddress, previous: current.address },
+    { label: "El correo", value: body.data.email, max: PDF_TEXT_LIMITS.companyEmail, previous: current.email },
+    { label: "El sitio web", value: body.data.website, max: PDF_TEXT_LIMITS.companyWebsite, previous: current.website },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
   await saveBusinessSettings(session.organizationId, { ...current, ...body.data });
   return Response.json({ ok: true });
 });

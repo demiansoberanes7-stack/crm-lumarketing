@@ -6,6 +6,8 @@ import { pdfInkOn } from "@/lib/branding";
 import { fitColumnWidths } from "@/server/finances/balance-pdf-layout";
 import {
   clean,
+  drawFooterInfo,
+  fitLines,
   fitText,
   money,
   pdfHeaderRuleY,
@@ -15,6 +17,7 @@ import {
   MARGIN,
   PAGE_H,
   PAGE_W,
+  textWidth,
 } from "@/server/documents/pdf";
 
 const DARK = rgb(0.13, 0.13, 0.13);
@@ -66,7 +69,9 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
     if (y - needed < MARGIN + 40) {
       page = doc.addPage([PAGE_W, PAGE_H]);
       y = PAGE_H - MARGIN;
+      return true;
     }
+    return false;
   };
 
   const companyName = bs.companyName || "Zorro Tech";
@@ -101,16 +106,18 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
     } catch { /* fall through */ }
   }
   if (!logoDrawn) {
-    const company = fitText(bold, clean(companyName), 22, CONTENT_W - dateWidth - 20, 9);
-    page.drawText(company.text, { x: MARGIN, y: headerTop, size: company.size, font: bold, color: DARK });
-    leftContentBottom = headerTop - company.size - 3;
+    const company = fitLines(bold, companyName, 22, CONTENT_W - dateWidth - 20, 3, 9);
+    company.lines.forEach((line, index) => {
+      page.drawText(line, { x: MARGIN, y: headerTop - index * (company.size + 2), size: company.size, font: bold, color: DARK });
+    });
+    leftContentBottom = headerTop - company.lines.length * (company.size + 2) - 1;
   }
 
   // Date on the right
   const now = new Date();
   const dateStr = now.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
   const date = fitText(regular, clean(dateStr), 11, dateWidth, 8);
-  const dateWidthUsed = regular.widthOfTextAtSize(date.text, date.size);
+  const dateWidthUsed = textWidth(regular, date.text, date.size);
   page.drawText(date.text, { x: PAGE_W - MARGIN - dateWidthUsed, y: headerTop, size: date.size, font: regular, color: GRAY });
 
   // El filete se dibuja bajo el contenido más bajo de ambas columnas.
@@ -161,9 +168,9 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   // usaba suma de anchos mayor al área imprimible y dibujaba texto encimado.
   function fitToWidth(text: string, font: typeof regular, size: number, maxWidth: number): string {
     const cleanText = clean(text).replace(/\s+/g, " ").trim();
-    if (font.widthOfTextAtSize(cleanText, size) <= maxWidth) return cleanText;
+    if (textWidth(font, cleanText, size) <= maxWidth) return cleanText;
     let result = cleanText;
-    while (result.length > 1 && font.widthOfTextAtSize(`${result}...`, size) > maxWidth) {
+    while (result.length > 1 && textWidth(font, `${result}...`, size) > maxWidth) {
       result = result.slice(0, -1);
     }
     return `${result.trimEnd()}...`;
@@ -179,41 +186,48 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
     if (rows.length === 0) return;
     const widths = fitColumnWidths(colWidths, CONTENT_W);
 
-    checkPage(40);
+    // El título no se queda solo al final de la hoja: baja con su primera fila.
+    checkPage(80);
     page.drawText(title, { x: MARGIN, y, size: 11, font: bold, color: DARK });
     y -= 20;
 
-    // Header
-    page.drawRectangle({ x: MARGIN, y: y - 4, width: CONTENT_W, height: 20, color: HEADER_BG });
-    let xOff = MARGIN;
-    for (let i = 0; i < headers.length; i++) {
-      const available = widths[i]! - 16;
-      page.drawText(fitToWidth(headers[i]!, bold, 9, available), { x: xOff + 8, y: y + 2, size: 9, font: bold, color: HEADER_INK });
-      xOff += widths[i]!;
-    }
-    y -= 20;
+    const drawHeader = () => {
+      page.drawRectangle({ x: MARGIN, y: y - 4, width: CONTENT_W, height: 20, color: HEADER_BG });
+      let x = MARGIN;
+      headers.forEach((header, i) => {
+        page.drawText(fitToWidth(header, bold, 9, widths[i]! - 16), { x: x + 8, y: y + 2, size: 9, font: bold, color: HEADER_INK });
+        x += widths[i]!;
+      });
+      y -= 20;
+    };
+    drawHeader();
 
     // Rows
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r]!;
       const cellLines = row.map((value, index) => wrapText(clean(value).replace(/\s+/g, " ").trim(), regular, 8, widths[index]! - 16));
-      const rowHeight = Math.max(16, Math.min(3, Math.max(...cellLines.map((lines) => lines.length))) * 11 + 5);
-      checkPage(rowHeight + 2);
-      if (r % 2 === 0) {
-        page.drawRectangle({ x: MARGIN, y: y - 4, width: CONTENT_W, height: rowHeight, color: ROW_ALT });
+      // La fila crece con su texto (nunca lo recorta) y, si no cabe en lo que
+      // queda de la hoja, continúa en la siguiente.
+      const total = Math.max(...cellLines.map((lines) => lines.length));
+      let start = 0;
+      while (start < total) {
+        if (checkPage(Math.min(total - start, 8) * 11 + 7)) drawHeader();
+        const count = Math.min(total - start, Math.floor((y - (MARGIN + 40) - 7) / 11));
+        const rowHeight = Math.max(16, count * 11 + 5);
+        if (r % 2 === 0) {
+          page.drawRectangle({ x: MARGIN, y: y - rowHeight + 11, width: CONTENT_W, height: rowHeight, color: ROW_ALT });
+        }
+        let xOff = MARGIN;
+        for (let c = 0; c < row.length; c++) {
+          const color = columnColors?.[c]?.(row[c]!) ?? DARK;
+          cellLines[c]!.slice(start, start + count).forEach((line, lineIndex) => {
+            page.drawText(line, { x: xOff + 8, y: y - lineIndex * 11, size: 8, font: regular, color });
+          });
+          xOff += widths[c]!;
+        }
+        y -= rowHeight;
+        start += count;
       }
-      xOff = MARGIN;
-      for (let c = 0; c < row.length; c++) {
-        const colorFn = columnColors?.[c] ?? null;
-        const color = colorFn ? colorFn(row[c]!) : DARK;
-        const lines = cellLines[c]!.slice(0, 3);
-        if (cellLines[c]!.length > 3 && lines.length) lines[2] = fitToWidth(`${lines[2]}...`, regular, 8, widths[c]! - 16);
-        lines.forEach((line, lineIndex) => {
-          page.drawText(fitToWidth(line, regular, 8, widths[c]! - 16), { x: xOff + 8, y: y - lineIndex * 11, size: 8, font: regular, color });
-        });
-        xOff += widths[c]!;
-      }
-      y -= rowHeight;
     }
     y -= 16;
   }
@@ -229,7 +243,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   drawTable(
     "INGRESOS",
     ["Fecha", "Monto", "Método", "Referencia", "Notas"],
-    [72, 78, 85, 130, 130],
+    [62, 80, 78, 125, 150],
     ingresoRows,
     [NEUTRAL, () => GREEN, NEUTRAL, NEUTRAL, NEUTRAL],
   );
@@ -245,7 +259,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
   drawTable(
     "EGRESOS",
     ["Fecha", "Monto", "Descripción", "Categoría", "Método"],
-    [75, 78, 130, 95, 117],
+    [62, 80, 165, 100, 88],
     egresoRows,
     [NEUTRAL, () => RED, NEUTRAL, NEUTRAL, NEUTRAL],
   );
@@ -277,7 +291,7 @@ export async function balancePdf(organizationId: string, period: { from: Date; t
     if (bs.email) parts.push(bs.email);
     if (bs.website) parts.push(bs.website);
     if (parts.length) {
-      p.drawText(clean(parts.join("   |   ")).slice(0, 120), { x: MARGIN, y: footerY, size: 8, font: regular, color: GRAY });
+      drawFooterInfo(p, regular, parts.join("   |   "), { x: MARGIN, y: footerY, maxWidth: CONTENT_W - 40, color: GRAY });
     }
     p.drawText(`${i + 1} / ${pages.length}`, { x: PAGE_W - MARGIN - 30, y: footerY, size: 8, font: regular, color: GRAY });
   }

@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { strToU8, zipSync } from "fflate";
-import { clean } from "@/server/documents/pdf";
+import { clean, textWidth } from "@/server/documents/pdf";
 import type { ContractDocument } from "@/server/contratos/plantilla-corretaje";
 
 export type PaperSize = "letter" | "oficio" | "a4";
@@ -30,10 +30,10 @@ function wrapRuns(
 ): Word[][] {
   const lines: Word[][] = [[]];
   let lineWidth = 0;
-  const space = regular.widthOfTextAtSize(" ", size);
+  const space = textWidth(regular, " ", size);
   const addWord = (text: string, isBold: boolean) => {
     const font = isBold ? bold : regular;
-    const width = font.widthOfTextAtSize(text, size);
+    const width = textWidth(font, text, size);
     const line = lines[lines.length - 1]!;
     const nextWidth = lineWidth + (line.length ? space : 0) + width;
     if (line.length && nextWidth > maxWidth) {
@@ -49,13 +49,13 @@ function wrapRuns(
     const text = clean(run.text).replace(/\s+/g, " ").trim();
     for (const original of text.split(" ").filter(Boolean)) {
       const font = run.bold ? bold : regular;
-      if (font.widthOfTextAtSize(original, size) <= maxWidth) {
+      if (textWidth(font, original, size) <= maxWidth) {
         addWord(original, Boolean(run.bold));
         continue;
       }
       let part = "";
       for (const char of Array.from(original)) {
-        if (part && font.widthOfTextAtSize(part + char, size) > maxWidth) {
+        if (part && textWidth(font, part + char, size) > maxWidth) {
           addWord(part, Boolean(run.bold));
           part = char;
         } else part += char;
@@ -70,7 +70,7 @@ function drawLine(page: PDFPage, line: Word[], y: number, maxWidth: number, just
   const natural = line.reduce((sum, word) => sum + word.width, 0);
   const gaps = Math.max(0, line.length - 1);
   const gap = justify && gaps ? Math.max(0, (maxWidth - natural) / gaps) : 0;
-  const normalGap = line[0]?.font.widthOfTextAtSize(" ", BODY_SIZE) ?? 0;
+  const normalGap = line[0] ? textWidth(line[0].font, " ", BODY_SIZE) : 0;
   let x = SIDE_MARGIN;
   for (let index = 0; index < line.length; index++) {
     const word = line[index]!;
@@ -135,7 +135,7 @@ export async function buildContractPdf(contract: ContractDocument, paperSize: Pa
   const titleLines = wrapRuns([{ text: title, bold: true }], regular, bold, 14, contentWidth);
   for (const titleLine of titleLines) {
     const text = titleLine.map((word) => word.text).join(" ");
-    const titleWidth = bold.widthOfTextAtSize(text, 14);
+    const titleWidth = textWidth(bold, text, 14);
     page.drawText(text, { x: Math.max(SIDE_MARGIN, (pageWidth - titleWidth) / 2), y: y - 14, size: 14, font: bold, color: INK });
     y -= 14 * 1.5;
   }
@@ -154,34 +154,33 @@ export async function buildContractPdf(contract: ContractDocument, paperSize: Pa
     drawParagraph(paragraph);
   }
 
+  // Nombre y calidad completos: el bloque crece con los renglones que necesite.
+  const signatureRow = (group: ContractDocument["signatures"][number]) => {
+    const cellWidth = contentWidth / Math.max(1, group.length);
+    const cells = group.map((signature) => ([
+      ...wrapRuns([{ text: signature.name }], regular, bold, 10, cellWidth - 12),
+      ...wrapRuns([{ text: signature.role }], regular, bold, 10, cellWidth - 12),
+    ].map((words) => words.map((word) => word.text).join(" "))));
+    return { cellWidth, cells, height: Math.max(64, 28 + Math.max(...cells.map((lines) => lines.length)) * 12) };
+  };
+  const signatureRows = contract.signatures.filter((group) => group.length).map(signatureRow);
+
   const closingLines = closeParagraph ? linesFor(closeParagraph).length : 0;
-  const signatureHeight = contract.signatures.length * 66 + 8;
+  const signatureHeight = signatureRows.reduce((sum, row) => sum + row.height, 0) + 12;
   if (closeParagraph && y - TOP_BOTTOM_MARGIN < closingLines * LINE_HEIGHT + signatureHeight + PARAGRAPH_AFTER) newPage();
   if (closeParagraph) drawParagraph(closeParagraph);
 
-  for (const group of contract.signatures) {
-    const cellWidth = contentWidth / Math.max(1, group.length);
-    if (y - TOP_BOTTOM_MARGIN < 66) newPage();
-    group.forEach((signature, index) => {
+  for (const { cellWidth, cells, height } of signatureRows) {
+    if (y - TOP_BOTTOM_MARGIN < height) newPage();
+    cells.forEach((lines, index) => {
       const x = SIDE_MARGIN + index * cellWidth + 6;
-      const width = cellWidth - 12;
       const lineY = y - 4;
-      page.drawLine({ start: { x, y: lineY }, end: { x: x + width, y: lineY }, thickness: 0.7, color: INK });
-      const name = clean(signature.name);
-      const role = clean(signature.role);
-      const nameLines = wrapRuns([{ text: name }], regular, bold, 10, width);
-      const roleLines = wrapRuns([{ text: role }], regular, bold, 10, width);
-      let labelY = lineY - 15;
-      for (const nameLine of nameLines.slice(0, 2)) {
-        page.drawText(nameLine.map((word) => word.text).join(" "), { x, y: labelY, size: 10, font: regular, color: INK });
-        labelY -= 12;
-      }
-      for (const roleLine of roleLines.slice(0, 2)) {
-        page.drawText(roleLine.map((word) => word.text).join(" "), { x, y: labelY, size: 10, font: regular, color: INK });
-        labelY -= 12;
-      }
+      page.drawLine({ start: { x, y: lineY }, end: { x: x + cellWidth - 12, y: lineY }, thickness: 0.7, color: INK });
+      lines.forEach((line, row) => {
+        page.drawText(line, { x, y: lineY - 15 - row * 12, size: 10, font: regular, color: INK });
+      });
     });
-    y -= 64;
+    y -= height;
   }
 
   for (const annex of contract.annexes) {
@@ -190,7 +189,7 @@ export async function buildContractPdf(contract: ContractDocument, paperSize: Pa
     const annexTitleLines = wrapRuns([{ text: annexTitle, bold: true }], regular, bold, 14, contentWidth);
     for (const annexLine of annexTitleLines) {
       const text = annexLine.map((word) => word.text).join(" ");
-      const width = bold.widthOfTextAtSize(text, 14);
+      const width = textWidth(bold, text, 14);
       page.drawText(text, { x: (pageWidth - width) / 2, y: y - 14, size: 14, font: bold, color: INK });
       y -= 21;
     }
@@ -200,7 +199,7 @@ export async function buildContractPdf(contract: ContractDocument, paperSize: Pa
 
   pages.forEach((pdfPage, index) => {
     const label = `Página ${index + 1} de ${pages.length}`;
-    const width = regular.widthOfTextAtSize(label, 10);
+    const width = textWidth(regular, label, 10);
     pdfPage.drawText(label, { x: (pageWidth - width) / 2, y: 28, size: 10, font: regular, color: INK });
   });
   return doc.save();

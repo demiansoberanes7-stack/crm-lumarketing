@@ -1,11 +1,11 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { ContactPicker } from "@/components/contact-picker";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
-import type { ProjectFieldDef, ProjectStepDef } from "@/lib/project-types";
+import { fieldTextLimit, type ProjectFieldDef, type ProjectStepDef } from "@/lib/project-types";
 
 const selectClass = "h-9 w-full rounded-md border border-input bg-card px-2 text-sm";
 
@@ -40,6 +40,7 @@ export function StepFields({
             <FieldControl
               field={field}
               stepKey={step.key}
+              stepKind={step.kind}
               value={values[field.key]}
               onChange={(v) => onChange(field.key, v)}
               disabled={disabled}
@@ -63,6 +64,7 @@ export function StepFields({
 function FieldControl({
   field,
   stepKey,
+  stepKind,
   value,
   onChange,
   disabled,
@@ -70,6 +72,7 @@ function FieldControl({
 }: {
   field: ProjectFieldDef;
   stepKey: string;
+  stepKind: ProjectStepDef["kind"];
   value: unknown;
   onChange: (value: unknown) => void;
   disabled?: boolean;
@@ -81,8 +84,9 @@ function FieldControl({
   switch (field.type) {
     case "textarea":
       return (
-        <Textarea
+        <LimitedTextarea
           id={id}
+          limit={fieldTextLimit(field, stepKind)}
           rows={4}
           value={text}
           disabled={disabled}
@@ -200,8 +204,9 @@ function FieldControl({
       );
     default:
       return (
-        <Input
+        <LimitedInput
           id={id}
+          limit={fieldTextLimit(field, stepKind)}
           value={text}
           disabled={disabled}
           placeholder={field.placeholder}

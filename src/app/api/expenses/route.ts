@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { createExpense, deleteExpense, getRecentExpenses } from "@/server/finances/service";
@@ -29,6 +30,10 @@ const postSchema = z.object({
 export const POST = withPermission("expenses:access", async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
+  const tooLong = textOverLimit([
+    { label: "La descripción", value: body.data.descripcion, max: PDF_TEXT_LIMITS.financeConcept },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
 
   const id = await createExpense(
     session.organizationId,

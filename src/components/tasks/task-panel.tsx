@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { TASK_STATES } from "@/lib/project-contract";
 import { taskRequest } from "./api";
@@ -67,8 +69,8 @@ export function TaskForm({ projectId, task, members, steps = [], onSaved, onCanc
   }}>
     <fieldset disabled={busy} className="space-y-3">
       <legend className="mb-2 font-semibold">{task ? "Editar tarea" : "Nueva tarea"}</legend>
-      <label className="block text-sm">Título<Input required maxLength={255} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label className="block text-sm">Descripción<textarea className="w-full rounded border bg-background p-2" maxLength={10000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      <label className="block text-sm">Título<LimitedInput required limit={PDF_TEXT_LIMITS.taskTitle} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label className="block text-sm">Descripción<LimitedTextarea limit={PDF_TEXT_LIMITS.taskDescription} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <MemberPicker value={assigneeId} onChange={setAssigneeId} members={members} />
         <label className="block text-sm">Estado<select className="mt-1 w-full rounded border bg-background p-2" value={estado} onChange={(e) => setEstado(e.target.value as Task["estado"])}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

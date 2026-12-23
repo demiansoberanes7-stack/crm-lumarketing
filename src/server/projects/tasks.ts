@@ -5,6 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { createTaskSchema, updateTaskSchema } from "@/lib/project-contract";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { validateProjectMember } from "./members";
 import { validateTaskStep } from "./service";
 import { ProjectError } from "./errors";
@@ -94,6 +95,15 @@ export async function updateTask(organizationId: string, projectId: string | nul
   await ensureTaskWriteSchema();
   if (projectId && input.stepKey !== undefined) await validateTaskStep(organizationId, projectId, input.stepKey);
   await validateProjectMember(organizationId, input.assigneeId);
+  if (input.title !== undefined || input.description !== undefined) {
+    const [saved] = await getDb().select({ title: schema.projectTask.title, description: schema.projectTask.description }).from(schema.projectTask)
+      .where(scoped(schema.projectTask.organizationId, organizationId, eq(schema.projectTask.id, taskId))).limit(1);
+    const tooLong = textOverLimit([
+      { label: "El título", value: input.title, max: PDF_TEXT_LIMITS.taskTitle, previous: saved?.title },
+      { label: "La descripción", value: input.description, max: PDF_TEXT_LIMITS.taskDescription, previous: saved?.description },
+    ]);
+    if (tooLong) throw new ProjectError(422, tooLong);
+  }
   const { prioridad, dueDate, startAt, endAt, archived, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({
     ...fields,

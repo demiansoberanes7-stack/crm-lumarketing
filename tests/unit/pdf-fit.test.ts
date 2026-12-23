@@ -65,7 +65,7 @@ describe("separación de encabezados PDF", () => {
       ["src/server/projects/pdf.ts", ["pdfHeaderRuleY(", "wrapText(", "fitText(", "checkPage("]],
       ["src/server/finances/balance-pdf.ts", ["pdfHeaderRuleY(", "fitText(", "fitColumnWidths(", "wrapText("]],
       ["src/server/quotes/pdf.ts", ["fitText(", "wrapText(", "checkPage("]],
-      ["src/app/api/ofertas/[id]/pdf/route.ts", ["fitText(", "drawWrapped(", "ensure("]],
+      ["src/app/api/ofertas/[id]/pdf/route.ts", ["fitLines(", "wrapParagraphs(", "ensure("]],
       ["src/app/api/catalog/[id]/ficha/route.ts", ["fitText(", "wrappedLines(", "ensure("]],
       ["src/server/contratos/export.ts", ["wrapRuns(", "newPage(", "TOP_BOTTOM_MARGIN"]],
       ["src/server/documents/pdf.ts", ["pdfHeaderRuleY(", "fitText(", "wrapText("]],
@@ -104,6 +104,10 @@ describe("wrapText", () => {
       expect(bold.widthOfTextAtSize(line, 11)).toBeLessThanOrEqual(QUOTE_COLS.descW);
     }
     expect(lines.join("")).toBe(token);
+  });
+
+  it("parte en el guion antes que a media palabra", () => {
+    expect(wrapText("IDEA CONSTRUCTORA-DESARROLLO WEB", regular, 8, 109)).toEqual(["IDEA", "CONSTRUCTORA-", "DESARROLLO WEB"]);
   });
 
   it("no parte una palabra que ya cabe", () => {

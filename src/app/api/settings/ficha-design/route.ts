@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
+import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,15 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
   const settings = await getBusinessSettings(session.organizationId);
+  const tooLong = textOverLimit([
+    { label: "El encabezado", value: body.data.headerText, max: PDF_TEXT_LIMITS.fichaHeader, previous: settings.fichaDesign.headerText },
+    { label: "El subtítulo", value: body.data.subtitle, max: PDF_TEXT_LIMITS.fichaSubtitle, previous: settings.fichaDesign.subtitle },
+    { label: "La llamada a la acción", value: body.data.cta, max: PDF_TEXT_LIMITS.fichaCta, previous: settings.fichaDesign.cta },
+    { label: "La frase del volante", value: body.data.flyerTagline, max: PDF_TEXT_LIMITS.flyerTagline, previous: settings.fichaDesign.flyerTagline },
+    { label: "El pie de página", value: body.data.footer, max: PDF_TEXT_LIMITS.fichaFooter, previous: settings.fichaDesign.footer },
+    { label: "El aviso comercial", value: body.data.notice, max: PDF_TEXT_LIMITS.fichaNotice, previous: settings.fichaDesign.notice },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
   await saveBusinessSettings(session.organizationId, {
     ...settings,
     fichaDesign: { ...settings.fichaDesign, ...body.data },

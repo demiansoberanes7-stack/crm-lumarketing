@@ -20,7 +20,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { ProjectTemplateEditor } from "./project-template-editor";
 import { taskRequest } from "@/components/tasks/api";
@@ -272,10 +273,10 @@ export function ProjectTypePicker({
         {!manageOnly && (
           <div className="mt-4 space-y-1.5">
             <Label htmlFor="np-name">Nombre del proyecto</Label>
-            <Input
+            <LimitedInput
               id="np-name"
               required
-              maxLength={255}
+              limit={PDF_TEXT_LIMITS.projectName}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Escribe el nombre del proyecto"
@@ -286,13 +287,13 @@ export function ProjectTypePicker({
             </div>
             <div className="mt-2">
               <Label htmlFor="np-notes">Descripción (opcional)</Label>
-              <textarea
+              <LimitedTextarea
                 id="np-notes"
+                limit={PDF_TEXT_LIMITS.projectDescription}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Contexto o alcance inicial"
                 rows={3}
-                className="w-full rounded border bg-background p-2 text-sm"
               />
             </div>
           </div>

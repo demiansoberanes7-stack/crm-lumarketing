@@ -110,7 +110,7 @@ describe("Ajustes de operación", () => {
     expect(projectPdf).toContain("Math.min(290 / img.width, 68 / img.height)");
     expect(projectPdf).not.toContain("page.drawText(fit(14)");
     expect(balancePdf).toContain("pdfHeaderRuleY(leftContentBottom, headerTop - date.size - 3, 12)");
-    expect(balancePdf).toContain("const company = fitText(bold, clean(companyName)");
+    expect(balancePdf).toContain("const company = fitLines(bold, companyName,");
   });
 
   it("da más tamaño al logo de cotizaciones y mantiene separación del margen derecho", () => {

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LimitedInput } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { zonedDateInput } from "@/lib/dates";
@@ -70,7 +72,8 @@ export function NewExpenseDialog({ onClose, onSaved, timezone }: NewExpenseDialo
           <label className="block">Referencia<Input value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>
           <div className="space-y-1.5">
             <Label htmlFor="expense-descripcion">Descripción</Label>
-            <Input
+            <LimitedInput
+              limit={PDF_TEXT_LIMITS.financeConcept}
               id="expense-descripcion"
               placeholder="Concepto del gasto"
               value={descripcion}
