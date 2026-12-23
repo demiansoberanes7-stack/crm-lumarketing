@@ -352,6 +352,13 @@ export function AppNav({
               <p className="truncate text-[11px] text-text-3">
                 {teamRoleLabel(role)}
               </p>
+              <Link
+                href="/cuenta"
+                onClick={() => setPickerOpen(false)}
+                className="mt-2 block w-full rounded-lg border border-border px-2 py-1.5 text-center text-xs font-semibold hover:bg-accent"
+              >
+                Cambiar contraseña
+              </Link>
               <button
                 type="button"
                 onClick={() => void logout()}

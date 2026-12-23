@@ -5,9 +5,19 @@ import { getAuth, runInternalSignup } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { clearLoginAttempts } from "@/lib/rate-limit";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
+
+/** La del propietario no la cambia nadie más; la de un administrador, solo el propietario. */
+function canResetPassword(
+  session: { userId: string; role: string },
+  target: { userId: string; role: string }
+): boolean {
+  if (target.userId === session.userId || target.role === "owner") return false;
+  return session.role === "owner" || target.role !== "admin";
+}
 
 export const GET = withAdmin(async (session) => {
   if (!canManageTeam(session.role)) {
@@ -34,6 +44,7 @@ export const GET = withAdmin(async (session) => {
       email: m.email,
       createdAt: m.createdAt.toISOString(),
       canDelete: m.role !== "owner" && m.userId !== session.userId,
+      canResetPassword: canResetPassword(session, m),
     })),
   });
 });
@@ -90,6 +101,58 @@ export const POST = withAdmin(async (session, req: Request) => {
     .onConflictDoNothing();
 
   return Response.json({ ok: true }, { status: 201 });
+});
+
+const passwordSchema = z.object({
+  memberId: z.string().min(1),
+  password: z.string().min(8).max(128),
+});
+
+/**
+ * Contraseña temporal nueva para quien olvidó la suya. Cierra sus sesiones. Si
+ * esa persona también pertenece a otro negocio no se toca: quien administra este
+ * podría entrar al otro con ella.
+ */
+export const PATCH = withAdmin(async (session, req: Request) => {
+  const body = await parseBody(req, passwordSchema);
+  if (!body.ok) return body.response;
+
+  const db = getDb();
+  const [target] = await db
+    .select({ userId: schema.member.userId, role: schema.member.role, email: schema.user.email })
+    .from(schema.member)
+    .innerJoin(schema.user, eq(schema.member.userId, schema.user.id))
+    .where(
+      and(
+        scoped(schema.member.organizationId, session.organizationId),
+        eq(schema.member.id, body.data.memberId)
+      )
+    )
+    .limit(1);
+  if (!target) return apiError(404, "not_found", "Miembro no encontrado");
+  if (!canResetPassword(session, target)) {
+    return apiError(403, "forbidden", "No puedes cambiar la contraseña de esta cuenta");
+  }
+  const [memberships] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(schema.member)
+    .where(eq(schema.member.userId, target.userId));
+  if ((memberships?.count ?? 0) > 1) {
+    return apiError(
+      409,
+      "shared_account",
+      "Esta persona también pertenece a otro negocio: debe cambiar su contraseña desde su propia cuenta"
+    );
+  }
+
+  const context = await getAuth().$context;
+  await context.internalAdapter.updatePassword(
+    target.userId,
+    await context.password.hash(body.data.password)
+  );
+  await db.delete(schema.session).where(eq(schema.session.userId, target.userId));
+  await clearLoginAttempts(target.email);
+  return Response.json({ ok: true });
 });
 
 const deleteSchema = z.object({ memberId: z.string().min(1) });
