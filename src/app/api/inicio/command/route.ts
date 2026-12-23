@@ -19,7 +19,7 @@ export const POST = withAuth(async (session, req: Request) => {
   if (!body.success) return apiError(422, "invalid_body", "Consulta inválida");
   const result = await runInicioCommand(
     session.organizationId,
-    session.userId,
+    session,
     body.data.mode as InicioMode,
     body.data.message
   );

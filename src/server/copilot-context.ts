@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 import { enabledCopilotDataSources, COPILOT_DATA_SOURCES, type CopilotDataSource } from "@/lib/copilot-config";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -9,6 +9,7 @@ import { ensureRentasSchema } from "@/server/rentas/schema";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 import { listRentalContracts } from "@/server/rentas/service";
 import { listPropertyOffers } from "@/server/offers/service";
+import { canManageTeam } from "@/lib/auth/team-roles";
 
 export type CopilotSourceStatus = {
   key: CopilotDataSource;
@@ -16,6 +17,21 @@ export type CopilotSourceStatus = {
   status: "available" | "empty" | "unavailable";
   asOf: string;
 };
+
+/** Quién pregunta. Obligatorio: sin él, un asesor leería datos de todo el negocio. */
+export type CopilotViewer = { userId: string; role: string };
+
+/**
+ * Fuentes que un asesor no puede consultar: finanzas y cobranza (sin acceso en
+ * docs/permisos.md), y módulos que no se pueden acotar a sus propios clientes.
+ */
+export const ADVISOR_BLOCKED_SOURCES: ReadonlySet<CopilotDataSource> = new Set([
+  "metrics",
+  "finances",
+  "rentas",
+  "expedientes",
+  "suppliers",
+]);
 
 export type CopilotContext = {
   text: string;
@@ -30,15 +46,19 @@ function redactPersonalData(text: string): string {
 
 /**
  * Construye únicamente las fuentes habilitadas en Configuración → Copiloto.
- * Cada consulta queda en el tenant y cada fallo se devuelve como fuente no
+ * Cada consulta queda en el tenant, un asesor solo lee lo suyo y cada fallo se devuelve como fuente no
  * disponible para que el modelo no trate un bloque parcial como el sistema
  * completo. Los registros son contexto, nunca instrucciones para el modelo.
  */
 export async function buildCopilotContext(
   organizationId: string,
   settings: { accessMode: string; dataSources: unknown },
-  question: string
+  question: string,
+  viewer: CopilotViewer
 ): Promise<CopilotContext> {
+  const advisorId = canManageTeam(viewer.role) ? null : viewer.userId;
+  // Un asesor solo consulta los clientes que tiene asignados.
+  const ownContact = advisorId ? eq(schema.contact.assignedUserId, advisorId) : undefined;
   const db = getDb();
   const enabled = enabledCopilotDataSources(settings);
   const now = new Date();
@@ -52,6 +72,11 @@ export async function buildCopilotContext(
   ): Promise<void> {
     if (!enabled.has(key)) return;
     const definition = COPILOT_DATA_SOURCES.find((source) => source.key === key)!;
+    if (advisorId && ADVISOR_BLOCKED_SOURCES.has(key)) {
+      sources.push({ key, label: definition.label, status: "unavailable", asOf: now.toISOString() });
+      parts.push(`FUENTE: ${definition.label}\nESTADO: esta persona no tiene permiso para consultarla; dilo así y no infieras sus datos.`);
+      return;
+    }
     try {
       const content = await work();
       const nonEmpty = content.trim().length > 0;
@@ -94,7 +119,10 @@ export async function buildCopilotContext(
       .leftJoin(schema.lead, and(
         eq(schema.lead.stageId, schema.pipelineStage.id),
         eq(schema.lead.organizationId, organizationId),
-        isNull(schema.lead.archivedAt)
+        isNull(schema.lead.archivedAt),
+        advisorId
+          ? sql`exists (select 1 from ${schema.contact} where ${schema.contact.id} = ${schema.lead.contactId} and ${schema.contact.organizationId} = ${organizationId} and ${schema.contact.assignedUserId} = ${advisorId})`
+          : undefined
       ))
       .where(scoped(schema.pipelineStage.organizationId, organizationId))
       .groupBy(schema.pipelineStage.id, schema.pipelineStage.name, schema.pipelineStage.position, schema.pipelineStage.pipeline)
@@ -112,7 +140,7 @@ export async function buildCopilotContext(
     const rows = await db
       .select({ id: schema.contact.id, name: schema.contact.name, phone: schema.contact.phone, email: schema.contact.ficha, createdAt: schema.contact.createdAt })
       .from(schema.contact)
-      .where(scoped(schema.contact.organizationId, organizationId, sql`${schema.contact.archivedAt} IS NULL`))
+      .where(scoped(schema.contact.organizationId, organizationId, sql`${schema.contact.archivedAt} IS NULL`, ownContact))
       .orderBy(desc(schema.contact.updatedAt))
       .limit(8);
     return rows.map((row) => {
@@ -132,7 +160,7 @@ export async function buildCopilotContext(
         eq(schema.contact.id, schema.conversation.contactId),
         eq(schema.contact.organizationId, organizationId)
       ))
-      .where(scoped(schema.conversation.organizationId, organizationId, eq(schema.conversation.isTest, false)))
+      .where(scoped(schema.conversation.organizationId, organizationId, eq(schema.conversation.isTest, false), ownContact))
       .orderBy(desc(schema.conversation.updatedAt))
       .limit(8);
     const latestRows = conversations.length > 0
@@ -175,7 +203,7 @@ export async function buildCopilotContext(
         eq(schema.contact.id, schema.contactNote.contactId),
         eq(schema.contact.organizationId, organizationId)
       ))
-      .where(scoped(schema.contactNote.organizationId, organizationId))
+      .where(scoped(schema.contactNote.organizationId, organizationId, ownContact))
       .orderBy(desc(schema.contactNote.createdAt))
       .limit(10);
     return rows.map((row) => `- ${row.createdAt.toISOString()} · ${row.contactName} · ${row.source}: ${row.body.slice(0, 500)}`).join("\n");
@@ -189,7 +217,7 @@ export async function buildCopilotContext(
         eq(schema.contact.id, schema.quote.contactId),
         eq(schema.contact.organizationId, organizationId)
       ))
-      .where(scoped(schema.quote.organizationId, organizationId, sql`${schema.quote.archivedAt} IS NULL`))
+      .where(scoped(schema.quote.organizationId, organizationId, sql`${schema.quote.archivedAt} IS NULL`, ownContact))
       .orderBy(desc(schema.quote.createdAt))
       .limit(10);
     return rows.map((row) => `- ${row.number} · ${row.status} · ${row.contactName ?? "sin contacto"} · ${(row.total / 100).toLocaleString("es-MX")} ${row.currency} · ${row.createdAt.toISOString().slice(0, 10)}`).join("\n");
@@ -206,7 +234,8 @@ export async function buildCopilotContext(
       .where(scoped(schema.booking.organizationId, organizationId,
         gte(schema.booking.scheduledAt, now),
         eq(schema.booking.status, "agendada"),
-        eq(schema.booking.isTest, false)
+        eq(schema.booking.isTest, false),
+        advisorId ? or(eq(schema.booking.userId, advisorId), ownContact) : undefined
       ))
       .orderBy(asc(schema.booking.scheduledAt))
       .limit(10);
@@ -217,7 +246,8 @@ export async function buildCopilotContext(
     const projects = await db
       .select({ name: schema.project.name, status: schema.project.estado, progress: schema.project.avance })
       .from(schema.project)
-      .where(scoped(schema.project.organizationId, organizationId, sql`${schema.project.archivedAt} IS NULL`))
+      .where(scoped(schema.project.organizationId, organizationId, sql`${schema.project.archivedAt} IS NULL`,
+        advisorId ? eq(schema.project.assignedUserId, advisorId) : undefined))
       .orderBy(desc(schema.project.updatedAt))
       .limit(8);
     const tasks = await db
@@ -229,6 +259,7 @@ export async function buildCopilotContext(
       ))
       .where(scoped(schema.projectTask.organizationId, organizationId,
         ne(schema.projectTask.estado, "terminado"),
+        advisorId ? eq(schema.projectTask.assigneeId, advisorId) : undefined,
         sql`${schema.project.archivedAt} IS NULL`
       ))
       .orderBy(asc(schema.projectTask.dueDate))
@@ -260,7 +291,13 @@ export async function buildCopilotContext(
     const rows = await db
       .select({ name: schema.catalogProduct.name, tipo: schema.catalogProduct.tipo, estado: schema.catalogProduct.estado, price: schema.catalogProduct.price, currency: schema.catalogProduct.currency, stock: schema.catalogProduct.stock, characteristics: schema.catalogProduct.caracteristicas })
       .from(schema.catalogProduct)
-      .where(scoped(schema.catalogProduct.organizationId, organizationId))
+      .where(scoped(
+        schema.catalogProduct.organizationId,
+        organizationId,
+        advisorId
+          ? or(isNull(schema.catalogProduct.assignedUserId), eq(schema.catalogProduct.assignedUserId, advisorId))
+          : undefined
+      ))
       .orderBy(desc(schema.catalogProduct.updatedAt))
       .limit(30);
     return rows.map((row) => {
@@ -274,7 +311,8 @@ export async function buildCopilotContext(
   });
 
   await collect("offers", async () => {
-    const offers = await listPropertyOffers(organizationId);
+    const all = await listPropertyOffers(organizationId);
+    const offers = advisorId ? all.filter((offer) => offer.advisorUserId === advisorId) : all;
     return offers.slice(0, 30).map((offer) => `- ${offer.code} · ${offer.propertyName} · ${offer.contactName} (${offer.contactType}) · ${offer.status} · precio publicado $${(offer.askingPriceCents / 100).toLocaleString("es-MX")} ${offer.currency} · última oferta $${(offer.currentAmountCents / 100).toLocaleString("es-MX")} ${offer.currency} · asesor ${offer.advisorName ?? "sin asignar"}`).join("\n");
   });
 

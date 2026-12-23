@@ -22,3 +22,12 @@ un resolver que compruebe la asignación); el valor por defecto es denegar.
 La prueba `tests/unit/b5-b6-regressions.test.ts` enumera las áreas sensibles y
 falla si aparece una ruta autenticada sin una declaración `withPermission`,
 salvo las excepciones explícitas de OAuth que no leen datos del tenant.
+
+## Asistente de Inicio y Copiloto
+
+El asistente usa los mismos permisos que las pantallas. Un `member` solo
+consulta y modifica los clientes que tiene asignados, y no recibe métricas del
+negocio, finanzas, rentas, expedientes ni proveedores
+(`ADVISOR_BLOCKED_SOURCES` en `src/server/copilot-context.ts`). Ante un nombre
+ausente, repetido o que la persona no escribió, el asistente pregunta y no
+cambia nada. Lo verifica `pnpm test:e2e:inicio`.

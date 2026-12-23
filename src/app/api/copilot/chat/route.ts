@@ -75,7 +75,8 @@ export const POST = withAuth(async (session, req: Request) => {
   const context = await buildCopilotContext(
     session.organizationId,
     { accessMode: "all", dataSources: COPILOT_DATA_SOURCES.map((source) => source.key) },
-    message
+    message,
+    session
   );
 
   const systemPrompt = [
