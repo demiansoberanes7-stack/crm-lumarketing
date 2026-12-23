@@ -14,10 +14,17 @@ export const CONNECT_PERMISSIONS = [
   "availability.read",
   "advisor.read",
   "lead.create",
+  "panel.write",
   "record.update",
   "record.delete",
   "webhook.receive",
 ] as const;
+
+/**
+ * Lo único que WordPress puede escribir: solicitudes del formulario público y
+ * altas hechas desde el panel. El dueño lo enciende por sitio, en un solo paso.
+ */
+export const CONNECT_WRITE_PERMISSIONS = ["lead.create", "panel.write"] as const;
 
 export type ConnectPermission = (typeof CONNECT_PERMISSIONS)[number];
 
@@ -58,6 +65,7 @@ export const CONNECT_DEFAULT_PERMISSIONS = [
   "features.read",
   "availability.read",
   "webhook.receive",
+  ...CONNECT_WRITE_PERMISSIONS,
 ] as const;
 
 export const CONNECT_DEFAULT_FIELDS = [
@@ -108,7 +116,7 @@ export const CONNECT_MAX_RETRIES = 3;
 export const CONNECT_RETRY_DELAYS_MS = [5_000, 30_000, 120_000] as const;
 
 /** Contrato versionado: el plugin descubre todo desde /integrations. */
-export const CONNECT_API_VERSION = "1.2.0";
+export const CONNECT_API_VERSION = "1.3.0";
 export const CONNECT_ENDPOINTS = {
   handshake: "/api/connect/v1/integrations",
   inventory: "/api/connect/v1/inventory",
@@ -119,6 +127,7 @@ export const CONNECT_ENDPOINTS = {
   overview: "/api/connect/v1/overview",
   userToken: "/api/connect/v1/user-token",
   panel: "/api/connect/v1/panel",
+  leads: "/api/connect/v1/leads",
 } as const;
 export const CONNECT_CAPABILITIES = [
   "inventory.paged",
@@ -130,4 +139,6 @@ export const CONNECT_CAPABILITIES = [
   "user.session",
   "user.scoped-overview",
   "panel.key-access",
+  "panel.write",
+  "leads.create",
 ] as const;

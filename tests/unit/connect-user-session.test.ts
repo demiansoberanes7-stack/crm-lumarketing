@@ -110,7 +110,7 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     expect(client).toContain("str_starts_with($value, 'lmkp1.')");
     expect(client).toContain("str_starts_with($value, 'lmk1.')");
     expect(client).toContain("'user_token_cipher'");
-    expect(connectAuth).toContain("const readOnlyPermissions");
+    expect(connectAuth).toContain("const siteKeyPermissions");
     expect(connectAuth).toContain("eq(schema.connectUserToken.tokenHash, hashSecret(rawKey))");
     expect(panelClient).toContain("update_user_meta($wpUserId, self::USER_META");
     expect(panelClient).toContain("self::encrypt($parsed['key'])");

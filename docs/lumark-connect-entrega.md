@@ -8,7 +8,7 @@ Nombre visible actual del plugin: **WordPress Connect**. Se conservan el slug `l
 
 ## 1. Resumen ejecutivo
 
-Se implementó la integración completa entre Lumark CRM y WordPress: modelo de datos con migración, API REST pública de solo lectura, módulo de administración en el CRM con dashboard multisesión, asistente de vinculación de 9 pasos, administración de credenciales, permisos coordinados, control de publicación, webhooks firmados con idempotencia, documentación y auditoría; y un plugin de WordPress instalable con 12 pestañas, mapeo de campos, diseño, shortcodes y receptor de webhooks.
+Se implementó la integración completa entre Lumark CRM y WordPress: modelo de datos con migración, API REST (lectura de inventario y, con permiso, altas), módulo de administración en el CRM con dashboard multisesión, asistente de vinculación de 9 pasos, administración de credenciales, permisos coordinados, control de publicación, webhooks firmados con idempotencia, documentación y auditoría; y un plugin de WordPress instalable con 12 pestañas, mapeo de campos, diseño, shortcodes y receptor de webhooks.
 
 **Resultado de pruebas en vivo:** 12/12 comprobaciones E2E aprobadas contra PostgreSQL local y el CRM corriendo en `http://localhost:3100`, incluyendo inventario real (1 propiedad `inmueble`), firma HMAC, deduplicación y revocación.
 
@@ -53,7 +53,7 @@ PostgreSQL (migración 0101_lumark_connect)
 - Menu lateral "Lumark Connect" y 12 pestañas funcionales.
 - Configuración multi-entorno sin tocar código: URL base, ID, credenciales, headers, timeout, frecuencia, secreto y estado.
 - Botones reales: guardar, probar conexión (actualiza permisos concedidos), verificar endpoints, sincronizar, desconectar, rotar, copiar URL y generar shortcode.
-- Permisos: jamás activa escritura/borrado; respeta lo concedido por el CRM.
+- Permisos: jamás activa edición/borrado; las altas dependen del interruptor del CRM; respeta lo concedido por el CRM.
 - Mapeo: campos públicos, etiquetas, orden, formatos, alternativas, tarjetas vs fichas. Obstruye campos privados (costos, comisiones, propietarios, documentos).
 - Diseño: colores, fuentes, tamaños, botones, bordes, sombras, columnas, proporción, CSS propio y vista previa; CSS con prefijo `lumark-` para evitar conflictos.
 - Shortcodes: generador visual, presets guardados, filtros, paginación, galería, WhatsApp y URLs de ficha; compatible con Gutenberg/Elementor vía shortcode.
@@ -94,10 +94,12 @@ PostgreSQL (migración 0101_lumark_connect)
 | GET | `/api/connect/v1/inventory` | `inventory.read` |
 | GET | `/api/connect/v1/inventory/[id]` | `property.read` |
 | GET | `/api/connect/v1/integrations` | API Key vigente |
+| POST | `/api/connect/v1/leads` | `lead.create` (40 cada 10 min por sitio) |
+| POST | `/api/connect/v1/panel` | clave personal + `panel.write` en el sitio (60 cada 10 min por usuario) |
 | POST | `/api/connect/v1/webhooks/[id]` | `webhook.receive` + firma HMAC |
 | GET/PATCH/PUT/DELETE | `/api/settings/integrations` | Sesión owner (UI CRM) |
 
-Permisos: `inventory.read`, `property.read`, `photo.read`, `price.read`, `features.read`, `availability.read`, `advisor.read`, `lead.create`, `record.update`, `record.delete`, `webhook.receive`. Escritura/eliminación **no expuestas** al sitio.
+Permisos: `inventory.read`, `property.read`, `photo.read`, `price.read`, `features.read`, `availability.read`, `advisor.read`, `lead.create`, `panel.write`, `record.update`, `record.delete`, `webhook.receive`. `lead.create` y `panel.write` se activan juntos con «Recibir datos desde WordPress»; edición y eliminación **no expuestas** al sitio.
 
 Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibilidad.cambiada`, `fotos.cambiadas`, `propiedad.publicada|despublicada`, `webhook.prueba`.
 

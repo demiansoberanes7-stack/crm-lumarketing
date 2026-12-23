@@ -114,8 +114,8 @@ export async function authenticateApiKey(
   const key = keys[0];
   if (!key) {
     // Una clave lmkp1/lmk_u personal también habilita el inventario público del
-    // sitio ligado a esa sesión. Nunca concede escritura: solo lectura del
-    // inventario y recepción de webhooks que ya concedió esa integración.
+    // sitio ligado a esa sesión: lectura, webhooks y —si el dueño lo encendió—
+    // el alta de solicitudes del formulario. Nunca edita ni borra registros.
     if (!rawKey.startsWith("lmk_u_")) return null;
     const tokenRows = await db
       .select()
@@ -143,13 +143,13 @@ export async function authenticateApiKey(
     ]);
     const integration = integrationRows[0];
     if (!integration || !memberRows[0]) return null;
-    const readOnlyPermissions = new Set([
+    const siteKeyPermissions = new Set([
       "inventory.read", "property.read", "photo.read", "price.read",
-      "features.read", "availability.read", "advisor.read", "webhook.receive",
+      "features.read", "availability.read", "advisor.read", "webhook.receive", "lead.create",
     ]);
     const permissions = new Set(
       (integration.permissions ?? []).filter((permission): permission is ConnectPermission =>
-        readOnlyPermissions.has(permission) && (CONNECT_PERMISSIONS as readonly string[]).includes(permission)
+        siteKeyPermissions.has(permission) && (CONNECT_PERMISSIONS as readonly string[]).includes(permission)
       )
     );
     await db.update(schema.connectUserToken).set({ lastUsedAt: new Date() })

@@ -2,6 +2,10 @@
   "use strict";
 
   var designPalettes = {
+    arveo: {
+      primary_color: "#111111", secondary_color: "#c9a24b", price_color: "#8a6516",
+      title_color: "#111111", text_color: "#55524b", button_text_color: "#f3d88f"
+    },
     lumark: {
       primary_color: "#0f3d3e", secondary_color: "#b98a4b", price_color: "#9a7134",
       title_color: "#0f3d3e", text_color: "#5b6670", button_text_color: "#b98a4b"

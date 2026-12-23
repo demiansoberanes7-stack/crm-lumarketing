@@ -302,7 +302,7 @@ final class Lumark_Connect_Admin {
         echo '<h2>Conectar con Lumark CRM</h2>';
         echo '<label>Clave del sitio<input type="text" name="connection_key" required autocomplete="off" placeholder="lmk1.… o lmkp1.…" value=""></label>';
         echo '<button type="submit" class="button button-primary button-hero">' . esc_html__('Conectar WordPress Panel CRM', 'lumark-connect') . '</button>';
-        echo '<p class="lumark-hint">' . esc_html__('Genera una clave lmk1 para inventario, o una clave personal lmkp1 en WordPress Panel CRM. La clave lmkp1 habilita inventario de solo lectura y el panel con el alcance de su usuario.', 'lumark-connect') . '</p>';
+        echo '<p class="lumark-hint">' . esc_html__('Genera una clave lmk1 para inventario, o una clave personal lmkp1 en WordPress Panel CRM. La clave lmkp1 habilita el inventario y el panel con el alcance de su usuario.', 'lumark-connect') . '</p>';
         echo '</form>';
         echo '<aside class="lumark-guide"><h2>Cómo empezar</h2><ol>'
             . '<li>Descarga el plugin desde el CRM e instálalo aquí.</li>'
@@ -456,18 +456,19 @@ final class Lumark_Connect_Admin {
         echo '<h2>Diseño</h2><p class="lumark-hint">Ajusta colores, tipografía y medidas del inventario.</p><div class="lumark-design">';
         echo '<div class="lumark-design-form">';
         foreach ([
-            'primary_color' => ['label' => __('Color primario', 'lumark-connect'), 'default' => '#0f3d3e'],
-            'secondary_color' => ['label' => __('Color secundario', 'lumark-connect'), 'default' => '#b98a4b'],
-            'price_color' => ['label' => __('Color de precios', 'lumark-connect'), 'default' => '#9a7134'],
-            'title_color' => ['label' => __('Color de títulos', 'lumark-connect'), 'default' => '#0f3d3e'],
-            'text_color' => ['label' => __('Color del texto', 'lumark-connect'), 'default' => '#5b6670'],
-            'button_text_color' => ['label' => __('Color del texto del botón de contacto', 'lumark-connect'), 'default' => '#b98a4b'],
+            'primary_color' => ['label' => __('Color primario', 'lumark-connect'), 'default' => LUMARK_CONNECT_DESIGN['primary_color']],
+            'secondary_color' => ['label' => __('Color secundario', 'lumark-connect'), 'default' => LUMARK_CONNECT_DESIGN['secondary_color']],
+            'price_color' => ['label' => __('Color de precios', 'lumark-connect'), 'default' => LUMARK_CONNECT_DESIGN['price_color']],
+            'title_color' => ['label' => __('Color de títulos', 'lumark-connect'), 'default' => LUMARK_CONNECT_DESIGN['title_color']],
+            'text_color' => ['label' => __('Color del texto', 'lumark-connect'), 'default' => LUMARK_CONNECT_DESIGN['text_color']],
+            'button_text_color' => ['label' => __('Color del texto del botón de contacto', 'lumark-connect'), 'default' => LUMARK_CONNECT_DESIGN['button_text_color']],
         ] as $key => $setting) {
             $color = sanitize_hex_color((string) ($s[$key] ?? $setting['default'])) ?: $setting['default'];
             printf('<label class="lumark-field"><span>%s</span><span class="lumark-color-control"><input type="color" name="%s" data-design-color="%s" value="%s"><input type="text" data-color-text="%s" value="%s" maxlength="7" aria-label="%s HEX"></span></label>',
                 esc_html($setting['label']), esc_attr($key), esc_attr($key), esc_attr($color), esc_attr($key), esc_attr($color), esc_attr($setting['label']));
         }
         $palettes = [
+            'arveo' => ['label' => __('Arveo · negro y dorado', 'lumark-connect'), 'colors' => array_slice(array_values(LUMARK_CONNECT_DESIGN), 0, 6)],
             'lumark' => ['label' => __('Lumark clásico', 'lumark-connect'), 'colors' => ['#0f3d3e', '#b98a4b', '#9a7134', '#0f3d3e', '#5b6670', '#b98a4b']],
             'oceano' => ['label' => __('Océano', 'lumark-connect'), 'colors' => ['#174a7e', '#d29b3d', '#a65e28', '#16324f', '#56697a', '#ffffff']],
             'olivo' => ['label' => __('Olivo', 'lumark-connect'), 'colors' => ['#405a34', '#c87d3a', '#a95032', '#30442a', '#576354', '#ffffff']],
@@ -495,8 +496,8 @@ final class Lumark_Connect_Admin {
         foreach ($fonts as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['title_font_family'] ?? 'Poppins, sans-serif'), $value, false), esc_html($label));
         echo '</select></label>';
         $this->range('font_size', __('Tamaño de texto', 'lumark-connect'), (int) ($s['font_size'] ?? 15), 12, 22, 'px');
-        $this->range('spacing', __('Espacio entre tarjetas y secciones', 'lumark-connect'), (int) ($s['spacing'] ?? 16), 8, 48, 'px');
-        $this->range('border_radius', __('Redondeo de tarjetas y botones', 'lumark-connect'), (int) ($s['border_radius'] ?? 12), 0, 32, 'px');
+        $this->range('spacing', __('Espacio entre tarjetas y secciones', 'lumark-connect'), (int) ($s['spacing'] ?? 24), 8, 48, 'px');
+        $this->range('border_radius', __('Redondeo de tarjetas y botones', 'lumark-connect'), (int) ($s['border_radius'] ?? 16), 0, 32, 'px');
         echo '<label class="lumark-field"><span>' . esc_html__('Proporción de fotografías', 'lumark-connect') . '</span><select name="image_ratio" data-design-setting="image_ratio">';
         foreach (['4 / 3' => 'Horizontal 4:3', '1 / 1' => 'Cuadrada 1:1', '3 / 2' => 'Horizontal 3:2', '16 / 9' => 'Panorámica 16:9'] as $value => $label) printf('<option value="%s" %s>%s</option>', esc_attr($value), selected((string) ($s['image_ratio'] ?? '4 / 3'), $value, false), esc_html($label));
         echo '</select></label>';
@@ -539,7 +540,7 @@ final class Lumark_Connect_Admin {
         $this->action('copy_shortcode', __('Copiar', 'lumark-connect'));
         echo '<h3>' . esc_html__('Configuraciones guardadas', 'lumark-connect') . '</h3>';
         echo '<label class="lumark-field"><span>Nombre</span><input name="preset_name" placeholder="destacadas-home"></label>';
-        $this->action('save_preset', __('Guardar configuración', 'lumark-connect'));
+        $this->action('preset_save', __('Guardar configuración', 'lumark-connect'));
         foreach ((array) get_option(Lumark_Connect_Shortcodes::PRESETS, []) as $name => $preset) {
             printf('<div class="lumark-preset"><code>%s</code> <code>%s</code></div>', esc_html((string) $name),
                 esc_html(Lumark_Connect_Shortcodes::build_shortcode((array) $preset)));

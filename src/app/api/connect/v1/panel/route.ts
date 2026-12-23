@@ -11,6 +11,9 @@ import {
 } from "@/server/connect/user-auth";
 import { getConnectOverview } from "@/server/connect/overview";
 import { getConnectPanel } from "@/server/connect/panel";
+import { createFromPanel, panelActionSchema } from "@/server/connect/write";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
+import { readLimitedBody } from "@/lib/http/body";
 import { CONNECT_USER_TOKEN_HEADER } from "@/lib/connect/contract";
 
 export const dynamic = "force-dynamic";
@@ -85,6 +88,53 @@ export async function GET(req: Request): Promise<Response> {
     ...overview,
     panel,
   }, { headers: NO_STORE });
+}
+
+/**
+ * POST /api/connect/v1/panel — alta de prospecto, tarea u oferta desde WordPress.
+ * Exige que el dueño haya encendido `panel.write` y aplica las reglas del CRM
+ * para quien firma: un asesor solo crea a su nombre y con sus clientes.
+ */
+export async function POST(req: Request): Promise<Response> {
+  const result = await authorizeKey(req);
+  if (result instanceof Response) return result;
+  const { user, integration } = result;
+  const respond = async (response: Response, detail: string) => {
+    await logConnectAudit({
+      organizationId: user.organizationId,
+      integrationId: integration.id,
+      method: "POST",
+      endpoint: "/api/connect/v1/panel",
+      statusCode: response.status,
+      detail,
+    });
+    return response;
+  };
+  if (!(integration.permissions ?? []).includes("panel.write")) {
+    return respond(apiError(403, "write_disabled", "El CRM no permite crear registros desde este sitio."), "panel:sin permiso");
+  }
+  const rate = await checkDistributedRateLimit(`connect-panel-write:${user.userId}`, { windowMs: 10 * 60_000, max: 60 });
+  if (!rate.allowed) {
+    return respond(apiError(429, "rate_limited", "Demasiados registros seguidos; espera unos minutos."), "panel:límite");
+  }
+  const raw = await readLimitedBody(req, 32_000);
+  let json: unknown = null;
+  try {
+    json = raw ? JSON.parse(raw) : null;
+  } catch {
+    // Cae en la validación de abajo.
+  }
+  const body = panelActionSchema.safeParse(json);
+  if (!body.success) {
+    return respond(apiError(422, "invalid_body", body.error.issues[0]?.message ?? "Revisa los datos."), "panel:datos inválidos");
+  }
+  const created = await createFromPanel(user, body.data);
+  return respond(
+    created.ok
+      ? Response.json({ ok: true, id: created.id }, { status: 201, headers: NO_STORE })
+      : apiError(created.status, created.code, created.message),
+    `panel:${body.data.action}`
+  );
 }
 
 /** DELETE /api/connect/v1/panel — desvincula la clave desde WordPress. */

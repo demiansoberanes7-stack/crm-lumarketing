@@ -1,4 +1,4 @@
-# WordPress Panel CRM 3.1.0
+# WordPress Panel CRM 3.2.0
 
 Un solo plugin de WordPress para publicar inventario autorizado y mostrar el panel individual de Lumark CRM. Conserva los shortcodes y la compatibilidad de WordPress Connect.
 
@@ -16,7 +16,7 @@ Un solo plugin de WordPress para publicar inventario autorizado y mostrar el pan
 4. Repite con cada instancia cuyo dueño te haya autorizado.
 5. Marca en el panel qué catálogos quieres mostrar en tu sitio.
 6. El plugin descubre permisos y campos de cada instancia, registra sus webhooks y sincroniza cada catálogo por separado.
-7. Usa `[lumark_inventory]` para mostrar inventario y `[wppc_panel]` (o `[lumark_panel]`) para mostrar el panel de la cuenta WordPress vinculada.
+7. Usa `[lumark_inventory]` para mostrar inventario, `[lumark_lead_form]` para recibir solicitudes y `[wppc_panel]` (o `[lumark_panel]`) para mostrar el panel de la cuenta WordPress vinculada.
 
 Las claves `lmk1.…` anteriores siguen habilitando el inventario. Una clave personal `lmkp1.…` puede conectar en un solo paso el inventario autorizado y el panel del usuario que la generó.
 
@@ -41,6 +41,7 @@ configurar endpoints, headers ni secretos de firma.
 - Webhooks con HMAC-SHA256, timestamp (segundos o ms), deduplicación y anti-replay.
 - Registro automático de webhook con evento de prueba firmado.
 - Permisos efectivos = concedidos por CRM ∩ habilitados en WordPress.
+- El formulario público incluye trampa contra bots y límite de envíos por visitante; la clave nunca llega al navegador.
 - Campos privados (costos, comisiones, propietarios, documentos) nunca se sincronizan.
 
 ## Shortcodes
@@ -53,20 +54,36 @@ configurar endpoints, headers ni secretos de firma.
 [lumark_inventory tipo="producto" categoria="Servicios profesionales"]
 [lumark_inventory tipo="inmueble" categoria="Casa"]
 [lumark_property id="cat_..."]
+[lumark_lead_form]
 [lumark_panel]
 ```
 
 ## Acceso individual
 
-`[wppc_panel]` y su alias `[lumark_panel]` muestran el panel completo (resumen, prospectos, inventario, tareas, ofertas y, para administradores, finanzas) del usuario WordPress que inició sesión y vinculó su clave personal. El administrador también lo ve en la pestaña Panel CRM del plugin. Es de solo lectura: crear o editar abre el CRM.
+`[wppc_panel]` y su alias `[lumark_panel]` muestran el panel completo (resumen, prospectos, inventario, tareas, ofertas y, para administradores, finanzas) del usuario WordPress que inició sesión y vinculó su clave personal. El administrador también lo ve en la pestaña Panel CRM del plugin. Los botones «Nuevo prospecto», «Nueva tarea» y «Nueva oferta» guardan directamente en el CRM; editar abre el CRM.
 
 1. Cada persona inicia sesión en el CRM y genera su propia clave `lmkp1.…` en Ajustes → Conexiones → WordPress Panel CRM.
 2. En la página privada de WordPress, el usuario inicia sesión con su cuenta WordPress, pega la clave en el shortcode y la vincula.
 3. La clave se cifra en el metadato privado de ese usuario WordPress; no se guarda en una opción compartida del sitio.
 4. El shortcode envía la clave al endpoint de panel; los asesores ven registros asignados y los administradores ven la organización y las finanzas.
-5. La clave también funciona como credencial de solo lectura para inventario. WordPress nunca solicita, recibe ni almacena contraseñas del CRM.
+5. La clave también funciona como credencial del sitio para leer inventario y enviar las solicitudes del formulario. WordPress nunca solicita, recibe ni almacena contraseñas del CRM.
+
+## Formularios y altas
+
+1. En el CRM: Ajustes → Conexiones → WordPress Panel CRM → activa «Recibir datos desde WordPress» en el sitio. Los sitios nuevos ya lo traen activado.
+2. En WordPress: Panel CRM → Formularios. Elige título, responsable y campos, y guarda.
+3. Inserta `[lumark_lead_form]` en una página. El mismo formulario aparece en la ficha de cada propiedad si dejas activado «Mostrarlo en cada propiedad».
+4. Cada solicitud crea el prospecto en el CRM. Si el teléfono ya existe, se agrega como nota a ese cliente.
 
 ## Registro de cambios
+
+### 3.2.0
+- Los botones del panel crean prospectos, tareas y ofertas en el CRM.
+- Añade el formulario público `[lumark_lead_form]` y su configuración en la sección Formularios.
+- Rediseña el catálogo y la ficha: buscador, filtros, orden, paginación, propiedades relacionadas y diseño para teléfono.
+- Nueva paleta «Arveo · negro y dorado», usada por defecto. Los colores personalizados se conservan.
+- Corrige el precio del catálogo, que salía multiplicado por cien, y el filtro por operación.
+- Requiere la versión del CRM publicada junto con este plugin.
 
 ### 3.1.0
 - Muestra el panel completo del CRM en la pestaña Panel CRM y en `[wppc_panel]`: resumen, prospectos, inventario, tareas, ofertas, finanzas y conexión.

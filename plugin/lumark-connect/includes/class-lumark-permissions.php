@@ -11,7 +11,7 @@ final class Lumark_Connect_Permissions {
         'features.read' => 'Consultar características',
         'availability.read' => 'Consultar disponibilidad',
         'advisor.read' => 'Información pública de asesores',
-        'lead.create' => 'Crear prospectos (no habilitado en WordPress)',
+        'lead.create' => 'Enviar al CRM los formularios de prospectos',
         'record.update' => 'Actualizar registros (no habilitado)',
         'record.delete' => 'Eliminar registros (no habilitado)',
         'webhook.receive' => 'Recibir eventos firmados',
@@ -23,6 +23,7 @@ final class Lumark_Connect_Permissions {
         'photo.read' => 'Muestra fotografías y galerías.',
         'features.read' => 'Muestra recámaras, baños, superficie y amenidades.',
         'availability.read' => 'Muestra la disponibilidad de cada elemento del inventario.',
+        'lead.create' => 'Permite que el formulario público registre solicitudes. Se activa en el CRM con «Recibir datos desde WordPress».',
         'webhook.receive' => 'Permite al CRM notificar cambios al sitio.',
     ];
 
@@ -149,6 +150,16 @@ final class Lumark_Connect_Permissions {
             (array) ($settings['enabled_permissions'] ?? []),
             self::granted($connectionId)
         ));
+    }
+
+    /** Lo recién concedido entra encendido; lo que el sitio había apagado sigue apagado. */
+    public static function merge_enabled(array $connection, array $granted): array {
+        if (!isset($connection['enabled_permissions'])) return $granted;
+        $known = (array) ($connection['granted_permissions'] ?? []);
+        return array_values(array_unique(array_merge(
+            array_intersect((array) $connection['enabled_permissions'], $granted),
+            array_diff($granted, $known)
+        )));
     }
 
     public static function can(string $permission, ?string $connectionId = null): bool {
