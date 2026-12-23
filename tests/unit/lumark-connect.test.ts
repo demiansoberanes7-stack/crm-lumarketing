@@ -89,7 +89,7 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "3.0.0"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "3.1.0"');
     expect(integrationApi).toContain('name: "WordPress Panel CRM"');
     expect(read("plugin", "lumark-connect", "lumark-connect.php")).toContain("Plugin Name: WordPress Panel CRM");
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
@@ -391,5 +391,8 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     const zip = readFileSync(path.join(ROOT, "public", "plugin", "lumark-connect.zip"));
     expect(zip.subarray(0, 2).toString()).toBe("PK");
     expect(zip.length).toBeGreaterThan(10_000);
+    for (const file of ["public/class-wppc-panel-view.php", "assets/wppc-panel.js", "assets/wppc-panel.css"]) {
+      expect(zip.includes(file)).toBe(true);
+    }
   });
 });

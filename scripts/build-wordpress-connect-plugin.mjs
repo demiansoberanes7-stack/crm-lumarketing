@@ -16,11 +16,13 @@ const files = [
   "includes/class-lumark-sync.php",
   "includes/class-lumark-webhooks.php",
   "public/class-lumark-shortcodes.php",
+  "public/class-wppc-panel-view.php",
   "public/class-wppc-shortcodes.php",
   "assets/lumark-admin.css",
   "assets/lumark-admin.js",
   "assets/lumark-connect.css",
   "assets/wppc-panel.css",
+  "assets/wppc-panel.js",
   "assets/lumark-connect.js",
   "readme.txt",
 ];
