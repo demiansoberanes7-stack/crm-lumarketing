@@ -182,6 +182,17 @@ async function main() {
   });
   check("un lead nuevo entra por el webhook de verdad", inbound.response.ok, JSON.stringify(inbound.json));
 
+  // Escribir no abre una oportunidad: la agrega quien atiende, y eso la dispara.
+  let contactoNuevo = null;
+  for (let i = 0; i < 20 && !contactoNuevo; i++) {
+    const lista = (await api("/api/conversations")).json?.conversations ?? [];
+    contactoNuevo = lista.find((c) => c.contact?.phone?.endsWith(String(marca).slice(-7)))?.contact ?? null;
+    if (!contactoNuevo) await sleep(400);
+  }
+  check("el mensaje entrante crea el contacto", Boolean(contactoNuevo), telefono);
+  const alta = await api("/api/pipeline/leads", "POST", { contactId: contactoNuevo?.id });
+  check("se agrega al Pipeline", alta.response.ok, JSON.stringify(alta.json));
+
   const bienvenida = await esperar("welcome", "new_lead", "sent", 60_000);
   check(
     "el alta del lead dispara la bienvenida sin que nadie la inicie",
@@ -189,16 +200,6 @@ async function main() {
     JSON.stringify(bienvenida)
   );
 
-  // El contacto se busca por sus dígitos: el teléfono viaja normalizado
-  // (521 → 52), así que casar contra la lista cruda fallaría.
-  const digitos = String(marca).slice(-7);
-  let contactoNuevo = null;
-  for (let i = 0; i < 20 && !contactoNuevo; i++) {
-    const lista = (await api(`/api/contacts?q=${encodeURIComponent(telefono)}`)).json?.contacts ?? [];
-    contactoNuevo = lista.find((c) => (c.phone ?? "").includes(digitos)) ?? null;
-    if (!contactoNuevo) await sleep(400);
-  }
-  check("el mensaje entrante dejó el contacto en el directorio", Boolean(contactoNuevo), telefono);
   const detalle = contactoNuevo ? await api(`/api/contacts/${contactoNuevo.id}`) : null;
   const leadId = detalle?.json?.lead?.id ?? null;
   const etapaActual = detalle?.json?.stage?.id ?? null;

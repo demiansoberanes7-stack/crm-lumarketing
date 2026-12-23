@@ -402,6 +402,11 @@ async function ingestManualEcho(
   const asset = mediaInput
     ? await attachMediaAsset(organizationId, message.id, mediaInput)
     : null;
+  // Meta borra sus copias a los 30 días: esperar a que alguien abra la foto la
+  // perdía. Sin bloquear: si falla, se reintenta al abrirla.
+  if (asset?.fetchStatus === "pending") {
+    void ensureAssetAvailable(organizationId, asset.id).catch(() => undefined);
+  }
 
   // Solo lastMessageAt: un mensaje del negocio NUNCA abre la ventana de 24 h.
   await db

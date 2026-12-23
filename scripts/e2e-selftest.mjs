@@ -89,6 +89,26 @@ async function hasta(cond, ms = 15000, paso = 400) {
 }
 const PN = "PN-E2E-1";
 
+/** Escribir no abre una oportunidad: la agrega quien atiende. */
+async function agregarAlPipeline(nombre) {
+  const conversations = (await api("/api/conversations")).json?.conversations ?? [];
+  const contactId = conversations.find((c) => c.contact?.name === nombre)?.contact.id;
+  await api("/api/pipeline/leads", { method: "POST", body: JSON.stringify({ contactId }) });
+  const board = (await api("/api/pipeline/board")).json;
+  return board.leads.find((l) => l.contact.name === nombre);
+}
+
+/** Los webhooks se procesan en cola: se espera el resultado, no un tiempo fijo. */
+async function esperarMensajes(conversationId, listo) {
+  let mensajes = [];
+  for (let i = 0; i < 30; i += 1) {
+    mensajes = (await api(`/api/conversations/${conversationId}/messages`)).json?.messages ?? [];
+    if (listo(mensajes)) break;
+    await sleep(400);
+  }
+  return mensajes;
+}
+
 async function main() {
   if (!BOT_KEY || BOT_KEY.length < 16) {
     console.error(
@@ -543,6 +563,8 @@ async function main() {
   const ctxNoKey = await api(`/api/bot/context?conversationId=${convId}`);
   ok("contexto sin API key → 401", ctxNoKey.res.status === 401);
 
+  const nombreBot = (await api("/api/conversations")).json?.conversations?.find((c) => c.id === convId)?.contact?.name;
+  await agregarAlPipeline(nombreBot);
   const ctx = await bot(`/api/bot/context?conversationId=${convId}`);
   ok(
     "GET /api/bot/context por conversationId → 200",
@@ -969,8 +991,7 @@ async function main() {
       useMessagesKey: true,
     }),
   });
-  await sleep(700);
-  const msgs3 = (await api(`/api/conversations/${conv008.id}/messages`)).json?.messages ?? [];
+  const msgs3 = await esperarMensajes(conv008.id, (msgs) => msgs.some((m) => m.text === "segundo mensaje manual"));
   ok(
     "echo bajo la clave `messages` también se ingiere (parser tolerante)",
     msgs3.some((m) => m.text === "segundo mensaje manual" && m.origin === "manual")
@@ -1166,8 +1187,9 @@ async function main() {
       waMessageId: `wamid.e2e.${RUN}.008.echo.img`,
     }),
   });
-  await sleep(1600);
-  const msgs9 = (await api(`/api/conversations/${conv008.id}/messages`)).json?.messages ?? [];
+  const msgs9 = await esperarMensajes(conv008.id, (msgs) =>
+    msgs.some((m) => m.media?.caption === "así quedaría tu logo" && m.media.fetchStatus !== "pending")
+  );
   const echoImg = msgs9.find((m) => m.media?.caption === "así quedaría tu logo");
   ok(
     "echo con imagen: manual + asset descargado y previsualizable",
@@ -1621,7 +1643,9 @@ async function agendaChecks() {
 
   console.log("\n== 015: conector Zoom contra su mock ==");
   const zoomMockUp = await fetch(`${BASE}/api/dev/zoom-mock/_state`);
-  if (!zoomMockUp.ok) {
+  // Sin estas URL la app llamaría al Zoom real (o a nada), no al simulado.
+  const zoomPointsToMock = [process.env.ZOOM_BASE_URL, process.env.ZOOM_OAUTH_BASE_URL].every((url) => url?.includes("/zoom-mock"));
+  if (!zoomMockUp.ok || !zoomPointsToMock) {
     console.log("  (zoom-mock no disponible: se omiten los checks del conector)");
   } else {
     await fetch(`${BASE}/api/dev/zoom-mock/_reset`, { method: "POST" });
@@ -1893,8 +1917,7 @@ async function atribucionChecks() {
   });
   await sleep(1200);
 
-  const board1 = (await api("/api/pipeline/board")).json;
-  const leadAd = board1.leads.find((l) => l.contact.name === NOMBRE_AD);
+  const leadAd = await agregarAlPipeline(NOMBRE_AD);
   ok("el lead del anuncio existe en el tablero", !!leadAd);
 
   const mov1 = await api(`/api/pipeline/leads/${leadAd.id}`, {
@@ -2021,8 +2044,7 @@ async function atribucionChecks() {
     }),
   });
   await sleep(1400);
-  const board2 = (await api("/api/pipeline/board")).json;
-  const leadOrg = board2.leads.find((l) => l.contact.name === NOMBRE_ORG);
+  const leadOrg = await agregarAlPipeline(NOMBRE_ORG);
   await api(`/api/pipeline/leads/${leadOrg.id}`, {
     method: "PATCH",
     body: JSON.stringify({ stageId: etapaCalificado.id }),
@@ -2057,8 +2079,7 @@ async function atribucionChecks() {
     }),
   });
   await sleep(1400);
-  const board3 = (await api("/api/pipeline/board")).json;
-  const leadFail = board3.leads.find((l) => l.contact.name === NOMBRE_FAIL);
+  const leadFail = await agregarAlPipeline(NOMBRE_FAIL);
   const movFail = await api(`/api/pipeline/leads/${leadFail.id}`, {
     method: "PATCH",
     body: JSON.stringify({ stageId: etapaCalificado.id }),

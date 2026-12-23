@@ -512,7 +512,10 @@ try {
   }
   check("eliminar tarea", (await api(`${taskBase}/${taskId}`, "DELETE")).status === 200);
   check("tarea eliminada ya no aparece", !(await api(taskBase)).data.tasks.some((t) => t.id === taskId));
-  const noteCreated = await api(`/api/contacts/${customerId}/notes`, "POST", { body: `Nota de limpieza ${suffix}` });
+  // Las notas aceptan imágenes, así que viajan como formulario.
+  const noteForm = new FormData();
+  noteForm.set("body", `Nota de limpieza ${suffix}`);
+  const noteCreated = await fetch(`${base}/api/contacts/${customerId}/notes`, { method: "POST", headers: { origin: base, cookie }, body: noteForm });
   check("crear nota para prueba de limpieza", noteCreated.status === 201);
   const cleanupTables = [
     "contacts", "contactNotes", "messages", "conversations", "leads", "leadStageEvents",

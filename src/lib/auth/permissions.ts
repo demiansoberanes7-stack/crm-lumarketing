@@ -109,4 +109,13 @@ export const PERMISSION_ROUTE_EXCEPTIONS = new Set<string>([
   // OAuth callbacks and provider webhooks do not expose tenant data directly.
   "settings/google/oauth/callback",
   "settings/google/personal/oauth/start",
+  // Datos de la propia persona: su calendario, su avatar y sus negocios.
+  "settings/google/personal",
+  "settings/avatar",
+  "settings/organizations",
+  // Comprueban el rol dentro del handler (`canManageTeam` o equivalente).
+  "contacts/export",
+  "contacts/import",
+  "settings/business",
+  "settings/consents",
 ]);

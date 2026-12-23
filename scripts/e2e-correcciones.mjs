@@ -183,10 +183,12 @@ try {
   for (const path of ["/inicio", "/automations", "/cuenta", "/settings/team"]) {
     await page.goto(BASE + path, { waitUntil: "load", timeout: 90_000 });
     await page.waitForTimeout(1200);
-    const extra = await page.evaluate(() => {
+    const measure = () => page.evaluate(() => {
       const main = document.querySelector("main");
       return Math.max(document.documentElement.scrollWidth - innerWidth, main ? main.scrollWidth - main.clientWidth : 0);
     });
+    // `next dev` recarga la página cuando termina de compilar otra ruta.
+    const extra = await measure().catch(() => page.waitForLoadState("load").then(measure));
     check(`${path} cabe en el celular`, extra <= 2, extra);
     if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/movil${path.replaceAll("/", "_")}.png` });
   }

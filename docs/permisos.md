@@ -38,3 +38,22 @@ negocio, finanzas, rentas, expedientes ni proveedores
 (`ADVISOR_BLOCKED_SOURCES` en `src/server/copilot-context.ts`). Ante un nombre
 ausente, repetido o que la persona no escribió, el asistente pregunta y no
 cambia nada. Lo verifica `pnpm test:e2e:inicio`.
+
+## Cuentas y contraseñas
+
+- Cada persona cambia la suya en «Mi cuenta» (`/cuenta`, desde su avatar). Pide
+  la actual y cierra sus demás sesiones.
+- Quien la olvidó recibe una temporal desde Ajustes → Equipo. Un administrador
+  solo puede ponérsela a un asesor; el propietario, a cualquiera del equipo. No
+  se permite si esa persona también pertenece a otro negocio.
+- Con `AUTH_SMTP_*` configurado, `/recuperar` envía un enlace por correo. Es la
+  única salida para el propietario si pierde su contraseña.
+- Diez intentos fallidos bloquean una cuenta diez minutos, salvo en los
+  navegadores donde esa persona ya había entrado (cookie firmada `crm_device`).
+
+## Agenda
+
+Cada asesor tiene su propia agenda: dos pueden atender a la misma hora. Una cita
+sin responsable, como las que reserva el agente, ocupa a todo el negocio.
+
+`pnpm test:e2e:correcciones` verifica todo lo anterior contra la app.

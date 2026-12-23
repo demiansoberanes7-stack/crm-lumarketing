@@ -68,7 +68,7 @@ export function fallbackCreateIntent(message: string): z.infer<typeof createSche
   const isTask = /\b(tarea|recordatorio|seguimiento)\b/i.test(text);
   const phone = text.match(/\+?\d[\d\s().-]{7,}\d/)?.[0]?.trim();
   // En una tarea el número es parte del pendiente; en un contacto va a su campo.
-  const name = (phone && !isTask ? text.replace(phone, " ").replace(/[\s,;:]*\b(con|y|su|tel|cel|celular|whatsapp|tel[eé]fono|n[uú]mero)\b\.?[\s,:]*$/giu, " ") : text)
+  const name = (phone && !isTask ? text.replace(phone, " ").replace(/(?:[\s,;:]*\b(?:con|y|su|tel|cel|celular|whatsapp|tel[eé]fono|n[uú]mero)\b\.?)+[\s,:]*$/iu, " ") : text)
     .replace(/^(crea|crear|agrega|agregar|nuevo|nueva)\s+/i, "")
     .replace(/^(un|una|el|la)\s+/i, "")
     .replace(/\b(contacto|cliente|lead|tarea|recordatorio|seguimiento)\b/gi, " ")

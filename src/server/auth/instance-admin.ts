@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { getDb, schema } from "@/lib/db";
+import { clearLoginAttempts } from "@/lib/rate-limit";
 import { newId } from "@/lib/db/ids";
 import { removeOrganizationMedia } from "@/server/media-path";
 
@@ -351,6 +352,7 @@ export async function resetMemberPassword(
     };
   });
 
+  await clearLoginAttempts(target.email);
   console.info(
     `[instance-admin] contraseña restablecida org=${input.organizationId} user=${input.userId} actor=${actor.userId}`
   );

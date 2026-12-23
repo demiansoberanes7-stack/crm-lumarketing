@@ -5,7 +5,7 @@ import { getAuth, runInternalSignup } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { clearLoginAttempts } from "@/lib/rate-limit";
+import { resetMemberPassword } from "@/server/auth/instance-admin";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
@@ -119,9 +119,8 @@ export const PATCH = withAdmin(async (session, req: Request) => {
 
   const db = getDb();
   const [target] = await db
-    .select({ userId: schema.member.userId, role: schema.member.role, email: schema.user.email })
+    .select({ userId: schema.member.userId, role: schema.member.role })
     .from(schema.member)
-    .innerJoin(schema.user, eq(schema.member.userId, schema.user.id))
     .where(
       and(
         scoped(schema.member.organizationId, session.organizationId),
@@ -145,13 +144,10 @@ export const PATCH = withAdmin(async (session, req: Request) => {
     );
   }
 
-  const context = await getAuth().$context;
-  await context.internalAdapter.updatePassword(
-    target.userId,
-    await context.password.hash(body.data.password)
+  await resetMemberPassword(
+    { userId: session.userId, organizationId: session.organizationId },
+    { organizationId: session.organizationId, userId: target.userId, password: body.data.password }
   );
-  await db.delete(schema.session).where(eq(schema.session.userId, target.userId));
-  await clearLoginAttempts(target.email);
   return Response.json({ ok: true });
 });
 
