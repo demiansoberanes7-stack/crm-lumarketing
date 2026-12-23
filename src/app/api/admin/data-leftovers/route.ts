@@ -3,6 +3,7 @@ import { apiError, parseBody, withOwner } from "@/lib/api";
 import type { LeftoversOverview } from "@/lib/data-leftovers";
 import { leftoversRequestSchema } from "@/lib/data-leftovers";
 import { getDb, schema } from "@/lib/db";
+import { publicMessage } from "@/lib/public-error";
 import { isInstanceOwner } from "@/server/auth/on-signup";
 import { requireVerifiedBackupBeforeCleanup } from "@/server/backups/service";
 import { CleanupSnapshotTooLargeError, CrossOrganizationCascadeError } from "@/server/data-cleanup";
@@ -19,7 +20,7 @@ async function backupBlock(): Promise<string | null> {
     await requireVerifiedBackupBeforeCleanup();
     return null;
   } catch (error) {
-    return error instanceof Error ? error.message : "Se requiere un respaldo verificado antes de limpiar.";
+    return publicMessage(error, "Se requiere un respaldo verificado antes de limpiar.");
   }
 }
 
