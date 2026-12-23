@@ -274,10 +274,7 @@ export function ExpedientesClient() {
   const dossiersVisibles = dossiers.filter((dossier) => matchesAllTerms(query, {
     text: [dossier.title, dossier.status, dossier.id, dossier.createdAt, dossier.assignedUserName],
   }));
-  const folderPaths = Array.from(new Set([
-    ...folders.map((folder) => folder.path),
-    ...documents.map((doc) => doc.folder).filter((folder) => Boolean(folder) && folder !== "General"),
-  ])).sort((a, b) => a.localeCompare(b, "es-MX", { numeric: true }));
+  const folderPaths = folders.map((folder) => folder.path).sort((a, b) => a.localeCompare(b, "es-MX", { numeric: true }));
   const childFolders = folderPaths.filter((path) => {
     const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
     return parent === (activeFolder ?? "");
@@ -285,7 +282,8 @@ export function ExpedientesClient() {
   const childFolderRows = childFolders.map((path) => folders.find((folder) => folder.path === path)).filter((folder): folder is ExpedienteFolder => Boolean(folder));
   const documentosDirectos = documents.filter((doc) => activeFolder
     ? doc.folder === activeFolder
-    : !doc.folder || doc.folder === "General");
+    // Un PDF cuya carpeta ya no existe se muestra en la raíz: nunca queda oculto.
+    : !folderPaths.includes(doc.folder));
   const documentosEnSubcarpetas = activeFolder ? documents.filter((doc) => doc.folder.startsWith(`${activeFolder}/`)).length : 0;
 
   function documentosEnCarpeta(path: string) {
