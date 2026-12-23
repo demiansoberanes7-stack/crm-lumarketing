@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
+import { zonedDateInput } from "@/lib/dates";
+import { getBusinessSettings } from "@/server/business-settings";
 import { createDebt, DEBT_FREQUENCIES, listDebts } from "@/server/finances/debts";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +15,8 @@ export const GET = withPermission("finances:access", async (session, req: Reques
     to: url.searchParams.get("to") ?? undefined,
     frequency: url.searchParams.get("frequency") ?? undefined,
   });
-  return Response.json({ debts });
+  const { timezone } = await getBusinessSettings(session.organizationId);
+  return Response.json({ debts, today: zonedDateInput(new Date(), timezone) });
 });
 
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
@@ -45,7 +48,7 @@ export const POST = withPermission("finances:access", async (session, req: Reque
     return apiError(422, "invalid_payment_amount", "El abono no puede superar el importe original.");
   }
   if (body.data.frequency === "custom" && !body.data.customInterval) {
-    return apiError(422, "invalid_frequency", " Define el intervalo de la frecuencia personalizada.");
+    return apiError(422, "invalid_frequency", "Define el intervalo de la frecuencia personalizada.");
   }
   const id = await createDebt({
     organizationId: session.organizationId,

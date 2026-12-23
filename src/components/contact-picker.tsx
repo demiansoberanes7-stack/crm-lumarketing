@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 export type ContactPickerOption = { id: string; name: string | null; phone?: string | null; assignedUserId?: string | null };
-export function ContactPicker({ value, onChange, selectedContact }: { value: string | null; onChange: (id: string | null, contact?: ContactPickerOption) => void; selectedContact?: ContactPickerOption | null }) {
+export function ContactPicker({ value, onChange, selectedContact, label = "Contacto asociado" }: { value: string | null; onChange: (id: string | null, contact?: ContactPickerOption) => void; selectedContact?: ContactPickerOption | null; label?: string }) {
   const [query, setQuery] = useState("");
   const [contacts, setContacts] = useState<ContactPickerOption[]>([]);
   const [error, setError] = useState("");
@@ -26,9 +26,9 @@ export function ContactPicker({ value, onChange, selectedContact }: { value: str
     }, q.length >= 2 ? 250 : 0);
     return () => { clearTimeout(timer); abort.abort(); };
   }, [query]);
-  return <div className="space-y-2"><label className="text-sm font-medium" htmlFor="contact-search">Contacto asociado</label>
+  return <div className="space-y-2"><label className="text-sm font-medium" htmlFor="contact-search">{label}</label>
     <Input id="contact-search" placeholder="Buscar contacto por nombre o teléfono" value={query} onChange={(e) => setQuery(e.target.value)} />
-    <select aria-label="Contacto asociado" className="w-full rounded border bg-background p-2 text-sm" value={value ?? ""} onChange={(e) => {
+    <select aria-label={label} className="w-full rounded border bg-background p-2 text-sm" value={value ?? ""} onChange={(e) => {
       const id = e.target.value || null;
       onChange(id, id ? contacts.find((contact) => contact.id === id) : undefined);
     }}>

@@ -62,7 +62,7 @@ describe("Asesores = miembros del equipo", () => {
     }
     const agenda = read("src", "components", "agenda", "agenda-form.tsx");
     expect(agenda).toContain("MemberPicker");
-    const rentas = read("src", "components", "finance", "rentas-client.tsx");
+    const rentas = read("src", "components", "finance", "credit-form-dialog.tsx");
     expect(rentas).toContain("MemberPicker");
     const newContact = read("src", "components", "contacts", "new-contact-dialog.tsx");
     expect(newContact).toContain("MemberPicker");

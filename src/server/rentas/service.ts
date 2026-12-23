@@ -1,5 +1,5 @@
 import { mine } from "@/server/auth/advisor-scope";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -96,7 +96,9 @@ export async function createRentalContract(input: CreateRentalContractInput) {
 
     const charges = months.map((month) => {
       const [year, monthIndex] = month.split("-").map(Number);
-      const dueDate = new Date(Date.UTC(year ?? 1970, (monthIndex ?? 1) - 1, input.paymentDay ?? 1, 12));
+      // Día 31 en un mes corto: se cobra el último día, no se pasa al mes siguiente.
+      const lastDay = new Date(Date.UTC(year ?? 1970, monthIndex ?? 1, 0)).getUTCDate();
+      const dueDate = new Date(Date.UTC(year ?? 1970, (monthIndex ?? 1) - 1, Math.min(input.paymentDay ?? 1, lastDay), 12));
       return {
         id: newId("charge"),
         organizationId: input.organizationId,
@@ -145,38 +147,52 @@ export async function listRentalContracts(organizationId: string, advisorId: str
   return rows.map(({ contract, contactName, propertyName, assignedUserName }) => ({ ...contract, contactName, propertyName, assignedUserName }));
 }
 
-export async function listRentalCharges(organizationId: string, advisorId: string | null = null) {
+/**
+ * Todo lo que los clientes deben: las mensualidades de los créditos y también los
+ * cobros sin crédito. Estos últimos se guardaban pero la pantalla no los leía,
+ * así que un cobro registrado a un cliente «desaparecía».
+ */
+export async function listReceivableCharges(organizationId: string, advisorId: string | null = null) {
   await ensureRentasSchema();
-  return getDb()
-    .select()
+  const rows = await getDb()
+    .select({ charge: schema.charge, contactName: schema.contact.name })
     .from(schema.charge)
+    .leftJoin(schema.contact, and(
+      eq(schema.contact.id, schema.charge.contactId),
+      eq(schema.contact.organizationId, organizationId)
+    ))
     .where(
-      and(
-        scoped(schema.charge.organizationId, organizationId),
-        sql`${schema.charge.rentalContractId} IS NOT NULL`,
+      scoped(
+        schema.charge.organizationId,
+        organizationId,
         advisorId
-          ? inArray(
-              schema.charge.rentalContractId,
-              getDb().select({ id: schema.rentalContract.id }).from(schema.rentalContract)
-                .where(scoped(schema.rentalContract.organizationId, organizationId, mine.rental(advisorId)))
+          ? or(
+              inArray(
+                schema.charge.rentalContractId,
+                getDb().select({ id: schema.rentalContract.id }).from(schema.rentalContract)
+                  .where(scoped(schema.rentalContract.organizationId, organizationId, mine.rental(advisorId)))
+              ),
+              and(isNull(schema.charge.rentalContractId), mine.contact(advisorId))
             )
           : undefined
       )
     )
     .orderBy(sql`${schema.charge.dueDate} DESC`);
+  return rows.map(({ charge, contactName }) => ({ ...charge, contactName }));
 }
 
 export async function rentalSummary(
   organizationId: string,
-  charges: Awaited<ReturnType<typeof listRentalCharges>> | null = null,
+  charges: Awaited<ReturnType<typeof listReceivableCharges>> | null = null,
   advisorId: string | null = null
 ) {
   const [contracts, cobros] = await Promise.all([
     listRentalContracts(organizationId, advisorId),
-    charges ? Promise.resolve(charges) : listRentalCharges(organizationId, advisorId),
+    charges ? Promise.resolve(charges) : listReceivableCharges(organizationId, advisorId),
   ]);
-  const charged = cobros.reduce((total, charge) => total + charge.totalAmount, 0);
-  const paid = cobros.reduce((total, charge) => total + charge.paidAmount, 0);
+  const vigentes = cobros.filter((charge) => charge.status !== "cancelado");
+  const charged = vigentes.reduce((total, charge) => total + charge.totalAmount, 0);
+  const paid = vigentes.reduce((total, charge) => total + charge.paidAmount, 0);
   return {
     contratos: contracts.length,
     rentaMensual: contracts.reduce((total, contract) => total + contract.monthlyRent, 0),
