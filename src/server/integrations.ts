@@ -17,6 +17,8 @@ export interface Integration {
   organizationId: string;
   provider: IntegrationProvider;
   credentials: Record<string, unknown>;
+  /** Hay datos guardados, pero con otra llave de cifrado: hay que volver a guardarlos. */
+  unreadable: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -32,6 +34,7 @@ type IntegrationRow = typeof schema.integration.$inferSelect;
 
 function rowToIntegration(row: IntegrationRow): Integration {
   let credentials: Record<string, unknown>;
+  let unreadable = false;
   if (row.credentialsCipher && row.credentialsIv && row.credentialsTag) {
     // Una fila no descifrable (llave de cifrado rotada, cipher corrupto) no
     // debe tumbar el GET/POST de integraciones ni a las reglas de
@@ -45,6 +48,7 @@ function rowToIntegration(row: IntegrationRow): Integration {
       })) as Record<string, unknown>;
     } catch {
       credentials = {};
+      unreadable = true;
     }
   } else {
     credentials = (row.credentials ?? {}) as Record<string, unknown>;
@@ -54,6 +58,7 @@ function rowToIntegration(row: IntegrationRow): Integration {
     organizationId: row.organizationId,
     provider: row.provider as IntegrationProvider,
     credentials,
+    unreadable,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

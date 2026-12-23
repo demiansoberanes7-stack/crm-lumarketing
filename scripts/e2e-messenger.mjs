@@ -231,10 +231,13 @@ async function main() {
     convMeta?.windowOpen === true,
     JSON.stringify({ lastInboundAt: convMeta?.lastInboundAt, windowRemainingMs: convMeta?.windowRemainingMs, now: Date.now() })
   );
+  // Escribir no abre una oportunidad: la agrega quien atiende.
+  const added = await api("/api/pipeline/leads", { method: "POST", body: JSON.stringify({ contactId: convMeta?.contact?.id }) });
+  ok("el contacto de Messenger se puede agregar al Pipeline", added.res.ok, JSON.stringify(added.json));
   const leadMeta = convMeta ? await waitForPipelineLead(convMeta.id) : null;
   ok(
-    "el primer mensaje carga automáticamente al contacto en el Pipeline",
-    Boolean(leadMeta?.id && leadMeta?.lastActivityAt),
+    "y queda en el tablero ligado a su conversación",
+    Boolean(leadMeta?.id),
     JSON.stringify({ leadId: leadMeta?.id, lastActivityAt: leadMeta?.lastActivityAt })
   );
   const aiReply = convMeta ? await waitForAiReply(convMeta.id) : null;
@@ -271,18 +274,18 @@ async function main() {
     method: "PUT",
     body: JSON.stringify({ enabled: true, maxResponseWaitSeconds: 0 }),
   });
-  await webhook(recoveryPayload); // mismo message id: debe reparar side effects, no duplicar.
-  const recoveredReply = recoveryConversation
-    ? await waitForAiReply(recoveryConversation.id)
-    : null;
+  // La primera entrega ya quedó guardada y procesada (con el agente en pausa):
+  // repetirla no debe duplicar el mensaje ni contestar algo que ya se atendió.
+  await webhook(recoveryPayload);
+  await sleep(2500);
   const recoveryAfter = recoveryConversation
     ? await api(`/api/conversations/${recoveryConversation.id}/messages`)
     : { json: null };
-  ok("una reentrega del mismo inbound reactiva el turno pendiente", agentResumedForRecovery.res.ok && recoveredReply?.aiGenerated === true);
+  ok("el agente se reactiva", agentResumedForRecovery.res.ok);
   ok(
-    "la recuperación conserva un solo inbound y una respuesta del agente",
+    "una reentrega ya procesada no duplica el mensaje ni dispara una respuesta tardía",
     (recoveryAfter.json?.messages ?? []).filter((m) => m.direction === "in" && m.text?.includes(RECOVERY_MARK)).length === 1 &&
-      (recoveryAfter.json?.messages ?? []).filter((m) => m.direction === "out" && m.aiGenerated).length === 1
+      (recoveryAfter.json?.messages ?? []).filter((m) => m.direction === "out" && m.aiGenerated).length === 0
   );
 
   console.log("\n== Idempotencia y ruido (Meta) ==");
@@ -343,12 +346,17 @@ async function main() {
   const sentMedia = (mediaMessages.json?.messages ?? []).find((m) => m.direction === "out" && m.type === "image");
   ok("el adjunto de Messenger queda visible y enviado", sentMedia?.status === "sent" && sentMedia?.media?.fileName === "adjunto-e2e.png", JSON.stringify(sentMedia));
 
-  console.log("\n== Lo que Messenger no admite falla claro ==");
+  console.log("\n== Lo que Messenger no admite sale como texto ==");
   const loc = await api(`/api/conversations/${convMeta?.id}/messages`, {
     method: "POST",
     body: JSON.stringify({ type: "location", location: { latitude: 20.67, longitude: -103.35 } }),
   });
-  ok("una ubicación por Messenger → error claro, no 500", loc.res.status >= 400 && loc.res.status < 500, String(loc.res.status));
+  const locMessages = await api(`/api/conversations/${convMeta?.id}/messages`);
+  ok(
+    "una ubicación por Messenger sale como enlace de mapa",
+    loc.res.ok && (locMessages.json?.messages ?? []).some((m) => m.direction === "out" && m.text?.includes("google.com/maps?q=20.67,-103.35")),
+    String(loc.res.status)
+  );
   const long = await api(`/api/conversations/${convMeta?.id}/messages`, {
     method: "POST",
     body: JSON.stringify({ text: "x".repeat(2001) }),
@@ -482,12 +490,13 @@ async function main() {
   const sentWithPdf = await fetch(`${BASE}/api/dev/zernio-mock/_sent`).then((r) => r.json());
   const lastPdf = (sentWithPdf.sent ?? []).at(-1);
   ok(
-    "sube el PDF a Zernio y envía attachmentUrl con idempotencia",
+    // Los documentos chicos van en multipart: por enlace llegaban sin nombre.
+    "envía el PDF a Zernio con su nombre e idempotencia",
       lastPdf?.conversationId === "zconv-001" &&
       lastPdf?.accountId === ACCOUNT &&
       lastPdf?.attachmentName === "cotizacion-e2e.pdf" &&
-      lastPdf?.attachmentType === "file" &&
-      lastPdf?.attachmentUrl?.startsWith("https://media.zernio.test/") &&
+      lastPdf?.attachmentType === "application/pdf" &&
+      lastPdf?.attachmentSize > 0 &&
       Boolean(lastPdf?.idempotencyKey),
     JSON.stringify(lastPdf)
   );

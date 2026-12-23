@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { UserPlus, Trash2 } from "lucide-react";
+import { KeyRound, UserPlus, Trash2 } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ type Member = {
   email: string;
   createdAt: string;
   canDelete: boolean;
+  canResetPassword: boolean;
 };
 
 export function TeamClient() {
@@ -24,7 +25,8 @@ export function TeamClient() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"member" | "admin">("member");
   const [tempPassword, setTempPassword] = useState("");
-  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+  const [created, setCreated] = useState<{ email: string; password: string; reset?: boolean } | null>(null);
+  const [resetting, setResetting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -46,14 +48,32 @@ export function TeamClient() {
     void refetch();
   }, [refetch]);
 
-  function generatePassword() {
+  function randomPassword() {
     const alphabet =
       "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const bytes = new Uint32Array(14);
     crypto.getRandomValues(bytes);
-    setTempPassword(
-      Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("")
-    );
+    return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+  }
+
+  async function resetPassword(member: Member) {
+    if (!confirm(`¿Poner una contraseña nueva a ${member.name}? Se cerrarán sus sesiones abiertas.`)) return;
+    const password = randomPassword();
+    setResetting(member.id);
+    setError(null);
+    setCreated(null);
+    const res = await fetch("/api/settings/team", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ memberId: member.id, password }),
+    }).catch(() => null);
+    setResetting(null);
+    if (!res?.ok) {
+      const data = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
+      setError(data?.error?.message ?? "No se pudo cambiar la contraseña");
+      return;
+    }
+    setCreated({ email: member.email, password, reset: true });
   }
 
   async function create() {
@@ -162,23 +182,11 @@ export function TeamClient() {
                 onChange={(e) => setTempPassword(e.target.value)}
                 placeholder="mínimo 8 caracteres"
               />
-              <Button variant="outline" onClick={generatePassword}>
+              <Button variant="outline" onClick={() => setTempPassword(randomPassword())}>
                 Generar
               </Button>
             </div>
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {created && (
-            <div className="rounded-md border border-success-soft bg-success-tint p-3 text-sm">
-              <p className="font-medium text-success-text">Cuenta creada ✓</p>
-              <p className="mt-1 text-success-text opacity-90">
-                Comparte estos datos ahora (no se volverán a mostrar):
-                <br />
-                <code>{created.email}</code> · contraseña{" "}
-                <code>{created.password}</code>
-              </p>
-            </div>
-          )}
           <Button
             disabled={
               saving || !name.trim() || !email.trim() || tempPassword.length < 8
@@ -195,19 +203,45 @@ export function TeamClient() {
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Miembros
         </p>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {created && (
+          <div role="status" className="rounded-md border border-success-soft bg-success-tint p-3 text-sm">
+            <p className="font-medium text-success-text">
+              {created.reset ? "Contraseña nueva lista ✓" : "Cuenta creada ✓"}
+            </p>
+            <p className="mt-1 text-success-text opacity-90">
+              Comparte estos datos ahora (no se volverán a mostrar):
+              <br />
+              <code>{created.email}</code> · contraseña{" "}
+              <code>{created.password}</code>
+            </p>
+          </div>
+        )}
         {members.map((m) => (
           <div
             key={m.id}
-            className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3"
+            className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3"
           >
             <ContactAvatar name={m.name} seed={m.id} size="sm" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{m.name}</p>
-              <p className="text-xs text-muted-foreground">{m.email}</p>
+              <p className="truncate text-xs text-muted-foreground">{m.email}</p>
             </div>
             <Badge variant={m.role === "owner" ? "default" : m.role === "admin" ? "warning" : "secondary"}>
               {m.role === "owner" ? "Propietario" : m.role === "admin" ? "Administrador" : "Miembro"}
             </Badge>
+            {m.canResetPassword && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={resetting === m.id}
+                onClick={() => void resetPassword(m)}
+                aria-label={`Contraseña nueva para ${m.name}`}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {resetting === m.id ? "Guardando…" : "Contraseña nueva"}
+              </Button>
+            )}
             {m.canDelete && (
               confirming === m.id ? (
                 <span className="flex items-center gap-1.5">

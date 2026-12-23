@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { getEnv } from "@/lib/env";
 import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
@@ -48,7 +49,7 @@ export const POST = withPermission("settings:access", async (session, req: Reque
   try {
     allowedOrigins = [...new Set(data.allowedOrigins.map((origin) => normalizeWebsiteOrigin(origin)))];
   } catch (error) {
-    return apiError(422, "invalid_site", error instanceof Error ? error.message : "Dominio web no válido.");
+    return apiError(422, "invalid_site", publicMessage(error, "Dominio web no válido."));
   }
 
   let targetPageUrl: string | null = null;
@@ -56,7 +57,7 @@ export const POST = withPermission("settings:access", async (session, req: Reque
     try {
       targetPageUrl = normalizeTargetPageUrl(data.targetPageUrl);
     } catch (error) {
-      return apiError(422, "invalid_target_page_url", error instanceof Error ? error.message : "URL destino no válida.");
+      return apiError(422, "invalid_target_page_url", publicMessage(error, "URL destino no válida."));
     }
     if (!allowedOrigins.includes(new URL(targetPageUrl).origin)) {
       return apiError(422, "invalid_target_origin", "La URL destino debe estar en un origen autorizado.");

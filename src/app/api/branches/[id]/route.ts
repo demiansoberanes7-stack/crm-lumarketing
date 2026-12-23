@@ -1,5 +1,6 @@
+import { withManager } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
 import { deleteBranch, updateBranch } from "@/server/branches/service";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ const patchSchema = z.object({
 });
 
 /** PATCH — datos de la sucursal. */
-export const PATCH = withAuth(async (session, req: Request, { params }) => {
+export const PATCH = withManager(async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
@@ -27,7 +28,7 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
 });
 
 /** DELETE — borra la sucursal y su inventario (cascada). */
-export const DELETE = withAuth(async (session, _req, { params }) => {
+export const DELETE = withManager(async (session, _req, { params }) => {
   const { id } = await params;
   const ok = await deleteBranch(session.organizationId, id);
   if (!ok) return apiError(404, "not_found", "Sucursal no encontrada");

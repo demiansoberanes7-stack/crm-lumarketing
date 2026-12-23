@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises";
-import { apiError, withOwner } from "@/lib/api";
+import { apiError, withAdmin } from "@/lib/api";
 import {
   FAVICON_ASSET,
   MAX_FAVICON_BYTES,
@@ -16,10 +16,7 @@ export const dynamic = "force-dynamic";
  * multipart: es un archivo suelto y montar un parser de formulario para eso
  * es trabajo que no compra nada.
  */
-export const PUT = withOwner(async (session, req: Request) => {
-  if (session.role !== "owner") {
-    return apiError(403, "forbidden", "Solo el propietario puede cambiar la marca");
-  }
+export const PUT = withAdmin(async (session, req: Request) => {
 
   const buf = new Uint8Array(await req.arrayBuffer());
   if (buf.byteLength === 0) {
@@ -60,10 +57,7 @@ export const PUT = withOwner(async (session, req: Request) => {
 });
 
 /** Quitar el subido y volver al generado de la marca. */
-export const DELETE = withOwner(async (session) => {
-  if (session.role !== "owner") {
-    return apiError(403, "forbidden", "Solo el propietario puede cambiar la marca");
-  }
+export const DELETE = withAdmin(async (session) => {
 
   await saveBranding(session.organizationId, { favicon: null });
   // El archivo se borra DESPUÉS de que la marca ya no lo referencia: si esto

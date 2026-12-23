@@ -13,9 +13,8 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
  * 015 — Los huecos libres, para el operador.
  *
  * Son los huecos DE QUIEN ESTÁ EN PANTALLA: sus horarios configurados, con los
- * del negocio como respaldo. La exclusividad del instante sigue siendo del
- * negocio —una cita de un compañero también ocupa el hueco—, que es lo que
- * impide citar a dos clientes a la misma hora.
+ * del negocio como respaldo. Se descuentan las citas de quien va a atender
+ * (`assignedUserId`, o quien está en pantalla), no las de sus compañeros.
  *
  * A diferencia de la superficie del bot, esta NO registra oferta: es la vista
  * de quien ya está mirando la agenda y elige de lo que ve.
@@ -41,6 +40,7 @@ export const GET = withAuth(async (session, req: Request) => {
     toISO: to && ISO_DATE.test(to) ? to : undefined,
     settings,
     now,
+    attendantId: url.searchParams.get("assignedUserId") || session.userId,
     durationMinutes,
   });
 

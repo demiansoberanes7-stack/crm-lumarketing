@@ -1,3 +1,4 @@
+import { canAccess } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { changeQuoteStatus } from "@/server/quotes/service";
@@ -11,6 +12,7 @@ const schema = z.object({
 /** POST — cambiar estado de cotización a aceptada o rechazada */
 export const POST = withPermission("quotes:access", async (session, req: Request, { params }) => {
   const { id } = await params;
+  if (!(await canAccess(session, "quote", id))) return apiError(404, "not_found", "Cotización no encontrada");
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
 

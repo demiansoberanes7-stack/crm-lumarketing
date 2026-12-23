@@ -95,6 +95,9 @@ export function LoginForm({ signup }: { signup: SignupOffer }) {
         )}
       </form>
       <p className="zx-signup">
+        <Link href="/recuperar">¿Olvidaste tu contraseña?</Link>
+      </p>
+      <p className="zx-signup">
         {offer ? (
           <>
             {offer.question}{" "}

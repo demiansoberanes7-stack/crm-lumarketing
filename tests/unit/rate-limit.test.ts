@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { AUTH_RATE_LIMIT, authRateLimitKey, checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
+import { accountHash, AUTH_RATE_LIMIT, authRateLimitKey, checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 
 describe("rate limit por IP (FR-062: 10 / 10 min → 429)", () => {
   beforeEach(() => resetRateLimit());
@@ -54,6 +54,14 @@ describe("a quién se le cuentan los intentos de login", () => {
   it("con IP fiable cuenta por IP, y sin correo legible no se salta el límite", () => {
     expect(login("ana@negocio.test", "1.2.3.4")).toBe(login("beto@negocio.test", "1.2.3.4"));
     expect(login(undefined)).toBe("/sign-in/email:unknown");
+  });
+
+  it("fallar con el correo de otro no bloquea el navegador donde ya entró", () => {
+    const device = (email: string) => `${accountHash(email)}.abc`;
+    const known = authRateLimitKey("/sign-in/email", "unknown", "ana@x.test", device("ana@x.test"));
+    expect(known).not.toBe(login("ana@x.test"));
+    // La cookie de una cuenta no sirve para probar contraseñas de otra.
+    expect(authRateLimitKey("/sign-in/email", "unknown", "ana@x.test", device("beto@x.test"))).toBe(login("ana@x.test"));
   });
 
   it("el registro conserva el límite común", () => {

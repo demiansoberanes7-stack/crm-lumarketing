@@ -24,6 +24,10 @@ function createClient() {
     max: 5,
     idle_timeout: 20,
     connect_timeout: 10,
+    // Los importes son bigint y postgres.js los entrega como texto en las
+    // consultas `sql` crudas: "100" + 1 daría "1001". En centavos caben de sobra
+    // en un número de JS.
+    types: { int8: { to: 20, from: [20], serialize: String, parse: Number } },
   });
 }
 

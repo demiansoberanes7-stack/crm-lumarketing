@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { randomBytes } from "node:crypto";
 import { decryptSecret } from "@/lib/crypto";
 import { z } from "zod";
@@ -48,7 +49,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     await validateWebhookUrl(body.data.url);
   } catch (err) {
-    return apiError(422, "invalid_webhook_url", err instanceof Error ? err.message : "URL no válida");
+    return apiError(422, "invalid_webhook_url", publicMessage(err, "URL no válida"));
   }
 
   const events = normalizeEvents(body.data.events ?? []);

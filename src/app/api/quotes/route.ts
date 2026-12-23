@@ -1,5 +1,7 @@
+import { publicMessage } from "@/lib/public-error";
+import { advisorId, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { intParam, parseBody, withPermission } from "@/lib/api";
+import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import { listQuotes, createQuote, listQuotesForProjectLink } from "@/server/quotes/service";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +19,11 @@ export const GET = withPermission("quotes:access", async (session, req: Request)
   // Desplegable de "Nuevo proyecto": no archivadas y sin proyecto vinculado,
   // con el nombre del contacto para armar el identificador de la cotización.
   if (url.searchParams.get("forProject") === "1") {
-    const quotes = await listQuotesForProjectLink(session.organizationId, limit);
+    const quotes = await listQuotesForProjectLink(session.organizationId, limit, advisorId(session));
     return Response.json({ quotes });
   }
 
-  const quotes = await listQuotes(session.organizationId, { status, limit, offset, archived });
+  const quotes = await listQuotes(session.organizationId, { status, limit, offset, archived, advisorId: advisorId(session) });
   return Response.json({ quotes });
 });
 
@@ -51,27 +53,36 @@ export const POST = withPermission("quotes:access", async (session, req: Request
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
 
-  const id = await createQuote(
-    session.organizationId,
-    {
-      contactId: body.data.contactId,
-      clientPhone: body.data.clientPhone,
-      items: body.data.items.map((item) => ({
-        productId: item.productId,
-        name: item.name,
-        description: item.description ?? undefined,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-      })),
-      discountType: body.data.discountType,
-      discountValue: body.data.discountValue,
-      taxRate: body.data.taxRate,
-      validDays: body.data.validDays,
-      notes: body.data.notes,
-      paymentConditions: body.data.paymentConditions,
-      paymentMethod: body.data.paymentMethod ?? undefined,
-    },
-    session.userId
-  );
+  if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
+    return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
+  }
+
+  let id: string;
+  try {
+    id = await createQuote(
+      session.organizationId,
+      {
+        contactId: body.data.contactId,
+        clientPhone: body.data.clientPhone,
+        items: body.data.items.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          description: item.description ?? undefined,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+        })),
+        discountType: body.data.discountType,
+        discountValue: body.data.discountValue,
+        taxRate: body.data.taxRate,
+        validDays: body.data.validDays,
+        notes: body.data.notes,
+        paymentConditions: body.data.paymentConditions,
+        paymentMethod: body.data.paymentMethod ?? undefined,
+      },
+      session.userId
+    );
+  } catch (error) {
+    return apiError(422, "quote_error", publicMessage(error, "No se pudo crear la cotización."));
+  }
   return Response.json({ ok: true, quoteId: id }, { status: 201 });
 });

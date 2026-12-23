@@ -213,8 +213,8 @@ export function OpsOverview({
             <ol className="divide-y divide-border">
               {ops?.appointments.map((appointment) => {
                 const scheduledAt = new Date(appointment.scheduledAt);
-                const date = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" }).format(scheduledAt);
-                const time = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" }).format(scheduledAt);
+                const date = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: ops.timezone }).format(scheduledAt);
+                const time = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: ops.timezone }).format(scheduledAt);
                 const status = APPOINTMENT_STATUS_LABEL[appointment.status] ?? "Sin estado";
                 const statusClass = APPOINTMENT_STATUS_CLASS[appointment.status] ?? "bg-subtle text-text-3";
                 const activityType = ACTIVITY_TYPE_LABEL[appointment.activityType] ?? appointment.activityType.replace(/_/g, " ");

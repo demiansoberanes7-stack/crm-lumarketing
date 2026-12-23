@@ -1,5 +1,5 @@
 import { createHash, randomBytes, createHmac, timingSafeEqual } from "node:crypto";
-import { eq, and, isNull, or, gt } from "drizzle-orm";
+import { eq, and, isNull, or, gt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { encryptSecret, decryptSecret } from "@/lib/crypto";
@@ -14,6 +14,12 @@ import { parseConnectionKey } from "@/lib/connect/connection-key";
 import { parsePanelKey } from "@/lib/connect/panel-key";
 import { requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit, CONNECT_AUTH_RATE_LIMIT } from "@/lib/rate-limit";
+
+/**
+ * Una clave que nadie usa en este tiempo deja de servir. No se le pone fecha fija
+ * a la que sí se usa: cortaría el inventario de un sitio que funciona.
+ */
+export const CONNECT_KEY_IDLE_DAYS = 90;
 
 export type ConnectAuth = {
   organizationId: string;
@@ -97,6 +103,10 @@ export async function authenticateApiKey(
         or(
           isNull(schema.connectApiKey.expiresAt),
           gt(schema.connectApiKey.expiresAt, new Date())
+        ),
+        gt(
+          sql`coalesce(${schema.connectApiKey.lastUsedAt}, ${schema.connectApiKey.createdAt})`,
+          new Date(Date.now() - CONNECT_KEY_IDLE_DAYS * 86_400_000).toISOString()
         )
       )
     )

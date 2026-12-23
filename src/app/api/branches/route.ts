@@ -1,3 +1,4 @@
+import { withManager } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import { createBranch, listBranches } from "@/server/branches/service";
@@ -19,7 +20,7 @@ const createSchema = z.object({
 });
 
 /** POST — alta de sucursal. */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withManager(async (session, req: Request) => {
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 

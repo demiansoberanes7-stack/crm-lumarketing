@@ -1,17 +1,20 @@
 import { z } from "zod";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, ne, or } from "drizzle-orm";
 import { chatJson, type ChatMessage } from "@/lib/ai";
 import { COPILOT_DATA_SOURCES } from "@/lib/copilot-config";
 import { getDb, schema } from "@/lib/db";
-import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { buildCopilotContext } from "@/server/copilot-context";
+import { canManageTeam } from "@/lib/auth/team-roles";
+import { digitsOnly, normalizeForSearch } from "@/lib/search";
+import { buildCopilotContext, type CopilotViewer } from "@/server/copilot-context";
 import { queryDashboard } from "@/server/dashboard/query";
 import { addContactNote, createContact, updateContact } from "@/server/contacts";
 import { moveLeadToStage } from "@/server/leads/stage-history";
 import { sendText } from "@/server/inbox/send";
 import { sendProductToConversation } from "@/server/catalog/send";
 import { createQuote, sendQuote } from "@/server/quotes/service";
+import { createStandaloneTask } from "@/server/projects/tasks";
+import { listVisiblePipelines } from "@/server/pipelines";
 
 export type InicioMode = "preguntar" | "crear" | "analizar" | "actuar";
 
@@ -60,18 +63,19 @@ function limpiarCrear(intent: z.infer<typeof createSchema>): z.infer<typeof crea
   };
 }
 
-function fallbackCreateIntent(message: string): z.infer<typeof createSchema> | null {
+export function fallbackCreateIntent(message: string): z.infer<typeof createSchema> | null {
   const text = message.trim();
   const isTask = /\b(tarea|recordatorio|seguimiento)\b/i.test(text);
-  const name = text
+  const phone = text.match(/\+?\d[\d\s().-]{7,}\d/)?.[0]?.trim();
+  // En una tarea el número es parte del pendiente; en un contacto va a su campo.
+  const name = (phone && !isTask ? text.replace(phone, " ").replace(/(?:[\s,;:]*\b(?:con|y|su|tel|cel|celular|whatsapp|tel[eé]fono|n[uú]mero)\b\.?)+[\s,:]*$/iu, " ") : text)
     .replace(/^(crea|crear|agrega|agregar|nuevo|nueva)\s+/i, "")
     .replace(/^(un|una|el|la)\s+/i, "")
     .replace(/\b(contacto|cliente|lead|tarea|recordatorio|seguimiento)\b/gi, " ")
     .replace(/^(llamado|llamada|de nombre|con nombre|titulado)\s+/i, " ")
-    .replace(/[.。]+$/u, "")
+    .replace(/[.。,;:]+$/u, "")
     .trim();
   if (!name || name.length > 160) return null;
-  const phone = text.match(/\+?\d[\d\s().-]{7,}\d/)?.[0]?.trim();
   if (isTask) return { tipo: "tarea", nombre: name, titulo: name };
   return { tipo: "contacto", nombre: name, telefono: phone };
 }
@@ -87,8 +91,34 @@ const actSchema = z.object({
   cantidad: z.number().int().min(1).max(100).optional(),
 });
 
-function fallbackActIntent(message: string): z.infer<typeof actSchema> | null {
+/**
+ * Lectura de emergencia cuando la IA no responde. Solo entiende frases que
+ * nombran al cliente de forma inequívoca; en las demás deja `contacto` vacío y
+ * `act` pide el nombre en vez de elegir a alguien.
+ */
+export function fallbackActIntent(message: string): z.infer<typeof actSchema> | null {
   const text = message.trim();
+  const status = text.match(/^(?:marca|cambia|pon)\s+a\s+(.{2,120}?)\s+(?:a|como|en)\s+(activo|pausado|cerrado|perdido)[.!]?$/iu);
+  if (status?.[1] && status[2]) {
+    return {
+      action: "cambiar_estatus",
+      contacto: status[1].trim(),
+      estatus: status[2].toLowerCase() as z.infer<typeof actSchema>["estatus"],
+    };
+  }
+  const move = text.match(/^(?:mueve|mover|pasa|cambia)\s+a\s+(.{2,120}?)\s+(?:a|hacia)\s+(.{2,80}?)[.!]?$/iu);
+  if (move?.[1] && move[2]) {
+    return { action: "mover_etapa", contacto: move[1].trim(), etapa: move[2].trim() };
+  }
+  const written = text.match(/^(.{0,40}?)\s+(?:a|para)\s+([^:]{2,120}):\s*(.+)$/isu);
+  if (written?.[1] && written[2] && written[3]) {
+    if (/\bnota\b/i.test(written[1])) {
+      return { action: "agregar_nota", contacto: written[2].trim(), nota: written[3].trim().slice(0, 1000) };
+    }
+    if (/\b(dile|escribe|escríbele|escribele|manda|mándale|mandale|envía|envia|mensaje)\b/iu.test(written[1])) {
+      return { action: "enviar_mensaje", contacto: written[2].trim(), mensaje: written[3].trim().slice(0, 2000) };
+    }
+  }
   if (/\b(cotiza|cótiza|cotizaci[oó]n|cotizar)\b/i.test(text) && /\b(producto|inmueble|propiedad|ficha)\b/i.test(text)) {
     const producto = text.match(/\b(?:de|del|para)\s+([\p{L}\p{N} ]{2,60})/iu)?.[1]?.trim();
     if (producto) return { action: "crear_cotizacion", producto };
@@ -116,28 +146,110 @@ function fallbackActIntent(message: string): z.infer<typeof actSchema> | null {
   return { action: "mover_etapa", etapa };
 }
 
-async function findContact(organizationId: string, name?: string) {
-  const db = getDb();
-  const where = name
-    ? sql`${schema.contact.organizationId} = ${organizationId} AND lower(${schema.contact.name}) LIKE ${`%${name.toLowerCase()}%`}`
-    : sql`${schema.contact.organizationId} = ${organizationId}`;
-  const rows = await db
-    .select({ id: schema.contact.id, name: schema.contact.name })
-    .from(schema.contact)
-    .where(where)
-    .orderBy(desc(schema.contact.createdAt))
-    .limit(1);
-  return rows[0] ?? null;
+export type Match<T> =
+  | { kind: "none" }
+  | { kind: "one"; row: T }
+  | { kind: "many"; rows: T[] };
+
+/**
+ * Elige un registro por nombre sin adivinar: el nombre idéntico gana y, si no
+ * lo hay, la coincidencia parcial solo vale cuando es única.
+ */
+export function pickByName<T extends { name: string }>(rows: T[], query: string): Match<T> {
+  const wanted = normalizeForSearch(query);
+  if (!wanted) return { kind: "none" };
+  const names = rows.map((row) => ({ row, name: normalizeForSearch(row.name) }));
+  const exact = names.filter((item) => item.name === wanted);
+  const terms = wanted.split(" ");
+  const found = exact.length > 0
+    ? exact
+    : names.filter((item) => {
+        const words = item.name.split(" ");
+        return terms.every((term) => words.some((word) => word.startsWith(term)));
+      });
+  const [first] = found;
+  if (!first) return { kind: "none" };
+  if (found.length === 1) return { kind: "one", row: first.row };
+  return { kind: "many", rows: found.map((item) => item.row) };
 }
 
-async function findStage(organizationId: string, name: string) {
+/**
+ * Como `pickByName`, pero también acepta el teléfono, y un solo nombre de pila
+ * no basta si hay más de un cliente que lo lleva («María» y «María López»).
+ */
+export function pickContact<T extends { name: string; phone: string | null }>(
+  rows: T[],
+  query: string
+): Match<T> {
+  const digits = digitsOnly(query);
+  if (digits.length >= 7) {
+    const found = rows.filter((row) => digitsOnly(row.phone ?? "").endsWith(digits.slice(-10)));
+    const [first] = found;
+    if (!first) return { kind: "none" };
+    return found.length === 1 ? { kind: "one", row: first } : { kind: "many", rows: found };
+  }
+  const wanted = normalizeForSearch(query);
+  if (wanted && !wanted.includes(" ")) {
+    const sameName = rows.filter((row) => normalizeForSearch(row.name).split(" ").includes(wanted));
+    if (sameName.length > 1) return { kind: "many", rows: sameName };
+  }
+  return pickByName(rows, query);
+}
+
+/** La IA puede inventar un nombre: solo vale si la persona de verdad lo escribió. */
+export function nombreEscrito(message: string, name: string): boolean {
+  const digits = digitsOnly(name);
+  if (digits.length >= 7) return digitsOnly(message).includes(digits.slice(-7));
+  const written = new Set(normalizeForSearch(message).split(" "));
+  const terms = normalizeForSearch(name).split(" ").filter(Boolean);
+  return terms.length > 0 && terms.every((term) => written.has(term));
+}
+
+const SIN_CAMBIOS = "No hice ningún cambio.";
+
+function listar(rows: { name: string }[]): string {
+  const names = rows.slice(0, 5).map((row) => `«${row.name}»`).join(", ");
+  return rows.length > 5 ? `${names} y ${rows.length - 5} más` : names;
+}
+
+async function findContact(organizationId: string, viewer: CopilotViewer, name: string) {
+  const rows = await getDb()
+    .select({ id: schema.contact.id, name: schema.contact.name, phone: schema.contact.phone })
+    .from(schema.contact)
+    .where(scoped(
+      schema.contact.organizationId,
+      organizationId,
+      isNull(schema.contact.archivedAt),
+      canManageTeam(viewer.role) ? undefined : eq(schema.contact.assignedUserId, viewer.userId)
+    ));
+  return pickContact(rows, name);
+}
+
+async function findStage(organizationId: string, viewer: CopilotViewer, contactId: string, name: string) {
   const db = getDb();
-  const rows = await db
-    .select({ id: schema.pipelineStage.id, name: schema.pipelineStage.name })
+  const visible = new Set(
+    (await listVisiblePipelines(organizationId, viewer.userId, viewer.role)).map((row) => row.key)
+  );
+  const rows = (await db
+    .select({ id: schema.pipelineStage.id, name: schema.pipelineStage.name, pipeline: schema.pipelineStage.pipeline })
     .from(schema.pipelineStage)
-    .where(sql`${schema.pipelineStage.organizationId} = ${organizationId} AND lower(${schema.pipelineStage.name}) LIKE ${`%${name.toLowerCase()}%`}`)
+    .where(scoped(schema.pipelineStage.organizationId, organizationId)))
+    .filter((row) => visible.has(row.pipeline));
+  // Dos tableros pueden tener una etapa con el mismo nombre: manda el tablero
+  // en el que ya está la oportunidad.
+  const [current] = await db
+    .select({ pipeline: schema.pipelineStage.pipeline })
+    .from(schema.lead)
+    .innerJoin(schema.pipelineStage, eq(schema.pipelineStage.id, schema.lead.stageId))
+    .where(scoped(
+      schema.lead.organizationId,
+      organizationId,
+      eq(schema.lead.contactId, contactId),
+      eq(schema.lead.isPrimary, true)
+    ))
     .limit(1);
-  return rows[0] ?? null;
+  const own = pickByName(rows.filter((row) => row.pipeline === current?.pipeline), name);
+  return own.kind === "none" ? pickByName(rows, name) : own;
 }
 
 async function findConversation(organizationId: string, contactId: string) {
@@ -145,15 +257,19 @@ async function findConversation(organizationId: string, contactId: string) {
   const rows = await db
     .select({ id: schema.conversation.id })
     .from(schema.conversation)
-    .where(sql`${schema.conversation.organizationId} = ${organizationId} AND ${schema.conversation.contactId} = ${contactId}`)
+    .where(scoped(
+      schema.conversation.organizationId,
+      organizationId,
+      eq(schema.conversation.contactId, contactId),
+      eq(schema.conversation.isTest, false)
+    ))
     .orderBy(desc(schema.conversation.lastInboundAt))
     .limit(1);
   return rows[0] ?? null;
 }
 
-async function findProduct(organizationId: string, name: string) {
-  const db = getDb();
-  const rows = await db
+async function findProduct(organizationId: string, viewer: CopilotViewer, name: string) {
+  const rows = await getDb()
     .select({
       id: schema.catalogProduct.id,
       name: schema.catalogProduct.name,
@@ -161,16 +277,28 @@ async function findProduct(organizationId: string, name: string) {
       description: schema.catalogProduct.shortDescription,
     })
     .from(schema.catalogProduct)
-    .where(sql`${schema.catalogProduct.organizationId} = ${organizationId} AND lower(${schema.catalogProduct.name}) LIKE ${`%${name.toLowerCase()}%`}`)
-    .limit(1);
-  return rows[0] ?? null;
+    .where(scoped(
+      schema.catalogProduct.organizationId,
+      organizationId,
+      canManageTeam(viewer.role)
+        ? undefined
+        : or(isNull(schema.catalogProduct.assignedUserId), eq(schema.catalogProduct.assignedUserId, viewer.userId))
+    ));
+  return pickByName(rows, name);
 }
 
-async function act(organizationId: string, userId: string, message: string): Promise<InicioCommandResult> {
+function sinProducto(match: Match<{ name: string }>, name: string): InicioCommandResult {
+  return match.kind === "many"
+    ? { response: `«${name}» coincide con varios: ${listar(match.rows)}. Escribe el nombre completo. ${SIN_CAMBIOS}` }
+    : { response: `No encontré «${name}» en el inventario.` };
+}
+
+async function act(organizationId: string, viewer: CopilotViewer, message: string): Promise<InicioCommandResult> {
+  const userId = viewer.userId;
   const system = [
     "Interpreta UNA acción de escritura sobre el CRM a partir del pedido del usuario.",
     "acciones permitidas: mover_etapa, cambiar_estatus (activo|pausado|cerrado|perdido), agregar_nota, enviar_mensaje, enviar_ficha, crear_cotizacion (crea y envía una cotización con un producto o inmueble del inventario).",
-    "contacto: SOLO el nombre del contacto; etapa: SOLO el nombre de la etapa; nota y mensaje: el texto exacto; producto: SOLO el nombre del producto o inmueble.",
+    "contacto: SOLO el nombre o teléfono del contacto, tal como lo escribió el usuario; si no aparece, omítelo y NUNCA lo inventes; etapa: SOLO el nombre de la etapa; nota y mensaje: el texto exacto; producto: SOLO el nombre del producto o inmueble.",
     "Devuelve JSON exacto: {\"action\":\"mover_etapa|cambiar_estatus|agregar_nota|enviar_mensaje|enviar_ficha|crear_cotizacion\",\"contacto\":\"...\",\"etapa\":\"...\",\"estatus\":\"...\",\"nota\":\"...\",\"mensaje\":\"...\",\"producto\":\"...\",\"cantidad\":1}.",
   ].join("\n");
   const result = await chatJson(
@@ -181,13 +309,24 @@ async function act(organizationId: string, userId: string, message: string): Pro
   const intent = result.ok ? result.data : fallbackActIntent(message);
   if (!intent) return { response: "No entendí qué cambio quieres hacer. Ejemplo: «mueve a Juan a Interesado»." };
 
-  const contact = await findContact(organizationId, limpiarNombre(intent.contacto ?? ""));
-  if (!contact) return { response: "No encontré ese contacto en el CRM." };
+  const wanted = limpiarNombre(intent.contacto ?? "");
+  if (!wanted || !nombreEscrito(message, wanted)) {
+    return { response: `No me quedó claro de qué cliente hablas. ${SIN_CAMBIOS} Escribe la orden con su nombre completo, por ejemplo «agrega nota a Juan Pérez: pidió informes».` };
+  }
+  const match = await findContact(organizationId, viewer, wanted);
+  if (match.kind === "many") {
+    return { response: `Hay varios clientes que coinciden con «${wanted}»: ${listar(match.rows)}. ${SIN_CAMBIOS} Repite la orden con el nombre completo o el teléfono.` };
+  }
+  if (match.kind === "none") {
+    return { response: `No encontré a «${wanted}» entre tus clientes. ${SIN_CAMBIOS}` };
+  }
+  const contact = match.row;
 
   if (intent.action === "crear_cotizacion") {
     if (!intent.producto) return { response: "Dime qué producto o inmueble quieres cotizar." };
-    const product = await findProduct(organizationId, intent.producto);
-    if (!product) return { response: `No encontré «${intent.producto}» en el inventario.` };
+    const found = await findProduct(organizationId, viewer, intent.producto);
+    if (found.kind !== "one") return sinProducto(found, intent.producto);
+    const product = found.row;
     const quoteId = await createQuote(organizationId, {
       contactId: contact.id,
       items: [{
@@ -224,8 +363,9 @@ async function act(organizationId: string, userId: string, message: string): Pro
       return { response: `Mensaje enviado a ${contact.name}.`, action: `message:${sent.messageId}` };
     }
     if (!intent.producto) return { response: "Dime qué producto o inmueble quieres enviar." };
-    const product = await findProduct(organizationId, intent.producto);
-    if (!product) return { response: `No encontré «${intent.producto}» en el inventario.` };
+    const found = await findProduct(organizationId, viewer, intent.producto);
+    if (found.kind !== "one") return sinProducto(found, intent.producto);
+    const product = found.row;
     const sent = await sendProductToConversation(organizationId, product.id, conversation.id);
     return {
       response: sent.warning ?? `Ficha de ${product.name} enviada a ${contact.name}.`,
@@ -255,8 +395,12 @@ async function act(organizationId: string, userId: string, message: string): Pro
   }
 
   if (!intent.etapa) return { response: "Dime a qué etapa del pipeline quieres moverlo." };
-  const stage = await findStage(organizationId, intent.etapa);
-  if (!stage) return { response: `No encontré la etapa «${intent.etapa}» en el pipeline.` };
+  const stageMatch = await findStage(organizationId, viewer, contact.id, intent.etapa);
+  if (stageMatch.kind === "many") {
+    return { response: `«${intent.etapa}» coincide con varias etapas: ${listar(stageMatch.rows)}. ${SIN_CAMBIOS}` };
+  }
+  if (stageMatch.kind === "none") return { response: `No encontré la etapa «${intent.etapa}» en el pipeline.` };
+  const stage = stageMatch.row;
   const db = getDb();
   const [lead] = await db
     .select({ id: schema.lead.id })
@@ -280,11 +424,12 @@ async function act(organizationId: string, userId: string, message: string): Pro
     : { response: `No se pudo mover la etapa: ${moved.reason}` };
 }
 
-async function ask(organizationId: string, message: string): Promise<InicioCommandResult> {
+async function ask(organizationId: string, viewer: CopilotViewer, message: string): Promise<InicioCommandResult> {
   const context = await buildCopilotContext(
     organizationId,
     { accessMode: "all", dataSources: COPILOT_DATA_SOURCES.map((source) => source.key) },
-    message
+    message,
+    viewer
   );
   const system = [
     "Responde en español neutro, de forma breve y concreta.",
@@ -303,7 +448,8 @@ async function ask(organizationId: string, message: string): Promise<InicioComma
   return { response: "No pude responder ahora. Intenta de nuevo." };
 }
 
-async function create(organizationId: string, userId: string, message: string): Promise<InicioCommandResult> {
+async function create(organizationId: string, viewer: CopilotViewer, message: string): Promise<InicioCommandResult> {
+  const userId = viewer.userId;
   const system = [
     "Extrae una sola acción de creación del pedido del usuario.",
     "tipo debe ser contacto o tarea.",
@@ -328,37 +474,56 @@ async function create(organizationId: string, userId: string, message: string): 
       actorUserId: userId,
       name: intent.nombre,
       phone: intent.telefono ?? "",
+      // Igual que en Clientes: lo que crea un asesor queda a su cargo.
+      assignedUserId: canManageTeam(viewer.role) ? undefined : userId,
     });
     if (!created.ok) return { response: `No pude crear el contacto: ${created.message}` };
     return { response: `Contacto ${created.contact.name} creado.`, action: `contact:${created.contact.id}` };
   }
 
-  const db = getDb();
-  const [project] = await db
-    .select({ id: schema.project.id })
-    .from(schema.project)
-    .where(scoped(schema.project.organizationId, organizationId))
-    .limit(1);
-  if (!project) return { response: "Crea un proyecto antes de registrar tareas desde Inicio." };
-  const id = newId("projectTask");
-  await db.insert(schema.projectTask).values({
-    id,
-    organizationId,
-    projectId: project.id,
+  const id = await createStandaloneTask(organizationId, {
     title: (intent.titulo ?? intent.nombre).slice(0, 160),
     description: intent.nombre,
     assigneeId: userId,
-    estado: "pendiente",
   });
   return { response: `Tarea "${(intent.titulo ?? intent.nombre).slice(0, 160)}" creada.`, action: `task:${id}` };
 }
 
-async function analyze(organizationId: string, message: string): Promise<InicioCommandResult> {
+const pesos = (cents: number, currency: string) =>
+  `$${(cents / 100).toLocaleString("es-MX", { maximumFractionDigits: 2 })} ${currency}`;
+
+/** Resumen de un asesor: solo lo que tiene asignado, sin dinero del negocio. */
+async function analyzeOwn(organizationId: string, userId: string, message: string): Promise<InicioCommandResult> {
+  if (/venta|ingreso|cobran|factur|gasto|utilidad|ganancia/i.test(message)) {
+    return { response: "Tu cuenta de asesor no tiene acceso a las finanzas del negocio. Pídeselas a un administrador." };
+  }
+  const db = getDb();
+  const [[contacts], [projects], [tasks]] = await Promise.all([
+    db.select({ total: count() }).from(schema.contact).where(scoped(
+      schema.contact.organizationId, organizationId,
+      eq(schema.contact.assignedUserId, userId), isNull(schema.contact.archivedAt)
+    )),
+    db.select({ total: count() }).from(schema.project).where(scoped(
+      schema.project.organizationId, organizationId,
+      eq(schema.project.assignedUserId, userId), eq(schema.project.estado, "activo"), isNull(schema.project.archivedAt)
+    )),
+    db.select({ total: count() }).from(schema.projectTask).where(scoped(
+      schema.projectTask.organizationId, organizationId,
+      eq(schema.projectTask.assigneeId, userId), ne(schema.projectTask.estado, "terminado"), isNull(schema.projectTask.archivedAt)
+    )),
+  ]);
+  return {
+    response: `Tienes a tu cargo ${contacts?.total ?? 0} clientes, ${projects?.total ?? 0} proyectos activos y ${tasks?.total ?? 0} tareas abiertas.`,
+  };
+}
+
+async function analyze(organizationId: string, viewer: CopilotViewer, message: string): Promise<InicioCommandResult> {
+  if (!canManageTeam(viewer.role)) return analyzeOwn(organizationId, viewer.userId, message);
   const data = await queryDashboard(organizationId, "30d");
   const wants = (pattern: RegExp) => pattern.test(message);
   if (wants(/venta|ingreso|cobran|factur/i)) {
     return {
-      response: `Ingresos brutos: ${data.currency} ${data.payments.grossIncome.toLocaleString("es-MX", { maximumFractionDigits: 0 })}. Utilidad: ${data.currency} ${data.profitability.netIncome.toLocaleString("es-MX", { maximumFractionDigits: 0 })}. Margen: ${data.profitability.margin == null ? "sin dato" : `${data.profitability.margin.toFixed(1)}%`}.`,
+      response: `Ingresos brutos: ${pesos(data.payments.grossIncome, data.currency)}. Utilidad: ${pesos(data.profitability.netIncome, data.currency)}. Margen: ${data.profitability.margin == null ? "sin dato" : `${data.profitability.margin.toFixed(1)}%`}.`,
     };
   }
   if (wants(/cliente|contacto|lead|prospect/i)) {
@@ -378,12 +543,12 @@ async function analyze(organizationId: string, message: string): Promise<InicioC
 
 export async function runInicioCommand(
   organizationId: string,
-  userId: string,
+  viewer: CopilotViewer,
   mode: InicioMode,
   message: string
 ): Promise<InicioCommandResult> {
-  if (mode === "preguntar") return ask(organizationId, message);
-  if (mode === "crear") return create(organizationId, userId, message);
-  if (mode === "actuar") return act(organizationId, userId, message);
-  return analyze(organizationId, message);
+  if (mode === "preguntar") return ask(organizationId, viewer, message);
+  if (mode === "crear") return create(organizationId, viewer, message);
+  if (mode === "actuar") return act(organizationId, viewer, message);
+  return analyze(organizationId, viewer, message);
 }

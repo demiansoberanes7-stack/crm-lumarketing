@@ -11,7 +11,7 @@ const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
   }, "La fecha objetivo no es válida.")
   .nullable().optional();
-const amount = z.number().int().min(0).max(2_000_000_000);
+const amount = z.number().int().min(0).max(100_000_000_000);
 
 export const GET = withPermission("finances:access", async (session) => {
   const goals = await getDb()

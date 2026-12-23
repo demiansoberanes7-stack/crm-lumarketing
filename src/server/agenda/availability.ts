@@ -1,4 +1,4 @@
-import { and, inArray, lt, ne, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import {
@@ -22,9 +22,9 @@ import { getSettings, type CalendarSettings } from "@/server/agenda/settings";
  *
  * Desde 0087 el horario puede ser de una persona (`userId`): la cascada
  * usuario → negocio → defaults vive en `getSettings`. La EXCLUSIVIDAD del hueco
- * sigue siendo del negocio —si un compañero tiene una cita ahí, ese instante no
- * está libre para nadie—, porque el invariante que ya protege el índice único
- * parcial es el que evita citar a dos clientes en el mismo momento.
+ * es de QUIEN ATIENDE: dos asesores pueden tener cita a la misma hora. Lo que no
+ * tiene responsable (la reserva del agente o del bot) ocupa a todo el negocio, y
+ * también se mide contra todo el negocio: no se sabe a quién le tocará.
  *
  * Limitación v1 documentada (Constitución VII): NO lee calendarios externos.
  * Es una decisión, no un olvido: meter al proveedor en este camino acoplaría su
@@ -95,6 +95,8 @@ export async function computeAvailability(
     settings?: CalendarSettings;
     /** Huecos de ESTA persona; sin valor, los del negocio. */
     userId?: string | null;
+    /** Quién atenderá; sin valor, cualquier cita del negocio ocupa el hueco. */
+    attendantId?: string | null;
     /** Duración de la reunión buscada; por defecto la rejilla configurada. */
     durationMinutes?: number;
   }
@@ -117,6 +119,7 @@ export async function computeAvailability(
       zonedWallClockToUtc(addDaysISO(to, 1), "00:00", tz) ??
       new Date(now.getTime() + 86_400_000 * 61),
     excludeBookingId: opts?.excludeBookingId,
+    attendantId: opts?.attendantId,
   });
 
   return filterFreeSlots(candidates, busy, {
@@ -146,6 +149,7 @@ export async function findSlot(
     now?: Date;
     settings?: CalendarSettings;
     userId?: string | null;
+    attendantId?: string | null;
     durationMinutes?: number;
   }
 ): Promise<AvailableSlot | null> {
@@ -162,6 +166,7 @@ export async function findSlot(
     excludeBookingId: opts?.excludeBookingId,
     now: opts?.now,
     settings,
+    attendantId: opts?.attendantId,
     durationMinutes: opts?.durationMinutes,
   });
   const exact = slots.find((s) => Date.parse(s.startUtc) === target);
@@ -190,6 +195,7 @@ export async function findSlot(
     fromUtc: new Date(target),
     toUtc: new Date(endUtc),
     excludeBookingId: opts?.excludeBookingId,
+    attendantId: opts?.attendantId,
   });
   const clash = busy.find((slot) =>
     overlaps(whenISO, endUtc, slot.startUtc, slot.endUtc)
@@ -200,6 +206,13 @@ export async function findSlot(
     endUtc,
     label: labelInTz(whenISO, settings.timezone),
   };
+}
+
+/** Qué citas estorban a esta persona: las suyas y las que no tienen responsable. */
+function occupies(attendantId: string | null | undefined) {
+  return attendantId
+    ? or(eq(schema.booking.userId, attendantId), isNull(schema.booking.userId))
+    : undefined;
 }
 
 /**
@@ -213,7 +226,7 @@ export async function findSlot(
  */
 async function getBusyIntervals(
   organizationId: string,
-  input: { fromUtc: Date; toUtc: Date; excludeBookingId?: string }
+  input: { fromUtc: Date; toUtc: Date; excludeBookingId?: string; attendantId?: string | null }
 ): Promise<SlotUtc[]> {
   const db = getDb();
   const rows = await db
@@ -232,6 +245,7 @@ async function getBusyIntervals(
           inArray(schema.booking.status, ["agendada", "realizada"]),
           // Sandbox: una cita de prueba no consume la agenda real.
           eq(schema.booking.isTest, false),
+          occupies(input.attendantId),
           lt(schema.booking.scheduledAt, input.toUtc),
           sql`${schema.booking.scheduledAt} + make_interval(mins => ${schema.booking.durationMinutes}) > ${input.fromUtc.toISOString()}::timestamptz`
         )
@@ -321,7 +335,7 @@ export async function lockBookingSlots(
 export async function findSlotClash(
   tx: AgendaTx,
   organizationId: string,
-  input: { startUtc: Date; endUtc: Date; excludeBookingId?: string }
+  input: { startUtc: Date; endUtc: Date; excludeBookingId?: string; attendantId?: string | null }
 ): Promise<string | null> {
   const rows = await tx
     .select({ id: schema.booking.id })
@@ -333,6 +347,7 @@ export async function findSlotClash(
         and(
           inArray(schema.booking.status, ["agendada", "realizada"]),
           eq(schema.booking.isTest, false),
+          occupies(input.attendantId),
           lt(schema.booking.scheduledAt, input.endUtc),
           sql`${schema.booking.scheduledAt} + make_interval(mins => ${schema.booking.durationMinutes}) > ${input.startUtc.toISOString()}::timestamptz`,
           ...(input.excludeBookingId

@@ -1,3 +1,4 @@
+import { mine } from "@/server/auth/advisor-scope";
 import { and, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
@@ -25,7 +26,7 @@ export async function listAllTasks(organizationId: string, filters: { projectId?
 }
 
 /** Totales compactos para los indicadores persistentes de Trabajo. */
-export async function getProjectTaskCounts(organizationId: string) {
+export async function getProjectTaskCounts(organizationId: string, advisorId: string | null = null) {
   await ensureReadSchema();
   const rows = await getDb()
     .select({
@@ -41,6 +42,7 @@ export async function getProjectTaskCounts(organizationId: string) {
       eq(schema.project.organizationId, organizationId),
       isNull(schema.projectTask.archivedAt),
       isNull(schema.project.archivedAt),
+      advisorId ? mine.task(advisorId) : undefined,
     ))
     .groupBy(schema.projectTask.projectId, schema.project.name);
 

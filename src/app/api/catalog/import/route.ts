@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { apiError, withPermission } from "@/lib/api";
@@ -154,7 +155,7 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
       }
     } catch (err) {
       skipped++;
-      errors.push({ row: i + 2, message: err instanceof Error ? err.message : "Error al guardar" });
+      errors.push({ row: i + 2, message: publicMessage(err, "Error al guardar") });
     }
   }
 

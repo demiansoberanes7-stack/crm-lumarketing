@@ -1,9 +1,10 @@
-import { parseBody, withAuth } from "@/lib/api";
+import { withOwnRecord } from "@/server/auth/advisor-scope";
+import { parseBody } from "@/lib/api";
 import { updateTaskSchema } from "@/lib/project-contract";
 import { updateTask, deleteTask } from "@/server/projects/tasks";
 import { projectErrorResponse } from "@/server/projects/errors";
 
-export const PATCH = withAuth(async (session, req: Request, { params }) => {
+export const PATCH = withOwnRecord("project", "Proyecto no encontrado", async (session, req: Request, { params }: { params: Promise<{ id: string; taskId: string }> }) => {
   const { id, taskId } = await params;
   const body = await parseBody(req, updateTaskSchema);
   if (!body.ok) return body.response;
@@ -12,7 +13,7 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
   } catch (error) { return projectErrorResponse(error); }
 });
 
-export const DELETE = withAuth(async (session, _req, { params }) => {
+export const DELETE = withOwnRecord("project", "Proyecto no encontrado", async (session, _req, { params }: { params: Promise<{ id: string; taskId: string }> }) => {
   const { id, taskId } = await params;
   try {
     await deleteTask(session.organizationId, id, taskId);

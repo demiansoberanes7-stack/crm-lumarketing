@@ -1,6 +1,8 @@
+import { advisorId, canAccess } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { describeSendErrorText } from "@/lib/meta/send-errors";
+import { getConversation } from "@/server/inbox/queries";
 import { sendQuote } from "@/server/quotes/service";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +26,14 @@ const sendSchema = z.discriminatedUnion("channel", [
 /** POST — enviar cotización por canal */
 export const POST = withPermission("quotes:access", async (session, req: Request, { params }) => {
   const { id } = await params;
+  if (!(await canAccess(session, "quote", id))) return apiError(404, "not_found", "Cotización no encontrada");
   const body = await parseBody(req, sendSchema);
   if (!body.ok) return body.response;
 
+  if (body.data.channel !== "email" && body.data.conversationId) {
+    const conversation = await getConversation(session.organizationId, body.data.conversationId, { userId: session.userId, admin: !advisorId(session) });
+    if (!conversation) return apiError(404, "not_found", "Conversación no encontrada");
+  }
   try {
     const result = await sendQuote(session.organizationId, id, body.data, {
       // Envío iniciado por el operador desde el cotizador.

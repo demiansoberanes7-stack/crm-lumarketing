@@ -176,7 +176,7 @@ describe("superficie del módulo", () => {
       const handlers = fuente.match(/export const (?:GET|POST|PATCH|PUT|DELETE) = .+/g) ?? [];
       expect(handlers.length, `${ruta.join("/")} no exporta handlers`).toBeGreaterThan(0);
       for (const handler of handlers) {
-        expect(handler).toContain("withAuth(");
+        expect(handler).toMatch(/withAuth\(|withManager\(/);
       }
     }
   });

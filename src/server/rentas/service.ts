@@ -1,4 +1,5 @@
-import { and, eq, sql } from "drizzle-orm";
+import { mine } from "@/server/auth/advisor-scope";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -115,7 +116,7 @@ export async function createRentalContract(input: CreateRentalContractInput) {
   return { id };
 }
 
-export async function listRentalContracts(organizationId: string) {
+export async function listRentalContracts(organizationId: string, advisorId: string | null = null) {
   await ensureRentasSchema();
   const db = getDb();
   const rows = await db
@@ -139,12 +140,12 @@ export async function listRentalContracts(organizationId: string) {
       eq(schema.member.organizationId, organizationId)
     ))
     .leftJoin(schema.user, eq(schema.user.id, schema.member.userId))
-    .where(scoped(schema.rentalContract.organizationId, organizationId))
+    .where(scoped(schema.rentalContract.organizationId, organizationId, advisorId ? mine.rental(advisorId) : undefined))
     .orderBy(sql`${schema.rentalContract.createdAt} DESC`);
   return rows.map(({ contract, contactName, propertyName, assignedUserName }) => ({ ...contract, contactName, propertyName, assignedUserName }));
 }
 
-export async function listRentalCharges(organizationId: string) {
+export async function listRentalCharges(organizationId: string, advisorId: string | null = null) {
   await ensureRentasSchema();
   return getDb()
     .select()
@@ -152,7 +153,14 @@ export async function listRentalCharges(organizationId: string) {
     .where(
       and(
         scoped(schema.charge.organizationId, organizationId),
-        sql`${schema.charge.rentalContractId} IS NOT NULL`
+        sql`${schema.charge.rentalContractId} IS NOT NULL`,
+        advisorId
+          ? inArray(
+              schema.charge.rentalContractId,
+              getDb().select({ id: schema.rentalContract.id }).from(schema.rentalContract)
+                .where(scoped(schema.rentalContract.organizationId, organizationId, mine.rental(advisorId)))
+            )
+          : undefined
       )
     )
     .orderBy(sql`${schema.charge.dueDate} DESC`);
@@ -160,11 +168,12 @@ export async function listRentalCharges(organizationId: string) {
 
 export async function rentalSummary(
   organizationId: string,
-  charges: Awaited<ReturnType<typeof listRentalCharges>> | null = null
+  charges: Awaited<ReturnType<typeof listRentalCharges>> | null = null,
+  advisorId: string | null = null
 ) {
   const [contracts, cobros] = await Promise.all([
-    listRentalContracts(organizationId),
-    charges ? Promise.resolve(charges) : listRentalCharges(organizationId),
+    listRentalContracts(organizationId, advisorId),
+    charges ? Promise.resolve(charges) : listRentalCharges(organizationId, advisorId),
   ]);
   const charged = cobros.reduce((total, charge) => total + charge.totalAmount, 0);
   const paid = cobros.reduce((total, charge) => total + charge.paidAmount, 0);
