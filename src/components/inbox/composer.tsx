@@ -244,7 +244,7 @@ export function Composer({
   );
 
   return (
-    <div className="border-t bg-background px-[18px] pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-3">
+    <div className="border-t bg-background px-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-2 group-data-[keyboard=true]/shell:pb-2 sm:px-[18px] sm:pt-3">
       {file && (
         <div className="mb-2.5 flex items-center gap-2.5 rounded-md border bg-subtle p-2.5">
           {filePreview ? (
@@ -594,7 +594,12 @@ export function Composer({
           {warning && <p role="status" className="text-xs text-warning-text">{warning}</p>}
         </div>
       )}
-      <div className="mt-1.5 flex items-center justify-between">
+      {/* Con el teclado abierto cada renglón es conversación que no se ve: el
+          aviso solo se queda si impide o condiciona el envío. */}
+      <div className={cn(
+        "mt-1.5 flex items-center justify-between",
+        conversation.windowOpen && !conversation.humanAgentMode && "group-data-[keyboard=true]/shell:hidden"
+      )}>
         <span />
         <p className={cn(
           "rounded-full px-2.5 py-1 font-mono text-[10.5px] font-medium tracking-[0.02em]",

@@ -1,0 +1,245 @@
+/**
+ * E2E de uso en el teléfono: nada se mueve de lado, el menú no se recorta, el
+ * pipeline se opera sin filtros y citas/tareas se editan con el lápiz.
+ *
+ * Uso: APP_BASE_URL=http://localhost:3101 node scripts/e2e-movil.mjs
+ * Requiere la app viva con AGENDA=on. SHOTS=<carpeta> guarda capturas.
+ */
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+
+const BASE = process.env.APP_BASE_URL ?? "http://localhost:3101";
+if (!new Set(["localhost", "127.0.0.1", "::1"]).has(new URL(BASE).hostname)) {
+  throw new Error("e2e-movil solo puede ejecutarse contra localhost");
+}
+const SHOTS = process.env.SHOTS;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+let failures = 0;
+const ok = (name, cond, extra = "") => {
+  if (!cond) failures++;
+  console.log(`  ${cond ? "✓" : "✗"} ${name}${!cond && extra ? ` — ${extra}` : ""}`);
+};
+
+const browser = await chromium.launch(
+  process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}
+);
+const context = await browser.newContext({
+  viewport: { width: 390, height: 700 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+  timezoneId: "America/Tijuana",
+});
+context.setDefaultTimeout(20_000);
+context.setDefaultNavigationTimeout(90_000);
+await context.route("**/api/events*", (route) => route.abort());
+const api = async (path, method = "GET", data) => {
+  const res = await context.request.fetch(`${BASE}${path}`, { method, headers: { origin: BASE }, ...(data ? { data } : {}) });
+  const body = await res.json().catch(() => null);
+  if (!res.ok()) throw new Error(`${method} ${path}: HTTP ${res.status()} ${JSON.stringify(body)}`);
+  return body;
+};
+const credentials = { email: "e2e@zorro.test", password: "password-e2e-123" };
+await api("/api/auth/sign-in/email", "POST", credentials).catch(() =>
+  api("/api/auth/sign-up/email", "POST", { ...credentials, name: "Operador E2E" })
+);
+
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (error) => errors.push(error.message));
+const shot = (name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
+const visit = async (path) => {
+  await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+};
+
+console.log("== Datos ==");
+const run = Date.now().toString(36);
+const longName = `RENACER-SUMA + HOGAR capacitación comercial ${run}`;
+const { projectId } = await api("/api/projects", "POST", { name: longName, notas: "Este proyecto acompaña a la inmobiliaria durante su primer ciclo." });
+const taskTitle = `Confirmar calendario y horarios de capacitación con el equipo ${run}`;
+const { taskId } = await api(`/api/projects/${projectId}/tasks`, "POST", {
+  title: taskTitle, prioridad: "alta", estado: "pendiente",
+});
+const cita = `CITA DE CUARTO EN RENTA EN BRISAS ${run}`;
+// Se pide un hueco libre de verdad: el horario de atención depende del negocio.
+const probe = await context.request.post(`${BASE}/api/bookings`, {
+  headers: { origin: BASE },
+  data: { kind: "session", startUtc: new Date(Date.now() - 86_400_000).toISOString(), title: "sonda", durationMinutes: 30 },
+});
+const { slots = [] } = await probe.json();
+if (!slots[0]) throw new Error(`Sin huecos libres para la cita de prueba (HTTP ${probe.status()})`);
+await api("/api/bookings", "POST", { kind: "session", startUtc: slots[0].startUtc, title: cita, location: "Presencial", durationMinutes: 30 });
+
+console.log("== Pipeline ==");
+await visit("/pipeline");
+await page.locator("[data-pipeline-mobile] li").first().waitFor();
+ok("no hay filtros", (await page.locator("#pipe-asesor, #pipe-origen, #pipe-ticket, main input").count()) === 0);
+const firstCard = await page.locator("[data-pipeline-mobile] li").first().boundingBox();
+ok("la primera oportunidad se ve sin desplazar", firstCard !== null && firstCard.y + 80 < 700, JSON.stringify(firstCard));
+await shot("pipeline");
+const stageSelect = page.locator("[data-pipeline-mobile] li select").first();
+const leadLabel = await stageSelect.evaluate((el) => el.closest("label").textContent.split("Etapa de ")[1]?.slice(0, 12) ?? "");
+const options = await stageSelect.locator("option").evaluateAll((els) => els.map((el) => el.value));
+const current = await stageSelect.inputValue();
+const target = options.find((value) => value !== current);
+await Promise.all([
+  page.waitForResponse((res) => res.url().includes("/api/pipeline/leads/") && res.request().method() === "PATCH" && res.ok()),
+  stageSelect.selectOption(target),
+]);
+const board = await api("/api/pipeline/board?pipeline=prospectos");
+ok("mover de etapa desde la tarjeta se guarda", board.leads.some((lead) => lead.stageId === target && lead.contact.name.startsWith(leadLabel.slice(0, 6))));
+await visit("/pipeline?search=zzz-nadie");
+await page.getByText("Buscando «zzz-nadie»").waitFor();
+await page.getByRole("button", { name: "Ver todo" }).click();
+ok("un filtro que llega por enlace se puede quitar", await page.locator("[data-pipeline-mobile] li").first().waitFor().then(() => true, () => false));
+
+console.log("== Menú lateral ==");
+await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
+await page.waitForTimeout(400);
+const drawer = await page.evaluate(() => {
+  const aside = document.querySelector("aside");
+  const box = aside.getBoundingClientRect();
+  const active = aside.querySelector('[aria-current="page"]').getBoundingClientRect();
+  const nav = aside.querySelector("nav").getBoundingClientRect();
+  return { top: box.top, gap: innerHeight - box.bottom, activeInside: active.top >= nav.top && active.bottom <= nav.bottom };
+});
+ok("llega al borde inferior de la pantalla", drawer.top === 0 && Math.abs(drawer.gap) <= 1, JSON.stringify(drawer));
+ok("la sección actual se ve completa", drawer.activeInside);
+await shot("menu");
+
+console.log("== Tareas y proyecto ==");
+await visit(`/projects?projectId=${projectId}&taskId=${taskId}`);
+const title = page.getByRole("heading", { level: 1, name: longName });
+await title.waitFor();
+const titleWidth = await title.evaluate((el) => el.getBoundingClientRect().width);
+ok("el título del proyecto usa el ancho de la pantalla", titleWidth > 300, `${titleWidth}px`);
+await shot("proyecto");
+await visit("/tareas");
+const row = page.getByRole("listitem", { name: `Tarea: ${taskTitle}` });
+await row.getByRole("button", { expanded: false }).first().click();
+await row.getByRole("button", { name: "Editar prioridad" }).click();
+await row.getByLabel("Prioridad", { exact: true }).selectOption("baja");
+await row.getByRole("button", { name: "Guardar" }).click();
+await row.getByRole("button", { name: "Editar prioridad" }).waitFor();
+await row.getByRole("button", { name: "Editar horario" }).click();
+await row.getByLabel("Inicio").fill("2027-01-10T10:00");
+ok("un horario a medias no se puede guardar", await row.getByRole("button", { name: "Guardar" }).isDisabled());
+await row.getByRole("button", { name: "Cancelar" }).click();
+await row.scrollIntoViewIfNeeded();
+await shot("tarea");
+const saved = (await api("/api/tareas?archived=true")).tasks.find((item) => item.id === taskId);
+ok("el lápiz guarda solo ese dato", saved.priority === "baja" && saved.title === taskTitle && saved.estado === "pendiente", JSON.stringify(saved));
+
+console.log("== Cita ==");
+await visit("/bookings");
+const event = page.locator("main button", { hasText: cita }).or(page.getByRole("button", { name: cita })).first();
+await event.waitFor({ state: "attached" });
+await event.click();
+const dialog = page.getByRole("dialog", { name: `Detalle de ${cita}` });
+await dialog.waitFor();
+ok("no hay formulario repetido", (await dialog.locator("input, select, textarea").count()) === 0);
+await shot("cita");
+await dialog.getByRole("button", { name: "Editar lugar o modalidad" }).click();
+await dialog.getByLabel("Lugar o modalidad", { exact: true }).fill("Oficina centro");
+await page.route("**/api/bookings/*", (route) => route.request().method() === "PATCH" ? route.abort() : route.continue(), { times: 1 });
+await dialog.getByRole("button", { name: "Guardar" }).click();
+await dialog.getByRole("alert").first().waitFor();
+ok("si falla, el texto escrito no se pierde", (await dialog.getByLabel("Lugar o modalidad", { exact: true }).inputValue()) === "Oficina centro");
+await dialog.getByRole("button", { name: "Guardar" }).click();
+await dialog.getByText("Oficina centro").waitFor();
+ok("el lápiz guarda el lugar", await dialog.getByRole("button", { name: "Editar lugar o modalidad" }).isVisible());
+await dialog.getByText("Más acciones").click();
+ok("las acciones se conservan", await dialog.getByRole("button", { name: "Eliminar cita" }).isVisible() && await dialog.getByRole("button", { name: "No asistió" }).isVisible());
+
+console.log("== Asistente ==");
+await visit("/inicio");
+await page.getByText("¿En qué estás pensando hoy?").waitFor();
+const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Tijuana" }).format(new Date()));
+const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
+ok("saluda con la hora del teléfono", await page.getByText(`¡${greeting}`).waitFor().then(() => true, () => false), greeting);
+ok("sin historial ni sugerencias", (await page.getByText(/Ver historial|Cuántos leads/).count()) === 0);
+await shot("asistente");
+
+console.log("== Clientes ==");
+await visit("/contacts");
+await page.locator("[data-contact-tags]").first().waitFor();
+const tags = await page.locator("[data-contact-tags]").evaluateAll((lists) => lists.map((list) => {
+  const boxes = [...list.children].map((el) => el.getBoundingClientRect());
+  const right = Math.max(...boxes.map((box) => box.right));
+  const rows = new Map();
+  for (const box of boxes) rows.set(Math.round(box.top), Math.max(rows.get(Math.round(box.top)) ?? 0, box.right));
+  return new Set(boxes.map((box) => Math.round(box.height))).size === 1 && [...rows.values()].every((edge) => Math.abs(edge - right) <= 1);
+}));
+ok("las etiquetas miden lo mismo y ninguna fila queda coja", tags.every(Boolean));
+await page.locator("[data-contact-tags]").first().scrollIntoViewIfNeeded();
+await shot("clientes");
+
+console.log("== Bandeja con teclado ==");
+await visit("/inbox");
+await page.locator("main button", { hasText: /\d/ }).first().waitFor();
+const conversations = (await api("/api/conversations")).conversations;
+await visit(`/inbox?contact=${conversations[0].contact.id}`);
+await page.locator("[data-message-thread]").waitFor();
+// Chromium no abre teclado: se simula lo que Safari informa (la ventana mide lo
+// mismo y el viewport visual encoge).
+const threadHeight = () => page.locator("[data-message-thread]").evaluate((el) => ({
+  height: el.clientHeight, bottom: Math.round(el.scrollHeight - el.scrollTop - el.clientHeight),
+}));
+await page.evaluate(() => {
+  Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => 400 });
+  window.visualViewport.dispatchEvent(new Event("resize"));
+});
+await page.waitForTimeout(400);
+const withKeyboard = await threadHeight();
+ok("la conversación ocupa la mayor parte del espacio libre", withKeyboard.height >= 240, JSON.stringify(withKeyboard));
+ok("el último mensaje queda a la vista", withKeyboard.bottom <= 1, JSON.stringify(withKeyboard));
+await shot("chat-teclado");
+await page.evaluate(() => {
+  delete window.visualViewport.height;
+  window.visualViewport.dispatchEvent(new Event("resize"));
+});
+await page.waitForTimeout(300);
+ok("al cerrar el teclado vuelve la cabecera", await page.getByRole("button", { name: "Abrir menú de navegación" }).isVisible());
+
+console.log("== Ninguna pantalla se mueve de lado ==");
+const routes = [
+  "/dashboard", "/inbox", "/pipeline", "/contacts", "/quotes", "/catalog", "/ofertas", "/balance", "/tareas", "/projects",
+  "/expedientes", "/contratos", "/suppliers", "/bookings", "/lab", "/inteligencia", "/inicio", "/segmentos", "/branches",
+  "/broadcasts", "/modulo-insumos", "/commercial", "/cuenta", "/settings/business", "/settings/agent", "/settings/roles",
+  "/settings/monitoreo-web", "/settings/performance", "/settings/ficha", "/settings/pipelines",
+];
+const sweep = async (own) => {
+  for (let route; (route = routes.shift()); ) {
+    await own.goto(`${BASE}${route}`, { waitUntil: "domcontentloaded" });
+    await own.locator("main").first().waitFor();
+    await own.waitForTimeout(1200);
+    // Se intenta mover de verdad cada contenedor vertical, y se busca contenido
+    // que quede fuera sin forma de alcanzarlo.
+    const result = await own.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const moved = [document.scrollingElement, ...document.querySelectorAll("main, main *")].filter((el) => {
+        if (!/auto|scroll/.test(getComputedStyle(el).overflowY) && el !== document.scrollingElement) return false;
+        if (el.clientHeight < 300 || !/auto|scroll/.test(getComputedStyle(el).overflowX)) return false;
+        // Las rejillas y tablas con recorrido lateral propio lo declaran.
+        if (el.classList.contains("overflow-x-auto") && el.tagName !== "MAIN") return false;
+        return el.scrollWidth > el.clientWidth + 1;
+      });
+      const cut = [...document.querySelectorAll("main button, main a, main input, main select, main h1, main h2")].filter((el) => {
+        const box = el.getBoundingClientRect();
+        if (!box.width || box.right <= width + 1) return false;
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+          if (/auto|scroll/.test(getComputedStyle(parent).overflowX) && parent.scrollWidth > parent.clientWidth + 1) return false;
+        }
+        return true;
+      });
+      return { moved: moved.map((el) => String(el.className).slice(0, 60)), cut: cut.map((el) => (el.textContent || el.tagName).trim().slice(0, 30)) };
+    });
+    ok(route, result.moved.length === 0 && result.cut.length === 0, JSON.stringify(result));
+  }
+};
+await Promise.all([sweep(page), sweep(await context.newPage()), sweep(await context.newPage())]);
+
+ok("sin errores de JavaScript", errors.length === 0, errors.slice(0, 3).join(" | "));
+await browser.close();
+console.log(failures === 0 ? "\n✅ Móvil: todo verde." : `\n❌ Móvil: ${failures} fallo(s).`);
+process.exit(failures === 0 ? 0 : 1);

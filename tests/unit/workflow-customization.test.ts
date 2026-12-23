@@ -65,8 +65,7 @@ describe("Ajustes de operación", () => {
     expect(pipeline).toContain('title="Resumen del pipeline"');
     expect(catalog).toContain('title="Resumen del inventario de propiedades"');
     expect(balance).toContain('title="Resumen financiero"');
-    expect(pipeline).toContain('role="tablist" aria-label="Etapas del pipeline"');
-    expect(pipeline).toContain('setMobileStageId(stage.id)');
+    expect(pipeline).toContain("<PipelineMobile");
     expect(pipeline).not.toContain("z-[70]");
   });
 

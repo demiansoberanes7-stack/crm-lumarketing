@@ -11,11 +11,13 @@ describe("detalle de citas desde el calendario", () => {
     const detail = read("src", "components", "agenda", "booking-detail.tsx");
     expect(client).toContain('role="dialog"');
     expect(client).toContain("onDelete={deleteSelectedBooking}");
-    expect(detail).toContain("Guardar cambios");
+    // Cada dato se edita en su renglón y viaja solo: sin formulario repetido.
+    expect(detail).not.toContain("Guardar cambios");
+    expect(detail).toContain("<EditableField");
     expect(detail).toContain("<ContactPicker");
     expect(detail).toContain("<MemberPicker");
-    expect(detail).toContain("contactId,");
-    expect(detail).toContain("userId,");
+    expect(detail).toContain("update({ contactId })");
+    expect(detail).toContain("update({ userId })");
     expect(detail).toContain("Reagendar");
     expect(detail).toContain("Eliminar cita");
   });

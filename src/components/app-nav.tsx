@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -26,10 +26,10 @@ import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
  */
 function navItemClass(active: boolean, collapsed: boolean) {
   return cn(
-    "group relative flex items-center rounded-lg text-[13.5px] font-semibold transition-colors duration-200",
+    "group relative flex items-center rounded-lg text-[14.5px] lg:text-[13.5px] font-semibold transition-colors duration-200",
     collapsed
-      ? "min-h-10 gap-[10px] px-2.5 py-2 lg:min-h-11 lg:w-11 lg:justify-center lg:px-0"
-      : "min-h-10 gap-[10px] px-2.5 py-2",
+      ? "min-h-11 gap-3 px-3 py-2 lg:w-11 lg:gap-[10px] lg:justify-center lg:px-0"
+      : "min-h-11 gap-3 px-3 py-2 lg:min-h-10 lg:gap-[10px] lg:px-2.5",
     active
       ? "bg-brand-tint text-foreground"
       : "text-text-2 hover:bg-accent hover:text-foreground"
@@ -129,6 +129,14 @@ export function AppNav({
   const selectedAvatar = avatarOption(avatar);
   const SelectedAvatarIcon = selectedAvatar?.Icon;
   const asideRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+
+  // Al abrir el cajón, la sección actual queda a la vista y no cortada en el borde.
+  useEffect(() => {
+    if (!open) return;
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "center" });
+  }, [open]);
+
   /**
    * Etiqueta del renglón bajo el cursor y su centro vertical. Vive en el
    * `<aside>`, no en el renglón, porque el `nav` ahora tiene scroll.
@@ -191,21 +199,21 @@ export function AppNav({
       // pintado por detrás. 40 queda por encima de la cabecera (30) y por
       // debajo de los diálogos de página (50) y del ⌘K (70), que sí deben tapar.
       className={cn(
-        "fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col overflow-y-auto border-r bg-subtle pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] transition-[transform,visibility,width] duration-200",
+        "fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col overflow-hidden border-r bg-subtle pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] transition-[transform,visibility,width] duration-200",
         "lg:visible lg:relative lg:z-40 lg:w-[248px] lg:translate-x-0 lg:overflow-visible lg:px-3 lg:transition-[width]",
         collapsed && "lg:w-[76px]",
-        open ? "visible w-[17rem] translate-x-0 px-3 shadow-pop" : "invisible w-[17rem] -translate-x-full px-3"
+        open ? "visible w-[min(19rem,84vw)] translate-x-0 px-3 shadow-pop" : "invisible w-[min(19rem,84vw)] -translate-x-full px-3"
       )}
     >
       {/* Marca del negocio encima de la navegación. Si hay logo subido, se
           muestra sin duplicar el nombre de empresa; el fallback conserva texto. */}
-      <div className="mb-4 flex items-center gap-2 pt-0.5">
+      <div className="mb-2 flex shrink-0 items-center gap-2 pt-0.5 lg:mb-4">
         <button
           onClick={onClose}
           aria-label="Cerrar el menú"
-          className="-ml-1 rounded-md p-1.5 text-text-3 hover:bg-accent hover:text-foreground lg:hidden"
+          className="order-last flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-3 hover:bg-accent hover:text-foreground lg:hidden"
         >
-          <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
+          <X className="h-5 w-5" strokeWidth={1.8} />
         </button>
         <Link
           href="/inicio"
@@ -220,7 +228,7 @@ export function AppNav({
               width={240}
               height={72}
               unoptimized
-              className={cn("h-[120px] w-full object-contain object-left", collapsed && "lg:h-[100px] lg:w-[100px] lg:object-center")}
+              className={cn("-my-3 h-[104px] w-full object-contain object-left lg:my-0 lg:h-[120px]", collapsed && "lg:h-[100px] lg:w-[100px] lg:object-center")}
             />
           ) : (
             <span className={cn("truncate text-[13px] font-semibold text-text-2", collapsed && "lg:hidden")}>{branding.name}</span>
@@ -232,9 +240,10 @@ export function AppNav({
           cortas): así el logo, el avatar y la versión nunca quedan debajo del
           borde. Sin barra visible. */}
       <nav
+        ref={navRef}
         onScroll={() => setTip(null)}
         aria-label="Secciones"
-        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden"
+        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain py-3 [mask-image:linear-gradient(to_bottom,transparent,#000_14px,#000_calc(100%-14px),transparent)] [scrollbar-width:none] lg:py-0 lg:[mask-image:none] [&::-webkit-scrollbar]:hidden"
       >
         {sections.map((section) => (
           <div key={section.id} className="flex flex-col gap-0.5">
@@ -270,7 +279,7 @@ export function AppNav({
 
       {/* Usuario: avatar elegible + cuenta. */}
       <div
-        className="group relative mt-1 flex items-center gap-2.5 rounded-lg py-2 hover:bg-accent lg:px-0"
+        className="group relative flex shrink-0 items-center gap-2.5 border-t px-1 pt-3 lg:mt-1 lg:rounded-lg lg:border-t-0 lg:px-0 lg:py-2 lg:hover:bg-accent"
         onMouseEnter={(e) => showTip(e.currentTarget, `${userName} · cuenta y avatar`)}
         onMouseLeave={() => setTip(null)}
       >

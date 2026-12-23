@@ -63,7 +63,7 @@ export function ModuleSearch({
 
   return (
     <div className={cn("flex flex-wrap items-center gap-3", className)}>
-      <div className="relative min-w-[220px] flex-1">
+      <div className="relative min-w-[220px] flex-1 max-sm:basis-full">
         <Search
           className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3"
           strokeWidth={1.8}
@@ -74,7 +74,7 @@ export function ModuleSearch({
           onChange={(event) => setDraft(event.target.value)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className="h-10 rounded-lg border-border bg-background pl-9 pr-9 text-sm shadow-xs"
+          className={cn("h-10 rounded-lg border-border bg-background pl-9 text-sm shadow-xs", draft ? "pr-9" : "pr-3")}
         />
         {draft ? (
           <button

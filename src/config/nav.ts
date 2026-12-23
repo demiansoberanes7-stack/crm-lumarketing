@@ -12,10 +12,11 @@ import {
   FolderOpen,
   Handshake,
   Kanban,
-  LayoutDashboard,
+  Layers,
   Mail,
   MessagesSquare,
   Package,
+  PieChart,
   Settings,
   Sparkles,
   Store,
@@ -194,10 +195,10 @@ const SECTION_ORDER: NavSectionId[] = [
 ];
 
 export const NAV: NavItem[] = [
-  { href: "/inicio", label: "Inicio", icon: Bot, section: "home" },
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, section: "home" },
+  { href: "/inicio", label: "Inicio", icon: Sparkles, section: "home" },
+  { href: "/dashboard", label: "Dashboard", icon: PieChart, section: "home" },
   { href: "/inbox", label: "Bandeja", icon: MessagesSquare, badge: true, section: "operacion" },
-  { href: "/segmentos", label: "Segmentos", icon: Sparkles, section: "operacion" },
+  { href: "/segmentos", label: "Segmentos", icon: Layers, section: "operacion" },
   { href: "/automations", label: "IA y Automatización", icon: Workflow, section: "operacion" },
   { href: "/pipeline", label: "Pipeline", icon: Kanban, section: "operacion" },
   /**

@@ -28,17 +28,19 @@ describe("Dos pipelines: prospectos y clientes", () => {
 
   it("mantiene columnas acotadas y desplazables para recorrer oportunidades", () => {
     const client = leer("src", "components", "pipeline", "pipeline-client.tsx");
-    expect(client).toContain("sm:overflow-x-auto");
+    expect(client).toContain("flex min-h-0 flex-1 gap-3 overflow-x-auto");
     expect(client).toContain("min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain");
-    expect(client).toContain('aria-label="Etapas del pipeline"');
   });
 
-  it("mantiene un área desplazable por etapa y conserva el Kanban móvil", () => {
+  it("mantiene un área desplazable por etapa y en teléfono muestra una lista por etapa sin filtros", () => {
     const client = leer("src", "components", "pipeline", "pipeline-client.tsx");
     expect(client).toContain('"flex min-h-0 flex-1 flex-col p-3 sm:p-4"');
-    expect(client).toContain("sm:overflow-x-auto");
-    expect(client).toContain("overflow-y-auto overscroll-contain");
-    expect(client).toContain('aria-label="Etapas del pipeline"');
+    expect(client).toContain("<PipelineMobile");
+    const mobile = leer("src", "components", "pipeline", "pipeline-mobile.tsx");
+    expect(mobile).toContain('aria-label="Etapas del pipeline"');
+    expect(mobile).toContain("onMoveStage(event.target.value)");
+    expect(mobile).not.toContain("Todos los asesores");
+    expect(mobile).not.toContain('type="date"');
   });
 
   it("el cajón permite mover la oportunidad a cualquier pipeline visible", () => {

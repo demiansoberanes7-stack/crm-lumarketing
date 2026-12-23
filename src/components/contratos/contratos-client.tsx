@@ -409,7 +409,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
           <h1 className="text-2xl font-semibold">Contratos</h1>
           <p className="text-sm text-muted-foreground">Genera un borrador con los datos del cliente y ajusta las partes importantes.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <select aria-label="Tipo de documento" value={plantilla} onChange={(event) => setPlantilla(event.target.value as "corretaje" | "colaboracion")} className="h-9 rounded-md border bg-background px-2 text-sm">
             <option value="corretaje">Contrato de corretaje</option>
             <option value="colaboracion">Convenio de colaboración</option>

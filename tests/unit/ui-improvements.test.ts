@@ -159,7 +159,9 @@ describe("Mejoras de UI y auditoría", () => {
     const segmentos = read("src", "components", "segmentos", "segmentos-client.tsx");
     expect(inicio).toContain("/api/copilot/conversations");
     expect(inicio).toContain("Nueva conversación");
-    expect(inicio).toContain("Analizar");
+    expect(inicio).toContain("¿En qué estás pensando hoy?");
+    expect(inicio).not.toContain("Ver historial");
+    expect(inicio).not.toContain("SUGGESTIONS");
     expect(flows).toContain("Arrastra la salida");
     expect(flows).toContain("Configurar nodo");
     expect(copiloto).toContain('redirect("/inicio")');

@@ -34,7 +34,7 @@ export function PageHeader({
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 max-sm:w-full">
           {module ? <p className="kicker">{module}</p> : null}
           <h1 className="mt-1 truncate text-[19px] font-semibold leading-tight tracking-[-0.02em]">
             {title}

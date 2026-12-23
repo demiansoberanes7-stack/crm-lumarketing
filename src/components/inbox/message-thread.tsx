@@ -213,20 +213,24 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
   }, [messages.length]);
 
   useEffect(() => {
-    const vv = window.visualViewport;
-    const keepBottom = () => requestAnimationFrame(() => {
-      const el = scrollRef.current;
-      if (el) el.scrollTop = el.scrollHeight;
+    // Se mide la caja y no el viewport: al abrir el teclado el hilo encoge un
+    // render DESPUÉS del aviso del navegador, y el último mensaje quedaba tapado.
+    const el = scrollRef.current;
+    if (!el) return;
+    let height = el.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (el.clientHeight < height) el.scrollTop = el.scrollHeight;
+      height = el.clientHeight;
     });
-    vv?.addEventListener("resize", keepBottom);
-    return () => vv?.removeEventListener("resize", keepBottom);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   return (
     <div
       ref={scrollRef}
       data-message-thread
-      className="thread-bg flex flex-1 flex-col gap-[3px] overflow-y-auto overscroll-contain px-3 py-5 sm:px-[6%]"
+      className="thread-bg flex flex-1 flex-col gap-[3px] overflow-y-auto overscroll-contain px-3 py-5 group-data-[keyboard=true]/shell:py-2 sm:px-[6%]"
     >
       {messages.map((m, i) => {
         const prev = messages[i - 1];

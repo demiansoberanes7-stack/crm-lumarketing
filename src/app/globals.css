@@ -232,6 +232,19 @@
     overflow: hidden;
     overscroll-behavior: none;
   }
+  /* iOS ignora el `overflow: hidden` de <html>: con `min-height: 100vh` el body
+     medía más que la pantalla visible y todo el CRM se subía unos píxeles,
+     tapando la cabecera y dejando un hueco abajo. */
+  html:has(.app-shell) body {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  /* Los velos cubren toda la pantalla: dentro de un `space-y-*` heredaban un
+     margen y dejaban una franja sin cubrir arriba. */
+  .fixed.inset-0 {
+    margin: 0 !important;
+  }
   ::selection {
     background: var(--accent);
     color: var(--accent-fg);
@@ -514,6 +527,82 @@
   textarea {
     font-size: 16px !important;
   }
+
+  /* iOS les da ancho propio a los campos de fecha y se salen del formulario. */
+  input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
+  input::placeholder {
+    font-size: 14px;
+    text-overflow: ellipsis;
+  }
+
+  /* Las pantallas solo se mueven de arriba abajo. Con `overflow-y: auto` el
+     navegador convierte también el eje X en desplazable, y cualquier elemento
+     ancho dejaba arrastrar la pantalla entera de lado. Lo que sí se recorre de
+     lado (pestañas, tablas) lleva su propio `overflow-x-auto`. */
+  .app-shell main,
+  .app-shell .overflow-y-auto:not(.overflow-x-auto) {
+    overflow-x: hidden;
+  }
+
+  /* Una celda de rejilla mide por defecto lo que su texto más largo: una frase
+     sin cortar ensanchaba la tarjeta más allá de la pantalla. */
+  .app-shell main .grid > * {
+    min-width: 0;
+  }
+
+  /* Un título cortado con «…» en el teléfono no se puede leer de otra forma:
+     no hay cursor que muestre el resto. */
+  .app-shell :is(h1, h2, h3).truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Etiquetas de la tarjeta de cliente: el color dice QUÉ dato es (canal, origen,
+   contenido, pipeline, responsable), nunca su valor. */
+:root {
+  --tag-canal-bg: #ecfdf5;
+  --tag-canal-border: #a7f3d0;
+  --tag-canal-text: #065f46;
+  --tag-origen-bg: #eff6ff;
+  --tag-origen-border: #bfdbfe;
+  --tag-origen-text: #1e40af;
+  --tag-contenido-bg: #f5f3ff;
+  --tag-contenido-border: #ddd6fe;
+  --tag-contenido-text: #5b21b6;
+  --tag-pipeline-bg: #fffbeb;
+  --tag-pipeline-border: #fde68a;
+  --tag-pipeline-text: #92400e;
+  --tag-responsable-bg: #f4f4f5;
+  --tag-responsable-border: #e4e4e7;
+  --tag-responsable-text: #3f3f46;
+}
+
+:root[data-theme="dark"] {
+  --tag-canal-bg: #06281f;
+  --tag-canal-border: #065f46;
+  --tag-canal-text: #6ee7b7;
+  --tag-origen-bg: #111f3d;
+  --tag-origen-border: #1e40af;
+  --tag-origen-text: #93c5fd;
+  --tag-contenido-bg: #231544;
+  --tag-contenido-border: #5b21b6;
+  --tag-contenido-text: #c4b5fd;
+  --tag-pipeline-bg: #2b1a05;
+  --tag-pipeline-border: #78350f;
+  --tag-pipeline-text: #fcd34d;
+  --tag-responsable-bg: #232427;
+  --tag-responsable-border: #3a3b3f;
+  --tag-responsable-text: #d4d4d8;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -31,6 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { mediumLabel, normalizeMedium } from "@/lib/contact-medium";
 import { SOURCE_LABELS, SOURCE_VALUES } from "@/server/contact-source";
+import { ContactTags } from "./contact-tags";
 import { MediumPicker } from "./medium-picker";
 import { priorityRank } from "@/server/leads/priority";
 import { PriorityBadge } from "@/components/pipeline/priority-picker";
@@ -179,21 +180,22 @@ export function ContactsClient({ role }: { role: string }) {
             </Button>
             {isAdmin && (
               <>
-                <Button size="sm" variant="outline" onClick={() => setImportando(true)}>
-                  <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-                  Importar
+                <Button size="sm" variant="outline" title="Importar" onClick={() => setImportando(true)}>
+                  <Upload className="h-4 w-4" strokeWidth={1.8} />
+                  <span className="max-sm:sr-only">Importar</span>
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
+                  title="Exportar"
                   onClick={() => {
                     const params = new URLSearchParams();
                     if (query.trim()) params.set("q", query.trim());
                     window.open(`/api/contacts/export?${params}`, "_blank");
                   }}
                 >
-                  <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-                  Exportar
+                  <Download className="h-4 w-4" strokeWidth={1.8} />
+                  <span className="max-sm:sr-only">Exportar</span>
                 </Button>
               </>
             )}
@@ -346,11 +348,17 @@ export function ContactsClient({ role }: { role: string }) {
                         {c.stageName}
                       </span>
                     )}
-                    {c.priority && <PriorityBadge value={c.priority} />}
+                    {(c.priority || c.isDraft || c.archivedAt) && (
+                      <div className="flex flex-wrap justify-center gap-1">
+                        {c.priority && <PriorityBadge value={c.priority} />}
+                        {c.isDraft && <Badge variant="warning" className="text-[10px]">Borrador</Badge>}
+                        {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
+                      </div>
+                    )}
                   </div>
 
                   {/* Datos de contacto */}
-                  <div className="min-h-[76px] space-y-1.5 border-t pt-3 text-xs text-muted-foreground">
+                  <div className="min-h-[76px] space-y-1.5 border-t py-3 text-xs text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <Phone className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{c.phone ? formatPhone(c.phone) : "—"}</span>
@@ -367,40 +375,32 @@ export function ContactsClient({ role }: { role: string }) {
                     )}
                   </div>
 
-                  {/* Footer: canal + medio + fuente + acciones rápidas */}
-                  <div className="mt-auto flex min-h-[68px] items-center justify-between border-t pt-3" onClick={(event) => event.stopPropagation()}>
-                    <div className="flex flex-wrap gap-1">
-                      <Badge variant="secondary" className="text-[10px]">{channelLabel}</Badge>
-                      {med && <Badge variant="outline" className="text-[10px]">{med}</Badge>}
-                      {c.source?.source === "capturada" && (
-                        <Badge variant="outline" className="text-[10px]">
-                          {SOURCE_LABELS[c.source.value]}
-                        </Badge>
-                      )}
-                      <Badge variant={c.assignedUserName ? "warning" : "secondary"} className="text-[10px]">Responsable: {c.assignedUserName ?? "Sin asignar"}</Badge>
-                      <Badge variant="outline" data-estado={c.estado ?? "prospecto"} className="text-[10px]">
-                        {c.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}
-                      </Badge>
-                      {c.isDraft && <Badge variant="warning" className="text-[10px]">Borrador</Badge>}
-                      {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
-                    </div>
-                    <div className="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
-                        aria-label="Programar mensaje"
-                        title="Programar mensaje"
-                        onClick={() => setScheduling(c)}
-                      >
-                        <CalendarClock className="h-3.5 w-3.5" />
+                  {/* Pie: un color por TIPO de dato; dos columnas iguales. */}
+                  <ContactTags
+                    channel={channelLabel}
+                    origin={med}
+                    content={c.source?.source === "capturada" ? SOURCE_LABELS[c.source.value] : null}
+                    pipeline={c.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}
+                    estado={c.estado ?? "prospecto"}
+                    assignee={c.assignedUserName ?? null}
+                  />
+                  {/* Atajos con ratón; en pantalla táctil están en «···». */}
+                  <div className="absolute left-2 top-2 hidden gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:flex" onClick={(event) => event.stopPropagation()}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      aria-label="Programar mensaje"
+                      title="Programar mensaje"
+                      onClick={() => setScheduling(c)}
+                    >
+                      <CalendarClock className="h-3.5 w-3.5" />
+                    </Button>
+                    <Link href={`/inbox?contact=${c.id}`}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Abrir conversación">
+                        <MessageSquareText className="h-3.5 w-3.5" />
                       </Button>
-                      <Link href={`/inbox?contact=${c.id}`}>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Abrir conversación">
-                          <MessageSquareText className="h-3.5 w-3.5" />
-                        </Button>
-                      </Link>
-                    </div>
+                    </Link>
                   </div>
                 </li>
               );

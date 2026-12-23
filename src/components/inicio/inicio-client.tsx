@@ -10,13 +10,10 @@ import { cn } from "@/lib/utils";
 
 type Mode = "preguntar" | "crear" | "analizar" | "actuar";
 
-const SUGGESTIONS = [
-  "¿Cuántos leads tengo esta semana?",
-  "¿De qué me escribe la gente?",
-  "Crear contacto Juan Pérez",
-  "Analizar ventas de este mes",
-  "¿Qué tareas tengo vencidas?",
-];
+/** Con la hora de quien mira: la del servidor está en UTC y saludaba de noche a mediodía. */
+export function greetingFor(hour: number): string {
+  return hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
+}
 
 function detectMode(text: string): Mode {
   const value = text.trim().toLowerCase();
@@ -30,13 +27,13 @@ type Conversation = { id: string; title: string; updatedAt: string };
 type Source = { key: string; label: string; status: "available" | "empty" | "unavailable" };
 type Message = { id: string; role: "user" | "assistant"; content: string; sources?: Source[] };
 
-export function InicioClient({ greeting, displayName }: { greeting: string; displayName: string }) {
+export function InicioClient({ displayName }: { displayName: string }) {
+  const [greeting, setGreeting] = useState("Hola");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [mobileList, setMobileList] = useState(false);
   const [listFailed, setListFailed] = useState(false);
   const [messagesFailed, setMessagesFailed] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -49,12 +46,12 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
     setListFailed(false);
   }, []);
 
+  useEffect(() => { setGreeting(greetingFor(new Date().getHours())); }, []);
   useEffect(() => { void loadConversations(); }, [loadConversations]);
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [messages]);
 
   async function loadMessages(id: string) {
     setActiveId(id);
-    setMobileList(false);
     setMessages([]);
     setMessagesFailed(false);
     const res = await fetch(`/api/copilot/conversations/${id}`).catch(() => null);
@@ -67,7 +64,6 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
     setActiveId(null);
     setMessages([]);
     setMessagesFailed(false);
-    setMobileList(false);
   }
 
   async function createConversation() {
@@ -85,8 +81,8 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
     void loadConversations();
   }
 
-  async function send(text?: string) {
-    const value = (text ?? input).trim();
+  async function send() {
+    const value = input.trim();
     if (!value || sending) return;
     setInput("");
     setSending(true);
@@ -127,7 +123,7 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="border-b px-6 py-4">
+      <header className="border-b px-4 py-3 group-data-[keyboard=true]/shell:hidden sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Image
@@ -149,10 +145,7 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className={cn("flex w-full shrink-0 flex-col border-r bg-card md:w-[260px]", !mobileList && "hidden md:flex")}>
-            <div className="border-b p-2">
-              <Button size="sm" variant="outline" className="w-full md:hidden" onClick={() => setMobileList(false)}>Ver conversación</Button>
-            </div>
+        <aside className="hidden w-[260px] shrink-0 flex-col border-r bg-card md:flex">
             <div className="flex-1 overflow-y-auto p-2">
               {listFailed ? (
                 <p className="px-2 py-4 text-center text-xs text-destructive">
@@ -182,10 +175,7 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
             </div>
           </aside>
 
-        <section className={cn("min-w-0 flex-1 flex-col md:flex", mobileList ? "hidden" : "flex")}>
-          <div className="border-b p-2 md:hidden">
-            <Button size="sm" variant="outline" className="w-full" onClick={() => setMobileList(true)}>Ver historial</Button>
-          </div>
+        <section className="flex min-w-0 flex-1 flex-col">
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6">
             {activeId && messagesFailed ? (
               <LoadError
@@ -194,18 +184,8 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
                 onRetry={() => void loadMessages(activeId)}
               />
             ) : messages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-                <div>
-                  <p className="text-lg font-semibold">¿En qué estás pensando hoy?</p>
-                  <p className="max-w-md text-sm text-text-2">Consulta datos reales, crea registros o analiza el negocio desde aquí.</p>
-                </div>
-                <div className="flex max-w-3xl flex-wrap justify-center gap-2">
-                  {SUGGESTIONS.map((item) => (
-                    <button key={item} type="button" onClick={() => void send(item)} className="rounded-full border px-3 py-1.5 text-xs text-text-2 hover:bg-accent hover:text-foreground">
-                      {item}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex h-full flex-col items-center justify-center text-center">
+                <p className="text-lg font-semibold">¿En qué estás pensando hoy?</p>
               </div>
             ) : (
               <div className="mx-auto max-w-3xl space-y-4">
