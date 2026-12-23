@@ -63,6 +63,7 @@ export function RolesPermissionsClient() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="overflow-x-auto">
           <table data-roles-matrix className="w-full text-sm">
             <thead className="kicker text-left">
               <tr>
@@ -83,6 +84,7 @@ export function RolesPermissionsClient() {
               ))}
             </tbody>
           </table>
+          </div>
         </CardContent>
       </Card>
 
