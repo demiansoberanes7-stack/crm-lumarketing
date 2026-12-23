@@ -71,6 +71,10 @@ const envSchema = z.object({
     .url()
     .default("https://www.googleapis.com/calendar/v3"),
   GOOGLE_OAUTH_BASE_URL: z.string().url().default("https://oauth2.googleapis.com"),
+  // Respaldos externos en Google Drive: mismas reglas, solo se tocan en pruebas.
+  GOOGLE_ACCOUNTS_BASE_URL: z.string().url().default("https://accounts.google.com"),
+  GOOGLE_DRIVE_BASE_URL: z.string().url().default("https://www.googleapis.com"),
+  GOOGLE_SHEETS_BASE_URL: z.string().url().default("https://sheets.googleapis.com"),
   ALLOW_SIGNUP: z.string().optional(),
   AGENT_COALESCE_MS: z.coerce.number().int().min(0).default(6000),
   WA_MOCK_ENABLED: z.string().optional(),

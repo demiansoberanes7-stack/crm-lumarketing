@@ -4466,16 +4466,23 @@ export const saasBackupConfig = pgTable("saas_backup_config", {
   ownerUserId: varchar("owner_user_id", { length: 255 })
     .notNull()
     .references(() => user.id, { onDelete: "restrict" }),
-  serviceAccountCipher: text("service_account_cipher").notNull(),
-  serviceAccountIv: varchar("service_account_iv", { length: 32 }).notNull(),
-  serviceAccountTag: varchar("service_account_tag", { length: 32 }).notNull(),
+  // Sin uso desde 0146: una cuenta de servicio no puede guardar en un Drive personal.
+  serviceAccountCipher: text("service_account_cipher"),
+  serviceAccountIv: varchar("service_account_iv", { length: 32 }),
+  serviceAccountTag: varchar("service_account_tag", { length: 32 }),
+  oauthClientId: varchar("oauth_client_id", { length: 255 }),
+  // `sealSecret`: cifrado AES-256-GCM autocontenido.
+  oauthClientSecret: text("oauth_client_secret"),
+  oauthRefreshToken: text("oauth_refresh_token"),
   driveFolderId: varchar("drive_folder_id", { length: 255 }).notNull(),
   spreadsheetId: varchar("spreadsheet_id", { length: 255 }).notNull(),
-  stagingDatabaseCipher: text("staging_database_cipher").notNull(),
-  stagingDatabaseIv: varchar("staging_database_iv", { length: 32 }).notNull(),
-  stagingDatabaseTag: varchar("staging_database_tag", { length: 32 }).notNull(),
+  stagingDatabaseCipher: text("staging_database_cipher"),
+  stagingDatabaseIv: varchar("staging_database_iv", { length: 32 }),
+  stagingDatabaseTag: varchar("staging_database_tag", { length: 32 }),
   retentionDays: integer("retention_days").notNull().default(30),
   enabled: boolean("enabled").notNull().default(false),
+  // Última vez que corrió el ejecutor externo (GitHub Actions), si se usa.
+  externalRunnerAt: timestamp("external_runner_at"),
   lastDailyAt: timestamp("last_daily_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

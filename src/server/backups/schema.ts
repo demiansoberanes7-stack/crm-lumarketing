@@ -75,6 +75,19 @@ export function ensureSaasBackupSchema(): Promise<void> {
       await getDb().execute(sql`ALTER TABLE saas_backup_job ADD COLUMN IF NOT EXISTS active_key varchar(160)`);
       await getDb().execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS saas_backup_job_active_uq ON saas_backup_job (active_key) WHERE active_key IS NOT NULL`);
       await getDb().execute(sql`CREATE INDEX IF NOT EXISTS saas_backup_job_queue_idx ON saas_backup_job (status, created_at)`);
+      await getDb().execute(sql`
+        ALTER TABLE saas_backup_config
+          ALTER COLUMN service_account_cipher DROP NOT NULL,
+          ALTER COLUMN service_account_iv DROP NOT NULL,
+          ALTER COLUMN service_account_tag DROP NOT NULL,
+          ALTER COLUMN staging_database_cipher DROP NOT NULL,
+          ALTER COLUMN staging_database_iv DROP NOT NULL,
+          ALTER COLUMN staging_database_tag DROP NOT NULL,
+          ADD COLUMN IF NOT EXISTS oauth_client_id varchar(255),
+          ADD COLUMN IF NOT EXISTS oauth_client_secret text,
+          ADD COLUMN IF NOT EXISTS oauth_refresh_token text,
+          ADD COLUMN IF NOT EXISTS external_runner_at timestamp
+      `);
     })();
   }
   return ready;

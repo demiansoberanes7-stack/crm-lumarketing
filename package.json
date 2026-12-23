@@ -31,6 +31,8 @@
     "db:generate": "drizzle-kit generate",
     "db:guard": "node scripts/check-migrations.mjs",
     "db:migrate": "drizzle-kit migrate",
+    "backup:run": "esbuild scripts/backup-runner.ts --bundle --platform=node --format=esm --outfile=.tmp-backup-runner.mjs --alias:@=./src --packages=external --log-level=warning && node .tmp-backup-runner.mjs",
+    "test:e2e:backups": "node --env-file=.env scripts/e2e-backups.mjs",
     "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs"
   },
   "dependencies": {

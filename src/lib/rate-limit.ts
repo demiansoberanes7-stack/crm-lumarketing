@@ -4,6 +4,7 @@
  * réplicas sin añadir Redis al núcleo.
  */
 
+import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 
@@ -45,8 +46,22 @@ export function resetRateLimit(): void {
   store().clear();
 }
 
-/** 10 intentos / 10 minutos por IP en login y registro (FR-062). */
+/** 10 intentos / 10 minutos en login y registro (FR-062). */
 export const AUTH_RATE_LIMIT = { windowMs: 10 * 60 * 1000, max: 10 };
+
+/**
+ * A quién se le cuentan los intentos: a la IP, si el proxy la entrega
+ * (`TRUST_PROXY_HEADERS`). Sin ella todas las visitas parecen la misma, y contar
+ * juntas dejaba fuera a TODOS los negocios tras diez intentos de cualquiera; el
+ * login se cuenta entonces por cuenta. El registro conserva el límite común: ahí
+ * cada intento trae un correo distinto y contarlo por correo no limitaría nada.
+ */
+export function authRateLimitKey(path: string, ip: string, email: unknown): string {
+  if (ip !== "unknown" || path !== "/sign-in/email" || typeof email !== "string") return `${path}:${ip}`;
+  // Con hash: la tabla de límites no tiene por qué guardar correos.
+  const account = createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+  return `${path}:account:${account}`;
+}
 
 export async function checkDistributedRateLimit(
   key: string,

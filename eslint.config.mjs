@@ -13,6 +13,7 @@ const config = [
       "postiz-audit/**",
       "next-env.d.ts",
       ".tmp-seed-demo.mjs",
+      ".tmp-backup-runner.mjs",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

@@ -1,16 +1,27 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createWriteStream } from "node:fs";
 import { open } from "node:fs/promises";
-import type { ServiceAccount } from "./google-auth";
-import { getGoogleAccessToken } from "./google-auth";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream } from "node:stream/web";
+import { getEnv } from "@/lib/env";
+import { getGoogleAccessToken, type DriveCredential } from "./google-auth";
 
-const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const CHUNK_BYTES = 8 * 1024 * 1024;
 
-async function authHeader(account: ServiceAccount, scopes: readonly string[]): Promise<string> {
-  return `Bearer ${await getGoogleAccessToken(account, scopes)}`;
+const FOLDER_MIME = "application/vnd.google-apps.folder";
+const SHEET_MIME = "application/vnd.google-apps.spreadsheet";
+const MANIFEST_HEADER = [
+  "Respaldo", "Fecha (UTC)", "Tipo", "Estado", "SHA-256 original", "SHA-256 cifrado",
+  "Bytes original", "Bytes cifrado", "Archivo en Drive", "Cifrado",
+];
+
+async function authHeader(credential: DriveCredential): Promise<string> {
+  return `Bearer ${await getGoogleAccessToken(credential)}`;
 }
+
+const driveUrl = (path: string) => `${getEnv().GOOGLE_DRIVE_BASE_URL}${path}`;
+const sheetsUrl = (path: string) => `${getEnv().GOOGLE_SHEETS_BASE_URL}/v4/spreadsheets${path}`;
 
 async function readSlice(path: string, start: number, end: number): Promise<Buffer> {
   const handle = await open(path, "r");
@@ -26,15 +37,15 @@ async function readSlice(path: string, start: number, end: number): Promise<Buff
 
 /** Subida resumible por bloques: memoria acotada incluso con dumps grandes. */
 export async function uploadEncryptedToDrive(input: {
-  account: ServiceAccount;
+  credential: DriveCredential;
   folderId: string;
   filePath: string;
   totalBytes: number;
   name: string;
 }): Promise<{ id: string; webViewLink: string | null }> {
-  const authorization = await authHeader(input.account, [DRIVE_SCOPE]);
+  const authorization = await authHeader(input.credential);
   const init = await fetch(
-    "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink",
+    driveUrl("/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink"),
     {
       method: "POST",
       headers: {
@@ -54,7 +65,7 @@ export async function uploadEncryptedToDrive(input: {
   );
   if (!init.ok) throw new Error("No se pudo iniciar la subida a Google Drive.");
   const sessionUri = init.headers.get("location");
-  if (!sessionUri || !/^https:\/\/www\.googleapis\.com\//.test(sessionUri)) {
+  if (!sessionUri || new URL(sessionUri).origin !== new URL(getEnv().GOOGLE_DRIVE_BASE_URL).origin) {
     throw new Error("Google Drive no devolvió una URI de subida válida.");
   }
 
@@ -83,15 +94,28 @@ export async function uploadEncryptedToDrive(input: {
   throw new Error("La subida a Google Drive terminó sin confirmar el archivo.");
 }
 
+export async function downloadDriveFile(
+  credential: DriveCredential,
+  fileId: string,
+  destination: string
+): Promise<void> {
+  const response = await fetch(driveUrl(`/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`), {
+    headers: { authorization: await authHeader(credential) },
+    signal: AbortSignal.timeout(300_000),
+  });
+  if (!response.ok || !response.body) throw new Error("No se pudo descargar el respaldo desde Drive.");
+  await pipeline(Readable.fromWeb(response.body as ReadableStream), createWriteStream(destination));
+}
+
 /** Verifica el SHA-256 del archivo descargado desde Drive antes de marcarlo válido. */
 export async function verifyDriveFile(input: {
-  account: ServiceAccount;
+  credential: DriveCredential;
   fileId: string;
   expectedSha256: string;
 }): Promise<boolean> {
-  const authorization = await authHeader(input.account, [DRIVE_SCOPE]);
+  const authorization = await authHeader(input.credential);
   const response = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(input.fileId)}?alt=media`,
+    driveUrl(`/drive/v3/files/${encodeURIComponent(input.fileId)}?alt=media`),
     { headers: { authorization }, signal: AbortSignal.timeout(300_000) }
   );
   if (!response.ok || !response.body) return false;
@@ -107,11 +131,11 @@ export async function verifyDriveFile(input: {
 
 /** Purga respaldos de Drive más antiguos que la retención acordada. */
 export async function pruneOldDriveBackups(input: {
-  account: ServiceAccount;
+  credential: DriveCredential;
   folderId: string;
   retentionDays: number;
 }): Promise<number> {
-  const authorization = await authHeader(input.account, [DRIVE_SCOPE]);
+  const authorization = await authHeader(input.credential);
   const cutoff = new Date(Date.now() - input.retentionDays * 86_400_000).toISOString();
   const query = `'${input.folderId.replace(/'/g, "")}' in parents and appProperties has { key='crmSaasBackup' and value='true' } and trashed = false and createdTime < '${cutoff}'`;
   const oldFiles: Array<{ id: string }> = [];
@@ -119,7 +143,7 @@ export async function pruneOldDriveBackups(input: {
   do {
     const params = new URLSearchParams({ q: query, fields: "nextPageToken,files(id)", pageSize: "100" });
     if (pageToken) params.set("pageToken", pageToken);
-    const list = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`, {
+    const list = await fetch(driveUrl(`/drive/v3/files?${params}`), {
       headers: { authorization }, signal: AbortSignal.timeout(30_000),
     });
     if (!list.ok) throw new Error("No se pudo aplicar la retención en Google Drive.");
@@ -129,7 +153,7 @@ export async function pruneOldDriveBackups(input: {
   } while (pageToken);
   let deleted = 0;
   for (const file of oldFiles) {
-    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}`, {
+    const res = await fetch(driveUrl(`/drive/v3/files/${encodeURIComponent(file.id)}`), {
       method: "DELETE",
       headers: { authorization },
       signal: AbortSignal.timeout(30_000),
@@ -141,13 +165,13 @@ export async function pruneOldDriveBackups(input: {
 
 /** Manifiesto en Google Sheets: solo metadatos, nunca el contenido del respaldo. */
 export async function appendBackupManifest(input: {
-  account: ServiceAccount;
+  credential: DriveCredential;
   spreadsheetId: string;
   row: Array<string | number>;
 }): Promise<number | null> {
-  const authorization = await authHeader(input.account, [SHEETS_SCOPE]);
+  const authorization = await authHeader(input.credential);
   const response = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(input.spreadsheetId)}/values/Backups!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+    sheetsUrl(`/${encodeURIComponent(input.spreadsheetId)}/values/Backups!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`),
     {
       method: "POST",
       headers: { authorization, "content-type": "application/json" },
@@ -162,65 +186,79 @@ export async function appendBackupManifest(input: {
   return match ? Number(match[1]) : null;
 }
 
-export type DriveSetupCheck = {
-  drive: boolean;
-  folder: boolean;
-  folderWritable: boolean;
-  sheet: boolean;
-  sheetWritable: boolean;
-  backupsTab: boolean;
-  detail: string;
-};
+export type DriveSetupCheck = { folder: boolean; sheet: boolean; detail: string };
 
-/** Verifica cuenta de servicio, carpeta, hoja y pestaña `Backups` antes de guardar. */
-export async function verifyDriveAccess(account: ServiceAccount, folderId: string, spreadsheetId: string): Promise<DriveSetupCheck> {
-  const [driveAuth, sheetsAuth] = await Promise.all([
-    authHeader(account, [DRIVE_SCOPE]),
-    authHeader(account, [SHEETS_SCOPE]),
-  ]);
-  const [folderRes, sheetFileRes, sheetRes] = await Promise.all([
-    fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}?fields=id,mimeType,capabilities(canAddChildren)`, {
-      headers: { authorization: driveAuth }, signal: AbortSignal.timeout(20_000),
-    }).catch(() => null),
-    fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=id,mimeType,capabilities(canEdit)`, {
-      headers: { authorization: driveAuth }, signal: AbortSignal.timeout(20_000),
-    }).catch(() => null),
-    fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=spreadsheetId,sheets(properties(title))`, {
-      headers: { authorization: sheetsAuth }, signal: AbortSignal.timeout(20_000),
-    }).catch(() => null),
-  ]);
-  const folderBody = folderRes?.ok
-    ? (await folderRes.json().catch(() => null)) as { mimeType?: string; capabilities?: { canAddChildren?: boolean } } | null
-    : null;
-  const sheetFileBody = sheetFileRes?.ok
-    ? (await sheetFileRes.json().catch(() => null)) as { mimeType?: string; capabilities?: { canEdit?: boolean } } | null
-    : null;
-  const sheetBody = sheetRes?.ok
-    ? (await sheetRes.json().catch(() => null)) as { spreadsheetId?: string; sheets?: Array<{ properties?: { title?: string } }> } | null
-    : null;
-  const folder = folderBody?.mimeType === "application/vnd.google-apps.folder";
-  const folderWritable = folder && folderBody?.capabilities?.canAddChildren === true;
-  const sheet = Boolean(sheetBody?.spreadsheetId);
-  const sheetWritable = sheetFileBody?.mimeType === "application/vnd.google-apps.spreadsheet" && sheetFileBody?.capabilities?.canEdit === true;
-  const backupsTab = Boolean(sheetBody?.sheets?.some((item) => item.properties?.title === "Backups"));
-  const detail = !folderRes?.ok
-    ? "No se pudo abrir la carpeta de Drive; compártela con el correo de la cuenta de servicio."
-    : !folder
-      ? "El ID indicado de Drive no es una carpeta."
-      : !folderBody?.capabilities?.canAddChildren
-        ? "La cuenta de servicio no tiene permiso para crear archivos dentro de la carpeta."
-      : !sheetRes?.ok
-        ? "No se pudo abrir la hoja de cálculo; compártela con el correo de la cuenta de servicio."
-        : !sheetWritable
-          ? "La cuenta de servicio no tiene permiso de edición sobre la hoja de cálculo."
-        : !backupsTab
-          ? "La hoja no tiene una pestaña llamada «Backups»."
-          : "Drive, carpeta, hoja y pestaña Backups verificados.";
-  return { drive: Boolean(folderRes?.ok && sheetFileRes?.ok), folder, folderWritable, sheet, sheetWritable, backupsTab, detail };
+/** Comprueba que la carpeta y la hoja sigan ahí y se puedan escribir. */
+export async function verifyDriveAccess(
+  credential: DriveCredential,
+  folderId: string,
+  spreadsheetId: string
+): Promise<DriveSetupCheck> {
+  const authorization = await authHeader(credential);
+  const usable = async (id: string, mimeType: string): Promise<boolean> => {
+    if (!id) return false;
+    const response = await fetch(
+      driveUrl(`/drive/v3/files/${encodeURIComponent(id)}?fields=mimeType,trashed,capabilities(canEdit)`),
+      { headers: { authorization }, signal: AbortSignal.timeout(20_000) }
+    );
+    if (response.status === 404) return false;
+    if (!response.ok) throw new Error("Google Drive no respondió a la comprobación. Intenta de nuevo.");
+    const file = (await response.json()) as { mimeType?: string; trashed?: boolean; capabilities?: { canEdit?: boolean } };
+    return file.mimeType === mimeType && !file.trashed && file.capabilities?.canEdit === true;
+  };
+  const [folder, sheet] = await Promise.all([usable(folderId, FOLDER_MIME), usable(spreadsheetId, SHEET_MIME)]);
+  const detail = !folder
+    ? "La carpeta de respaldos ya no está en tu Drive. Vuelve a conectar la cuenta para crearla."
+    : !sheet
+      ? "La hoja de respaldos ya no está en tu Drive. Vuelve a conectar la cuenta para crearla."
+      : "La carpeta y la hoja de respaldos funcionan.";
+  return { folder, sheet, detail };
 }
 
-export async function hashFile(path: string): Promise<string> {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-  return hash.digest("hex");
+async function createDriveFile(authorization: string, metadata: Record<string, unknown>): Promise<string> {
+  const response = await fetch(driveUrl("/drive/v3/files?fields=id"), {
+    method: "POST",
+    headers: { authorization, "content-type": "application/json" },
+    body: JSON.stringify(metadata),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const body = (await response.json().catch(() => null)) as { id?: string } | null;
+  if (!response.ok || !body?.id) {
+    throw new Error("No se pudo crear la carpeta de respaldos. Revisa que la API de Google Drive esté habilitada.");
+  }
+  return body.id;
+}
+
+/**
+ * Deja lista la carpeta y la hoja con la pestaña «Backups». Reutiliza las que ya
+ * existan para que reconectar la misma cuenta no reparta las copias en dos sitios.
+ */
+export async function ensureBackupDestination(
+  credential: DriveCredential,
+  current: { folderId: string; spreadsheetId: string }
+): Promise<{ folderId: string; spreadsheetId: string }> {
+  const authorization = await authHeader(credential);
+  const existing = await verifyDriveAccess(credential, current.folderId, current.spreadsheetId);
+  const folderId = existing.folder
+    ? current.folderId
+    : await createDriveFile(authorization, { name: "Respaldos del CRM", mimeType: FOLDER_MIME });
+  if (existing.sheet) return { folderId, spreadsheetId: current.spreadsheetId };
+
+  const spreadsheetId = await createDriveFile(authorization, {
+    name: "Registro de respaldos del CRM",
+    mimeType: SHEET_MIME,
+    parents: [folderId],
+  });
+  const sheetsUnavailable = "No se pudo preparar la hoja de respaldos. Revisa que la API de Google Sheets esté habilitada.";
+  const added = await fetch(sheetsUrl(`/${encodeURIComponent(spreadsheetId)}:batchUpdate`), {
+    method: "POST",
+    headers: { authorization, "content-type": "application/json" },
+    body: JSON.stringify({ requests: [{ addSheet: { properties: { title: "Backups", index: 0 } } }] }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!added.ok) throw new Error(sheetsUnavailable);
+  if ((await appendBackupManifest({ credential, spreadsheetId, row: MANIFEST_HEADER })) === null) {
+    throw new Error(sheetsUnavailable);
+  }
+  return { folderId, spreadsheetId };
 }
