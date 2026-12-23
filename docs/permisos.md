@@ -9,10 +9,13 @@ consulta: un permiso nunca permite cruzar tenants.
 | Área | owner | admin | member |
 | --- | --- | --- | --- |
 | Expedientes, contactos, conversaciones | leer y escribir | leer y escribir | solo registros asignados |
-| Catálogo | leer y escribir | leer y escribir | leer |
-| Cotizaciones | leer y escribir | leer y escribir | leer y escribir |
+| Catálogo | leer y escribir | leer y escribir | leer; edita solo lo asignado a esa persona |
+| Cotizaciones | leer y escribir | leer y escribir | solo las propias o de sus clientes |
 | Contratos, finanzas, gastos, cargos, broadcasts | leer y escribir | leer y escribir | sin acceso |
-| Settings | leer y escribir | leer y escribir | sin acceso |
+| Settings: equipo, empresa, marca | leer y escribir | leer y escribir | sin acceso |
+| Settings: credenciales, IA, webhooks, diagnóstico, módulos, tipo de inventario | leer y escribir | sin acceso | sin acceso |
+| Ofertas, créditos, citas, tareas | leer y escribir | leer y escribir | solo registros propios o de sus clientes |
+| Sucursales | leer y escribir | leer y escribir | leer |
 
 `src/lib/auth/permissions.ts` es la fuente de verdad. `withPermission()`
 devuelve `403` antes de ejecutar el handler. Para expedientes, contactos y
@@ -22,3 +25,35 @@ un resolver que compruebe la asignación); el valor por defecto es denegar.
 La prueba `tests/unit/b5-b6-regressions.test.ts` enumera las áreas sensibles y
 falla si aparece una ruta autenticada sin una declaración `withPermission`,
 salvo las excepciones explícitas de OAuth que no leen datos del tenant.
+
+`src/server/auth/advisor-scope.ts` define qué es «propio» para un asesor y lo
+usan listas, detalles, PDF y buscador. Una ruta nueva por id debe usar
+`withOwnRecord` o `canAccess`.
+
+## Asistente de Inicio y Copiloto
+
+El asistente usa los mismos permisos que las pantallas. Un `member` solo
+consulta y modifica los clientes que tiene asignados, y no recibe métricas del
+negocio, finanzas, rentas, expedientes ni proveedores
+(`ADVISOR_BLOCKED_SOURCES` en `src/server/copilot-context.ts`). Ante un nombre
+ausente, repetido o que la persona no escribió, el asistente pregunta y no
+cambia nada. Lo verifica `pnpm test:e2e:inicio`.
+
+## Cuentas y contraseñas
+
+- Cada persona cambia la suya en «Mi cuenta» (`/cuenta`, desde su avatar). Pide
+  la actual y cierra sus demás sesiones.
+- Quien la olvidó recibe una temporal desde Ajustes → Equipo. Un administrador
+  solo puede ponérsela a un asesor; el propietario, a cualquiera del equipo. No
+  se permite si esa persona también pertenece a otro negocio.
+- Con `AUTH_SMTP_*` configurado, `/recuperar` envía un enlace por correo. Es la
+  única salida para el propietario si pierde su contraseña.
+- Diez intentos fallidos bloquean una cuenta diez minutos, salvo en los
+  navegadores donde esa persona ya había entrado (cookie firmada `crm_device`).
+
+## Agenda
+
+Cada asesor tiene su propia agenda: dos pueden atender a la misma hora. Una cita
+sin responsable, como las que reserva el agente, ocupa a todo el negocio.
+
+`pnpm test:e2e:correcciones` verifica todo lo anterior contra la app.

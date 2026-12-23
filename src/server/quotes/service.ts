@@ -5,6 +5,7 @@
  * PDF con marca Zorro Tech y envío por WhatsApp/Instagram/Messenger o,
  * respondiendo dentro de su hilo, por correo.
  */
+import { mine } from "@/server/auth/advisor-scope";
 import { eq, and, desc, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -94,6 +95,9 @@ async function nextQuoteNumber(db: any, organizationId: string): Promise<string>
   return "COT-0001";
 }
 
+/** 100 mil millones de pesos: tope de cordura, muy lejos del límite de la columna. */
+const MAX_QUOTE_CENTS = 10_000_000_000_000;
+
 /** Calcular totales de una cotización */
 function calculateTotals(items: QuoteInput["items"], input: {
   discountType?: "fixed" | "percentage" | null;
@@ -102,7 +106,7 @@ function calculateTotals(items: QuoteInput["items"], input: {
 }): { subtotal: number; discountAmount: number; taxAmount: number; total: number } {
   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   if (input.discountType === "percentage" && (input.discountValue ?? 0) > 100) throw new Error("El descuento no puede superar el 100%");
-  if (!Number.isSafeInteger(subtotal) || subtotal > 1800000000) throw new Error("Importe fuera de rango");
+  if (!Number.isSafeInteger(subtotal) || subtotal > MAX_QUOTE_CENTS) throw new Error("El importe de la cotización es demasiado grande");
 
   let discountAmount = 0;
   if (input.discountType === "fixed" && input.discountValue) {
@@ -819,10 +823,11 @@ export async function changeQuoteStatus(
 /** Listar cotizaciones de una organización */
 export async function listQuotes(
   organizationId: string,
-  opts?: { status?: string; limit?: number; offset?: number; archived?: boolean }
+  opts?: { status?: string; limit?: number; offset?: number; archived?: boolean; advisorId?: string | null }
 ) {
   const db = getDb();
   const conditions = [scoped(schema.quote.organizationId, organizationId)];
+  if (opts?.advisorId) conditions.push(mine.quote(opts.advisorId));
   if (opts?.status) {
     conditions.push(eq(schema.quote.status, opts.status));
   }
@@ -898,7 +903,7 @@ export async function listQuotes(
  * Une el nombre del contacto para armar "COT-0042 — María López", el
  * identificador que se usa como nombre del proyecto.
  */
-export async function listQuotesForProjectLink(organizationId: string, limit = 100) {
+export async function listQuotesForProjectLink(organizationId: string, limit = 100, advisorId: string | null = null) {
   const db = getDb();
   const rows = await db
     .select({
@@ -920,7 +925,7 @@ export async function listQuotesForProjectLink(organizationId: string, limit = 1
     )
     .where(
       and(
-        scoped(schema.quote.organizationId, organizationId),
+        scoped(schema.quote.organizationId, organizationId, advisorId ? mine.quote(advisorId) : undefined),
         sql`${schema.quote.archivedAt} IS NULL`,
         sql`NOT EXISTS (SELECT 1 FROM project_quote pq WHERE pq.organization_id = ${organizationId} AND pq.quote_id = ${schema.quote.id})`
       )

@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { advisorPortalSlug, normalizeWebsiteOrigin, normalizeWhatsappNumber } from "@/lib/advisor-portal";
@@ -64,7 +65,7 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
   try {
     websiteOrigin = body.data.websiteOrigin ? normalizeWebsiteOrigin(body.data.websiteOrigin) : "";
   } catch (error) {
-    return Response.json({ error: { code: "invalid_site", message: error instanceof Error ? error.message : "Dominio web no válido." } }, { status: 422 });
+    return Response.json({ error: { code: "invalid_site", message: publicMessage(error, "Dominio web no válido.") } }, { status: 422 });
   }
   try {
     await validateProjectMember(session.organizationId, body.data.userId);

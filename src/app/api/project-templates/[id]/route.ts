@@ -1,4 +1,4 @@
-import { apiError, withAuth, withOwner, parseBody } from "@/lib/api";
+import { apiError, withAuth, withAdmin, parseBody } from "@/lib/api";
 import { projectTemplateInputSchema, type ProjectTemplateInput } from "@/lib/project-templates";
 import {
   deleteProjectTemplate,
@@ -18,7 +18,7 @@ export const GET = withAuth(async (session, _req, { params }) => {
 });
 
 /** PUT — editar pasos/campos/seguimientos de una plantilla. */
-export const PUT = withOwner(async (session, req: Request, { params }) => {
+export const PUT = withAdmin(async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, projectTemplateInputSchema);
   if (!body.ok) return body.response;
@@ -36,7 +36,7 @@ export const PUT = withOwner(async (session, req: Request, { params }) => {
 });
 
 /** DELETE — borrado lógico; los proyectos ya creados conservan su copia. */
-export const DELETE = withOwner(async (session, _req, { params }) => {
+export const DELETE = withAdmin(async (session, _req, { params }) => {
   const { id } = await params;
   try {
     await deleteProjectTemplate(session.organizationId, id);

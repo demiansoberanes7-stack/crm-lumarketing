@@ -1,5 +1,6 @@
+import { withOwnRecord } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError } from "@/lib/api";
 import { addPropertyOfferEvent } from "@/server/offers/service";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ const eventSchema = z.object({
   message: z.string().trim().max(4000).nullable().optional(),
 });
 
-export const POST = withAuth(async (session, req: Request, ctx: Params) => {
+export const POST = withOwnRecord("offer", "Oferta no encontrada.", async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await eventSchema.safeParseAsync(await req.json().catch(() => null));
   if (!body.success) return apiError(422, "invalid_offer_event", "Evento o monto de negociación inválido.");

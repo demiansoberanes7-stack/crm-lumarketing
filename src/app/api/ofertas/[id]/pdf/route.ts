@@ -1,5 +1,6 @@
+import { withOwnRecord } from "@/server/auth/advisor-scope";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError } from "@/lib/api";
 import { pdfInkOn } from "@/lib/branding";
 import { formatMoneyCents } from "@/lib/money";
 import { getBusinessSettings } from "@/server/business-settings";
@@ -47,7 +48,7 @@ function drawWrapped(page: PDFPage, text: string, font: PDFFont, x: number, y: n
   return y - lines.length * (size + 4);
 }
 
-export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
+export const GET = withOwnRecord("offer", "Oferta no encontrada.", async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   try {
     const offer = await getPropertyOffer(session.organizationId, id);

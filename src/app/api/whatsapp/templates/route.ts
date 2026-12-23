@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { apiError, withAuth } from "@/lib/api";
 import { whatsappProvider } from "@/server/whatsapp/provider";
 import { listWhatsappTemplates } from "@/server/whatsapp/templates";
@@ -15,7 +16,7 @@ export const GET = withAuth(async (session) => {
     return Response.json({ provider, templates });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "No se pudieron leer las plantillas";
+      publicMessage(error, "No se pudieron leer las plantillas");
     return apiError(422, "template_provider", message);
   }
 });

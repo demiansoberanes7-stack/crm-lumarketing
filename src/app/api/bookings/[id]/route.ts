@@ -1,5 +1,6 @@
+import { contactExists, withOwnRecord } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import {
   cancelBooking,
@@ -40,7 +41,7 @@ const patchSchema = z.discriminatedUnion("action", [
  * 015 — Reprogramar, cancelar (idempotente), marcar el resultado, reintentar el
  * enlace que el proveedor no entregó y editar los campos de la cita.
  */
-export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
+export const PATCH = withOwnRecord("booking", "Cita no encontrada", async (session, req: Request, ctx: Params) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
@@ -83,6 +84,9 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
         });
       }
       case "update": {
+        if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
+          return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
+        }
         const result = await updateBooking({
           organizationId: session.organizationId,
           bookingId: id,
@@ -102,7 +106,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
 });
 
 /** DELETE — retirar la cita del CRM y su evento externo cuando exista. */
-export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
+export const DELETE = withOwnRecord("booking", "Cita no encontrada", async (session, _req: Request, ctx: Params) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
   const { id } = await ctx.params;
   try {

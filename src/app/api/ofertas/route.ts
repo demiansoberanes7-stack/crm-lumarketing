@@ -1,3 +1,5 @@
+import { publicMessage } from "@/lib/public-error";
+import { advisorId, canAccess } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, withAuth } from "@/lib/api";
 import { createPropertyOffer, listPropertyOffers } from "@/server/offers/service";
@@ -5,7 +7,7 @@ import { createPropertyOffer, listPropertyOffers } from "@/server/offers/service
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session) => {
-  return Response.json({ offers: await listPropertyOffers(session.organizationId) });
+  return Response.json({ offers: await listPropertyOffers(session.organizationId, advisorId(session)) });
 });
 
 const createSchema = z.object({
@@ -18,14 +20,18 @@ const createSchema = z.object({
 export const POST = withAuth(async (session, req: Request) => {
   const body = await createSchema.safeParseAsync(await req.json().catch(() => null));
   if (!body.success) return apiError(422, "invalid_offer", "Revisa cliente y propiedad de la oferta.");
+  if (!(await canAccess(session, "contact", body.data.contactId)) || !(await canAccess(session, "visibleProduct", body.data.propertyId))) {
+    return apiError(422, "invalid_offer", "Selecciona un cliente y una propiedad que tengas disponibles.");
+  }
   try {
     const offer = await createPropertyOffer({
       organizationId: session.organizationId,
       actorUserId: session.userId,
       ...body.data,
+      ...(advisorId(session) ? { advisorUserId: session.userId } : {}),
     });
     return Response.json({ ok: true, ...offer }, { status: 201 });
   } catch (error) {
-    return apiError(422, "invalid_offer", error instanceof Error ? error.message : "No se pudo crear la oferta.");
+    return apiError(422, "invalid_offer", publicMessage(error, "No se pudo crear la oferta."));
   }
 });

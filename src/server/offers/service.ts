@@ -1,3 +1,4 @@
+import { mine } from "@/server/auth/advisor-scope";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -35,7 +36,7 @@ export async function linkedContactsForProperties(organizationId: string, proper
   return linked;
 }
 
-export async function listPropertyOffers(organizationId: string) {
+export async function listPropertyOffers(organizationId: string, advisorUserId: string | null = null) {
   await ensurePropertyOffersSchema();
   await ensureCatalogFichaSchema();
   const rows = await getDb()
@@ -57,7 +58,7 @@ export async function listPropertyOffers(organizationId: string) {
       eq(schema.catalogProduct.organizationId, organizationId)
     ))
     .leftJoin(schema.user, eq(schema.user.id, schema.propertyOffer.advisorUserId))
-    .where(scoped(schema.propertyOffer.organizationId, organizationId))
+    .where(scoped(schema.propertyOffer.organizationId, organizationId, advisorUserId ? mine.offer(advisorUserId) : undefined))
     .orderBy(desc(schema.propertyOffer.updatedAt))
     .limit(200);
   return rows.map(({ offer, contactName, contactSince, propertyName, propertyCharacteristics, advisorName }) => ({

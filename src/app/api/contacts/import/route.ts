@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, withAuth } from "@/lib/api";
@@ -151,7 +152,7 @@ export const POST = withAuth(async (session, req: Request) => {
       imported++;
     } catch (err) {
       skipped++;
-      errors.push({ row: i + 2, message: err instanceof Error ? err.message : "Error al insertar" });
+      errors.push({ row: i + 2, message: publicMessage(err, "Error al insertar") });
     }
   }
 

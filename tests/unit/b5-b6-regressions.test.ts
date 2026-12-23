@@ -9,7 +9,7 @@ import {
   type Permission,
 } from "@/lib/auth/permissions";
 
-const root = fileURLToPath(new URL("../../src/app/api/", import.meta.url));
+const root = fileURLToPath(new URL("../../src/app/api/", import.meta.url)).replace(/\/$/, "");
 const sensitiveAreas = [
   "expedientes",
   "contratos",
@@ -43,7 +43,7 @@ describe("B5: permisos por rol", () => {
       .filter((file) => sensitiveAreas.some((area) => file.includes(`/api/${area}/`)))
       .filter((file) => {
         const source = readFileSync(file, "utf8");
-        const route = file.slice(root.length).replace(/\/route\.ts$/, "");
+        const route = file.slice(root.length + 1).replace(/\/route\.ts$/, "");
         return source.includes("withAuth(") &&
           !source.includes("withPermission(") &&
           !PERMISSION_ROUTE_EXCEPTIONS.has(route);

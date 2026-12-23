@@ -512,7 +512,10 @@ try {
   }
   check("eliminar tarea", (await api(`${taskBase}/${taskId}`, "DELETE")).status === 200);
   check("tarea eliminada ya no aparece", !(await api(taskBase)).data.tasks.some((t) => t.id === taskId));
-  const noteCreated = await api(`/api/contacts/${customerId}/notes`, "POST", { body: `Nota de limpieza ${suffix}` });
+  // Las notas aceptan imágenes, así que viajan como formulario.
+  const noteForm = new FormData();
+  noteForm.set("body", `Nota de limpieza ${suffix}`);
+  const noteCreated = await fetch(`${base}/api/contacts/${customerId}/notes`, { method: "POST", headers: { origin: base, cookie }, body: noteForm });
   check("crear nota para prueba de limpieza", noteCreated.status === 201);
   const cleanupTables = [
     "contacts", "contactNotes", "messages", "conversations", "leads", "leadStageEvents",
@@ -524,9 +527,22 @@ try {
     allDates: true, tables: cleanupTables,
   });
   check("vista previa de limpieza acepta todo el historial", fullHistoryPreview.status === 200 && fullHistoryPreview.data.counts.contacts >= 1);
-  const fullHistoryDelete = await api("/api/admin/data-cleanup", "POST", {
+  const cleanupRequest = {
     allDates: true, tables: cleanupTables,
-  });
+    confirmations: ["DELETE_DATABASE_RECORDS", "ACCEPT_CASCADE_DELETE", "ACCEPT_IRREVERSIBLE_DELETE"],
+  };
+  // Sin un respaldo con restauración probada, la limpieza se niega y no borra nada.
+  await sql`DELETE FROM saas_backup_run`;
+  const cleanupWithoutBackup = await api("/api/admin/data-cleanup", "POST", cleanupRequest);
+  check("limpieza sin respaldo verificado se bloquea", cleanupWithoutBackup.status === 409 && cleanupWithoutBackup.data.error.code === "verified_backup_required");
+  check("limpieza bloqueada conserva los clientes", (await api("/api/contacts")).data.contacts.some((contact) => contact.id === customerId));
+  // Respaldo simulado: esta base está aislada y no sale a Google.
+  await sql`INSERT INTO saas_backup_config (id, owner_user_id, drive_folder_id, spreadsheet_id, enabled, updated_at)
+    VALUES ('default', ${auth.data.user.id}, 'e2e', 'e2e', true, now() AT TIME ZONE 'UTC' - interval '1 hour')
+    ON CONFLICT (id) DO UPDATE SET enabled = true, updated_at = excluded.updated_at`;
+  await sql`INSERT INTO saas_backup_run (id, kind, status, drive_file_id, verified_at, restore_tested_at)
+    VALUES ('e2e_backup', 'manual', 'restore_tested', 'e2e', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC')`;
+  const fullHistoryDelete = await api("/api/admin/data-cleanup", "POST", cleanupRequest);
   check("limpieza elimina todos los clientes sin fecha límite", fullHistoryDelete.status === 200 && fullHistoryDelete.data.deleted >= 1);
   check("los clientes eliminados desaparecen de la cartera", !(await api("/api/contacts")).data.contacts.some((contact) => contact.id === customerId));
   console.log(`Proyectos y tareas: ${checks}/${checks} comprobaciones correctas`);

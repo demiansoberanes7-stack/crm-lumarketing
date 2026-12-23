@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { parseBody, withPermission, apiError } from "@/lib/api";
 import { canManageTeam } from "@/lib/auth/team-roles";
@@ -46,7 +47,7 @@ export const POST = withPermission("charges:access", async (session, req: Reques
   );
 
   return Response.json({ ok: true, paymentId: id }, { status: 201 });
-  } catch (e) { return apiError(422, "payment_failed", e instanceof Error ? e.message : "No se pudo registrar el pago"); }
+  } catch (e) { return apiError(422, "payment_failed", publicMessage(e, "No se pudo registrar el pago")); }
 });
 
 /** DELETE — remove a payment and recalculate the linked receivable for admins. */

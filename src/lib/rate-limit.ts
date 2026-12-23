@@ -5,7 +5,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 
 type Bucket = number[]; // timestamps (ms) de los intentos
@@ -53,14 +53,28 @@ export const AUTH_RATE_LIMIT = { windowMs: 10 * 60 * 1000, max: 10 };
  * A quién se le cuentan los intentos: a la IP, si el proxy la entrega
  * (`TRUST_PROXY_HEADERS`). Sin ella todas las visitas parecen la misma, y contar
  * juntas dejaba fuera a TODOS los negocios tras diez intentos de cualquiera; el
- * login se cuenta entonces por cuenta. El registro conserva el límite común: ahí
+ * login se cuenta entonces por cuenta. Eso permitía a un extraño dejar fuera a
+ * otra persona fallando diez veces con su correo: quien ya entró antes desde ese
+ * navegador (`device`, cookie firmada) lleva su propia cuenta. El registro conserva el límite común: ahí
  * cada intento trae un correo distinto y contarlo por correo no limitaría nada.
  */
-export function authRateLimitKey(path: string, ip: string, email: unknown): string {
-  if (ip !== "unknown" || path !== "/sign-in/email" || typeof email !== "string") return `${path}:${ip}`;
-  // Con hash: la tabla de límites no tiene por qué guardar correos.
-  const account = createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
-  return `${path}:account:${account}`;
+export function authRateLimitKey(path: string, ip: string, email: unknown, device?: string | null): string {
+  if (path !== "/sign-in/email" || typeof email !== "string") return `${path}:${ip}`;
+  const account = accountHash(email);
+  if (device?.startsWith(`${account}.`)) return `${path}:device:${device}`;
+  return ip !== "unknown" ? `${path}:${ip}` : `${path}:account:${account}`;
+}
+
+/** Con hash: ni la tabla de límites ni la cookie tienen por qué guardar correos. */
+export function accountHash(email: string): string {
+  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+}
+
+/** Vuelve a cero los intentos de una cuenta: le acaban de poner contraseña nueva. */
+export async function clearLoginAttempts(email: string): Promise<void> {
+  await getDb()
+    .delete(schema.rateLimitBucket)
+    .where(eq(schema.rateLimitBucket.key, authRateLimitKey("/sign-in/email", "unknown", email)));
 }
 
 export async function checkDistributedRateLimit(

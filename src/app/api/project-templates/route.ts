@@ -1,4 +1,5 @@
-import { withAuth, withOwner, parseBody } from "@/lib/api";
+import { canManageTeam } from "@/lib/auth/team-roles";
+import { withAuth, withAdmin, parseBody } from "@/lib/api";
 import { projectTemplateInputSchema, type ProjectTemplateInput } from "@/lib/project-templates";
 import {
   createProjectTemplate,
@@ -14,11 +15,11 @@ export const dynamic = "force-dynamic";
  */
 export const GET = withAuth(async (session) => {
   const templates = await listProjectTemplates(session.organizationId);
-  return Response.json({ templates, canManage: session.role === "owner" });
+  return Response.json({ templates, canManage: canManageTeam(session.role) });
 });
 
 /** POST — crear una plantilla personalizada (hasta 20 por negocio). */
-export const POST = withOwner(async (session, req: Request) => {
+export const POST = withAdmin(async (session, req: Request) => {
   const body = await parseBody(req, projectTemplateInputSchema);
   if (!body.ok) return body.response;
 

@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { cookies } from "next/headers";
 import { withOwner } from "@/lib/api";
 import { getEnv } from "@/lib/env";
@@ -34,6 +35,6 @@ export const GET = withOwner(async (session, req: Request) => {
     await connectGoogleDrive(session.userId, await exchangeBackupAuthCode(pending, code));
     return finish("ok");
   } catch (cause) {
-    return finish(cause instanceof Error ? cause.message : "No se pudo conectar Google Drive.");
+    return finish(publicMessage(cause, "No se pudo conectar Google Drive."));
   }
 });

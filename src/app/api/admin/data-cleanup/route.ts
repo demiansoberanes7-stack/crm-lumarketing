@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { unlink } from "node:fs/promises";
 import { gte, lte, and, eq, lt } from "drizzle-orm";
@@ -66,7 +67,7 @@ export const POST = withOwner(async (session, req: Request) => {
     await requireVerifiedBackupBeforeCleanup();
   } catch (error) {
     return Response.json(
-      { error: { code: "verified_backup_required", message: error instanceof Error ? error.message : "Se requiere un respaldo verificado antes de limpiar." } },
+      { error: { code: "verified_backup_required", message: publicMessage(error, "Se requiere un respaldo verificado antes de limpiar.") } },
       { status: 409 }
     );
   }

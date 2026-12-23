@@ -158,10 +158,17 @@ export function problemasFlujo(flow: AutomationFlow): string[] {
   return problemas;
 }
 
+const PANELS = [
+  { id: "blocks", label: "Bloques" },
+  { id: "canvas", label: "Lienzo" },
+  { id: "config", label: "Configurar" },
+] as const;
+
 export function AutomationFlowsClient() {
   const [flow, setFlow] = useState<AutomationFlow>(emptyFlow);
   const [flows, setFlows] = useState<AutomationFlow[]>([]);
   const [selectedId, setSelectedId] = useState<string>("action-1");
+  const [panel, setPanel] = useState<(typeof PANELS)[number]["id"]>("canvas");
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [wire, setWire] = useState<{ from: string; x: number; y: number } | null>(null);
   const [simulacion, setSimulacion] = useState<Simulacion | null>(null);
@@ -240,6 +247,7 @@ export function AutomationFlowsClient() {
     return () => clearTimeout(temporizador);
   }, [simulacion]);
 
+  // En pantallas angostas no caben las tres columnas: se muestra una a la vez.
   function addNode(item: (typeof PALETTE)[number]) {
     const id = `${item.subtype}_${Date.now().toString(36)}`;
     const node: FlowNode = {
@@ -253,6 +261,7 @@ export function AutomationFlowsClient() {
     };
     setFlow((current) => acomodar({ ...current, nodes: [...current.nodes, node] }));
     setSelectedId(id);
+    setPanel("config");
   }
 
   function updateNode(patch: Partial<FlowNode>) {
@@ -431,12 +440,12 @@ export function AutomationFlowsClient() {
           {flow.enabled ? "Activo" : "Pausado"}
         </Button>
         <Button size="sm" disabled={saving} onClick={() => void save()}><Save className="mr-1 h-4 w-4" /> Guardar</Button>
-        <div className="ml-auto flex items-center gap-2">
-          <select value={testConversationId} onChange={(event) => setTestConversationId(event.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+        <div className="flex w-full flex-wrap items-center gap-2 lg:ml-auto lg:w-auto">
+          <select value={testConversationId} onChange={(event) => setTestConversationId(event.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm lg:flex-none">
             <option value="">Chat de prueba…</option>
             {conversations.map((item) => <option key={item.id} value={item.id}>{item.contact.name}</option>)}
           </select>
-          <Input value={testMessage} onChange={(event) => setTestMessage(event.target.value)} className="w-56" aria-label="Mensaje de prueba" />
+          <Input value={testMessage} onChange={(event) => setTestMessage(event.target.value)} className="min-w-0 flex-1 lg:w-56 lg:flex-none" aria-label="Mensaje de prueba" />
           <Button size="sm" variant="secondary" disabled={(!stageTrigger && !testConversationId) || !testMessage.trim()} onClick={() => void test()}><Play className="mr-1 h-4 w-4" /> Probar</Button>
         </div>
       </header>
@@ -444,8 +453,16 @@ export function AutomationFlowsClient() {
       {message && <p role="status" className="mx-4 mt-2 rounded-md border border-success-soft bg-success-tint px-3 py-2 text-xs text-success-text">{message}</p>}
       {error && <p role="alert" className="mx-4 mt-2 rounded-md border border-danger-soft bg-danger-tint px-3 py-2 text-xs text-danger-text">{error}</p>}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)_280px]">
-        <aside className="space-y-3 overflow-y-auto border-r p-3">
+      <div role="group" aria-label="Vista del editor" className="flex gap-1 border-b p-2 lg:hidden">
+        {PANELS.map((item) => (
+          <Button key={item.id} size="sm" className="flex-1" variant={panel === item.id ? "default" : "outline"} aria-pressed={panel === item.id} onClick={() => setPanel(item.id)}>
+            {item.label}
+          </Button>
+        ))}
+      </div>
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)_280px]">
+        <aside className={cn("space-y-3 overflow-y-auto border-r p-3 lg:block", panel !== "blocks" && "hidden")}>
           <p className="text-xs font-semibold uppercase text-text-3">Bloques</p>
           {CATEGORIAS.map((categoria) => (
             <div key={categoria.type} className="space-y-2">
@@ -466,7 +483,7 @@ export function AutomationFlowsClient() {
            <p className="pt-3 text-xs font-semibold uppercase text-text-3">Flujos guardados</p>
            {flows.length === 0 ? <p className="text-xs text-text-3">Sin flujos guardados.</p> : flows.map((item) => (
              <div key={item.id} className="rounded-lg border bg-card p-2 text-xs">
-               <button type="button" className="w-full truncate text-left font-medium" onClick={() => { setFlow(acomodar(item)); setSelectedId(item.nodes[0]?.id ?? ""); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}>{item.name}</button>
+               <button type="button" className="w-full truncate text-left font-medium" onClick={() => { setFlow(acomodar(item)); setSelectedId(item.nodes[0]?.id ?? ""); setPanel("canvas"); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}>{item.name}</button>
                <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-text-3">
                  <span>{item.updatedAt ? `Actualizado ${executionDate(item.updatedAt)}` : "Sin fecha de actualización"}</span>
                  <span className={item.enabled ? "text-success-text" : "text-text-3"}>{item.enabled ? "Activo" : "Pausado"}</span>
@@ -476,7 +493,7 @@ export function AutomationFlowsClient() {
           ))}
         </aside>
 
-        <div className="flex min-h-0 flex-col overflow-hidden">
+        <div className={cn("min-h-0 flex-col overflow-hidden lg:flex", panel === "canvas" ? "flex" : "hidden")}>
           <div className="shrink-0 border-b bg-card px-3 py-2 text-xs text-text-3">
             {wire
               ? "Suelta sobre la entrada del nodo destino"
@@ -571,7 +588,7 @@ export function AutomationFlowsClient() {
           </div>
         </div>
 
-        <aside className="overflow-y-auto border-l p-3">
+        <aside className={cn("overflow-y-auto border-l p-3 lg:block", panel !== "config" && "hidden")}>
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm">Configurar nodo</CardTitle></CardHeader>
             <CardContent className="space-y-3">

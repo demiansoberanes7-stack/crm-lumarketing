@@ -1,3 +1,5 @@
+import { publicMessage } from "@/lib/public-error";
+import { canAccess, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getQuote, updateQuote, archiveQuote, unarchiveQuote, deleteQuote } from "@/server/quotes/service";
@@ -8,6 +10,7 @@ export const dynamic = "force-dynamic";
 /** GET — obtener cotización con items */
 export const GET = withPermission("quotes:access", async (session, _req, { params }) => {
   const { id } = await params;
+  if (!(await canAccess(session, "quote", id))) return apiError(404, "not_found", "Cotización no encontrada");
   const quote = await getQuote(session.organizationId, id);
   if (!quote) return apiError(404, "not_found", "Cotización no encontrada");
   return Response.json({ quote });
@@ -37,9 +40,13 @@ const patchSchema = z.object({
 /** PATCH — actualizar cotización (solo draft) */
 export const PATCH = withPermission("quotes:access", async (session, req: Request, { params }) => {
   const { id } = await params;
+  if (!(await canAccess(session, "quote", id))) return apiError(404, "not_found", "Cotización no encontrada");
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
+  if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
+    return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
+  }
   try {
     const input: Record<string, unknown> = {};
     if (body.data.contactId !== undefined) input.contactId = body.data.contactId;
@@ -62,7 +69,7 @@ export const PATCH = withPermission("quotes:access", async (session, req: Reques
     await updateQuote(session.organizationId, id, input as import("@/server/quotes/service").QuoteInput);
     return Response.json({ ok: true });
   } catch (err) {
-    return apiError(400, "update_failed", String(err));
+    return apiError(400, "update_failed", publicMessage(err, "No se pudo guardar la cotización."));
   }
 });
 
@@ -71,6 +78,7 @@ const actionSchema = z.object({ action: z.enum(["archive", "unarchive", "delete"
 /** POST — archive / unarchive / delete a quote */
 export const POST = withPermission("quotes:access", async (session, req: Request, { params }) => {
   const { id } = await params;
+  if (!(await canAccess(session, "quote", id))) return apiError(404, "not_found", "Cotización no encontrada");
   const body = await parseBody(req, actionSchema);
   if (!body.ok) return body.response;
 
@@ -91,6 +99,6 @@ export const POST = withPermission("quotes:access", async (session, req: Request
     if (err instanceof ProjectError && typeof err.status === "number") {
       return apiError(err.status, "action_failed", err.message);
     }
-    return apiError(400, "action_failed", String(err));
+    return apiError(400, "action_failed", publicMessage(err, "No se pudo completar la acción."));
   }
 });

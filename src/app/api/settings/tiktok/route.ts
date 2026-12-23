@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { apiError, parseBody, withOwner } from "@/lib/api";
 import {
@@ -64,7 +65,7 @@ export const PUT = withOwner(async (session, req: Request) => {
       webhookSecret: data.webhookSecret ?? null,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido al guardar";
+    const message = publicMessage(err, "Error desconocido al guardar");
     return apiError(500, "save_failed", `No se pudieron guardar las credenciales de TikTok: ${message}`);
   }
 

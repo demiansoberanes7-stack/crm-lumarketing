@@ -127,6 +127,7 @@ function channelLabel(channels: ChannelOption[], id: AutomationChannel): string 
 }
 
 export function AutomationsClient() {
+  const [rulesUnreadable, setRulesUnreadable] = useState(false);
   const [rules, setRules] = useState<AutomationRule[]>(PRESET_RULES);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<AutomationRule>>({});
@@ -170,6 +171,7 @@ export function AutomationsClient() {
     fetch("/api/automations/rules")
       .then(r => r.ok ? r.json() : null)
       .then(d => {
+        setRulesUnreadable(d?.unreadable === true);
         if (d?.rules && Array.isArray(d.rules)) {
           // Merge preset with db rules
           const mergedRules = PRESET_RULES.map(pr => {
@@ -221,6 +223,7 @@ export function AutomationsClient() {
         setSaveError(data?.error?.message ?? "No se pudieron guardar las reglas.");
         return false;
       }
+      setRulesUnreadable(false);
       void refetchMetrics();
       return true;
     } catch {
@@ -339,6 +342,17 @@ export function AutomationsClient() {
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Reglas de automatización
           </h2>
+          {rulesUnreadable && (
+            <div role="alert" className="mb-3 space-y-2 rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">
+              <p>
+                Tus reglas guardadas no se pueden leer porque cambió la llave de cifrado del sistema, así que
+                ninguna se está ejecutando. Abajo ves las de fábrica: revisa textos y tiempos, y guárdalas.
+              </p>
+              <Button size="sm" variant="outline" disabled={savingRules} onClick={() => void persistRules(rules)}>
+                Guardar estas reglas
+              </Button>
+            </div>
+          )}
           {saveError && <p role="alert" className="mb-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
           <div className="space-y-4">
             {rules.map((rule) => (

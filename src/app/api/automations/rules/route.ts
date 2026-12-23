@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const GET = withOwner(async (session) => {
   const integration = await getIntegration(session.organizationId, "automation_rules");
   const rules = integration?.credentials?.rules;
-  return NextResponse.json({ rules: Array.isArray(rules) ? rules : null });
+  return NextResponse.json({ rules: Array.isArray(rules) ? rules : null, unreadable: integration?.unreadable ?? false });
 });
 
 export const POST = withOwner(async (session, req: Request) => {

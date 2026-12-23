@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ADVISOR_SETTINGS_MODULES, navItemForPath, roleCanSee, type NavPreferences } from "@/config/nav";
+import { ADVISOR_SETTINGS_MODULES, navItemForPath, roleCanOpen, roleCanSee, type NavPreferences } from "@/config/nav";
 
 /** Bloquea el contenido de un módulo restringido aunque se escriba la URL. */
 export function ModuleAccessGate({
@@ -25,6 +25,17 @@ export function ModuleAccessGate({
       !navPreferences.hidden.includes(settingsModule.href) &&
       roleCanSee(role, navPreferences.roleVisibility[settingsModule.href] ?? "admin")
     : true;
+  if (settingsEnabled && !roleCanOpen(role, pathname, navPreferences, agenda)) {
+    return (
+      <section className="mx-auto flex h-full max-w-lg flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="text-lg font-semibold">Pantalla no disponible para tu rol</h1>
+        <p className="text-sm text-text-2">Esta configuración la administra el propietario del negocio.</p>
+        <Link href="/inicio" className="rounded-md border border-border px-4 py-2 text-sm font-semibold hover:bg-accent">
+          Ir al inicio
+        </Link>
+      </section>
+    );
+  }
   const visibility = navModule && navModule.href !== "/settings"
     ? navPreferences.roleVisibility[navModule.href]
     : undefined;

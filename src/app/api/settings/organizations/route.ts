@@ -1,12 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { apiError, parseBody, withOwner } from "@/lib/api";
+import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getAuth } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withOwner(async (session) => {
+export const GET = withAuth(async (session) => {
   // Memberships are user-owned routing data, so this intentionally spans the
   // user's organizations instead of applying the active-tenant filter.
   const rows = await getDb()

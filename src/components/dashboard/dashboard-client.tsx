@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { zonedDateInput } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
@@ -239,7 +240,7 @@ export function DashboardClient({ userName }: { userName: string }) {
         <div className="min-w-0">
           <p className="kicker">Inicio</p>
           <p className="truncate text-[12.5px] text-text-2">
-            {data.period} · {data.range.from.slice(0, 10)} a {data.range.to.slice(0, 10)} (UTC) · {currency}
+            {data.period} · {zonedDateInput(new Date(data.range.from), data.range.timezone)} a {zonedDateInput(new Date(data.range.to), data.range.timezone)} · {currency}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

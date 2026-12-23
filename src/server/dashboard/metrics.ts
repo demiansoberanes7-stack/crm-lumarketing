@@ -1,4 +1,5 @@
 import { zonedDateInput } from "@/lib/dates";
+import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
 import type { schema } from "@/lib/db";
 
 export type DashboardInput = {
@@ -35,10 +36,11 @@ export type LeadAttentionSalesMetrics = {
   avgDaysByStage: { name: string; avg_days: number; records: number; approximate_records: number }[];
 };
 const DAY = 86400000;
-export function dashboardRange(period: string, now = new Date()) {
+/** Días completos del calendario del negocio (`timezone`), hoy incluido. */
+export function dashboardRange(period: string, now = new Date(), timezone = "UTC") {
   const days = ({ "7d": 7, "30d": 30, "90d": 90, "1y": 365 } as Record<string, number>)[period] ?? 30;
-  // Calendar days in UTC, including today up to the captured instant.
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - (days - 1) * DAY);
+  const firstDay = addDaysISO(dayIsoInTz(now, timezone), 1 - days);
+  const from = zonedWallClockToUtc(firstDay, "00:00", timezone) ?? new Date(`${firstDay}T00:00:00Z`);
   return { from, to: now, label: `Últimos ${days} días` };
 }
 export function weekKey(d: Date) {

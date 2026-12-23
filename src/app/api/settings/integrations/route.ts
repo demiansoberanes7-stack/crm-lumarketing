@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { and, count, desc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
@@ -222,7 +223,7 @@ export const POST = withPermission("settings:access", async (session, req: Reque
   try {
     site = parseDomain(body.data.siteUrl);
   } catch (err) {
-    return apiError(422, "invalid_site", err instanceof Error ? err.message : "Dominio inválido");
+    return apiError(422, "invalid_site", publicMessage(err, "Dominio inválido"));
   }
   const creds = await createCredentials();
   const id = newId("connectIntegration");
@@ -301,7 +302,7 @@ export const PATCH = withPermission("settings:access", async (session, req: Requ
         set.webhookSecretTag = null;
       }
     }
-    catch (err) { return apiError(422, "invalid_site", err instanceof Error ? err.message : "Dominio inválido"); }
+    catch (err) { return apiError(422, "invalid_site", publicMessage(err, "Dominio inválido")); }
   }
   if (d.description !== undefined) set.description = d.description;
   if (d.status) set.status = d.status;
@@ -317,7 +318,7 @@ export const PATCH = withPermission("settings:access", async (session, req: Requ
       set.webhookSecretTag = null;
     } else {
       try { await validateWebhookUrl(d.webhookUrl); }
-      catch (err) { return apiError(422, "invalid_webhook", err instanceof Error ? err.message : "URL no válida"); }
+      catch (err) { return apiError(422, "invalid_webhook", publicMessage(err, "URL no válida")); }
       set.webhookUrl = d.webhookUrl;
       const secret = `lmw_${randomBytes(32).toString("base64url")}`;
       const enc = encryptSecret(secret);

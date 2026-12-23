@@ -208,6 +208,7 @@ export async function createSessionBooking(input: {
   const slot = await findSlot(input.organizationId, input.startUtc, {
     now: input.now,
     settings,
+    attendantId: input.userId,
     durationMinutes,
   });
   if (!slot) {
@@ -255,6 +256,7 @@ export async function createSessionBooking(input: {
       const clash = await findSlotClash(tx, input.organizationId, {
         startUtc: new Date(slot.startUtc),
         endUtc: new Date(slot.endUtc),
+        attendantId: input.userId,
       });
       if (clash) return null;
       const inserted = await tx
@@ -368,7 +370,7 @@ export async function createBlock(input: {
     const inserted = await db.transaction(async (tx) => {
       await lockBookingSlots(tx, input.organizationId);
       // Un bloqueo no puede caer encima de una cita: el hueco ya tiene dueño.
-      if (await findSlotClash(tx, input.organizationId, { startUtc: start, endUtc: end })) {
+      if (await findSlotClash(tx, input.organizationId, { startUtc: start, endUtc: end, attendantId: input.userId })) {
         return null;
       }
       const rows = await tx
@@ -426,6 +428,7 @@ export async function rescheduleBooking(input: {
     excludeBookingId: booking.id,
     now: input.now,
     settings,
+    attendantId: booking.userId,
     durationMinutes: booking.durationMinutes,
   });
   if (!slot) {
@@ -448,6 +451,7 @@ export async function rescheduleBooking(input: {
           startUtc: new Date(slot.startUtc),
           endUtc: new Date(slot.endUtc),
           excludeBookingId: booking.id,
+          attendantId: booking.userId,
         })
       ) {
         return null;
@@ -726,6 +730,7 @@ export async function updateBooking(input: {
         ? resolveBlockDuration(input.durationMinutes)
         : resolveDuration(input.durationMinutes, settings.slotMinutes);
   const longer = durationMinutes !== booking.durationMinutes;
+  const active = booking.status === "agendada" || booking.status === "realizada";
 
   const values = {
     contactId,
@@ -756,7 +761,8 @@ export async function updateBooking(input: {
   let next: BookingRow;
   try {
     const updated = await getDb().transaction(async (tx) => {
-      if (longer) {
+      // Cambiar de responsable también puede chocar: con la agenda de quien recibe.
+      if (active && (longer || userId !== booking.userId)) {
         await lockBookingSlots(tx, input.organizationId);
         const endUtc = new Date(
           booking.scheduledAt.getTime() + durationMinutes * 60_000
@@ -766,6 +772,7 @@ export async function updateBooking(input: {
             startUtc: booking.scheduledAt,
             endUtc,
             excludeBookingId: booking.id,
+            attendantId: userId,
           })
         ) {
           return null;
@@ -781,7 +788,9 @@ export async function updateBooking(input: {
     if (!updated) {
       throw new BookingError(
         "slot_taken",
-        "Esa duración chocaría con la cita que le sigue"
+        longer
+          ? "Esa duración chocaría con otra cita"
+          : "Esa persona ya tiene una cita a esa hora"
       );
     }
     next = updated;

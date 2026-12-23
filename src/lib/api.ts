@@ -8,6 +8,7 @@ import { requirePermission, type Permission } from "@/lib/auth/permissions";
 import { recordApiRequest } from "@/server/performance/request-metrics";
 import { ADVISOR_SETTINGS_MODULES, roleCanSee } from "@/config/nav";
 import { getNavPreferences } from "@/server/nav-preferences";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import { agendaEnabled } from "@/server/agenda/flag";
 
 /** Respuesta de error estándar de la API interna (contrato api.md). */
@@ -115,6 +116,17 @@ export function withPermission<Args extends unknown[]>(
 export function withOwner<Args extends unknown[]>(handler: (session: SessionContext, ...args: Args) => Promise<Response>) {
   return withPermission<Args>("settings:access", async (session, ...args) => {
     if (session.role !== "owner") return apiError(403, "forbidden", "Sólo el propietario puede administrar esta configuración");
+    return handler(session, ...args);
+  });
+}
+
+/**
+ * Propietario o administrador: equipo y ajustes que no son credenciales. Las
+ * conexiones, la IA, los webhooks y el mantenimiento siguen en `withOwner`.
+ */
+export function withAdmin<Args extends unknown[]>(handler: (session: SessionContext, ...args: Args) => Promise<Response>) {
+  return withPermission<Args>("settings:access", async (session, ...args) => {
+    if (!canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede cambiar esta configuración");
     return handler(session, ...args);
   });
 }
