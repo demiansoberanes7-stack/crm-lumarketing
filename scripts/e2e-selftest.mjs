@@ -1183,14 +1183,14 @@ async function main() {
       to: LEAD,
       type: "image",
       mediaId: "media-e2e-echo-img",
-      caption: "así quedaría tu logo",
+      caption: `así quedaría tu logo ${RUN}`,
       waMessageId: `wamid.e2e.${RUN}.008.echo.img`,
     }),
   });
   const msgs9 = await esperarMensajes(conv008.id, (msgs) =>
-    msgs.some((m) => m.media?.caption === "así quedaría tu logo" && m.media.fetchStatus !== "pending")
+    msgs.some((m) => m.media?.caption === `así quedaría tu logo ${RUN}` && m.media.fetchStatus !== "pending")
   );
-  const echoImg = msgs9.find((m) => m.media?.caption === "así quedaría tu logo");
+  const echoImg = msgs9.find((m) => m.media?.caption === `así quedaría tu logo ${RUN}`);
   ok(
     "echo con imagen: manual + asset descargado y previsualizable",
     echoImg?.origin === "manual" && echoImg?.media?.fetchStatus === "available",
