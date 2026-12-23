@@ -1,5 +1,6 @@
+import { advisorId, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withAuth } from "@/lib/api";
 import {
   createRentalContract,
   listRentalCharges,
@@ -11,10 +12,10 @@ export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session) => {
   const [contracts, charges] = await Promise.all([
-    listRentalContracts(session.organizationId),
-    listRentalCharges(session.organizationId),
+    listRentalContracts(session.organizationId, advisorId(session)),
+    listRentalCharges(session.organizationId, advisorId(session)),
   ]);
-  const resumen = await rentalSummary(session.organizationId, charges);
+  const resumen = await rentalSummary(session.organizationId, charges, advisorId(session));
   return Response.json({ contracts, charges, resumen });
 });
 
@@ -37,11 +38,15 @@ const postSchema = z.object({
 export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
+  if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
+    return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
+  }
   try {
     const { id } = await createRentalContract({
       organizationId: session.organizationId,
       actorUserId: session.userId,
       ...body.data,
+      ...(advisorId(session) ? { assignedUserId: session.userId } : {}),
     });
     return Response.json({ ok: true, id }, { status: 201 });
   } catch (error) {

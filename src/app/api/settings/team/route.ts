@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { apiError, parseBody, withOwner } from "@/lib/api";
+import { apiError, parseBody, withAdmin } from "@/lib/api";
 import { getAuth, runInternalSignup } from "@/lib/auth";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -9,7 +9,7 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withOwner(async (session) => {
+export const GET = withAdmin(async (session) => {
   if (!canManageTeam(session.role)) {
     return apiError(403, "forbidden", "Solo el propietario o un administrador puede consultar el equipo.");
   }
@@ -46,7 +46,7 @@ const createSchema = z.object({
 });
 
 /** Alta de cuenta de equipo (owner/admin): email + contraseña temporal (FR-061). */
-export const POST = withOwner(async (session, req: Request) => {
+export const POST = withAdmin(async (session, req: Request) => {
   if (!canManageTeam(session.role)) {
     return apiError(403, "forbidden", "Solo el propietario o un administrador puede crear cuentas");
   }
@@ -100,7 +100,7 @@ const deleteSchema = z.object({ memberId: z.string().min(1) });
  * completa (sesiones y credenciales incluidas) para que conserve el correo
  * disponible; si pertenece a otro, solo se retira la membresía.
  */
-export const DELETE = withOwner(async (session, req: Request) => {
+export const DELETE = withAdmin(async (session, req: Request) => {
   if (!canManageTeam(session.role)) {
     return apiError(403, "forbidden", "Solo el propietario o un administrador puede eliminar miembros");
   }

@@ -92,17 +92,18 @@ export function SettingsNav({ owner = false, admin = false, agenda = false, glob
         },
       ]
     : !admin
-      ? [{ label: "Configuración habilitada", tabs: advisorModules.map(({ href, label }) => ({ href, label })) }]
+      ? [{ label: "Configuración habilitada", tabs: [...advisorModules.map(({ href, label }) => ({ href, label })), ...(agenda ? [PERSONAL_CALENDAR_TAB] : [])] }]
       : [
         {
           label: "General",
-          tabs: [...GENERAL_TABS, SHEET_DESIGN_TAB, ...(admin ? [ADVISOR_PORTALS_TAB] : [])],
+          tabs: [...GENERAL_TABS, SHEET_DESIGN_TAB],
         },
         ...(admin ? [{ label: "Roles y Permisos", tabs: ROLES_TABS }] : []),
         ...(admin ? [{ label: "Comunicación", tabs: [CONSENTS_TAB] }] : []),
+        { label: "Conexiones", tabs: [CONNECT_TAB, ADVISOR_PORTALS_TAB, EMAIL_TAB] },
         {
           label: "Operación",
-          tabs: agenda ? [PERSONAL_CALENDAR_TAB] : [],
+          tabs: agenda ? [CALENDAR_TAB, PERSONAL_CALENDAR_TAB] : [],
         },
       ];
 

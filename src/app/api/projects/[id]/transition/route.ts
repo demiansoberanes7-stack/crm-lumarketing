@@ -1,5 +1,6 @@
+import { withOwnRecord } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody } from "@/lib/api";
 import { transitionProject } from "@/server/projects/service";
 import { projectErrorResponse } from "@/server/projects/errors";
 
@@ -12,7 +13,7 @@ const postSchema = z.object({
 }).strict();
 
 /** POST — transicionar proyecto a nueva etapa */
-export const POST = withAuth(async (session, req: Request, { params }) => {
+export const POST = withOwnRecord("project", "Proyecto no encontrado", async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;

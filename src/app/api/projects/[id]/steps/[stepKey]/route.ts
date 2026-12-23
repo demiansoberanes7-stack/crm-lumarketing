@@ -1,5 +1,6 @@
+import { withOwnRecord } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody } from "@/lib/api";
 import { saveProjectStep } from "@/server/projects/steps";
 import { projectErrorResponse } from "@/server/projects/errors";
 
@@ -11,7 +12,7 @@ const putSchema = z.object({
 });
 
 /** PUT — guardar borrador (`complete:false`) o completar un paso */
-export const PUT = withAuth(async (session, req: Request, { params }) => {
+export const PUT = withOwnRecord("project", "Proyecto no encontrado", async (session, req: Request, { params }: { params: Promise<{ id: string; stepKey: string }> }) => {
   const { id, stepKey } = await params;
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;

@@ -1,6 +1,7 @@
+import { advisorId, withOwnRecord } from "@/server/auth/advisor-scope";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { ensureRentasSchema } from "@/server/rentas/schema";
@@ -10,7 +11,8 @@ export const dynamic = "force-dynamic";
 
 const patchSchema = z.object({ assignedUserId: z.string().min(1).max(255).nullable() });
 
-export const PATCH = withAuth(async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
+export const PATCH = withOwnRecord("rental", "Crédito no encontrado", async (session, req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  if (advisorId(session)) return apiError(403, "forbidden", "Solo administración puede reasignar un crédito.");
   await ensureRentasSchema();
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
@@ -28,7 +30,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: { params: Promi
   return Response.json({ ok: true });
 });
 
-export const DELETE = withAuth(async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
+export const DELETE = withOwnRecord("rental", "Crédito no encontrado", async (session, _req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const { id } = await ctx.params;
   const db = getDb();
   const contract = await db

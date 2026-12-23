@@ -1,3 +1,4 @@
+import { advisorId, canAccess, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { createRentalCharge } from "@/server/rentas/service";
@@ -15,6 +16,13 @@ const schema = z.object({
 export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
+  if (advisorId(session)) {
+    const { contractId, contactId } = body.data;
+    const allowed = contractId
+      ? await canAccess(session, "rental", contractId)
+      : Boolean(contactId) && await contactExists(session, contactId!);
+    if (!allowed) return apiError(404, "not_found", "Elige un crédito o un cliente que tengas asignado.");
+  }
   const created = await createRentalCharge({
     organizationId: session.organizationId,
     contractId: body.data.contractId ?? null,

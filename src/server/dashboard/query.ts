@@ -47,6 +47,12 @@ export async function queryDashboard(
     ? sql`and assignee_id = ${access.userId}`
     : sql``;
 
+  // Un asesor ve los importes de sus clientes, no los del negocio.
+  const ownContact = (contactId: SQL) => access && !access.admin
+    ? sql`and exists (select 1 from contact own_c where own_c.id = ${contactId} and own_c.organization_id = ${orgId} and own_c.assigned_user_id = ${access.userId})`
+    : sql``;
+  const managersOnly = access && !access.admin ? sql`and false` : sql``;
+
   return getDb().transaction(async (db) => {
     // A stalled/overloaded database produces the existing recoverable API error,
     // instead of monopolizing a pool connection indefinitely.
@@ -84,21 +90,25 @@ export async function queryDashboard(
       q_cohort as (
         select currency, status, total, discount_amount, valid_until, created_at, send_channel from quote
         where ${scope(schema.quote)} and archived_at is null and created_at between ${from} and ${to}
+          ${ownContact(sql`quote.contact_id`)}
       ),
       q as (select * from q_cohort where currency = 'MXN'),
       q_open as (
         select total from quote where ${scope(schema.quote)} and archived_at is null
           and created_at <= ${to} and currency = 'MXN' and status in ('draft', 'sent')
           and (valid_until is null or valid_until >= ${today})
+          ${ownContact(sql`quote.contact_id`)}
       ),
       po as (
         select status, current_amount_cents, currency, created_at from property_offer
         where organization_id = ${orgId} and created_at <= ${to}
+          ${ownContact(sql`property_offer.contact_id`)}
       ),
       c as (
         select charge.id, quote_id, total_amount, paid_amount, charge.created_at, status, due_date, concept
         from charge left join q_currency on q_currency.id = charge.quote_id
         where ${scope(schema.charge)} and (q_currency.id is null or q_currency.currency = 'MXN')
+          ${ownContact(sql`charge.contact_id`)}
       ),
       pay as (
         select charge_id, fecha, monto, metodo, comprobante_url from payment
@@ -113,12 +123,13 @@ export async function queryDashboard(
       pending as (select * from balances where amount > 0),
       income as (
         select * from pay where fecha <= ${to} and
-          (charge_id is null or charge_id in (select id from c)
-            or not exists (select 1 from charge where ${scope(schema.charge)} and charge.id = pay.charge_id))
+          (charge_id in (select id from c)
+            ${access && !access.admin ? sql`` : sql`or charge_id is null`}
+            or not exists (select 1 from charge where ${scope(schema.charge)} and charge.id = pay.charge_id) ${managersOnly})
       ),
       exp as (
         select fecha, monto, categoria, proveedor from expense
-        where ${scope(schema.expense)} and fecha between ${from} and ${to}
+        where ${scope(schema.expense)} and fecha between ${from} and ${to} ${managersOnly}
       ),
       msg_in as (
         select message.conversation_id, message.created_at, conversation.channel
@@ -299,7 +310,7 @@ export async function queryDashboard(
           ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
       ),
       ct as (
-        select id, source, created_at, customer_since from contact where ${scope(schema.contact)}
+        select id, source, created_at, customer_since from contact where ${scope(schema.contact)} ${access && !access.admin ? sql`and assigned_user_id = ${access.userId}` : sql``}
           and archived_at is null and created_at <= ${to}
       ),
       -- La tarjeta "Clientes" cuenta la cartera persistente, no a cada
@@ -309,21 +320,21 @@ export async function queryDashboard(
         select contact.id, contact.source, contact.customer_since, contact.created_at from contact
         where ${scope(schema.contact)} and contact.archived_at is null
           and contact.customer_since is not null
-          and contact.customer_since <= ${to}
+          and contact.customer_since <= ${to} ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
       ),
       pipeline_leads as (
         select lead.id, lead.contact_id, lead.created_at, pipeline_stage.pipeline, pipeline_stage.kind
         from lead
         inner join pipeline_stage on pipeline_stage.id = lead.stage_id
           and pipeline_stage.organization_id = ${orgId}
-        where ${scope(schema.lead)} and lead.archived_at is null and lead.created_at <= ${to}
+        where ${scope(schema.lead)} and lead.archived_at is null and lead.created_at <= ${to} ${ownContact(sql`lead.contact_id`)}
       ),
       closed_leads as (
         select lead_stage_event.lead_id, lead.contact_id, lead.created_at, min(lead_stage_event.occurred_at) as closed_at
         from lead_stage_event
         inner join lead on lead.id = lead_stage_event.lead_id and lead.organization_id = ${orgId}
         where ${scope(schema.leadStageEvent)} and lead_stage_event.to_stage_kind = 'won'
-          and lead_stage_event.occurred_at between ${from} and ${to} and lead.archived_at is null
+          and lead_stage_event.occurred_at between ${from} and ${to} and lead.archived_at is null ${ownContact(sql`lead.contact_id`)}
         group by lead_stage_event.lead_id, lead.contact_id, lead.created_at
       ),
       new_prospects as (

@@ -311,8 +311,7 @@ export async function buildCopilotContext(
   });
 
   await collect("offers", async () => {
-    const all = await listPropertyOffers(organizationId);
-    const offers = advisorId ? all.filter((offer) => offer.advisorUserId === advisorId) : all;
+    const offers = await listPropertyOffers(organizationId, advisorId);
     return offers.slice(0, 30).map((offer) => `- ${offer.code} · ${offer.propertyName} · ${offer.contactName} (${offer.contactType}) · ${offer.status} · precio publicado $${(offer.askingPriceCents / 100).toLocaleString("es-MX")} ${offer.currency} · última oferta $${(offer.currentAmountCents / 100).toLocaleString("es-MX")} ${offer.currency} · asesor ${offer.advisorName ?? "sin asignar"}`).join("\n");
   });
 

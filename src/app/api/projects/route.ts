@@ -1,5 +1,6 @@
+import { advisorId, canAccess, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { intParam, parseBody, withAuth } from "@/lib/api";
+import { apiError, intParam, parseBody, withAuth } from "@/lib/api";
 import { listProjects, createProject } from "@/server/projects/service";
 import { projectErrorResponse } from "@/server/projects/errors";
 import { canManageTeam } from "@/lib/auth/team-roles";
@@ -47,6 +48,12 @@ export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
 
+  if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
+    return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
+  }
+  if (body.data.quoteId && !(await canAccess(session, "quote", body.data.quoteId))) {
+    return apiError(422, "invalid_quote", "La cotización no existe o no está asignada a ti.");
+  }
   try {
   const id = await createProject(session.organizationId, {
     name: body.data.name,
@@ -60,7 +67,8 @@ export const POST = withAuth(async (session, req: Request) => {
     prioridad: body.data.prioridad ?? undefined,
     riesgo: body.data.riesgo ?? undefined,
     notas: body.data.notas ?? undefined,
-    assignedUserId: body.data.assignedUserId ?? undefined,
+    // Lo que crea un asesor queda a su cargo; sin responsable dejaría de verlo.
+    assignedUserId: advisorId(session) ?? body.data.assignedUserId ?? undefined,
   });
   return Response.json({ ok: true, projectId: id }, { status: 201 });
   } catch (error) { return projectErrorResponse(error); }

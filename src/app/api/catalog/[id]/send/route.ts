@@ -1,6 +1,8 @@
+import { advisorId, canAccess } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { describeSendErrorText } from "@/lib/meta/send-errors";
+import { getConversation } from "@/server/inbox/queries";
 import { sendProductToConversation } from "@/server/catalog/send";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +19,8 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   const body = await parseBody(req, sendSchema);
   if (!body.ok) return body.response;
 
+  const conversation = await getConversation(session.organizationId, body.data.conversationId, { userId: session.userId, admin: !advisorId(session) });
+  if (!conversation || !(await canAccess(session, "visibleProduct", id))) return apiError(404, "not_found", "Producto o conversación no encontrados");
   try {
     const result = await sendProductToConversation(
       session.organizationId,

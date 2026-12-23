@@ -45,6 +45,8 @@ export type NavItem = {
    * una puerta a la nada. La capa de servidor decide con `agendaEnabled()`.
    */
   agendaOnly?: boolean;
+  /** Su API es solo del propietario: al resto no se le ofrece la puerta. */
+  ownerOnly?: boolean;
   /** Grupo del menú. El orden del array `NAV` sigue siendo el orden visible. */
   section?: NavSectionId;
 };
@@ -103,6 +105,45 @@ export function advisorSettingsModulesFor(
     !preferences.hidden.includes(module.href) &&
     roleCanSee(role, preferences.roleVisibility[module.href] ?? "admin")
   );
+}
+
+/**
+ * Pantallas de Ajustes de un administrador. Las demás (conexiones, IA, webhooks,
+ * diagnóstico, módulos) son del propietario y su API responde 403.
+ */
+export const ADMIN_SETTINGS_PATHS = [
+  "/settings/business",
+  "/settings/branding",
+  "/settings/ficha",
+  "/settings/roles",
+  "/settings/team",
+  "/settings/pipelines",
+  "/settings/consents",
+  "/settings/portales",
+  "/settings/integrations",
+  "/settings/wordpress-panel-crm",
+  "/settings/email",
+  "/settings/calendar",
+  "/settings/google",
+  "/settings/monitoreo-web",
+] as const;
+
+const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+/** ¿Esta pantalla de Ajustes (o el Agente) le sirve de algo a este rol? */
+export function roleCanOpen(
+  role: string,
+  pathname: string,
+  preferences: NavPreferences,
+  agenda: boolean
+): boolean {
+  if (role === "owner") return true;
+  if (within(pathname, "/agent")) return false;
+  if (!within(pathname, "/settings") || pathname === "/settings") return true;
+  if (role === "admin") return ADMIN_SETTINGS_PATHS.some((href) => within(pathname, href));
+  // Su propio calendario de Google es de cada persona.
+  if (within(pathname, "/settings/google")) return agenda;
+  return advisorSettingsModulesFor(role, preferences, agenda).some((item) => within(pathname, item.href));
 }
 
 /** Preferencias del negocio sobre qué módulos ve y cómo se llaman. */
@@ -165,7 +206,7 @@ export const NAV: NavItem[] = [
    * agente no tenía puerta en el menú. Va en Operación porque es el mismo
    * trabajo —atender y automatizar la conversación—, no en Ajustes.
    */
-  { href: "/agent", label: "Agente IA", icon: Bot, section: "operacion" },
+  { href: "/agent", label: "Agente IA", icon: Bot, section: "operacion", ownerOnly: true },
   { href: "/contacts", label: "Clientes", icon: Users, section: "operacion" },
   { href: "/quotes", label: "Cotizador", icon: FileText, section: "comercial" },
   { href: "/catalog", label: "Inventario", icon: Package, section: "comercial" },
@@ -204,7 +245,9 @@ export function navItemsFor(
   prefs?: NavPreferences,
   role?: string
 ): NavItem[] {
-  const available = NAV.filter((item) => !item.agendaOnly || features.agenda);
+  const available = NAV.filter((item) =>
+    (!item.agendaOnly || features.agenda) && (!item.ownerOnly || !role || role === "owner")
+  );
   return applyPreferences(available, prefs, role);
 }
 

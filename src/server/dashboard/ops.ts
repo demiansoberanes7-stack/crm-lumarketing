@@ -314,7 +314,8 @@ export async function queryOps(
           and(
             eq(schema.booking.organizationId, orgId),
             eq(schema.booking.kind, "session"),
-            eq(schema.booking.isTest, false)
+            eq(schema.booking.isTest, false),
+            access && !access.admin ? eq(schema.booking.userId, access.userId) : undefined
           )
         )
         .orderBy(desc(schema.booking.scheduledAt))

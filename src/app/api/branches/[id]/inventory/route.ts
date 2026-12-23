@@ -1,3 +1,4 @@
+import { withManager } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { branchQuantitySchema } from "@/lib/branch-schema";
@@ -32,7 +33,7 @@ const putSchema = z.object({
 });
 
 /** PUT — enlaza el producto o actualiza su cantidad en la sucursal. */
-export const PUT = withAuth(async (session, req: Request, { params }) => {
+export const PUT = withManager(async (session, req: Request, { params }) => {
   const { id } = await params;
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
@@ -49,7 +50,7 @@ export const PUT = withAuth(async (session, req: Request, { params }) => {
 });
 
 /** DELETE — quita el producto de la sucursal (?productId=...). */
-export const DELETE = withAuth(async (session, req: Request, { params }) => {
+export const DELETE = withManager(async (session, req: Request, { params }) => {
   const { id } = await params;
   const productId = new URL(req.url).searchParams.get("productId")?.trim() ?? "";
   if (!productId) {

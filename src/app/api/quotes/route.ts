@@ -1,5 +1,6 @@
+import { advisorId, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { intParam, parseBody, withPermission } from "@/lib/api";
+import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import { listQuotes, createQuote, listQuotesForProjectLink } from "@/server/quotes/service";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +18,11 @@ export const GET = withPermission("quotes:access", async (session, req: Request)
   // Desplegable de "Nuevo proyecto": no archivadas y sin proyecto vinculado,
   // con el nombre del contacto para armar el identificador de la cotización.
   if (url.searchParams.get("forProject") === "1") {
-    const quotes = await listQuotesForProjectLink(session.organizationId, limit);
+    const quotes = await listQuotesForProjectLink(session.organizationId, limit, advisorId(session));
     return Response.json({ quotes });
   }
 
-  const quotes = await listQuotes(session.organizationId, { status, limit, offset, archived });
+  const quotes = await listQuotes(session.organizationId, { status, limit, offset, archived, advisorId: advisorId(session) });
   return Response.json({ quotes });
 });
 
@@ -50,6 +51,10 @@ const postSchema = z.object({
 export const POST = withPermission("quotes:access", async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
+
+  if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
+    return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
+  }
 
   const id = await createQuote(
     session.organizationId,

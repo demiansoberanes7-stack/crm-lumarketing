@@ -41,7 +41,7 @@ describe("detalle de citas desde el calendario", () => {
   it("expone eliminación autenticada y aislada por organización", () => {
     const route = read("src", "app", "api", "bookings", "[id]", "route.ts");
     const service = read("src", "server", "agenda", "service.ts");
-    expect(route).toContain("export const DELETE = withAuth");
+    expect(route).toContain("export const DELETE = withOwnRecord(\"booking\"");
     expect(route).toContain("deleteBooking({ organizationId: session.organizationId");
     expect(service).toContain("export async function deleteBooking");
     expect(service).toContain("schema.booking.organizationId");

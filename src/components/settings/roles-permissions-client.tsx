@@ -13,11 +13,12 @@ type Miembro = {
 };
 
 const PERMISOS = [
-  { permiso: "Operación diaria (bandeja, pipeline, clientes)", owner: true, admin: true, member: true },
+  { permiso: "Operación diaria (el asesor solo ve lo que tiene asignado)", owner: true, admin: true, member: true },
   { permiso: "Inventario, cotizaciones y proyectos", owner: true, admin: true, member: true },
   { permiso: "Crédito y balance", owner: true, admin: true, member: true },
   { permiso: "Crear cuentas y administrar roles del equipo", owner: true, admin: true, member: false },
   { permiso: "Eliminar cuentas del equipo", owner: true, admin: true, member: false },
+  { permiso: "Datos y marca de la empresa", owner: true, admin: true, member: false },
   { permiso: "Cambiar credenciales y conexiones", owner: true, admin: false, member: false },
   { permiso: "Webhooks, diagnóstico y limpieza de datos", owner: true, admin: false, member: false },
 ];

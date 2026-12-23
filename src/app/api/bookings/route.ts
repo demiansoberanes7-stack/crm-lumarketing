@@ -1,6 +1,7 @@
+import { contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
@@ -127,6 +128,9 @@ export const POST = withAuth(async (session, req: Request) => {
       return Response.json({ booking: { id: block.id } }, { status: 201 });
     }
 
+    if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
+      return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
+    }
     const [contact] = body.data.contactId
       ? await getDb()
           .select({ assignedUserId: schema.contact.assignedUserId })
