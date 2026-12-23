@@ -147,7 +147,9 @@ function createAuth() {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         // Rate limit en login/registro (FR-062): 10 / 10 min → 429.
-        if (RATE_LIMITED_PATHS.has(ctx.path)) {
+        // El alta de equipo la hace alguien ya autenticado: contarla aquí la
+        // bloqueaba cuando un extraño agotaba el límite del registro.
+        if (RATE_LIMITED_PATHS.has(ctx.path) && !isInternalSignup()) {
           const ip = ctx.headers ? requestClientKeyFromHeaders(ctx.headers) : "unknown";
           const device = (await ctx.getSignedCookie(DEVICE_COOKIE, env.BETTER_AUTH_SECRET)) || null;
           const result = await checkDistributedRateLimit(

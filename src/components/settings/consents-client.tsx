@@ -102,8 +102,8 @@ export function ConsentsClient() {
         {history.map((event) => {
           const contact = contacts.find((item) => item.id === event.contactId);
           return <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-            <span><strong>{contact?.name ?? "Contacto"}</strong> · {event.action === "granted" ? "Autorización registrada" : "Autorización revocada"}{event.source ? ` · ${event.source}` : ""}</span>
-            <span className="text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString("es-MX")} · {event.actorName ?? "Usuario eliminado"}</span>
+            <span><strong>{contact?.name ?? "Contacto"}</strong> · {event.consent === "contacto_solicitud" ? "Aceptó que lo contacten por su solicitud" : event.action === "granted" ? "Autorización registrada" : "Autorización revocada"}{event.source ? ` · ${event.source}` : ""}</span>
+            <span className="text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString("es-MX")} · {event.actorName ?? (event.consent === "contacto_solicitud" ? "La propia persona" : "Usuario eliminado")}</span>
           </li>;
         })}
       </ul>}

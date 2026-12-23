@@ -1,5 +1,4 @@
 import { headers } from "next/headers";
-import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getAuth } from "@/lib/auth";
@@ -32,7 +31,7 @@ export const POST = withAuth(async (session, req: Request) => {
     for (const cookie of result.headers.getSetCookie()) response.headers.append("set-cookie", cookie);
     return response;
   } catch (err) {
-    if (err instanceof APIError && err.body?.code === "INVALID_PASSWORD") {
+    if ((err as { body?: { code?: string } }).body?.code === "INVALID_PASSWORD") {
       return apiError(422, "invalid_password", "La contraseña actual no es correcta");
     }
     throw err;

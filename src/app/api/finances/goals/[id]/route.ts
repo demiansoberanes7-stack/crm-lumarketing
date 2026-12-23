@@ -4,7 +4,7 @@ import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 
-const amount = z.number().int().min(0).max(2_000_000_000);
+const amount = z.number().int().min(0).max(100_000_000_000);
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => {
     const date = new Date(`${value}T00:00:00.000Z`);

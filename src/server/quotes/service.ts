@@ -95,6 +95,9 @@ async function nextQuoteNumber(db: any, organizationId: string): Promise<string>
   return "COT-0001";
 }
 
+/** 100 mil millones de pesos: tope de cordura, muy lejos del límite de la columna. */
+const MAX_QUOTE_CENTS = 10_000_000_000_000;
+
 /** Calcular totales de una cotización */
 function calculateTotals(items: QuoteInput["items"], input: {
   discountType?: "fixed" | "percentage" | null;
@@ -103,7 +106,7 @@ function calculateTotals(items: QuoteInput["items"], input: {
 }): { subtotal: number; discountAmount: number; taxAmount: number; total: number } {
   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   if (input.discountType === "percentage" && (input.discountValue ?? 0) > 100) throw new Error("El descuento no puede superar el 100%");
-  if (!Number.isSafeInteger(subtotal) || subtotal > 1800000000) throw new Error("Importe fuera de rango");
+  if (!Number.isSafeInteger(subtotal) || subtotal > MAX_QUOTE_CENTS) throw new Error("El importe de la cotización es demasiado grande");
 
   let discountAmount = 0;
   if (input.discountType === "fixed" && input.discountValue) {
