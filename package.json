@@ -34,6 +34,7 @@
     "backup:run": "esbuild scripts/backup-runner.ts --bundle --platform=node --format=esm --outfile=.tmp-backup-runner.mjs --alias:@=./src --packages=external --log-level=warning && node .tmp-backup-runner.mjs",
     "test:e2e:wordpress-panel": "node --env-file=.env scripts/e2e-wordpress-panel.mjs",
     "test:e2e:backups": "node --env-file=.env scripts/e2e-backups.mjs",
+    "test:e2e:data-leftovers": "node --env-file=.env scripts/e2e-data-leftovers.mjs",
     "test:e2e:google-calendar": "node --env-file=.env scripts/e2e-google-calendar.mjs",
     "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs"
   },

@@ -1,11 +1,9 @@
 import { z } from "zod";
 import { unlink } from "node:fs/promises";
-import { gte, lte, and, eq, lt } from "drizzle-orm";
+import { gte, lte, and, eq } from "drizzle-orm";
 import { parseBody, withOwner } from "@/lib/api";
-import { getDb, schema } from "@/lib/db";
-import { newId } from "@/lib/db/ids";
-import { encryptSecret } from "@/lib/crypto";
-import { buildCleanupPlan, CleanupSnapshotTooLargeError, CrossOrganizationCascadeError, sealLegacyCleanupBackups, TABLE_MAP } from "@/server/data-cleanup";
+import { getDb } from "@/lib/db";
+import { buildCleanupPlan, CleanupSnapshotTooLargeError, CrossOrganizationCascadeError, insertCleanupBackup, sealLegacyCleanupBackups, TABLE_MAP } from "@/server/data-cleanup";
 import { buildCleanupFileArchive, CleanupAttachmentError } from "@/server/data-cleanup-files";
 import { requireVerifiedBackupBeforeCleanup } from "@/server/backups/service";
 
@@ -87,8 +85,6 @@ export const POST = withOwner(async (session, req: Request) => {
     );
   }
 
-  const backupId = newId("dataCleanupBackup");
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   await sealLegacyCleanupBackups(session.organizationId);
 
   const plan = await (async () => {
@@ -96,35 +92,14 @@ export const POST = withOwner(async (session, req: Request) => {
       // Snapshot, cifrado y borrado comparten transacción. Ninguna cascada
       // queda fuera de la copia ni se borra sin una copia cifrada persistida.
       return await db.transaction(async (tx) => {
-        await tx.delete(schema.dataCleanupBackup).where(and(
-          eq(schema.dataCleanupBackup.organizationId, session.organizationId),
-          lt(schema.dataCleanupBackup.expiresAt, new Date())
-        ));
         const snapshot = await buildCleanupPlan(tx, session.organizationId, tables, start, end);
         const fileArchive = await buildCleanupFileArchive(session.organizationId, snapshot.records);
-        const serialized = JSON.stringify(snapshot.records, (_key, value) =>
-          typeof value === "bigint" ? { __crmType: "bigint", value: value.toString() } : value
-        ) ?? "{}";
-        if (Buffer.byteLength(serialized, "utf8") > 128 * 1024 * 1024) {
-          throw new CleanupSnapshotTooLargeError();
-        }
-        const encrypted = encryptSecret(serialized);
-
-        await tx.insert(schema.dataCleanupBackup).values({
-          id: backupId,
+        const backupId = await insertCleanupBackup(tx, {
           organizationId: session.organizationId,
           requestedBy: session.userId,
           scope: { allDates, startDate: startDate ?? null, endDate: endDate ?? null, tables },
-          records: {},
-          recordsCiphertext: encrypted.cipher,
-          recordsIv: encrypted.iv,
-          recordsTag: encrypted.tag,
-          filesCiphertext: fileArchive.ciphertext,
-          filesIv: fileArchive.iv,
-          filesTag: fileArchive.tag,
-          filesManifest: fileArchive.manifest,
-          recordCount: snapshot.totalCount,
-          expiresAt,
+          plan: snapshot,
+          fileArchive,
         });
 
         const order = [...DELETE_ORDER, ...tables.filter((key) => !DELETE_ORDER.includes(key))];
@@ -137,7 +112,7 @@ export const POST = withOwner(async (session, req: Request) => {
             end ? lte(mapping.dateColumn, end) : undefined
           ));
         }
-        return { snapshot, fileArchive };
+        return { snapshot, fileArchive, backupId };
       });
     } catch (error) {
       if (error instanceof CrossOrganizationCascadeError) {
@@ -162,6 +137,7 @@ export const POST = withOwner(async (session, req: Request) => {
     }
   })();
   if (plan instanceof Response) return plan;
+  const { backupId } = plan;
 
   const fileCleanup = await Promise.allSettled(
     plan.fileArchive.pathsToDelete.map((path) => unlink(path).catch((error: NodeJS.ErrnoException) => {

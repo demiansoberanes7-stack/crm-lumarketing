@@ -8,6 +8,7 @@ import { resolveMediaFile } from "@/server/media-path";
 const IMAGE_EXTENSIONS = new Set([
   "avif", "bmp", "gif", "heic", "heif", "jpeg", "jpg", "png", "svg", "tif", "tiff", "webp",
 ]);
+const FILE_TABLES = new Set(["mediaAssets", "expedienteDocuments", "productImage", "productImages", "contactNoteAttachment"]);
 const MAX_ARCHIVE_FILES = 500;
 const MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
 
@@ -39,13 +40,16 @@ function safeName(value: unknown): string {
 
 /**
  * Captures non-image files referenced by deleted rows. Missing declared local
- * files fail the backup and therefore prevent the deletion. Remote-only media
+ * files fail the backup and therefore prevent the deletion, unless the caller
+ * accepts them with `allowMissing` (nothing is lost: the file is already gone).
+ * Remote-only media
  * are represented by their encrypted database metadata; this code never fetches
  * external URLs while performing destructive cleanup.
  */
 export async function buildCleanupFileArchive(
   organizationId: string,
-  records: Record<string, unknown[]>
+  records: Record<string, unknown[]>,
+  options: { allowMissing?: boolean } = {}
 ): Promise<CleanupFileArchive> {
   const files: Record<string, Uint8Array> = {};
   const manifest: Array<Record<string, unknown>> = [];
@@ -54,7 +58,7 @@ export async function buildCleanupFileArchive(
   let fileCount = 0;
 
   for (const [table, values] of Object.entries(records)) {
-    if (table !== "mediaAssets" && table !== "expedienteDocuments" && table !== "productImage" && table !== "productImages") continue;
+    if (!FILE_TABLES.has(table)) continue;
     for (const rowValue of values) {
       if (!rowValue || typeof rowValue !== "object") continue;
       const row = rowValue as Record<string, unknown>;
@@ -78,7 +82,11 @@ export async function buildCleanupFileArchive(
       let bytes: Buffer;
       try {
         bytes = await readFile(absolutePath);
-      } catch {
+      } catch (error) {
+        if (options.allowMissing && (error as NodeJS.ErrnoException).code === "ENOENT") {
+          manifest.push({ table, id: rowId, status: "archivo_ya_no_existe" });
+          continue;
+        }
         throw new CleanupAttachmentError(`Falta un adjunto local de ${table} (${rowId}). No se borró ningún dato.`);
       }
       if (fileCount >= MAX_ARCHIVE_FILES || totalBytes + bytes.length > MAX_ARCHIVE_BYTES) {
