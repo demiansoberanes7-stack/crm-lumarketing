@@ -151,8 +151,13 @@ try {
   await panel.getByRole("checkbox", { name: /Pablo Borrado/ }).check();
   check("lo que está en uso no se puede marcar", await panel.getByRole("checkbox", { name: /Carla Con Cobro/ }).isDisabled());
   await panel.getByRole("button", { name: "Borrar 1…" }).click();
-  await panel.getByText("Se borrará para siempre:").waitFor();
-  check("la vista previa no borra", await rows("contact", borrado) === 1);
+  await panel.getByText("Aviso 1 de 3").waitFor();
+  await shot("2-aviso-1");
+  await panel.getByRole("button", { name: "Continuar" }).click();
+  await panel.getByText("Aviso 2 de 3").waitFor();
+  await panel.getByRole("button", { name: "Continuar" }).click();
+  await panel.getByText("Aviso 3 de 3").waitFor();
+  check("ver los tres avisos no borra", await rows("contact", borrado) === 1);
   const confirm = panel.getByRole("button", { name: "Borrar para siempre" });
   check("el botón final espera la palabra", await confirm.isDisabled());
   await panel.getByLabel(/Escribe BORRAR/).fill("BORRAR");
@@ -164,7 +169,7 @@ try {
   check("borra el prospecto con su chat, adjuntos y documentos", gone === 0 && !existsSync(adjunto) && !existsSync(pdfCliente), gone);
   check("conserva lo vigente", await rows("contact", vigente) + await rows("contact", conCobro) + await rows("expediente_documento", "doc_vigente") === 3);
 
-  const href = await panel.getByRole("link", { name: "la copia de los datos" }).getAttribute("href");
+  const href = await panel.getByRole("link", { name: "datos 1" }).getAttribute("href");
   const copy = await call(href);
   check("la copia descargable trae al prospecto", copy.status === 200 && copy.body.includes("Pablo Borrado"), copy.status);
   const [stored] = await sql`select records, records_ciphertext from data_cleanup_backup limit 1`;
@@ -188,6 +193,27 @@ try {
   check("limpia solo las fotos sin uso", photos.status === 200 && photos.json.total === 1 && !existsSync(fotoHuerfana) && [fotoActiva, optimizada, fotoCotizada].every(existsSync), photos);
   const again = await del("chatFiles");
   check("repetir sin nada pendiente no falla en silencio", again.status === 409, again);
+
+  // — Limpiar todo, desde el menú Limpieza de Datos —
+  const segundo = await contact("Quique Borrado", "+5215550000004");
+  await call(`/api/contacts/${segundo}`, "DELETE");
+  await property("prd_retirada_2", "retirado");
+  await quote("COT-ARCHIVADA-2", old);
+  const otraFoto = await file("catalog/huerfana-2.jpg");
+  await page.goto(`${BASE}/settings/data-cleanup`);
+  await panel.getByRole("button", { name: "Limpiar todo" }).click();
+  await panel.getByText("de todas las secciones").waitFor();
+  await panel.getByRole("button", { name: "Cancelar" }).click();
+  check("cancelar en el primer aviso no borra", await rows("contact", segundo) === 1);
+  await panel.getByRole("button", { name: "Limpiar todo" }).click();
+  await panel.getByRole("button", { name: "Continuar" }).click();
+  await panel.getByRole("button", { name: "Continuar" }).click();
+  await panel.getByLabel(/Escribe BORRAR/).fill("BORRAR");
+  await panel.getByRole("button", { name: "Borrar para siempre" }).click();
+  await panel.getByText(/^Listo:/).waitFor();
+  await shot("5-limpiar-todo");
+  check("limpiar todo vacía cada sección", await rows("contact", segundo) + await rows("catalog_product", "prd_retirada_2") + await rows("quote", "COT-ARCHIVADA-2") === 0 && !existsSync(otraFoto));
+  check("limpiar todo respeta lo vigente y lo que está en uso", await rows("contact", vigente) + await rows("contact", conCobro) + await rows("catalog_product", "prd_activa") + await rows("quote", "COT-VIGENTE") + await rows("contact", "ct_ajeno") === 5 && existsSync(fotoActiva));
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
