@@ -11,6 +11,8 @@ import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
+import { formatMoneyCents } from "@/lib/money";
+import { BalanceCard } from "./balance-card";
 
 type Documento = {
   id: string;
@@ -22,7 +24,7 @@ type Documento = {
   createdAt: string;
 };
 type ExpedienteFolder = { id: string; name: string; path: string; parentPath: string | null; scope: "contrato" | "cliente" | "expediente"; ownerId: string };
-type Dossier = { id: string; title: string; status: string; createdAt: string; assignedUserId: string | null; assignedUserName?: string | null };
+type Dossier = { id: string; title: string; status: string; createdAt: string; assignedUserId: string | null; assignedUserName?: string | null; utilidadCents?: number | null };
 type Selected = { scope: "contrato" | "cliente" | "expediente"; ownerId: string; title: string; assignedUserId: string | null; assignedUserName: string | null };
 
 function DriveFileCard({ doc, onPreview, onDelete }: { doc: Documento; onPreview: () => void; onDelete: () => void }) {
@@ -47,6 +49,8 @@ function DriveFileCard({ doc, onPreview, onDelete }: { doc: Documento; onPreview
 
 export function ExpedientesClient() {
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
+  const [canSeeBalance, setCanSeeBalance] = useState(false);
+  const [currency, setCurrency] = useState("MXN");
   const [query, setQuery] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [newTitle, setNewTitle] = useState("");
@@ -81,25 +85,31 @@ export function ExpedientesClient() {
     setFolders(folderData?.folders ?? []);
   }, []);
 
+  const loadDossiers = useCallback(async () => {
+    const res = await fetch("/api/expedientes").catch(() => null);
+    if (!res?.ok) {
+      setError("No se pudo leer la lista de expedientes.");
+      return;
+    }
+    const data = await res.json() as { dossiers: Dossier[]; canSeeBalance?: boolean; currency?: string };
+    setDossiers((data.dossiers ?? []).sort((a, b) => a.title.localeCompare(b.title)));
+    setCanSeeBalance(data.canSeeBalance === true);
+    if (data.currency) setCurrency(data.currency);
+    setError("");
+  }, []);
+
   useEffect(() => {
     void (async () => {
-      const [dossiersRes, membersRes] = await Promise.all([
-        fetch("/api/expedientes").catch(() => null),
+      const [, membersRes] = await Promise.all([
+        loadDossiers(),
         fetch("/api/members").catch(() => null),
       ]);
-      if (dossiersRes?.ok) {
-        const data = await dossiersRes.json() as { dossiers: Dossier[] };
-        setDossiers((data.dossiers ?? []).sort((a, b) => a.title.localeCompare(b.title)));
-        setError("");
-      } else {
-        setError("No se pudo leer la lista de expedientes.");
-      }
       if (membersRes?.ok) {
         const data = await membersRes.json() as { members: CrmMember[] };
         setMembers(data.members ?? []);
       }
     })();
-  }, []);
+  }, [loadDossiers]);
 
   useEffect(() => {
     if (creatingFolder) folderInputRef.current?.focus();
@@ -245,11 +255,7 @@ export function ExpedientesClient() {
     setNewTitle("");
     setNewAssignedUserId(null);
     setShowNew(false);
-    const dossiersRes = await fetch("/api/expedientes").catch(() => null);
-    if (dossiersRes?.ok) {
-      const dossiersData = await dossiersRes.json() as { dossiers: Dossier[] };
-      setDossiers((dossiersData.dossiers ?? []).sort((a, b) => a.title.localeCompare(b.title)));
-    }
+    await loadDossiers();
     await openExpediente({ scope: "expediente", ownerId: data.id, title, assignedUserId: newAssignedUserId, assignedUserName: members.find((member) => member.userId === newAssignedUserId)?.name ?? null });
   }
 
@@ -257,7 +263,8 @@ export function ExpedientesClient() {
     if (!confirm("¿Eliminar este expediente y sus documentos?")) return;
     const res = await fetch(`/api/expedientes/${id}`, { method: "DELETE" }).catch(() => null);
     if (!res?.ok) {
-      setError("No se pudo eliminar el expediente.");
+      const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setError(data?.error?.message ?? "No se pudo eliminar el expediente.");
       return;
     }
     if (selected?.ownerId === id) setSelected(null);
@@ -337,7 +344,14 @@ export function ExpedientesClient() {
                 className="flex min-w-0 flex-1 items-center gap-2 text-left"
               >
                 <FolderOpen className="h-4 w-4 shrink-0 text-brand-text" />
-                <span className="min-w-0 flex-1 truncate">{dossier.title}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{dossier.title}</span>
+                  {typeof dossier.utilidadCents === "number" && (
+                    <span className={cn("block truncate text-[11px] font-medium", dossier.utilidadCents < 0 ? "text-danger-text" : "text-success-text")}>
+                      Utilidad {formatMoneyCents(dossier.utilidadCents, currency)}
+                    </span>
+                  )}
+                </span>
                 <span className="text-[10px] text-muted-foreground">{dossier.status}</span>
               </button>
               <button type="button" onClick={() => void eliminarExpediente(dossier.id)} aria-label={`Eliminar expediente ${dossier.title}`} title="Eliminar expediente" className="shrink-0 rounded p-1 text-muted-foreground opacity-60 hover:bg-danger-tint hover:text-danger-text group-hover:opacity-100"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -412,6 +426,10 @@ export function ExpedientesClient() {
               </div>
               {assignmentError && <p role="alert" className="text-xs text-danger-text">{assignmentError}</p>}
             </div>
+
+            {canSeeBalance && selected.scope === "expediente" && !activeFolder && (
+              <BalanceCard key={selected.ownerId} expedienteId={selected.ownerId} title={selected.title} onChanged={() => void loadDossiers()} />
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" data-expediente-subir disabled={uploading} onClick={() => fileInputRef.current?.click()}>

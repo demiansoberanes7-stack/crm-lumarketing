@@ -228,6 +228,7 @@ export async function createExpense(
     comprobanteUrl?: string;
     notas?: string;
     fecha?: Date;
+    expedienteId?: string;
   },
   createdBy?: string
 ): Promise<string> {
@@ -237,6 +238,7 @@ export async function createExpense(
   await db.insert(schema.expense).values({
     id,
     organizationId,
+    expedienteId: input.expedienteId ?? null,
     fecha: input.fecha ?? new Date(),
     descripcion: input.descripcion,
     categoria: input.categoria,

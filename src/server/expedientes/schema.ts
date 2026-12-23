@@ -24,6 +24,7 @@ export function ensureExpedientesSchema(): Promise<void> {
         )
       `);
       await db.execute(sql`ALTER TABLE expediente ADD COLUMN IF NOT EXISTS assigned_user_id varchar(255)`);
+      await db.execute(sql`ALTER TABLE expediente ADD COLUMN IF NOT EXISTS expected_gain_cents bigint`);
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS expediente_org_idx ON expediente (organization_id)
       `);

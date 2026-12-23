@@ -2300,6 +2300,8 @@ export const expediente = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 255 }).notNull(),
     status: varchar("status", { length: 20 }).notNull().default("abierto"),
+    /** Lo que se ganará en la negociación, en centavos. Solo administración. */
+    expectedGainCents: money("expected_gain_cents"),
     createdBy: varchar("created_by", { length: 255 }).references(
       () => user.id,
       { onDelete: "set null" }
@@ -2449,6 +2451,11 @@ export const expense = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     fecha: timestamp("fecha").notNull().defaultNow(),
+    /** Expediente cuya utilidad descuenta este gasto; null si es gasto general. */
+    expedienteId: varchar("expediente_id", { length: 255 }).references(
+      () => expediente.id,
+      { onDelete: "set null" }
+    ),
     descripcion: varchar("descripcion", { length: 255 }).notNull(),
     categoria: varchar("categoria", { length: 100 }).notNull(),
     proveedor: varchar("proveedor", { length: 255 }),
@@ -2467,6 +2474,7 @@ export const expense = pgTable(
     index("expense_org_idx").on(t.organizationId),
     index("expense_fecha_idx").on(t.fecha),
     index("expense_categoria_idx").on(t.categoria),
+    index("expense_org_expediente_idx").on(t.organizationId, t.expedienteId),
   ]
 );
 

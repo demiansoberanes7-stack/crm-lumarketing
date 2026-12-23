@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,9 +11,11 @@ interface NewExpenseDialogProps {
   onClose: () => void;
   onSaved: () => void;
   timezone?: string;
+  /** Al abrirse desde un expediente, el gasto queda ligado a él y no se pregunta. */
+  expediente?: { id: string; title: string };
 }
 
-export function NewExpenseDialog({ onClose, onSaved, timezone }: NewExpenseDialogProps) {
+export function NewExpenseDialog({ onClose, onSaved, timezone, expediente }: NewExpenseDialogProps) {
   const [descripcion, setDescripcion] = useState("");
   const [categoria, setCategoria] = useState("Operaciones");
   const [monto, setMonto] = useState("");
@@ -25,6 +27,18 @@ export function NewExpenseDialog({ onClose, onSaved, timezone }: NewExpenseDialo
   // Mismo criterio que el pago: el día del negocio, no el día UTC del contenedor.
   const [fecha, setFecha] = useState(() => zonedDateInput(new Date(), timezone));
   const [referencia, setReferencia] = useState("");
+  const [expedienteId, setExpedienteId] = useState(expediente?.id ?? "");
+  const [expedientes, setExpedientes] = useState<{ id: string; title: string }[]>(expediente ? [expediente] : []);
+
+  useEffect(() => {
+    if (expediente) return;
+    void (async () => {
+      const res = await fetch("/api/expedientes").catch(() => null);
+      if (!res?.ok) return;
+      const data = await res.json() as { dossiers?: { id: string; title: string }[] };
+      setExpedientes((data.dossiers ?? []).sort((a, b) => a.title.localeCompare(b.title)));
+    })();
+  }, [expediente]);
 
   async function handleSave() {
     if (!descripcion.trim() || !monto || Number(monto) <= 0) return;
@@ -41,11 +55,12 @@ export function NewExpenseDialog({ onClose, onSaved, timezone }: NewExpenseDialo
         metodo,
         proveedor: proveedor.trim() || undefined,
         notas: notas.trim() || undefined,
+        expedienteId: expedienteId || undefined,
       }),
     }).catch(() => null);
     setSaving(false);
     if (res?.ok) onSaved();
-    else setError((await res?.json())?.error?.message ?? "No se pudo registrar el gasto");
+    else setError((await res?.json().catch(() => null))?.error?.message ?? "No se pudo registrar el gasto");
   }
 
   return (
@@ -126,6 +141,19 @@ export function NewExpenseDialog({ onClose, onSaved, timezone }: NewExpenseDialo
               value={proveedor}
               onChange={(e) => setProveedor(e.target.value)}
             />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="expense-expediente">Expediente</Label>
+            <select
+              id="expense-expediente"
+              value={expedienteId}
+              disabled={Boolean(expediente)}
+              onChange={(e) => setExpedienteId(e.target.value)}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+            >
+              <option value="">Gasto general, sin expediente</option>
+              {expedientes.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+            </select>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="expense-notas">Notas</Label>

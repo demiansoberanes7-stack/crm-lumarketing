@@ -5,6 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 import { validateProjectMember } from "@/server/projects/members";
+import { hasPermission } from "@/lib/auth/permissions";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export const DELETE = withPermission("expedientes:access", async (session, _req:
   const { id } = await ctx.params;
   const db = getDb();
   const rows = await db
-    .select({ id: schema.expediente.id, assignedUserId: schema.expediente.assignedUserId })
+    .select({ id: schema.expediente.id, assignedUserId: schema.expediente.assignedUserId, expectedGainCents: schema.expediente.expectedGainCents })
     .from(schema.expediente)
     .where(
       scoped(
@@ -56,6 +57,9 @@ export const DELETE = withPermission("expedientes:access", async (session, _req:
     .limit(1);
   if (!rows[0] || (!canManageTeam(session.role) && rows[0].assignedUserId !== session.userId)) {
     return apiError(404, "not_found", "Expediente no encontrado");
+  }
+  if (rows[0].expectedGainCents !== null && !hasPermission(session.role, "finances:access")) {
+    return apiError(409, "has_balance", "Este expediente tiene un balance capturado. Pide a administración que lo elimine.");
   }
 
   const docs = await db

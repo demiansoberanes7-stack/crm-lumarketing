@@ -48,6 +48,7 @@ interface Gasto {
   id: string;
   descripcion: string;
   categoria: string;
+  expedienteTitle: string | null;
   monto: number;
   metodo: string;
   fecha: string;
@@ -365,7 +366,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
                     <span className="text-sm font-medium">{gasto.descripcion}</span>
                     <p className="text-xs text-muted-foreground">
-                      {formatDate(gasto.fecha, data?.timezone ?? "America/Tijuana")} · {gasto.categoria}
+                      {formatDate(gasto.fecha, data?.timezone ?? "America/Tijuana")} · {gasto.categoria}{gasto.expedienteTitle ? ` · Expediente ${gasto.expedienteTitle}` : ""}
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-danger-text">
