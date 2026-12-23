@@ -75,6 +75,11 @@ crear el evento —la conferencia es asíncrona—, el conector re-lee, y si sig
 pendiente entrega el evento sin enlace en vez de fallar. Reintentar re-lee ese
 mismo evento: **nunca** crea uno duplicado en el calendario del dueño.
 
+La conexión completa la conduce `pnpm test:e2e:google-calendar`
+(`scripts/e2e-google-calendar.mjs`): autorizar el calendario del negocio y el
+personal, cancelar en Google, un retorno falsificado, y una cita que llega al
+calendario con su enlace de Meet y desaparece al cancelarla.
+
 ## Sandbox del Laboratorio
 
 1. Una conversación de prueba **puede** agendar (201) y la cita queda marcada

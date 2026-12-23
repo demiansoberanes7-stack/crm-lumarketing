@@ -69,6 +69,7 @@ vi.mock("@/lib/env", () => ({
   // `lib/crypto` lee ENCRYPTION_KEY de este mismo getEnv: la clave de test va aquí.
   getEnv: () => ({
     APP_BASE_URL: "https://crm.test",
+    GOOGLE_ACCOUNTS_BASE_URL: "https://accounts.test",
     GOOGLE_OAUTH_BASE_URL: "https://oauth.test",
     ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
   }),
@@ -175,7 +176,7 @@ describe("inicio del flujo", () => {
     expect(res.status).toBe(200);
     const { url } = (await res.json()) as { url: string };
 
-    expect(url.startsWith("https://oauth.test/o/oauth2/v2/auth?")).toBe(true);
+    expect(url.startsWith("https://accounts.test/o/oauth2/v2/auth?")).toBe(true);
     const parsed = new URL(url);
     expect(parsed.searchParams.get("client_id")).toBe("c.apps.googleusercontent.com");
     expect(parsed.searchParams.get("redirect_uri")).toBe(
