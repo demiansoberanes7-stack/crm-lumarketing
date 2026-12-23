@@ -18,6 +18,8 @@ import type { OpsData } from "@/server/dashboard/ops";
 import { cn } from "@/lib/utils";
 import { dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
 import { Metric, Panel } from "./overview-ui";
+import { MountainChart } from "./charts";
+import { bucketLabel } from "./series";
 
 /**
  * Inicio al estilo panel de operaciones.
@@ -77,12 +79,18 @@ const ACTIVITY_TYPE_CLASS: Record<string, string> = {
 
 export function OpsOverview({
   period,
+  advisor = "",
+  wholeTeam = true,
   kpis,
   userName,
   currency = "MXN",
   usdMxnRate = null,
 }: {
   period: string;
+  /** Asesor elegido en el filtro; vacío = el alcance propio de la sesión. */
+  advisor?: string;
+  /** false: los números son de una sola persona, sin gastos del negocio. */
+  wholeTeam?: boolean;
   kpis: OverviewKpis;
   userName: string;
   currency?: DashboardCurrency;
@@ -97,7 +105,7 @@ export function OpsOverview({
       setLoading(true);
       setFailed(false);
       try {
-        const res = await fetch(`/api/dashboard/ops?period=${period}`, { signal });
+        const res = await fetch(`/api/dashboard/ops?${new URLSearchParams({ period, ...(advisor ? { asesor: advisor } : {}) })}`, { signal });
         if (!res.ok) throw new Error("ops_failed");
         const json = (await res.json()) as OpsData;
         if (!signal?.aborted) setOps(json);
@@ -108,7 +116,7 @@ export function OpsOverview({
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [period]
+    [period, advisor]
   );
 
   useEffect(() => {
@@ -185,10 +193,30 @@ export function OpsOverview({
         <Metric
           label="Ingresos registrados"
           value={dashboardCurrencyValue(kpis.grossIncome, currency, usdMxnRate)}
-          hint={`Egresos ${dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate)}`}
+          hint={!wholeTeam ? "pagos de sus clientes en el período" : `Egresos ${dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate)}`}
           detail={`${kpis.incomeCount} ${kpis.incomeCount === 1 ? "ingreso registrado" : "ingresos registrados"}`}
         />
       </div>
+
+      <Panel title="Mensajes por día" subtitle="Recibidos, respondidos por el equipo y por el agente de IA">
+        {loading ? (
+          <ChartSkeleton />
+        ) : failed ? (
+          <InlineError onRetry={() => void load()} />
+        ) : ops?.series.some((point) => point.inbound + point.manual + point.ai > 0) ? (
+          <MountainChart
+            data={ops.series.map((point) => ({ ...point, fecha: bucketLabel(point.day) }))}
+            xKey="fecha"
+            series={[
+              { key: "inbound", label: "Recibidos" },
+              { key: "manual", label: "Equipo" },
+              { key: "ai", label: "Agente de IA" },
+            ]}
+          />
+        ) : (
+          <EmptyState title="Sin mensajes en el período" hint="Aquí verás cuántos mensajes llegan y cuántos se responden cada día." />
+        )}
+      </Panel>
 
       {/* Historial de citas reemplaza el gráfico sin actividad del agente. */}
       <Panel
@@ -301,7 +329,7 @@ export function OpsOverview({
           title="Tareas programadas"
           subtitle="Tareas pendientes del módulo de Trabajo"
           action={
-            <Link href="/tasks" className="inline-flex items-center gap-1 text-[12px] font-medium text-text-2 hover:text-foreground">
+            <Link href="/tareas" className="inline-flex items-center gap-1 text-[12px] font-medium text-text-2 hover:text-foreground">
               Ver tareas <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           }

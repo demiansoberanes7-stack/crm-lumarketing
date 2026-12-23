@@ -1,6 +1,6 @@
 import { apiError, withAuth } from "@/lib/api";
 import { queryOps } from "@/server/dashboard/ops";
-import { canManageTeam } from "@/lib/auth/team-roles";
+import { resolveDashboardScope } from "@/server/dashboard/access";
 
 export const dynamic = "force-dynamic";
 
@@ -11,13 +11,13 @@ export const dynamic = "force-dynamic";
  * período; esta se refresca con el mismo periodo pero con otro TTL.
  */
 export const GET = withAuth(async (session, req: Request) => {
-  const period = new URL(req.url).searchParams.get("period") ?? "30d";
+  const params = new URL(req.url).searchParams;
+  const period = params.get("period") ?? "30d";
   if (!["7d", "30d", "90d", "1y"].includes(period)) {
     return apiError(422, "invalid_period", "Período inválido");
   }
-  const data = await queryOps(session.organizationId, period, new Date(), {
-    userId: session.userId,
-    admin: canManageTeam(session.role),
-  });
+  const scope = await resolveDashboardScope(session, params.get("asesor"));
+  if (scope instanceof Response) return scope;
+  const data = await queryOps(session.organizationId, period, new Date(), scope.access);
   return Response.json(data);
 });

@@ -73,6 +73,8 @@ export type MetaConnectionStatus = "disconnected" | "configured" | "error";
 export interface CampaignsResult {
   campaigns: CampaignRow[];
   totals: AggregatedMetrics;
+  /** Suma de todas las campañas por día, para la tendencia del Dashboard. */
+  daily: { date: string; spendCents: number; impressions: number; clicks: number; conversions: number }[];
   connection: { status: MetaConnectionStatus; message?: string };
   currency: string;
 }
@@ -245,6 +247,18 @@ export async function getMetaCampaigns(
     }
   }
 
+  const byDay = new Map<string, CampaignsResult["daily"][number]>();
+  for (const row of rows) {
+    if (!row.dateStart) continue;
+    const day = byDay.get(row.dateStart) ?? { date: row.dateStart, spendCents: 0, impressions: 0, clicks: 0, conversions: 0 };
+    day.spendCents += row.spendCents;
+    day.impressions += row.impressions;
+    day.clicks += row.clicks;
+    day.conversions += row.conversions;
+    byDay.set(row.dateStart, day);
+  }
+  const daily = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+
   const campaigns = [...byExternal.values()].map((c) => {
     // Ponderar el tiempo de visualización por video_views al agregar días.
     const weight = watchWeighted.get(c.externalId) ?? 0;
@@ -266,5 +280,5 @@ export async function getMetaCampaigns(
     ? { status: "configured" as const }
     : { status: "disconnected" as const, message: "Conecta Meta Ads en Conexiones para ver tus campañas." };
 
-  return { campaigns, totals, connection, currency };
+  return { campaigns, totals, daily, connection, currency };
 }
