@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { previewBroadcastSchema } from "@/server/broadcasts/filters";
 import { resolveBroadcastAudience } from "@/server/broadcasts/audience";
@@ -29,7 +30,7 @@ export const POST = withPermission("broadcasts:access", async (session, req: Req
       skippedByReason,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "No se pudo calcular el segmento";
+    const message = publicMessage(error, "No se pudo calcular el segmento");
     return apiError(422, "broadcast_audience", message);
   }
 });

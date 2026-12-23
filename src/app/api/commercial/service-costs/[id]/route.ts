@@ -23,7 +23,7 @@ async function getCost(orgId: string, id: string) {
 const patchSchema = z.object({
   service: z.string().max(100).nullable().optional(),
   name: z.string().trim().min(1).max(255).optional(),
-  costCents: z.number().int().min(0).max(2147483647).optional(),
+  costCents: z.number().int().min(0).max(100_000_000_000).optional(),
   catalogProductId: z.string().max(255).nullable().optional(),
   effectiveFrom: z.coerce.date().nullable().optional(),
   effectiveTo: z.coerce.date().nullable().optional(),

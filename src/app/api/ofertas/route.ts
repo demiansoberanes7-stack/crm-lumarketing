@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { advisorId, canAccess } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, withAuth } from "@/lib/api";
@@ -31,6 +32,6 @@ export const POST = withAuth(async (session, req: Request) => {
     });
     return Response.json({ ok: true, ...offer }, { status: 201 });
   } catch (error) {
-    return apiError(422, "invalid_offer", error instanceof Error ? error.message : "No se pudo crear la oferta.");
+    return apiError(422, "invalid_offer", publicMessage(error, "No se pudo crear la oferta."));
   }
 });

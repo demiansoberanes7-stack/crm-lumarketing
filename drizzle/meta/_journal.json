@@ -1016,6 +1016,13 @@
       "when": 1798700000003,
       "tag": "0146_backup_google_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1798700000004,
+      "tag": "0147_money_bigint",
+      "breakpoints": true
     }
   ]
 }

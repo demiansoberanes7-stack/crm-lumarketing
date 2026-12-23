@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { SERVICE_ORDER_STATUSES } from "@/lib/service-order";
@@ -24,6 +25,6 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
     await updateServiceOrderStatus(session.organizationId, id, body.data.status, session.userId);
     return Response.json({ ok: true });
   } catch (err) {
-    return apiError(400, "service_order_status_failed", String(err));
+    return apiError(400, "service_order_status_failed", publicMessage(err, "No se pudo cambiar el estado de la orden."));
   }
 });

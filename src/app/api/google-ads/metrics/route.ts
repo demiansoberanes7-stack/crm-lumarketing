@@ -14,7 +14,7 @@ const googleAdsMetricCreateSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   impressions: z.number().int().min(0).max(2147483647).default(0),
   clicks: z.number().int().min(0).max(2147483647).default(0),
-  costCents: z.number().int().min(0).max(2147483647).default(0),
+  costCents: z.number().int().min(0).max(100_000_000_000).default(0),
   conversions: z.number().int().min(0).max(2147483647).default(0),
   currency: z.string().max(10).default("MXN"),
 });

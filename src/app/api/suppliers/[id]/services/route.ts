@@ -38,7 +38,7 @@ export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
 const createSchema = z.object({
   title: z.string().trim().min(1, "Título requerido").max(255),
   description: z.string().trim().max(4000).nullable().optional(),
-  costCents: z.number().int().min(0).max(2_147_483_647),
+  costCents: z.number().int().min(0).max(100_000_000_000),
   profitPercentBps: z.number().int().min(0).max(100_000),
   currency: z.string().trim().min(3).max(10).default("MXN"),
 });

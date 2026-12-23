@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { apiError, parseBody, withOwner } from "@/lib/api";
 import { graphRequest, MetaApiError } from "@/lib/meta/client";
@@ -72,7 +73,7 @@ export const PUT = withOwner(async (session, req: Request) => {
   try {
     check = await verify(data);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error de conexion con la plataforma";
+    const message = publicMessage(err, "Error de conexion con la plataforma");
     return apiError(503, "platform_unavailable", message);
   }
   if (!check.ok) return apiError(check.status, check.code, check.message);
@@ -88,7 +89,7 @@ export const PUT = withOwner(async (session, req: Request) => {
       webhookSecret: data.webhookSecret ?? null,
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Error desconocido al guardar";
+    const message = publicMessage(err, "Error desconocido al guardar");
     return apiError(500, "save_failed", `No se pudieron guardar las credenciales: ${message}`);
   }
 

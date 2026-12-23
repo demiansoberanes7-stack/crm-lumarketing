@@ -28,6 +28,12 @@ import {
  * Auth (Better Auth + plugin organization)
  * ============================================================ */
 
+/**
+ * Dinero en centavos. `bigint` y no `integer`: en 32 bits el tope es
+ * $21,474,836.47 y una propiedad cara o la suma de una cotización lo rebasa.
+ */
+const money = (name: string) => bigint(name, { mode: "number" });
+
 export const user = pgTable("user", {
   id: varchar("id", { length: 255 }).primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
@@ -267,7 +273,7 @@ export const contact = pgTable(
     /** Fecha de la compra, solo cuando `source = 'compra'`. */
     purchaseDate: timestamp("purchase_date"),
     /** Monto de la compra en centavos (el del lead es el del trato en curso). */
-    purchaseAmountCents: integer("purchase_amount_cents"),
+    purchaseAmountCents: money("purchase_amount_cents"),
     /** Cómo se contactó: red social, llamada, correo o presencial (lib/contact-medium). */
     medium: varchar("medium", { length: 30 }),
     /** La red social elegida, solo cuando `medium = 'red_social'`. */
@@ -428,7 +434,7 @@ export const lead = pgTable(
       .notNull()
       .references(() => pipelineStage.id),
     position:   integer("position").notNull().default(0),
-    amountCents:   integer("amount_cents"),
+    amountCents:   money("amount_cents"),
     currency: varchar("currency", { length: 10 }),
     priority: varchar("priority", { length: 20 }),
     priorityUpdatedAt: timestamp("priority_updated_at"),
@@ -1599,7 +1605,7 @@ export const projectItem = pgTable(
     description: text("description"),
     quantity: integer("quantity").notNull().default(1),
     /** Centavos, como en quote_item. */
-    unitPrice: integer("unit_price").notNull().default(0),
+    unitPrice: money("unit_price").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -1642,7 +1648,7 @@ export const catalogProduct = pgTable(
     assignedAt: timestamp("assigned_at"),
     supplierId: varchar("supplier_id", { length: 255 }),
     createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
-    price:   integer("price").notNull().default(0),
+    price:   money("price").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     available: boolean("available").notNull().default(true),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -1946,7 +1952,7 @@ export const productCostLine = pgTable(
     /** Etiqueta de la medida. No se convierte: solo se compara con las demás. */
     unit: varchar("unit", { length: 16 }).notNull(),
     /** Centavos de UNA `unit`. Entero, como todo el dinero del CRM. */
-    unitPriceCents: integer("unit_price_cents").notNull(),
+    unitPriceCents: money("unit_price_cents").notNull(),
     /** Orden en la tabla. Sin unicidad: manda `created_at` en los empates. */
     position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -2036,13 +2042,13 @@ export const quote = pgTable(
       .default("draft"),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     validUntil: timestamp("valid_until"),
-    subtotal:   integer("subtotal").notNull().default(0),
+    subtotal:   money("subtotal").notNull().default(0),
     discountType: varchar("discount_type", { length: 20 }),
-    discountValue:   integer("discount_value"),
-    discountAmount:   integer("discount_amount").notNull().default(0),
+    discountValue:   money("discount_value"),
+    discountAmount:   money("discount_amount").notNull().default(0),
     taxRate:   integer("tax_rate").notNull().default(16),
-    taxAmount:   integer("tax_amount").notNull().default(0),
-    total:   integer("total").notNull().default(0),
+    taxAmount:   money("tax_amount").notNull().default(0),
+    total:   money("total").notNull().default(0),
     paymentPlan: jsonb("payment_plan"),
     paymentMethod: jsonb("payment_method"),
     sendChannel: varchar("send_channel", { length: 20 }),
@@ -2101,7 +2107,7 @@ export const quoteItem = pgTable(
      *  merece leerse antes de empotrarlo en el PDF. */
     imageBytes: integer("image_bytes"),
     quantity:   integer("quantity").notNull().default(1),
-    unitPrice:   integer("unit_price").notNull().default(0),
+    unitPrice:   money("unit_price").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     position:   integer("position").notNull().default(0),
   },
@@ -2254,8 +2260,8 @@ export const rentalContract = pgTable(
       { onDelete: "set null" }
     ),
     tenantName: varchar("tenant_name", { length: 255 }).notNull(),
-    monthlyRent: integer("monthly_rent").notNull(),
-    deposit: integer("deposit").notNull().default(0),
+    monthlyRent: money("monthly_rent").notNull(),
+    deposit: money("deposit").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     startDate: date("start_date").notNull(),
     endDate: date("end_date").notNull(),
@@ -2382,8 +2388,8 @@ export const charge = pgTable(
       { onDelete: "set null" }
     ),
     concept: varchar("concept", { length: 255 }).notNull(),
-    totalAmount:   integer("total_amount").notNull().default(0),
-    paidAmount:   integer("paid_amount").notNull().default(0),
+    totalAmount:   money("total_amount").notNull().default(0),
+    paidAmount:   money("paid_amount").notNull().default(0),
     dueDate: timestamp("due_date"),
     status: varchar("status", { length: 20 })
       .notNull()
@@ -2416,7 +2422,7 @@ export const payment = pgTable(
       { onDelete: "set null" }
     ),
     fecha: timestamp("fecha").notNull().defaultNow(),
-    monto:   integer("monto").notNull(),
+    monto:   money("monto").notNull(),
     metodo: varchar("metodo", { length: 50 }).notNull(),
     referencia: varchar("referencia", { length: 255 }),
     comprobanteUrl: varchar("comprobante_url", { length: 1024 }),
@@ -2445,7 +2451,7 @@ export const expense = pgTable(
     descripcion: varchar("descripcion", { length: 255 }).notNull(),
     categoria: varchar("categoria", { length: 100 }).notNull(),
     proveedor: varchar("proveedor", { length: 255 }),
-    monto:   integer("monto").notNull(),
+    monto:   money("monto").notNull(),
     metodo: varchar("metodo", { length: 50 }).notNull(),
     referencia: varchar("referencia", { length: 255 }),
     comprobanteUrl: varchar("comprobante_url", { length: 1024 }),
@@ -2472,8 +2478,8 @@ export const financialGoal = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 120 }).notNull(),
-    targetAmount: integer("target_amount").notNull(),
-    currentAmount: integer("current_amount").notNull().default(0),
+    targetAmount: money("target_amount").notNull(),
+    currentAmount: money("current_amount").notNull().default(0),
     targetDate: date("target_date"),
     createdBy: varchar("created_by", { length: 255 }).references(
       () => user.id,
@@ -2499,10 +2505,10 @@ export const companyDebt = pgTable(
     organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
     concept: varchar("concept", { length: 255 }).notNull(),
     creditor: varchar("creditor", { length: 255 }).notNull(),
-    originalAmount: integer("original_amount").notNull(),
-    remainingAmount: integer("remaining_amount").notNull(),
+    originalAmount: money("original_amount").notNull(),
+    remainingAmount: money("remaining_amount").notNull(),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
-    paymentAmount: integer("payment_amount").notNull(),
+    paymentAmount: money("payment_amount").notNull(),
     startDate: date("start_date"),
     nextPaymentDate: date("next_payment_date"),
     dueDate: date("due_date"),
@@ -2536,7 +2542,7 @@ export const companyDebtPayment = pgTable(
     id: varchar("id", { length: 255 }).primaryKey(),
     organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
     debtId: varchar("debt_id", { length: 255 }).notNull().references(() => companyDebt.id, { onDelete: "cascade" }),
-    amount: integer("amount").notNull(),
+    amount: money("amount").notNull(),
     paidAt: timestamp("paid_at").notNull().defaultNow(),
     method: varchar("method", { length: 50 }).notNull().default("transferencia"),
     notes: text("notes"),
@@ -2748,7 +2754,7 @@ export const supplierService = pgTable(
       .references(() => supplier.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 255 }).notNull(),
     description: text("description"),
-    costCents: integer("cost_cents").notNull().default(0),
+    costCents: money("cost_cents").notNull().default(0),
     profitPercentBps: integer("profit_percent_bps").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     active: boolean("active").notNull().default(true),
@@ -2950,7 +2956,7 @@ export const campaign = pgTable(
     objective: varchar("objective", { length: 100 }),
     status: varchar("status", { length: 30 }).notNull().default("active"),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
-    budgetPlannedCents: integer("budget_planned_cents"),
+    budgetPlannedCents: money("budget_planned_cents"),
     startDate: timestamp("start_date"),
     endDate: timestamp("end_date"),
     raw: jsonb("raw"),
@@ -3025,7 +3031,7 @@ export const offer = pgTable(
     name: varchar("name", { length: 255 }).notNull(),
     service: varchar("service", { length: 100 }),
     discountType: varchar("discount_type", { length: 20 }),
-    discountValue: integer("discount_value"),
+    discountValue: money("discount_value"),
     status: varchar("status", { length: 30 }).notNull().default("active"),
     startDate: timestamp("start_date"),
     endDate: timestamp("end_date"),
@@ -3048,8 +3054,8 @@ export const propertyOffer = pgTable(
     advisorUserId: varchar("advisor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     status: varchar("status", { length: 20 }).notNull().default("negociacion"),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
-    askingPriceCents: integer("asking_price_cents").notNull(),
-    currentAmountCents: integer("current_amount_cents").notNull(),
+    askingPriceCents: money("asking_price_cents").notNull(),
+    currentAmountCents: money("current_amount_cents").notNull(),
     notes: text("notes"),
     createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -3071,7 +3077,7 @@ export const propertyOfferEvent = pgTable(
     organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
     offerId: varchar("offer_id", { length: 255 }).notNull().references(() => propertyOffer.id, { onDelete: "cascade" }),
     kind: varchar("kind", { length: 24 }).notNull(),
-    amountCents: integer("amount_cents"),
+    amountCents: money("amount_cents"),
     message: text("message"),
     actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -3196,7 +3202,7 @@ export const googleAdsMetric = pgTable(
     date: date("date").notNull(),
     impressions: integer("impressions").notNull().default(0),
     clicks: integer("clicks").notNull().default(0),
-    costCents: integer("cost_cents").notNull().default(0),
+    costCents: money("cost_cents").notNull().default(0),
     conversions: integer("conversions").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -3228,7 +3234,7 @@ export const serviceCost = pgTable(
     service: varchar("service", { length: 100 }),
     name: varchar("name", { length: 255 }).notNull(),
     description: text("description"),
-    costCents: integer("cost_cents").notNull().default(0),
+    costCents: money("cost_cents").notNull().default(0),
     profitPercentBps: integer("profit_percent_bps").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     effectiveFrom: timestamp("effective_from"),
@@ -3325,7 +3331,7 @@ export const experiment = pgTable(
       .notNull()
       .default("inconcluso"),
     conclusion: text("conclusion"),
-    budgetPlannedCents: integer("budget_planned_cents"),
+    budgetPlannedCents: money("budget_planned_cents"),
     startDate: timestamp("start_date"),
     endDate: timestamp("end_date"),
     createdBy: varchar("created_by", { length: 255 }).references(() => user.id, {
@@ -3385,9 +3391,9 @@ export const experimentObservation = pgTable(
     qualifiedLeads: integer("qualified_leads").notNull().default(0),
     quotes: integer("quotes").notNull().default(0),
     sales: integer("sales").notNull().default(0),
-    revenueCents: integer("revenue_cents").notNull().default(0),
-    costCents: integer("cost_cents").notNull().default(0),
-    contributionCents: integer("contribution_cents").notNull().default(0),
+    revenueCents: money("revenue_cents").notNull().default(0),
+    costCents: money("cost_cents").notNull().default(0),
+    contributionCents: money("contribution_cents").notNull().default(0),
     sampleSize: integer("sample_size"),
     confidenceLow: numeric("confidence_low"),
     confidenceHigh: numeric("confidence_high"),
@@ -3455,8 +3461,8 @@ export const marketplaceOrder = pgTable(
     ),
     itemName: varchar("item_name", { length: 255 }).notNull(),
     quantity: integer("quantity").notNull().default(1),
-    amountCents: integer("amount_cents").notNull().default(0),
-    commissionCents: integer("commission_cents").notNull().default(0),
+    amountCents: money("amount_cents").notNull().default(0),
+    commissionCents: money("commission_cents").notNull().default(0),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     status: varchar("status", { length: 30 }).notNull().default("completed"),
     orderedAt: timestamp("ordered_at").notNull().defaultNow(),

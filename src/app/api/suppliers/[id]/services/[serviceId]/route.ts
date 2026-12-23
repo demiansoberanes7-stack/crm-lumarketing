@@ -16,7 +16,7 @@ function isAdministrator(role: string): boolean {
 const patchSchema = z.object({
   title: z.string().trim().min(1).max(255).optional(),
   description: z.string().trim().max(4000).nullable().optional(),
-  costCents: z.number().int().min(0).max(2_147_483_647).optional(),
+  costCents: z.number().int().min(0).max(100_000_000_000).optional(),
   profitPercentBps: z.number().int().min(0).max(100_000).optional(),
   currency: z.string().trim().min(3).max(10).optional(),
   active: z.boolean().optional(),

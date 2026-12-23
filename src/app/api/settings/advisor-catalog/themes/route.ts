@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
 import { ensureAdvisorCatalogSchema } from "@/server/advisor-catalog/schema";
@@ -27,7 +28,7 @@ export const POST = withPermission("settings:access", async (session, req: Reque
   try {
     assertSafeThemeFolder(body.data);
   } catch (error) {
-    return apiError(422, "invalid_theme_manifest", error instanceof Error ? error.message : "Carpeta de tema no válida.");
+    return apiError(422, "invalid_theme_manifest", publicMessage(error, "Carpeta de tema no válida."));
   }
   const previous = await listThemes(session.organizationId, body.data.key);
   const version = (previous[0]?.version ?? 0) + 1;

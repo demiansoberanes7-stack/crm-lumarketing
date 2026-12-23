@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { and, count, desc, eq } from "drizzle-orm";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -69,7 +70,7 @@ export const POST = withPermission("broadcasts:access", async (session, req: Req
       );
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "No se pudieron leer las plantillas";
+        publicMessage(error, "No se pudieron leer las plantillas");
       return apiError(422, "template_provider", message);
     }
     if (!template) {
@@ -172,7 +173,7 @@ export const POST = withPermission("broadcasts:access", async (session, req: Req
       { hasTemplate: Boolean(template) }
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "No se pudo calcular el segmento";
+    const message = publicMessage(error, "No se pudo calcular el segmento");
     return apiError(422, "broadcast_audience", message);
   }
   if (recipients.length === 0) {

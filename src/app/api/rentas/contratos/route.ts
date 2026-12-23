@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { advisorId, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
@@ -51,7 +52,7 @@ export const POST = withAuth(async (session, req: Request) => {
     return Response.json({ ok: true, id }, { status: 201 });
   } catch (error) {
     return Response.json(
-      { error: { code: "invalid_contract", message: error instanceof Error ? error.message : "No se pudo crear el contrato" } },
+      { error: { code: "invalid_contract", message: publicMessage(error, "No se pudo crear el contrato") } },
       { status: 422 }
     );
   }

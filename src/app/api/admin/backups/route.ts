@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { apiError, parseBody, withOwner } from "@/lib/api";
 import { backupActionSchema } from "@/lib/admin-backups";
 import {
@@ -16,7 +17,7 @@ import { openBackupOAuthState } from "@/server/backups/oauth-state";
 export const dynamic = "force-dynamic";
 
 function backupHttpError(cause: unknown): Response {
-  const message = cause instanceof Error ? cause.message : "No se pudo completar la operación de respaldo.";
+  const message = publicMessage(cause, "No se pudo completar la operación de respaldo.");
   if (cause instanceof NotOperatorError) return apiError(403, "not_instance_owner", message);
   return apiError(422, "backup_operation_failed", message);
 }

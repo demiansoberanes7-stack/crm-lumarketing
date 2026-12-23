@@ -1,3 +1,4 @@
+import { publicMessage } from "@/lib/public-error";
 import { canAccess, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
@@ -68,7 +69,7 @@ export const PATCH = withPermission("quotes:access", async (session, req: Reques
     await updateQuote(session.organizationId, id, input as import("@/server/quotes/service").QuoteInput);
     return Response.json({ ok: true });
   } catch (err) {
-    return apiError(400, "update_failed", String(err));
+    return apiError(400, "update_failed", publicMessage(err, "No se pudo guardar la cotización."));
   }
 });
 
@@ -98,6 +99,6 @@ export const POST = withPermission("quotes:access", async (session, req: Request
     if (err instanceof ProjectError && typeof err.status === "number") {
       return apiError(err.status, "action_failed", err.message);
     }
-    return apiError(400, "action_failed", String(err));
+    return apiError(400, "action_failed", publicMessage(err, "No se pudo completar la acción."));
   }
 });
