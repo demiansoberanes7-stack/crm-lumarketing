@@ -24,6 +24,7 @@
     "media:webp:backfill": "node scripts/backfill-media-webp.mjs",
     "test:e2e:webhooks": "node --env-file=.env scripts/e2e-outbound-webhooks.mjs",
     "test:e2e:messenger": "node --env-file=.env scripts/e2e-messenger.mjs",
+    "test:e2e:credito": "node --env-file=.env scripts/e2e-credito-deudas.mjs",
     "test:e2e:global-channel": "node --env-file=.env scripts/e2e-global-channel.mjs",
     "test:e2e:projects": "node scripts/e2e-projects-tasks.mjs",
     "plugin:build:wordpress-connect": "node scripts/build-wordpress-connect-plugin.mjs",
@@ -36,7 +37,6 @@
     "test:e2e:backups": "node --env-file=.env scripts/e2e-backups.mjs",
     "test:e2e:google-calendar": "node --env-file=.env scripts/e2e-google-calendar.mjs",
     "test:e2e:correcciones": "node --env-file=.env scripts/e2e-correcciones.mjs",
-    "test:e2e:credito": "node --env-file=.env scripts/e2e-credito-deudas.mjs",
     "test:e2e:inicio": "node --env-file=.env scripts/e2e-inicio-asistente.mjs",
     "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs"
   },
