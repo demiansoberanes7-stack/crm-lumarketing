@@ -44,9 +44,14 @@ export function googleOAuthRedirectUri(): string {
   return baseUrl("/api/settings/google/oauth/callback");
 }
 
-/** URL del consentimiento de Google (offline access → devuelve refresh token). */
+/**
+ * URL del consentimiento de Google (offline access → devuelve refresh token).
+ *
+ * La pantalla vive en `accounts.google.com`; `oauth2.googleapis.com` solo
+ * atiende el canje de tokens y responde 404 a esta ruta.
+ */
 export function googleConsentUrl(input: { clientId: string; state: string }): string {
-  const url = new URL(`${getEnv().GOOGLE_OAUTH_BASE_URL}/o/oauth2/v2/auth`);
+  const url = new URL(`${getEnv().GOOGLE_ACCOUNTS_BASE_URL}/o/oauth2/v2/auth`);
   url.searchParams.set("client_id", input.clientId);
   url.searchParams.set("redirect_uri", googleOAuthRedirectUri());
   url.searchParams.set("response_type", "code");

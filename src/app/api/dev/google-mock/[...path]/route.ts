@@ -29,6 +29,14 @@ export async function POST(req: Request, ctx: Ctx) {
 
   if (route === "token") {
     const body = await req.text();
+    // Solo el canje del código entrega refresh token; renovar no lo repite.
+    if (new URLSearchParams(body).get("grant_type") === "authorization_code") {
+      return Response.json({
+        access_token: TOKEN,
+        refresh_token: "google-refresh-de-mentira",
+        expires_in: 3600,
+      });
+    }
     if (mockRefreshTokenIsBad(body)) {
       return Response.json(
         { error: "invalid_grant", error_description: "Token has been expired or revoked." },
@@ -82,6 +90,15 @@ export async function GET(req: Request, ctx: Ctx) {
   const { path } = await ctx.params;
 
   if (path.join("/") === "_state") return Response.json(googleMockSnapshot());
+
+  // La pantalla de consentimiento: aprueba al instante y vuelve al CRM.
+  if (path.join("/") === "o/oauth2/v2/auth") {
+    const params = new URL(req.url).searchParams;
+    const back = new URL(params.get("redirect_uri") ?? "");
+    back.searchParams.set("state", params.get("state") ?? "");
+    back.searchParams.set("code", "codigo-de-mentira");
+    return Response.redirect(back.toString(), 302);
+  }
 
   const unauthorized = requireToken(req);
   if (unauthorized) return unauthorized;

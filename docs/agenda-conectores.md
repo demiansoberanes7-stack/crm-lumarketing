@@ -56,6 +56,21 @@ API de Calendar activada, y de ahí *Client ID*, *Client Secret* y un *refresh
 token* con el permiso `calendar.events`. El calendario destino es `primary`
 salvo que pongas otro.
 
+**Cómo se conecta**:
+
+1. En [Google Cloud](https://console.cloud.google.com/) activa la *Google
+   Calendar API* y crea un cliente OAuth de tipo *Aplicación web*. Si ya creaste
+   uno para los [respaldos](respaldos.md), sirve el mismo.
+2. Agrega como URI de redirección autorizada la que muestra **Ajustes → Google
+   Calendar**: `https://TU-DOMINIO/api/settings/google/oauth/callback`.
+3. Pega el *Client ID* y el *Client Secret* en esa pantalla y pulsa **Autorizar
+   con Google**. El *refresh token* lo obtiene el CRM; no hay que copiarlo.
+4. En **Ajustes → Agenda** elige *Google Calendar + Meet* y guarda.
+
+Google puede avisar que «no ha verificado esta app»: el permiso de calendario es
+sensible y la app es tuya, así que puedes continuar desde *Configuración
+avanzada*.
+
 > ⚠️ **Publica tu app OAuth "en producción".** Si la dejas en modo prueba,
 > Google **revoca el refresh token a los 7 días** y tus citas dejarán de generar
 > enlace sin previo aviso. Cuando pasa, el CRM marca la conexión como rota y te
