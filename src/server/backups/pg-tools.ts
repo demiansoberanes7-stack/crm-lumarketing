@@ -37,16 +37,40 @@ export function parseDatabaseUrl(url: string): ParsedDatabaseUrl | null {
 function pgEnv(url: string): NodeJS.ProcessEnv {
   const parsed = parseDatabaseUrl(url);
   if (!parsed) throw new Error("URL de PostgreSQL inválida.");
+  // El pooler de Supabase en 6543 es de transacción y no conserva la sesión que
+  // pg_dump/pg_restore necesitan; el mismo host atiende el modo sesión en 5432.
+  const port = parsed.host.endsWith(".pooler.supabase.com") && parsed.port === "6543" ? "5432" : parsed.port;
   return {
     ...process.env,
     PGHOST: parsed.host,
-    PGPORT: parsed.port,
+    PGPORT: port,
     PGUSER: parsed.user,
     PGPASSWORD: parsed.password,
     PGDATABASE: parsed.database,
     PGSSLMODE: parsed.sslmode,
     PGAPPNAME: "crm-saas-backup",
   };
+}
+
+/** El proyecto de Supabase, que viaja en el host directo o en el usuario del pooler. */
+function supabaseProject(db: ParsedDatabaseUrl): string | null {
+  return /^db\.([a-z0-9]+)\.supabase\.co$/.exec(db.host)?.[1]
+    ?? (db.host.endsWith(".pooler.supabase.com") ? db.user.split(".")[1] ?? null : null);
+}
+
+/**
+ * ¿Esta URL apunta a la base de producción? Restaurar encima la borraría, así que
+ * ante la duda responde que sí. No basta comparar la URL: la misma base de
+ * Supabase tiene dirección directa y dos puertos de pooler, y todos los proyectos
+ * de una región comparten el host del pooler.
+ */
+export function isProductionDatabase(url: string): boolean {
+  const production = parseDatabaseUrl(getEnv().DATABASE_URL);
+  const candidate = parseDatabaseUrl(url);
+  if (!production || !candidate) return true;
+  const projects = [supabaseProject(production), supabaseProject(candidate)];
+  if (projects[0] && projects[1]) return projects[0] === projects[1];
+  return production.host === candidate.host && production.port === candidate.port && production.database === candidate.database;
 }
 
 /** Prueba de conexión de solo lectura al staging (SELECT 1), sin tocar datos. */
@@ -95,7 +119,9 @@ export type EncryptedArtifact = {
 
 /** pg_dump (custom) → AES-256-GCM en disco, sin bufferizar el volumen en memoria. */
 export async function createEncryptedDump(databaseUrl: string, destinationPath: string): Promise<EncryptedArtifact> {
-  const args = ["--format=custom", "--no-owner", "--no-acl", "--compress=9"];
+  // Solo los esquemas del CRM. Los que administra el hosting (auth, storage,
+  // vault… en Supabase) no guardan datos nuestros y harían fallar la restauración.
+  const args = ["--format=custom", "--no-owner", "--no-acl", "--compress=9", "--schema=public", "--schema=drizzle"];
   const child = spawn("pg_dump", args, {
     shell: false,
     env: pgEnv(databaseUrl),
@@ -178,14 +204,9 @@ export async function restoreEncryptedDump(input: {
   expectedSha256: string;
   stagingDatabaseUrl: string;
 }): Promise<void> {
-  const production = parseDatabaseUrl(getEnv().DATABASE_URL);
   const staging = parseDatabaseUrl(input.stagingDatabaseUrl);
-  if (!production || !staging) throw new Error("URL de base de datos inválida.");
-  if (
-    production.host === staging.host &&
-    production.port === staging.port &&
-    production.database === staging.database
-  ) {
+  if (!staging) throw new Error("URL de base de datos inválida.");
+  if (isProductionDatabase(input.stagingDatabaseUrl)) {
     throw new Error("La restauración de prueba está bloqueada: el destino coincide con producción.");
   }
 

@@ -1,31 +1,39 @@
 import type { z } from "zod";
-import { and, asc, desc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lt, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { apiError } from "@/lib/api";
-import type { backupConfigSchema } from "@/lib/admin-backups";
-import { encryptSecret, decryptSecret } from "@/lib/crypto";
+import type { backupSettingsSchema } from "@/lib/admin-backups";
+import { encryptSecret, decryptSecret, sealSecret, unsealSecret } from "@/lib/crypto";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { isInstanceOwner } from "@/server/auth/on-signup";
 import { ensureSaasBackupSchema } from "./schema";
-import { getGoogleAccessToken, parseServiceAccount, type ServiceAccount } from "./google-auth";
+import { backupOAuthRedirectUri, type DriveCredential } from "./google-auth";
 import {
   appendBackupManifest,
+  downloadDriveFile,
+  ensureBackupDestination,
   pruneOldDriveBackups,
   uploadEncryptedToDrive,
   verifyDriveAccess,
   verifyDriveFile,
 } from "./google-drive";
-import { createEncryptedDump, parseDatabaseUrl, pgToolsAvailable, restoreEncryptedDump, verifyStagingDatabase } from "./pg-tools";
+import { createEncryptedDump, isProductionDatabase, parseDatabaseUrl, pgToolsAvailable, restoreEncryptedDump, verifyStagingDatabase } from "./pg-tools";
 
 const CONFIG_ID = "default";
+const HOUR_MS = 3_600_000;
+/** Tras un fallo del respaldo diario se espera esto antes de volver a intentarlo. */
+const DAILY_RETRY_MS = 6 * HOUR_MS;
+/** El ejecutor externo corre una vez al día; con dos ausencias se da por apagado. */
+const EXTERNAL_RUNNER_TTL_MS = 50 * HOUR_MS;
 
-async function requireOperator(userId: string): Promise<void> {
+export class NotOperatorError extends Error {}
+
+export async function requireOperator(userId: string): Promise<void> {
   if (!(await isInstanceOwner(userId))) {
-    throw new Error("Solo quien opera esta instancia puede administrar respaldos.");
+    throw new NotOperatorError("Solo quien opera esta instancia puede administrar respaldos.");
   }
 }
 
@@ -37,28 +45,36 @@ async function loadConfig() {
   return config ?? null;
 }
 
-function secretsOf(config: NonNullable<Awaited<ReturnType<typeof loadConfig>>>): {
-  account: ServiceAccount;
-  stagingDatabaseUrl: string;
-} | null {
-  const account = parseServiceAccount(decryptSecret({
-    cipher: config.serviceAccountCipher,
-    iv: config.serviceAccountIv,
-    tag: config.serviceAccountTag,
-  }));
-  let stagingDatabaseUrl = "";
+type BackupConfig = NonNullable<Awaited<ReturnType<typeof loadConfig>>>;
+
+/** `null` si nunca se conectó Google o si la llave de cifrado cambió. */
+function credentialOf(config: BackupConfig): DriveCredential | null {
+  const clientSecret = unsealSecret(config.oauthClientSecret);
+  const refreshToken = unsealSecret(config.oauthRefreshToken);
+  if (!config.oauthClientId || !clientSecret || !refreshToken) return null;
+  return { clientId: config.oauthClientId, clientSecret, refreshToken };
+}
+
+function stagingUrlOf(config: BackupConfig): string | null {
+  if (!config.stagingDatabaseCipher || !config.stagingDatabaseIv || !config.stagingDatabaseTag) return null;
   try {
-    stagingDatabaseUrl = decryptSecret({
+    const url = decryptSecret({
       cipher: config.stagingDatabaseCipher,
       iv: config.stagingDatabaseIv,
       tag: config.stagingDatabaseTag,
     });
+    return parseDatabaseUrl(url) ? url : null;
   } catch {
     return null;
   }
-  if (!account || !parseDatabaseUrl(stagingDatabaseUrl)) return null;
-  return { account, stagingDatabaseUrl };
 }
+
+function externalRunnerActive(config: BackupConfig | null): boolean {
+  return Boolean(config?.externalRunnerAt && Date.now() - config.externalRunnerAt.getTime() < EXTERNAL_RUNNER_TTL_MS);
+}
+
+const NO_RUNNER_MESSAGE =
+  "Este servidor no tiene pg_dump/pg_restore y no hay un ejecutor externo activo. Activa el flujo «Respaldo diario» en GitHub.";
 
 async function audit(actorUserId: string, action: string, metadata: Record<string, unknown>) {
   const [user] = await getDb().select({ email: schema.user.email })
@@ -82,10 +98,14 @@ export async function getBackupOverview() {
   const latestVerified = runs.find((run) => run.status === "verified" || run.status === "restore_tested") ?? null;
   return {
     pgTools: pgToolsAvailable(),
-    configured: Boolean(config && config.enabled),
+    externalRunner: externalRunnerActive(config),
+    redirectUri: backupOAuthRedirectUri(),
+    connected: Boolean(config && credentialOf(config)),
     config: config ? {
+      oauthClientId: config.oauthClientId,
       driveFolderId: config.driveFolderId,
       spreadsheetId: config.spreadsheetId,
+      stagingConfigured: stagingUrlOf(config) !== null,
       retentionDays: config.retentionDays,
       enabled: config.enabled,
       lastDailyAt: config.lastDailyAt?.toISOString() ?? null,
@@ -125,70 +145,62 @@ export async function getBackupOverview() {
   };
 }
 
-export async function saveBackupConfig(actorUserId: string, input: z.infer<typeof backupConfigSchema>) {
+/** Guarda la conexión ya autorizada y deja lista la carpeta y la hoja en su Drive. */
+export async function connectGoogleDrive(actorUserId: string, credential: DriveCredential) {
   await requireOperator(actorUserId);
-  const account = parseServiceAccount(input.serviceAccountJson);
-  if (!account) throw new Error("El JSON de la cuenta de servicio no es válido.");
-  if (!parseDatabaseUrl(input.stagingDatabaseUrl)) throw new Error("La URL de PostgreSQL de staging no es válida.");
-  const production = parseDatabaseUrl(process.env.DATABASE_URL ?? "");
-  const staging = parseDatabaseUrl(input.stagingDatabaseUrl);
-  if (production && staging && production.host === staging.host && production.port === staging.port && production.database === staging.database) {
-    throw new Error("La base de staging debe ser distinta de producción.");
-  }
-  const setup = await verifyDriveAccess(account, input.driveFolderId, input.spreadsheetId);
-  if (!setup.folder || !setup.folderWritable || !setup.sheet || !setup.sheetWritable || !setup.backupsTab) {
-    throw new Error(setup.detail);
-  }
-  if (!(await verifyStagingDatabase(input.stagingDatabaseUrl))) {
-    throw new Error("No se pudo conectar a la base de staging con la URL indicada (SELECT 1).");
-  }
-  const tools = pgToolsAvailable();
-  if (!tools.pgDump || !tools.pgRestore) {
-    throw new Error("Esta imagen no tiene pg_dump y pg_restore. Despliega la imagen con postgresql-client antes de habilitar respaldos.");
-  }
-
-  const serviceAccount = encryptSecret(input.serviceAccountJson);
-  const stagingDatabase = encryptSecret(input.stagingDatabaseUrl);
-  await ensureSaasBackupSchema();
-  const [existing] = await getDb().select({ id: schema.saasBackupConfig.id })
-    .from(schema.saasBackupConfig).where(eq(schema.saasBackupConfig.id, CONFIG_ID)).limit(1);
-
-  if (existing) {
-    await getDb().update(schema.saasBackupConfig).set({
-      ownerUserId: actorUserId,
-      serviceAccountCipher: serviceAccount.cipher,
-      serviceAccountIv: serviceAccount.iv,
-      serviceAccountTag: serviceAccount.tag,
-      driveFolderId: input.driveFolderId,
-      spreadsheetId: input.spreadsheetId,
-      stagingDatabaseCipher: stagingDatabase.cipher,
-      stagingDatabaseIv: stagingDatabase.iv,
-      stagingDatabaseTag: stagingDatabase.tag,
-      retentionDays: input.retentionDays,
-      enabled: input.enabled,
-      updatedAt: new Date(),
-    }).where(eq(schema.saasBackupConfig.id, CONFIG_ID));
-  } else {
-    await getDb().insert(schema.saasBackupConfig).values({
-      id: CONFIG_ID,
-      ownerUserId: actorUserId,
-      serviceAccountCipher: serviceAccount.cipher,
-      serviceAccountIv: serviceAccount.iv,
-      serviceAccountTag: serviceAccount.tag,
-      driveFolderId: input.driveFolderId,
-      spreadsheetId: input.spreadsheetId,
-      stagingDatabaseCipher: stagingDatabase.cipher,
-      stagingDatabaseIv: stagingDatabase.iv,
-      stagingDatabaseTag: stagingDatabase.tag,
-      retentionDays: input.retentionDays,
-      enabled: input.enabled,
+  const existing = await loadConfig();
+  const destination = await ensureBackupDestination(credential, {
+    folderId: existing?.driveFolderId ?? "",
+    spreadsheetId: existing?.spreadsheetId ?? "",
+  });
+  const connection = {
+    ownerUserId: actorUserId,
+    oauthClientId: credential.clientId,
+    oauthClientSecret: sealSecret(credential.clientSecret),
+    oauthRefreshToken: sealSecret(credential.refreshToken),
+    driveFolderId: destination.folderId,
+    spreadsheetId: destination.spreadsheetId,
+  };
+  // `updatedAt` invalida los respaldos anteriores para la prueba de restauración:
+  // solo se mueve si el destino cambió, no por renovar el permiso.
+  const moved = existing?.driveFolderId !== destination.folderId;
+  await getDb().insert(schema.saasBackupConfig)
+    .values({ id: CONFIG_ID, ...connection, enabled: true })
+    .onConflictDoUpdate({
+      target: schema.saasBackupConfig.id,
+      set: { ...connection, ...(moved ? { updatedAt: new Date() } : {}) },
     });
+  await audit(actorUserId, "saas_backup.google.connected", destination);
+}
+
+export async function saveBackupSettings(actorUserId: string, input: z.infer<typeof backupSettingsSchema>) {
+  await requireOperator(actorUserId);
+  const config = await loadConfig();
+  if (!config) throw new Error("Conecta tu cuenta de Google antes de guardar los ajustes.");
+  if (input.stagingDatabaseUrl) {
+    const staging = parseDatabaseUrl(input.stagingDatabaseUrl);
+    if (!staging) throw new Error("La URL de la base de pruebas no es válida.");
+    if (isProductionDatabase(input.stagingDatabaseUrl)) {
+      throw new Error("La base de pruebas debe ser distinta de producción.");
+    }
+    if (!(await verifyStagingDatabase(input.stagingDatabaseUrl))) {
+      throw new Error("No se pudo conectar a la base de pruebas con la URL indicada.");
+    }
   }
-  await audit(actorUserId, "saas_backup.config.saved", {
-    driveFolderId: input.driveFolderId,
-    spreadsheetId: input.spreadsheetId,
+  const staging = input.stagingDatabaseUrl ? encryptSecret(input.stagingDatabaseUrl) : null;
+  await getDb().update(schema.saasBackupConfig).set({
     retentionDays: input.retentionDays,
     enabled: input.enabled,
+    ...(staging ? {
+      stagingDatabaseCipher: staging.cipher,
+      stagingDatabaseIv: staging.iv,
+      stagingDatabaseTag: staging.tag,
+    } : {}),
+  }).where(eq(schema.saasBackupConfig.id, CONFIG_ID));
+  await audit(actorUserId, "saas_backup.settings.saved", {
+    retentionDays: input.retentionDays,
+    enabled: input.enabled,
+    stagingChanged: Boolean(staging),
   });
   return { ok: true };
 }
@@ -196,54 +208,21 @@ export async function saveBackupConfig(actorUserId: string, input: z.infer<typeo
 export async function testBackupConnection(actorUserId: string) {
   await requireOperator(actorUserId);
   const config = await loadConfig();
-  if (!config) throw new Error("Configura Drive y Sheets antes de probar la conexión.");
-  const secrets = secretsOf(config);
-  if (!secrets) throw new Error("Las credenciales cifradas no se pudieron abrir; vuelve a configurarlas.");
-  const tools = pgToolsAvailable();
-  const setup = await verifyDriveAccess(secrets.account, config.driveFolderId, config.spreadsheetId);
-  const staging = await verifyStagingDatabase(secrets.stagingDatabaseUrl);
-  await audit(actorUserId, "saas_backup.connection.test", {
-    drive: setup.drive,
-    folder: setup.folder,
-    sheet: setup.sheet,
-    backupsTab: setup.backupsTab,
-    staging,
-    pgDump: tools.pgDump,
-    pgRestore: tools.pgRestore,
-  });
-  return { ...setup, staging, pgDump: tools.pgDump, pgRestore: tools.pgRestore };
-}
-
-async function downloadDriveFile(account: ServiceAccount, fileId: string, destination: string): Promise<void> {
-  const token = await getGoogleAccessToken(account, ["https://www.googleapis.com/auth/drive.file"]);
-  const response = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,
-    { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(300_000) }
-  );
-  if (!response.ok || !response.body) throw new Error("No se pudo descargar el respaldo desde Drive.");
-  const { createWriteStream } = await import("node:fs");
-  const out = createWriteStream(destination);
-  const reader = response.body.getReader();
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value && !out.write(Buffer.from(value))) {
-      await new Promise<void>((resolve) => out.once("drain", resolve));
-    }
-  }
-  out.end();
-  await new Promise<void>((resolve, reject) => {
-    out.on("finish", resolve);
-    out.on("error", reject);
-  });
+  const credential = config && credentialOf(config);
+  if (!config || !credential) throw new Error("Conecta tu cuenta de Google antes de probar.");
+  const setup = await verifyDriveAccess(credential, config.driveFolderId, config.spreadsheetId);
+  const stagingUrl = stagingUrlOf(config);
+  const staging = stagingUrl ? await verifyStagingDatabase(stagingUrl) : null;
+  await audit(actorUserId, "saas_backup.connection.test", { folder: setup.folder, sheet: setup.sheet, staging });
+  return { ...setup, staging };
 }
 
 export async function enqueueBackupJob(actorUserId: string, kind: "manual" | "daily") {
   await requireOperator(actorUserId);
   const config = await loadConfig();
   if (!config || (kind === "daily" && !config.enabled)) throw new Error("Los respaldos automáticos están desactivados.");
-  const tools = pgToolsAvailable();
-  if (!tools.pgDump) throw new Error("pg_dump no está disponible en este entorno; el respaldo no se encoló.");
+  if (!credentialOf(config)) throw new Error("Conecta tu cuenta de Google antes de crear un respaldo.");
+  if (!pgToolsAvailable().pgDump && !externalRunnerActive(config)) throw new Error(NO_RUNNER_MESSAGE);
   const jobId = newId("saasBackupJob");
   const runId = newId("saasBackupRun");
   const kindValue = kind === "daily" ? "backup_daily" : "backup_manual";
@@ -282,8 +261,8 @@ export async function enqueueRestoreTestJob(actorUserId: string, backupRunId: st
   await requireOperator(actorUserId);
   const config = await loadConfig();
   if (!config) throw new Error("No hay configuración de respaldo.");
-  const tools = pgToolsAvailable();
-  if (!tools.pgRestore) throw new Error("pg_restore no está disponible en este entorno.");
+  if (!stagingUrlOf(config)) throw new Error("Guarda primero la URL de una base de pruebas aislada.");
+  if (!pgToolsAvailable().pgRestore && !externalRunnerActive(config)) throw new Error(NO_RUNNER_MESSAGE);
   const [run] = await getDb().select().from(schema.saasBackupRun).where(eq(schema.saasBackupRun.id, backupRunId)).limit(1);
   if (!run || (run.status !== "verified" && run.status !== "restore_tested") || !run.driveFileId || !run.sha256) {
     throw new Error("Solo se puede probar la restauración de un respaldo verificado.");
@@ -336,8 +315,8 @@ export async function createVerifiedBackup(actorUserId: string, kind: "manual" |
   await requireOperator(actorUserId);
   const config = await loadConfig();
   if (!config || (kind === "daily" && !config.enabled)) throw new Error("Los respaldos automáticos están desactivados.");
-  const secrets = secretsOf(config);
-  if (!secrets) throw new Error("La configuración cifrada no está disponible.");
+  const credential = credentialOf(config);
+  if (!credential) throw new Error("La conexión con Google no está disponible; vuelve a conectar la cuenta.");
   const tools = pgToolsAvailable();
   if (!tools.pgDump) throw new Error("pg_dump no está disponible en este entorno; no se creó ningún respaldo.");
 
@@ -352,7 +331,7 @@ export async function createVerifiedBackup(actorUserId: string, kind: "manual" |
     await updateJobProgress(jobId, "uploading", 45);
     const name = `crm-backup-${new Date().toISOString().replace(/[:.]/g, "-")}-${runId}.bin`;
     const uploaded = await uploadEncryptedToDrive({
-      account: secrets.account,
+      credential,
       folderId: config.driveFolderId,
       filePath: tempPath,
       totalBytes: artifact.ciphertextBytes,
@@ -360,7 +339,7 @@ export async function createVerifiedBackup(actorUserId: string, kind: "manual" |
     });
     await updateJobProgress(jobId, "verifying", 75);
     const verified = await verifyDriveFile({
-      account: secrets.account,
+      credential,
       fileId: uploaded.id,
       expectedSha256: artifact.ciphertextSha256,
     });
@@ -368,7 +347,7 @@ export async function createVerifiedBackup(actorUserId: string, kind: "manual" |
 
     await updateJobProgress(jobId, "writing_manifest", 88);
     const sheetRow = await appendBackupManifest({
-      account: secrets.account,
+      credential,
       spreadsheetId: config.spreadsheetId,
       row: [
         runId,
@@ -398,7 +377,7 @@ export async function createVerifiedBackup(actorUserId: string, kind: "manual" |
     }).where(eq(schema.saasBackupRun.id, runId));
 
     await pruneOldDriveBackups({
-      account: secrets.account,
+      credential,
       folderId: config.driveFolderId,
       retentionDays: config.retentionDays,
     });
@@ -431,8 +410,9 @@ export async function testRestoreStaging(actorUserId: string, runId: string, job
   await requireOperator(actorUserId);
   const config = await loadConfig();
   if (!config) throw new Error("No hay configuración de respaldo.");
-  const secrets = secretsOf(config);
-  if (!secrets) throw new Error("Las credenciales cifradas no están disponibles.");
+  const credential = credentialOf(config);
+  const stagingDatabaseUrl = stagingUrlOf(config);
+  if (!credential || !stagingDatabaseUrl) throw new Error("Falta la conexión con Google o la base de pruebas.");
   const tools = pgToolsAvailable();
   if (!tools.pgRestore) throw new Error("pg_restore no está disponible en este entorno.");
 
@@ -448,12 +428,12 @@ export async function testRestoreStaging(actorUserId: string, runId: string, job
   const tempPath = path.join(tmpdir(), `crm-restore-${runId}.bin`);
   try {
     await updateJobProgress(jobId, "downloading", 15);
-    await downloadDriveFile(secrets.account, run.driveFileId, tempPath);
+    await downloadDriveFile(credential, run.driveFileId, tempPath);
     await updateJobProgress(jobId, "restoring_staging", 50);
     await restoreEncryptedDump({
       ciphertextPath: tempPath,
       expectedSha256: run.sha256,
-      stagingDatabaseUrl: secrets.stagingDatabaseUrl,
+      stagingDatabaseUrl,
     });
     await updateJobProgress(jobId, "recording_restore_test", 90);
     await getDb().update(schema.saasBackupRun)
@@ -504,6 +484,8 @@ export async function runSaasBackupWorkerOnce(): Promise<void> {
       }
     }
 
+    // Sin las herramientas aquí, el trabajo se deja en cola para el ejecutor externo.
+    if (!pgToolsAvailable().pgDump) return;
     claimedJob = await claimBackupJob();
     if (!claimedJob) return;
     heartbeat = setInterval(() => {
@@ -554,16 +536,57 @@ export async function startSaasBackupWorker(): Promise<void> {
 }
 
 /** Encola la política diaria; la ejecución real la hace el worker con lease. */
-export async function runDailyBackupOnce(): Promise<boolean> {
+export async function runDailyBackupOnce(minAgeMs = 24 * HOUR_MS): Promise<boolean> {
   const config = await loadConfig();
-  if (!config?.enabled || !pgToolsAvailable().pgDump) return false;
-  if (config.lastDailyAt && Date.now() - config.lastDailyAt.getTime() < 86_400_000) return false;
+  if (!config?.enabled || !credentialOf(config) || !pgToolsAvailable().pgDump) return false;
+  if (config.lastDailyAt && Date.now() - config.lastDailyAt.getTime() < minAgeMs) return false;
+  // Hostinger reinicia el proceso muchas veces al día: sin esta pausa, un permiso
+  // revocado dejaría un respaldo fallido por cada arranque.
+  const [recentFailure] = await getDb().select({ id: schema.saasBackupRun.id }).from(schema.saasBackupRun)
+    .where(and(
+      eq(schema.saasBackupRun.kind, "daily"),
+      eq(schema.saasBackupRun.status, "failed"),
+      gt(schema.saasBackupRun.createdAt, new Date(Date.now() - DAILY_RETRY_MS))
+    )).limit(1);
+  if (recentFailure) return false;
   try {
     await enqueueBackupJob(config.ownerUserId, "daily");
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Una pasada completa desde fuera de la app (GitHub Actions): registra que hay
+ * ejecutor, encola el respaldo del día y vacía la cola. Devuelve lo que falló
+ * para que el flujo termine en rojo y GitHub avise por correo.
+ */
+export async function runExternalBackupPass(): Promise<{ configured: boolean; processed: number; failed: number }> {
+  const config = await loadConfig();
+  if (!config || !credentialOf(config)) return { configured: false, processed: 0, failed: 0 };
+  if (!pgToolsAvailable().pgDump) throw new Error("El ejecutor no tiene pg_dump.");
+  const startedAt = new Date();
+  await getDb().update(schema.saasBackupConfig).set({ externalRunnerAt: startedAt })
+    .where(eq(schema.saasBackupConfig.id, CONFIG_ID));
+  // Margen para que el retraso habitual del horario de GitHub no salte un día.
+  await runDailyBackupOnce(20 * HOUR_MS);
+
+  const queued = async () => (await getDb().select({ id: schema.saasBackupJob.id }).from(schema.saasBackupJob)
+    .where(eq(schema.saasBackupJob.status, "queued"))).length;
+  for (let pending = await queued(); pending > 0; ) {
+    await runSaasBackupWorkerOnce();
+    const left = await queued();
+    if (left >= pending) break; // otro proceso los está tomando
+    pending = left;
+  }
+  const finished = await getDb().select({ status: schema.saasBackupJob.status }).from(schema.saasBackupJob)
+    .where(gte(schema.saasBackupJob.finishedAt, startedAt));
+  return {
+    configured: true,
+    processed: finished.length,
+    failed: finished.filter((job) => job.status === "failed").length,
+  };
 }
 
 export async function requireVerifiedBackupBeforeCleanup(): Promise<void> {
@@ -581,10 +604,4 @@ export async function requireVerifiedBackupBeforeCleanup(): Promise<void> {
   if (config.updatedAt && latest.verifiedAt.getTime() < config.updatedAt.getTime()) {
     throw new Error("Bloqueado: la configuración de respaldo cambió después del último respaldo verificado. Crea y prueba uno nuevo antes de limpiar.");
   }
-}
-
-export function backupHttpError(cause: unknown): Response {
-  const message = cause instanceof Error ? cause.message : "No se pudo completar la operación de respaldo.";
-  if (message.includes("Solo quien opera")) return apiError(403, "not_instance_owner", message);
-  return apiError(422, "backup_operation_failed", message);
 }

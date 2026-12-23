@@ -1,0 +1,10 @@
+ALTER TABLE saas_backup_config ALTER COLUMN service_account_cipher DROP NOT NULL;
+ALTER TABLE saas_backup_config ALTER COLUMN service_account_iv DROP NOT NULL;
+ALTER TABLE saas_backup_config ALTER COLUMN service_account_tag DROP NOT NULL;
+ALTER TABLE saas_backup_config ALTER COLUMN staging_database_cipher DROP NOT NULL;
+ALTER TABLE saas_backup_config ALTER COLUMN staging_database_iv DROP NOT NULL;
+ALTER TABLE saas_backup_config ALTER COLUMN staging_database_tag DROP NOT NULL;
+ALTER TABLE saas_backup_config ADD COLUMN IF NOT EXISTS oauth_client_id varchar(255);
+ALTER TABLE saas_backup_config ADD COLUMN IF NOT EXISTS oauth_client_secret text;
+ALTER TABLE saas_backup_config ADD COLUMN IF NOT EXISTS oauth_refresh_token text;
+ALTER TABLE saas_backup_config ADD COLUMN IF NOT EXISTS external_runner_at timestamp;

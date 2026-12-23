@@ -1,0 +1,44 @@
+name: Respaldo diario
+
+# Alternativa para hostings sin pg_dump o que duermen el proceso. Apagado por
+# defecto: solo corre si la variable del repositorio BACKUP_RUNNER vale "on".
+# Guía: docs/respaldos.md
+on:
+  schedule:
+    - cron: "17 9 * * *" # 3:17 a. m. en el centro de México
+  workflow_dispatch:
+
+# Dos respaldos a la vez no aportan nada; el segundo espera.
+concurrency:
+  group: respaldo-diario
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  respaldo:
+    if: ${{ vars.BACKUP_RUNNER == 'on' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # pg_dump debe ser igual o más nuevo que el servidor (PostgreSQL 17).
+      - name: Instalar cliente de PostgreSQL 17
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      # Los secretos llegan solo a este paso, no a la instalación de dependencias.
+      - name: Respaldar
+        run: pnpm backup:run
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
