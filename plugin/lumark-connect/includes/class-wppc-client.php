@@ -84,17 +84,20 @@ final class Wppc_Client {
         $token = self::decrypt((string) $saved['token_cipher']);
         $result = self::panel((string) $saved['base'], $token);
         if (!$result['ok']) {
-            if (in_array($result['status'], [401, 403], true)) self::disconnect_user($wpUserId);
+            if (in_array($result['status'], [401, 403], true)) delete_user_meta($wpUserId, self::USER_META);
             return ['ok' => false, 'body' => [], 'message' => $result['message']];
         }
         return ['ok' => true, 'body' => $result['body'], 'message' => ''];
     }
 
-    public static function disconnect_user(int $wpUserId): void {
+    /** Desvincula al usuario y revoca su clave, salvo que el inventario del sitio dependa de ella. */
+    public static function disconnect_user(int $wpUserId): bool {
+        $revoke = false;
         $saved = get_user_meta($wpUserId, self::USER_META, true);
         if (is_array($saved) && !empty($saved['base']) && !empty($saved['token_cipher'])) {
             $token = self::decrypt((string) $saved['token_cipher']);
-            wp_remote_request(rtrim((string) $saved['base'], '/') . '/api/connect/v1/panel', [
+            $revoke = !self::publishes_inventory($token);
+            if ($revoke) wp_remote_request(rtrim((string) $saved['base'], '/') . '/api/connect/v1/panel', [
                 'method' => 'DELETE',
                 'headers' => ['X-Lumark-User-Token' => $token, 'Accept' => 'application/json'],
                 'timeout' => 10,
@@ -102,6 +105,15 @@ final class Wppc_Client {
             ]);
         }
         delete_user_meta($wpUserId, self::USER_META);
+        return $revoke;
+    }
+
+    private static function publishes_inventory(string $token): bool {
+        foreach (array_keys(Lumark_Connect_Permissions::connections()) as $connectionId) {
+            $connection = Lumark_Connect_Client::connection_settings((string) $connectionId);
+            if ($token !== '' && in_array($token, [$connection['api_key'], $connection['user_token']], true)) return true;
+        }
+        return false;
     }
 
     private static function error(string $message): array {

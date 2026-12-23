@@ -47,3 +47,4 @@
 .lumark-admin .lumark-whatsapp-field{max-width:560px}
 .lumark-admin .lumark-whatsapp-field input{font-size:18px;letter-spacing:.04em}
 @media(max-width:900px){.lumark-admin .lumark-welcome,.lumark-admin .lumark-design{grid-template-columns:1fr}}
+.wppc-admin{margin:0 20px 20px 2px}

@@ -10,6 +10,7 @@ import {
   type ConnectUserAuth,
 } from "@/server/connect/user-auth";
 import { getConnectOverview } from "@/server/connect/overview";
+import { getConnectPanel } from "@/server/connect/panel";
 import { CONNECT_USER_TOKEN_HEADER } from "@/lib/connect/contract";
 
 export const dynamic = "force-dynamic";
@@ -58,7 +59,7 @@ export async function GET(req: Request): Promise<Response> {
   const result = await authorizeKey(req);
   if (result instanceof Response) return result;
   const { user, integration } = result;
-  const overview = await getConnectOverview(user);
+  const [overview, panel] = await Promise.all([getConnectOverview(user), getConnectPanel(user)]);
   await logConnectAudit({
     organizationId: user.organizationId,
     integrationId: integration.id,
@@ -74,9 +75,15 @@ export async function GET(req: Request): Promise<Response> {
       role: user.role,
       scope: user.scope,
     },
-    integration: { publicId: integration.publicId, name: integration.name, siteUrl: integration.siteUrl },
+    integration: {
+      publicId: integration.publicId,
+      name: integration.name,
+      siteUrl: integration.siteUrl,
+      permissions: integration.permissions ?? [],
+    },
     expiresAt: user.expiresAt.toISOString(),
     ...overview,
+    panel,
   }, { headers: NO_STORE });
 }
 
