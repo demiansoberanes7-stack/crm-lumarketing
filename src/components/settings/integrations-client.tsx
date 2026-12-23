@@ -349,7 +349,7 @@ export function IntegrationsClient() {
                         <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-accent text-text-2">{integration.status}</span>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-3">
-                        <span>API Key: {key?.lastUsedAt ? `usada ${fmt(key.lastUsedAt)}` : "sin uso"}</span>
+                        <span>API Key: {key?.lastUsedAt ? `usada ${fmt(key.lastUsedAt)}` : "sin uso"} · caduca tras 90 días sin usarse</span>
                         <span>Webhook: {lastEvent?.status ?? "pendiente"}</span>
                         <span>Sync: {fmt(integration.lastSyncAt)}</span>
                       </div>

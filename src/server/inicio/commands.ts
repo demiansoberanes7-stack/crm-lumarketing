@@ -63,18 +63,19 @@ function limpiarCrear(intent: z.infer<typeof createSchema>): z.infer<typeof crea
   };
 }
 
-function fallbackCreateIntent(message: string): z.infer<typeof createSchema> | null {
+export function fallbackCreateIntent(message: string): z.infer<typeof createSchema> | null {
   const text = message.trim();
   const isTask = /\b(tarea|recordatorio|seguimiento)\b/i.test(text);
-  const name = text
+  const phone = text.match(/\+?\d[\d\s().-]{7,}\d/)?.[0]?.trim();
+  // En una tarea el número es parte del pendiente; en un contacto va a su campo.
+  const name = (phone && !isTask ? text.replace(phone, " ").replace(/[\s,;:]*\b(con|y|su|tel|cel|celular|whatsapp|tel[eé]fono|n[uú]mero)\b\.?[\s,:]*$/giu, " ") : text)
     .replace(/^(crea|crear|agrega|agregar|nuevo|nueva)\s+/i, "")
     .replace(/^(un|una|el|la)\s+/i, "")
     .replace(/\b(contacto|cliente|lead|tarea|recordatorio|seguimiento)\b/gi, " ")
     .replace(/^(llamado|llamada|de nombre|con nombre|titulado)\s+/i, " ")
-    .replace(/[.。]+$/u, "")
+    .replace(/[.。,;:]+$/u, "")
     .trim();
   if (!name || name.length > 160) return null;
-  const phone = text.match(/\+?\d[\d\s().-]{7,}\d/)?.[0]?.trim();
   if (isTask) return { tipo: "tarea", nombre: name, titulo: name };
   return { tipo: "contacto", nombre: name, telefono: phone };
 }

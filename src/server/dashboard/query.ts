@@ -3,6 +3,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { dashboardRange, type DashboardData } from "./metrics";
+import { zonedDateInput } from "@/lib/dates";
 import { percentageOrNull } from "./attention-metrics";
 import { ensurePropertyOffersSchema } from "@/server/offers/schema";
 import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
@@ -27,12 +28,13 @@ export async function queryDashboard(
   const cached = dashboardCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.data;
 
-  const range = dashboardRange(period, now);
+  const range = dashboardRange(period, now, timezone);
   await ensurePropertyOffersSchema();
   await ensurePipelineSchema();
   const from = sql`${range.from.toISOString()}::timestamp`;
   const to = sql`${now.toISOString()}::timestamp`;
-  const today = sql`date_trunc('day', ${to})`;
+  // Los vencimientos se guardan como día (mediodía UTC): se comparan con el día del negocio.
+  const today = sql`${zonedDateInput(now, timezone)}::timestamp`;
   const periodDays = ({ "7d": 7, "30d": 30, "90d": 90, "1y": 365 } as Record<string, number>)[period] ?? 30;
   const localNow = sql`${now.toISOString()}::timestamp`;
   const localInstant = sql`${now.toISOString()}::timestamptz`;
@@ -382,7 +384,7 @@ export async function queryDashboard(
       cash as (select coalesce((select sum(monto) from income), 0) as gross, coalesce((select sum(monto) from exp), 0) as spent)
       select jsonb_build_object(
         'period', ${range.label}::text,
-        'range', jsonb_build_object('from', ${range.from.toISOString()}::text, 'to', ${now.toISOString()}::text, 'timezone', 'UTC'),
+        'range', jsonb_build_object('from', ${range.from.toISOString()}::text, 'to', ${now.toISOString()}::text, 'timezone', ${timezone}::text),
         'currency', 'MXN',
         'projects', (select jsonb_build_object(
           'total', count(*) filter (where archived_at is null),

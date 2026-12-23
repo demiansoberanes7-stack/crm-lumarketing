@@ -1,8 +1,16 @@
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
+import { getDb, schema } from "@/lib/db";
+import { newId } from "@/lib/db/ids";
+import { scoped } from "@/lib/db/tenant";
+import { requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { resolveAdvisorCatalog } from "@/server/advisor-catalog/resolve";
+import { upsertFicha } from "@/server/bot/ficha";
+import { ensureConsentSchema } from "@/server/consents/schema";
 import { createContact } from "@/server/contacts";
+import { createLeadForContact } from "@/server/inbox/lead-activity";
 
 export const dynamic = "force-dynamic";
 
@@ -20,13 +28,17 @@ const bodySchema = z.object({
 
 export const POST = async (req: Request, context: Params) => {
   const { org, slug } = await context.params;
-  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const ip = forwarded || req.headers.get("x-real-ip") || "unknown";
-  const rate = await checkDistributedRateLimit(`advisor-landing-lead:${org}:${ip}`, {
-    windowMs: 10 * 60 * 1000,
-    max: 8,
-  });
-  if (!rate.allowed) return apiError(429, "rate_limited", "Ya recibimos varias solicitudes. Espera unos minutos e intenta de nuevo.");
+  // La IP solo cuenta si la entrega un proxy de confianza: `x-forwarded-for` lo
+  // escribe quien llama y cambiarlo bastaba para saltarse el límite.
+  const ip = requestClientKey(req);
+  const limits = [
+    { key: `advisor-landing-lead:${org}:${slug}`, max: 40 },
+    ...(ip === "unknown" ? [] : [{ key: `advisor-landing-lead:${org}:ip:${ip}`, max: 8 }]),
+  ];
+  for (const { key, max } of limits) {
+    const rate = await checkDistributedRateLimit(key, { windowMs: 10 * 60 * 1000, max });
+    if (!rate.allowed) return apiError(429, "rate_limited", "Ya recibimos varias solicitudes. Espera unos minutos e intenta de nuevo.");
+  }
 
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;
@@ -36,10 +48,12 @@ export const POST = async (req: Request, context: Params) => {
   const advisor = catalog.snapshot.advisor;
   const notes = [
     `Solicitud recibida desde la web de ${advisor.displayName}.`,
+    `Nombre: ${body.data.nombre}`,
     `Correo: ${body.data.correo}`,
     `Tipo de crédito: ${body.data.tipoCredito}`,
     `Presupuesto estimado: ${body.data.presupuesto}`,
     `Zona de interés: ${body.data.zonaInteres}`,
+    "Aceptó que el asesor lo contacte sobre esta solicitud.",
   ].join("\n");
   const created = await createContact({
     organizationId: org,
@@ -47,17 +61,55 @@ export const POST = async (req: Request, context: Params) => {
     assignedUserId: advisor.id,
     name: body.data.nombre,
     phone: body.data.telefono,
-    notes,
     source: "landing",
     medium: "sitio_web",
   });
-  if (!created.ok) {
-    const status = created.code === "duplicate" ? 409 : created.code === "no_stage" || created.code === "pipeline" ? 422 : 422;
-    return apiError(status, created.code, created.message);
+  if (!created.ok && !(created.code === "duplicate" && created.contact)) {
+    return apiError(422, created.code, created.message);
   }
+  const contactId = created.contact!.id;
+  const db = getDb();
+  if (created.ok) {
+    await upsertFicha({
+      organizationId: org,
+      contactId,
+      ficha: {
+        email: body.data.correo.toLowerCase(),
+        tipo_credito: body.data.tipoCredito,
+        presupuesto: body.data.presupuesto,
+        zona_interes: body.data.zonaInteres,
+      },
+    });
+  } else {
+    // Quien ya es cliente también está pidiendo atención: se reabre su
+    // oportunidad. Sus datos no se tocan, el formulario es público.
+    await db
+      .update(schema.contact)
+      .set({ archivedAt: null, updatedAt: new Date() })
+      .where(scoped(schema.contact.organizationId, org, eq(schema.contact.id, contactId)));
+    await createLeadForContact({ organizationId: org, contactId, source: "sistema", actorUserId: null, at: new Date() });
+  }
+  await db.insert(schema.contactNote).values({
+    id: newId("contactNote"),
+    organizationId: org,
+    contactId,
+    body: notes,
+    source: "web",
+    createdBy: null,
+  });
+  // Permiso para responder a su solicitud; no es el de mensajes de marketing.
+  await ensureConsentSchema();
+  await db.insert(schema.contactConsentEvent).values({
+    id: newId("contactConsentEvent"),
+    organizationId: org,
+    contactId,
+    consent: "contacto_solicitud",
+    action: "granted",
+    source: `Formulario web de ${advisor.displayName}`.slice(0, 120),
+    recordedBy: null,
+  });
   return Response.json({
     ok: true,
-    contactId: created.contact.id,
     message: "Gracias. Tu solicitud quedó registrada y el asesor te contactará.",
   }, { status: 201 });
 };

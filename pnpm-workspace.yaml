@@ -8,7 +8,9 @@ allowBuilds:
 
 overrides:
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.8
+  domutils: ^4.0.3
   esbuild: ^0.25.12
+  hono: ^4.13.26
   nodemailer: ^10.6.6
   postcss: ^8.5.35
 

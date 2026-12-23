@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { getBusinessSettings } from "@/server/business-settings";
 
 /**
  * Datos del panel de operaciones del dashboard.
@@ -79,6 +80,8 @@ export type OpsData = {
   series: OpsSeriesPoint[];
   scheduled: OpsScheduledTask[];
   activity: OpsActivityItem[];
+  /** Zona del negocio: en ella se escriben las horas de las citas. */
+  timezone: string;
   appointments: OpsAppointment[];
   /** Ventana del gráfico, para que el cliente rellene días sin actividad. */
   from: string;
@@ -389,6 +392,7 @@ export async function queryOps(
       dueDate: row.dueDate?.toISOString() ?? null,
     })),
     activity,
+    timezone: (await getBusinessSettings(orgId)).timezone,
     appointments: appointmentHistory.map((row) => ({
       id: row.id,
       title: row.title ?? "Cita",

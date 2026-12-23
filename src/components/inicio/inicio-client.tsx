@@ -36,7 +36,7 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [mobileList, setMobileList] = useState(true);
+  const [mobileList, setMobileList] = useState(false);
   const [listFailed, setListFailed] = useState(false);
   const [messagesFailed, setMessagesFailed] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -172,7 +172,7 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
                         <MessageCircle className="h-4 w-4 shrink-0 text-text-3" />
                         <span className="truncate">{item.title}</span>
                       </button>
-                      <button type="button" aria-label="Eliminar" className="opacity-0 group-hover:opacity-100 text-text-3 hover:text-destructive" onClick={() => void removeConversation(item.id)}>
+                      <button type="button" aria-label="Eliminar" className="text-text-3 md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100 hover:text-destructive" onClick={() => void removeConversation(item.id)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </li>
@@ -182,7 +182,10 @@ export function InicioClient({ greeting, displayName }: { greeting: string; disp
             </div>
           </aside>
 
-        <section className="flex min-w-0 flex-1 flex-col">
+        <section className={cn("min-w-0 flex-1 flex-col md:flex", mobileList ? "hidden" : "flex")}>
+          <div className="border-b p-2 md:hidden">
+            <Button size="sm" variant="outline" className="w-full" onClick={() => setMobileList(true)}>Ver historial</Button>
+          </div>
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6">
             {activeId && messagesFailed ? (
               <LoadError
