@@ -138,6 +138,8 @@ export async function queryOps(
   const since24hIso = since24h.toISOString();
   const m = schema.message;
   const c = schema.conversation;
+  // Los chats del Laboratorio no son actividad con clientes.
+  const realConversation = and(eq(c.id, m.conversationId), eq(c.isTest, false));
 
   const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, appointmentRow, quoteRows, stageRows, agentRows, appointmentHistory] =
     await Promise.all([
@@ -161,14 +163,16 @@ export async function queryOps(
         .where(and(eq(c.organizationId, orgId), eq(c.isTest, false))),
       db
         .select({
-          ai: sql<number>`count(*) filter (where ${m.aiGenerated} and ${m.direction} = 'out')::int`,
+          ai: sql<number>`count(*) filter (where ${m.aiGenerated} and ${m.direction} = 'out' and ${m.status} <> 'failed')::int`,
           manual: sql<number>`count(*) filter (where not ${m.aiGenerated} and ${m.direction} = 'out' and ${m.status} <> 'failed')::int`,
         })
         .from(m)
+        .innerJoin(c, realConversation)
         .where(and(eq(m.organizationId, orgId), gte(m.createdAt, since24h))),
       db
         .select({ at: sql<string | null>`max(${m.createdAt})` })
         .from(m)
+        .innerJoin(c, realConversation)
         .where(
           and(
             eq(m.organizationId, orgId),
@@ -180,11 +184,12 @@ export async function queryOps(
       db
         .select({
           day: sql<string>`to_char(date_trunc('day', ${m.createdAt}), 'YYYY-MM-DD')`,
-          ai: sql<number>`count(*) filter (where ${m.aiGenerated} and ${m.direction} = 'out')::int`,
+          ai: sql<number>`count(*) filter (where ${m.aiGenerated} and ${m.direction} = 'out' and ${m.status} <> 'failed')::int`,
           manual: sql<number>`count(*) filter (where not ${m.aiGenerated} and ${m.direction} = 'out' and ${m.status} <> 'failed')::int`,
           inbound: sql<number>`count(*) filter (where ${m.direction} = 'in')::int`,
         })
         .from(m)
+        .innerJoin(c, realConversation)
         .where(and(eq(m.organizationId, orgId), gte(m.createdAt, from)))
         .groupBy(sql`1`)
         .orderBy(sql`1`),
@@ -285,7 +290,7 @@ export async function queryOps(
           createdAt: m.createdAt,
         })
         .from(m)
-        .innerJoin(c, eq(c.id, m.conversationId))
+        .innerJoin(c, realConversation)
         .innerJoin(schema.contact, eq(schema.contact.id, c.contactId))
         .where(
           and(

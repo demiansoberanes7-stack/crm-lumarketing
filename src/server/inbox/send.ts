@@ -886,7 +886,18 @@ export async function reactToInbound(input: {
   if (!input.messageId) return;
   try {
     const target = await prepareSend(input.conversationId, input.organizationId);
-    if (!target.waha) return;
+    if (!target.waha) {
+      // WhatsApp Cloud API directa. Los demás canales no reaccionan.
+      if (target.credentials && !target.zernio) {
+        await callGraphSend(target.credentials, {
+          messaging_product: "whatsapp",
+          ...target.destinatario,
+          type: "reaction",
+          reaction: { message_id: input.messageId, emoji: input.emoji },
+        });
+      }
+      return;
+    }
     await wahaReact(
       target.waha.baseUrl,
       target.waha.apiKey,

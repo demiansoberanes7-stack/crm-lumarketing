@@ -72,8 +72,8 @@ describe("Mejoras de UI y auditoría", () => {
 
   it("las palabras clave del pipeline eligen una etapa real", () => {
     const agent = read("src", "components", "agent", "agent-client.tsx");
-    expect(agent).toContain('fetch("/api/pipeline/stages?pipeline=prospectos")');
-    expect(agent).toContain("stageOptions.map((stage)");
+    expect(agent).toContain('getJson("/api/pipelines")');
+    expect(agent).toContain("stageOptions?.map((option)");
     expect(agent).toContain("Elige la etapa…");
     expect(agent).toContain("Escribe la palabra que dirá el cliente");
   });

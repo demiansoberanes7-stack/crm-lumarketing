@@ -36,7 +36,15 @@ export async function maybeRunAgentTurn(
     .orderBy(desc(schema.message.createdAt))
     .limit(1);
   if (!inbound) return;
+  // «Espera máxima» (Ajustes → Agente): cuenta desde el PRIMER mensaje de la
+  // ráfaga. Sin worker no hay quien despierte el turno después, así que ahí
+  // sale de inmediato.
+  const [profile] = await db.select({ wait: schema.agentProfile.maxResponseWaitSeconds })
+    .from(schema.agentProfile)
+    .where(eq(schema.agentProfile.organizationId, rows[0].organizationId))
+    .limit(1);
   await enqueueAgentTurn({
+    delayMs: agentTurnWorkerReady() ? (profile?.wait ?? 0) * 1000 : 0,
     organizationId: rows[0].organizationId,
     conversationId,
     sourceMessageId: inbound.id,
