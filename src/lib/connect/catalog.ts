@@ -26,9 +26,9 @@ export function connectFeature(
   return "";
 }
 
-const PRIVATE_FEATURE = /propietari|dueno|intern[ao]|comision|costo|asesor/;
+const PRIVATE_FEATURE = /^_|owner|supplierid|propietari|dueno|intern[ao]|comision|costo|asesor/;
 
-/** La ficha del CRM también guarda propietario y notas internas: eso no sale a la web. */
+/** La ficha del CRM también guarda propietario, notas internas y claves técnicas: eso no sale a la web. */
 export function publicFeatures(
   characteristics: Record<string, string> | null | undefined
 ): Record<string, string> {

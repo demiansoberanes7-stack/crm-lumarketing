@@ -36,7 +36,7 @@ describe("características públicas", () => {
   });
 
   it("no publica propietario, notas internas ni costos", () => {
-    expect(publicFeatures({ Propietario: "X", "Notas internas": "X", Comisión: "5%", "Costo real": "1", Recámaras: "3" }))
+    expect(publicFeatures({ Propietario: "X", "Notas internas": "X", Comisión: "5%", "Costo real": "1", _enlaceGoogleMaps: "https://x", Recámaras: "3" }))
       .toEqual({ Recámaras: "3" });
   });
 });
