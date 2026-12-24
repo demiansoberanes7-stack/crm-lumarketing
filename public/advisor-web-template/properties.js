@@ -5,7 +5,6 @@ const form = document.querySelector('#property-filters');
 const prevButton = document.querySelector('#property-prev');
 const nextButton = document.querySelector('#property-next');
 const dots = document.querySelector('#property-dots');
-const catalogUrl = new URLSearchParams(window.location.search).get('catalog');
 let allProperties = [];
 let visibleProperties = [];
 let carouselIndex = 0;
@@ -71,6 +70,7 @@ function renderCards(properties) {
       <button data-property-id="${escapeHtml(property.id)}" type="button" class="detail-button">Ver detalle</button>
     </div>
   </article>`).join('');
+  grid.querySelectorAll('img').forEach(image => setImage(image, image.getAttribute('src'), 'assets/hero.png'));
   grid.querySelectorAll('[data-property-id]').forEach(button => button.addEventListener('click', () => showDetail(button.dataset.propertyId)));
   dots.innerHTML = properties.map((_, index) => `<button class="property-dot${index === 0 ? ' is-active' : ''}" type="button" aria-label="Ir a propiedades ${index + 1}" data-slide="${index}"></button>`).join('');
   dots.querySelectorAll('[data-slide]').forEach(dot => dot.addEventListener('click', () => { carouselIndex = Number(dot.dataset.slide); updateCarousel(); }));
@@ -105,7 +105,9 @@ function showDetail(id) {
     ['Estacionamientos', property.estacionamientos], ['Construcción', property.construccion_m2 ? `${property.construccion_m2} m²` : ''],
   ].filter(([, value]) => value);
   detail.hidden = false;
-  detail.innerHTML = `<button class="detail-back" type="button">Volver al listado</button><div class="detail-layout"><img src="${escapeHtml(imageFor(property))}" alt="${escapeHtml(property.titulo)}"><div class="detail-copy"><p class="eyebrow">${escapeHtml(property.estatus || 'Disponible')}</p><h2>${escapeHtml(property.titulo)}</h2><p class="detail-price">${escapeHtml(money(property))}</p><p>${escapeHtml([property.ubicacion, property.direccion].filter(Boolean).join(' · '))}</p><p class="detail-description">${escapeHtml(property.descripcion || 'Solicita más información sobre esta propiedad.')}</p><div class="property-meta">${features.map(([label, value]) => `<span>${escapeHtml(label)}: ${escapeHtml(value)}</span>`).join('')}</div>${contactUrl ? `<a class="detail-contact" href="${escapeHtml(contactUrl)}" target="_blank" rel="noreferrer">Solicitar información ↗</a>` : ''}</div></div>`;
+  detail.innerHTML = `<button class="detail-back" type="button">Volver al listado</button><div class="detail-layout"><img src="${escapeHtml(imageFor(property))}" alt="${escapeHtml(property.titulo)}"><div class="detail-copy"><p class="eyebrow">${escapeHtml(property.estatus || 'Disponible')}</p><h2>${escapeHtml(property.titulo)}</h2><p class="detail-price">${escapeHtml(money(property))}</p><p>${escapeHtml([property.ubicacion, property.direccion].filter(Boolean).join(' · '))}</p><p class="detail-description">${escapeHtml(property.descripcion || 'Solicita más información sobre esta propiedad.')}</p><div class="property-meta">${features.map(([label, value]) => `<span>${escapeHtml(label)}: ${escapeHtml(value)}</span>`).join('')}</div>${contactUrl ? `<a class="detail-contact" href="${escapeHtml(contactUrl)}"${contactUrl.startsWith('https:') ? ' target="_blank" rel="noreferrer"' : ''}>Solicitar información ↗</a>` : ''}</div></div>`;
+  const photo = detail.querySelector('img');
+  setImage(photo, photo.getAttribute('src'), 'assets/hero.png');
   detail.querySelector('.detail-back').addEventListener('click', () => { detail.hidden = true; window.scrollTo({ top: 0, behavior: 'smooth' }); });
   detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -130,8 +132,7 @@ async function boot() {
     const data = response.ok ? await response.json() : null;
     if (!Array.isArray(data?.properties)) throw new Error('No se pudo leer el inventario.');
     allProperties = data.properties.map(mapProperty);
-    const digits = String(data.whatsapp?.number || '').replace(/\D/g, '');
-    contactUrl = digits.length >= 10 ? `https://wa.me/${digits}?text=${encodeURIComponent('Hola, me interesa conocer las propiedades disponibles.')}` : data.advisor?.email ? `mailto:${data.advisor.email}` : data.advisor?.phone ? `tel:${String(data.advisor.phone).replace(/[^\d+]/g, '')}` : '';
+    contactUrl = contactUrlFor(data);
     const businessName = document.querySelector('[data-business-name]');
     if (businessName) businessName.textContent = data.advisor?.displayName || data.advisor?.name || 'Catálogo inmobiliario';
     fillFilters(allProperties);

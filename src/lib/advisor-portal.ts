@@ -73,3 +73,23 @@ export function advisorWhatsappUrl(number: string, message: string, productName:
   const text = message.replaceAll("{producto}", productName).replaceAll("{codigo}", code);
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
+
+const SOCIAL_HOSTS = {
+  facebook: ["facebook.com", "fb.com", "fb.me"],
+  instagram: ["instagram.com", "instagr.am"],
+  tiktok: ["tiktok.com"],
+} as const;
+
+/**
+ * ¿El enlace apunta de verdad a esa red? La web pública oculta los que no
+ * (misma lista en `public/advisor-web-template/common.js`).
+ */
+export function isSocialNetworkUrl(network: keyof typeof SOCIAL_HOSTS, value: string): boolean {
+  try {
+    const { hostname, protocol } = new URL(value);
+    return /^https?:$/.test(protocol)
+      && SOCIAL_HOSTS[network].some((host) => hostname === host || hostname.endsWith(`.${host}`));
+  } catch {
+    return false;
+  }
+}

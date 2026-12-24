@@ -9,7 +9,7 @@ import {
 import { normalizeAltText } from "@/lib/product-images";
 import { getEnv } from "@/lib/env";
 import { canManageTeam } from "@/lib/auth/team-roles";
-import { getCatalogProduct } from "@/server/catalog/service";
+import { canEditProduct, getCatalogProduct } from "@/server/catalog/service";
 
 export const dynamic = "force-dynamic";
 
@@ -24,23 +24,37 @@ export const dynamic = "force-dynamic";
 
 type _Params = { params: Promise<{ id: string }> };
 
-async function canAccessProduct(session: { organizationId: string; userId: string; role: string }, id: string) {
+type Session = { organizationId: string; userId: string; role: string };
+
+/** Ver las fotos sigue a la lista del inventario: lo propio y lo que no tiene asesor. */
+async function canSeeProduct(session: Session, id: string) {
   if (canManageTeam(session.role)) return true;
   const product = await getCatalogProduct(session.organizationId, id);
-  return Boolean(product && (canManageTeam(session.role) || product.assignedUserId === session.userId));
+  return Boolean(product && (product.assignedUserId === null || product.assignedUserId === session.userId));
+}
+
+/** null = puede cambiar las fotos; si no, la respuesta que lo explica. */
+async function editRejection(session: Session, id: string): Promise<Response | null> {
+  if (canManageTeam(session.role)) return null;
+  const product = await getCatalogProduct(session.organizationId, id);
+  if (product && canEditProduct(session, product)) return null;
+  return product?.assignedUserId === null
+    ? apiError(403, "forbidden", "Esta ficha no está asignada a ti; pide a administración que te la asigne para cambiar sus fotos.")
+    : apiError(404, "not_found", "Producto no encontrado.");
 }
 
 /** GET — la tira en su orden visible */
 export const GET = withPermission("catalog:access", async (session, _req: Request, { params }: _Params) => {
   const { id } = await params;
-  if (!await canAccessProduct(session, id)) return apiError(404, "not_found", "Producto no encontrado.");
+  if (!await canSeeProduct(session, id)) return apiError(404, "not_found", "Producto no encontrado.");
   return Response.json({ images: await listProductImages(session.organizationId, id) });
 });
 
 /** POST — subir una foto (multipart) */
 export const POST = withPermission("catalog:access", async (session, req: Request, { params }: _Params) => {
   const { id } = await params;
-  if (!await canAccessProduct(session, id)) return apiError(404, "not_found", "Producto no encontrado.");
+  const rejection = await editRejection(session, id);
+  if (rejection) return rejection;
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.includes("multipart/form-data")) {
     return apiError(422, "invalid_type", "Se esperaba multipart/form-data");
@@ -100,7 +114,8 @@ const patchSchema = z
 /** PATCH — marcar principal y/o reordenar */
 export const PATCH = withPermission("catalog:access", async (session, req: Request, { params }: _Params) => {
   const { id } = await params;
-  if (!await canAccessProduct(session, id)) return apiError(404, "not_found", "Producto no encontrado.");
+  const rejection = await editRejection(session, id);
+  if (rejection) return rejection;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
