@@ -210,6 +210,8 @@ console.log("== Formularios ==");
 const checkForm = async (name, own = page) => {
   const panel = own.locator(".sheet-overlay > *").last();
   await panel.waitFor();
+  // La hoja entra animada: se mide ya en su sitio.
+  await panel.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
   const measure = () => panel.evaluate((el) => {
     const view = window.visualViewport;
     const head = el.querySelector(".sheet-head, .form-dialog-header");
