@@ -1,3 +1,4 @@
+import type { ContractData } from "@/lib/contract-client-data";
 import type { FreeFlyer } from "@/lib/flyer/free";
 import type { FlyerEdits, FlyerStyle } from "@/lib/flyer/model";
 import { eq, sql } from "drizzle-orm";
@@ -268,6 +269,8 @@ export const contact = pgTable(
     birthPlace: varchar("birth_place", { length: 120 }),
     occupation: varchar("occupation", { length: 120 }),
     maritalStatus: varchar("marital_status", { length: 30 }),
+    /** Operación y firma para el contrato (claves de lib/contract-client-data). */
+    contractData: jsonb("contract_data").$type<ContractData>(),
     ficha: jsonb("ficha"),
     source: varchar("source", { length: 20 }),
     /** Producto comprado, solo cuando `source = 'compra'`. */

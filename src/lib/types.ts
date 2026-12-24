@@ -2,6 +2,7 @@ import type { ContactType } from "@/lib/contact-type-labels";
 /** DTOs que viajan por la API interna (lado cliente). */
 
 import type { Channel } from "@/lib/channels";
+import type { ContractData } from "@/lib/contract-client-data";
 import type { MediumValue } from "@/lib/contact-medium";
 
 export type ConversationDto = {
@@ -128,6 +129,8 @@ export type ContactDto = {
   birthPlace?: string | null;
   occupation?: string | null;
   maritalStatus?: string | null;
+  /** Operación y firma que el contrato toma del cliente. */
+  contractData?: ContractData;
   /** Canal de transporte: whatsapp, instagram, messenger, tiktok, etc. */
   channel: string;
   /** Módulo donde vive: Prospectos o Clientes. No depende de las etiquetas. */

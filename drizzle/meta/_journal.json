@@ -1051,6 +1051,13 @@
       "when": 1798700000008,
       "tag": "0151_contact_type",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1798700000013,
+      "tag": "0156_contact_contract_data",
+      "breakpoints": true
     }
   ]
 }
