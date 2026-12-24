@@ -7,9 +7,11 @@ import { Input } from "@/components/ui/input";
 import { EditableField } from "@/components/ui/editable-field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ChevronDown, Pencil, Trash2, X } from "lucide-react";
+import { ChevronDown, MessageCircle, Pencil, Trash2, X } from "lucide-react";
 import { zonedInputToUtc } from "@/lib/caltodo";
 import { webHref } from "@/lib/safe-url";
+import { formatPhone } from "@/lib/utils";
+import { whatsappLink } from "@/lib/whatsapp-link";
 import { hhmm } from "@/lib/agenda/view-model";
 import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
@@ -54,6 +56,7 @@ export function BookingDetail({
   onClose: () => void;
 }) {
   const isBlock = booking.kind === "block";
+  const chatLink = whatsappLink(booking.contact?.phone ?? "");
   const maxDuration = isBlock ? 1440 : 600;
   const [rescheduling, setRescheduling] = useState(false);
   const [customDay, setCustomDay] = useState("");
@@ -252,11 +255,31 @@ export function BookingDetail({
             {(draft, setDraft) => (
               <ContactPicker
                 value={draft}
-                selectedContact={booking.contact ? { ...booking.contact, phone: null } : null}
+                selectedContact={booking.contact}
                 onChange={(id) => setDraft(id)}
               />
             )}
           </EditableField>
+        )}
+        {!isBlock && booking.contact && (
+          <div>
+            <p className="text-xs font-medium text-field-label">Teléfono</p>
+            {booking.contact.phone && chatLink ? (
+              <a
+                href={chatLink}
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label={`Escribir por WhatsApp a ${booking.contact.name}, ${formatPhone(booking.contact.phone)}`}
+                className="-my-2 inline-flex min-h-10 items-center gap-1.5 text-sm text-brand-text underline underline-offset-4"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden />
+                <span className="tabular-nums">{formatPhone(booking.contact.phone)}</span>
+                · Abrir WhatsApp
+              </a>
+            ) : (
+              <p className="text-sm">{booking.contact.phone || "Sin teléfono"}</p>
+            )}
+          </div>
         )}
         <EditableField
           label="Responsable"

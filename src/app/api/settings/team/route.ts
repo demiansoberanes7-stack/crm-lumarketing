@@ -6,7 +6,8 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { resetMemberPassword } from "@/server/auth/instance-admin";
-import { canManageTeam } from "@/lib/auth/team-roles";
+import { publish } from "@/server/events/bus";
+import { canChangeRole, canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,7 @@ export const GET = withAdmin(async (session) => {
       createdAt: m.createdAt.toISOString(),
       canDelete: m.role !== "owner" && m.userId !== session.userId,
       canResetPassword: canResetPassword(session, m),
+      canChangeRole: canChangeRole(session, m),
     })),
   });
 });
@@ -103,18 +105,20 @@ export const POST = withAdmin(async (session, req: Request) => {
   return Response.json({ ok: true }, { status: 201 });
 });
 
-const passwordSchema = z.object({
-  memberId: z.string().min(1),
-  password: z.string().min(8).max(128),
-});
+const patchSchema = z.union([
+  z.object({ memberId: z.string().min(1), role: z.enum(["member", "admin"]) }).strict(),
+  z.object({ memberId: z.string().min(1), password: z.string().min(8).max(128) }).strict(),
+]);
 
 /**
+ * Cambia el rol (`role`) o pone una contraseña temporal (`password`).
+ *
  * Contraseña temporal nueva para quien olvidó la suya. Cierra sus sesiones. Si
  * esa persona también pertenece a otro negocio no se toca: quien administra este
  * podría entrar al otro con ella.
  */
 export const PATCH = withAdmin(async (session, req: Request) => {
-  const body = await parseBody(req, passwordSchema);
+  const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
 
   const db = getDb();
@@ -129,6 +133,38 @@ export const PATCH = withAdmin(async (session, req: Request) => {
     )
     .limit(1);
   if (!target) return apiError(404, "not_found", "Miembro no encontrado");
+
+  if ("role" in body.data) {
+    if (!canChangeRole(session, target)) {
+      return apiError(
+        403,
+        "forbidden",
+        target.role === "admin" && target.userId !== session.userId
+          ? "Solo el propietario puede quitar el rol de administrador"
+          : "No puedes cambiar el rol de esta cuenta"
+      );
+    }
+    if (target.role === body.data.role) return Response.json({ ok: true });
+    // El rol leído va en el WHERE: si alguien lo cambió entretanto, el permiso
+    // que se comprobó arriba ya no corresponde.
+    const changed = await db
+      .update(schema.member)
+      .set({ role: body.data.role })
+      .where(
+        and(
+          scoped(schema.member.organizationId, session.organizationId),
+          eq(schema.member.id, body.data.memberId),
+          eq(schema.member.role, target.role)
+        )
+      )
+      .returning({ id: schema.member.id });
+    if (changed.length === 0) {
+      return apiError(409, "conflict", "El rol de esta cuenta acaba de cambiar. Actualiza la lista.");
+    }
+    publish(session.organizationId, { type: "member.access", data: { userId: target.userId, change: "role" } });
+    return Response.json({ ok: true });
+  }
+
   if (!canResetPassword(session, target)) {
     return apiError(403, "forbidden", "No puedes cambiar la contraseña de esta cuenta");
   }
@@ -148,6 +184,7 @@ export const PATCH = withAdmin(async (session, req: Request) => {
     { userId: session.userId, organizationId: session.organizationId },
     { organizationId: session.organizationId, userId: target.userId, password: body.data.password }
   );
+  publish(session.organizationId, { type: "member.access", data: { userId: target.userId, change: "removed" } });
   return Response.json({ ok: true });
 });
 
@@ -203,5 +240,7 @@ export const DELETE = withAdmin(async (session, req: Request) => {
     return apiError(409, "member_delete_failed", "No se pudo eliminar el miembro. Vuelve a intentarlo.");
   }
 
+  // Lo saca de la pantalla que tenga abierta, sin esperar a que haga clic.
+  publish(session.organizationId, { type: "member.access", data: { userId: target.userId, change: "removed" } });
   return Response.json({ ok: true });
 });

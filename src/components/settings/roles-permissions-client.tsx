@@ -17,6 +17,8 @@ const PERMISOS = [
   { permiso: "Inventario, cotizaciones y proyectos", owner: true, admin: true, member: true },
   { permiso: "Crédito y balance", owner: true, admin: true, member: true },
   { permiso: "Crear cuentas y administrar roles del equipo", owner: true, admin: true, member: false },
+  { permiso: "Nombrar administradores", owner: true, admin: true, member: false },
+  { permiso: "Quitar el cargo de administrador", owner: true, admin: false, member: false },
   { permiso: "Eliminar cuentas del equipo", owner: true, admin: true, member: false },
   { permiso: "Datos y marca de la empresa", owner: true, admin: true, member: false },
   { permiso: "Cambiar credenciales y conexiones", owner: true, admin: false, member: false },
