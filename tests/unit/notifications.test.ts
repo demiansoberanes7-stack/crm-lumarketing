@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { conditionSchema, EVENT_TYPES, eventDefinition, ruleSchema, scheduleSchema, type RuleInput, type RuleRecipients } from "@/lib/notifications/catalog";
 import { describeRule, humanMinutes } from "@/lib/notifications/describe";
 import { isWithin, nextAllowed } from "@/lib/notifications/schedule";
@@ -23,7 +23,9 @@ const issues = (input: unknown) => {
 
 describe("bandera", () => {
   it("está apagada salvo que se encienda", () => {
+    vi.stubEnv("NOTIFICATIONS", undefined);
     expect(notificationsEnabled()).toBe(false);
+    vi.unstubAllEnvs();
     expect(parseNotificationsFlag(" ON ")).toBe(true);
     expect(parseNotificationsFlag("off")).toBe(false);
   });
