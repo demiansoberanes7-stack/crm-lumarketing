@@ -5,7 +5,7 @@ import type { SessionContext } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import type { FreeFlyer, SavedFreeFlyer } from "@/lib/flyer/free";
+import { FREE_FLYER_DEFAULT, photoShapeFor, type FreeFlyer, type SavedFreeFlyer } from "@/lib/flyer/free";
 import { advisorId } from "@/server/auth/advisor-scope";
 import { resolveMediaFile } from "@/server/media-path";
 
@@ -21,7 +21,7 @@ function visible(session: SessionContext, id?: string) {
 }
 
 const toDto = (row: typeof schema.freeFlyer.$inferSelect): SavedFreeFlyer => ({
-  id: row.id, name: row.name, designs: row.designs, updatedAt: row.updatedAt.toISOString(),
+  id: row.id, name: row.name, designs: row.designs.map((design) => ({ ...FREE_FLYER_DEFAULT, ...design })), updatedAt: row.updatedAt.toISOString(),
 });
 
 export async function listFreeFlyers(session: SessionContext): Promise<SavedFreeFlyer[]> {
@@ -52,18 +52,18 @@ export function freeFlyerPhotoPath(organizationId: string, photoId: string): str
 }
 
 /** Guarda la foto ya girada, reducida y en JPEG. `null` si el archivo no es una imagen legible. */
-export async function saveFreeFlyerPhoto(organizationId: string, bytes: Uint8Array): Promise<string | null> {
+export async function saveFreeFlyerPhoto(organizationId: string, bytes: Uint8Array): Promise<{ id: string; shape: FreeFlyer["photoShape"] } | null> {
   const { default: sharp } = await import("sharp");
-  const jpeg = await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate()
+  const photo = await sharp(bytes, { limitInputPixels: 60_000_000 }).rotate()
     .resize(PHOTO_MAX_SIDE, PHOTO_MAX_SIDE, { fit: "inside", withoutEnlargement: true })
-    .flatten({ background: "#ffffff" }).jpeg({ quality: 88 }).toBuffer().catch(() => null);
-  if (!jpeg) return null;
+    .flatten({ background: "#ffffff" }).jpeg({ quality: 88 }).toBuffer({ resolveWithObject: true }).catch(() => null);
+  if (!photo) return null;
   const id = newId("freeFlyerPhoto");
   const path = freeFlyerPhotoPath(organizationId, id);
   if (!path) return null;
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, jpeg);
-  return id;
+  await writeFile(path, photo.data);
+  return { id, shape: photoShapeFor(photo.info.width, photo.info.height) };
 }
 
 /** Borra las fotos que ningún volante usa. Las de menos de un día pueden estar en un editor abierto. */

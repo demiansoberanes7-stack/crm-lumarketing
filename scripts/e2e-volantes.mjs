@@ -44,7 +44,7 @@ const must = (label, res) => {
   if (res.status >= 400) throw new Error(`${label}: ${res.status} ${JSON.stringify(res.json)}`);
   return res.json;
 };
-const image = (color) => sharp({ create: { width: 900, height: 700, channels: 3, background: color } }).jpeg().toBuffer();
+const image = (color, width = 900, height = 700) => sharp({ create: { width, height, channels: 3, background: color } }).jpeg().toBuffer();
 
 const owner = browserSession();
 must("alta", await owner("/api/auth/sign-up/email", "POST", { email: emailOf("duena"), password: PASSWORD, name: "Dueña" }));
@@ -153,6 +153,19 @@ check("el QR va al WhatsApp escrito", await page.getByText("El QR abre el WhatsA
 await shot("libre-editor");
 await download("libre");
 await page.getByText(/Volante guardado/).waitFor();
+await page.locator("#flyer-photo").setInputFiles({ name: "cuadrada.jpg", mimeType: "image/jpeg", buffer: await image("#3a6ea5", 1080, 1080) });
+await page.getByText("Foto agregada.").waitFor();
+const box = () => preview().locator("image").first().evaluate((node) => [node.getAttribute("width"), node.getAttribute("height")].map(Number));
+let [width, height] = await box();
+check("una foto de 1080 × 1080 entra completa", width === height && await page.locator("#flyer-photoShape").inputValue() === "square", [width, height]);
+await shot("libre-cuadrada");
+await download("libre-cuadrada");
+await page.getByText(/PDF descargado/).waitFor();
+await page.locator("#flyer-photoShape").selectOption("wide");
+[width, height] = await box();
+check("se puede cambiar a foto horizontal", width > height, [width, height]);
+await page.getByRole("button", { name: "Guardar", exact: true }).click();
+await page.getByText("Volante guardado.").waitFor();
 await page.locator("#flyer-photo").setInputFiles({ name: "malo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("no es una foto") });
 check("explica cuando el archivo no es una foto", await page.getByText("No se pudo leer la foto.").waitFor().then(() => true, () => false));
 await page.getByRole("button", { name: "Cerrar" }).click();
