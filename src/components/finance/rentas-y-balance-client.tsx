@@ -27,6 +27,14 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "resumen", label: "Resumen" },
 ];
 
+/** Crédito y Deudas se confundían: cada pestaña dice quién le debe a quién. */
+const DESCRIPTIONS: Record<Tab, string> = {
+  balance: "Ingresos y egresos del negocio.",
+  rentas: "Crédito es el dinero que tus clientes te deben a ti.",
+  debts: "Deudas es el dinero que tu negocio le debe a otros.",
+  resumen: "Créditos, cobranza y estado financiero del negocio en un solo lugar.",
+};
+
 function formatCurrency(amount: number): string {
   return `$${(amount / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -54,8 +62,8 @@ function Resumen() {
 
   const rows: Array<[string, number]> = data
     ? [
-        ["Contratos de crédito", data.rentas.contratos],
-        ["Renta mensual", data.rentas.rentaMensual],
+        ["Créditos mensuales", data.rentas.contratos],
+        ["Cobro mensual", data.rentas.rentaMensual],
         ["Crédito cobrado", data.rentas.cobrado],
         ["Crédito por cobrar", data.rentas.porCobrar],
         ["Ingresos del periodo", data.balance.ingresos],
@@ -79,7 +87,7 @@ function Resumen() {
             </CardHeader>
             <CardContent>
               <p className="text-2xl font-bold tabular-nums">
-                {label === "Contratos de crédito" ? value : formatCurrency(value)}
+                {label === "Créditos mensuales" ? value : formatCurrency(value)}
               </p>
             </CardContent>
           </Card>
@@ -136,7 +144,7 @@ export function RentasYBalanceClient() {
       <PageHeader
         module="Finanzas · Crédito y Balance"
         title="Crédito y Balance"
-        description="Créditos, cobranza y estado financiero del negocio en un solo lugar."
+        description={DESCRIPTIONS[tab]}
       >
         {tabs}
       </PageHeader>

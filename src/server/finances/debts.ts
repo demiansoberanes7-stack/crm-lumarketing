@@ -2,13 +2,14 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { DEBT_FREQUENCIES, nextPaymentDate, type DebtFrequency } from "@/lib/debt-dates";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 
+export { DEBT_FREQUENCIES, nextPaymentDate, type DebtFrequency };
+
 export const DEBT_STATUSES = ["pendiente", "pagada_parcial", "pagada", "vencida", "cancelada"] as const;
-export const DEBT_FREQUENCIES = ["once", "weekly", "biweekly", "monthly", "annual", "custom"] as const;
 
 export type DebtStatus = (typeof DEBT_STATUSES)[number];
-export type DebtFrequency = (typeof DEBT_FREQUENCIES)[number];
 
 export type CreateDebtInput = {
   organizationId: string;
@@ -32,36 +33,6 @@ export type CreateDebtInput = {
 };
 
 const DAY_MS = 86_400_000;
-
-export function nextPaymentDate(
-  frequency: DebtFrequency,
-  fromIso: string,
-  customInterval?: number | null,
-  customUnit?: "days" | "weeks" | "months" | null
-): string {
-  const from = new Date(`${fromIso}T00:00:00.000Z`);
-  if (Number.isNaN(from.getTime())) return fromIso;
-  const addDays = (days: number) => new Date(from.getTime() + days * DAY_MS).toISOString().slice(0, 10);
-  const addMonths = (months: number) => {
-    const y = from.getUTCFullYear();
-    const m = from.getUTCMonth() + months;
-    const day = from.getUTCDate();
-    const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    return new Date(Date.UTC(y, m, Math.min(day, last))).toISOString().slice(0, 10);
-  };
-  switch (frequency) {
-    case "once": return fromIso;
-    case "weekly": return addDays(7);
-    case "biweekly": return addDays(14);
-    case "monthly": return addMonths(1);
-    case "annual": return addMonths(12);
-    case "custom": {
-      const amount = customInterval ?? 1;
-      if (customUnit === "months") return addMonths(amount);
-      return addDays(amount * (customUnit === "weeks" ? 7 : 1));
-    }
-  }
-}
 
 /** Reverse one scheduled interval when undoing a legacy payment without a stored snapshot. */
 export function previousPaymentDate(
@@ -194,22 +165,14 @@ export async function payDebt(input: {
     const paymentId = newId("companyDebtPayment");
     const expenseId = newId("expense");
     const paidAt = new Date();
-    const inserted = await tx.insert(schema.companyDebtPayment).values({
-      id: paymentId,
-      organizationId: input.organizationId,
-      debtId: debt.id,
-      amount: input.amount,
-      method: input.method,
-      notes: input.notes ?? null,
-      expenseId,
-      nextPaymentDateBefore: debt.nextPaymentDate,
-      paidAt,
-      requestId: input.requestId,
-      recordedBy: input.actorUserId,
-    }).onConflictDoNothing().returning({ id: schema.companyDebtPayment.id });
-    if (!inserted[0]) {
-      return { error: { code: "duplicate_payment", message: "Este pago ya fue registrado." } as const };
-    }
+    // Con la deuda bloqueada, un reintento simultáneo ya ve el pago del primero.
+    const [repeated] = await tx.select({ id: schema.companyDebtPayment.id })
+      .from(schema.companyDebtPayment)
+      .where(scoped(schema.companyDebtPayment.organizationId, input.organizationId, eq(schema.companyDebtPayment.requestId, input.requestId)))
+      .limit(1);
+    if (repeated) return { error: { code: "duplicate_payment", message: "Este pago ya fue registrado." } as const };
+    // El gasto va primero: el pago lo referencia con una llave foránea. Al revés,
+    // la base rechazaba todos los pagos.
     await tx.insert(schema.expense).values({
       id: expenseId,
       organizationId: input.organizationId,
@@ -223,6 +186,19 @@ export async function payDebt(input: {
       notas: input.notes ?? `Abono a deuda ${debt.concept}`,
       createdBy: input.actorUserId,
       createdAt: paidAt,
+    });
+    await tx.insert(schema.companyDebtPayment).values({
+      id: paymentId,
+      organizationId: input.organizationId,
+      debtId: debt.id,
+      amount: input.amount,
+      method: input.method,
+      notes: input.notes ?? null,
+      expenseId,
+      nextPaymentDateBefore: debt.nextPaymentDate,
+      paidAt,
+      requestId: input.requestId,
+      recordedBy: input.actorUserId,
     });
     const remaining = debt.remainingAmount - input.amount;
     const paymentsMade = debt.paymentsMade + 1;
