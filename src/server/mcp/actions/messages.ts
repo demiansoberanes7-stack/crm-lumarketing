@@ -1,7 +1,8 @@
 import { z } from "zod/v3";
 import { isChannel } from "@/lib/channels";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import { serializeMessage } from "@/server/inbox/ingest";
-import { listConversations, listMessages } from "@/server/inbox/queries";
+import { getConversation, listConversations, listMessages } from "@/server/inbox/queries";
 import { sendText } from "@/server/inbox/send";
 import { sendActionError } from "./send-errors";
 import { defineAction } from "@/server/mcp/registry";
@@ -45,7 +46,8 @@ export const messagesActions = [
       const conversations = await listConversations(
         principal.organizationId,
         undefined,
-        channel
+        channel,
+        { userId: principal.userId, admin: canManageTeam(principal.role) }
       );
       const limited = conversations.slice(0, input.limit ?? 50);
       return {
@@ -64,6 +66,10 @@ export const messagesActions = [
     description: "Devuelve el hilo de mensajes de una conversación (opcionalmente desde una fecha).",
     input: messagesList,
     handler: async (principal, input) => {
+      const access = { userId: principal.userId, admin: canManageTeam(principal.role) };
+      if (!(await getConversation(principal.organizationId, input.conversationId, access))) {
+        throw new Error("Conversación no encontrada");
+      }
       const since = input.since ? new Date(input.since) : undefined;
       const rows = await listMessages(
         principal.organizationId,

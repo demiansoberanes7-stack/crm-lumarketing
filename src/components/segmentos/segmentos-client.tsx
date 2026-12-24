@@ -126,7 +126,13 @@ export function SegmentosClient() {
 
   async function remove(id?: string) {
     if (!id) return;
-    await fetch(`/api/segments/saved?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    setError(null);
+    const res = await fetch(`/api/segments/saved?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setError(data?.error?.message ?? "No se pudo eliminar el segmento.");
+      return;
+    }
     await loadSaved();
   }
 

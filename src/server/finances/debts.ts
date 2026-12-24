@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { DEBT_FREQUENCIES, nextPaymentDate, type DebtFrequency } from "@/lib/debt-dates";
+import { businessToday } from "@/server/business-settings";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 
 export { DEBT_FREQUENCIES, nextPaymentDate, type DebtFrequency };
@@ -93,7 +94,9 @@ export async function listDebts(organizationId: string, filters: {
     .where(scoped(schema.companyDebtPayment.organizationId, organizationId))
     .groupBy(schema.companyDebtPayment.debtId);
   const paidByDebt = new Map(payments.map((row) => [row.debtId, row.total]));
-  const today = new Date().toISOString().slice(0, 10);
+  // El día del negocio, no el de UTC: por la tarde UTC ya va en mañana y la
+  // deuda que vence hoy salía como vencida.
+  const today = await businessToday(organizationId);
   return debts.map((debt) => ({
     ...debt,
     paidAmount: paidByDebt.get(debt.id) ?? 0,
