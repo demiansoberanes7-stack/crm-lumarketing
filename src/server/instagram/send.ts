@@ -1,6 +1,6 @@
 import { MetaApiError } from "@/lib/meta/client";
 import type { InstagramCredentials } from "@/server/instagram/credentials";
-import { sendZernioMessage } from "@/server/zernio";
+import { sendZernioMessage, zernioUploadMediaDirect } from "@/server/zernio";
 
 /**
  * 014 — Frontera de salida del canal de Instagram (Constitución II: todo
@@ -66,6 +66,37 @@ export async function sendInstagramImage(input: {
         idempotencyKey: input.idempotencyKey,
       })
     : sendImageViaMeta(input);
+}
+
+/**
+ * Envía una nota de voz. Solo por Zernio: Meta pide una dirección pública del
+ * archivo y los adjuntos del CRM son privados.
+ */
+export async function sendInstagramAudio(input: {
+  credentials: InstagramCredentials;
+  threadRef: string | null;
+  data: Buffer;
+  mimeType: string;
+  fileName: string;
+  humanAgentTag?: boolean;
+  idempotencyKey?: string;
+}): Promise<InstagramSendResult> {
+  const uploaded = await zernioUploadMediaDirect({
+    token: input.credentials.token,
+    data: input.data,
+    fileName: input.fileName,
+    mimeType: input.mimeType,
+  });
+  return sendZernioMessage({
+    token: input.credentials.token,
+    accountId: input.credentials.accountRef,
+    conversationId: input.threadRef,
+    text: "",
+    attachmentUrl: uploaded.url,
+    attachmentType: "audio",
+    humanAgentTag: input.humanAgentTag,
+    idempotencyKey: input.idempotencyKey,
+  });
 }
 
 async function sendImageViaMeta(input: {
