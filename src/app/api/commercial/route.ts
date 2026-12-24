@@ -1,4 +1,5 @@
-import { apiError, withAuth } from "@/lib/api";
+import { withManager } from "@/server/auth/advisor-scope";
+import { apiError } from "@/lib/api";
 import { queryCommercial } from "@/server/commercial/query";
 import { getIntegration } from "@/server/integrations";
 import { parseGa4Credentials, readGa4Metrics } from "@/server/analytics/ga4";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * operaciones, calidad) desde datos reales del CRM y las tablas nuevas.
  * Cada métrica viaja con su disponibilidad; "no disponible" jamás es 0.
  */
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withManager(async (session, req: Request) => {
   const url = new URL(req.url);
   const period = url.searchParams.get("period") ?? "30d";
   if (!["7d", "30d", "90d", "1y"].includes(period)) {

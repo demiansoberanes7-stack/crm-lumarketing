@@ -1,4 +1,4 @@
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import {
   createEmailCampaign,
   EmailCampaignError,
@@ -9,7 +9,7 @@ import { createEmailCampaignSchema } from "@/server/email-campaigns/schema";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("broadcasts:access", async (session) => {
   const [campaigns, accounts] = await Promise.all([
     listEmailCampaigns(session.organizationId),
     listSenderAccounts(session.organizationId),
@@ -17,7 +17,7 @@ export const GET = withAuth(async (session) => {
   return Response.json({ campaigns, accounts });
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("broadcasts:access", async (session, req: Request) => {
   const body = await parseBody(req, createEmailCampaignSchema);
   if (!body.ok) return body.response;
   try {

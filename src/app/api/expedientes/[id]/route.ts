@@ -1,3 +1,5 @@
+import { unlink } from "node:fs/promises";
+import { resolveMediaFile } from "@/server/media-path";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
@@ -63,12 +65,13 @@ export const DELETE = withPermission("expedientes:access", async (session, _req:
   }
 
   const docs = await db
-    .select({ id: schema.expedienteDocumento.id })
+    .select({ id: schema.expedienteDocumento.id, storagePath: schema.expedienteDocumento.storagePath })
     .from(schema.expedienteDocumento)
     .where(
       scoped(
         schema.expedienteDocumento.organizationId,
         session.organizationId,
+        eq(schema.expedienteDocumento.scope, "expediente"),
         eq(schema.expedienteDocumento.ownerId, id)
       )
     );
@@ -85,6 +88,12 @@ export const DELETE = withPermission("expedientes:access", async (session, _req:
           )
         );
     }
+    await tx.delete(schema.expedienteFolder).where(scoped(
+      schema.expedienteFolder.organizationId,
+      session.organizationId,
+      eq(schema.expedienteFolder.scope, "expediente"),
+      eq(schema.expedienteFolder.ownerId, id)
+    ));
     await tx
       .delete(schema.expediente)
       .where(
@@ -95,5 +104,10 @@ export const DELETE = withPermission("expedientes:access", async (session, _req:
         )
       );
   });
+  // Ya sin filas que los nombren, los PDF quedaban para siempre en el servidor.
+  await Promise.all(docs.map(async (doc) => {
+    const absolute = resolveMediaFile(session.organizationId, ...doc.storagePath.split("/"));
+    if (absolute) await unlink(absolute).catch(() => undefined);
+  }));
   return Response.json({ ok: true });
 });

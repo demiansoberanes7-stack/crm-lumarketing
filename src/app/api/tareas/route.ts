@@ -1,3 +1,4 @@
+import { advisorId } from "@/server/auth/advisor-scope";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { createTaskSchema, taskStateSchema } from "@/lib/project-contract";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
@@ -34,7 +35,8 @@ export const POST = withAuth(async (session, req: Request) => {
     const taskId = await createStandaloneTask(session.organizationId, {
       ...body.data,
       description: body.data.description ?? undefined,
-      assigneeId: body.data.assigneeId ?? undefined,
+      // Un asesor solo ve sus tareas: sin responsable, la suya desaparecía al guardarla.
+      assigneeId: body.data.assigneeId ?? advisorId(session) ?? undefined,
       prioridad: body.data.prioridad ?? undefined,
       dueDate: body.data.dueDate ?? undefined,
       startAt: body.data.startAt ?? undefined,

@@ -1,5 +1,6 @@
+import { withManager } from "@/server/auth/advisor-scope";
 import { desc, eq, gte, sql } from "drizzle-orm";
-import { withAuth } from "@/lib/api";
+
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * es agregado por etapa); este endpoint es para depurar y para los E2E, que
  * necesitan comprobar el disparo exacto en vez de adivinarlo contando totales.
  */
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withManager(async (session, req: Request) => {
   const params = req.url ? new URL(req.url).searchParams : null;
 
   const limitRaw = Number(params?.get("limit") ?? "50");

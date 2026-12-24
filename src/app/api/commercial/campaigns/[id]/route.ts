@@ -1,6 +1,7 @@
+import { withManager } from "@/server/auth/advisor-scope";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { serializeCampaign } from "@/server/commercial/serialize";
@@ -20,7 +21,7 @@ async function getCampaign(orgId: string, id: string) {
   return rows[0] ?? null;
 }
 
-export const GET = withAuth(async (session, _req: Request, ctx: Params) => {
+export const GET = withManager(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const campaign = await getCampaign(session.organizationId, id);
   if (!campaign) return apiError(404, "not_found", "Campaña no encontrada");
@@ -36,7 +37,7 @@ const patchSchema = z.object({
   endDate: z.coerce.date().nullable().optional(),
 });
 
-export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
+export const PATCH = withManager(async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
@@ -66,7 +67,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   return Response.json({ campaign: serializeCampaign(updated) });
 });
 
-export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
+export const DELETE = withManager(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const campaign = await getCampaign(session.organizationId, id);
   if (!campaign) return apiError(404, "not_found", "Campaña no encontrada");

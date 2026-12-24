@@ -1,4 +1,4 @@
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody, withPermission } from "@/lib/api";
 import {
   emailAudienceCounts,
   listEmailRecipients,
@@ -9,13 +9,13 @@ import { EMAIL_AUDIENCE_LIMIT } from "@/server/email-campaigns/recipients";
 export const dynamic = "force-dynamic";
 
 /** Conteos de las audiencias que ya viven en el CRM. */
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("broadcasts:access", async (session) => {
   const counts = await emailAudienceCounts(session.organizationId);
   return Response.json({ ...counts, limit: EMAIL_AUDIENCE_LIMIT });
 });
 
 /** Vista previa de una carga manual o de un archivo ya leído. */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("broadcasts:access", async (session, req: Request) => {
   const body = await parseBody(req, previewEmailAudienceSchema);
   if (!body.ok) return body.response;
   if (body.data.kind !== "list") {

@@ -27,9 +27,12 @@ export type EventHandlers = {
   onReconnect?: () => void;
 };
 
+const RETRY_MIN_MS = 3_000;
+const RETRY_MAX_MS = 60_000;
+
 /**
  * Suscripción SSE de la bandeja (contrato sse.md). EventSource reconecta
- * solo; el servidor no garantiza replay, así que al reconectar el consumidor
+ * solo si se corta la red, y aquí si el servidor rechaza la conexión; el servidor no garantiza replay, así que al reconectar el consumidor
  * debe refetch con `since=` (onReconnect).
  */
 export function useEvents(handlers: EventHandlers): void {
@@ -37,7 +40,9 @@ export function useEvents(handlers: EventHandlers): void {
   handlersRef.current = handlers;
 
   useEffect(() => {
-    const source = new EventSource("/api/events");
+    let source: EventSource;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let wait = RETRY_MIN_MS;
     let hadError = false;
 
     const listen = <T,>(type: string, handler: (data: T) => void) => {
@@ -50,34 +55,49 @@ export function useEvents(handlers: EventHandlers): void {
       });
     };
 
-    listen("message.new", (d) => handlersRef.current.onMessageNew?.(d as never));
-    listen("message.status", (d) =>
-      handlersRef.current.onMessageStatus?.(d as never)
-    );
-    listen("conversation.updated", (d) =>
-      handlersRef.current.onConversationUpdated?.(d as never)
-    );
-    listen("conversation.deleted", (d) =>
-      handlersRef.current.onConversationDeleted?.(d as never)
-    );
-    listen("lab.run", (d) => handlersRef.current.onLabRun?.(d as never));
-    listen("booking.updated", (d) =>
-      handlersRef.current.onBookingUpdated?.(d as never)
-    );
-    listen("catalog.published", (d) =>
-      handlersRef.current.onCatalogPublished?.(d as never)
-    );
+    const connect = () => {
+      source = new EventSource("/api/events");
+      listen("message.new", (d) => handlersRef.current.onMessageNew?.(d as never));
+      listen("message.status", (d) =>
+        handlersRef.current.onMessageStatus?.(d as never)
+      );
+      listen("conversation.updated", (d) =>
+        handlersRef.current.onConversationUpdated?.(d as never)
+      );
+      listen("conversation.deleted", (d) =>
+        handlersRef.current.onConversationDeleted?.(d as never)
+      );
+      listen("lab.run", (d) => handlersRef.current.onLabRun?.(d as never));
+      listen("booking.updated", (d) =>
+        handlersRef.current.onBookingUpdated?.(d as never)
+      );
+      listen("catalog.published", (d) =>
+        handlersRef.current.onCatalogPublished?.(d as never)
+      );
 
-    source.onerror = () => {
-      hadError = true;
+      source.onerror = () => {
+        hadError = true;
+        // Ante un 429 o un 503 (el servidor reiniciándose al publicar) el
+        // navegador cierra el canal y ya no insiste: la Bandeja quedaba muda
+        // hasta recargar la página.
+        if (source.readyState !== EventSource.CLOSED) return;
+        clearTimeout(retry);
+        retry = setTimeout(connect, wait);
+        wait = Math.min(wait * 2, RETRY_MAX_MS);
+      };
+      source.onopen = () => {
+        wait = RETRY_MIN_MS;
+        if (hadError) {
+          hadError = false;
+          handlersRef.current.onReconnect?.();
+        }
+      };
     };
-    source.onopen = () => {
-      if (hadError) {
-        hadError = false;
-        handlersRef.current.onReconnect?.();
-      }
-    };
+    connect();
 
-    return () => source.close();
+    return () => {
+      clearTimeout(retry);
+      source.close();
+    };
   }, []);
 }

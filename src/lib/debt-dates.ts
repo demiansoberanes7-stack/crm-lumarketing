@@ -8,21 +8,26 @@ export type IntervalUnit = "days" | "weeks" | "months";
 
 const DAY_MS = 86_400_000;
 
-/** Suma meses a un `YYYY-MM-DD`; el 31 se ajusta al último día de los meses cortos. */
-export function addMonthsIso(iso: string, months: number): string {
+/**
+ * Suma meses a un `YYYY-MM-DD`; el 31 se ajusta al último día de los meses cortos.
+ * `day` es el día pactado: sin él, una deuda del 31 pasaba al 28 en febrero y ya
+ * no volvía al 31.
+ */
+export function addMonthsIso(iso: string, months: number, day?: number | null): string {
   const from = new Date(`${iso}T00:00:00.000Z`);
   if (Number.isNaN(from.getTime())) return iso;
   const y = from.getUTCFullYear();
   const m = from.getUTCMonth() + months;
   const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m, Math.min(from.getUTCDate(), last))).toISOString().slice(0, 10);
+  return new Date(Date.UTC(y, m, Math.min(day ?? from.getUTCDate(), last))).toISOString().slice(0, 10);
 }
 
 export function nextPaymentDate(
   frequency: DebtFrequency,
   fromIso: string,
   customInterval?: number | null,
-  customUnit?: IntervalUnit | null
+  customUnit?: IntervalUnit | null,
+  paymentDay?: number | null
 ): string {
   const from = new Date(`${fromIso}T00:00:00.000Z`);
   if (Number.isNaN(from.getTime())) return fromIso;
@@ -31,11 +36,11 @@ export function nextPaymentDate(
     case "once": return fromIso;
     case "weekly": return addDays(7);
     case "biweekly": return addDays(14);
-    case "monthly": return addMonthsIso(fromIso, 1);
-    case "annual": return addMonthsIso(fromIso, 12);
+    case "monthly": return addMonthsIso(fromIso, 1, paymentDay);
+    case "annual": return addMonthsIso(fromIso, 12, paymentDay);
     case "custom": {
       const amount = customInterval ?? 1;
-      if (customUnit === "months") return addMonthsIso(fromIso, amount);
+      if (customUnit === "months") return addMonthsIso(fromIso, amount, paymentDay);
       return addDays(amount * (customUnit === "weeks" ? 7 : 1));
     }
   }

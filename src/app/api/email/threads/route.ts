@@ -1,4 +1,4 @@
-import { apiError, intParam, withAuth } from "@/lib/api";
+import { apiError, intParam, withAuth, requireAdvisorSettingsModule } from "@/lib/api";
 import { listMessages } from "@/server/email/service";
 import { groupEmailThreads, type EmailThread } from "@/components/email/threading";
 
@@ -70,6 +70,8 @@ function toChatThread(thread: EmailThread<EmailRow>): EmailChatThread {
 }
 
 export const GET = withAuth(async (session, req: Request) => {
+  const denied = await requireAdvisorSettingsModule(session, "/settings/email");
+  if (denied) return denied;
   const url = new URL(req.url);
   const accountId = url.searchParams.get("accountId");
   if (!accountId) return apiError(400, "missing_param", "accountId es requerido");

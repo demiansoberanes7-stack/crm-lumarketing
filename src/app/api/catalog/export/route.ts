@@ -1,3 +1,4 @@
+import { advisorId, mine } from "@/server/auth/advisor-scope";
 import { desc } from "drizzle-orm";
 import { withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -12,10 +13,11 @@ export const dynamic = "force-dynamic";
  */
 export const GET = withPermission("catalog:access", async (session) => {
   const db = getDb();
+  const own = advisorId(session);
   const rows = await db
     .select()
     .from(schema.catalogProduct)
-    .where(scoped(schema.catalogProduct.organizationId, session.organizationId))
+    .where(scoped(schema.catalogProduct.organizationId, session.organizationId, own ? mine.visibleProduct(own) : undefined))
     .orderBy(desc(schema.catalogProduct.createdAt))
     .limit(5000);
 
