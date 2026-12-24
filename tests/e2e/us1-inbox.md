@@ -75,3 +75,15 @@ no se abría.
 16. **Reconexión**: (cubierto por diseño: EventSource reconecta y el cliente
     refetch-ea con el evento `open`; verificación funcional en el checkpoint
     de compose).
+
+## Siempre se ven los últimos mensajes
+
+Automatizado en `scripts/e2e-chat-ultimos.mjs` (celular y computadora):
+
+1. Abrir una plática corta: el último mensaje queda junto al campo de escribir.
+2. Abrir una plática larga, o una con fotos que tardan: queda en lo último.
+3. Subir a leer: lo que carga tarde no baja la pantalla; un mensaje nuevo sí.
+4. Abrir el teclado: siguen a la vista el nombre, el último mensaje y el campo.
+
+El teclado se simula con las medidas que informa Safari; en un iPhone real hay
+que comprobarlo a mano.
