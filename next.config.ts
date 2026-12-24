@@ -83,9 +83,10 @@ const nextConfig: NextConfig = {
           // debajo; el resto de la aplicación queda protegido contra clickjacking.
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          // Sin cámara, micrófono ni geolocalización en la app: el audio se sube
-          // como archivo y la ubicación llega de WhatsApp, no del navegador.
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Sin cámara ni geolocalización: la ubicación llega de WhatsApp. El
+          // micrófono solo para esta app (notas de voz de la Bandeja), nunca
+          // para algo incrustado.
+          { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
           // 180 días, sin preload ni includeSubDomains: Caddy renueva el
           // certificado ACME solo, pero deja salida si algo volviera a servir
           // esta raíz por HTTP.
