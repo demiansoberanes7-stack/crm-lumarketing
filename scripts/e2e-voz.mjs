@@ -323,7 +323,9 @@ try {
   browser = await chromium.launch({
     // Micrófono simulado: Chrome emite un pitido por segundo. El permiso sí es real.
     args: ["--use-fake-device-for-media-stream"],
-    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}),
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
+      // El Chromium recortado que Playwright usa por defecto no tiene micrófono.
+      : { channel: "chromium" }),
   });
   const context = await browser.newContext({ baseURL: BASE, locale: "es-MX", viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, permissions: ["clipboard-read", "clipboard-write"] });
   context.setDefaultTimeout(15_000);
