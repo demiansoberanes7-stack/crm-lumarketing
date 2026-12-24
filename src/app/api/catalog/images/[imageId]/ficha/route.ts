@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { apiError, withPermission } from "@/lib/api";
-import { canManageTeam } from "@/lib/auth/team-roles";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { canEditProduct } from "@/server/catalog/service";
 import { replaceFichaVariant } from "@/server/catalog/images";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ type Params = { params: Promise<{ imageId: string }> };
 
 export const POST = withPermission("catalog:access", async (session, req: Request, ctx: Params) => {
   const { imageId } = await ctx.params;
-  const [image] = await getDb().select({ assignedUserId: schema.catalogProduct.assignedUserId })
+  const [image] = await getDb().select({ assignedUserId: schema.catalogProduct.assignedUserId, createdBy: schema.catalogProduct.createdBy })
     .from(schema.productImage)
     .innerJoin(schema.catalogProduct, and(
       eq(schema.catalogProduct.id, schema.productImage.productId),
@@ -18,7 +18,7 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
     ))
     .where(scoped(schema.productImage.organizationId, session.organizationId, eq(schema.productImage.id, imageId)))
     .limit(1);
-  if (!image || (!canManageTeam(session.role) && image.assignedUserId !== session.userId)) {
+  if (!image || !canEditProduct(session, image)) {
     return apiError(404, "not_found", "Imagen no encontrada.");
   }
   const declared = Number(req.headers.get("content-length"));
