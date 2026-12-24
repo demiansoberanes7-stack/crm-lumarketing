@@ -339,7 +339,13 @@ export async function queryOps(
             access && !access.admin ? eq(schema.booking.userId, access.userId) : undefined
           )
         )
-        .orderBy(desc(schema.booking.scheduledAt))
+        // Las fechas más cercanas: primero las próximas agendadas y después lo
+        // demás (pasadas, canceladas), siempre de la más próxima a hoy a la más lejana.
+        .orderBy(
+          sql`(${schema.booking.status} = 'agendada' and ${schema.booking.scheduledAt} >= ${now.toISOString()}::timestamp) desc`,
+          sql`abs(extract(epoch from (${schema.booking.scheduledAt} - ${now.toISOString()}::timestamp)))`,
+          asc(schema.booking.id)
+        )
         .limit(8),
     ]);
 
