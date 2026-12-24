@@ -1037,6 +1037,13 @@
       "when": 1798700000006,
       "tag": "0149_expediente_balance",
       "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1798700000007,
+      "tag": "0150_flyer_templates",
+      "breakpoints": true
     }
   ]
 }
