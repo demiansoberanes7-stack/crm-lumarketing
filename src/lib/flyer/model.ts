@@ -1,5 +1,6 @@
 import { combineBathrooms } from "@/lib/catalog/bathrooms";
 import { financingLabel } from "@/lib/catalog/financing";
+import { whatsappLink } from "@/lib/whatsapp-link";
 import { z } from "zod";
 import type { FichaDesign } from "@/lib/business-settings";
 import type { ProductImageDto } from "@/lib/catalog/dto";
@@ -227,12 +228,6 @@ export function resolveFlyer(product: FlyerProduct, saved: Pick<SavedFlyer, "tem
       portalUrl: advisor?.portalUrl ?? "",
     },
   };
-}
-
-export function whatsappLink(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length < 10) return "";
-  return `https://wa.me/${digits.length === 10 ? `52${digits}` : digits}`;
 }
 
 /** Destino del QR. Sin página del asesor o sin enlace propio, abre su WhatsApp. */

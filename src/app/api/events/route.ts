@@ -93,6 +93,7 @@ export async function GET(req: Request) {
       // En fila: comprobar el permiso tarda y los eventos deben salir en orden.
       let queue = Promise.resolve();
       const unsubscribe = subscribe(organizationId, (event) => {
+        if (event.type === "member.access" && event.data.userId !== session.userId) return;
         queue = queue.then(async () => {
           if (cleaned || !(await allows(event).catch(() => false))) return;
           send(
@@ -100,6 +101,9 @@ export async function GET(req: Request) {
               `id: ${Date.now()}\n` +
               `data: ${JSON.stringify(event.data)}\n\n`
           );
+          // El permiso de esta conexión se leyó al abrirla y ya no vale. Con el
+          // rol nuevo el navegador vuelve a conectar; sin acceso, recibe un 401.
+          if (event.type === "member.access") cleanup?.();
         });
       });
 
