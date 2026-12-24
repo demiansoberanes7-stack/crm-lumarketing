@@ -126,10 +126,16 @@ for (let attempt = 1; attempt <= maxAttempts; attempt++) {
   const lock = postgres(url, { max: 1 });
   try {
     await lock.begin(async (tx) => {
+      // El límite por consulta es para las pantallas: ni esperar el candado ni una
+      // migración larga deben cortarse a la mitad.
+      await tx`set local statement_timeout = 0`;
       await tx`set local lock_timeout = '5min'`;
       await tx`select pg_advisory_xact_lock(${MIGRATION_LOCK_KEY})`;
+      await sql`set statement_timeout = 0`;
       await reconcileMigrationLedger(sql, manifest);
       await migrate(drizzle(sql), { migrationsFolder });
+      // El pooler puede reutilizar esta sesión para una pantalla.
+      await sql`reset statement_timeout`;
     });
     console.log("[migrate] migraciones aplicadas");
     await Promise.all([sql.end(), lock.end()]);
