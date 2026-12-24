@@ -112,8 +112,8 @@ const PRESET_RULES: AutomationRule[] = [
 ];
 
 const statusColors: Record<string, string> = {
-  active: "bg-emerald-500/15 text-emerald-600 border-emerald-200",
-  inactive: "bg-zinc-500/10 text-zinc-500 border-zinc-200",
+  active: "bg-success-tint text-success-text border-success-soft",
+  inactive: "bg-secondary text-text-2 border-border",
 };
 
 /** Fallback si /api/automations/channels no responde: siempre hay WhatsApp. */
@@ -313,7 +313,7 @@ export function AutomationsClient() {
         description="Flujos de trabajo automáticos para seguimiento y retargeting de leads"
         actions={
           <div className="flex items-center gap-1.5 rounded-lg border bg-subtle px-3 py-1.5">
-            <span className={`h-2 w-2 rounded-full ${metrics?.schedulerReady ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
+            <span className={`h-2 w-2 rounded-full ${metrics?.schedulerReady ? "bg-success animate-pulse" : "bg-warning"}`} />
             <span className="text-xs font-medium text-text-2">Programador {metrics?.schedulerReady ? "activo" : "iniciando"}</span>
           </div>
         }
@@ -323,8 +323,8 @@ export function AutomationsClient() {
         <div className="grid gap-4 sm:grid-cols-3">
           {[
             { label: "Flujos activos", value: metrics?.activeFlows ?? rules.filter(r => r.enabled).length, icon: Zap, color: "text-brand" },
-            { label: "Enviados · últimos 30 días", value: metrics?.sent ?? "—", icon: MessageSquareMore, color: "text-blue-500" },
-            { label: "Tasa de respuesta · 7 días", value: metrics ? `${metrics.responseRate}%` : "—", icon: RefreshCw, color: "text-emerald-500" },
+            { label: "Enviados · últimos 30 días", value: metrics?.sent ?? "—", icon: MessageSquareMore, color: "text-info-text" },
+            { label: "Tasa de respuesta · 7 días", value: metrics ? `${metrics.responseRate}%` : "—", icon: RefreshCw, color: "text-success-text" },
           ].map(({ label, value, icon: Icon, color }) => (
             <div key={label} className="flex items-center gap-4 rounded-xl border bg-card p-4 shadow-sm">
               <div className={`rounded-lg bg-muted p-2.5 ${color}`}>
@@ -419,7 +419,7 @@ export function AutomationsClient() {
                           El seguimiento solo se envía si la conversación está en este canal.
                         </p>
                         {((editForm.channel ?? rule.channel) === "whatsapp" && (editForm.delayHours ?? rule.delayHours) > 24) && (
-                          <p className="text-[11px] text-amber-600">
+                          <p className="text-[11px] text-warning-text">
                             La ventana de WhatsApp se cierra a las 24 h: si el contacto no escribe antes, este mensaje no se enviará.
                           </p>
                         )}
@@ -495,24 +495,24 @@ export function AutomationsClient() {
                       </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground mb-3">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <Zap className="h-3 w-3 text-orange-400 shrink-0" />
+                          <Zap className="h-3 w-3 text-warning-text shrink-0" />
                           {rule.triggers?.length ? rule.triggers.map((key) => (
-                            <span key={key} className="rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-[10px] font-medium text-orange-600">
+                            <span key={key} className="rounded-full border border-warning-soft bg-warning-tint px-2 py-0.5 text-[10px] font-medium text-warning-text">
                               {AUTOMATION_TRIGGER_LABELS[key]}
                             </span>
                           )) : <span>{rule.trigger}</span>}
                         </span>
-                        <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-blue-400" />{describeDelay(rule.delayHours)}</span>
+                        <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-info-text" />{describeDelay(rule.delayHours)}</span>
                         <span className="flex items-center gap-1">{channelLabel(channels, rule.channel)}</span>
                         {rule.stageId && (
                           <span className="flex items-center gap-1">
-                            <GitBranch className="h-3 w-3 text-emerald-500" />
+                            <GitBranch className="h-3 w-3 text-success-text" />
                             {stages.find((stage) => stage.id === rule.stageId)?.name ?? "Etapa elegida"}
                           </span>
                         )}
                       </div>
                       {rule.enabled && rule.channel === "whatsapp" && rule.delayHours > 24 && (
-                        <p className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-700">
+                        <p className="mb-3 rounded-md border border-warning-soft bg-warning-tint px-2.5 py-1.5 text-[11px] text-warning-text">
                           La ventana de WhatsApp se cierra a las 24 h: si el contacto no escribe antes, este mensaje no se enviará.
                         </p>
                       )}
@@ -538,7 +538,7 @@ export function AutomationsClient() {
 
         <section className="rounded-xl border bg-card shadow-sm">
           <div className="flex items-center gap-3 border-b px-5 py-4">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning-tint text-warning-text">
               <Play className="h-4 w-4" />
             </div>
             <div>
@@ -589,7 +589,7 @@ export function AutomationsClient() {
               <Button disabled={triggering || (manualIdEnabled ? !testConvId.trim() : !selectedConversationId)} onClick={() => void triggerManual()}>
                 {triggering ? <><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Iniciando…</> : <><Play className="mr-2 h-4 w-4" /> Iniciar flujo</>}
               </Button>
-               {testResult && <span className={`text-sm font-medium ${testResult.ok ? "text-emerald-600" : "text-amber-600"}`}>{testResult.msg}</span>}
+               {testResult && <span className={`text-sm font-medium ${testResult.ok ? "text-success-text" : "text-warning-text"}`}>{testResult.msg}</span>}
             </div>
             {metrics && <p className="text-xs text-muted-foreground">{metrics.responded} respuestas de {metrics.eligible} seguimientos con 7 días completos para responder, dentro de los últimos 30 días.</p>}
           </div>

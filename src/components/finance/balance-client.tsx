@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { PageHeader } from "@/components/page-header";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { confirmAction } from "@/components/ui/confirm";
 
 interface Balance {
   ingresos: number;
@@ -195,7 +196,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
 
   async function deleteLedgerRecord(kind: "payment" | "expense", id: string, label: string) {
     if (!data?.canManageRecords || deletingRecordId) return;
-    if (!window.confirm(`¿Eliminar ${label}? Esta acción actualizará los totales financieros.`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar ${label}?`, description: "Esta acción actualizará los totales financieros.", confirmLabel: "Eliminar", tone: "danger" }))) return;
     setDeletingRecordId(id);
     setError("");
     const endpoint = kind === "payment" ? "/api/charges" : "/api/expenses";
@@ -212,7 +213,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        module="Finanzas · Crédito y Balance"
+        module="Comercial · Crédito y Balance"
         title="Balance General"
         actions={
           <>

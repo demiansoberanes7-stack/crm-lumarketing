@@ -50,6 +50,7 @@ import { PageHeader } from "@/components/page-header";
 import type { CrmMember } from "@/components/member-picker";
 import { contactTypeForPipeline, type ContactTypeLabels } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 /** Catálogo que devuelve `/api/pipelines` (ya filtrado por visibilidad). */
 export type PipelineDefinitionDto = {
@@ -353,9 +354,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
 
   async function quitarLeadDelPipeline(leadId: string, clientName: string) {
     if (
-      !window.confirm(
-        `¿Quitar la oportunidad de ${clientName} del Pipeline? Su ficha de cliente y el historial se conservarán.`
-      )
+      !(await confirmAction({ title: `¿Quitar la oportunidad de ${clientName} del Pipeline?`, description: "Su ficha de cliente y el historial se conservarán.", confirmLabel: "Quitar", tone: "danger" }))
     ) {
       return;
     }
@@ -366,7 +365,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
       const data = (await response?.json().catch(() => null)) as {
         error?: { message?: string };
       } | null;
-      window.alert(data?.error?.message ?? "No se pudo quitar la oportunidad del Pipeline.");
+      await showProblem(data?.error?.message ?? "No se pudo quitar la oportunidad del Pipeline.");
       return;
     }
     setAbiertoId(null);
@@ -600,7 +599,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
       // Hasta que el navegador dice su tamaño, el teléfono no pinta los filtros.
       <div className={cn("flex min-h-0 flex-1 flex-col", isPhone === null && "max-md:invisible")}>
       <PageHeader
-        module="Comercial · Pipeline"
+        module="Operación · Pipeline"
         title={`Pipeline Comercial de ${pipelineLabel}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">

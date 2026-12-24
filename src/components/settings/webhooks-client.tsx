@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { LoadError } from "@/components/load-error";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Webhook = {
   id: string;
@@ -68,7 +69,7 @@ export function WebhooksClient() {
   }, [refetch]);
 
   async function deleteWebhook(id: string) {
-    if (!confirm("¿Eliminar este webhook permanentemente?")) return;
+    if (!(await confirmAction({ title: "¿Eliminar este webhook permanentemente?", description: "El sistema de destino dejará de recibir avisos.", confirmLabel: "Eliminar webhook", tone: "danger" }))) return;
     setError("");
     const res = await fetch(`/api/settings/webhooks/${id}`, { method: "DELETE" }).catch(() => null);
     if (!res?.ok) setError("No se pudo eliminar el webhook");

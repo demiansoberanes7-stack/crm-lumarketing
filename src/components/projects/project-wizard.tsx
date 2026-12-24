@@ -19,6 +19,7 @@ import {
   type ProjectStatus,
   type ProjectStepDef,
 } from "@/lib/project-types";
+import { confirmAction } from "@/components/ui/confirm";
 
 type StepStatus = "pendiente" | "en_proceso" | "completado";
 
@@ -113,16 +114,16 @@ export function ProjectWizard({
     void load();
   }, [load]);
 
-  const requestClose = useCallback(() => {
+  const requestClose = useCallback(async () => {
     const hasDirty = Object.values(dirty).some(Boolean);
-    if (hasDirty && !confirm("Tienes cambios sin guardar. ¿Salir sin guardar?")) return;
+    if (hasDirty && !(await confirmAction({ title: "¿Salir sin guardar?", description: "Tienes cambios que se perderán.", confirmLabel: "Salir sin guardar", cancelLabel: "Seguir editando", tone: "danger" }))) return;
     onUpdated?.();
     onClose();
   }, [dirty, onClose, onUpdated]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") requestClose();
+      if (e.key === "Escape") void requestClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -143,10 +144,10 @@ export function ProjectWizard({
         }
     : undefined;
 
-  const goTo = (index: number) => {
+  const goTo = async (index: number) => {
     const cur = steps[current];
     if (cur && dirty[cur.key]) {
-      if (!confirm("Tienes cambios sin guardar en este paso. ¿Descartarlos?")) return;
+      if (!(await confirmAction({ title: "¿Descartar los cambios de este paso?", description: "Todavía no se han guardado.", confirmLabel: "Descartar", cancelLabel: "Seguir editando", tone: "danger" }))) return;
       setValues((v) => ({ ...v, [cur.key]: cur.data }));
       setDirty((d) => ({ ...d, [cur.key]: false }));
     }

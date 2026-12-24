@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { diagnosticCodeLine, diagnosticOutcome } from "@/lib/diagnostics-display";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Event = { id: string; source: string; severity: string; code: string; message: string; metadata: Record<string, unknown>; resolved_at: string | null; created_at: string | null };
 type Data = { events: Event[]; nextCursor: string | null; status: { database: string; provider: string; zernio: string; meta: string; waha: string; instagram: string; messenger: string; tiktok: string; emailAccounts: number } };
@@ -100,7 +101,7 @@ export function DiagnosticsClient() {
     setData((old) => old ? { ...old, events: old.events.map((e) => e.id === event.id ? { ...e, resolved_at: at } : e) } : old);
   }
   async function resolveAll() {
-    if (!window.confirm("¿Marcar como resueltos todos los eventos pendientes que coinciden con estos filtros? Si el problema sigue, aparecerá uno nuevo.")) return;
+    if (!(await confirmAction({ title: "¿Marcar como resueltos todos los eventos pendientes que coinciden con estos filtros?", description: "Si el problema sigue, aparecerá uno nuevo.", confirmLabel: "Marcar resueltos" }))) return;
     setBusy(true); setError("");
     const res = await fetch("/api/settings/diagnostics", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(source ? { source } : {}), ...(severity ? { severity } : {}) }) }).catch(() => null);
     setBusy(false);
@@ -121,7 +122,7 @@ export function DiagnosticsClient() {
       <button className="rounded border px-3" disabled={busy} onClick={() => void load()}>{busy ? "Cargando…" : "Actualizar"}</button>
       {data?.events.some((e) => !e.resolved_at) && <button className="rounded border px-3" disabled={busy} onClick={() => void resolveAll()}>Marcar todos como resueltos</button>}
     </div>
-    {error && <p role="alert" className="text-red-600">{error}</p>}
+    {error && <p role="alert" className="text-danger-text">{error}</p>}
     <section className="space-y-3" aria-label="Eventos recientes">
       {data?.events.length === 0 && <p>No hay eventos para estos filtros.</p>}
       {data?.events.map((event) => {

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Channel = {
   id: string;
@@ -90,10 +91,10 @@ export function GlobalChannelClient() {
   }
 
   async function run(channel: Channel, action: Action) {
-    if (action === "revocar" && !window.confirm(`¿Revocar la clave de «${channel.name}»? No se puede deshacer.`)) return;
+    if (action === "revocar" && !(await confirmAction({ title: `¿Revocar la clave de «${channel.name}»?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Revocar clave", tone: "danger" }))) return;
     if (
       action === "regenerar_contrasena" &&
-      !window.confirm(`¿Regenerar la contraseña de «${channel.name}»? La web dejará de sincronizar hasta que la actualices.`)
+      !(await confirmAction({ title: `¿Regenerar la contraseña de «${channel.name}»?`, description: "La web dejará de sincronizar hasta que la actualices.", confirmLabel: "Regenerar", tone: "danger" }))
     ) return;
     setBusy(true);
     setError("");

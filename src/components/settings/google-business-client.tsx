@@ -5,6 +5,7 @@ import { Plug, RefreshCw, Save, Star, Trash2, XCircle, CheckCircle2 } from "luci
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Connection = {
   status: "connected" | "error";
@@ -39,7 +40,7 @@ function Stars({ rating }: { rating: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`h-3.5 w-3.5 ${i <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40"}`}
+          className={`h-3.5 w-3.5 ${i <= rating ? "fill-warning text-warning-text" : "text-muted-foreground/40"}`}
         />
       ))}
     </span>
@@ -120,7 +121,7 @@ export function GoogleBusinessClient() {
   }
 
   async function handleDisconnect() {
-    if (!window.confirm("¿Desconectar Google Business? Dejarán de llegar reseñas nuevas a la Bandeja.")) return;
+    if (!(await confirmAction({ title: "¿Desconectar Google Business?", description: "Dejarán de llegar reseñas nuevas a la Bandeja.", confirmLabel: "Desconectar", tone: "danger" }))) return;
     const res = await fetch("/api/settings/google-business", { method: "DELETE" }).catch(() => null);
     if (!res?.ok) {
       setMessage({ ok: false, text: "No se pudo desconectar. La conexión sigue activa." });

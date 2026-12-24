@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { WahaAdvanced } from "./waha-advanced";
 import type { WahaSettings } from "@/lib/waha-settings";
+import { confirmAction } from "@/components/ui/confirm";
 type Connection = { baseUrl: string; sessionName: string; apiKeyLast4: string; sessionStatus: string; webhookUrl: string; error: string | null; account: string | null; restrictions: unknown; settings: WahaSettings | null; engine: string | null };
 export function WahaClient() {
   const [connection, setConnection] = useState<Connection | null>(null);
@@ -66,7 +67,7 @@ export function WahaClient() {
       <button className="rounded border px-3 py-1" onClick={() => void navigator.clipboard.writeText(connection.webhookUrl).then(() => setNotice("URL copiada")).catch(() => setNotice("Selecciona y copia la URL manualmente"))}>Copiar webhook</button>
       <p className="text-xs">Eventos: message.any, message.ack, session.status. Firma HMAC SHA-512 y reintentos automáticos al configurar.</p>
       {connection.restrictions ? <details><summary>Restricciones informadas por WhatsApp</summary><pre className="overflow-auto text-xs">{JSON.stringify(connection.restrictions as Record<string, unknown>, null, 2)}</pre></details> : null}
-      <div className="flex gap-3"><button disabled={busy} className="rounded border p-2" onClick={() => { if (confirm("¿Cerrar sesión en WhatsApp? Necesitarás vincularlo de nuevo.")) void request("POST", { action: "logout" }); }}>Cerrar sesión WhatsApp</button><button disabled={busy} className="rounded border p-2" onClick={() => { if (confirm("¿Eliminar la conexión guardada del CRM? El historial se conserva.")) void request("DELETE"); }}>Desconectar del CRM</button></div>
+      <div className="flex gap-3"><button disabled={busy} className="rounded border p-2" onClick={async () => { if (await confirmAction({ title: "¿Cerrar sesión en WhatsApp?", description: "Necesitarás vincularlo de nuevo con el código QR.", confirmLabel: "Cerrar sesión", tone: "danger" })) void request("POST", { action: "logout" }); }}>Cerrar sesión WhatsApp</button><button disabled={busy} className="rounded border p-2" onClick={async () => { if (await confirmAction({ title: "¿Desconectar WAHA del CRM?", description: "El historial de conversaciones se conserva.", confirmLabel: "Desconectar", tone: "danger" })) void request("DELETE"); }}>Desconectar del CRM</button></div>
     </section>}
     <WahaAdvanced key={`${connection?.baseUrl ?? "none"}/${connection?.sessionName ?? "default"}/${connection?.settings !== null}`} initial={connection?.settings ?? null} engine={connection?.engine ?? null} busy={busy || !connection} onSave={(settings) => request("POST", { action: "configure", settings })} />
     {!connection && <p className="text-sm text-text-2">Guarda primero el servidor WAHA para aplicar la configuración de sesión.</p>}

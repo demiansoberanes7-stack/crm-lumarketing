@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/load-error";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Connection = {
   status: "connected" | "reconnect_required" | "error";
@@ -71,7 +72,7 @@ export function MercadoLibreClient() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm("¿Desconectar Mercado Libre? Los mensajes ya ingeridos se conservan en la Bandeja.")) return;
+    if (!(await confirmAction({ title: "¿Desconectar Mercado Libre?", description: "Los mensajes que ya llegaron se conservan en la Bandeja.", confirmLabel: "Desconectar", tone: "danger" }))) return;
     setDeleting(true);
     await fetch("/api/settings/mercado-libre", { method: "DELETE" }).catch(() => null);
     setDeleting(false);

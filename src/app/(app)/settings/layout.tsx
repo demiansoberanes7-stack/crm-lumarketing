@@ -17,7 +17,7 @@ export default async function SettingsLayout({
   return (
     <div className="flex h-full flex-col">
       <div data-guide-hide className="contents">
-        <PageHeader module="Sistema · Configuración" title="Configuración" />
+        <PageHeader module="Sistema · Ajustes" title="Ajustes" />
       </div>
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
         <div data-guide-hide className="contents">

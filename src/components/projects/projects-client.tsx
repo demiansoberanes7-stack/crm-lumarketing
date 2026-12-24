@@ -19,6 +19,7 @@ import {
   projectTypeLabel,
   type ProjectStatus,
 } from "@/lib/project-types";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 interface Project {
   id: string;
@@ -122,8 +123,9 @@ export function ProjectsClient() {
   };
 
   const handleDelete = async (projectId: string) => {
-    if (!confirm("¿Eliminar este proyecto archivado? Esta accion no se puede deshacer.")) return;
-    await fetch(`/api/projects/${projectId}`, { method: "DELETE" });
+    if (!(await confirmAction({ title: "¿Eliminar este proyecto archivado?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar proyecto", tone: "danger" }))) return;
+    const response = await fetch(`/api/projects/${projectId}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo eliminar el proyecto", "Sigue en Archivados. Revisa tu conexión e intenta de nuevo.");
     void refetch();
   };
 

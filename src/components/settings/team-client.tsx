@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Member = {
   id: string;
@@ -57,7 +58,7 @@ export function TeamClient() {
   }
 
   async function resetPassword(member: Member) {
-    if (!confirm(`¿Poner una contraseña nueva a ${member.name}? Se cerrarán sus sesiones abiertas.`)) return;
+    if (!(await confirmAction({ title: `¿Poner una contraseña nueva a ${member.name}?`, description: "Se cerrarán sus sesiones abiertas.", confirmLabel: "Poner contraseña nueva" }))) return;
     const password = randomPassword();
     setResetting(member.id);
     setError(null);

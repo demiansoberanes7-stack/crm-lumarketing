@@ -23,6 +23,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
+import { confirmAction } from "@/components/ui/confirm";
 
 type CatalogProduct = {
   id: string;
@@ -474,9 +475,7 @@ export function BranchesClient() {
 
   async function removeProduct(branchId: string, item: BranchInventoryDto) {
     if (
-      !confirm(
-        `¿Quitar «${item.name}» de ${selected?.name ?? "esta sucursal"}? El producto sigue en el catálogo.`
-      )
+      !(await confirmAction({ title: `¿Quitar «${item.name}» de ${selected?.name ?? "esta sucursal"}?`, description: "El producto sigue en el catálogo.", confirmLabel: "Quitar", tone: "danger" }))
     ) {
       return;
     }
@@ -494,9 +493,7 @@ export function BranchesClient() {
 
   async function deleteBranch(branch: BranchDto) {
     if (
-      !confirm(
-        `¿Eliminar la sucursal «${branch.name}» y todo su inventario? Esta acción no se puede deshacer.`
-      )
+      !(await confirmAction({ title: `¿Eliminar la sucursal «${branch.name}» y todo su inventario?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar sucursal", tone: "danger" }))
     ) {
       return;
     }
@@ -709,7 +706,7 @@ export function BranchesClient() {
                 </div>
 
                 {actionError && (
-                  <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                  <div className="mt-3 rounded-md border border-danger-soft bg-danger-tint px-3 py-2 text-sm text-danger-text">
                     {actionError}
                   </div>
                 )}

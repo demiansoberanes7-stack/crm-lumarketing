@@ -49,10 +49,11 @@ import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { useContactTypeLabels } from "./use-contact-type-labels";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 const STAGE_TONE: Record<string, string> = {
-  Customer: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  Cliente: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  Customer: "border-success-soft bg-success-tint text-success-text",
+  Cliente: "border-success-soft bg-success-tint text-success-text",
 };
 
 function stageTone(name: string | null): string {
@@ -63,7 +64,7 @@ function stageTone(name: string | null): string {
 /** Clientes y Prospectos comparten pantalla; solo cambia a quién listan y cómo lo nombran. */
 const MODULES = {
   cliente: {
-    module: "Comercial · Clientes",
+    module: "Operación · Clientes",
     title: "Clientes",
     singular: "cliente",
     plural: "clientes",
@@ -71,7 +72,7 @@ const MODULES = {
     empty: "Los clientes aparecen aquí cuando conviertes a un prospecto, cuando su trato se gana en el Pipeline o cuando los registras directamente.",
   },
   prospecto: {
-    module: "Comercial · Prospectos",
+    module: "Operación · Prospectos",
     title: "Prospectos",
     singular: "prospecto",
     plural: "prospectos",
@@ -206,10 +207,10 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
   }
 
   async function deleteContact(id: string, name: string) {
-    if (!confirm(`¿Quitar a "${name}" de ${copy.title}? Su conversación y mensajes seguirán disponibles en la Bandeja.`)) return;
+    if (!(await confirmAction({ title: `¿Quitar a «${name}» de ${copy.title}?`, description: "Su conversación y mensajes seguirán disponibles en la Bandeja.", confirmLabel: "Quitar", tone: "danger" }))) return;
     const response = await fetch(`/api/contacts/${id}`, { method: "DELETE" }).catch(() => null);
     if (!response?.ok) {
-      window.alert(`No se pudo quitar el ${copy.singular} de la lista.`);
+      await showProblem(`No se pudo quitar el ${copy.singular} de la lista`, "Revisa tu conexión e intenta de nuevo.");
       return;
     }
     void refetch();

@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
 import { formatMoneyCents } from "@/lib/money";
 import { BalanceCard } from "./balance-card";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Documento = {
   id: string;
@@ -216,7 +217,7 @@ export function ExpedientesClient() {
   }
 
   async function eliminarDocumento(doc: Documento) {
-    if (!confirm(`¿Eliminar «${doc.name}»?`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar «${doc.name}»?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar documento", tone: "danger" }))) return;
     const response = await fetch(`/api/expedientes/documentos/${doc.id}`, { method: "DELETE" }).catch(() => null);
     if (!response?.ok) {
       setUploadError("No se pudo eliminar el documento.");
@@ -226,7 +227,7 @@ export function ExpedientesClient() {
   }
 
   async function eliminarCarpeta(folder: ExpedienteFolder) {
-    if (!selected || !confirm(`¿Eliminar la carpeta «${folder.name}»? Sus documentos se moverán a la carpeta padre.`)) return;
+    if (!selected || !(await confirmAction({ title: `¿Eliminar la carpeta «${folder.name}»?`, description: "Sus documentos se moverán a la carpeta que la contiene.", confirmLabel: "Eliminar carpeta", tone: "danger" }))) return;
     const params = new URLSearchParams({ scope: selected.scope, ownerId: selected.ownerId, folderId: folder.id });
     const response = await fetch(`/api/expedientes/carpetas?${params}`, { method: "DELETE" }).catch(() => null);
     if (!response?.ok) {
@@ -260,7 +261,7 @@ export function ExpedientesClient() {
   }
 
   async function eliminarExpediente(id: string) {
-    if (!confirm("¿Eliminar este expediente y sus documentos?")) return;
+    if (!(await confirmAction({ title: "¿Eliminar este expediente y sus documentos?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar expediente", tone: "danger" }))) return;
     const res = await fetch(`/api/expedientes/${id}`, { method: "DELETE" }).catch(() => null);
     if (!res?.ok) {
       const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;

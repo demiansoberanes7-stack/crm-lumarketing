@@ -22,6 +22,7 @@ import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
 import { SupplierServicesPanel } from "@/components/suppliers/supplier-services-panel";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
   SUPPLIER_CATEGORIES.map((c) => [c.value, c.label])
@@ -44,7 +45,7 @@ function supplierFieldColor(label: string): string {
   if (label === "RFC") return "text-warning-text";
   if (label === "Categoría") return "text-brand-text";
   if (label === "Condiciones de pago") return "text-success-text";
-  if (label === "Calificación") return "text-amber-600 dark:text-amber-400";
+  if (label === "Calificación") return "text-warning-text";
   return "text-foreground";
 }
 
@@ -311,15 +312,16 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
   }
 
   async function deleteSupplier(id: string, name: string) {
-    if (!confirm(`Eliminar proveedor "${name}"?`)) return;
-    await fetch(`/api/suppliers/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!(await confirmAction({ title: `¿Eliminar al proveedor «${name}»?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar proveedor", tone: "danger" }))) return;
+    const response = await fetch(`/api/suppliers/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo eliminar al proveedor", "Sigue en tu lista. Revisa tu conexión e intenta de nuevo.");
     void refetch();
   }
 
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        module="Operación · Proveedores"
+        module="Trabajo · Proveedores"
         title="Proveedores"
         actions={canManageSuppliers ? (
           <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
@@ -392,7 +394,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                     {s.phone && <span>{s.phone}</span>}
                     {s.email && <span className="truncate">{s.email}</span>}
                     {s.rfc && <span className="font-mono">RFC: {s.rfc}</span>}
-                    {s.rating != null && s.rating > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-600 dark:bg-amber-950/40 dark:text-amber-400"><Star className="h-3 w-3 fill-current" />{s.rating} / 5</span>}
+                    {s.rating != null && s.rating > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-warning-tint px-2 py-0.5 text-xs font-bold text-warning-text"><Star className="h-3 w-3 fill-current" />{s.rating} / 5</span>}
                   </div>
                   </div>
                 </div>

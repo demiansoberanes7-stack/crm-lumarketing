@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { ADVISOR_SETTINGS_MODULES, EMPTY_NAV_PREFERENCES, ROLE_VISIBILITY_OPTIONS, navSectionsFor, type NavPreferences, type NavRoleVisibility } from "@/config/nav";
 import { CHANNEL_LABEL, INBOX_TABS, type Channel, type InboxTab } from "@/lib/channels";
+import { confirmAction } from "@/components/ui/confirm";
 
 export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: boolean; availableChannels: Channel[] }) {
   const router = useRouter();
@@ -105,8 +106,8 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
     router.refresh();
   }
 
-  function reset() {
-    if (!window.confirm("¿Restablecer el menú? Se perderán los nombres, los módulos ocultos y los permisos por rol que configuraste.")) return;
+  async function reset() {
+    if (!(await confirmAction({ title: "¿Restablecer el menú?", description: "Se perderán los nombres, los módulos ocultos y los permisos por rol que configuraste.", confirmLabel: "Restablecer", tone: "danger" }))) return;
     setPreferences(EMPTY_NAV_PREFERENCES);
     setSaved(false);
     void save(EMPTY_NAV_PREFERENCES);

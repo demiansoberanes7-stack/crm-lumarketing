@@ -17,6 +17,7 @@ import {
 import { APP_VERSION, BUILD_COMMIT, versionLabel } from "@/lib/version";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
+import { confirmAction } from "@/components/ui/confirm";
 
 /**
  * Un renglón del menú.
@@ -249,7 +250,7 @@ export function AppNav({
   }
 
   async function logout() {
-    if (!confirm("¿Cerrar sesión?")) return;
+    if (!(await confirmAction({ title: "¿Cerrar sesión?", confirmLabel: "Cerrar sesión" }))) return;
     await signOut();
     router.push("/login");
     router.refresh();

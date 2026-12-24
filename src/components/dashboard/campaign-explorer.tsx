@@ -103,7 +103,7 @@ function StatusBadge({ status }: { status: string | null }) {
   if (!status) return <span className="text-xs text-muted-foreground">—</span>;
   const active = status === "ACTIVE";
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${active ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${active ? "bg-success-tint text-success-text" : "bg-muted text-muted-foreground"}`}>
       {active ? <CheckCircle2 className="h-3 w-3" /> : <CircleAlert className="h-3 w-3" />}
       {STATUS_LABEL[status] ?? status}
     </span>
@@ -191,12 +191,12 @@ export function CampaignExplorer({ period }: { period: string }) {
       </div>
 
       {notConfigured && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+        <div className="rounded-xl border border-warning-soft bg-warning-tint p-4 text-sm text-warning-text">
           {data?.connection.message ?? "Conecta Meta Ads en Conexiones para ver tus campañas."}
         </div>
       )}
       {isError && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+        <div className="rounded-xl border border-danger-soft bg-danger-tint p-4 text-sm text-danger-text">
           {data?.connection.message ?? "Error al consultar Meta Ads."}
         </div>
       )}

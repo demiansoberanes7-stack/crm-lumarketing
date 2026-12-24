@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Globe2, KeyRound, ShieldCheck } from "lucide-react";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Integration = { id: string; publicId: string; name: string; siteUrl: string };
 type PanelKey = {
@@ -53,7 +54,7 @@ export function WordPressPanelCrmClient() {
   async function generateKey() {
     if (!selectedId) return;
     const activeKey = state?.keys.find((key) => key.integrationId === selectedId);
-    if (activeKey && !window.confirm("Ya hay una clave personal activa para este sitio. Generar otra revocará la anterior y el plugin deberá conectarse de nuevo. ¿Continuar?")) return;
+    if (activeKey && !(await confirmAction({ title: "¿Reemplazar la clave activa de este sitio?", description: "La clave anterior dejará de funcionar y el plugin deberá conectarse de nuevo.", confirmLabel: "Generar otra clave", tone: "danger" }))) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -121,8 +122,8 @@ export function WordPressPanelCrmClient() {
         </p>
       </div>
 
-      {error ? <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
-      {message ? <p className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-800">{message}</p> : null}
+      {error ? <p className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p> : null}
+      {message ? <p className="rounded-md border border-success-soft bg-success-tint p-3 text-sm text-success-text">{message}</p> : null}
 
       <section className="space-y-4 rounded-md border border-line bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -162,24 +163,24 @@ export function WordPressPanelCrmClient() {
               </button>
             </div>
             {state.keys.some((key) => key.integrationId === selectedId) ? (
-              <p className="text-xs text-amber-700">Este usuario ya tiene una clave activa. Si el plugin usa esa misma clave para inventario, al reemplazarla tendrás que pegar la nueva en WordPress.</p>
+              <p className="text-xs text-warning-text">Este usuario ya tiene una clave activa. Si el plugin usa esa misma clave para inventario, al reemplazarla tendrás que pegar la nueva en WordPress.</p>
             ) : null}
 
             {issuedKey ? (
-              <div className="rounded-md border border-green-300 bg-green-50 p-4">
-                <h3 className="flex items-center gap-2 text-base font-semibold text-green-800">
+              <div className="rounded-md border border-success-soft bg-success-tint p-4">
+                <h3 className="flex items-center gap-2 text-base font-semibold text-success-text">
                   <ShieldCheck size={17} /> Tu clave de acceso
                 </h3>
-                <p className="mt-1 text-sm text-green-800">
+                <p className="mt-1 text-sm text-success-text">
                   Cópiala y pégala en WordPress → WordPress Panel CRM → Clave de acceso. Se muestra una sola vez{issuedExpiry ? ` y vence el ${fmt(issuedExpiry)}` : ""}.
                 </p>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-green-300 bg-white p-3">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-success-soft bg-white p-3">
                   <code className="break-all text-sm">{issuedKey}</code>
                   <button onClick={() => void copy(issuedKey)} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text">
                     <Copy size={14} /> Copiar
                   </button>
                 </div>
-                <p className="mt-2 text-xs text-green-800">
+                <p className="mt-2 text-xs text-success-text">
                   Instala el plugin, pega esta clave y publica el shortcode <code>[wppc_panel]</code> en la página del panel.
                 </p>
               </div>
@@ -206,7 +207,7 @@ export function WordPressPanelCrmClient() {
                 <button
                   disabled={busy}
                   onClick={() => void revokeKey(k.integrationId)}
-                  className="mt-3 rounded-sm border border-red-300 px-3 py-1.5 text-sm text-red-700"
+                  className="mt-3 rounded-sm border border-danger-soft px-3 py-1.5 text-sm text-danger-text"
                 >Revocar clave</button>
               </div>
             ))}

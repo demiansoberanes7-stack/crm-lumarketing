@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/load-error";
 import { cn } from "@/lib/utils";
+import { confirmAction } from "@/components/ui/confirm";
 
 interface Conversation {
   id: string;
@@ -88,7 +89,7 @@ export function CopilotClient() {
   }
 
   async function deleteConversation(id: string) {
-    if (!confirm("¿Eliminar esta conversación?")) return;
+    if (!(await confirmAction({ title: "¿Eliminar esta conversación?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar", tone: "danger" }))) return;
     await fetch(`/api/copilot/conversations/${id}`, { method: "DELETE" }).catch(() => null);
     void loadConversations();
     if (activeId === id) {

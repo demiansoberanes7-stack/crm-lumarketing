@@ -12,6 +12,7 @@ import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
 import { QuoteItem, STATUS_LABELS, STATUS_VARIANT, formatMXNCents, formatDate } from "./shared";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 interface Quote {
   id: string;
@@ -86,12 +87,13 @@ export function QuotesClient() {
   }
 
   async function deleteQuote(id: string) {
-    if (!confirm("¿Eliminar esta cotización permanentemente?")) return;
-    await fetch(`/api/quotes/${id}`, {
+    if (!(await confirmAction({ title: "¿Eliminar esta cotización permanentemente?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar cotización", tone: "danger" }))) return;
+    const response = await fetch(`/api/quotes/${id}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "delete" }),
     }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo eliminar la cotización", "Sigue en tu lista. Revisa tu conexión e intenta de nuevo.");
     void refetch();
   }
 

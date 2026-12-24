@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Beaker, Copy, Eye, Factory, PackagePlus, Pencil, Plus, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Material = {
   id: string;
@@ -328,7 +330,7 @@ export function ModuloInsumosClient() {
 
   async function cambiarActivo(instruction: Instruction) {
     const active = !instruction.active;
-    if (!active && !window.confirm(`¿Desactivar «${instruction.name}»? Se conservarán todas sus versiones.`)) return;
+    if (!active && !(await confirmAction({ title: `¿Desactivar «${instruction.name}»?`, description: "Se conservarán todas sus versiones.", confirmLabel: "Desactivar" }))) return;
     try {
       const response = await fetch(`/api/modulo-insumos/instructivos/${instruction.id}`, {
         method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ active }),
@@ -377,9 +379,7 @@ export function ModuloInsumosClient() {
   }
 
   async function eliminarInsumo(material: Material) {
-    const accepted = window.confirm(
-      `¿Eliminar «${material.name}»?\n\nSi ya tiene movimientos registrados no se borrará: quedará desactivado para conservar el historial.`
-    );
+    const accepted = (await confirmAction({ title: `¿Eliminar «${material.name}»?`, description: "Si ya tiene movimientos registrados no se borrará: quedará desactivado para conservar el historial.", confirmLabel: "Eliminar insumo", tone: "danger" }));
     if (!accepted) return;
     setSaving(true);
     setError(null);
@@ -406,9 +406,7 @@ export function ModuloInsumosClient() {
   async function registrarElaboracion() {
     if (!selectedInstruction || !projectionCanRegister || !projection) return;
     const pieces = Number(piecesText);
-    const accepted = window.confirm(
-      `Registrar ${pieces} pieza${pieces === 1 ? "" : "s"} de «${selectedInstruction.name}»?\n\nSe registrará el consumo con merma en el inventario de Insumos del módulo. El inventario de productos terminados no se modifica.`
-    );
+    const accepted = (await confirmAction({ title: `¿Registrar ${pieces} pieza${pieces === 1 ? "" : "s"} de «${selectedInstruction.name}»?`, description: "Se registrará el consumo con merma en el inventario de Insumos del módulo. El inventario de productos terminados no se modifica.", confirmLabel: "Registrar" }));
     if (!accepted) return;
     setSaving(true);
     setError(null);
@@ -436,7 +434,7 @@ export function ModuloInsumosClient() {
   async function archiveProduction(production: Production) {
     const archived = !production.archivedAt;
     const action = archived ? "archivar" : "restaurar";
-    if (!window.confirm(`¿${archived ? "Archivar" : "Restaurar"} el registro de ${production.pieces} piezas de «${production.productName}»? El historial y el consumo de inventario se conservarán.`)) return;
+    if (!(await confirmAction({ title: `¿${archived ? "Archivar" : "Restaurar"} el registro de ${production.pieces} piezas de «${production.productName}»?`, description: "El historial y el consumo de inventario se conservarán.", confirmLabel: archived ? "Archivar" : "Restaurar" }))) return;
     setSaving(true);
     setError(null);
     try {
@@ -457,13 +455,12 @@ export function ModuloInsumosClient() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-info-tint text-info-text"><Beaker className="h-5 w-5" /></span>
-          <div><p className="text-[11px] font-semibold uppercase tracking-[.14em] text-info-text">Producción · Control de insumos</p><h1 className="text-xl font-semibold">Insumos</h1></div>
-        </div>
-        <Button onClick={() => abrirMaterial(null)}><PackagePlus className="mr-2 h-4 w-4" />Nuevo insumo</Button>
-      </header>
+      <PageHeader
+        module="Comercial · Insumos"
+        title="Insumos"
+        description="Controla lo que usas para fabricar y calcula cuánto cuesta y para cuántas piezas alcanza."
+        actions={<Button size="sm" onClick={() => abrirMaterial(null)}><PackagePlus className="h-4 w-4" />Nuevo insumo</Button>}
+      />
 
       <div className="flex-1 overflow-auto p-4 sm:p-6">
         {error && <div role="alert" className="form-status--danger mb-4 rounded-xl border px-4 py-3 text-sm">{error}<button className="ml-2 underline" onClick={() => setError(null)}>Cerrar</button></div>}

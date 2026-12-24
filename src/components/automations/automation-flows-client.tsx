@@ -17,15 +17,15 @@ const NODE_WIDTH = 224;
 const NODE_HEIGHT = 84;
 
 const PALETTE = [
-  { type: "trigger", subtype: "message_keyword", label: "Mensaje con palabras clave", icon: MessageSquare, tone: "bg-emerald-500/15 text-emerald-600" },
-  { type: "trigger", subtype: "stage_change", label: "Mover a etapa específica", icon: Flag, tone: "bg-emerald-500/15 text-emerald-600" },
-  { type: "condition", subtype: "keyword", label: "Si contiene palabra", icon: Filter, tone: "bg-amber-500/15 text-amber-600" },
-  { type: "action", subtype: "send_product", label: "Enviar ficha", icon: Package, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "reply", label: "Responder", icon: Send, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "set_status", label: "Registrar estatus", icon: BadgeCheck, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "add_note", label: "Agregar nota", icon: StickyNote, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "move_stage", label: "Mover etapa", icon: MoveRight, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "send_email", label: "Enviar correo", icon: Mail, tone: "bg-blue-500/15 text-blue-600" },
+  { type: "trigger", subtype: "message_keyword", label: "Mensaje con palabras clave", icon: MessageSquare, tone: "bg-success-tint text-success-text" },
+  { type: "trigger", subtype: "stage_change", label: "Mover a etapa específica", icon: Flag, tone: "bg-success-tint text-success-text" },
+  { type: "condition", subtype: "keyword", label: "Si contiene palabra", icon: Filter, tone: "bg-warning-tint text-warning-text" },
+  { type: "action", subtype: "send_product", label: "Enviar ficha", icon: Package, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "reply", label: "Responder", icon: Send, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "set_status", label: "Registrar estatus", icon: BadgeCheck, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "add_note", label: "Agregar nota", icon: StickyNote, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "move_stage", label: "Mover etapa", icon: MoveRight, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "send_email", label: "Enviar correo", icon: Mail, tone: "bg-info-tint text-info-text" },
 ] as const;
 
 /** Categorías visibles en la paleta: el disparo inicia el flujo, la condición
