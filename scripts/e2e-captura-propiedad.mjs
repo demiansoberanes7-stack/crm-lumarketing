@@ -66,7 +66,13 @@ const photo = async (color) => Buffer.from(await page.evaluate((fill) => {
 
 await page.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
 const dialog = page.getByRole("dialog", { name: /^(Agregar|Editar) propiedad$/ });
-const next = () => dialog.getByRole("button", { name: "Siguiente", exact: true }).click();
+/** En el teléfono los botones del formulario vuelven al tocar «Listo». */
+const press = async (name) => {
+  const done = page.getByRole("button", { name: "Listo", exact: true });
+  if (await done.isVisible()) await done.click();
+  await dialog.getByRole("button", { name, exact: true }).click();
+};
+const next = () => press("Siguiente");
 
 // ── Alta con fotos desde una cuenta de miembro, con una foto que falla ──
 const titulo = "CASA EN VENTA | CAMINO VERDE, TIJUANA";
@@ -110,7 +116,7 @@ await next();
 let uploads = 0;
 await page.route("**/api/catalog/*/images", (route) =>
   route.request().method() === "POST" && ++uploads === 2 ? route.abort() : route.fallback());
-await dialog.getByRole("button", { name: "Guardar propiedad" }).click();
+await press("Guardar propiedad");
 await dialog.getByRole("alert").filter({ hasText: "sala.jpg" }).waitFor();
 check("la foto que falló y la que faltaba siguen en el formulario",
   await dialog.getByText("sala.jpg", { exact: true }).isVisible() && await dialog.getByText("patio.jpg", { exact: true }).isVisible() && await dialog.getByText("fachada.jpg", { exact: true }).count() === 0);
@@ -118,7 +124,7 @@ await dialog.getByText("Estas fotos aún no se suben").scrollIntoViewIfNeeded();
 await shot("foto-por-reintentar");
 await page.unroute("**/api/catalog/*/images");
 await next();
-await dialog.getByRole("button", { name: "Guardar cambios" }).click();
+await press("Guardar cambios");
 await dialog.waitFor({ state: "hidden" });
 const casa = await listed(maria, titulo);
 check("la propiedad queda a nombre de quien la captura", casa?.assignedUserId === idOf("maria"), casa);
