@@ -48,10 +48,8 @@ export const PUT = withPermission("settings:access", async (session, req: Reques
   if (blocked) return blocked;
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
-  const settings = await getBusinessSettings(session.organizationId);
-  await saveBusinessSettings(session.organizationId, {
-    ...settings,
-    fichaDesign: { ...settings.fichaDesign, ...body.data },
-  });
+  await saveBusinessSettings(session.organizationId, (current) => ({
+    fichaDesign: { ...current.fichaDesign, ...body.data },
+  }));
   return Response.json({ ok: true });
 });

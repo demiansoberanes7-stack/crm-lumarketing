@@ -113,8 +113,16 @@ function fakeDb() {
           set: (values: Record<string, unknown>) => ({
             where: (condition: unknown) => {
               const query = render(condition);
+              // El claim elige y reclama en una sentencia: el candidato viaja
+              // como subconsulta `… limit 1 for update skip locked`.
+              const isClaim = query.sql.includes("for update skip locked");
+              if (isClaim) state.claimOptions.push({ skipLocked: true });
+              const now = new Date();
+              const claimable = (row: EventRow) => row.status === "pending"
+                && row.runAt.getTime() <= (values.lockedUntil as Date).getTime() - 5 * 60_000
+                && (!row.lockedUntil || row.lockedUntil.getTime() <= now.getTime());
               const apply = () => {
-                const event = state.events.find((row) => query.params.includes(row.id));
+                const event = state.events.find((row) => isClaim ? claimable(row) : query.params.includes(row.id));
                 if (!event || table !== "inbound_webhook_event") return [];
                 for (const [key, value] of Object.entries(values)) {
                   if (key === "attempts") event.attempts += 1;

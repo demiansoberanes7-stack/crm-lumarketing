@@ -1,4 +1,4 @@
-﻿import { and, asc, eq, getTableColumns, isNull, ne } from "drizzle-orm";
+﻿import { and, asc, eq, getTableColumns, isNull, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -208,7 +208,11 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
     if (target.kind === "won" && leadRow.contactId && !movingArchivedLead) {
       await tx
         .update(schema.contact)
-        .set({ customerSince: occurredAt, updatedAt: new Date() })
+        .set({
+          customerSince: occurredAt,
+          customerStatus: sql`COALESCE(${schema.contact.customerStatus}, 'activo')`,
+          updatedAt: new Date(),
+        })
         .where(
           scoped(
             schema.contact.organizationId,
@@ -368,6 +372,23 @@ export async function recordLeadCreated(input: {
     lossReason: null,
     lossNote: null,
   });
+
+  // Nacer en una etapa ganada también convierte al contacto en cliente.
+  if (s.kind === "won") {
+    await db
+      .update(schema.contact)
+      .set({
+        customerSince: input.occurredAt ?? new Date(),
+        customerStatus: sql`COALESCE(${schema.contact.customerStatus}, 'activo')`,
+      })
+      .where(
+        scoped(
+          schema.contact.organizationId,
+          input.organizationId,
+          and(eq(schema.contact.id, input.contactId), isNull(schema.contact.customerSince))
+        )
+      );
+  }
 }
 
 /**

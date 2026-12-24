@@ -47,9 +47,17 @@ function sortDefinitions(rows: PipelineDefinition[]): PipelineDefinition[] {
   });
 }
 
+/**
+ * Organizaciones cuyos pipelines del sistema ya se confirmaron en este proceso.
+ * Ninguna ruta los borra ni los archiva, así que basta un INSERT por arranque
+ * en vez de uno por cada lectura del tablero.
+ */
+const organizationsWithSystemPipelines = new Set<string>();
+
 /** Los pipelines del sistema existen en cada organización, siempre. */
 export async function ensureSystemPipelines(organizationId: string): Promise<void> {
   await ensurePipelineSchema();
+  if (organizationsWithSystemPipelines.has(organizationId)) return;
   const db = getDb();
   await db
     .insert(schema.pipeline)
@@ -65,6 +73,7 @@ export async function ensureSystemPipelines(organizationId: string): Promise<voi
     .onConflictDoNothing({
       target: [schema.pipeline.organizationId, schema.pipeline.key],
     });
+  organizationsWithSystemPipelines.add(organizationId);
 }
 
 /** Admin ve todos; advisor ve los del sistema y solo los que él creó. */

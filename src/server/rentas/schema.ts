@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 let ready: Promise<void> | null = null;
 
 /** Garantiza el esquema de créditos/rentas si una imagen previa no ejecutó 0094. */
 export function ensureRentasSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb() as ReturnType<typeof getDb> & {

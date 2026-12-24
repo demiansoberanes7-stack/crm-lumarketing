@@ -1,34 +1,26 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import {
+  readOrganizationMetadata,
+  updateOrganizationMetadata,
+  type OrganizationMetadata,
+} from "@/server/organization-metadata";
+import {
   DEFAULT_BUSINESS_SETTINGS,
   normalizeBusinessSettings,
   type BusinessSettings,
 } from "@/lib/business-settings";
 
-function parseMetadata(metadata: string | null): Record<string, unknown> {
-  if (!metadata) return {};
-  try {
-    const parsed = JSON.parse(metadata) as unknown;
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
+type Reader = Pick<ReturnType<typeof getDb>, "select">;
 
-export async function getBusinessSettings(
-  organizationId: string
+async function settingsFrom(
+  db: Reader,
+  organizationId: string,
+  metadata: OrganizationMetadata
 ): Promise<BusinessSettings> {
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  if (!rows[0]) return DEFAULT_BUSINESS_SETTINGS;
-  const meta = parseMetadata(rows[0].metadata);
+  const stored = metadata.businessSettings as Partial<BusinessSettings> | undefined;
+  if (stored?.timezone) return normalizeBusinessSettings(stored);
+  // La agenda solo se consulta cuando el negocio aún no guardó su zona horaria.
   const [calendar] = await db
     .select({ timezone: schema.calendarSettings.timezone })
     .from(schema.calendarSettings)
@@ -37,33 +29,35 @@ export async function getBusinessSettings(
       isNull(schema.calendarSettings.userId)
     ))
     .limit(1);
-  const stored = meta.businessSettings as Partial<BusinessSettings> | undefined;
-  return normalizeBusinessSettings(
-    stored?.timezone ? stored : { ...stored, timezone: calendar?.timezone }
-  );
+  return normalizeBusinessSettings({ ...stored, timezone: calendar?.timezone });
 }
 
+export async function getBusinessSettings(
+  organizationId: string
+): Promise<BusinessSettings> {
+  const metadata = await readOrganizationMetadata(organizationId);
+  return metadata ? settingsFrom(getDb(), organizationId, metadata) : DEFAULT_BUSINESS_SETTINGS;
+}
+
+/**
+ * Guarda SOLO lo que cambia, sobre lo último guardado. Datos, logo, ficha y
+ * agenda se editan desde pantallas distintas: ninguna debe devolver a la base
+ * una copia vieja de lo que guardó otra.
+ */
 export async function saveBusinessSettings(
   organizationId: string,
-  settings: BusinessSettings
+  change: Partial<BusinessSettings> | ((current: BusinessSettings) => Partial<BusinessSettings>)
 ): Promise<void> {
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  const meta = parseMetadata(rows[0]?.metadata ?? null);
-  const normalized = normalizeBusinessSettings(settings);
-  meta.businessSettings = normalized;
-  await db
-    .update(schema.organization)
-    .set({ metadata: JSON.stringify(meta) })
-    .where(eq(schema.organization.id, organizationId));
-  await db.update(schema.calendarSettings)
-    .set({ timezone: normalized.timezone, updatedAt: new Date() })
-    .where(and(
-      eq(schema.calendarSettings.organizationId, organizationId),
-      isNull(schema.calendarSettings.userId)
-    ));
+  await updateOrganizationMetadata(organizationId, async (metadata, tx) => {
+    const current = await settingsFrom(tx, organizationId, metadata);
+    const patch = typeof change === "function" ? change(current) : change;
+    const normalized = normalizeBusinessSettings({ ...current, ...patch });
+    metadata.businessSettings = normalized;
+    await tx.update(schema.calendarSettings)
+      .set({ timezone: normalized.timezone, updatedAt: new Date() })
+      .where(and(
+        eq(schema.calendarSettings.organizationId, organizationId),
+        isNull(schema.calendarSettings.userId)
+      ));
+  });
 }

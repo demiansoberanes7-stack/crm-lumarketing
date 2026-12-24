@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 /**
  * El pipeline de clientes se agregó con la migración 0097. En despliegues donde
@@ -11,6 +12,7 @@ import { getDb } from "@/lib/db";
 let ready: Promise<void> | null = null;
 
 export function ensurePipelineSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb() as ReturnType<typeof getDb> & {

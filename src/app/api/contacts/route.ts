@@ -184,8 +184,10 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
   const hasMore = paginated && rows.length > limit;
   const contacts = hasMore ? rows.slice(0, limit) : rows;
   const contactIds = contacts.map((contact) => contact.id);
-  const leadStages = contactIds.length > 0
-    ? await db
+  const assignedIds = [...new Set(contacts.flatMap((c) => c.assignedUserId ? [c.assignedUserId] : []))];
+  const [leadStages, assignedRows] = await Promise.all([
+    contactIds.length > 0
+    ? db
       .select({
         contactId: schema.lead.contactId,
         stageName: schema.pipelineStage.name,
@@ -201,20 +203,20 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
         eq(schema.lead.isPrimary, true),
         inArray(schema.lead.contactId, contactIds)
       ))
-    : [];
-  const stageByContact = new Map(leadStages.map((row) => [row.contactId, row.stageName]));
-  const priorityByContact = new Map(leadStages.map((row) => [row.contactId, row.priority]));
-  const amountByContact = new Map(leadStages.map((row) => [row.contactId, row.amountCents]));
-  const assignedIds = [...new Set(contacts.flatMap((c) => c.assignedUserId ? [c.assignedUserId] : []))];
-  const assignedRows = assignedIds.length
-    ? await db.select({ userId: schema.member.userId, name: schema.user.name })
+    : [],
+    assignedIds.length
+    ? db.select({ userId: schema.member.userId, name: schema.user.name })
       .from(schema.member)
       .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
       .where(and(
         scoped(schema.member.organizationId, session.organizationId),
         inArray(schema.member.userId, assignedIds)
       ))
-    : [];
+    : [],
+  ]);
+  const stageByContact = new Map(leadStages.map((row) => [row.contactId, row.stageName]));
+  const priorityByContact = new Map(leadStages.map((row) => [row.contactId, row.priority]));
+  const amountByContact = new Map(leadStages.map((row) => [row.contactId, row.amountCents]));
   const assignedNames = new Map(assignedRows.map((row) => [row.userId, row.name]));
   const serializedContacts = contacts.map((c) =>
     serializeContact(

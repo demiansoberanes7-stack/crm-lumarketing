@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 /**
  * Idempotent repair for additive task columns on write paths. The migrator is
@@ -8,6 +9,7 @@ import { getDb } from "@/lib/db";
  * failing with `column start_at does not exist` until that happens.
  */
 export async function ensureTaskWriteSchema(): Promise<void> {
+  if (schemaIsComplete()) return;
   const db = getDb() as ReturnType<typeof getDb> & {
     execute?: (query: ReturnType<typeof sql>) => Promise<unknown>;
   };

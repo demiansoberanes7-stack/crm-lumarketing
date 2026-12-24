@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 /**
  * Las tablas del módulo se crean de forma aditiva y sólo si faltan. La migración
@@ -10,6 +11,7 @@ import { getDb } from "@/lib/db";
 let ready: Promise<void> | null = null;
 
 export function ensureModuloInsumosSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb() as ReturnType<typeof getDb> & {

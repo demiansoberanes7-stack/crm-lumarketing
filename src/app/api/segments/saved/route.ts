@@ -23,7 +23,9 @@ const definitionSchema = z.object({
 export const PUT = withAuth(async (session, req: Request) => {
   const body = await definitionSchema.safeParseAsync(await req.json().catch(() => null));
   if (!body.success) return apiError(422, "invalid_body", "Definición de segmento inválida");
-  return Response.json({ segment: await saveSegment(session.organizationId, body.data) });
+  const segment = await saveSegment(session.organizationId, body.data);
+  if (!segment) return apiError(409, "segment_limit", "Ya tienes 50 segmentos guardados. Borra uno para guardar otro.");
+  return Response.json({ segment });
 });
 
 export const DELETE = withAuth(async (session, req: Request) => {

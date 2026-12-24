@@ -1,6 +1,11 @@
 import { cache } from "react";
-import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import {
+  parseOrganizationMetadata,
+  readOrganizationMetadata,
+  updateOrganizationMetadata,
+  type OrganizationMetadata,
+} from "@/server/organization-metadata";
 import { getSessionOrNull } from "@/lib/auth/session";
 import {
   DEFAULT_BRANDING,
@@ -8,20 +13,6 @@ import {
   type Branding,
 } from "@/lib/branding";
 import { normalizeBusinessSettings } from "@/lib/business-settings";
-
-/** Marca guardada en organization.metadata (JSON de Better Auth). */
-
-function parseMetadata(metadata: string | null): Record<string, unknown> {
-  if (!metadata) return {};
-  try {
-    const parsed = JSON.parse(metadata) as unknown;
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
 
 /**
  * El nombre visible del CRM es el del negocio (Datos de Empresa); la marca
@@ -53,27 +44,26 @@ export const getBrandingContext = cache(
   async (
     organizationId?: string | null
   ): Promise<{ organizationId: string | null; branding: Branding }> => {
-    const db = getDb();
-    const rows = organizationId
-      ? await db
-          .select({ id: schema.organization.id, metadata: schema.organization.metadata })
-          .from(schema.organization)
-          .where(eq(schema.organization.id, organizationId))
-          .limit(1)
-      : // Sin sesión (login, layout raíz). Con UNA organización la marca de la
-        // instancia es la suya; con dos o más, ninguna: la pantalla pública de
-        // acceso no puede mostrar el logo ni el nombre de un cliente concreto.
-        // `limit(2)` distingue "única" de "varias" sin contar la tabla.
-        await db
-          .select({ id: schema.organization.id, metadata: schema.organization.metadata })
-          .from(schema.organization)
-          .limit(2);
-    if (rows.length !== 1 || !rows[0]) {
-      return { organizationId: null, branding: DEFAULT_BRANDING };
+    let id = organizationId ?? null;
+    let meta: OrganizationMetadata | null;
+    if (id) {
+      meta = await readOrganizationMetadata(id);
+    } else {
+      // Sin sesión (login, layout raíz). Con UNA organización la marca de la
+      // instancia es la suya; con dos o más, ninguna: la pantalla pública de
+      // acceso no puede mostrar el logo ni el nombre de un cliente concreto.
+      // `limit(2)` distingue "única" de "varias" sin contar la tabla.
+      const rows = await getDb()
+        .select({ id: schema.organization.id, metadata: schema.organization.metadata })
+        .from(schema.organization)
+        .limit(2);
+      const only = rows.length === 1 ? rows[0] : undefined;
+      id = only?.id ?? null;
+      meta = only ? parseOrganizationMetadata(only.metadata) : null;
     }
-    const meta = parseMetadata(rows[0].metadata);
+    if (!id || !meta) return { organizationId: null, branding: DEFAULT_BRANDING };
     return {
-      organizationId: rows[0].id,
+      organizationId: id,
       branding: brandingWithBusinessName(
         normalizeBranding((meta.branding as Partial<Branding> | undefined) ?? null),
         meta
@@ -126,22 +116,13 @@ export async function saveBranding(
   organizationId: string,
   patch: Partial<Branding>
 ): Promise<void> {
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  const meta = parseMetadata(rows[0]?.metadata ?? null);
-  const current = normalizeBranding(
-    (meta.branding as Partial<Branding> | undefined) ?? null
-  );
   const defined = Object.fromEntries(
     Object.entries(patch).filter(([, value]) => value !== undefined)
   );
-  meta.branding = normalizeBranding({ ...current, ...defined });
-  await db
-    .update(schema.organization)
-    .set({ metadata: JSON.stringify(meta) })
-    .where(eq(schema.organization.id, organizationId));
+  await updateOrganizationMetadata(organizationId, (meta) => {
+    const current = normalizeBranding(
+      (meta.branding as Partial<Branding> | undefined) ?? null
+    );
+    meta.branding = normalizeBranding({ ...current, ...defined });
+  });
 }

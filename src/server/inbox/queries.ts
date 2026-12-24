@@ -53,7 +53,7 @@ export async function listConversations(
     limit 1
   )`;
 
-  const rows = await db
+  const rowsQuery = db
     .select({
       conversation: schema.conversation,
       contact: schema.contact,
@@ -81,7 +81,10 @@ export async function listConversations(
     )
     .orderBy(desc(sql`coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt})`));
 
-  const disabledChannels = await disabledChannelsFor(organizationId);
+  const [rows, disabledChannels] = await Promise.all([
+    rowsQuery,
+    disabledChannelsFor(organizationId),
+  ]);
   // Una fila por PERSONA en Comentarios: las conversaciones viejas por post
   // (y la nueva por autor) se funden aquí, sin mover ni borrar filas.
   return foldCommentThreads(rows).map((r) => {

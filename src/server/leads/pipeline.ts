@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -41,7 +41,7 @@ export async function ensurePipelineStages(
   if (!isPipeline(pipeline)) return;
   await ensureSystemPipelines(organizationId);
   const db = getDb();
-  const existing = await db
+  const hasStages = async (conn: Pick<typeof db, "select">) => (await conn
     .select({ id: schema.pipelineStage.id })
     .from(schema.pipelineStage)
     .where(
@@ -50,28 +50,33 @@ export async function ensurePipelineStages(
         eq(schema.pipelineStage.pipeline, pipeline)
       )
     )
-    .limit(1);
-  if (existing.length > 0) return;
+    .limit(1)).length > 0;
+  if (await hasStages(db)) return;
 
-  await db.insert(schema.pipelineStage).values(
-    templatesFor(pipeline).map((stage, position) => ({
-      id: newId("stage"),
-      organizationId,
-      name: stage.name,
-      position,
-      kind: stage.kind,
-      pipeline,
-    }))
-  );
+  // Dos pantallas abiertas a la vez en un negocio nuevo sembraban las etapas
+  // dos veces: el candado deja pasar a una y la otra las encuentra hechas.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`stages:${organizationId}:${pipeline}`}))`);
+    if (await hasStages(tx)) return;
+    await tx.insert(schema.pipelineStage).values(
+      templatesFor(pipeline).map((stage, position) => ({
+        id: newId("stage"),
+        organizationId,
+        name: stage.name,
+        position,
+        kind: stage.kind,
+        pipeline,
+      }))
+    );
+  });
 }
 
 export async function listPipelineStages(
   organizationId: string,
   pipeline: PipelineKey
 ) {
-  await ensurePipelineStages(organizationId, pipeline);
-  const db = getDb();
-  return db
+  await ensurePipelineSchema();
+  const read = () => getDb()
     .select()
     .from(schema.pipelineStage)
     .where(
@@ -81,6 +86,11 @@ export async function listPipelineStages(
       )
     )
     .orderBy(asc(schema.pipelineStage.position), asc(schema.pipelineStage.id));
+  // Las etapas se siembran una vez en la vida del negocio: solo si no hay.
+  const stages = await read();
+  if (stages.length > 0 || !isPipeline(pipeline)) return stages;
+  await ensurePipelineStages(organizationId, pipeline);
+  return read();
 }
 
 /** Primera etapa abierta o calificada: nunca una de cierre (ganada/perdida). */
