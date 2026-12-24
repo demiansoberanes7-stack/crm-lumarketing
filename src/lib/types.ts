@@ -47,6 +47,8 @@ export type MessageMediaDto = {
   fileSize: number | null;
   caption: string | null;
   transcript: string | null;
+  /** Estado de la transcripción de una nota de voz; `none` si no se pidió. */
+  transcription: "none" | "processing" | "completed" | "uncertain" | "no_speech" | "failed";
   fetchStatus: "available" | "pending" | "failed";
   /** location {latitude, longitude, name?, address?} / contacts (subset). */
   payload: unknown;
