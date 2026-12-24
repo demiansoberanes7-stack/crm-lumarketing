@@ -38,7 +38,6 @@ const CONNECTIONS = [
   { key: "instagram", statusKey: "instagram", channel: "instagram", name: "Instagram · Zernio / Meta", href: "/settings/instagram", detail: "Cuenta de Instagram para recibir y responder mensajes.", activationSetting: "CHANNELS=whatsapp,instagram,messenger,tiktok" },
   { key: "messenger", statusKey: "messenger", channel: "messenger", name: "Messenger · Zernio / Meta", href: "/settings/messenger", detail: "Página de Facebook para mensajes de Messenger.", activationSetting: "CHANNELS=whatsapp,instagram,messenger,tiktok" },
   { key: "tiktok", statusKey: "tiktok", channel: "tiktok", name: "TikTok · Zernio", href: "/settings/tiktok", detail: "Cuenta de TikTok conectada mediante Zernio.", activationSetting: "CHANNELS=whatsapp,instagram,messenger,tiktok" },
-  { key: "mercado_libre", statusKey: "mercado_libre", channel: "mercado_libre", name: "Mercado Libre", href: "/settings/mercado-libre", detail: "Mensajes post-venta de tus órdenes, respondidos desde la Bandeja.", activationSetting: "CHANNELS=whatsapp,instagram,messenger,tiktok,comments,mercado_libre" },
   { key: "webchat", statusKey: "webchat", channel: "webchat", name: "Chat del sitio", href: "/settings/webchat", detail: "Burbuja de chat para tu web; los visitantes aparecen en la Bandeja.", activationSetting: null },
 ] as const;
 
@@ -194,7 +193,7 @@ export function ConnectionsClient() {
           : key === "meta"
             ? connection?.displayPhoneNumber ?? connection?.verifiedName
             : key === "messenger"
-              ? connection?.pageName ?? connection?.pageId
+              ? connection?.pageName ?? connection?.accountRef ?? connection?.pageId
               : connection?.username ?? connection?.accountRef;
         return [key, account?.trim() || null] as const;
       }));
@@ -243,8 +242,10 @@ export function ConnectionsClient() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
                 <span className="inline-flex min-w-0 items-center gap-2 text-sm">
-                  {disabled ? <CircleAlert className="h-4 w-4 shrink-0 text-warning-text" /> : <CheckCircle2 className="h-4 w-4 shrink-0 text-success-text" />}
-                  <span className="truncate">{!data ? (loading ? "Consultando…" : "Sin conexión") : STATUS_LABEL[status ?? ""] ?? "Estado no disponible"}</span>
+                  {status === "connected" && !disabled
+                    ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success-text" />
+                    : <CircleAlert className="h-4 w-4 shrink-0 text-warning-text" />}
+                  <span className="truncate">{!data ? (loading ? "Consultando…" : "Sin conexión") : STATUS_LABEL[disabled ? "disabled" : status ?? ""] ?? "Estado no disponible"}</span>
                 </span>
                 {data && !disabled && <Link className="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent" href={connection.href}>Configurar</Link>}
               </div>

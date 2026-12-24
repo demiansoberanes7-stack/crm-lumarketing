@@ -623,9 +623,9 @@ El agente utiliza un adaptador compatible con OpenRouter (un solo límite LLM po
 
 ### Pipeline del Agente (`src/server/ai/pipeline.ts`)
 
-#### `scheduleAgentTurn(conversationId)`
-- Punto de entrada con debounce (configurable via `AGENT_COALESCE_MS`, default 6000ms)
-- Coalesce: si llega otro mensaje mientras se procesa, se reprograma
+#### `maybeRunAgentTurn(conversationId)` (`trigger.ts` + `queue.ts`)
+- Encola el turno con la «Espera máxima» de Configuración → Agente, contada desde el primer mensaje de la ráfaga
+- Lo que llega mientras el turno corre pide exactamente un turno más
 
 #### `runAgentTurn(conversationId)`
 1. Carga conversación y verifica config de IA
@@ -790,7 +790,7 @@ modelo insista. Un fallo del motor degrada el turno a `reply`, nunca lo tumba.
 
 ---
 
-## 11. Módulo de Clientes
+## 11. Módulos de Prospectos y Clientes
 
 ### Esquema (`src/lib/db/schema.ts`)
 
@@ -811,6 +811,13 @@ contact: {
   archivedAt: Date | null // Fecha de archivado
 }
 ```
+
+**Prospectos** (`/prospectos`) y **Clientes** (`/contacts`) son la misma pantalla y la misma tabla:
+`customer_since IS NULL` es prospecto. Los formularios web, las páginas de los asesores y los
+mensajes de la Bandeja crean contactos sin esa marca, así que caen en Prospectos. «Convertir en
+cliente» (`PATCH /api/contacts/[id]` con `estado: "cliente"`) la fija y mueve su oportunidad al
+pipeline Clientes; entrar a ese pipeline por cualquier otro camino también la fija
+(`src/server/leads/customer.ts`). Quien ya es cliente y vuelve a llenar un formulario sigue en Clientes.
 
 La cartera de **Clientes** se basa en `contact.customer_since`, no en la existencia de una
 oportunidad activa. Entrar a una etapa `kind = 'won'` fija la fecha por primera vez; el alta manual
@@ -1658,7 +1665,6 @@ MEDIA_DIR=/data/media
 ### Agent
 
 ```bash
-AGENT_COALESCE_MS=6000
 ```
 
 ---

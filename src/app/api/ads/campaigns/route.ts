@@ -1,4 +1,5 @@
-import { apiError, withAuth } from "@/lib/api";
+import { apiError } from "@/lib/api";
+import { withManager } from "@/server/auth/advisor-scope";
 import { getMetaCampaigns, aggregateCampaigns } from "@/server/ads/query";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
  * Los componentes vienen persistidos (poller); las razones se recalculan al
  * consultar para que la agregación por selección múltiple sea correcta.
  */
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withManager(async (session, req: Request) => {
   const url = new URL(req.url);
   const period = url.searchParams.get("period") ?? "30d";
   if (!["7d", "30d", "90d", "1y"].includes(period)) {
@@ -31,6 +32,7 @@ export const GET = withAuth(async (session, req: Request) => {
   return Response.json({
     campaigns: result.campaigns,
     totals: result.totals,
+    daily: result.daily,
     selectionAggregates,
     selectedIds: campaignIds,
     connection: result.connection,

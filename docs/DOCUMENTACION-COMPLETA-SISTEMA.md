@@ -1968,7 +1968,6 @@ MCP_ADMIN_ENABLED=false
 
 # Operaciones
 ALLOW_SIGNUP=false        # registrar clientes nuevos: solo el dueno de instancia
-AGENT_COALESCE_MS=6000
 MEDIA_DIR=/data/media
 
 # Congelar version (opcional; vacio = sigue `latest`)
@@ -2493,7 +2492,7 @@ huerfana se despliega y revienta en produccion, no en CI).
 ## Patrones de Escalabilidad
 
 ### 1. Coalesce de Mensajes
-Multiples mensajes en rafaga -> UNA sola respuesta del agente. Configurable via `AGENT_COALESCE_MS` (default 6000ms).
+Multiples mensajes en rafaga -> UNA sola respuesta del agente. El tiempo de espera es «Espera máxima» en Configuración → Agente.
 
 ### 2. Debounce del Agente
 Nunca dos turnos simultaneos por conversacion. Si hay un turno corriendo, el siguiente se encola.

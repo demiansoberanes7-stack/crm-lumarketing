@@ -6,6 +6,9 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { ensureExpedientesSchema } from "@/server/expedientes/schema";
 import { validateProjectMember } from "@/server/projects/members";
+import { balancesByExpediente } from "@/server/expedientes/balance";
+import { getBranding } from "@/server/branding";
+import { hasPermission } from "@/lib/auth/permissions";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +28,21 @@ export const GET = withPermission("expedientes:access", async (session) => {
       session.organizationId,
       canManageTeam(session.role) ? undefined : eq(schema.expediente.assignedUserId, session.userId)
     ));
-  const dossiers = rows.map(({ dossier, assignedUserName }) => ({ ...dossier, assignedUserName }));
-  return Response.json({ dossiers });
+  // La ganancia es dato de Contabilidad: al asesor no le viaja ni en el listado.
+  const canSeeBalance = hasPermission(session.role, "finances:access");
+  const balances = canSeeBalance
+    ? await balancesByExpediente(session.organizationId, rows.map((row) => row.dossier))
+    : null;
+  const dossiers = rows.map(({ dossier: { expectedGainCents: _gain, ...dossier }, assignedUserName }) => ({
+    ...dossier,
+    assignedUserName,
+    ...(balances ? { utilidadCents: balances.get(dossier.id)?.utilidadCents ?? null } : {}),
+  }));
+  return Response.json({
+    dossiers,
+    canSeeBalance,
+    ...(canSeeBalance ? { currency: (await getBranding(session.organizationId)).currency } : {}),
+  });
 });
 
 const createSchema = z.object({

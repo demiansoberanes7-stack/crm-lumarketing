@@ -15,7 +15,9 @@ export const GET = withAuth(async (session, req: Request) => {
   const q = url.searchParams.get("q")?.trim();
   const stage = url.searchParams.get("stage")?.trim();
   // Mismo filtro persistente que la lista de Clientes.
-  const soloClientes = url.searchParams.get("won") === "1";
+  const estado = url.searchParams.get("estado");
+  const soloClientes = estado === "cliente" || url.searchParams.get("won") === "1";
+  const soloProspectos = estado === "prospecto";
   const includeArchived = url.searchParams.get("archived") === "true";
 
   const db = getDb();
@@ -46,7 +48,8 @@ export const GET = withAuth(async (session, req: Request) => {
       scoped(
         schema.contact.organizationId,
         session.organizationId,
-        soloClientes ? isNotNull(schema.contact.customerSince) : undefined
+        soloClientes ? isNotNull(schema.contact.customerSince) : undefined,
+        soloProspectos ? isNull(schema.contact.customerSince) : undefined
       )
     )
     .orderBy(desc(schema.contact.updatedAt))
@@ -95,7 +98,7 @@ export const GET = withAuth(async (session, req: Request) => {
   return new Response(csvBlob(csv), {
     headers: {
       "Content-Type": "text/csv;charset=utf-8",
-      "Content-Disposition": `attachment; filename="clientes-${new Date().toISOString().slice(0, 10)}.csv"`,
+      "Content-Disposition": `attachment; filename="${soloProspectos ? "prospectos" : "clientes"}-${new Date().toISOString().slice(0, 10)}.csv"`,
       "Cache-Control": "no-store",
     },
   });

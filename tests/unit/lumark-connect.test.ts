@@ -89,7 +89,7 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain("catalogProducts.map");
     expect(integrationApi).toContain("publishRulesSchema");
     expect(integrationApi).toContain('eq(schema.catalogProduct.tipo, "inmueble")');
-    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "3.1.0"');
+    expect(integrationApi).toContain('const LUMARK_CONNECT_PLUGIN_VERSION = "3.2.0"');
     expect(integrationApi).toContain('name: "WordPress Panel CRM"');
     expect(read("plugin", "lumark-connect", "lumark-connect.php")).toContain("Plugin Name: WordPress Panel CRM");
     expect(integrationApi).toContain("downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`");
@@ -100,9 +100,9 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     const render = read("plugin/lumark-connect/includes/class-lumark-render.php");
     const css = read("plugin/lumark-connect/assets/lumark-connect.css");
     const shortcodes = read("plugin/lumark-connect/public/class-lumark-shortcodes.php");
-    expect(admin).toContain("Tipografía de títulos");
-    expect(admin).toContain("Color de títulos");
-    expect(admin).toContain("Color del texto");
+    expect(admin).toContain("Letra de los títulos");
+    expect(admin).toContain("'title_color' => 'Títulos'");
+    expect(admin).toContain("'text_color' => 'Texto'");
     expect(render).toContain("--lm-title-font:");
     expect(render).toContain("--lm-title-color:");
     expect(render).toContain("--lm-text:");
@@ -128,7 +128,7 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     const script = read("plugin", "lumark-connect", "assets", "lumark-admin.js");
     const css = read("plugin", "lumark-connect", "assets", "lumark-admin.css");
     expect(admin).toContain("data-design-color");
-    expect(admin).toContain('name="font_family"');
+    expect(admin).toContain("$this->select('font_family'");
     expect(admin).not.toContain('id="lumark-preview"');
     expect(admin).not.toContain('data-device="');
     expect(script).not.toContain("setPreviewSetting");
@@ -142,7 +142,7 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     const render = read("plugin", "lumark-connect", "includes", "class-lumark-render.php");
     const css = read("plugin", "lumark-connect", "assets", "lumark-connect.css");
     const boot = read("plugin", "lumark-connect", "lumark-connect.php");
-    expect(admin).toContain("Color del texto del botón de contacto");
+    expect(admin).toContain("Texto de los botones");
     expect(admin).toContain("'button_text_color'");
     expect(render).toContain("--lm-button-text:");
     expect(css).toContain("color:var(--lm-button-text,var(--lm-secondary,#b98a4b))");
@@ -161,8 +161,8 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     expect(permissions).toContain("connection_status");
     expect(permissions).toContain("Lumark_Connect_Client::protect((string) $legacy['api_key'])");
     expect(permissions).toContain("delete_option('lumark_connect_inventory')");
-    expect(admin).toContain("connection_selected[");
-    expect(admin).toContain("Conectar sitio y funciones autorizadas");
+    expect(admin).toContain("$this->check('selected'");
+    expect(admin).toContain("Cambiar la clave o sumar otro catálogo");
     expect(client).toContain("api_key_cipher");
     expect(client).toContain("CONNECTIONS_OPTION");
     expect(client).toContain("if (!$verified && $secret !== '')");
@@ -275,11 +275,11 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
   });
 
   it("ofrece paletas rápidas y mantiene sincronizados los selectores del panel Diseño", () => {
-    expect(admin).toContain("Paletas rápidas");
+    expect(admin).toContain("Arveo · negro y dorado");
     expect(admin).toContain("data-design-palette");
-    expect(adminJs).toContain("function applyPalette(name)");
-    expect(adminJs).toContain("data-color-text");
-    expect(adminCss).toContain(".lumark-palette-swatches i");
+    expect(adminJs).toContain("function applyPalette(button)");
+    expect(adminJs).toContain("data-design-color");
+    expect(adminCss).toContain(".lumark-palette i");
     expect(adminCss).not.toContain(".lumark-tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:");
   });
 
@@ -322,14 +322,14 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     expect(render).toContain("https://wa.me/");
     expect(render).toContain("Financiamiento");
     expect(render).toContain("__availability");
-    expect(admin).toContain("private function tab_whatsapp(): void");
+    expect(admin).toContain("Botón de WhatsApp");
     expect(admin).toContain("data-design-color");
     expect(admin).toContain("data-design-range");
   });
 
   it("el shortcode puede filtrar por tipo de inventario y categoría", () => {
     const shortcodes = read("plugin", "lumark-connect", "public", "class-lumark-shortcodes.php");
-    expect(shortcodes).toContain("'categoria' => sanitize_text_field");
+    expect(shortcodes).toContain("$atts['categoria']");
     expect(shortcodes).toContain("$_GET['lm_categoria']");
     expect(shortcodes).toContain("$_GET['lm_tipo']");
   });
@@ -340,11 +340,18 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     expect(catalogUi).toContain('id="prod-categoria"');
   });
 
-  it("muestra un botón de guardado en la pestaña de permisos y campos", () => {
-    expect(admin).toContain("if ($tab === 'permisos')");
-    expect(admin).toContain("$saveLabel = $tab === 'permisos'");
-    expect(admin).toContain("'permisos' => 'Permisos y campos'");
-    expect(admin).toContain('name="lc_action" value="save"');
+  it("reduce el menú a cinco secciones y conserva las direcciones anteriores", () => {
+    const tabs = admin.slice(admin.indexOf("const TABS"), admin.indexOf("const CONTENT"));
+    expect(tabs.match(/=> '[A-ZÁÉÍÓÚ]/g)).toHaveLength(5);
+    for (const old of ["permisos", "whatsapp", "shortcodes", "sincronizacion", "diagnostico"]) {
+      expect(tabs).toMatch(new RegExp(`'${old}' => '(inicio|diseno|conexion)'`));
+    }
+    expect(admin).not.toContain("preset_");
+  });
+
+  it("crea las páginas como borrador: publicar es siempre un paso aparte", () => {
+    expect(admin).toContain("'post_status' => 'draft'");
+    expect(admin).toContain("current_user_can('publish_pages')");
   });
 
   it("acepta la clave de conexión lmk1 como credencial del plugin anterior", () => {

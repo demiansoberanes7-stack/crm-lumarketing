@@ -12,6 +12,7 @@ import { templateRequiresOptIn } from "@/server/whatsapp/templates";
 const POLL_MS = 2_000;
 const BATCH_SIZE = 5;
 const STALE_AFTER_MS = 5 * 60_000;
+const RECOVERY_MS = 60_000;
 /**
  * Reintento de los envíos que esperan ventana. El camino rápido es el
  * reencolado al recibir un mensaje del cliente; este es el respaldo por si el
@@ -25,14 +26,20 @@ const dailyLimitWarned = new Set<string>();
 const workerState = globalThis as typeof globalThis & {
   __broadcastPoll?: ReturnType<typeof setInterval>;
   __broadcastTick?: boolean;
+  __broadcastRecoveredAt?: number;
 };
 
 export function broadcastWorkerReady(): boolean {
   return Boolean(workerState.__broadcastPoll);
 }
 
-export async function startBroadcastWorker(): Promise<void> {
-  if (workerState.__broadcastPoll) return;
+/**
+ * Envíos cortados por un reinicio: no se sabe si salieron, así que se marcan
+ * para revisión en vez de repetirlos. Corre al arrancar y cada minuto, para que
+ * la campaña no se quede "enviando" hasta el siguiente reinicio.
+ */
+async function failStaleDeliveries(): Promise<void> {
+  workerState.__broadcastRecoveredAt = Date.now();
   const db = getDb();
   const staleBefore = new Date(Date.now() - STALE_AFTER_MS);
   const stale = await db
@@ -49,6 +56,11 @@ export async function startBroadcastWorker(): Promise<void> {
     })
     .where(and(eq(schema.broadcastRecipient.status, "sending"), lte(schema.broadcastRecipient.updatedAt, staleBefore)));
   for (const row of stale) await refreshBroadcastCampaign(row.organizationId, row.campaignId);
+}
+
+export async function startBroadcastWorker(): Promise<void> {
+  if (workerState.__broadcastPoll) return;
+  await failStaleDeliveries();
 
   workerState.__broadcastPoll = setInterval(() => void runBroadcastWorkerOnce(), POLL_MS);
   workerState.__broadcastPoll.unref?.();
@@ -59,6 +71,7 @@ export async function runBroadcastWorkerOnce(): Promise<void> {
   if (workerState.__broadcastTick) return;
   workerState.__broadcastTick = true;
   try {
+    if (Date.now() - (workerState.__broadcastRecoveredAt ?? 0) >= RECOVERY_MS) await failStaleDeliveries();
     const db = getDb();
     const now = new Date();
     const due = await db

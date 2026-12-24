@@ -5,7 +5,8 @@ import { Download, FileSignature, Save, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { camposPendientes, camposPendientesColaboracion, renderContratoColaboracion, renderContratoCorretaje, SECCIONES_CONTRATO, type CampoContrato } from "@/server/contratos/plantilla-corretaje";
 
 type Contacto = {
@@ -93,6 +94,19 @@ type Formulario = {
   giroOperacion: string;
   domicilioOperacion: string;
 };
+
+const CAMPOS_DOMICILIO: readonly (keyof Formulario)[] = ["direccion", "domicilioCorredora", "domicilioOperacion"];
+const CAMPOS_FIRMA: readonly (keyof Formulario)[] = [
+  "contratante", "representanteComprador", "contratista", "representanteCorredora", "testigoUno", "testigoDos",
+  "participanteVictor", "representanteVictor", "participanteEfrain", "representanteEfrain", "participanteAxel", "representanteAxel",
+];
+
+/** Máximo de caracteres según dónde cae el dato: firma, domicilio o párrafo. */
+function limiteDe(campo: keyof Formulario): number {
+  if (CAMPOS_FIRMA.includes(campo)) return PDF_TEXT_LIMITS.personName;
+  if (CAMPOS_DOMICILIO.includes(campo)) return PDF_TEXT_LIMITS.contractAddress;
+  return PDF_TEXT_LIMITS.contractText;
+}
 
 const VACIO: Formulario = {
   contratante: "",
@@ -387,10 +401,10 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
             {ESTADOS_CIVILES.map((estado) => <option key={estado} value={estado}>{estado}</option>)}
           </select>
         ) : campo.tipo === "area" ? (
-          <Textarea rows={3} value={valor} onChange={(event) => cambiar(event.target.value)} />
-        ) : (
-          <Input type={campo.tipo === "fecha" ? "date" : "text"} value={valor} onChange={(event) => cambiar(event.target.value)} />
-        )}
+          <LimitedTextarea limit={PDF_TEXT_LIMITS.contractLongText} rows={3} value={valor} onChange={(event) => cambiar(event.target.value)} />
+        ) : campo.tipo === "fecha"
+            ? <Input type="date" value={valor} onChange={(event) => cambiar(event.target.value)} />
+            : <LimitedInput limit={limiteDe(clave)} value={valor} onChange={(event) => cambiar(event.target.value)} />}
         <span className="block text-[10px] text-text-3">
           {campo.origen === "cliente" ? "Se llena con los datos del cliente" : campo.origen === "negocio" ? "Datos del negocio" : "Dato del contrato"}
         </span>
@@ -409,7 +423,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
           <h1 className="text-2xl font-semibold">Contratos</h1>
           <p className="text-sm text-muted-foreground">Genera un borrador con los datos del cliente y ajusta las partes importantes.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <select aria-label="Tipo de documento" value={plantilla} onChange={(event) => setPlantilla(event.target.value as "corretaje" | "colaboracion")} className="h-9 rounded-md border bg-background px-2 text-sm">
             <option value="corretaje">Contrato de corretaje</option>
             <option value="colaboracion">Convenio de colaboración</option>
@@ -484,15 +498,17 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
                 <div><p className="text-xs font-semibold">1 · Participantes y operación</p><p className="text-[11px] text-muted-foreground">Estos datos aparecerán en el convenio formal y en la hoja de firmas.</p></div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {(["participanteVictor", "representanteVictor", "porcentajeVictor", "participanteEfrain", "representanteEfrain", "porcentajeEfrain", "participanteAxel", "representanteAxel", "porcentajeAxel", "nombreOperacion", "giroOperacion", "domicilioOperacion"] as const).map((campo) => (
-                    <label key={campo} className="space-y-1 text-xs text-muted-foreground">{({ participanteVictor: "Participante 1", representanteVictor: "Representante participante 1 (si aplica)", porcentajeVictor: "Participación participante 1 (%)", participanteEfrain: "Participante 2", representanteEfrain: "Representante participante 2 (si aplica)", porcentajeEfrain: "Participación participante 2 (%)", participanteAxel: "Participante 3", representanteAxel: "Representante participante 3 (si aplica)", porcentajeAxel: "Participación participante 3 (%)", nombreOperacion: "Nombre comercial", giroOperacion: "Giro de la operación", domicilioOperacion: "Domicilio de oficina" })[campo]}<Input type={campo.startsWith("porcentaje") ? "number" : "text"} min={campo.startsWith("porcentaje") ? 0 : undefined} max={campo.startsWith("porcentaje") ? 100 : undefined} step={campo.startsWith("porcentaje") ? "0.01" : undefined} value={form[campo]} onChange={(event) => actualizar(campo, event.target.value)} /></label>
+                    <label key={campo} className="space-y-1 text-xs text-muted-foreground">{({ participanteVictor: "Participante 1", representanteVictor: "Representante participante 1 (si aplica)", porcentajeVictor: "Participación participante 1 (%)", participanteEfrain: "Participante 2", representanteEfrain: "Representante participante 2 (si aplica)", porcentajeEfrain: "Participación participante 2 (%)", participanteAxel: "Participante 3", representanteAxel: "Representante participante 3 (si aplica)", porcentajeAxel: "Participación participante 3 (%)", nombreOperacion: "Nombre comercial", giroOperacion: "Giro de la operación", domicilioOperacion: "Domicilio de oficina" })[campo]}{campo.startsWith("porcentaje")
+                      ? <Input type="number" min={0} max={100} step="0.01" value={form[campo]} onChange={(event) => actualizar(campo, event.target.value)} />
+                      : <LimitedInput limit={limiteDe(campo)} value={form[campo]} onChange={(event) => actualizar(campo, event.target.value)} />}</label>
                   ))}
-                  <label className="space-y-1 text-xs text-muted-foreground">Ciudad de firma<Input value={form.ciudad} onChange={(event) => actualizar("ciudad", event.target.value)} /></label>
-                  <label className="space-y-1 text-xs text-muted-foreground">Estado de jurisdicción<Input value={form.estadoJurisdiccion} onChange={(event) => actualizar("estadoJurisdiccion", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground">Ciudad de firma<LimitedInput limit={limiteDe("ciudad")} value={form.ciudad} onChange={(event) => actualizar("ciudad", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground">Estado de jurisdicción<LimitedInput limit={limiteDe("estadoJurisdiccion")} value={form.estadoJurisdiccion} onChange={(event) => actualizar("estadoJurisdiccion", event.target.value)} /></label>
                   <label className="space-y-1 text-xs text-muted-foreground">Fecha de firma<Input type="date" value={form.inicio} onChange={(event) => actualizar("inicio", event.target.value)} /></label>
-                  <label className="space-y-1 text-xs text-muted-foreground">Testigo 1 (opcional)<Input value={form.testigoUno} onChange={(event) => actualizar("testigoUno", event.target.value)} /></label>
-                  <label className="space-y-1 text-xs text-muted-foreground">Testigo 2 (opcional)<Input value={form.testigoDos} onChange={(event) => actualizar("testigoDos", event.target.value)} /></label>
-                  <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Cláusulas adicionales (opcional)<Textarea rows={3} value={form.clausulas} onChange={(event) => actualizar("clausulas", event.target.value)} /></label>
-                  <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Anexos (opcional)<Textarea rows={3} value={form.anexos} onChange={(event) => actualizar("anexos", event.target.value)} placeholder="Título del anexo en la primera línea; contenido debajo. Separa anexos con una línea en blanco." /><span className="block text-[10px] text-text-3">Cada anexo se exporta en una página nueva.</span></label>
+                  <label className="space-y-1 text-xs text-muted-foreground">Testigo 1 (opcional)<LimitedInput limit={limiteDe("testigoUno")} value={form.testigoUno} onChange={(event) => actualizar("testigoUno", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground">Testigo 2 (opcional)<LimitedInput limit={limiteDe("testigoDos")} value={form.testigoDos} onChange={(event) => actualizar("testigoDos", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Cláusulas adicionales (opcional)<LimitedTextarea limit={PDF_TEXT_LIMITS.contractLongText} rows={3} value={form.clausulas} onChange={(event) => actualizar("clausulas", event.target.value)} /></label>
+                  <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">Anexos (opcional)<LimitedTextarea limit={PDF_TEXT_LIMITS.contractLongText} rows={3} value={form.anexos} onChange={(event) => actualizar("anexos", event.target.value)} placeholder="Título del anexo en la primera línea; contenido debajo. Separa anexos con una línea en blanco." /><span className="block text-[10px] text-text-3">Cada anexo se exporta en una página nueva.</span></label>
                 </div>
               </section>
             ) : null}

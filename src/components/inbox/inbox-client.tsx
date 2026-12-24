@@ -439,7 +439,6 @@ export function InboxClient({
           showEmail={showEmail}
           selectedId={selectedId}
           onSelect={select}
-          onSeeded={() => void refetchConversations()}
         />
       </section>
 
@@ -451,7 +450,7 @@ export function InboxClient({
       >
         {selected ? (
           <>
-            <header className="flex items-center justify-between gap-1 border-b bg-background px-2 py-2.5 md:px-4">
+            <header className="flex items-center justify-between gap-1 border-b bg-background px-2 py-2.5 group-data-[keyboard=true]/shell:py-0 md:px-4">
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}
               <button
                 onClick={() => setSelectedId(null)}

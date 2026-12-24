@@ -33,6 +33,9 @@ import { maybeRunAgentTurn } from "@/server/ai/trigger";
 import { transcribeAudio } from "@/server/ai/transcribe";
 import type { MessageCommentDto, MessageDto, MessageMediaDto } from "@/lib/types";
 
+/** Pasado este plazo, un mensaje entrante ya no recibe respuesta automática. */
+const MAX_AUTO_ANSWER_AGE_MS = 24 * 60 * 60_000;
+
 /** Tipos con archivo binario en Graph (008). */
 const BINARY_MEDIA_TYPES = new Set([
   "image",
@@ -517,26 +520,56 @@ export async function ingestInboundMessage(input: {
   }
 
   const waTimestamp = toDate(input.timestamp);
+  // Un mensaje recuperado días después entra a la bandeja para que lo vea el
+  // equipo, pero ni el agente ni los flujos contestan a algo tan viejo.
+  const tooOldToAnswer = Date.now() - waTimestamp.getTime() > MAX_AUTO_ANSWER_AGE_MS;
 
   // Idempotencia por wa_message_id. Si una ejecución anterior dejó el mensaje
   // persistido pero se cortó antes de actualizar ventana/pipeline/agente, una
   // reentrega repara esas consecuencias sin insertar otro mensaje ni sumar
   // unreadCount dos veces.
   const msgId = newId("message");
-  await db
-    .insert(schema.message)
-    .values({
-      id: msgId,
-      organizationId,
-      conversationId: conversation.id,
-      waMessageId: input.waMessageId,
-      direction: "in",
-      type: input.type,
-      text: input.text,
-      status: "delivered",
-      waTimestamp,
-    })
-    .onConflictDoNothing({ target: [schema.message.waMessageId] });
+
+  // Los valores interpolados directamente en `sql` usan el encoder noop de
+  // Drizzle. Postgres.js + el serializer transparente de Drizzle espera un
+  // string para OID 1184, así que una Date cruda termina en Buffer.byteLength
+  // y aborta la ingesta. Param con el encoder de timestamp la convierte a ISO.
+  const timestampParam = sql.param(waTimestamp, schema.conversation.lastInboundAt);
+  const windowPatch = () => ({
+    // GREATEST: los webhooks de Meta pueden llegar fuera de orden (o
+    // reintentados); sin esto un mensaje viejo retrocedía el marcador de
+    // última entrada y el barrido de inactividad volvía a disparar
+    // seguimientos que ya se habían cancelado.
+    lastInboundAt: sql`GREATEST(COALESCE(${schema.conversation.lastInboundAt}, ${timestampParam}), ${timestampParam})`,
+    lastMessageAt: sql`GREATEST(COALESCE(${schema.conversation.lastMessageAt}, ${timestampParam}), ${timestampParam})`,
+    updatedAt: new Date(),
+  });
+
+  // El mensaje y su aviso de "sin leer" se guardan juntos o no se guarda
+  // ninguno: si el proceso se reiniciaba entre los dos, el mensaje quedaba en
+  // la base sin que nadie supiera que había llegado.
+  await db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(schema.message)
+      .values({
+        id: msgId,
+        organizationId,
+        conversationId: conversation.id,
+        waMessageId: input.waMessageId,
+        direction: "in",
+        type: input.type,
+        text: input.text,
+        status: "delivered",
+        waTimestamp,
+      })
+      .onConflictDoNothing({ target: [schema.message.waMessageId] })
+      .returning({ id: schema.message.id });
+    if (!inserted) return;
+    await tx
+      .update(schema.conversation)
+      .set({ ...windowPatch(), unreadCount: sql`${schema.conversation.unreadCount} + 1` })
+      .where(eq(schema.conversation.id, conversation.id));
+  });
   const [message] = await db
     .select()
     .from(schema.message)
@@ -616,27 +649,13 @@ export async function ingestInboundMessage(input: {
     asset = updatedAsset ?? asset;
   }
 
-  // Los valores interpolados directamente en `sql` usan el encoder noop de
-  // Drizzle. Postgres.js + el serializer transparente de Drizzle espera un
-  // string para OID 1184, así que una Date cruda termina en Buffer.byteLength
-  // y aborta la ingesta. Param con el encoder de timestamp la convierte a ISO.
-  const timestampParam = sql.param(waTimestamp, schema.conversation.lastInboundAt);
-  const conversationPatch = {
-    // GREATEST: los webhooks de Meta pueden llegar fuera de orden (o
-    // reintentados); sin esto un mensaje viejo retrocedía el marcador de
-    // última entrada y el barrido de inactividad volvía a disparar
-    // seguimientos que ya se habían cancelado.
-    lastInboundAt: sql`GREATEST(COALESCE(${schema.conversation.lastInboundAt}, ${timestampParam}), ${timestampParam})`,
-    lastMessageAt: sql`GREATEST(COALESCE(${schema.conversation.lastMessageAt}, ${timestampParam}), ${timestampParam})`,
-    updatedAt: new Date(),
-  };
-  await db
-    .update(schema.conversation)
-    .set({
-      ...conversationPatch,
-      ...(!isDuplicate ? { unreadCount: sql`${schema.conversation.unreadCount} + 1` } : {}),
-    })
-    .where(eq(schema.conversation.id, conversation.id));
+  // Una reentrega repara la ventana, sin volver a sumar "sin leer".
+  if (isDuplicate) {
+    await db
+      .update(schema.conversation)
+      .set(windowPatch())
+      .where(eq(schema.conversation.id, conversation.id));
+  }
 
   // El número que el cliente escribe en el chat es lo único que hace
   // contactable a un prospecto de Instagram, Messenger o TikTok (sus webhooks
@@ -694,7 +713,7 @@ export async function ingestInboundMessage(input: {
     });
   }
 
-  if (!isDuplicate && automationText) {
+  if (!isDuplicate && automationText && !tooOldToAnswer) {
     void import("@/server/automation-flows/service")
       .then(({ runFlowsForMessage }) => runFlowsForMessage({
         organizationId,
@@ -705,7 +724,7 @@ export async function ingestInboundMessage(input: {
       .catch((err) => console.error("[automation-flows] falló la evaluación del mensaje:", err));
   }
 
-  if (!input.suppressAi) {
+  if (!input.suppressAi && !tooOldToAnswer) {
     if (!isDuplicate) {
       await maybeRunAgentTurn(conversation.id);
     } else {

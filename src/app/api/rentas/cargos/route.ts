@@ -1,5 +1,6 @@
 import { advisorId, canAccess, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { createRentalCharge } from "@/server/rentas/service";
 
@@ -16,6 +17,10 @@ const schema = z.object({
 export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
+  const tooLong = textOverLimit([
+    { label: "El concepto", value: body.data.concept, max: PDF_TEXT_LIMITS.financeConcept },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
   if (advisorId(session)) {
     const { contractId, contactId } = body.data;
     const allowed = contractId

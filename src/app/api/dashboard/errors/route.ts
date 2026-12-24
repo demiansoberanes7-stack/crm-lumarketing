@@ -1,4 +1,4 @@
-import { withAuth } from "@/lib/api";
+import { withManager } from "@/server/auth/advisor-scope";
 import { queryErrorDetails } from "@/server/dashboard/errors";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
  * QUÉ evento de Conversions API falló (más webhooks y automatizaciones).
  * Los contadores viven en /api/dashboard; esto solo expande el detalle.
  */
-export const GET = withAuth(async (session) => {
+export const GET = withManager(async (session) => {
   const details = await queryErrorDetails(session.organizationId);
   return Response.json(details);
 });

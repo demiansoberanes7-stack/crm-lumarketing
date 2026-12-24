@@ -1,3 +1,5 @@
+import type { FreeFlyer } from "@/lib/flyer/free";
+import type { FlyerEdits, FlyerStyle } from "@/lib/flyer/model";
 import { eq, sql } from "drizzle-orm";
 import type { SiteSettings } from "@/lib/global-channel/settings";
 import type { AgentFichaField, AgentRules } from "@/lib/agent-config";
@@ -1912,6 +1914,59 @@ export const productImage = pgTable(
   ]
 );
 
+/** Plantillas de volante del negocio: marca, colores y contacto (migración 0150). */
+export const flyerTemplate = pgTable(
+  "flyer_template",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 60 }).notNull(),
+    style: jsonb("style").$type<FlyerStyle>().notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("flyer_template_org_idx").on(t.organizationId),
+    uniqueIndex("flyer_template_default_uq").on(t.organizationId).where(sql`${t.isDefault}`),
+  ]
+);
+
+/**
+ * Volante guardado de una propiedad. `edits` lleva solo lo escrito a mano; el
+ * resto se vuelve a leer de la propiedad y del asesor cada vez que se abre.
+ */
+export const productFlyer = pgTable(
+  "product_flyer",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    productId: varchar("product_id", { length: 255 }).notNull().references(() => catalogProduct.id, { onDelete: "cascade" }),
+    templateId: varchar("template_id", { length: 255 }).references(() => flyerTemplate.id, { onDelete: "set null" }),
+    edits: jsonb("edits").$type<FlyerEdits>().notNull().default(sql`'{}'::jsonb`),
+    updatedBy: varchar("updated_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("product_flyer_org_product_uq").on(t.organizationId, t.productId)]
+);
+
+/** Hoja de volantes de diseño libre (sección Volantes): sin vínculo con inventario ni equipo. */
+export const freeFlyer = pgTable(
+  "free_flyer",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    designs: jsonb("designs").$type<FreeFlyer[]>().notNull(),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("free_flyer_org_idx").on(t.organizationId, t.updatedAt)]
+);
+
 /**
  * Un insumo de la receta de un producto (migración 0090).
  *
@@ -2300,6 +2355,8 @@ export const expediente = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 255 }).notNull(),
     status: varchar("status", { length: 20 }).notNull().default("abierto"),
+    /** Lo que se ganará en la negociación, en centavos. Solo administración. */
+    expectedGainCents: money("expected_gain_cents"),
     createdBy: varchar("created_by", { length: 255 }).references(
       () => user.id,
       { onDelete: "set null" }
@@ -2449,6 +2506,11 @@ export const expense = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     fecha: timestamp("fecha").notNull().defaultNow(),
+    /** Expediente cuya utilidad descuenta este gasto; null si es gasto general. */
+    expedienteId: varchar("expediente_id", { length: 255 }).references(
+      () => expediente.id,
+      { onDelete: "set null" }
+    ),
     descripcion: varchar("descripcion", { length: 255 }).notNull(),
     categoria: varchar("categoria", { length: 100 }).notNull(),
     proveedor: varchar("proveedor", { length: 255 }),
@@ -2467,6 +2529,7 @@ export const expense = pgTable(
     index("expense_org_idx").on(t.organizationId),
     index("expense_fecha_idx").on(t.fecha),
     index("expense_categoria_idx").on(t.categoria),
+    index("expense_org_expediente_idx").on(t.organizationId, t.expedienteId),
   ]
 );
 

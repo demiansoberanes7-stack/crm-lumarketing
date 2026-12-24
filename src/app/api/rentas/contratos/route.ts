@@ -2,9 +2,11 @@ import { publicMessage } from "@/lib/public-error";
 import { advisorId, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
+import { zonedDateInput } from "@/lib/dates";
+import { getBusinessSettings } from "@/server/business-settings";
 import {
   createRentalContract,
-  listRentalCharges,
+  listReceivableCharges,
   listRentalContracts,
   rentalSummary,
 } from "@/server/rentas/service";
@@ -12,12 +14,13 @@ import {
 export const dynamic = "force-dynamic";
 
 export const GET = withAuth(async (session) => {
-  const [contracts, charges] = await Promise.all([
+  const [contracts, charges, business] = await Promise.all([
     listRentalContracts(session.organizationId, advisorId(session)),
-    listRentalCharges(session.organizationId, advisorId(session)),
+    listReceivableCharges(session.organizationId, advisorId(session)),
+    getBusinessSettings(session.organizationId),
   ]);
   const resumen = await rentalSummary(session.organizationId, charges, advisorId(session));
-  return Response.json({ contracts, charges, resumen });
+  return Response.json({ contracts, charges, resumen, today: zonedDateInput(new Date(), business.timezone) });
 });
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Usa YYYY-MM-DD");

@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { createExpense, deleteExpense, getRecentExpenses } from "@/server/finances/service";
+import { expedienteExists } from "@/server/expedientes/balance";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +25,21 @@ const postSchema = z.object({
   comprobanteUrl: z.string().nullable().optional(),
   notas: z.string().nullable().optional(),
   fecha: z.string().datetime().optional(),
+  expedienteId: z.string().min(1).max(255).nullable().optional(),
 });
 
 /** POST — registrar gasto */
 export const POST = withPermission("expenses:access", async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
+  const expedienteId = body.data.expedienteId ?? undefined;
+  if (expedienteId && !(await expedienteExists(session.organizationId, expedienteId))) {
+    return apiError(422, "invalid_expediente", "El expediente seleccionado ya no existe.");
+  }
+  const tooLong = textOverLimit([
+    { label: "La descripción", value: body.data.descripcion, max: PDF_TEXT_LIMITS.financeConcept },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
 
   const id = await createExpense(
     session.organizationId,
@@ -42,6 +53,7 @@ export const POST = withPermission("expenses:access", async (session, req: Reque
       comprobanteUrl: body.data.comprobanteUrl ?? undefined,
       notas: body.data.notas ?? undefined,
       fecha: body.data.fecha ? new Date(body.data.fecha) : undefined,
+      expedienteId,
     },
     session.userId
   );

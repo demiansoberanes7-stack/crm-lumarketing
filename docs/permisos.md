@@ -12,9 +12,11 @@ consulta: un permiso nunca permite cruzar tenants.
 | Catálogo | leer y escribir | leer y escribir | leer; edita solo lo asignado a esa persona |
 | Cotizaciones | leer y escribir | leer y escribir | solo las propias o de sus clientes |
 | Contratos, finanzas, gastos, cargos, broadcasts | leer y escribir | leer y escribir | sin acceso |
+| Balance y utilidad de cada expediente | leer y escribir | leer y escribir | sin acceso, tampoco en los expedientes propios |
 | Settings: equipo, empresa, marca | leer y escribir | leer y escribir | sin acceso |
 | Settings: credenciales, IA, webhooks, diagnóstico, módulos, tipo de inventario | leer y escribir | sin acceso | sin acceso |
 | Ofertas, créditos, citas, tareas | leer y escribir | leer y escribir | solo registros propios o de sus clientes |
+| Volantes de diseño libre | leer y escribir | leer y escribir | solo los que creó |
 | Sucursales | leer y escribir | leer y escribir | leer |
 
 `src/lib/auth/permissions.ts` es la fuente de verdad. `withPermission()`

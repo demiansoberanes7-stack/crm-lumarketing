@@ -1,67 +1,48 @@
+import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import {
+  type OrganizationMetadata,
+  readOrganizationMetadata,
+  updateOrganizationMetadata,
+} from "@/server/organization-metadata";
 import { matchesSegment, type SegmentDefinition, type SegmentRow } from "@/lib/segments";
 
 const KEY = "savedSegments";
 
-function parseMetadata(metadata: string | null): Record<string, unknown> {
-  if (!metadata) return {};
-  try {
-    const parsed = JSON.parse(metadata) as unknown;
-    return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
-export async function getSavedSegments(organizationId: string): Promise<SegmentDefinition[]> {
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  const saved = parseMetadata(rows[0]?.metadata ?? null)[KEY];
+function savedSegments(metadata: OrganizationMetadata | null): SegmentDefinition[] {
+  const saved = metadata?.[KEY];
   if (!Array.isArray(saved)) return [];
   return saved.filter((item): item is SegmentDefinition =>
     typeof item === "object" && item !== null && typeof item.name === "string" && Array.isArray(item.rules)
   );
 }
 
-export async function saveSegment(organizationId: string, definition: SegmentDefinition): Promise<SegmentDefinition> {
-  const saved = await getSavedSegments(organizationId);
-  const id = definition.id ?? `seg_${Date.now().toString(36)}`;
+export async function getSavedSegments(organizationId: string): Promise<SegmentDefinition[]> {
+  return savedSegments(await readOrganizationMetadata(organizationId));
+}
+
+const MAX_SEGMENTS = 50;
+
+/** Devuelve `null` si ya no caben más: antes el número 51 se perdía en silencio. */
+export async function saveSegment(organizationId: string, definition: SegmentDefinition): Promise<SegmentDefinition | null> {
+  const id = definition.id ?? `seg_${randomBytes(6).toString("hex")}`;
   const next = { ...definition, id };
-  const index = saved.findIndex((item) => item.id === id);
-  if (index >= 0) saved[index] = next;
-  else saved.push(next);
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  const meta = parseMetadata(rows[0]?.metadata ?? null);
-  meta[KEY] = saved.slice(0, 50);
-  await db
-    .update(schema.organization)
-    .set({ metadata: JSON.stringify(meta) })
-    .where(eq(schema.organization.id, organizationId));
-  return next;
+  return updateOrganizationMetadata(organizationId, (meta) => {
+    const saved = savedSegments(meta);
+    const index = saved.findIndex((item) => item.id === id);
+    if (index >= 0) saved[index] = next;
+    else if (saved.length >= MAX_SEGMENTS) return null;
+    else saved.push(next);
+    meta[KEY] = saved;
+    return next;
+  });
 }
 
 export async function deleteSegment(organizationId: string, id: string): Promise<void> {
-  const saved = await getSavedSegments(organizationId);
-  const meta = parseMetadata((await getDb()
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1))[0]?.metadata ?? null);
-  meta[KEY] = saved.filter((item) => item.id !== id);
-  await getDb()
-    .update(schema.organization)
-    .set({ metadata: JSON.stringify(meta) })
-    .where(eq(schema.organization.id, organizationId));
+  await updateOrganizationMetadata(organizationId, (meta) => {
+    meta[KEY] = savedSegments(meta).filter((item) => item.id !== id);
+  });
 }
 
 export async function listSegmentRows(organizationId: string, entity: SegmentDefinition["entity"]): Promise<SegmentRow[]> {

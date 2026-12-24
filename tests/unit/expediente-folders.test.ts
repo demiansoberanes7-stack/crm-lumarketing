@@ -19,7 +19,7 @@ describe("carpetas de expedientes", () => {
     expect(route).toContain('let safeFolder = ""');
     expect(client).toContain('form.append("folder", folder);');
     expect(client).toContain('activeFolder ?? ""');
-    expect(client).toContain('doc.folder === "General"');
+    expect(client).toContain("!folderPaths.includes(doc.folder)");
     expect(client).not.toContain("<select");
   });
 
@@ -28,7 +28,7 @@ describe("carpetas de expedientes", () => {
     const folders = readFileSync(path.join(RAIZ, "src", "server", "expedientes", "folders.ts"), "utf8");
     expect(route).toContain("export const DELETE");
     expect(folders).toContain("set({ folder: parentPath })");
-    expect(folders).toContain("like(schema.expedienteDocumento.folder, descendantPrefix)");
+    expect(folders).toContain("eq(schema.expedienteDocumento.folder, folder.path)");
     expect(folders).toContain("scoped(\n        schema.expedienteFolder.organizationId");
   });
 

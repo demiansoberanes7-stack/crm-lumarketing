@@ -131,7 +131,7 @@ function BranchDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/40 p-4 sm:items-center"
       onClick={onClose}
     >
       <div
@@ -184,6 +184,7 @@ function BranchDialog({
               Teléfono
             </label>
             <Input
+              type="tel"
               value={form.phone}
               onChange={(event) => setForm({ ...form, phone: event.target.value })}
               placeholder="Teléfono de la sucursal"

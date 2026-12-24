@@ -10,18 +10,20 @@ import {
   FlaskConical,
   FolderKanban,
   FolderOpen,
-  Handshake,
   Kanban,
-  LayoutDashboard,
+  Layers,
   Mail,
+  Megaphone,
   MessagesSquare,
   Package,
+  PieChart,
   Settings,
   Sparkles,
   Store,
   Workflow,
   ListTodo,
   Truck,
+  UserSearch,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -194,10 +196,10 @@ const SECTION_ORDER: NavSectionId[] = [
 ];
 
 export const NAV: NavItem[] = [
-  { href: "/inicio", label: "Inicio", icon: Bot, section: "home" },
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, section: "home" },
+  { href: "/inicio", label: "Inicio", icon: Sparkles, section: "home" },
+  { href: "/dashboard", label: "Dashboard", icon: PieChart, section: "home" },
   { href: "/inbox", label: "Bandeja", icon: MessagesSquare, badge: true, section: "operacion" },
-  { href: "/segmentos", label: "Segmentos", icon: Sparkles, section: "operacion" },
+  { href: "/segmentos", label: "Segmentos", icon: Layers, section: "operacion" },
   { href: "/automations", label: "IA y Automatización", icon: Workflow, section: "operacion" },
   { href: "/pipeline", label: "Pipeline", icon: Kanban, section: "operacion" },
   /**
@@ -207,11 +209,12 @@ export const NAV: NavItem[] = [
    * trabajo —atender y automatizar la conversación—, no en Ajustes.
    */
   { href: "/agent", label: "Agente IA", icon: Bot, section: "operacion", ownerOnly: true },
+  { href: "/prospectos", label: "Prospectos", icon: UserSearch, section: "operacion" },
   { href: "/contacts", label: "Clientes", icon: Users, section: "operacion" },
   { href: "/quotes", label: "Cotizador", icon: FileText, section: "comercial" },
   { href: "/catalog", label: "Inventario", icon: Package, section: "comercial" },
   { href: "/modulo-insumos", label: "Insumos", icon: Beaker, section: "comercial" },
-  { href: "/ofertas", label: "Ofertas", icon: Handshake, section: "comercial" },
+  { href: "/volantes", label: "Volantes", icon: Megaphone, section: "comercial" },
   { href: "/branches", label: "Sucursales", icon: Store, section: "comercial" },
   { href: "/balance", label: "Crédito y Balance", icon: DollarSign, section: "comercial" },
   { href: "/tareas", label: "Tareas", icon: ListTodo, taskBadge: "pending", section: "trabajo" },

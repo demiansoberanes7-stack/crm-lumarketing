@@ -85,14 +85,14 @@ export function SendProductDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4"
+      className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-lg border bg-card p-5 shadow-xl"
+        className="sheet w-full max-w-md rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-1 font-semibold">Enviar producto</h3>
+        <h3 className="sheet-head mb-1 font-semibold">Enviar producto</h3>
         <div className="mb-4 space-y-1 text-sm">
           <p className="text-muted-foreground">
             {sent
@@ -103,7 +103,7 @@ export function SendProductDialog({
         </div>
 
         {sent ? (
-          <div className="flex justify-end">
+          <div className="sheet-foot flex justify-end">
             <Button onClick={onClose}>Cerrar</Button>
           </div>
         ) : (
@@ -158,7 +158,7 @@ export function SendProductDialog({
               </div>
             )}
             {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
-            <div className="mt-4 flex justify-end gap-2">
+            <div className="sheet-foot mt-4 flex justify-end gap-2">
               <Button variant="ghost" onClick={onClose}>
                 Cancelar
               </Button>

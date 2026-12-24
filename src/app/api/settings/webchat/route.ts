@@ -3,8 +3,8 @@ import { parseBody, withOwner } from "@/lib/api";
 import { getEnv } from "@/lib/env";
 import { webchatSnippet, type WebchatSettings } from "@/lib/webchat";
 import {
-  ensureWebchatKey,
   getWebchatSettings,
+  newWebchatKey,
   saveWebchatSettings,
 } from "@/server/webchat/settings";
 
@@ -22,7 +22,7 @@ export const GET = withOwner(async (session) => {
   // sin obligar al dueño a «guardar» antes de poder copiarlo.
   const settings =
     stored.publicKey === ""
-      ? await saveWebchatSettings(session.organizationId, ensureWebchatKey(stored))
+      ? await saveWebchatSettings(session.organizationId, stored)
       : stored;
   return Response.json({
     settings,
@@ -45,7 +45,7 @@ export const PUT = withOwner(async (session, req: Request) => {
   const current = await getWebchatSettings(session.organizationId);
   const next: WebchatSettings = {
     enabled: body.data.enabled,
-    publicKey: body.data.rotateKey ? "" : current.publicKey,
+    publicKey: body.data.rotateKey ? newWebchatKey() : current.publicKey,
     allowedOrigins: body.data.allowedOrigins ?? current.allowedOrigins,
     title: body.data.title || current.title,
     welcome: body.data.welcome || current.welcome,

@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, lt, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
 import { processInboundWebhookEvent } from "@/server/webhooks/inbound-dispatch";
+import { schemaIsComplete } from "@/server/schema-state";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
 
@@ -36,6 +37,11 @@ const HEARTBEAT_MS = 30_000;
 const MAX_ATTEMPTS = 8;
 const MAX_BACKOFF_MS = 5 * 60_000;
 const TERMINAL_RETENTION_MS = 30 * 24 * 60 * 60_000;
+/**
+ * Los fallidos guardan el único ejemplar de un mensaje que nunca entró a la
+ * bandeja: se conservan un año para poder reprocesarlos, no 30 días.
+ */
+const FAILED_RETENTION_MS = 365 * 24 * 60 * 60_000;
 const PRUNE_INTERVAL_MS = 24 * 60 * 60_000;
 
 const INBOUND_SCHEMA_TTL_MS = 60_000;
@@ -96,6 +102,7 @@ async function runInboundSchemaDdl(): Promise<void> {
 }
 
 export async function ensureInboundSchema(): Promise<void> {
+  if (schemaIsComplete()) return;
   const fresh = inboundSchemaReady && Date.now() - inboundSchemaCheckedAt < INBOUND_SCHEMA_TTL_MS;
   if (fresh) return inboundSchemaReady!;
   inboundSchemaReady = runInboundSchemaDdl()
@@ -115,7 +122,23 @@ const workerState = globalThis as typeof globalThis & {
   __inboundWebhookTick?: boolean;
   __inboundWebhookPausedForTest?: boolean;
   __inboundWebhookPrunedAt?: number;
+  /** Llegó un evento mientras el ciclo corría: hay que dar otra vuelta. */
+  __inboundWebhookAgain?: boolean;
 };
+
+/**
+ * Procesa el evento recién guardado sin esperar al siguiente sondeo. El sondeo
+ * sigue siendo la garantía: esto solo adelanta el caso normal, y no hace nada
+ * si el worker no está corriendo.
+ */
+function wakeInboundWebhookWorker(): void {
+  if (!workerState.__inboundWebhookPoll) return;
+  if (workerState.__inboundWebhookTick) {
+    workerState.__inboundWebhookAgain = true;
+    return;
+  }
+  setImmediate(() => void runInboundWebhookWorkerOnce());
+}
 
 export function inboundWebhookEventKey(
   provider: InboundWebhookProvider,
@@ -171,7 +194,10 @@ export async function enqueueInboundWebhook(
       ],
     })
     .returning({ id: schema.inboundWebhookEvent.id });
-  if (inserted) return { persisted: true, duplicate: false };
+  if (inserted) {
+    wakeInboundWebhookWorker();
+    return { persisted: true, duplicate: false };
+  }
 
   const [existing] = await db
     .select({ id: schema.inboundWebhookEvent.id })
@@ -200,46 +226,27 @@ function retryDelay(attempt: number): number {
 /** @internal Exposed for deterministic lease/concurrency tests. */
 export async function claimInboundWebhookEvent(now: Date): Promise<InboundEventRow | null> {
   const db = getDb();
-  return db.transaction(async (tx) => {
-    const [candidate] = await tx
-      .select()
-      .from(schema.inboundWebhookEvent)
-      .where(
-        and(
-          eq(schema.inboundWebhookEvent.status, "pending"),
-          lte(schema.inboundWebhookEvent.runAt, now),
-          or(
-            isNull(schema.inboundWebhookEvent.lockedUntil),
-            lte(schema.inboundWebhookEvent.lockedUntil, now)
-          )
-        )
-      )
-      .orderBy(asc(schema.inboundWebhookEvent.runAt), asc(schema.inboundWebhookEvent.receivedAt))
-      .for("update", { skipLocked: true })
-      .limit(1);
-    if (!candidate) return null;
-
-    const lockToken = randomUUID();
-    const [claimed] = await tx
-      .update(schema.inboundWebhookEvent)
-      .set({
-        lockToken,
-        lockedUntil: new Date(now.getTime() + LEASE_MS),
-        attempts: sql`${schema.inboundWebhookEvent.attempts} + 1`,
-      })
-      .where(
-        and(
-          scoped(
-            schema.inboundWebhookEvent.organizationId,
-            candidate.organizationId,
-            eq(schema.inboundWebhookEvent.id, candidate.id)
-          ),
-          eq(schema.inboundWebhookEvent.status, "pending")
-        )
-      )
-      .returning();
-    return (claimed as InboundEventRow | undefined) ?? null;
-  });
+  // Elegir y reclamar en UNA sentencia: antes eran cuatro viajes a la base
+  // (begin, select, update, commit) por cada mensaje que entra.
+  const event = schema.inboundWebhookEvent;
+  const at = sql.param(now, event.runAt);
+  const candidate = sql`(
+    select ${event.id} from ${event}
+    where ${event.status} = 'pending' and ${event.runAt} <= ${at}
+      and (${event.lockedUntil} is null or ${event.lockedUntil} <= ${at})
+    order by ${event.runAt}, ${event.receivedAt}
+    limit 1 for update skip locked
+  )`;
+  const [claimed] = await db
+    .update(schema.inboundWebhookEvent)
+    .set({
+      lockToken: randomUUID(),
+      lockedUntil: new Date(now.getTime() + LEASE_MS),
+      attempts: sql`${schema.inboundWebhookEvent.attempts} + 1`,
+    })
+    .where(eq(schema.inboundWebhookEvent.id, candidate))
+    .returning();
+  return claimed ?? null;
 }
 
 async function renewLease(event: InboundEventRow): Promise<void> {
@@ -315,7 +322,8 @@ async function finishFailed(event: InboundEventRow, error: unknown): Promise<boo
 
 async function pruneTerminalEvents(now: Date): Promise<void> {
   const db = getDb();
-  const cutoff = new Date(now.getTime() - TERMINAL_RETENTION_MS);
+  const processedCutoff = new Date(now.getTime() - TERMINAL_RETENTION_MS);
+  const failedCutoff = new Date(now.getTime() - FAILED_RETENTION_MS);
   // This maintenance query only enumerates tenant ids; each delete is scoped.
   const organizations = await db
     .select({ id: schema.organization.id })
@@ -327,8 +335,16 @@ async function pruneTerminalEvents(now: Date): Promise<void> {
         scoped(
           schema.inboundWebhookEvent.organizationId,
           organization.id,
-          inArray(schema.inboundWebhookEvent.status, ["processed", "failed"]),
-          lt(schema.inboundWebhookEvent.receivedAt, cutoff)
+          or(
+            and(
+              eq(schema.inboundWebhookEvent.status, "processed"),
+              lt(schema.inboundWebhookEvent.receivedAt, processedCutoff)
+            ),
+            and(
+              eq(schema.inboundWebhookEvent.status, "failed"),
+              lt(schema.inboundWebhookEvent.receivedAt, failedCutoff)
+            )
+          )
         )
       );
   }
@@ -419,6 +435,10 @@ export async function runInboundWebhookWorkerOnce(
     return result;
   } finally {
     workerState.__inboundWebhookTick = false;
+    if (workerState.__inboundWebhookAgain) {
+      workerState.__inboundWebhookAgain = false;
+      wakeInboundWebhookWorker();
+    }
   }
 }
 

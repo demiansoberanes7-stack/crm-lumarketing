@@ -65,7 +65,7 @@ const putSchema = z.object({
   instructions: z.string().max(8000).nullable().optional(),
   escalationRules: z.string().max(4000).nullable().optional(),
   greeting: z.string().max(1000).nullable().optional(),
-  pipelineKeywords: z.string().max(2000).nullable().optional(),
+  pipelineKeywords: z.string().max(8000).nullable().optional(),
   fichaFields: z.array(z.object({
     key: z.string().regex(AGENT_FICHA_KEY_PATTERN, "La clave debe empezar con letra y contener solo minúsculas, números o _ (máximo 40 caracteres)"),
     label: z.string().trim().min(1).max(60),

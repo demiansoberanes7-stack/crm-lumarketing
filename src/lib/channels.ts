@@ -103,27 +103,6 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
   webchat: "Chat del sitio",
 };
 
-/**
- * Qué hay que poner en el despliegue para encender cada canal, o null si no
- * hace falta nada. La Bandeja lo usa para explicar un canal apagado en lugar
- * de esconderlo sin decir por qué: ver la bandeja vacía sin saber que existe
- * una variable pendiente es lo que hace pensar que el canal «no sirve».
- *
- * Vive aquí, y no en la pantalla de Conexiones, porque la Bandeja también
- * necesita el texto y duplicarlo garantizaba que un día dijeran cosas
- * distintas.
- */
-export const CHANNEL_ACTIVATION: Record<Channel, string | null> = {
-  whatsapp: null,
-  instagram: null,
-  messenger: null,
-  tiktok: "CHANNELS=whatsapp,instagram,messenger,tiktok,comments,mercado_libre",
-  google_business: "GOOGLE_BUSINESS=on",
-  comments: "CHANNELS=whatsapp,instagram,messenger,tiktok,comments,mercado_libre",
-  mercado_libre: "CHANNELS=whatsapp,instagram,messenger,tiktok,comments,mercado_libre",
-  webchat: null,
-};
-
 export function isChannel(value: string): value is Channel {
   return (CHANNEL_ORDER as readonly string[]).includes(value);
 }

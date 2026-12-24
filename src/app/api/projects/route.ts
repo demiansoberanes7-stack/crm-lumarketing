@@ -1,5 +1,6 @@
 import { advisorId, canAccess, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, intParam, parseBody, withAuth } from "@/lib/api";
 import { listProjects, createProject } from "@/server/projects/service";
 import { projectErrorResponse } from "@/server/projects/errors";
@@ -54,6 +55,11 @@ export const POST = withAuth(async (session, req: Request) => {
   if (body.data.quoteId && !(await canAccess(session, "quote", body.data.quoteId))) {
     return apiError(422, "invalid_quote", "La cotización no existe o no está asignada a ti.");
   }
+  const tooLong = textOverLimit([
+    { label: "El nombre del proyecto", value: body.data.name, max: PDF_TEXT_LIMITS.projectName },
+    { label: "La descripción", value: body.data.notas, max: PDF_TEXT_LIMITS.projectDescription },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
   try {
   const id = await createProject(session.organizationId, {
     name: body.data.name,

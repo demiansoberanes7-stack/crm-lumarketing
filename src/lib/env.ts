@@ -76,7 +76,6 @@ const envSchema = z.object({
   GOOGLE_DRIVE_BASE_URL: z.string().url().default("https://www.googleapis.com"),
   GOOGLE_SHEETS_BASE_URL: z.string().url().default("https://sheets.googleapis.com"),
   ALLOW_SIGNUP: z.string().optional(),
-  AGENT_COALESCE_MS: z.coerce.number().int().min(0).default(6000),
   WA_MOCK_ENABLED: z.string().optional(),
   // API key de un cerebro externo que conduzca la conversación por /api/bot/*.
   // Sin ella, toda esa superficie responde 401.

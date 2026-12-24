@@ -147,3 +147,20 @@ export async function deleteMessengerCredentials(
 export function tokenLast4(token: string): string {
   return token.slice(-4);
 }
+
+/** Cambia solo el secreto de firma del webhook, sin tocar el token. */
+export async function setMessengerWebhookSecret(
+  organizationId: string,
+  webhookSecret: string
+): Promise<void> {
+  await getDb()
+    .update(schema.messengerCredentials)
+    .set({ webhookSecret: sealSecret(webhookSecret), updatedAt: new Date() })
+    .where(eq(schema.messengerCredentials.organizationId, organizationId));
+}
+
+/** Todas las conexiones de la instancia: solo para emparejar una misma llave de Zernio. */
+export async function listAllMessengerCredentials(): Promise<MessengerCredentials[]> {
+  const rows = await getDb().select().from(schema.messengerCredentials);
+  return rows.map(toCredentials).filter((c): c is MessengerCredentials => c !== null);
+}

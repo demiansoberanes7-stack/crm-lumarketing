@@ -73,16 +73,16 @@ export function NewLeadDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-label={`Agregar ${lowerNoun}`}
     >
       <form
         onSubmit={(event) => void submit(event)}
-        className="my-auto max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-lg border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop"
+        className="sheet my-auto max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-lg border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop"
       >
-        <h3 className="font-semibold">Agregar {lowerNoun}</h3>
+        <h3 className="sheet-head font-semibold">Agregar {lowerNoun}</h3>
 
         <div className="mt-4">
           <ContactPicker value={contactId} onChange={setContactId} />
@@ -131,7 +131,7 @@ export function NewLeadDialog({
           </p>
         )}
 
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="sheet-foot mt-5 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>

@@ -1,97 +1,149 @@
-.lumark-inventory{display:grid;align-items:stretch;gap:var(--lm-gap,24px);font-family:var(--lm-font,inherit);font-size:var(--lm-size,16px)}
-.lumark-inventory .lumark-card__title,.lumark-property .lumark-property__title,.lumark-property .lumark-property__description h2,.lumark-property .lumark-property__specs h2,.lumark-inventory .lumark-related-title{font-family:var(--lm-title-font,"Poppins",sans-serif)!important;color:var(--lm-title-color,var(--lm-primary,#0f3d3e))}
-.lumark-inventory.lumark-cols-1{grid-template-columns:1fr}.lumark-inventory.lumark-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.lumark-inventory.lumark-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.lumark-inventory.lumark-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.lumark-inventory.lumark-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}.lumark-inventory.lumark-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}
-.lumark-card{display:flex;min-width:0;min-height:100%;flex-direction:column;overflow:hidden;border:1px solid #e7e9ed;border-radius:var(--lm-radius,16px);background:#fff;color:#17202b;box-shadow:var(--lm-shadow,0 8px 28px rgba(18,30,48,.09));transition:transform .2s ease,box-shadow .2s ease}
-.lumark-card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(18,30,48,.14)}
-.lumark-card__media{position:relative;flex:none;aspect-ratio:var(--lm-ratio,4/3);overflow:hidden;background:#eef1f4}
-.lumark-card__media-link{display:block;width:100%;height:100%}
+/* Catálogo público, ficha y formulario. Los colores y medidas salen de la pestaña
+   Diseño (--lm-*) y el acomodo depende del ancho del contenedor, no del de la
+   ventana: el mismo shortcode cabe en una página completa o en una columna. */
+.lumark-catalog{container-type:inline-size;box-sizing:border-box;color:var(--lm-text,#55524b);font-family:var(--lm-font,inherit);font-size:var(--lm-size,15px);line-height:1.55;text-align:left}
+.lumark-catalog *,.lumark-catalog *::before,.lumark-catalog *::after,.lumark-form,.lumark-form *{box-sizing:border-box}
+.lumark-catalog :is(h1,h2,h3,p,ul,dl,dd,figure),.lumark-form :is(h2,p){margin:0;padding:0;max-width:none}
+.lumark-catalog [hidden],.lumark-form [hidden]{display:none!important}
+.lumark-catalog :is(a,button,input,select,textarea):focus-visible,.lumark-form :is(a,button,input,select,textarea):focus-visible{outline:3px solid var(--lm-secondary,#c9a24b);outline-offset:2px}
+.lumark-catalog svg,.lumark-button svg{width:1.35em;height:1.35em;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+.lumark-catalog :is(.lumark-card__title,.lumark-property__title,.lumark-related-title,.lumark-property__description h2,.lumark-property__specs h2),.lumark-form .lumark-form__title{color:var(--lm-title-color,var(--lm-primary,#111));font-family:var(--lm-title-font,"Poppins",sans-serif)}
+
+.lumark-button,.lumark-card__link{display:inline-flex;min-height:48px;align-items:center;justify-content:center;gap:9px;border:0;border-radius:calc(var(--lm-radius,16px)*.7);background:var(--lm-primary,#111);padding:11px 20px;color:var(--lm-button-text,var(--lm-secondary,#b98a4b));font:inherit;font-weight:650;line-height:1.25;text-align:center;text-decoration:none;cursor:pointer;transition:filter .2s ease,transform .2s ease}
+:is(.lumark-button,.lumark-card__link):is(:hover,:focus){color:var(--lm-button-text,var(--lm-secondary,#b98a4b));filter:brightness(1.3);text-decoration:none}
+:is(.lumark-button,.lumark-card__link):active{transform:scale(.985)}
+.lumark-button[aria-busy=true]{opacity:.65;cursor:wait}
+
+/* Buscador */
+.lumark-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end;gap:14px;margin:0;border:1px solid #e9e5dc;border-radius:var(--lm-radius,16px);background:#fff;padding:18px;box-shadow:var(--lm-shadow,0 2px 12px rgba(0,0,0,.08))}
+.lumark-filters label{display:grid;gap:6px;min-width:0;margin:0;color:var(--lm-title-color,#111);font-size:.84em;font-weight:600}
+.lumark-filters__search{grid-column:span 2}
+.lumark-filters__box{position:relative;display:block}
+.lumark-filters__box svg{position:absolute;top:50%;left:13px;color:var(--lm-secondary,#c9a24b);transform:translateY(-50%);pointer-events:none}
+.lumark-catalog .lumark-filters :is(input[type=search],select),.lumark-form :is(input:not([type=checkbox]),select,textarea){width:100%;min-width:0;max-width:none;min-height:48px;margin:0;border:1px solid #d8d3c7;border-radius:calc(var(--lm-radius,16px)*.6);background-color:#fff;padding:10px 13px;color:#22201c;font:inherit;font-size:16px;font-weight:400;line-height:1.4;box-shadow:none}
+.lumark-catalog .lumark-filters__box input[type=search]{padding-left:42px}
+.lumark-catalog .lumark-filters select,.lumark-form select{padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2355524b' stroke-width='1.7'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 13px center;text-overflow:ellipsis;appearance:none}
+.lumark-results{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;margin:18px 2px 0;font-size:.95em}
+.lumark-results strong{color:var(--lm-title-color,#111)}
+.lumark-results a{color:var(--lm-title-color,#111);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.lumark-filters~:is(.lumark-inventory,.lumark-empty){margin-top:18px}
+
+/* Tarjetas: tantas columnas como quepan, hasta las que pide el shortcode. */
+.lumark-inventory{--lm-cols:3;--lm-track:calc((100% - (var(--lm-cols) - 1)*var(--lm-gap,24px))/var(--lm-cols));display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(255px,var(--lm-track))),1fr));align-items:stretch;gap:var(--lm-gap,24px)}
+.lumark-inventory.lumark-cols-1{--lm-cols:1}.lumark-inventory.lumark-cols-2{--lm-cols:2}.lumark-inventory.lumark-cols-4{--lm-cols:4}.lumark-inventory.lumark-cols-5{--lm-cols:5}.lumark-inventory.lumark-cols-6{--lm-cols:6}
+.lumark-card{display:flex;min-width:0;flex-direction:column;overflow:hidden;border:1px solid #ebe7de;border-radius:var(--lm-radius,16px);background:#fff;box-shadow:var(--lm-shadow,0 2px 12px rgba(0,0,0,.08));transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.lumark-card:hover{border-color:var(--lm-secondary,#c9a24b);box-shadow:0 18px 40px rgba(20,17,10,.14);transform:translateY(-4px)}
+.lumark-card__media{position:relative;flex:none;overflow:hidden;aspect-ratio:var(--lm-ratio,4/3);background:#f1eee7}
 .lumark-card__carousel{position:absolute;inset:0}
-.lumark-card__carousel .lumark-card__media-link{height:100%}
-.lumark-card__carousel .lumark-carousel__arrow{width:36px;height:36px;font-size:24px}
-.lumark-card__carousel .lumark-carousel__arrow--prev{left:10px}.lumark-card__carousel .lumark-carousel__arrow--next{right:10px}
-.lumark-card__carousel .lumark-carousel__counter{right:10px;bottom:10px;padding:4px 8px}
-.lumark-card__slides{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
-.lumark-card__image{display:block;width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
-.lumark-card:hover .lumark-card__image{transform:scale(1.025)}
-.lumark-card__placeholder,.lumark-gallery__placeholder{display:flex;width:100%;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(145deg,#edf1f3,#e5eaee);color:#73808c;font-size:.9em}
-.lumark-card__placeholder span:first-child,.lumark-gallery__placeholder span:first-child{font-size:2.2em;line-height:1;color:#aab4bd}
-.lumark-card__badges{position:absolute;top:14px;left:14px;right:14px;display:flex;flex-wrap:wrap;gap:7px}
-.lumark-badge{display:inline-flex;align-items:center;border-radius:999px;background:var(--lm-primary,#0f3d3e);padding:5px 10px;color:#fff;font-size:.72em;font-weight:700;letter-spacing:.02em;text-transform:capitalize}
-.lumark-badge--soft{background:rgba(255,255,255,.94);color:#26343e;backdrop-filter:blur(8px)}
-.lumark-badge--status{margin-left:auto;background:rgba(255,255,255,.94);color:#26343e;backdrop-filter:blur(8px)}
-.lumark-card__body{display:flex;flex:1;flex-direction:column;gap:10px;padding:clamp(16px,2vw,22px)}
-.lumark-card__title{display:-webkit-box;overflow:hidden;margin:0;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:clamp(1.1em,1.5vw,1.35em);font-weight:700;line-height:1.3;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.lumark-card__media-link{display:block;width:100%;height:100%}
+.lumark-catalog .lumark-card__image{display:block;width:100%;height:100%;max-width:none;border-radius:0;object-fit:cover;transition:transform .5s ease}
+.lumark-card:hover .lumark-card__image{transform:scale(1.04)}
+.lumark-card__placeholder,.lumark-gallery__placeholder{display:flex;width:100%;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(145deg,#f5f2eb,#e9e4d9);color:#7b7466;font-size:.88em}
+:is(.lumark-card__placeholder,.lumark-gallery__placeholder) svg{width:38px;height:38px;color:var(--lm-secondary,#c9a24b);stroke-width:1.2}
+.lumark-card__slides{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.lumark-card__badges{position:absolute;top:13px;right:13px;left:13px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.lumark-badge{display:inline-flex;align-items:center;border-radius:999px;background:var(--lm-primary,#111);padding:5px 12px;color:var(--lm-button-text,var(--lm-secondary,#b98a4b));font-size:.76em;font-weight:650;letter-spacing:.02em;line-height:1.4}
+.lumark-badge--soft{background:rgba(255,255,255,.95);color:#22201c}
+.lumark-card__body{display:flex;flex:1;flex-direction:column;gap:9px;padding:19px}
+.lumark-catalog .lumark-card__price{color:var(--lm-price,#8a6516);font-size:1.5em;font-weight:750;letter-spacing:-.025em;line-height:1.2}
+.lumark-card__price small,.lumark-property__price small{font-size:.55em;font-weight:600;letter-spacing:.02em}
+.lumark-card__price.is-pending{font-size:1.15em}
 .lumark-card__title-link{color:inherit;text-decoration:none}
-.lumark-card__title-link:hover{color:var(--lm-primary,#0f3d3e);text-decoration:underline;text-underline-offset:3px}
-.lumark-card__description{display:-webkit-box;overflow:hidden;margin:0;color:var(--lm-text,#5b6670);line-height:1.6;-webkit-box-orient:vertical;-webkit-line-clamp:3}
-.lumark-card__location{display:flex;align-items:center;gap:6px;margin:0;color:var(--lm-text,#5b6670);font-size:.92em}
-.lumark-card__location span{color:var(--lm-secondary,#b98a4b);font-size:1.2em}
-.lumark-card__price{margin:0;color:var(--lm-price,#9a7134);font-size:1.55em;font-weight:800;letter-spacing:-.025em}
-.lumark-card__highlights{display:flex;flex-wrap:wrap;gap:7px;margin:0;padding:0;list-style:none}
-.lumark-card__highlights li{display:flex;align-items:baseline;gap:4px;border-radius:999px;background:#f4f6f7;padding:7px 11px;color:var(--lm-text,#5b6670);font-size:.84em}
-.lumark-card__highlights strong{color:var(--lm-text,#26313b);font-weight:700}
-.lumark-card__property-stats{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin:2px 0 0;padding:0;list-style:none;color:#46566e}
-.lumark-card__property-stats li{display:inline-flex;align-items:center;gap:7px;font-size:1.05em;line-height:1.35}
-.lumark-card__property-stats svg{width:24px;height:24px;flex:none;fill:none;stroke:var(--lm-secondary,#b98a4b);stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
-.lumark-card__property-stats strong{font-weight:500}
-.lumark-card__availability{display:flex;align-items:center;gap:7px;margin:0;color:var(--lm-text,#5b6670);font-size:.95em}
+.lumark-catalog .lumark-card__title{display:-webkit-box;overflow:hidden;font-size:1.13em;font-weight:650;line-height:1.35;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.lumark-card__title-link:hover .lumark-card__title{text-decoration:underline;text-decoration-color:var(--lm-secondary,#c9a24b);text-underline-offset:4px}
+.lumark-card__location{display:flex;align-items:flex-start;gap:6px;font-size:.93em}
+.lumark-card__location svg{color:var(--lm-secondary,#c9a24b)}
+.lumark-card__description{display:-webkit-box;overflow:hidden;font-size:.93em;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.lumark-card__property-stats{display:flex;flex-wrap:wrap;gap:9px 16px;margin-top:3px!important;padding-top:13px!important;border-top:1px solid #efebe3;list-style:none}
+.lumark-card__property-stats li{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:.92em}
+.lumark-card__property-stats svg{color:var(--lm-secondary,#c9a24b)}
+.lumark-card__property-stats strong{color:var(--lm-title-color,#111);font-weight:650}
+.lumark-card__highlights{display:flex;flex-wrap:wrap;gap:7px;list-style:none}
+.lumark-card__highlights li{display:flex;flex-wrap:wrap;gap:0 5px;margin:0;border-radius:9px;background:#f7f4ed;padding:6px 11px;font-size:.84em}
+.lumark-card__highlights strong{color:var(--lm-title-color,#111);font-weight:600}
+.lumark-card__availability{display:flex;align-items:center;gap:7px;font-size:.88em}
 .lumark-card__availability.is-available span{color:#258451}.lumark-card__availability.is-pending span{color:#c68b25}.lumark-card__availability.is-unavailable span{color:#c44545}
-.lumark-card__field{margin:0;color:var(--lm-text,#5b6670);font-size:.9em;line-height:1.45}
-.lumark-card__label{color:var(--lm-secondary,#b98a4b);font-weight:700}
-.lumark-card__link{display:inline-flex;min-height:52px;align-items:center;justify-content:center;align-self:stretch;margin-top:auto;border:0;border-radius:var(--lm-radius,12px);background:var(--lm-primary,#0f3d3e);padding:12px 16px;color:var(--lm-button-text,var(--lm-secondary,#b98a4b));text-align:center;text-decoration:underline;text-underline-offset:3px;font-size:1.05em;font-weight:750;transition:filter .2s ease,transform .2s ease}
-.lumark-card__link:hover{filter:brightness(1.12);color:var(--lm-button-text,var(--lm-secondary,#b98a4b));transform:translateY(-1px)}
-.lumark-filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:0 0 20px;border:1px solid #e7e9ed;border-radius:14px;background:#fff;padding:16px}
-.lumark-filters label{display:grid;gap:5px;color:#53606b;font-size:.85em;font-weight:600}
-.lumark-filters input,.lumark-filters select{min-height:40px;border:1px solid #d8dde2;border-radius:8px;background:#fff;padding:7px 10px;color:#24313a;font:inherit}
-.lumark-filters button{min-height:40px;border:0;border-radius:8px;background:var(--lm-primary,#0f3d3e);padding:8px 16px;color:#fff;font:inherit;font-weight:700;cursor:pointer}
-.lumark-pagination{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
-.lumark-pagination a{display:grid;min-width:38px;height:38px;place-items:center;border:1px solid #e0e4e8;border-radius:8px;color:var(--lm-primary,#0f3d3e);text-decoration:none}
-.lumark-property{display:grid;max-width:1240px;grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr);align-items:start;gap:clamp(24px,4vw,56px);margin:clamp(24px,5vw,64px) auto;border:1px solid #e7e9ed;border-radius:20px;background:#fff;padding:clamp(18px,3vw,36px);color:#26313b;box-shadow:0 12px 38px rgba(18,30,48,.1)}
-.lumark-property__content{display:flex;min-width:0;flex-direction:column;gap:18px}
-.lumark-property__badges{display:flex;flex-wrap:wrap;gap:8px}
-.lumark-property__title{margin:0;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:clamp(1.8em,3.2vw,2.7em);font-weight:800;line-height:1.12;letter-spacing:-.035em}
-.lumark-property__price{margin:0;color:var(--lm-price,#9a7134);font-size:clamp(1.4em,2.3vw,2em);font-weight:800}
-.lumark-property__description h2,.lumark-property__specs h2{margin:0 0 10px;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:1.1em;font-weight:750}
-.lumark-property__description p{margin:0;color:var(--lm-text,#596673);line-height:1.75;white-space:normal}
-.lumark-property__field{margin:0;color:var(--lm-text,#596673);line-height:1.5}
-.lumark-property__field strong{color:var(--lm-text,#293742)}
-.lumark-property__specs dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
-.lumark-property__specs dl>div{display:flex;min-width:0;flex-direction:column;gap:4px;border-radius:10px;background:#f5f7f8;padding:12px}
-.lumark-property__specs dt{color:#73808a;font-size:.78em;font-weight:600}
-.lumark-property__specs dd{overflow-wrap:anywhere;margin:0;color:var(--lm-text,#26343e);font-weight:700}
+.lumark-card__actions{display:flex;gap:9px;margin-top:auto;padding-top:8px}
+.lumark-card__link{flex:1}
+.lumark-card__contact{display:grid;flex:0 0 48px;height:48px;place-items:center;border:1px solid #d8d3c7;border-radius:calc(var(--lm-radius,16px)*.7);background:#fff;color:var(--lm-title-color,#111);transition:background .2s ease,border-color .2s ease}
+.lumark-card__contact:hover{border-color:var(--lm-secondary,#c9a24b);background:#f7f4ed;color:var(--lm-title-color,#111)}
+
+.lumark-empty{display:grid;justify-items:center;gap:10px;border:1px dashed #d8d3c7;border-radius:var(--lm-radius,16px);background:#fff;padding:48px 20px;text-align:center}
+.lumark-empty>svg{width:36px;height:36px;color:var(--lm-secondary,#c9a24b)}
+.lumark-empty strong{color:var(--lm-title-color,#111);font-size:1.2em}
+.lumark-empty .lumark-button{margin-top:8px}
+.lumark-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;margin-top:32px}
+.lumark-pagination a{display:grid;min-width:44px;height:44px;place-items:center;border:1px solid #ddd8cc;border-radius:12px;background:#fff;color:var(--lm-title-color,#111);font-weight:600;text-decoration:none}
+.lumark-pagination a:hover{border-color:var(--lm-secondary,#c9a24b)}
+.lumark-pagination a[aria-current]{border-color:var(--lm-primary,#111);background:var(--lm-primary,#111);color:var(--lm-button-text,var(--lm-secondary,#b98a4b))}
+.lumark-error{border:1px solid #edc2bd;border-radius:12px;background:#fff6f5;padding:14px 16px;color:#8a2b23}
+
+/* Fotos */
 .lumark-carousel{min-width:0}
-.lumark-carousel__stage{position:relative;overflow:hidden;aspect-ratio:var(--lm-ratio,4/3);border-radius:16px;background:#eef1f4}
-.lumark-carousel__main{display:block;width:100%;height:100%;object-fit:cover}
-.lumark-carousel__arrow{position:absolute;top:50%;display:grid;width:44px;height:44px;transform:translateY(-50%);place-items:center;border:0;border-radius:50%;background:rgba(12,20,28,.68);color:#fff;font-size:30px;line-height:1;cursor:pointer;backdrop-filter:blur(8px)}
-.lumark-carousel__arrow:hover{background:rgba(12,20,28,.9)}
-.lumark-carousel__arrow--prev{left:14px}.lumark-carousel__arrow--next{right:14px}
-.lumark-carousel__counter{position:absolute;right:14px;bottom:14px;border-radius:999px;background:rgba(12,20,28,.7);padding:6px 10px;color:#fff;font-size:.8em;font-weight:700}
-.lumark-carousel__thumbs{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding:2px 1px 8px}
-.lumark-carousel__thumb{flex:none;width:76px;height:58px;overflow:hidden;border:2px solid transparent;border-radius:9px;background:#eef1f4;padding:0;cursor:pointer}
-.lumark-carousel__thumb[aria-pressed="true"]{border-color:var(--lm-primary,#0f3d3e)}
-.lumark-carousel__thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.lumark-gallery--empty{aspect-ratio:4/3;overflow:hidden;border-radius:16px}
-.lumark-property .lumark-card__highlights{gap:9px}
-.lumark-property .lumark-card__highlights li{font-size:.92em;padding:9px 13px}
-.lumark-related-title{grid-column:1/-1;margin:18px 0 0;color:var(--lm-title-color,var(--lm-primary,#0f3d3e));font-size:1.4em}
-.lumark-error{border:1px solid #edc2bd;border-radius:10px;background:#fff6f5;padding:14px;color:#8a2b23}
-@media(max-width:900px){.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:repeat(2,minmax(0,1fr))}.lumark-property{grid-template-columns:1fr}}
-@media(max-width:600px){.lumark-inventory.lumark-cols-2,.lumark-inventory.lumark-cols-3,.lumark-inventory.lumark-cols-4,.lumark-inventory.lumark-cols-5,.lumark-inventory.lumark-cols-6{grid-template-columns:1fr}.lumark-property{margin:20px auto;padding:14px}.lumark-property__specs dl{grid-template-columns:1fr 1fr}.lumark-card__body{padding:16px}}
-.lumark-panel{max-width:960px;margin:0 auto;padding:24px;background:#f8f8fa;border:1px solid #e5e7eb;border-radius:16px;font-family:"Poppins",system-ui,sans-serif;color:#111827}
-.lumark-panel h2,.lumark-panel h3{color:#111827;font-weight:700}
-.lumark-panel h2{margin:0 0 4px;font-size:1.5em}
-.lumark-panel h3{margin:24px 0 8px;font-size:1.05em}
-.lumark-panel p{color:#4b5563;line-height:1.6}
-.lumark-panel__head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
-.lumark-panel__button{display:inline-block;padding:11px 18px;border-radius:10px;background:#374151;color:#fff;text-decoration:none;font-weight:600}
-.lumark-panel__link{border:0;background:none;color:#374151;text-decoration:underline;cursor:pointer;font:inherit}
-.lumark-panel__metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:18px}
-.lumark-panel__metrics>div{display:grid;gap:6px;padding:14px;background:#fff;border:1px solid #e5e7eb;border-radius:12px}
-.lumark-panel__metrics span{font-size:.78em;color:#6b7280}
-.lumark-panel__metrics strong{font-size:1.45em;color:#111827}
-.lumark-panel__list{margin:0;padding:0;list-style:none;background:#fff;border:1px solid #e5e7eb;border-radius:12px}
-.lumark-panel__list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;border-bottom:1px solid #f0f0f3;font-size:.9em}
-.lumark-panel__list li:last-child{border-bottom:0}
-.lumark-panel__list small{color:#9ca3af}
-.lumark-panel__empty{margin:0;color:#9ca3af;font-size:.9em}
-.lumark-panel__error{border:1px solid #edc2bd;border-radius:10px;background:#fff6f5;padding:12px;color:#8a2b23}
+.lumark-carousel__stage{position:relative;overflow:hidden;aspect-ratio:3/2;border-radius:var(--lm-radius,16px);background:#f1eee7}
+.lumark-catalog .lumark-carousel__main{display:block;width:100%;height:100%;max-width:none;border-radius:0;object-fit:cover}
+.lumark-carousel__arrow{position:absolute;top:50%;display:grid;width:44px;height:44px;margin:0;padding:0 0 3px;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.94);color:#111;font:400 27px/1 system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.18);cursor:pointer;transform:translateY(-50%)}
+.lumark-carousel__arrow:hover{background:#fff;color:#111}
+.lumark-carousel__arrow--prev{left:12px}.lumark-carousel__arrow--next{right:12px}
+.lumark-carousel__counter{position:absolute;right:12px;bottom:12px;border-radius:999px;background:rgba(17,17,17,.75);padding:4px 11px;color:#fff;font-size:.78em;font-weight:600}
+.lumark-carousel__thumbs{display:flex;gap:9px;overflow-x:auto;margin-top:11px;padding:3px 3px 8px;scrollbar-width:thin}
+.lumark-carousel__thumb{flex:none;width:86px;height:64px;overflow:hidden;margin:0;border:2px solid transparent;border-radius:11px;background:#f1eee7;padding:0;cursor:pointer;opacity:.72}
+.lumark-carousel__thumb:hover{opacity:1}
+.lumark-carousel__thumb[aria-pressed="true"]{border-color:var(--lm-secondary,#c9a24b);opacity:1}
+.lumark-catalog .lumark-carousel__thumb img{display:block;width:100%;height:100%;max-width:none;object-fit:cover}
+.lumark-gallery--empty{overflow:hidden;aspect-ratio:3/2;border-radius:var(--lm-radius,16px)}
+@media (hover:hover) and (pointer:fine){
+  .lumark-card__carousel .lumark-carousel__arrow{opacity:0;transition:opacity .2s ease}
+  .lumark-card:hover .lumark-carousel__arrow,.lumark-card__carousel .lumark-carousel__arrow:focus-visible{opacity:1}
+}
+
+/* Ficha */
+.lumark-property__back{display:inline-flex;align-items:center;gap:8px;margin-bottom:18px;color:var(--lm-title-color,#111);font-weight:600;text-decoration:none}
+.lumark-property__back:hover{color:var(--lm-title-color,#111);text-decoration:underline;text-underline-offset:4px}
+.lumark-property{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);grid-template-rows:auto 1fr;align-items:start;gap:clamp(22px,3cqi,40px)}
+.lumark-property__aside{position:sticky;top:calc(var(--wp-admin--admin-bar--height,0px) + 20px);display:grid;grid-row:1/span 2;grid-column:2;gap:18px}
+.lumark-property__summary,.lumark-form{border:1px solid #ebe7de;border-radius:var(--lm-radius,16px);background:#fff;padding:24px;box-shadow:var(--lm-shadow,0 2px 12px rgba(0,0,0,.08))}
+.lumark-property__summary{display:grid;gap:13px}
+.lumark-property__badges{display:flex;flex-wrap:wrap;gap:7px}
+.lumark-property__badges .lumark-badge--soft{background:#f7f4ed}
+.lumark-catalog .lumark-property__title{overflow-wrap:anywhere;font-size:clamp(1.5em,3cqi,2em);font-weight:700;letter-spacing:-.025em;line-height:1.2}
+.lumark-catalog .lumark-property__price{color:var(--lm-price,#8a6516);font-size:clamp(1.6em,3.2cqi,2.1em);font-weight:750;letter-spacing:-.03em;line-height:1.15}
+.lumark-property__content{display:grid;grid-column:1;gap:30px;min-width:0}
+.lumark-catalog :is(.lumark-property__description,.lumark-property__specs) h2,.lumark-catalog .lumark-related-title{margin-bottom:14px;font-size:1.3em;font-weight:700;letter-spacing:-.015em;line-height:1.3}
+.lumark-property__description p{line-height:1.8}
+.lumark-property__specs dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr));gap:0 26px}
+.lumark-property__specs dl>div{display:flex;min-width:0;align-items:baseline;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid #ebe7de}
+.lumark-property__specs dt{font-size:.92em;font-weight:400}
+.lumark-property__specs dd{overflow-wrap:anywhere;color:var(--lm-title-color,#111);font-weight:600;text-align:right}
+.lumark-catalog .lumark-related-title{margin-top:48px}
+
+/* Formulario */
+.lumark-form{display:grid;gap:15px;margin:0;color:var(--lm-text,#55524b);font-family:var(--lm-font,inherit);font-size:var(--lm-size,15px);line-height:1.5;text-align:left}
+.lumark-form .lumark-form__title{font-size:1.35em;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.lumark-form .lumark-form__lead{margin-top:-8px;font-size:.95em}
+.lumark-form__field{display:grid;gap:6px;min-width:0;margin:0;color:var(--lm-title-color,#111);font-size:.92em;font-weight:600}
+.lumark-form textarea{min-height:92px;resize:vertical}
+.lumark-form__consent{display:flex;align-items:flex-start;gap:10px;margin:0;font-size:.92em;cursor:pointer}
+.lumark-form__consent input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:var(--lm-primary,#111)}
+.lumark-form__consent a{color:var(--lm-title-color,#111);text-decoration:underline;text-underline-offset:3px}
+.lumark-form__trap{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lumark-form__status:empty{display:none}
+.lumark-form__status{border-radius:11px;background:#e9f6ee;padding:13px 15px;color:#1d6240;font-weight:550}
+.lumark-form__status.is-error{background:#fdefed;color:#8a2b23}
+.lumark-form__status a{display:block;margin-top:7px;color:inherit;font-weight:700}
+.lumark-catalog--form{max-width:560px;margin-right:auto;margin-left:auto}
+
+@container (max-width:860px){
+  .lumark-property{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  .lumark-property__aside{display:contents}
+  .lumark-property__summary{order:1}
+  .lumark-property__content{order:2}
+  .lumark-property .lumark-form{order:3}
+}
+@container (max-width:520px){
+  .lumark-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px}
+  .lumark-filters>:is(.lumark-filters__search,button){grid-column:1/-1}
+  .lumark-card__body{padding:16px}
+  .lumark-property__summary,.lumark-property .lumark-form{padding:18px}
+}
+@media (prefers-reduced-motion:reduce){.lumark-catalog *,.lumark-catalog *::before{transition:none!important}.lumark-card:hover,.lumark-card:hover .lumark-card__image{transform:none}}

@@ -33,7 +33,7 @@ import { CONNECT_INVENTORY_TYPES, connectCatalogCategory } from "@/lib/connect/c
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 
 export const dynamic = "force-dynamic";
-const LUMARK_CONNECT_PLUGIN_VERSION = "3.1.0";
+const LUMARK_CONNECT_PLUGIN_VERSION = "3.2.0";
 
 const createSchema = z.object({
   siteUrl: z.string().min(3).max(1024),
@@ -178,13 +178,15 @@ export const GET = withPermission("settings:access", async (session) => {
     description: "Un plugin para publicar inventario y mostrar el panel CRM por usuario en WordPress.",
     requiresWordPress: "6.4+",
     requiresPHP: "8.1+",
-    updatedAt: "2026-12-17",
+    updatedAt: "2026-12-23",
     sizeBytes: zipBytes?.length ?? 0,
     sha256: zipBytes ? createHash("sha256").update(zipBytes).digest("hex") : null,
     downloadUrl: `/plugin/lumark-connect.zip?v=${LUMARK_CONNECT_PLUGIN_VERSION}`,
     changelog: [
+      "Botones del panel que crean prospectos, tareas y ofertas en el CRM",
+      "Formulario de prospectos para la web y catálogo rediseñado",
       "Plugin unificado WordPress Panel CRM; conserva el protocolo y los shortcodes anteriores",
-      "Una clave personal lmkp1 conecta el panel por rol y el inventario de solo lectura",
+      "Una clave personal lmkp1 conecta el panel por rol y el inventario",
       "Webhooks autorregistrados y sincronización WP-Cron",
       "Panel progresivo y personalización visual",
     ],
@@ -328,6 +330,11 @@ export const PATCH = withPermission("settings:access", async (session, req: Requ
       await getDb().update(schema.connectApiKey).set({ permissions: [...new Set([...(current.permissions ?? []), "webhook.receive"])] })
         .where(scoped(schema.connectApiKey.organizationId, session.organizationId, eq(schema.connectApiKey.integrationId, current.id)));
     }
+  }
+  if (d.permissions) {
+    // La clave nunca puede más que la integración; al cambiar una, cambia la otra.
+    await getDb().update(schema.connectApiKey).set({ permissions: normalizePermissions(d.permissions) })
+      .where(scoped(schema.connectApiKey.organizationId, session.organizationId, eq(schema.connectApiKey.integrationId, current.id)));
   }
   await getDb().update(schema.connectIntegration).set(set)
     .where(scoped(schema.connectIntegration.organizationId, session.organizationId, eq(schema.connectIntegration.id, current.id)));

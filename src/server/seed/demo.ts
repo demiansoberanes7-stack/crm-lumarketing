@@ -408,15 +408,41 @@ export async function seedDemo(
   return { contacts: DEMO_CONTACTS.length, kbEntries: DEMO_KB.length };
 }
 
-/** true si la organización aún no tiene datos de dominio (para el botón). */
+/**
+ * true si la demo no pisaría nada. Cuenta también lo que el negocio ya le
+ * enseñó al agente: con la bandeja vacía (p. ej. tras una limpieza de datos),
+ * mirar solo los contactos borraba su conocimiento y le ponía a su agente el
+ * tono de la ferretería de ejemplo.
+ */
 export async function isDomainEmpty(
   db: Db,
   organizationId: string
 ): Promise<boolean> {
-  const rows = await db
-    .select({ id: schema.contact.id })
-    .from(schema.contact)
-    .where(eq(schema.contact.organizationId, organizationId))
-    .limit(1);
-  return rows.length === 0;
+  const [contacts, entries, profiles] = await Promise.all([
+    db
+      .select({ id: schema.contact.id })
+      .from(schema.contact)
+      .where(eq(schema.contact.organizationId, organizationId))
+      .limit(1),
+    db
+      .select({ id: schema.kbEntry.id })
+      .from(schema.kbEntry)
+      .where(eq(schema.kbEntry.organizationId, organizationId))
+      .limit(1),
+    db
+      .select({
+        tone: schema.agentProfile.tone,
+        instructions: schema.agentProfile.instructions,
+        greeting: schema.agentProfile.greeting,
+      })
+      .from(schema.agentProfile)
+      .where(eq(schema.agentProfile.organizationId, organizationId))
+      .limit(1),
+  ]);
+  const profile = profiles[0];
+  return (
+    contacts.length === 0 &&
+    entries.length === 0 &&
+    !(profile?.tone || profile?.instructions || profile?.greeting)
+  );
 }

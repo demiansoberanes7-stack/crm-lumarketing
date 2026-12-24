@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { resolveMediaFile } from "@/server/media-path";
 
 export const PAGE_W = 595.28;
@@ -14,18 +14,48 @@ export function pdfHeaderRuleY(leftContentBottom: number, rightContentBottom: nu
 
 export const money = (cents: number, currency = "MXN") => new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(cents / 100);
 
-/** Limpia saltos/caracteres fuera del rango Helvetica (guiones → ASCII). */
+/** Limpia saltos/caracteres fuera del rango Helvetica (guiones y comillas → ASCII). */
 export function clean(s: string): string {
-  return s.replace(/[\r\n\t]/g, " ").replace(/[–—]/g, "-").replace(/[^ -ÿ]/g, "?");
+  return s
+    .normalize("NFC")
+    .replace(/[\r\n\t]/g, " ")
+    .replace(/[–—•]/g, "-")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/…/g, "...")
+    .replace(/[^\x20-\x7e\xa0-\xff]/gu, "?");
 }
 
-/** Parte un texto en líneas que caben en `maxWidth`. */
-export function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
+const charWidths = new WeakMap<PDFFont, Map<string, number>>();
+
+/**
+ * Ancho con el que el texto queda impreso. `widthOfTextAtSize` descuenta el
+ * ajuste entre pares de letras («TA», «11»), pero pdf-lib no lo aplica al
+ * dibujar: lo medido salía hasta 4 pt más angosto que lo impreso.
+ */
+export function textWidth(font: PDFFont, text: string, size: number): number {
+  let widths = charWidths.get(font);
+  if (!widths) charWidths.set(font, (widths = new Map()));
+  let total = 0;
+  for (const char of text) {
+    let width = widths.get(char);
+    if (width === undefined) widths.set(char, (width = font.widthOfTextAtSize(char, 1000)));
+    total += width;
+  }
+  return (total * size) / 1000;
+}
+
+/**
+ * Parte un texto en líneas que caben en `maxWidth`. Limpia antes de medir:
+ * pdf-lib lanza al medir un emoji o un salto de línea, y eso tiraba el PDF.
+ */
+export function wrapText(raw: string, font: PDFFont, size: number, maxWidth: number): string[] {
+  const text = clean(raw);
   const lines: string[] = [];
   let current = "";
   for (const word of text.split(" ")) {
     const joined = current ? `${current} ${word}` : word;
-    if (font.widthOfTextAtSize(joined, size) <= maxWidth) {
+    if (textWidth(font, joined, size) <= maxWidth) {
       current = joined;
       continue;
     }
@@ -34,19 +64,89 @@ export function wrapText(text: string, font: PDFFont, size: number, maxWidth: nu
     // sobresaliendo de la columna o fuera del margen derecho.
     if (current) lines.push(current);
     current = "";
-    let buffer = "";
-    for (const char of Array.from(word)) {
-      if (buffer && font.widthOfTextAtSize(buffer + char, size) > maxWidth) {
-        lines.push(buffer);
-        buffer = char;
-      } else {
-        buffer += char;
+    // Primero tras un guion o una diagonal («CONSTRUCTORA-» / «DESARROLLO»);
+    // letra por letra solo si el pedazo tampoco cabe.
+    for (const piece of word.split(/(?<=[-/_@])/)) {
+      if (textWidth(font, current + piece, size) <= maxWidth) {
+        current += piece;
+        continue;
+      }
+      if (current) lines.push(current);
+      current = "";
+      for (const char of piece) {
+        if (current && textWidth(font, current + char, size) > maxWidth) {
+          lines.push(current);
+          current = char;
+        } else {
+          current += char;
+        }
       }
     }
-    current = buffer;
   }
   if (current) lines.push(current);
   return lines.length ? lines : [""];
+}
+
+/** Igual que `wrapText`, pero respeta los párrafos que escribió la persona. */
+export function wrapParagraphs(raw: string, font: PDFFont, size: number, maxWidth: number): string[] {
+  return raw
+    .split(/\r?\n/)
+    .filter((paragraph) => paragraph.trim())
+    .flatMap((paragraph) => wrapText(paragraph.trim(), font, size, maxWidth));
+}
+
+/**
+ * Encoge `size` hasta que `text` quepa en `maxLines` renglones de `maxWidth`.
+ * Solo si ni en `minSize` cabe se corta el último renglón con "...".
+ */
+export function fitLines(
+  font: PDFFont,
+  text: string,
+  size: number,
+  maxWidth: number,
+  maxLines: number,
+  minSize = 5
+): { size: number; lines: string[]; cut: boolean } {
+  let s = size;
+  let lines = wrapText(text, font, s, maxWidth);
+  while (lines.length > maxLines && s > minSize) {
+    s = Math.max(minSize, s - 0.5);
+    lines = wrapText(text, font, s, maxWidth);
+  }
+  if (lines.length <= maxLines) return { size: s, lines, cut: false };
+  const kept = lines.slice(0, maxLines);
+  let last = kept[maxLines - 1]!;
+  while (last.length > 1 && textWidth(font, `${last}...`, s) > maxWidth) last = last.slice(0, -1);
+  kept[maxLines - 1] = `${last.trimEnd()}...`;
+  return { size: s, lines: kept, cut: true };
+}
+
+/** Cuántos renglones de `heights` caben, de arriba abajo, en `available`. */
+export function linesThatFit(heights: readonly number[], available: number): number {
+  let used = 0;
+  let count = 0;
+  for (const height of heights) {
+    if (used + height > available) break;
+    used += height;
+    count += 1;
+  }
+  return count;
+}
+
+/** Datos del negocio al pie: hasta tres renglones dentro del margen inferior. */
+export function drawFooterInfo(
+  page: PDFPage,
+  font: PDFFont,
+  text: string,
+  box: { x: number; y: number; maxWidth: number; color: RGB; size?: number }
+): void {
+  const fitted = fitLines(font, text, box.size ?? 8, box.maxWidth, 1, 6.5);
+  const { size, lines } = fitted.cut
+    ? fitLines(font, text, 6.5, box.maxWidth, 3, 4.5)
+    : fitted;
+  lines.forEach((line, index) => {
+    page.drawText(line, { x: box.x, y: box.y - index * (size + 1.5), size, font, color: box.color });
+  });
 }
 
 /**
@@ -64,10 +164,10 @@ export function fitText(
   minSize = 5
 ): { size: number; text: string } {
   let s = size;
-  while (s > minSize && font.widthOfTextAtSize(text, s) > maxWidth) s -= 0.5;
-  if (font.widthOfTextAtSize(text, s) <= maxWidth) return { size: s, text };
+  while (s > minSize && textWidth(font, text, s) > maxWidth) s -= 0.5;
+  if (textWidth(font, text, s) <= maxWidth) return { size: s, text };
   let cut = text;
-  while (cut.length > 1 && font.widthOfTextAtSize(`${cut}...`, s) > maxWidth) cut = cut.slice(0, -1);
+  while (cut.length > 1 && textWidth(font, `${cut}...`, s) > maxWidth) cut = cut.slice(0, -1);
   return { size: s, text: `${cut}...` };
 }
 
@@ -148,7 +248,7 @@ export async function reportPdf(title: string, lines: string[]): Promise<Uint8Ar
     for (const paragraph of source.split("\n")) {
       let buffer = "";
       for (const char of clean(paragraph)) {
-        if (regular.widthOfTextAtSize(buffer + char, 10) > 510) { line(buffer); buffer = ""; }
+        if (textWidth(regular, buffer + char, 10) > 510) { line(buffer); buffer = ""; }
         buffer += char;
       }
       line(buffer);

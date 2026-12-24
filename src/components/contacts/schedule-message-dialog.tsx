@@ -108,11 +108,11 @@ export function ScheduleMessageDialog({
 
   if (ok) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
+      <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
         <div
           role="dialog"
           aria-label="Mensaje programado"
-          className="w-full max-w-sm rounded-lg border bg-card p-5 text-center shadow-xl"
+          className="sheet w-full max-w-sm rounded-lg border bg-card p-5 text-center shadow-xl"
           onClick={(e) => e.stopPropagation()}
         >
           <CalendarClock className="mx-auto mb-3 h-8 w-8 text-success" />
@@ -142,14 +142,14 @@ export function ScheduleMessageDialog({
     : "00:00";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-label={`Programar mensaje a ${contact.name}`}
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
+        className="sheet max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="sheet-head mb-4 flex items-start justify-between gap-3">
           <div>
             <h3 className="font-semibold">Programar mensaje</h3>
             <p className="text-sm text-muted-foreground">
@@ -272,7 +272,7 @@ export function ScheduleMessageDialog({
 
         {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
 
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="sheet-foot mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button
             disabled={!contentReady || !date || !time || saving}

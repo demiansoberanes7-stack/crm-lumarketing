@@ -67,6 +67,8 @@ export function GoogleBusinessClient() {
       const data = await connRes.json().catch(() => null) as { connection: Connection } | null;
       setConnection(data?.connection ?? null);
       if (data?.connection) setClientId(data.connection.clientId);
+    } else {
+      setMessage({ ok: false, text: "No se pudo leer la conexión guardada. Recarga la página antes de volver a pegar las credenciales." });
     }
     if (locRes?.ok) {
       const data = await locRes.json().catch(() => null) as { locations: LocationRow[]; reviews: ReviewRow[] } | null;
@@ -118,7 +120,12 @@ export function GoogleBusinessClient() {
   }
 
   async function handleDisconnect() {
-    await fetch("/api/settings/google-business", { method: "DELETE" }).catch(() => null);
+    if (!window.confirm("¿Desconectar Google Business? Dejarán de llegar reseñas nuevas a la Bandeja.")) return;
+    const res = await fetch("/api/settings/google-business", { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) {
+      setMessage({ ok: false, text: "No se pudo desconectar. La conexión sigue activa." });
+      return;
+    }
     setConnection(null);
     setMessage({ ok: true, text: "Conexión eliminada." });
   }

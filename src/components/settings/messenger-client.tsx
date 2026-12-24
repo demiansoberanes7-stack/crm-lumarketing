@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ZernioSignatureCard } from "@/components/settings/zernio-signature-card";
 import { cn } from "@/lib/utils";
 
 /**
@@ -123,7 +124,6 @@ const HELP: Record<Source, { title: string; items: string[] }> = {
       "La página se vincula en el panel de Zernio, no desde Zorro Tech. Copia de ahí el accountId de la cuenta de Facebook conectada.",
       "La API key se crea en Zernio → Settings → API Keys y se muestra una sola vez (empieza con sk_).",
       "El mismo webhook de Zernio entrega Instagram, WhatsApp y X si esas cuentas están conectadas; Zorro Tech filtra por plataforma y solo ingiere lo de Facebook aquí.",
-      "El secreto del webhook es opcional pero recomendado: con él se verifica la firma de cada entrega.",
     ],
   },
   meta: {
@@ -144,7 +144,6 @@ export function MessengerClient() {
   const [pageId, setPageId] = useState("");
   const [accountRef, setAccountRef] = useState("");
   const [token, setToken] = useState("");
-  const [webhookSecret, setWebhookSecret] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -228,7 +227,6 @@ export function MessengerClient() {
         pageId: pageId.trim() || null,
         accountRef: accountRef.trim() || null,
         token: token.trim(),
-        webhookSecret: webhookSecret.trim() || null,
       }),
     }).catch(() => null);
     setSaving(false);
@@ -243,7 +241,6 @@ export function MessengerClient() {
     }
     const data = (await res.json()) as { pageName?: string | null };
     setToken("");
-    setWebhookSecret("");
     setSaved(data.pageName ? `Página conectada: ${data.pageName}` : "Conexión guardada");
     void refetch();
     // Guardar la conexión no sirve de nada si Zernio entrega a otra dirección:
@@ -264,8 +261,12 @@ export function MessengerClient() {
   if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
 
   const help = HELP[source];
+  // El token guardado sirve mientras no cambie la cuenta.
+  const keepsToken =
+    connection?.source === source &&
+    (source === "zernio" ? connection.accountRef === accountRef.trim() : connection.pageId === pageId.trim());
   const canSave =
-    token.trim().length > 0 &&
+    (keepsToken || token.trim().length > 0) &&
     (source === "zernio" ? accountRef.trim().length > 0 : pageId.trim().length > 0);
 
   return (
@@ -376,23 +377,10 @@ export function MessengerClient() {
                 type="password"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder={source === "zernio" ? "sk_…" : "EAAG…"}
+                placeholder={keepsToken ? `Guardado ····${connection?.tokenLast4}; vacío para conservarlo` : source === "zernio" ? "sk_…" : "EAAG…"}
                 autoComplete="off"
               />
             </div>
-            {source === "zernio" && (
-              <div className="space-y-1.5">
-                <Label htmlFor="fb-secret">Secreto del webhook (opcional)</Label>
-                <Input
-                  id="fb-secret"
-                  type="password"
-                  value={webhookSecret}
-                  onChange={(e) => setWebhookSecret(e.target.value)}
-                  placeholder="el mismo que pusiste en Zernio"
-                  autoComplete="off"
-                />
-              </div>
-            )}
           </div>
 
           {error && (
@@ -417,6 +405,8 @@ export function MessengerClient() {
         </CardContent>
       </Card>
 
+      {source === "zernio" && connection?.source === "zernio" && <ZernioSignatureCard key={connection.accountRef} />}
+
       {webhook?.messengerUrl && (
         <Card>
           <CardHeader>
@@ -426,8 +416,7 @@ export function MessengerClient() {
                 <>
                   Zorro Tech registra este endpoint en tu cuenta de Zernio al
                   guardar la conexión, con los eventos{" "}
-                  <code>message.received</code> y <code>comment.received</code>, y
-                  el secreto de arriba si lo pusiste. Abajo puedes comprobar que
+                  <code>message.received</code> y <code>comment.received</code>. Abajo puedes comprobar que
                   quedó bien.
                 </>
               ) : (
@@ -473,12 +462,12 @@ export function MessengerClient() {
             <p className="flex items-start gap-2 text-xs text-text-2">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {source === "zernio"
-                ? "Con secreto configurado, cada entrega se verifica con su firma HMAC; sin él, la protección es el segmento secreto de la URL."
+                ? "No compartas esta URL: lleva una clave de acceso. Activa la firma para que además se compruebe cada mensaje."
                 : webhook.signatureLayer
                   ? "Cada entrega se verifica con la firma del App Secret de tu app."
                   : "Define META_APP_SECRET en la instancia para que además se verifique la firma de cada entrega."}
             </p>
-            {webhook.signatureWarning && (
+            {source === "meta" && webhook.signatureWarning && (
               <p role="alert" className="text-xs text-destructive">{webhook.signatureWarning}</p>
             )}
           </CardContent>

@@ -2,6 +2,9 @@
 if (!defined('ABSPATH')) exit;
 
 final class Wppc_Shortcodes {
+    /** Alta => vista donde aparece el registro nuevo. */
+    private const CREATED = ['lead' => 'prospectos', 'task' => 'tareas', 'offer' => 'comercial', 'form' => 'formularios'];
+
     public static function instance(): self {
         static $instance = null;
         if (!$instance) $instance = new self();
@@ -11,11 +14,15 @@ final class Wppc_Shortcodes {
     private function __construct() {
         add_shortcode('wppc_panel', [$this, 'panel']);
         add_shortcode('lumark_panel', [$this, 'panel']);
+        add_action('wp_ajax_wppc_create', [$this, 'create']);
+        add_action('wp_ajax_wppc_form', [$this, 'save_form']);
     }
 
     public static function assets(): void {
         wp_enqueue_style('wppc-poppins', 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap', [], null);
         wp_enqueue_style('wppc-panel', LUMARK_CONNECT_URL . 'assets/wppc-panel.css', [], LUMARK_CONNECT_VERSION);
+        // La vista previa del formulario usa los mismos estilos que ve el visitante.
+        wp_enqueue_style('lumark-connect', LUMARK_CONNECT_URL . 'assets/lumark-connect.css', [], LUMARK_CONNECT_VERSION);
         wp_enqueue_script('wppc-panel', LUMARK_CONNECT_URL . 'assets/wppc-panel.js', [], LUMARK_CONNECT_VERSION, true);
     }
 
@@ -36,9 +43,59 @@ final class Wppc_Shortcodes {
         return (new Wppc_Panel_View($result['body'], $userId, $notice))->render($view);
     }
 
+    private static function verify(): int {
+        $userId = get_current_user_id();
+        if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['wppc_nonce'] ?? '')), 'wppc_panel_' . $userId)) {
+            wp_send_json_error(['message' => __('La página estuvo abierta mucho tiempo. Recárgala e inténtalo de nuevo.', 'wordpress-panel-crm')]);
+        }
+        return $userId;
+    }
+
+    /** Botones del panel: crea el prospecto, la tarea o la oferta en el CRM. */
+    public function create(): void {
+        $userId = self::verify();
+        $kind = sanitize_key(wp_unslash($_POST['kind'] ?? ''));
+        $fields = [
+            'lead' => ['name', 'phone', 'email', 'propertyId', 'assignedUserId', 'notes'],
+            'task' => ['title', 'description', 'assigneeId', 'priority', 'dueDate'],
+            'offer' => ['contactId', 'propertyId', 'message'],
+        ][$kind] ?? null;
+        if (!$fields) wp_send_json_error(['message' => __('Acción no válida.', 'wordpress-panel-crm')]);
+        $payload = ['action' => $kind];
+        foreach ($fields as $field) {
+            $value = wp_unslash($_POST[$field] ?? '');
+            $payload[$field] = is_scalar($value) ? sanitize_textarea_field((string) $value) : '';
+        }
+        $result = Wppc_Client::create($userId, $payload);
+        if (!$result['ok']) wp_send_json_error(['message' => $result['message']]);
+        wp_send_json_success(['view' => self::CREATED[$kind], 'done' => $kind]);
+    }
+
+    /** Configura el formulario público: exige administrar el sitio y el CRM. */
+    public function save_form(): void {
+        $userId = self::verify();
+        if (!current_user_can('manage_options')) wp_send_json_error(['message' => __('Solo un administrador del sitio puede cambiar el formulario.', 'wordpress-panel-crm')]);
+        $connectionId = Wppc_Client::connection_id($userId);
+        if ($connectionId === '') wp_send_json_error(['message' => __('Solo un administrador del CRM puede cambiar el formulario.', 'wordpress-panel-crm')]);
+        Lumark_Connect_Form::save(wp_unslash($_POST), $connectionId);
+        wp_send_json_success(['view' => self::CREATED['form'], 'done' => 'form']);
+    }
+
+    /** Aviso tras un alta: el texto sale de esta lista, nunca de la dirección. */
+    private static function done(): array {
+        $done = sanitize_key(wp_unslash($_GET['wppc_done'] ?? ''));
+        $message = [
+            'lead' => __('El prospecto quedó registrado en el CRM.', 'wordpress-panel-crm'),
+            'task' => __('La tarea quedó registrada en el CRM.', 'wordpress-panel-crm'),
+            'offer' => __('La oferta quedó registrada en el CRM.', 'wordpress-panel-crm'),
+            'form' => __('El formulario quedó guardado.', 'wordpress-panel-crm'),
+        ][$done] ?? '';
+        return $message === '' ? ['', 'inicio'] : [self::notice($message), self::CREATED[$done]];
+    }
+
     /** @return array{0:string,1:string} Aviso y vista con la que abre el panel. */
     private function handle(int $userId): array {
-        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST' || !isset($_POST['wppc_action'])) return ['', 'inicio'];
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST' || !isset($_POST['wppc_action'])) return self::done();
         $nonce = sanitize_text_field(wp_unslash($_POST['wppc_nonce'] ?? ''));
         if (!wp_verify_nonce($nonce, 'wppc_panel_' . $userId)) {
             return [self::notice(__('La solicitud venció. Recarga la página e inténtalo de nuevo.', 'wordpress-panel-crm'), false), 'inicio'];

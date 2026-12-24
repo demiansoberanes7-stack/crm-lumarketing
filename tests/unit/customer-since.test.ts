@@ -102,7 +102,7 @@ describe("cliente persistente al ganar una oportunidad", () => {
     expect(result).toMatchObject({ ok: true, changed: true });
     expect(state.updates).toContainEqual({
       table: "contact",
-      values: { customerSince: occurredAt, updatedAt: expect.any(Date) },
+      values: { customerSince: occurredAt, customerStatus: expect.anything(), updatedAt: expect.any(Date) },
     });
     expect(state.stageEvents[0]).toMatchObject({ toStageKind: "won", contactId: "contact_1" });
   });

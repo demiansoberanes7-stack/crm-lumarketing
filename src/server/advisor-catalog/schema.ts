@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 let ready: Promise<void> | null = null;
 
@@ -8,6 +9,7 @@ let ready: Promise<void> | null = null;
  * `scripts/migrate.mjs`. Las migraciones siguen siendo la fuente de verdad.
  */
 export function ensureAdvisorCatalogSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb() as ReturnType<typeof getDb> & {

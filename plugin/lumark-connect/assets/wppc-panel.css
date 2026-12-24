@@ -190,12 +190,40 @@
 .wppc-app .wppc-notice{margin-bottom:17px;padding:11px 15px;border-radius:12px;color:var(--wppc-green);background:var(--wppc-green-bg);font-size:12px}
 .wppc-app .wppc-notice--error{color:var(--wppc-red);background:var(--wppc-red-bg)}
 
+.wppc-app .wppc-form{display:grid;gap:13px;margin:16px 0 0}
+.wppc-app .wppc-field{display:grid;gap:6px;min-width:0;margin:0;color:var(--wppc-text);font-size:12px;font-weight:600}
+.wppc-app .wppc-field small{color:var(--wppc-text-3);font-size:11px;font-weight:400}
+.wppc-app .wppc-field :is(input,select,textarea){width:100%;min-width:0;max-width:none;min-height:42px;margin:0;padding:9px 12px;border:1px solid var(--wppc-border-strong);border-radius:12px;color:var(--wppc-text);background:var(--wppc-surface);font-size:13px;font-weight:400;line-height:1.45}
+.wppc-app .wppc-field select{height:42px;padding-right:32px;background:var(--wppc-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%239ca3af' stroke-width='1.5'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center;text-overflow:ellipsis;appearance:none}
+.wppc-app .wppc-field textarea{resize:vertical}
+.wppc-app .wppc-field :is(input,select,textarea):focus-visible{outline:2px solid var(--wppc-primary);outline-offset:1px}
+.wppc-field-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.wppc-app .wppc-form .wppc-notice{margin:0}
+.wppc-app .wppc-button[aria-busy=true]{opacity:.6;cursor:wait}
+.wppc-app .wppc-dialog{width:min(100% - 24px,500px);max-height:calc(100dvh - 24px);margin:auto;padding:22px;overflow-y:auto;border:1px solid var(--wppc-border);border-radius:20px;color:var(--wppc-text);background:var(--wppc-surface);box-shadow:var(--wppc-shadow-md)}
+.wppc-app .wppc-dialog::backdrop{background:rgba(10,14,22,.55)}
+.wppc-dialog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.wppc-app .wppc-dialog-heading h2{color:var(--wppc-text);font-size:21px;font-weight:800;letter-spacing:-.04em;line-height:1.25}
+.wppc-app .wppc-dialog-close{display:grid;flex:none;width:36px;height:36px;padding:0;place-items:center;border:0;border-radius:10px;color:var(--wppc-text-2);background:var(--wppc-tint);font-size:20px;line-height:1;cursor:pointer}
+.wppc-app .wppc-dialog-intro{margin-top:10px;color:var(--wppc-text-2);font-size:12px;line-height:1.6}
+.wppc-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:6px}
+.wppc-app .wppc-dialog-actions .wppc-button{min-height:42px;margin:0}
+.wppc-dialog-intro+.wppc-dialog-actions{margin-top:18px}
+.wppc-form-layout{display:grid;grid-template-columns:minmax(250px,.85fr) minmax(340px,1.15fr);align-items:start;gap:14px}
+.wppc-app .wppc-setting-check{display:flex;align-items:flex-start;gap:10px;margin:0;padding-top:12px;border-top:1px solid var(--wppc-border);color:var(--wppc-text);font-size:12px;cursor:pointer}
+.wppc-app .wppc-setting-check input{flex:none;width:17px;height:17px;margin:1px 0 0;accent-color:var(--wppc-primary)}
+.wppc-setting-check span{display:grid;gap:2px}
+.wppc-app .wppc-setting-check small{color:var(--wppc-text-3);font-size:11px}
+.wppc-form-preview{max-width:430px;margin:18px auto;font-size:15px;letter-spacing:0}
+.wppc-shortcode-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:11px 13px;border:1px solid var(--wppc-border);border-radius:12px;color:var(--wppc-text-3);background:var(--wppc-subtle);font-size:11px}
+.wppc-app .wppc-shortcode-line code{overflow-wrap:anywhere;padding:0;color:var(--wppc-text);background:none;font-size:11px}
+
 @container (max-width:1000px){
   .wppc-sidebar{flex-basis:222px}
   .wppc-content-wrap{padding:24px 20px}
   .wppc-topbar{padding:0 20px}
   .wppc-metric-grid:not(.wppc-compact-grid),.wppc-property-grid,.wppc-integration-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .wppc-dashboard-grid{grid-template-columns:1fr;gap:0}
+  .wppc-dashboard-grid,.wppc-form-layout{grid-template-columns:1fr;gap:0}
 }
 @container (max-width:700px){
   .wppc-sidebar{position:absolute;inset:0 auto 0 0;width:270px;visibility:hidden;transform:translateX(-105%);transition:transform .2s,visibility .2s}

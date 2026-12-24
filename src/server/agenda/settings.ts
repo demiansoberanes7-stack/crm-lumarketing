@@ -246,10 +246,7 @@ export async function upsertSettings(
     });
 
   if (userId == null) {
-    await saveBusinessSettings(organizationId, {
-      ...(await getBusinessSettings(organizationId)),
-      timezone: next.timezone,
-    });
+    await saveBusinessSettings(organizationId, { timezone: next.timezone });
   }
 
   return next;

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useId, type ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import {
   BarChart,
   Bar,
@@ -15,69 +15,23 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
   RadialBarChart,
   RadialBar,
   PolarAngleAxis,
 } from "recharts";
+import { cn } from "@/lib/utils";
 
-const SERIES_COUNT = 6;
+/*
+ * Los colores van directos en cada marca, sin degradados `url(#…)`: Recharts 2
+ * descarta los componentes propios que se ponen como hijos de una gráfica, así
+ * que un `<ChartDefs />` nunca llegaba al SVG y áreas, barras y leyenda salían
+ * invisibles.
+ */
+export const SERIES_COUNT = 8;
 
-function useChartId() {
-  // React 19 useId() devuelve «r0» (guillemets); los caracteres no-ASCII rompen
-  // la referencia SVG url(#…) y los rellenos con degradado salen transparentes.
-  return useId().replace(/[^a-zA-Z0-9_-]/g, "");
-}
-
-function gradientId(id: string, index: number, kind = "series") {
-  return `${id}-${kind}-${index % SERIES_COUNT}`;
-}
-
-/** IDs locales por gráfica: evita colisiones cuando la misma visual aparece dos veces. */
-function ChartDefs({ id }: { id: string }) {
-  return (
-    <defs>
-      {Array.from({ length: SERIES_COUNT }, (_, index) => {
-        const color = index + 1;
-        return (
-          <Fragment key={index}>
-            <linearGradient id={gradientId(id, index)} x1="0%" y1="100%" x2="0%" y2="0%">
-              <stop offset="0%" stopColor={`var(--chart-${color})`} stopOpacity="0.7" />
-              <stop offset="100%" stopColor={`var(--chart-${color}-end)`} />
-            </linearGradient>
-            <linearGradient id={gradientId(id, index, "line")} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor={`var(--chart-${color})`} />
-              <stop offset="100%" stopColor={`var(--chart-${color}-end)`} />
-            </linearGradient>
-            <linearGradient id={gradientId(id, index, "area")} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor={`var(--chart-${color}-end)`} stopOpacity="var(--chart-area-opacity)" />
-              <stop offset="100%" stopColor={`var(--chart-${color})`} stopOpacity="0.015" />
-            </linearGradient>
-            <filter id={gradientId(id, index, "glow")} x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur in="SourceGraphic" stdDeviation="2.8" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </Fragment>
-        );
-      })}
-      <linearGradient id={`${id}-gauge`} x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stopColor="var(--chart-2)" />
-        <stop offset="55%" stopColor="var(--chart-1)" />
-        <stop offset="100%" stopColor="var(--chart-3-end)" />
-      </linearGradient>
-      <filter id={`${id}-gauge-glow`} x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur" />
-        <feMerge>
-          <feMergeNode in="blur" />
-          <feMergeNode in="SourceGraphic" />
-        </feMerge>
-      </filter>
-    </defs>
-  );
+export function seriesColor(index: number) {
+  return `var(--series-${(index % SERIES_COUNT) + 1})`;
 }
 
 const TOOLTIP_STYLE = {
@@ -88,185 +42,247 @@ const TOOLTIP_STYLE = {
   boxShadow: "var(--shadow-md)",
   fontSize: 12,
 };
-
-const GRID_PROPS = {
-  stroke: "var(--chart-grid)",
-  strokeDasharray: "3 5",
-  vertical: false,
+const TOOLTIP_PROPS = {
+  contentStyle: TOOLTIP_STYLE,
+  labelStyle: { color: "var(--text)", fontWeight: 600 },
+  itemStyle: { color: "var(--text)", padding: 0 },
+  wrapperStyle: { zIndex: 5 },
 };
 
-const X_TICK = { fill: "var(--chart-text)", fontSize: 10 };
-const Y_TICK = { fill: "var(--chart-text)", fontSize: 10 };
+const GRID_PROPS = { stroke: "var(--chart-grid)", vertical: false };
+const TICK = { fill: "var(--chart-text)", fontSize: 10 };
+
+const compact = new Intl.NumberFormat("es-MX", { notation: "compact", maximumFractionDigits: 1 });
+const full = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 });
+const axisNumber = (value: number) => (Math.abs(value) >= 10_000 ? compact.format(value) : full.format(value));
+
+type Format = (value: number) => string;
 
 interface ChartProps {
   data: Record<string, unknown>[];
   height?: number;
+  format?: Format;
 }
 
-/** Vertical bars with gradient fills and a restrained neon halo. */
-export function BarChartCard({ data, xKey, yKey, yKeys, height = 250 }: ChartProps & { xKey: string; yKey: string; yKeys?: string[] }) {
-  const id = useChartId();
+function tooltipFormatter(format?: Format) {
+  return (value: unknown, name: unknown): [string, string] => [
+    (format ?? ((n: number) => full.format(n)))(Number(value)),
+    String(name),
+  ];
+}
+
+const yAxisProps = { tick: TICK, tickLine: false, axisLine: false, width: 40, tickFormatter: axisNumber };
+const xAxisProps = { tick: TICK, tickLine: false, axisLine: false, minTickGap: 20, tickMargin: 6 };
+const MARGIN = { top: 12, right: 12, left: 0, bottom: 0 };
+
+function Legend({ items }: { items: { label: string; color: string }[] }) {
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 12, right: 8, left: -12, bottom: 0 }}>
-        <ChartDefs id={id} />
-        <CartesianGrid {...GRID_PROPS} />
-        <XAxis dataKey={xKey} tick={X_TICK} minTickGap={20} tickLine={false} axisLine={false} />
-        <YAxis tick={Y_TICK} tickLine={false} axisLine={false} />
-        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "var(--text)", fontWeight: 600 }} />
-        {yKeys && <Legend height={32} wrapperStyle={{ color: "var(--text-2)", fontSize: 10 }} />}
-        {(yKeys ?? [yKey]).map((key, index) => (
-          <Bar
-            key={key}
-            dataKey={key}
-            fill={`url(#${gradientId(id, index)})`}
-            filter={`url(#${gradientId(id, index, "glow")})`}
-            radius={[5, 5, 0, 0]}
-            maxBarSize={42}
-          />
-        ))}
-      </BarChart>
-    </ResponsiveContainer>
+    <ul className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+      {items.map((item) => (
+        <li key={item.label} className="flex min-w-0 items-center gap-1.5 text-[11px] text-text-2">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: item.color }} />
+          <span className="min-w-0 break-words">{item.label}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-/** Horizontal bars keep category labels compact on phones; full text stays in the tooltip. */
-export function HorizontalBarChart({ data, yKey, xKey, height = 250 }: ChartProps & { xKey: string; yKey: string }) {
-  const id = useChartId();
+/** Columnas verticales; con `yKeys` agrupa varias series. */
+export function BarChartCard({ data, xKey, yKey, yKeys, height = 250, format }: ChartProps & { xKey: string; yKey: string; yKeys?: string[] }) {
+  const keys = yKeys ?? [yKey];
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} layout="vertical" margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-        <ChartDefs id={id} />
-        <CartesianGrid {...GRID_PROPS} />
-        <XAxis type="number" tick={X_TICK} tickLine={false} axisLine={false} />
-        <YAxis
-          dataKey={yKey}
-          type="category"
-          tick={Y_TICK}
-          tickLine={false}
-          axisLine={false}
-          width={96}
-          tickFormatter={(value: string | number) => {
-            const label = String(value);
-            return label.length > 15 ? `${label.slice(0, 14)}…` : label;
-          }}
-        />
-        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "var(--text)", fontWeight: 600 }} />
-        <Bar dataKey={xKey} fill={`url(#${gradientId(id, 0)})`} filter={`url(#${gradientId(id, 0, "glow")})`} radius={[0, 5, 5, 0]} maxBarSize={26} />
-      </BarChart>
-    </ResponsiveContainer>
-  );
-}
-
-/** Neon-gradient line chart. */
-export function LineChartCard({ data, xKey, yKeys, height = 250 }: ChartProps & { xKey: string; yKeys: string[] }) {
-  const id = useChartId();
-  return (
-    <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={data} margin={{ top: 12, right: 8, left: -12, bottom: 0 }}>
-        <ChartDefs id={id} />
-        <CartesianGrid {...GRID_PROPS} />
-        <XAxis dataKey={xKey} tick={X_TICK} minTickGap={20} tickLine={false} axisLine={false} />
-        <YAxis tick={Y_TICK} tickLine={false} axisLine={false} />
-        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "var(--text)", fontWeight: 600 }} />
-        <Legend height={32} wrapperStyle={{ color: "var(--text-2)", fontSize: 10 }} />
-        {yKeys.map((key, index) => (
-          <Line
-            key={key}
-            type="monotone"
-            dataKey={key}
-            stroke={`url(#${gradientId(id, index, "line")})`}
-            strokeWidth={2.6}
-            filter={`url(#${gradientId(id, index, "glow")})`}
-            dot={{ r: 2.5, fill: `var(--chart-${(index % SERIES_COUNT) + 1}-end)`, stroke: "var(--bg-panel)", strokeWidth: 1.5 }}
-            activeDot={{ r: 5, stroke: "var(--bg-panel)", strokeWidth: 2 }}
-          />
-        ))}
-      </LineChart>
-    </ResponsiveContainer>
-  );
-}
-
-/** Pie / donut with solid per-sector colors and a compact legend showing % + value per sector. */
-export function PieChartCard({ data, nameKey, valueKey, height = 250, inner = false }: ChartProps & { nameKey: string; valueKey: string; inner?: boolean }) {
-  const total = data.reduce((sum, entry) => sum + (Number(entry[valueKey]) || 0), 0);
-  return (
-    <ResponsiveContainer width="100%" height={height}>
-      <PieChart>
-        <Pie
-          data={data}
-          cx="50%"
-          cy="46%"
-          innerRadius={inner ? "48%" : 0}
-          outerRadius="62%"
-          paddingAngle={3}
-          dataKey={valueKey}
-          nameKey={nameKey}
-          stroke="var(--bg-panel)"
-          strokeWidth={2}
-        >
-          {data.map((_, index) => (
-            <Cell key={index} fill={`var(--chart-${(index % SERIES_COUNT) + 1})`} />
+    <div>
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart data={data} margin={MARGIN}>
+          <CartesianGrid {...GRID_PROPS} />
+          <XAxis dataKey={xKey} {...xAxisProps} />
+          <YAxis {...yAxisProps} />
+          <Tooltip {...TOOLTIP_PROPS} formatter={tooltipFormatter(format)} cursor={{ fill: "var(--chart-track)" }} />
+          {keys.map((key, index) => (
+            <Bar key={key} dataKey={key} fill={seriesColor(index)} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
           ))}
-        </Pie>
-        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "var(--text)", fontWeight: 600 }} />
-        <Legend
-          verticalAlign="bottom"
-          height={48}
-          content={() => (
-            <ul className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-2">
-              {data.map((entry, index) => {
-                const value = Number(entry[valueKey]) || 0;
-                const pct = total > 0 ? (value / total) * 100 : 0;
+        </BarChart>
+      </ResponsiveContainer>
+      {keys.length > 1 && <Legend items={keys.map((key, index) => ({ label: key, color: seriesColor(index) }))} />}
+    </div>
+  );
+}
+
+/**
+ * Barras horizontales: el nombre completo va arriba de cada barra y el valor al
+ * lado, así que en el teléfono no se corta ninguna categoría.
+ */
+export function HorizontalBarChart({ data, yKey, xKey, height, format = (n) => full.format(n), colorOf }: ChartProps & { xKey: string; yKey: string; colorOf?: (name: string) => string }) {
+  const rows = data.map((row) => ({ name: String(row[yKey]), value: Number(row[xKey]) || 0 }));
+  const max = Math.max(0, ...rows.map((row) => row.value));
+  return (
+    <ul className="flex flex-col justify-center gap-3" style={{ minHeight: height }}>
+      {rows.map((row, index) => (
+        <li key={`${row.name}-${index}`}>
+          <div className="flex items-baseline justify-between gap-3 text-[12px]">
+            <span className="min-w-0 break-words text-text-2">{row.name}</span>
+            <span className="shrink-0 font-semibold tabular-nums">{format(row.value)}</span>
+          </div>
+          <div className="mt-1 h-2.5 overflow-hidden rounded-r bg-[var(--chart-track)]">
+            <div
+              className="h-full rounded-r"
+              style={{ width: `${max > 0 ? Math.max(0, (row.value / max) * 100) : 0}%`, background: colorOf?.(row.name) ?? seriesColor(0) }}
+            />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Varias medidas por persona o categoría, legibles también en el teléfono. */
+export function GroupedBars({ data, nameKey, series }: { data: Record<string, unknown>[]; nameKey: string; series: MountainSeries[] }) {
+  const max = Math.max(1, ...data.flatMap((row) => series.map((item) => Number(row[item.key]) || 0)));
+  return (
+    <div>
+      <ul className="grid gap-x-8 gap-y-5 md:grid-cols-2">
+        {data.map((row, rowIndex) => (
+          <li key={rowIndex}>
+            <p className="break-words text-[12.5px] font-semibold">{String(row[nameKey])}</p>
+            <ul className="mt-1.5 space-y-1">
+              {series.map((item, index) => {
+                const value = Number(row[item.key]) || 0;
                 return (
-                  <li key={index} className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                    <span
-                      className="inline-block h-2 w-2 shrink-0 rounded-full"
-                      style={{ background: `var(--chart-${(index % SERIES_COUNT) + 1})` }}
-                    />
-                    <span className="truncate">{String(entry[nameKey])}</span>
-                    <span className="font-semibold tabular-nums text-foreground">{pct.toFixed(0)}%</span>
+                  <li key={item.key} className="flex items-center gap-2" title={`${item.label ?? item.key}: ${full.format(value)}`}>
+                    <span className="sr-only">{item.label ?? item.key}</span>
+                    <span className="h-2.5 rounded-r" style={{ width: `${(value / max) * 85}%`, minWidth: 2, background: item.color ?? seriesColor(index) }} />
+                    <span className="shrink-0 text-[11px] font-medium tabular-nums text-text-2">{full.format(value)}</span>
                   </li>
                 );
               })}
             </ul>
-          )}
-        />
-      </PieChart>
-    </ResponsiveContainer>
+          </li>
+        ))}
+      </ul>
+      <Legend items={series.map((item, index) => ({ label: item.label ?? item.key, color: item.color ?? seriesColor(index) }))} />
+    </div>
   );
 }
 
-/** Area with a translucent vertical gradient and a glowing gradient stroke. */
-export function AreaChartCard({ data, xKey, yKeys, labels, height = 250, stacked = false }: ChartProps & { xKey: string; yKeys: string[]; labels?: Record<string, string>; stacked?: boolean }) {
-  const id = useChartId();
+/** Líneas para comparar series en el tiempo. */
+export function LineChartCard({ data, xKey, yKeys, height = 250, format }: ChartProps & { xKey: string; yKeys: string[] }) {
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 12, right: 8, left: -12, bottom: 0 }}>
-        <ChartDefs id={id} />
-        <CartesianGrid {...GRID_PROPS} />
-        <XAxis dataKey={xKey} tick={X_TICK} minTickGap={20} tickLine={false} axisLine={false} />
-        <YAxis tick={Y_TICK} tickLine={false} axisLine={false} />
-        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "var(--text)", fontWeight: 600 }} />
-        <Legend height={32} wrapperStyle={{ color: "var(--text-2)", fontSize: 10 }} />
-        {yKeys.map((key, index) => (
-          <Area
-            key={key}
-            type={stacked ? "natural" : "monotone"}
-            dataKey={key}
-            name={labels?.[key] ?? key}
-            stackId={stacked ? "stream" : undefined}
-            stroke={`url(#${gradientId(id, index, "line")})`}
-            strokeWidth={stacked ? 1 : 2.4}
-            fill={`url(#${gradientId(id, index, "series")})`}
-            fillOpacity={stacked ? 0.9 : undefined}
-            filter={stacked ? undefined : `url(#${gradientId(id, index, "glow")})`}
-            activeDot={{ r: 4, stroke: "var(--bg-panel)", strokeWidth: 2 }}
-          />
-        ))}
-      </AreaChart>
-    </ResponsiveContainer>
+    <div>
+      <ResponsiveContainer width="100%" height={height}>
+        <LineChart data={data} margin={MARGIN}>
+          <CartesianGrid {...GRID_PROPS} />
+          <XAxis dataKey={xKey} {...xAxisProps} />
+          <YAxis {...yAxisProps} />
+          <Tooltip {...TOOLTIP_PROPS} formatter={tooltipFormatter(format)} />
+          {yKeys.map((key, index) => (
+            <Line key={key} type="monotone" dataKey={key} stroke={seriesColor(index)} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--bg-panel)", strokeWidth: 2 }} isAnimationActive={false} />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+      {yKeys.length > 1 && <Legend items={yKeys.map((key, index) => ({ label: key, color: seriesColor(index) }))} />}
+    </div>
   );
+}
+
+/** Pastel o dona con leyenda de cantidad y porcentaje. */
+export function PieChartCard({ data, nameKey, valueKey, height = 250, inner = false, format = (n) => full.format(n) }: ChartProps & { nameKey: string; valueKey: string; inner?: boolean }) {
+  const total = data.reduce((sum, entry) => sum + (Number(entry[valueKey]) || 0), 0);
+  return (
+    <div>
+      <ResponsiveContainer width="100%" height={Math.max(120, height - 50)}>
+        <PieChart>
+          <Pie data={data} cx="50%" cy="50%" innerRadius={inner ? "62%" : 0} outerRadius="94%" dataKey={valueKey} nameKey={nameKey} stroke="var(--bg-panel)" strokeWidth={2} isAnimationActive={false}>
+            {data.map((_, index) => <Cell key={index} fill={seriesColor(index)} />)}
+          </Pie>
+          <Tooltip {...TOOLTIP_PROPS} formatter={tooltipFormatter(format)} />
+        </PieChart>
+      </ResponsiveContainer>
+      <ul className="mt-3 space-y-1">
+        {data.map((entry, index) => {
+          const value = Number(entry[valueKey]) || 0;
+          return (
+            <li key={index} className="flex items-center gap-2 text-[12px]">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: seriesColor(index) }} />
+              <span className="min-w-0 flex-1 break-words text-text-2">{String(entry[nameKey])}</span>
+              <span className="shrink-0 font-semibold tabular-nums">{format(value)}</span>
+              <span className="w-9 shrink-0 text-right tabular-nums text-text-3">{total > 0 ? `${((value / total) * 100).toFixed(0)}%` : "—"}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export type MountainSeries = { key: string; label?: string; color?: string };
+
+/**
+ * Montañas: áreas curvas translúcidas, una por serie, que nacen de la misma
+ * base. La más alta se dibuja al fondo para que ninguna tape a las demás, y al
+ * tocar un nombre de la leyenda se aísla esa montaña.
+ */
+export function MountainChart({ data, xKey, series, height = 264, format }: ChartProps & { xKey: string; series: MountainSeries[] }) {
+  const [focus, setFocus] = useState<string | null>(null);
+  const styled = series.map((item, index) => ({ key: item.key, label: item.label ?? item.key, color: item.color ?? seriesColor(index) }));
+  const peak = (key: string) => Math.max(0, ...data.map((row) => Number(row[key]) || 0));
+  const visible = focus && styled.some((item) => item.key === focus) ? styled.filter((item) => item.key === focus) : styled;
+  const drawn = [...visible].sort((a, b) => peak(b.key) - peak(a.key));
+  const last = data[data.length - 1];
+  return (
+    <div>
+      <div role="img" aria-label={styled.map((item) => `${item.label}: ${full.format(Number(last?.[item.key]) || 0)}`).join(", ")}>
+        <ResponsiveContainer width="100%" height={height}>
+          <AreaChart data={data} margin={MARGIN}>
+            <CartesianGrid {...GRID_PROPS} />
+            <XAxis dataKey={xKey} {...xAxisProps} />
+            <YAxis {...yAxisProps} allowDecimals={false} />
+            <Tooltip {...TOOLTIP_PROPS} formatter={tooltipFormatter(format)} itemSorter={(item) => -Number(item.value)} />
+            {drawn.map((item) => (
+              <Area
+                key={item.key}
+                type="monotone"
+                dataKey={item.key}
+                name={item.label}
+                stroke={item.color}
+                strokeWidth={2}
+                fill={item.color}
+                fillOpacity={0.6}
+                dot={data.length === 1 ? { r: 4, fill: item.color, fillOpacity: 1 } : false}
+                activeDot={{ r: 4, fill: item.color, fillOpacity: 1, stroke: "var(--bg-panel)", strokeWidth: 2 }}
+                isAnimationActive={false}
+              />
+            ))}
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      {styled.length > 1 && (
+        <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+          {styled.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={focus === item.key}
+              onClick={() => setFocus(focus === item.key ? null : item.key)}
+              className={cn(
+                "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-2.5 text-left text-[11px] transition-colors",
+                focus === item.key ? "border-foreground text-foreground" : "border-border text-text-2 hover:text-foreground",
+                focus && focus !== item.key && "opacity-50"
+              )}
+            >
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: item.color }} />
+              <span className="min-w-0 break-words">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Áreas en el tiempo: misma montaña con la firma que usan las demás pantallas. */
+export function AreaChartCard({ data, xKey, yKeys, labels, height = 250, format }: ChartProps & { xKey: string; yKeys: string[]; labels?: Record<string, string> }) {
+  return <MountainChart data={data} xKey={xKey} series={yKeys.map((key) => ({ key, label: labels?.[key] }))} height={height} format={format} />;
 }
 
 /** Columnas: nombre explícito para el tipo "Gráfica de Columnas". */
@@ -279,62 +295,48 @@ export function DonutChartCard(props: ComponentProps<typeof PieChartCard>) {
   return <PieChartCard {...props} inner />;
 }
 
-/** Neon semicircle gauge, clamped to the configured range. */
-export function GaugeChart({ value, max = 100, label, height = 200 }: { value: number; max?: number; label?: string; height?: number }) {
-  const id = useChartId();
+/** Medidor semicircular, acotado al rango configurado. */
+export function GaugeChart({ value, max = 100, label, height = 200, color = seriesColor(0) }: { value: number; max?: number; label?: string; height?: number; color?: string }) {
   const pct = max > 0 ? Math.max(0, Math.min((value / max) * 100, 100)) : 0;
-  const data = [{ value: pct }];
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <RadialBarChart cx="50%" cy="100%" innerRadius="62%" outerRadius="94%" startAngle={180} endAngle={0} data={data}>
-        <ChartDefs id={id} />
-        <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-        <RadialBar
-          background={{ fill: "var(--chart-track)" }}
-          dataKey="value"
-          fill={`url(#${id}-gauge)`}
-          filter={`url(#${id}-gauge-glow)`}
-          cornerRadius={10}
-        />
-        <text x="50%" y="84%" textAnchor="middle" fill="var(--text)" fontSize="23" fontWeight="700">
-          {`${pct.toFixed(0)}%`}
-        </text>
-        {label && (
-          <text x="50%" y="96%" textAnchor="middle" fill="var(--chart-text)" fontSize="10">
-            {label}
-          </text>
-        )}
-      </RadialBarChart>
-    </ResponsiveContainer>
+    <div className="relative" role="img" aria-label={`${label ?? "Avance"}: ${pct.toFixed(0)}%`}>
+      <ResponsiveContainer width="100%" height={height}>
+        <RadialBarChart cx="50%" cy="92%" innerRadius="120%" outerRadius="160%" startAngle={180} endAngle={0} data={[{ value: pct }]}>
+          <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
+          <RadialBar background={{ fill: "var(--chart-track)" }} dataKey="value" fill={color} cornerRadius={8} isAnimationActive={false} />
+        </RadialBarChart>
+      </ResponsiveContainer>
+      <p className="absolute inset-x-0 bottom-[6%] text-center text-[24px] font-semibold leading-none">{pct.toFixed(0)}%</p>
+    </div>
   );
 }
 
-/** Stacked bar chart (aging); the adjacent HTML legend provides localized labels. */
-export function StackedBarChart({ data, xKey, yKeys, height = 250 }: ChartProps & { xKey: string; yKeys: string[] }) {
-  const id = useChartId();
+/** Barras apiladas. */
+export function StackedBarChart({ data, xKey, yKeys, height = 250, format }: ChartProps & { xKey: string; yKeys: string[] }) {
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 12, right: 8, left: -12, bottom: 0 }}>
-        <ChartDefs id={id} />
-        <CartesianGrid {...GRID_PROPS} />
-        <XAxis dataKey={xKey} tick={X_TICK} minTickGap={20} tickLine={false} axisLine={false} />
-        <YAxis tick={Y_TICK} tickLine={false} axisLine={false} />
-        <Tooltip contentStyle={TOOLTIP_STYLE} labelStyle={{ color: "var(--text)", fontWeight: 600 }} />
-        {yKeys.map((key, index) => (
-          <Bar key={key} dataKey={key} stackId="a" fill={`url(#${gradientId(id, index)})`} radius={[3, 3, 0, 0]} />
-        ))}
-      </BarChart>
-    </ResponsiveContainer>
+    <div>
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart data={data} margin={MARGIN}>
+          <CartesianGrid {...GRID_PROPS} />
+          <XAxis dataKey={xKey} {...xAxisProps} />
+          <YAxis {...yAxisProps} />
+          <Tooltip {...TOOLTIP_PROPS} formatter={tooltipFormatter(format)} cursor={{ fill: "var(--chart-track)" }} />
+          {yKeys.map((key, index) => (
+            <Bar key={key} dataKey={key} stackId="a" fill={seriesColor(index)} stroke="var(--bg-panel)" strokeWidth={1} maxBarSize={32} isAnimationActive={false} />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+      <Legend items={yKeys.map((key, index) => ({ label: key, color: seriesColor(index) }))} />
+    </div>
   );
 }
 
-/** Funnel chart (horizontal neon bars) with per-stage conversion %. */
+/** Funnel chart (horizontal bars) with per-stage conversion %. */
 export function FunnelChart({ data, height = 200, formatValue = (value) => String(value) }: { data: { stage: string; value: number }[]; height?: number; formatValue?: (value: number) => string }) {
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
     <div className="space-y-2" style={{ minHeight: height }}>
       {data.map((d, index) => {
-        const color = (index % SERIES_COUNT) + 1;
         const prev = index > 0 ? data[index - 1]!.value : null;
         const conv = prev != null && prev > 0 ? (d.value / prev) * 100 : null;
         return (
@@ -345,8 +347,7 @@ export function FunnelChart({ data, height = 200, formatValue = (value) => Strin
                 className="h-full rounded-md transition-all"
                 style={{
                   width: `${(d.value / max) * 100}%`,
-                  background: `linear-gradient(90deg, var(--chart-${color}), var(--chart-${color}-end))`,
-                  boxShadow: `0 0 14px var(--chart-${color})`,
+                  background: seriesColor(index),
                 }}
               />
             </div>

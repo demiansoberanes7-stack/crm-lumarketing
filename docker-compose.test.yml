@@ -52,7 +52,6 @@ services:
       OPENROUTER_API_TOKEN: local-ai-mock-token
       OPENROUTER_MODEL: local/agent-test
       ALLOW_SIGNUP: "true"
-      AGENT_COALESCE_MS: "200"
       CHANNELS: whatsapp,instagram,messenger
       WHATSAPP_ZERNIO_ENABLED: "true"
       ZERNIO_BASE_URL: http://localhost:3000/api/dev/zernio-mock

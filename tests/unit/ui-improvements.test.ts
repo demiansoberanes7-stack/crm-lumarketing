@@ -52,7 +52,7 @@ describe("Mejoras de UI y auditoría", () => {
     const service = read("src", "server", "contacts.ts");
     const migration = read("drizzle", "0103_customer_status_task_archive.sql");
     for (const status of ["activo", "pausado", "cerrado", "perdido"]) {
-      expect(contacts).toContain(`value="${status}"`);
+      expect(contacts).toContain(`{ value: "${status}"`);
       expect(route).toContain(`"${status}"`);
     }
     expect(contacts).toContain('htmlFor="edit-priority"');
@@ -72,8 +72,8 @@ describe("Mejoras de UI y auditoría", () => {
 
   it("las palabras clave del pipeline eligen una etapa real", () => {
     const agent = read("src", "components", "agent", "agent-client.tsx");
-    expect(agent).toContain('fetch("/api/pipeline/stages?pipeline=prospectos")');
-    expect(agent).toContain("stageOptions.map((stage)");
+    expect(agent).toContain('getJson("/api/pipelines")');
+    expect(agent).toContain("stageOptions?.map((option)");
     expect(agent).toContain("Elige la etapa…");
     expect(agent).toContain("Escribe la palabra que dirá el cliente");
   });
@@ -159,7 +159,9 @@ describe("Mejoras de UI y auditoría", () => {
     const segmentos = read("src", "components", "segmentos", "segmentos-client.tsx");
     expect(inicio).toContain("/api/copilot/conversations");
     expect(inicio).toContain("Nueva conversación");
-    expect(inicio).toContain("Analizar");
+    expect(inicio).toContain("¿En qué estás pensando hoy?");
+    expect(inicio).not.toContain("Ver historial");
+    expect(inicio).not.toContain("SUGGESTIONS");
     expect(flows).toContain("Arrastra la salida");
     expect(flows).toContain("Configurar nodo");
     expect(copiloto).toContain('redirect("/inicio")');

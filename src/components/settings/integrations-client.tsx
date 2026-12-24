@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, Copy, Download, Globe2, Loader2, ShieldCheck } from "lucide-react";
-import { CONNECT_DEFAULT_FIELDS, CONNECT_DEFAULT_PERMISSIONS } from "@/lib/connect/contract";
+import { CONNECT_DEFAULT_FIELDS, CONNECT_DEFAULT_PERMISSIONS, CONNECT_WRITE_PERMISSIONS } from "@/lib/connect/contract";
 import { WordPressPanelCrmClient } from "@/components/settings/wordpress-panel-crm-client";
 
 type Integration = {
@@ -288,7 +288,7 @@ export function IntegrationsClient() {
               </button>
             </div>
             <p className="mt-2 text-xs text-text-3">
-              Permisos: lectura de inventario, fotos y precios; sin escritura. Campos públicos: {CONNECT_DEFAULT_FIELDS.length}. Permisos concedidos: {CONNECT_DEFAULT_PERMISSIONS.length}.
+              Permisos: leer inventario, fotos y precios, y crear prospectos, tareas y ofertas. No puede editar ni borrar. Campos públicos: {CONNECT_DEFAULT_FIELDS.length}. Permisos concedidos: {CONNECT_DEFAULT_PERMISSIONS.length}.
             </p>
           </section>
 
@@ -384,6 +384,29 @@ export function IntegrationsClient() {
                           >Eliminar</button>
                         ) : null}
                       </div>
+                      {integration.status !== "revocada" ? (
+                        <label className="mt-3 flex items-start gap-2 rounded-sm border border-line bg-background p-3 text-sm">
+                          <input
+                            type="checkbox"
+                            className="mt-1"
+                            disabled={busy}
+                            checked={CONNECT_WRITE_PERMISSIONS.every((permission) => integration.permissions.includes(permission))}
+                            onChange={(event) => {
+                              const base = integration.permissions.filter((permission) => !(CONNECT_WRITE_PERMISSIONS as readonly string[]).includes(permission));
+                              const allow = event.target.checked;
+                              void request(
+                                "PATCH",
+                                { integrationId: integration.id, permissions: allow ? [...base, ...CONNECT_WRITE_PERMISSIONS] : base },
+                                allow ? "El sitio ya puede enviar datos al CRM." : "El sitio quedó en solo lectura."
+                              );
+                            }}
+                          />
+                          <span>
+                            <span className="font-semibold">Recibir datos desde WordPress</span>
+                            <span className="mt-0.5 block text-xs text-text-3">Activa el formulario de prospectos de la web y los botones del panel para crear prospectos, tareas y ofertas. Cada asesor solo crea a su nombre; nada se edita ni se borra desde WordPress.</span>
+                          </span>
+                        </label>
+                      ) : null}
                       {integration.status !== "revocada" ? (
                         <PublicationRulesEditor
                           integration={integration}

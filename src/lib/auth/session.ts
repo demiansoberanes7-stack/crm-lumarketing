@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth";
-import { resolveMembership } from "@/server/auth/on-signup";
+import { resolveMembership, resolveMembershipBySessionToken } from "@/server/auth/on-signup";
 
 export type SessionContext = {
   userId: string;
@@ -16,6 +16,30 @@ export class UnauthorizedError extends Error {
   }
 }
 
+/** Una sola lectura de sesión por petición, la pida quien la pida. */
+const readSession = cache(async () => getAuth().api.getSession({ headers: await headers() }));
+
+/**
+ * Token de la cookie de sesión, SIN validar: solo sirve para adelantar la
+ * consulta de membresía mientras Better Auth valida firma y vigencia.
+ */
+async function unverifiedSessionToken(): Promise<string | null> {
+  try {
+    const { authCookies } = await getAuth().$context;
+    const name = authCookies.sessionToken.name;
+    for (const part of ((await headers()).get("cookie") ?? "").split(";")) {
+      const at = part.indexOf("=");
+      if (at < 0 || part.slice(0, at).trim() !== name) continue;
+      const value = decodeURIComponent(part.slice(at + 1).trim());
+      const dot = value.lastIndexOf(".");
+      return dot > 0 ? value.slice(0, dot) : null;
+    }
+  } catch {
+    // Sin token adelantado se resuelve la membresía después, como siempre.
+  }
+  return null;
+}
+
 /**
  * Sesión + organización activa para route handlers y server components.
  * Lanza UnauthorizedError si no hay sesión u organización.
@@ -24,8 +48,14 @@ export class UnauthorizedError extends Error {
  * comparten una sola lectura de sesión + membresía.
  */
 export const requireSession = cache(async (): Promise<SessionContext> => {
-  const auth = getAuth();
-  const session = await auth.api.getSession({ headers: await headers() });
+  // La membresía se pide a la vez que la sesión para ahorrar un viaje a la BD.
+  // Solo se usa si Better Auth da la sesión por buena y es del mismo usuario.
+  const [session, early] = await Promise.all([
+    readSession(),
+    unverifiedSessionToken()
+      .then((token) => (token ? resolveMembershipBySessionToken(token) : null))
+      .catch(() => null),
+  ]);
   if (!session) throw new UnauthorizedError();
   // La sesión puede crearse antes de que la membresía exista (registro
   // inicial) — la membresía en BD es la fuente de verdad de org + rol.
@@ -33,7 +63,8 @@ export const requireSession = cache(async (): Promise<SessionContext> => {
   // imprescindible cuando el mismo usuario pertenece a varios negocios;
   // la primera membresía solo sirve para sesiones antiguas sin ese campo.
   const activeOrganizationId = (session as typeof session & { activeOrganizationId?: string | null }).activeOrganizationId;
-  const membership = await resolveMembership(session.user.id, activeOrganizationId)
+  const membership = (!activeOrganizationId && early?.userId === session.user.id ? early : null)
+    ?? await resolveMembership(session.user.id, activeOrganizationId)
     ?? await resolveMembership(session.user.id);
   if (!membership) {
     throw new UnauthorizedError("Sesión sin organización activa");
@@ -61,8 +92,7 @@ export const getSessionOrNull = cache(async (): Promise<SessionContext | null> =
  * necesiten comparten una sola lectura de sesión en vez de una por componente.
  */
 export const getViewer = cache(async () => {
-  const auth = getAuth();
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await readSession();
   return session?.user ?? null;
 });
 
@@ -76,8 +106,7 @@ export const getViewer = cache(async () => {
  */
 export const getOrphanSession = cache(
   async (): Promise<{ userId: string; userName: string } | null> => {
-    const auth = getAuth();
-    const session = await auth.api.getSession({ headers: await headers() });
+    const session = await readSession();
     if (!session) return null;
     if (await resolveMembership(session.user.id)) return null;
     return { userId: session.user.id, userName: session.user.name };

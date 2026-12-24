@@ -4,7 +4,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
 import { AVAILABLE_EVENTS, EVENT_LABELS } from "@/lib/webhook-events";
-import { validateWebhookUrl } from "@/server/webhooks/url";
+import { validateWebhookUrl, webhookUrlMessage } from "@/server/webhooks/url";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,7 @@ export const GET = withOwner(async (session) => {
       url: w.url,
       events: w.events,
       active: w.active,
+      hasSecret: Boolean(w.secretCipher),
       createdAt: w.createdAt,
     })),
     availableEvents: AVAILABLE_EVENTS,
@@ -32,7 +33,7 @@ export const GET = withOwner(async (session) => {
 });
 
 const postSchema = z.object({
-  name: z.string().min(1).max(200),
+  name: z.string().trim().min(1).max(200),
   url: z.string().url().max(1024),
   secret: z.string().max(256).optional(),
   // Contra el catálogo, no contra `z.string()`: antes cualquiera podía
@@ -49,7 +50,7 @@ export const POST = withOwner(async (session, req: Request) => {
   if (!body.ok) return body.response;
 
   const url = await validateWebhookUrl(body.data.url).catch((err: unknown) => err);
-  if (url instanceof Error) return apiError(422, "invalid_url", url.message);
+  if (url instanceof Error) return apiError(422, "invalid_url", webhookUrlMessage(url));
 
   const id = newId("outboundWebhook");
   const db = getDb();

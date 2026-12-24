@@ -33,6 +33,8 @@ import { matchesAllTerms } from "@/lib/search";
 import { clientApiFailure } from "@/lib/client-api-failure";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS, shortenText } from "@/lib/pdf-text-limits";
 import { ImportInventoryDialog } from "@/components/catalog/import-inventory-dialog";
 import { ProductCosts } from "@/components/catalog/product-costs";
 import { createFichaVariant, optimizeProductImage, ProductImages } from "@/components/catalog/product-images";
@@ -636,7 +638,10 @@ export function CatalogClient({
     const primary = form.colonia || form.ubicacion.split(",")[0] || "";
     const location = [primary.trim(), form.ciudad].filter(Boolean);
     if (!propertyType || !operation || location.length === 0) return;
-    const generated = `${propertyType.toLocaleUpperCase("es-MX")} EN ${operation.toLocaleUpperCase("es-MX")} | ${location.map((part) => part.toLocaleUpperCase("es-MX")).join(", ")}`;
+    const generated = shortenText(
+      `${propertyType.toLocaleUpperCase("es-MX")} EN ${operation.toLocaleUpperCase("es-MX")} | ${location.map((part) => part.toLocaleUpperCase("es-MX")).join(", ")}`,
+      PDF_TEXT_LIMITS.productName
+    );
     setForm((current) => current.name === generated ? current : { ...current, name: generated });
   }, [editingId, form.tipo, form.subtipo, form.operacion, form.ubicacion, form.colonia, form.ciudad]);
   const [view, setView] = useState<"tarjetas" | "tabla" | "resumen">("tarjetas");
@@ -1245,13 +1250,12 @@ export function CatalogClient({
         key={flyerProduct?.id ?? "none"}
         product={flyerProduct}
         availableProducts={products.filter((product) => product.available)}
-        advisors={members}
         onClose={() => setFlyerProduct(null)}
       />
 
       {showNew && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-overlay p-3 sm:p-6"
+          className="sheet-overlay fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-overlay p-3 sm:p-6"
           onClick={closeNew}
         >
           <div
@@ -1377,7 +1381,8 @@ export function CatalogClient({
                         )}
                         {form.tipo === "producto" && <div className="space-y-1.5 sm:col-span-2">
                           <Label htmlFor="prod-name">{form.tipo === "producto" ? "Nombre del producto" : "Título del anuncio"} *</Label>
-                          <Input
+                          <LimitedInput
+                            limit={PDF_TEXT_LIMITS.productName}
                             id="prod-name"
                             placeholder={form.tipo === "producto" ? "Ej. Kit de cámaras de seguridad" : "Ej. Casa de 3 recámaras en venta"}
                             value={form.name}
@@ -1386,7 +1391,8 @@ export function CatalogClient({
                         </div>}
                         {form.tipo === "producto" && <div className="space-y-1.5 sm:col-span-2">
                           <Label htmlFor="prod-description">{form.tipo === "producto" ? "Descripción del producto" : "Descripción del anuncio"}</Label>
-                          <Textarea
+                          <LimitedTextarea
+                            limit={PDF_TEXT_LIMITS.productDescription}
                             id="prod-description"
                             rows={5}
                             placeholder={form.tipo === "producto" ? "Describe el producto y sus beneficios." : "Describe la propiedad y lo que la hace destacar."}
@@ -1442,7 +1448,7 @@ export function CatalogClient({
                     {form.tipo === "inmueble" && <section className="form-dialog-section space-y-2">
                       <h4 className="form-dialog-section-title">6. Título del anuncio</h4>
                       <Label htmlFor="prod-name">Título generado automáticamente</Label>
-                      <Input id="prod-name" value={form.name} readOnly={!editingId} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Se genera al completar tipo, operación y ubicación" />
+                      <LimitedInput id="prod-name" limit={PDF_TEXT_LIMITS.productName} value={form.name} readOnly={!editingId} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Se genera al completar tipo, operación y ubicación" />
                       {editingId && <p className="text-xs text-muted-foreground">Se conserva el título existente; puedes editarlo manualmente.</p>}
                     </section>}
                   </>
@@ -1462,14 +1468,14 @@ export function CatalogClient({
                           <div className="space-y-1.5"><Label htmlFor="prod-superficie">Superficie (m²)</Label><Input id="prod-superficie" value={form.superficie} onChange={(e) => setForm((f) => ({ ...f, superficie: e.target.value }))} placeholder="Ej. 180" /></div>
                           <div className="space-y-1.5"><Label htmlFor="prod-terreno">Terreno (m²)</Label><Input id="prod-terreno" value={form.terreno} onChange={(e) => setForm((f) => ({ ...f, terreno: e.target.value }))} placeholder="Ej. 220" /></div>
                           <div className="space-y-1.5"><Label htmlFor="prod-construccion">Construcción (m²)</Label><Input id="prod-construccion" value={form.construccion} onChange={(e) => setForm((f) => ({ ...f, construccion: e.target.value }))} placeholder="Ej. 165" /></div>
-                          <div className="space-y-1.5 sm:col-span-2 lg:col-span-3"><Label htmlFor="prod-amenidades">Amenidades</Label><Textarea id="prod-amenidades" rows={3} value={form.amenidades} onChange={(e) => setForm((f) => ({ ...f, amenidades: e.target.value }))} placeholder="Alberca, terraza, seguridad…" /></div>
+                          <div className="space-y-1.5 sm:col-span-2 lg:col-span-3"><Label htmlFor="prod-amenidades">Amenidades</Label><LimitedTextarea id="prod-amenidades" limit={PDF_TEXT_LIMITS.productAmenities} rows={3} value={form.amenidades} onChange={(e) => setForm((f) => ({ ...f, amenidades: e.target.value }))} placeholder="Alberca, terraza, seguridad…" /></div>
                         </div>
                       </section>
                     )}
                     <section className="form-dialog-section space-y-2">
                       <h4 className="form-dialog-section-title">Descripción comercial</h4>
                       <Label htmlFor="prod-description">Descripción del anuncio</Label>
-                      <Textarea id="prod-description" rows={5} placeholder="Describe la propiedad y lo que la hace destacar." value={form.descripcion} onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))} />
+                      <LimitedTextarea id="prod-description" limit={PDF_TEXT_LIMITS.productDescription} rows={5} placeholder="Describe la propiedad y lo que la hace destacar." value={form.descripcion} onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))} />
                     </section>
                     <section className="form-dialog-section space-y-2">
                       <h4 className="form-dialog-section-title">Proveedor vinculado</h4>
@@ -1577,8 +1583,7 @@ export function CatalogClient({
                       )}
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="prod-short">Descripción para envío automático por canales de comunicación</Label>
-                        <Input id="prod-short" maxLength={500} placeholder={form.tipo === "producto" ? "Ej. Kit de seguridad con instalación" : "Ej. Casa de 3 recámaras con jardín"} value={form.shortDescription} onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))} />
-                        <p className="text-right text-[10px] text-muted-foreground">{form.shortDescription.length}/500</p>
+                        <LimitedInput id="prod-short" limit={PDF_TEXT_LIMITS.productShortDescription} placeholder={form.tipo === "producto" ? "Ej. Kit de seguridad con instalación" : "Ej. Casa de 3 recámaras con jardín"} value={form.shortDescription} onChange={(e) => setForm((f) => ({ ...f, shortDescription: e.target.value }))} />
                       </div>
                     </section>
                     {form.tipo === "producto" && (

@@ -125,6 +125,8 @@ export function IntelSettingsClient() {
       if (data?.connection) {
         setApifyActorId(data.connection.apifyActorId ?? "");
       }
+    } else {
+      setMessage({ ok: false, text: "No se pudo leer el estado de las conexiones. Lo que se muestra puede no ser lo guardado; pulsa «Actualizar estado»." });
     }
     setLoading(false);
   }, []);
@@ -290,7 +292,12 @@ export function IntelSettingsClient() {
   /* ── Borrar todo ────────────────────────────────────────────────────────── */
 
   async function handleDisconnect() {
-    await fetch("/api/settings/intel", { method: "DELETE" }).catch(() => null);
+    if (!window.confirm("¿Eliminar las credenciales de SerpApi, Apify, DENUE y YouTube? Tendrás que volver a pegarlas.")) return;
+    const res = await fetch("/api/settings/intel", { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) {
+      setMessage({ ok: false, text: "No se pudieron eliminar las credenciales. Siguen guardadas." });
+      return;
+    }
     setConnection(null);
     setApifyActorId("");
     setMessage({ ok: true, text: "Credenciales eliminadas." });

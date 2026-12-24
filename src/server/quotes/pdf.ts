@@ -5,7 +5,7 @@ import { getBusinessSettings } from "@/server/business-settings";
 import { getBranding } from "@/server/branding";
 import { pdfInkOn } from "@/lib/branding";
 import { resolveMediaFile } from "@/server/media-path";
-import { clean, tryLoadLogo, wrapText, fitText, money, PAGE_W, PAGE_H, MARGIN, CONTENT_W } from "@/server/documents/pdf";
+import { clean, drawFooterInfo, fitLines, linesThatFit, tryLoadLogo, wrapText, fitText, money, PAGE_W, PAGE_H, MARGIN, CONTENT_W, textWidth } from "@/server/documents/pdf";
 
 const DARK = rgb(0.13, 0.13, 0.13);
 const GRAY = rgb(0.45, 0.45, 0.45);
@@ -142,8 +142,10 @@ export async function quotePdf(organizationId: string, id: string) {
   // contra el hueco real y, si no cabe, se encoge en vez de pisar o salirse.
   const companyMaxW = 280;
   const drawCompany = (yPos: number, size: number) => {
-    const fitted = fitText(bold, clean(companyName), size, companyMaxW);
-    page.drawText(fitted.text, { x: MARGIN, y: yPos, size: fitted.size, font: bold, color: DARK });
+    const fitted = fitLines(bold, companyName, size, companyMaxW, 3, 8);
+    fitted.lines.forEach((line, index) => {
+      page.drawText(line, { x: MARGIN, y: yPos - index * (fitted.size + 2), size: fitted.size, font: bold, color: DARK });
+    });
   };
 
   // N°/fecha/vigencia van alineados al margen derecho: con una fecha larga la
@@ -152,7 +154,7 @@ export async function quotePdf(organizationId: string, id: string) {
   const infoMaxW = infoRight - (MARGIN + companyMaxW + 15);
   const drawInfo = (text: string, yPos: number, font: PDFFont, size: number, color: typeof DARK) => {
     const fitted = fitText(font, clean(text), size, infoMaxW);
-    const w = font.widthOfTextAtSize(fitted.text, fitted.size);
+    const w = textWidth(font, fitted.text, fitted.size);
     page.drawText(fitted.text, { x: infoRight - w, y: yPos, size: fitted.size, font, color });
   };
 
@@ -281,7 +283,7 @@ export async function quotePdf(organizationId: string, id: string) {
   /** Escribe `text` alineado al borde derecho de su columna, encogiéndolo. */
   const cell = (text: string, right: number, maxWidth: number, size: number, font: PDFFont, color: typeof DARK) => {
     const fitted = fitText(font, clean(text), size, maxWidth);
-    const w = font.widthOfTextAtSize(fitted.text, fitted.size);
+    const w = textWidth(font, fitted.text, fitted.size);
     page.drawText(fitted.text, { x: Math.max(MARGIN, right - w), y, size: fitted.size, font, color });
   };
 
@@ -289,7 +291,7 @@ export async function quotePdf(organizationId: string, id: string) {
     page.drawRectangle({ x: MARGIN, y: y - 4, width: CONTENT_W, height: headerH, color: HEADER_BG });
     const hy = y + 2;
     const label = (text: string, right: number) => {
-      page.drawText(text, { x: right - bold.widthOfTextAtSize(text, 9), y: hy, size: 9, font: bold, color: HEADER_INK });
+      page.drawText(text, { x: right - textWidth(bold, text, 9), y: hy, size: 9, font: bold, color: HEADER_INK });
     };
     page.drawText("Descripción", { x: descX, y: hy, size: 9, font: bold, color: HEADER_INK });
     label("Cantidad", QUOTE_COLS.qtyRight);
@@ -323,19 +325,28 @@ export async function quotePdf(organizationId: string, id: string) {
       cover ? PHOTO_BOX + 6 : 30
     );
 
-    // Si la fila salta de página, la cabecera de la tabla viaja con ella.
-    if (checkPage(rowH + 10)) drawHeader();
+    // Nombre (grande) → descripción → descripción larga (pequeña)
+    const rowLines: PdfLine[] = [
+      ...nameLines.map((text) => ({ text, font: bold, size: 11, color: DARK, h: 14 })),
+      ...descLines.map((text) => ({ text, font: regular, size: 9, color: DARK, h: 12 })),
+      ...longLines.map((text) => ({ text, font: regular, size: 8, color: GRAY, h: 10 })),
+    ];
+    const roomLeft = () => y - (MARGIN + 40) - 10;
 
-    // Alternating row
-    if (i % 2 === 0) {
-      page.drawRectangle({
-        x: MARGIN,
-        y: y - rowH + 12,
-        width: CONTENT_W,
-        height: rowH,
-        color: ROW_ALT,
-      });
-    }
+    // Si la fila salta de página, la cabecera de la tabla viaja con ella. Una
+    // fila más alta que la hoja entera no se salta: empieza aquí y continúa.
+    const fullPage = PAGE_H - MARGIN * 2 - 40 - headerH - 14;
+    if (checkPage(Math.min(rowH + 10, rowH > fullPage ? 120 : Infinity))) drawHeader();
+
+    const drawBand = (height: number) => {
+      if (i % 2 !== 0) return;
+      page.drawRectangle({ x: MARGIN, y: y - height + 12, width: CONTENT_W, height, color: ROW_ALT });
+    };
+    let shown = rowH > roomLeft() ? linesThatFit(rowLines.map((line) => line.h), roomLeft() - 12) : rowLines.length;
+    const firstH = shown === rowLines.length
+      ? rowH
+      : rowLines.slice(0, shown).reduce((sum, line) => sum + line.h, 0) + 12;
+    drawBand(firstH);
 
     // Miniatura: arriba de la fila, centrada en su columna, escalada a la caja.
     if (cover) {
@@ -350,27 +361,35 @@ export async function quotePdf(organizationId: string, id: string) {
       });
     }
 
-    // Nombre (grande) → descripción → descripción larga (pequeña)
-    let textY = y;
-    for (const line of nameLines) {
-      page.drawText(line, { x: descX, y: textY, size: 11, font: bold, color: DARK });
-      textY -= 14;
-    }
-    for (const line of descLines) {
-      page.drawText(line, { x: descX, y: textY, size: 9, font: regular, color: DARK });
-      textY -= 12;
-    }
-    for (const line of longLines) {
-      page.drawText(line, { x: descX, y: textY, size: 8, font: regular, color: GRAY });
-      textY -= 10;
-    }
+    const drawLines = (lines: PdfLine[]) => {
+      let textY = y;
+      for (const line of lines) {
+        page.drawText(line.text, { x: descX, y: textY, size: line.size, font: line.font, color: line.color });
+        textY -= line.h;
+      }
+    };
+    drawLines(rowLines.slice(0, shown));
 
     // Qty, Unit price, Total — alineados a la derecha de su columna
     cell(String(item.quantity), QUOTE_COLS.qtyRight, QUOTE_COLS.qtyRight - (descX + descW) - 8, 10, regular, DARK);
     cell(money(item.unitPrice), QUOTE_COLS.unitRight, QUOTE_COLS.unitRight - QUOTE_COLS.qtyRight - 8, 10, regular, DARK);
     cell(money(amount), QUOTE_COLS.totalRight, QUOTE_COLS.totalRight - QUOTE_COLS.unitRight - 8, 10, bold, DARK);
 
-    y -= rowH;
+    y -= firstH;
+
+    // Lo que no cupo sigue en la página siguiente, bajo la misma cabecera.
+    while (shown < rowLines.length) {
+      page = doc.addPage([PAGE_W, PAGE_H]);
+      y = PAGE_H - MARGIN;
+      drawHeader();
+      const rest = rowLines.slice(shown);
+      const next = rest.slice(0, Math.max(1, linesThatFit(rest.map((line) => line.h), roomLeft() - 12)));
+      const height = next.reduce((sum, line) => sum + line.h, 0) + 12;
+      drawBand(height);
+      drawLines(next);
+      y -= height;
+      shown += next.length;
+    }
   }
 
   y -= 10;
@@ -385,7 +404,7 @@ export async function quotePdf(organizationId: string, id: string) {
 
   const totalsRow = (label: string, value: string, color: typeof DARK, size = 10) => {
     page.drawText(label, { x: totalsLabelX, y, size, font: bold, color });
-    const labelW = bold.widthOfTextAtSize(label, size);
+    const labelW = textWidth(bold, label, size);
     cell(value, totalsRight, totalsRight - totalsLabelX - labelW - 10, size, bold, color);
     y -= 20;
   };
@@ -417,7 +436,7 @@ export async function quotePdf(organizationId: string, id: string) {
   cell(
     money(quote.total),
     totalsRight,
-    totalsRight - totalsLabelX - bold.widthOfTextAtSize(totalLabel, 11) - 10,
+    totalsRight - totalsLabelX - textWidth(bold, totalLabel, 11) - 10,
     11,
     bold,
     HEADER_INK
@@ -439,14 +458,7 @@ export async function quotePdf(organizationId: string, id: string) {
     if (bs.address) parts.push(bs.address);
     if (bs.website) parts.push(bs.website);
     if (parts.length) {
-      const footerText = fitText(regular, clean(parts.join("   |   ")), 8, CONTENT_W - 40);
-      p.drawText(footerText.text, {
-        x: MARGIN,
-        y: footerY,
-        size: footerText.size,
-        font: regular,
-        color: GRAY,
-      });
+      drawFooterInfo(p, regular, parts.join("   |   "), { x: MARGIN, y: footerY, maxWidth: CONTENT_W - 40, color: GRAY });
     }
     // Page number
     p.drawText(`${i + 1} / ${pages.length}`, {

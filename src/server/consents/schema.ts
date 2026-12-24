@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 let ready: Promise<void> | null = null;
 
 /** Keeps the consent audit readable when an older deployment missed migration 0129. */
 export function ensureConsentSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb();

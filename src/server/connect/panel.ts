@@ -15,6 +15,7 @@ import { queryOps } from "@/server/dashboard/ops";
 import { getMonthlyBalance } from "@/server/finances/service";
 import { getNavPreferences } from "@/server/nav-preferences";
 import { ensurePropertyOffersSchema } from "@/server/offers/schema";
+import { listProjectMembers } from "@/server/projects/members";
 import { listAllTasks } from "@/server/projects/tasks";
 import { ensureReadSchema } from "@/server/read-schema";
 import { ensureRentasSchema } from "@/server/rentas/schema";
@@ -30,7 +31,7 @@ const MODULE_ROUTES = {
   leads: ["/pipeline", "/contacts"],
   inventory: ["/catalog"],
   work: ["/tareas", "/projects"],
-  commercial: ["/ofertas", "/contratos"],
+  commercial: ["/contratos"],
   finance: ["/balance"],
 } as const;
 
@@ -55,26 +56,29 @@ export function panelModules(
 
 /**
  * Vistas del panel de WordPress. Todo se filtra con la identidad de la clave:
- * un asesor recibe lo suyo y administración recibe la organización. Es solo
- * lectura; crear o editar sigue ocurriendo en el CRM.
+ * un asesor recibe lo suyo y administración recibe la organización. Las
+ * altas entran por `write.ts`; editar y borrar siguen ocurriendo en el CRM.
  */
 export async function getConnectPanel(user: ConnectUserAuth) {
   await ensureReadSchema();
   const org = user.organizationId;
   const [prefs, { branding }] = await Promise.all([getNavPreferences(org), getBrandingContext(org)]);
   const modules = panelModules(prefs, user);
-  const [dashboard, leads, inventory, work, commercial, finance] = await Promise.all([
+  const [dashboard, leads, inventory, work, commercial, finance, members] = await Promise.all([
     dashboardView(user),
     modules.leads ? leadsView(user) : null,
     modules.inventory ? inventoryView(user) : null,
     modules.work ? workView(user) : null,
     modules.commercial ? commercialView(user) : null,
     modules.finance ? financeView(org) : null,
+    // Solo administración reparte trabajo; un asesor crea a su nombre.
+    user.scope === "admin" ? listProjectMembers(org) : [],
   ]);
   return {
     brand: branding.name,
     crmUrl: getEnv().APP_BASE_URL.replace(/\/+$/, ""),
     timezone: BUSINESS_TIMEZONE,
+    members: members.map(({ userId, name }) => ({ id: userId, name })),
     dashboard,
     leads,
     inventory,
@@ -210,6 +214,7 @@ async function leadsView(user: ConnectUserAuth) {
         phone: contact.phone,
         channel: contact.channel,
         source: contact.source,
+        ficha: contact.ficha,
         advisor: schema.user.name,
         stage: pipelineStage.name,
         stageKind: pipelineStage.kind,
@@ -226,7 +231,7 @@ async function leadsView(user: ConnectUserAuth) {
     db.select({ total: count() }).from(lead).innerJoin(contact, joinContact).innerJoin(pipelineStage, joinStage).where(where),
   ]);
 
-  // El interés es la propiedad de su oferta más reciente: el CRM no guarda otro vínculo.
+  // El interés es la propiedad de su oferta más reciente o, sin oferta, la que pidió al registrarse.
   const contactIds = [...new Set(rows.map((row) => row.contactId))];
   const offers = contactIds.length
     ? await db
@@ -243,13 +248,18 @@ async function leadsView(user: ConnectUserAuth) {
 
   return {
     total: totals[0]?.total ?? 0,
-    items: rows.map(({ channel, source, createdAt, ...row }) => ({
+    items: rows.map(({ channel, source, ficha, createdAt, ...row }) => ({
       ...row,
-      interest: interest.get(row.contactId) ?? null,
+      interest: interest.get(row.contactId) ?? requestedProperty(ficha),
       origin: isSourceValue(source) ? SOURCE_LABELS[source] : CHANNEL_LABEL[channel as Channel] ?? channel,
       createdAt: createdAt.toISOString(),
     })),
   };
+}
+
+function requestedProperty(ficha: unknown): string | null {
+  const value = (ficha as Record<string, unknown> | null)?.propiedad_interes;
+  return typeof value === "string" ? value : null;
 }
 
 async function inventoryView(user: ConnectUserAuth) {

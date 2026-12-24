@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { SourceValue, StageDto } from "@/lib/types";
 import { contactCreationBlockers, normalizeContactPhone, type ContactStageStatus } from "@/lib/contact-creation-validation";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MemberPicker } from "@/components/member-picker";
@@ -28,12 +29,15 @@ const SOURCES: { value: SourceValue; label: string }[] = [
  */
 export function NewContactDialog({
   role,
+  initialTipo = "cliente",
   onClose,
   onCreated,
   onOpenExisting,
   contactTypeLabels,
 }: {
   role: string;
+  /** El módulo desde el que se abre decide si nace cliente o prospecto. */
+  initialTipo?: "cliente" | "prospecto";
   onClose: () => void;
   onCreated: () => void;
   /** Duplicado: en vez de un error seco, se ofrece ir a quien ya existe. */
@@ -43,7 +47,7 @@ export function NewContactDialog({
   const isAdmin = canManageTeam(role);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [tipo, setTipo] = useState<"cliente" | "prospecto">("cliente");
+  const [tipo, setTipo] = useState<"cliente" | "prospecto">(initialTipo);
   const [source, setSource] = useState<SourceValue>("referido");
   const [medium, setMedium] = useState("");
   const [mediumDetail, setMediumDetail] = useState("");
@@ -131,7 +135,7 @@ export function NewContactDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       onClick={onClose}
     >
       <div
@@ -178,6 +182,7 @@ export function NewContactDialog({
             </label>
             <Input
               id="nc-phone"
+              type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="52 462 134 9768"
@@ -194,16 +199,18 @@ export function NewContactDialog({
             <label className="form-dialog-label block" htmlFor="nc-tipo">
               Tipo de contacto
             </label>
-            <select
+            <ChoiceField
               id="nc-tipo"
-              value={tipo}
-              onChange={(e) => setTipo(e.target.value as "cliente" | "prospecto")}
-              className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
               data-contact-tipo
-            >
-              <option value="cliente">{contactTypeLabels.cliente}</option>
-              <option value="prospecto">{contactTypeLabels.prospecto}</option>
-            </select>
+              label="Tipo de contacto"
+              value={tipo}
+              onChange={(next) => setTipo(next as "cliente" | "prospecto")}
+              options={[
+                { value: "cliente", label: contactTypeLabels.cliente },
+                { value: "prospecto", label: contactTypeLabels.prospecto },
+              ]}
+              className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
+            />
           </div>
           </div>
           <p className="form-status--info rounded-xl border px-4 py-3 text-sm">

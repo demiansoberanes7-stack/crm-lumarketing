@@ -1,4 +1,4 @@
-import { and, desc, eq, lte, or, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, or, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { newId } from "@/lib/db/ids";
@@ -8,10 +8,15 @@ import { runAgentTurn } from "@/server/ai/pipeline";
 
 const POLL_MS = 1_000;
 const LEASE_MS = 5 * 60_000;
+const RECOVERY_MS = 60_000;
+/** Un turno que lleva media hora fallando se da por perdido: no se reintenta para siempre. */
+const GIVE_UP_ATTEMPTS = 8;
+const GIVE_UP_MS = 30 * 60_000;
 
 const workerState = globalThis as typeof globalThis & {
   __agentTurnPoll?: ReturnType<typeof setInterval>;
   __agentTurnTick?: boolean;
+  __agentTurnRecoveredAt?: number;
 };
 
 function isUniqueViolation(error: unknown): boolean {
@@ -24,6 +29,8 @@ export async function enqueueAgentTurn(input: {
   conversationId: string;
   sourceMessageId: string;
   correlationId?: string;
+  /** Espera antes de responder: lo que el cliente escriba mientras tanto entra en el mismo turno. */
+  delayMs?: number;
 }): Promise<string> {
   const db = getDb();
   const id = newId("agentTurn");
@@ -35,7 +42,7 @@ export async function enqueueAgentTurn(input: {
       sourceMessageId: input.sourceMessageId,
       correlationId: input.correlationId ?? currentDiagnosticCorrelationId() ?? null,
       status: "queued",
-      runAt: new Date(),
+      runAt: new Date(Date.now() + (input.delayMs ?? 0)),
       createdAt: new Date(),
       updatedAt: new Date(),
     }).onConflictDoNothing().returning({ id: schema.agentTurn.id });
@@ -78,12 +85,25 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
   if (workerState.__agentTurnTick) return;
   workerState.__agentTurnTick = true;
   let claimedId: string | null = null;
+  let attempts = 1;
   try {
+    // Un reinicio a medio turno lo deja en `running`; mientras siga así, el
+    // índice único impide encolar otro y esa conversación se queda muda. Se
+    // rescata en cuanto vence su plazo, no solo en el siguiente arranque.
+    if (Date.now() - (workerState.__agentTurnRecoveredAt ?? 0) >= RECOVERY_MS) {
+      workerState.__agentTurnRecoveredAt = Date.now();
+      await recoverPendingAgentTurns(now);
+    }
     const db = getDb();
     const [candidate] = await db.select().from(schema.agentTurn)
       .where(and(eq(schema.agentTurn.status, "queued"), lte(schema.agentTurn.runAt, now)))
+      .orderBy(asc(schema.agentTurn.runAt))
       .limit(1);
     if (!candidate) return;
+    if (candidate.attempts >= GIVE_UP_ATTEMPTS && now.getTime() - candidate.createdAt.getTime() >= GIVE_UP_MS) {
+      await finishAgentTurn(candidate.id, "failed");
+      return;
+    }
     const [claimed] = await db.update(schema.agentTurn)
       .set({
         status: "running",
@@ -95,8 +115,12 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
       .returning();
     if (!claimed) return;
     claimedId = claimed.id;
+    attempts = claimed.attempts;
 
-    const existingResponse = await db.select({ id: schema.message.id })
+    // Solo en reintentos: un turno que ya respondió antes de caerse no responde
+    // dos veces. En el primer intento, una respuesta posterior a este mensaje es
+    // la del turno anterior, que no lo había leído.
+    const existingResponse = claimed.attempts <= 1 ? [] : await db.select({ id: schema.message.id })
       .from(schema.message)
       .where(scoped(
         schema.message.organizationId,
@@ -112,26 +136,19 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
       return;
     }
 
+    // Lo último que el turno va a leer: solo lo que llegue después pide otro.
+    const seen = await latestInboundId(claimed.organizationId, claimed.conversationId);
     await withDiagnosticCorrelation(
       async () => runAgentTurn(claimed.conversationId),
       claimed.correlationId ?? claimed.id
     );
     await finishAgentTurn(claimed.id, "completed");
-    const [latestInbound] = await db.select({ id: schema.message.id })
-      .from(schema.message)
-      .where(scoped(
-        schema.message.organizationId,
-        claimed.organizationId,
-        eq(schema.message.conversationId, claimed.conversationId),
-        eq(schema.message.direction, "in"),
-      ))
-      .orderBy(desc(schema.message.createdAt))
-      .limit(1);
-    if (latestInbound && latestInbound.id !== claimed.sourceMessageId) {
+    const latest = await latestInboundId(claimed.organizationId, claimed.conversationId);
+    if (latest && latest !== seen) {
       await enqueueAgentTurn({
         organizationId: claimed.organizationId,
         conversationId: claimed.conversationId,
-        sourceMessageId: latestInbound.id,
+        sourceMessageId: latest,
       });
     }
   } catch (error) {
@@ -139,7 +156,9 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
       await getDb().update(schema.agentTurn).set({
         status: "queued",
         lockedUntil: null,
-        runAt: new Date(Date.now() + 5_000),
+        // 5 s, 10 s, 20 s… hasta 5 min: con el proveedor caído, insistir cada
+        // 5 s gastaba su límite y retrasaba a las demás conversaciones.
+        runAt: new Date(Date.now() + Math.min(300_000, 5_000 * 2 ** (attempts - 1))),
         lastError: error instanceof Error ? error.message.slice(0, 1000) : String(error).slice(0, 1000),
         updatedAt: new Date(),
       }).where(and(eq(schema.agentTurn.id, claimedId), eq(schema.agentTurn.status, "running")));
@@ -164,6 +183,20 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
   }
 }
 
+async function latestInboundId(organizationId: string, conversationId: string): Promise<string | null> {
+  const [row] = await getDb().select({ id: schema.message.id })
+    .from(schema.message)
+    .where(scoped(
+      schema.message.organizationId,
+      organizationId,
+      eq(schema.message.conversationId, conversationId),
+      eq(schema.message.direction, "in"),
+    ))
+    .orderBy(desc(schema.message.createdAt))
+    .limit(1);
+  return row?.id ?? null;
+}
+
 async function finishAgentTurn(id: string, status: "completed" | "failed"): Promise<void> {
   await getDb().update(schema.agentTurn).set({
     status,
@@ -173,6 +206,11 @@ async function finishAgentTurn(id: string, status: "completed" | "failed"): Prom
   }).where(eq(schema.agentTurn.id, id));
 }
 
+/** El sondeo nunca lanza: sin base, ni siquiera se puede anotar el fallo del turno. */
+function tick(): void {
+  void runAgentTurnWorkerOnce().catch((error) => console.error("[agente] falló el ciclo de turnos:", error));
+}
+
 export function agentTurnWorkerReady(): boolean {
   return Boolean(workerState.__agentTurnPoll);
 }
@@ -180,8 +218,8 @@ export function agentTurnWorkerReady(): boolean {
 export async function startAgentTurnWorker(): Promise<void> {
   if (workerState.__agentTurnPoll) return;
   await recoverPendingAgentTurns();
-  void runAgentTurnWorkerOnce();
-  workerState.__agentTurnPoll = setInterval(() => void runAgentTurnWorkerOnce(), POLL_MS);
+  tick();
+  workerState.__agentTurnPoll = setInterval(tick, POLL_MS);
   workerState.__agentTurnPoll.unref?.();
 }
 

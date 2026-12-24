@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 /**
  * La ficha unificada de inventario (0093) a veces no está aplicada en el
@@ -10,6 +11,7 @@ import { getDb } from "@/lib/db";
 let ready: Promise<void> | null = null;
 
 export function ensureCatalogFichaSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb() as ReturnType<typeof getDb> & {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   matchesHandoffIntent,
+  matchPipelineKeywords,
   matchesPipelineKeyword,
 } from "@/server/ai/handoff";
 import {
@@ -15,6 +16,27 @@ describe("B1: keywords de pipeline", () => {
     expect(matchesPipelineKeyword("cotizaciones para mañana", "cotizacion → Cotizado")).toBeNull();
     expect(matchesPipelineKeyword("Necesito switch   de   red", "switch de red → Interesado")).toBe("Interesado");
     expect(matchesPipelineKeyword("micotizacion", "cotizacion → Cotizado")).toBeNull();
+  });
+
+  it("la frase específica le gana a la que contiene, aunque vaya después", () => {
+    const reglas = "me interesa → Interesado\nno me interesa → Perdido";
+    expect(matchesPipelineKeyword("La verdad no me interesa", reglas)).toBe("Perdido");
+    expect(matchesPipelineKeyword("Sí me interesa", reglas)).toBe("Interesado");
+    // Las dos ideas en el mismo mensaje: ambas cuentan, en orden de prioridad.
+    expect(matchPipelineKeywords("No me interesa esa, pero la otra sí me interesa", reglas).map((r) => r.stage))
+      .toEqual(["Interesado", "Perdido"]);
+  });
+
+  it("ignora la puntuación que el dueño dejó al final de la palabra", () => {
+    expect(matchesPipelineKeyword("hola, tengo una duda sobre la casa", "tengo una duda. → En conversación")).toBe("En conversación");
+  });
+
+  it("devuelve todas las reglas activadas en el orden del dueño", () => {
+    expect(matchPipelineKeywords("Hola, quiero contratar", "hola → En conversación\nquiero contratar → Cliente"))
+      .toEqual([
+        { keyword: "hola", stage: "En conversación" },
+        { keyword: "quiero contratar", stage: "Cliente" },
+      ]);
   });
 });
 

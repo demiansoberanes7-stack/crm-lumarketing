@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { eq } from "drizzle-orm";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -90,6 +91,13 @@ export const PATCH = withPermission("catalog:access", async (session, req: Reque
     ["vendido", "rentado", "retirado", "borrador"].includes(current.estado) &&
     body.data.estado !== current.estado
   ) return apiError(403, "forbidden", "Solo administración puede reactivar una ficha no disponible.");
+
+  const tooLong = textOverLimit([
+    { label: "El título", value: body.data.name, max: PDF_TEXT_LIMITS.productName, previous: current.name },
+    { label: "La descripción corta", value: body.data.shortDescription, max: PDF_TEXT_LIMITS.productShortDescription, previous: current.shortDescription },
+    { label: "La descripción", value: body.data.description, max: PDF_TEXT_LIMITS.productDescription, previous: current.description },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
 
   // Misma fuente que el MCP (actions/catalog): una sola implementación.
   const result = await updateCatalogProduct({

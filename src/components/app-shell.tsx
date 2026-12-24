@@ -12,6 +12,8 @@ import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
 
 const NAV_COLLAPSE_KEY = "lumark.nav.collapsed";
+/** Menos que esto es la barra del navegador, no un teclado. */
+const KEYBOARD_MIN_HEIGHT = 120;
 
 /**
  * Cascaron de la app:
@@ -89,10 +91,15 @@ export function AppShell({
   // El teclado virtual no siempre modifica 100dvh (especialmente iOS Safari).
   // El viewport visual sí: ajustar altura Y desplazamiento mantiene el
   // compositor pegado arriba del teclado, como en WhatsApp.
+  //
+  // SOLO con el teclado abierto. Safari deja `offsetTop` con un resto después
+  // de cerrarlo, y al hacer zoom con los dedos el viewport visual también
+  // encoge: aplicarlo siempre subía la app y recortaba el menú por abajo.
   useEffect(() => {
     const vv = window.visualViewport;
     const update = () => {
-      if (!vv) { setViewport(null); return; }
+      const keyboardOpen = vv && vv.scale <= 1.01 && window.innerHeight - vv.height > KEYBOARD_MIN_HEIGHT;
+      if (!keyboardOpen) { setViewport(null); return; }
       setViewport({
         height: `${Math.round(vv.height)}px`,
         offsetTop: `${Math.round(vv.offsetTop)}px`,
@@ -108,6 +115,15 @@ export function AppShell({
       window.removeEventListener("resize", update);
     };
   }, []);
+
+  // Al abrirse el teclado la ventana encoge y el campo que se está llenando
+  // quedaba detrás de los botones fijos del formulario.
+  const visibleHeight = viewport?.height;
+  useEffect(() => {
+    if (!visibleHeight) return;
+    const field = document.activeElement;
+    if (field?.closest(".sheet-overlay")) field.scrollIntoView({ block: "center" });
+  }, [visibleHeight]);
 
   useCommandPaletteShortcut(useCallback(() => setSearchOpen((o) => !o), []));
 
@@ -131,7 +147,8 @@ export function AppShell({
 
   return (
     <div
-      className="app-shell flex h-dvh overflow-hidden bg-app"
+      className="app-shell group/shell fixed inset-x-0 top-0 flex h-dvh overflow-hidden bg-app"
+      data-keyboard={viewport ? "true" : undefined}
       style={viewport ? {
         height: viewport.height,
         transform: `translateY(${viewport.offsetTop})`,
@@ -174,7 +191,7 @@ export function AppShell({
           navPreferences={navPreferences}
         />
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</main>
       </div>
 
       <CommandPalette open={searchOpen} agenda={agenda} navPreferences={navPreferences} role={role} onOpenChange={setSearchOpen} />

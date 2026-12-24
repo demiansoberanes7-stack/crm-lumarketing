@@ -32,20 +32,24 @@ export function matchesHandoffIntent(text: string): boolean {
   return false;
 }
 
+export type PipelineKeywordRule = { keyword: string; stage: string };
+
 /**
- * Keywords configurables del pipeline. Formato del campo:
+ * Reglas de palabras clave que el mensaje activa, en el orden de prioridad que
+ * puso el dueño. Formato del campo:
  *   "cotización → Cotización\nperdido → Perdido"
  *
- * Devuelve el nombre de la etapa si el texto contiene alguna keyword, o null.
+ * Una frase contenida en otra más específica no cuenta: "no me interesa" activa
+ * su regla y no la de "me interesa", aunque esta vaya antes en la lista.
  */
-export function matchesPipelineKeyword(
+export function matchPipelineKeywords(
   text: string,
   pipelineKeywords: string | null
-): string | null {
-  if (!pipelineKeywords?.trim()) return null;
+): PipelineKeywordRule[] {
+  if (!pipelineKeywords?.trim()) return [];
   const comparable = normalizeComparableText(text);
-  const lines = pipelineKeywords.split("\n");
-  for (const line of lines) {
+  const hits: (PipelineKeywordRule & { spans: [number, number][] })[] = [];
+  for (const line of pipelineKeywords.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     const arrow = trimmed.indexOf("→");
@@ -56,17 +60,33 @@ export function matchesPipelineKeyword(
         ? trimmed.slice(colon + 1).split(",").map((keyword) => [keyword, trimmed.slice(0, colon)])
         : [];
     for (const [keyword, stage] of reglas) {
-      const palabra = normalizeComparableText((keyword ?? "").trim());
+      // "tengo una duda." se escribió con punto en Ajustes; el cliente no lo pone.
+      const palabra = normalizeComparableText(keyword ?? "")
+        .replace(/^[\s.,;:!?¡¿"']+|[\s.,;:!?¡¿"']+$/gu, "");
       const etapa = (stage ?? "").trim();
       if (!palabra || !etapa) continue;
       const pattern = palabra
         .split(" ")
         .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
         .join("\\s+");
-      if (new RegExp(`(?<![\\p{L}\\p{N}_])${pattern}(?![\\p{L}\\p{N}_])`, "u").test(comparable)) {
-        return etapa;
-      }
+      const spans = [...comparable.matchAll(
+        new RegExp(`(?<![\\p{L}\\p{N}_])${pattern}(?![\\p{L}\\p{N}_])`, "gu")
+      )].map((match): [number, number] => [match.index, match.index + match[0].length]);
+      if (spans.length > 0) hits.push({ keyword: palabra, stage: etapa, spans });
     }
   }
-  return null;
+  const all = hits.flatMap((hit) => hit.spans);
+  return hits
+    .filter((hit) => hit.spans.some(([start, end]) =>
+      !all.some(([a, b]) => a <= start && b >= end && b - a > end - start)
+    ))
+    .map(({ keyword, stage }) => ({ keyword, stage }));
+}
+
+/** La etapa de la primera regla activada, o null. */
+export function matchesPipelineKeyword(
+  text: string,
+  pipelineKeywords: string | null
+): string | null {
+  return matchPipelineKeywords(text, pipelineKeywords)[0]?.stage ?? null;
 }

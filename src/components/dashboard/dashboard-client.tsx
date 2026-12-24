@@ -27,11 +27,14 @@ import { OriginLegend, MetricBadge, type MetricOrigin } from "./metric-badge";
 import { DashboardCurrencyProvider, dashboardCurrencyValue, type DashboardCurrency } from "./currency-context";
 import { Metric, Panel } from "./overview-ui";
 import { IntegrationsSummary } from "./integrations-summary";
+import { bucketLabel, buildStageStream, stageColors, type Bucket } from "./series";
 import {
   AreaChartCard,
-  BarChartCard,
+  GaugeChart,
+  GroupedBars,
+  HorizontalBarChart,
+  MountainChart,
   PieChartCard,
-  StackedBarChart,
 } from "./charts";
 
 // Todo lo que dibuja con recharts se pide aparte (ssr: false): el dashboard es
@@ -39,31 +42,6 @@ import {
 // bundle inicial no arrastra la librería de gráficas.
 const OpsOverview = dynamic(() => import("./ops-overview").then((m) => m.OpsOverview), { ssr: false });
 const MarketingIntegrationsSection = dynamic(() => import("./marketing-integrations-section").then((m) => m.MarketingIntegrationsSection), { ssr: false });
-
-/** Hasta 7 etapas con color propio; el resto se agrupa para no repetir tonos. */
-const STREAM_MAX_STAGES = 7;
-
-function buildStageStream(rows: { week: string; stage: string; count: number }[]) {
-  const totals = new Map<string, number>();
-  for (const row of rows) totals.set(row.stage, (totals.get(row.stage) ?? 0) + row.count);
-  const ranked = [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const top = ranked.slice(0, STREAM_MAX_STAGES).map(([stage]) => stage);
-  const keep = new Set(top);
-  const hasOther = ranked.length > STREAM_MAX_STAGES;
-  const stages = hasOther ? [...top, "Otras etapas"] : top;
-  const weeks = [...new Set(rows.map((row) => row.week))].sort();
-  const data = weeks.map((week) => {
-    const point: Record<string, string | number> = { semana: week.slice(5) };
-    for (const stage of stages) point[stage] = 0;
-    for (const row of rows) {
-      if (row.week !== week) continue;
-      const stage = keep.has(row.stage) ? row.stage : "Otras etapas";
-      point[stage] = (point[stage] as number) + row.count;
-    }
-    return point;
-  });
-  return { data, stages };
-}
 
 /** Sección por departamento, con el mismo estilo de tarjetas y paneles del bloque superior. */
 function Department({ title, icon, origin, children }: {
@@ -81,7 +59,37 @@ function Department({ title, icon, origin, children }: {
   );
 }
 
+const BOOKING_STATUS_LABELS: Record<string, string> = {
+  agendada: "Agendadas",
+  realizada: "Realizadas",
+  no_show: "No asistió",
+  cancelada: "Canceladas",
+};
+
+const CHANNEL_LABELS: Record<string, string> = {
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  messenger: "Messenger",
+  tiktok: "TikTok",
+  comments: "Comentarios",
+  mercado_libre: "Mercado Libre",
+  webchat: "Chat web",
+};
+
+const AGING_LABELS: Record<string, string> = { "1-30": "1 a 30 días", "31-60": "31 a 60 días", "61-90": "61 a 90 días", "91+": "Más de 90 días" };
+
+/** Las claves internas («no_empezado») se leen como texto. */
+const readable = (value: string) => {
+  const text = value.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="py-10 text-center text-sm text-muted-foreground">{children}</p>;
+}
+
 interface DashboardData {
+  scope: { canFilter: boolean; advisorId: string | null; advisors: { id: string; name: string }[] };
   usdMxnRate: number | null;
   period: string;
   range: { from: string; to: string; timezone: string };
@@ -141,7 +149,12 @@ interface DashboardData {
     avgDaysByStage: { name: string; avg_days: number; records: number; approximate_records: number }[];
   };
   pipelineSummary: { total: number; active: number; won: number };
-  stageStream: { week: string; stage: string; count: number }[];
+  bucket: Bucket;
+  stageStream: { bucket: string; stage: string; count: number }[];
+  stagesNow: { name: string; kind: string; count: number }[];
+  leadTrend: { bucket: string; prospects: number; appointments: number; won: number }[];
+  bookingsByStatus: { name: string; count: number }[];
+  byAdvisor: { id: string | null; name: string; prospects: number; active: number; appointments: number; won: number }[];
   customerSources: { name: string; count: number }[];
   googleBusiness: { locations: number; reviews: number; averageRating: number | null; newReviews: number; unansweredReviews: number };
   email: { accounts: number; unread: number; received: number; sent: number };
@@ -187,6 +200,8 @@ const PERIODS = [
 export function DashboardClient({ userName }: { userName: string }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [period, setPeriod] = useState("30d");
+  /** Persona elegida por un administrador; vacío = todo el equipo. */
+  const [advisor, setAdvisor] = useState("");
   const currency: DashboardCurrency = "MXN";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -195,17 +210,18 @@ export function DashboardClient({ userName }: { userName: string }) {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/dashboard?period=${period}`, { signal });
+      const res = await fetch(`/api/dashboard?${new URLSearchParams({ period, ...(advisor ? { asesor: advisor } : {}) })}`, { signal });
       if (!res.ok) throw new Error("Error al cargar datos");
       const json = (await res.json()) as DashboardData;
       if (!signal?.aborted) setData(json);
     } catch (e) { if (!signal?.aborted) setError(e instanceof Error ? e.message : "Error desconocido"); }
     finally { if (!signal?.aborted) setLoading(false); }
-  }, [period]);
+  }, [period, advisor]);
 
   useEffect(() => { const controller = new AbortController(); void fetchData(controller.signal); return () => controller.abort(); }, [fetchData]);
 
-  if (loading) {
+  // Al cambiar de período o asesor se conserva lo anterior, atenuado.
+  if (loading && !data) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -226,24 +242,51 @@ export function DashboardClient({ userName }: { userName: string }) {
   if (!data) return null;
 
   const formatMoney = (cents: number) => dashboardCurrencyValue(cents, currency, data.usdMxnRate);
-  const divisor = 100;
   const waitingHint = data.attention.oldestWaitingMinutes == null
     ? "Sin conversaciones esperando respuesta"
     : `Más antigua: ${Math.floor(data.attention.oldestWaitingMinutes / 60)} h ${Math.round(data.attention.oldestWaitingMinutes % 60)} min`;
-  const stream = buildStageStream(data.stageStream);
+  const pesos = (value: number) => formatMoney(Math.round(value * 100));
+  const stageOrder = data.stagesNow.map((stage) => stage.name);
+  const stream = buildStageStream(data.stageStream, stageOrder, data.bucket);
+  const colorByStage = stageColors(stageOrder);
+  const stagesWithLeads = data.stagesNow.filter((stage) => stage.count > 0);
+  /** Todo el negocio, o solo lo de una persona. */
+  const wholeTeam = data.scope.advisorId === null;
+  const advisorName = data.scope.advisors.find((item) => item.id === data.scope.advisorId)?.name;
+  const scopeLabel = wholeTeam ? "Todo el equipo" : data.scope.canFilter ? `Asesor: ${advisorName ?? ""}` : "Tus métricas";
+  const cashFlow = data.bucket === "month"
+    ? data.profitability.incomeVsExpenses.map((row) => ({ fecha: bucketLabel(`${row.month}-01`, "month"), Ingresos: row.income / 100, Gastos: row.expense / 100 }))
+    : data.profitability.weeklyCashFlow.map((row) => ({ fecha: bucketLabel(row.week), Ingresos: row.income / 100, Gastos: row.expense / 100 }));
+  const hasCash = cashFlow.some((row) => row.Ingresos > 0 || row.Gastos > 0);
+  const tasksByStatus = [
+    { name: "Terminadas", count: data.tasks.completed },
+    { name: "Pendientes", count: data.tasks.pending },
+    { name: "No empezadas", count: data.tasks.notStarted },
+  ].filter((row) => row.count > 0);
   return (
     <DashboardCurrencyProvider value={{ currency, usdMxnRate: data.usdMxnRate, formatCurrency: formatMoney }}>
     <div className="flex h-full flex-col overflow-y-auto">
       {/* Cabecera discreta: contexto del módulo y el período. El saludo vive
           dentro del contenido, no aquí. */}
-      <header className="header-surface sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5 backdrop-blur sm:px-6">
+      <header className="header-surface z-10 flex shrink-0 sm:sticky sm:top-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5 backdrop-blur sm:px-6">
         <div className="min-w-0">
-          <p className="kicker">Inicio</p>
-          <p className="truncate text-[12.5px] text-text-2">
+          <p className="kicker">{scopeLabel}</p>
+          <p className="text-[12.5px] text-text-2">
             {data.period} · {zonedDateInput(new Date(data.range.from), data.range.timezone)} a {zonedDateInput(new Date(data.range.to), data.range.timezone)} · {currency}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          {data.scope.canFilter && (
+            <select
+              aria-label="Ver métricas por asesor"
+              value={advisor}
+              onChange={(event) => setAdvisor(event.target.value)}
+              className="min-h-10 min-w-0 max-w-[220px] rounded-lg border border-border bg-background pl-3 pr-9 text-[12px] font-medium"
+            >
+              <option value="">Todos los asesores</option>
+              {data.scope.advisors.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          )}
           <div role="group" aria-label="Período del panel" className="flex items-center gap-0.5 rounded-lg border border-border bg-subtle p-0.5">
             {PERIODS.map((p) => (
               <button key={p.value} type="button" onClick={() => setPeriod(p.value)} aria-pressed={period === p.value} className={cn("min-h-9 rounded-md px-2.5 text-[12px] font-medium transition-colors duration-150", period === p.value ? "bg-background text-foreground shadow-xs" : "text-text-2 hover:text-foreground")}>
@@ -254,9 +297,11 @@ export function DashboardClient({ userName }: { userName: string }) {
         </div>
       </header>
 
-      <div className="flex-1 space-y-4 p-4 sm:p-6">
+      <div aria-busy={loading} className={cn("flex-1 space-y-4 p-4 transition-opacity sm:p-6", loading && "opacity-50")}>
         <OpsOverview
           period={period}
+          advisor={advisor}
+          wholeTeam={wholeTeam}
           currency={currency}
           usdMxnRate={data.usdMxnRate}
           userName={userName}
@@ -272,6 +317,35 @@ export function DashboardClient({ userName }: { userName: string }) {
             overdueTasks: data.tasks.overdue,
           }}
         />
+
+        <Panel title="Movimiento comercial" subtitle="Prospectos nuevos, citas y cierres del período">
+          {data.leadTrend.length ? (
+            <MountainChart
+              data={data.leadTrend.map((row) => ({ ...row, fecha: bucketLabel(row.bucket, data.bucket) }))}
+              xKey="fecha"
+              series={[
+                { key: "prospects", label: "Prospectos nuevos" },
+                { key: "appointments", label: "Citas" },
+                { key: "won", label: "Cierres" },
+              ]}
+            />
+          ) : <Empty>Sin prospectos, citas ni cierres en el período.</Empty>}
+        </Panel>
+
+        {wholeTeam && data.byAdvisor.length > 0 && (
+          <Panel title="Comparativo por asesor" subtitle="Leads activos hoy; prospectos, citas y cierres del período">
+            <GroupedBars
+              data={data.byAdvisor}
+              nameKey="name"
+              series={[
+                { key: "active", label: "Leads activos" },
+                { key: "prospects", label: "Prospectos nuevos" },
+                { key: "appointments", label: "Citas" },
+                { key: "won", label: "Cierres" },
+              ]}
+            />
+          </Panel>
+        )}
 
         <OriginLegend />
 
@@ -292,10 +366,22 @@ export function DashboardClient({ userName }: { userName: string }) {
           </div>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
             <Panel title="Horas con más mensajes entrantes" subtitle="Hora local del negocio">
-              {data.attention.incomingByHour.length ? <BarChartCard data={data.attention.incomingByHour.map((row) => ({ hora: `${String(row.name).padStart(2, "0")}:00`, Mensajes: row.count }))} xKey="hora" yKey="Mensajes" height={236} /> : <p className="py-10 text-center text-sm text-muted-foreground">Sin datos de mensajes entrantes.</p>}
+              {data.attention.incomingByHour.length ? (
+                <AreaChartCard
+                  data={Array.from({ length: 24 }, (_, hour) => ({
+                    hora: `${String(hour).padStart(2, "0")}:00`,
+                    Mensajes: data.attention.incomingByHour.find((row) => row.name === hour)?.count ?? 0,
+                  }))}
+                  xKey="hora"
+                  yKeys={["Mensajes"]}
+                  height={236}
+                />
+              ) : <Empty>Sin mensajes entrantes en el período.</Empty>}
             </Panel>
-            <Panel title="Atención de conversaciones" subtitle="Clientes que siguen esperando respuesta">
-              <Metric icon={<MessagesSquare className="h-4 w-4" />} label="Esperando" value={String(data.attention.waitingCount)} hint={waitingHint} />
+            <Panel title="Respondidas antes de 15 min" subtitle="Conversaciones iniciadas en el período">
+              {data.attention.repliedWithin15Rate != null
+                ? <GaugeChart value={data.attention.repliedWithin15Rate} label="Respondidas antes de 15 min" height={200} color="var(--series-3)" />
+                : <Empty>Aún no hay conversaciones para medir.</Empty>}
             </Panel>
           </div>
         </Department>
@@ -308,32 +394,50 @@ export function DashboardClient({ userName }: { userName: string }) {
           </div>
           <div className="grid gap-4 xl:grid-cols-3">
             <Panel title="Motivos de pérdida" subtitle="Leads perdidos en el período">
-              {data.leadAttentionSales.lossReasons.length ? <BarChartCard data={data.leadAttentionSales.lossReasons.map((row) => ({ motivo: row.name === "sin_motivo" ? "Sin motivo" : LOSS_REASON_KEY_LABELS[row.name as keyof typeof LOSS_REASON_KEY_LABELS] ?? "Otros", Leads: row.count }))} xKey="motivo" yKey="Leads" height={220} /> : <p className="py-10 text-center text-sm text-muted-foreground">Sin pérdidas registradas en el período.</p>}
+              {data.leadAttentionSales.lossReasons.length ? <HorizontalBarChart data={data.leadAttentionSales.lossReasons.map((row) => ({ motivo: row.name === "sin_motivo" ? "Sin motivo" : LOSS_REASON_KEY_LABELS[row.name as keyof typeof LOSS_REASON_KEY_LABELS] ?? "Otros", Leads: row.count }))} yKey="motivo" xKey="Leads" height={200} colorOf={() => "var(--series-8)"} /> : <Empty>Sin pérdidas registradas en el período.</Empty>}
             </Panel>
             <Panel title="Tiempo promedio por etapa" subtitle={`${data.leadAttentionSales.avgDaysByStage.reduce((sum, row) => sum + row.records, 0)} transiciones · ${approximateStageRecords(data.leadAttentionSales.avgDaysByStage)} aproximadas`}>
-              {data.leadAttentionSales.avgDaysByStage.length ? <BarChartCard data={data.leadAttentionSales.avgDaysByStage.map((row) => ({ etapa: row.name, Días: Number(row.avg_days.toFixed(1)) }))} xKey="etapa" yKey="Días" height={220} /> : <p className="py-10 text-center text-sm text-muted-foreground">Sin transiciones de etapa suficientes.</p>}
+              {data.leadAttentionSales.avgDaysByStage.length ? <HorizontalBarChart data={data.leadAttentionSales.avgDaysByStage.map((row) => ({ etapa: row.name, Días: Number(row.avg_days.toFixed(1)) }))} yKey="etapa" xKey="Días" height={200} colorOf={(name) => colorByStage.get(name) ?? "var(--series-1)"} /> : <Empty>Sin transiciones de etapa suficientes.</Empty>}
             </Panel>
-            <Panel title="Origen de clientes nuevos" subtitle="Clientes con customer_since en el período">
-              {data.customerSources.length ? <PieChartCard data={data.customerSources} nameKey="name" valueKey="count" inner height={220} /> : <p className="py-10 text-center text-sm text-muted-foreground">Sin clientes nuevos en el período.</p>}
+            <Panel title="Origen de clientes nuevos" subtitle="Clientes dados de alta en el período">
+              {data.customerSources.length ? <PieChartCard data={data.customerSources} nameKey="name" valueKey="count" inner height={220} /> : <Empty>Sin clientes nuevos en el período.</Empty>}
             </Panel>
           </div>
         </Department>
 
         {/* ── DIRECCIÓN Y CAJA ─────────────────── */}
-        <Department title="Dirección y caja" icon={<Building2 className="h-4 w-4" />} origin="system">
+        <Department title={wholeTeam ? "Dirección y caja" : "Ingresos y cartera"} icon={<Building2 className="h-4 w-4" />} origin="system">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Metric icon={<DollarSign className="h-4 w-4" />} label="Ingresos" value={formatMoney(data.payments.grossIncome)} hint={`${data.payments.count} pagos en el período`} />
-            <Metric icon={<TrendingUp className="h-4 w-4" />} label="Resultado neto" value={formatMoney(data.profitability.netIncome)} hint={data.profitability.margin != null ? `${formatPercent(data.profitability.margin)} de margen` : "Sin base para calcular margen"} />
+            <Metric icon={<TrendingUp className="h-4 w-4" />} label={wholeTeam ? "Resultado neto" : "Pago promedio"} value={formatMoney(wholeTeam ? data.profitability.netIncome : data.payments.avgTicket)} hint={!wholeTeam ? "por pago en el período" : data.profitability.margin != null ? `${formatPercent(data.profitability.margin)} de margen` : "Sin base para calcular margen"} />
             <Metric icon={<CircleAlert className="h-4 w-4" />} label="Cartera vencida" value={formatMoney(data.receivables.overdueAmount)} hint={`${data.receivables.overdueCount} cuentas vencidas`} />
             <Metric icon={<Building2 className="h-4 w-4" />} label="Proyectos activos" value={String(data.projects.active)} hint={`${data.projects.highRisk} en riesgo alto`} />
           </div>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-            <Panel title="Flujo de caja" subtitle={`Ingresos frente a gastos · ${currency}`}>
-              <AreaChartCard data={data.profitability.incomeVsExpenses.map((row) => ({ mes: row.month.slice(5), Ingresos: row.income / divisor, Gastos: row.expense / divisor }))} xKey="mes" yKeys={["Ingresos", "Gastos"]} height={236} />
+            <Panel title={wholeTeam ? "Flujo de caja" : "Ingresos de sus clientes"} subtitle={wholeTeam ? `Ingresos frente a gastos · ${currency}` : `Pagos registrados · ${currency}`}>
+              {hasCash
+                ? <AreaChartCard data={cashFlow} xKey="fecha" yKeys={wholeTeam ? ["Ingresos", "Gastos"] : ["Ingresos"]} height={236} format={pesos} />
+                : <Empty>Sin movimientos de caja en el período.</Empty>}
             </Panel>
             <Panel title="Cartera vencida" subtitle={`Antigüedad de saldo · ${currency}`}>
-              <StackedBarChart data={[{ vencida: "Vencida", ...Object.fromEntries(data.receivables.aging.map((row) => [row.bucket, row.amount / divisor])) }]} xKey="vencida" yKeys={["1-30", "31-60", "61-90", "91+"]} height={236} />
+              {data.receivables.overdueAmount > 0
+                ? <HorizontalBarChart data={data.receivables.aging.map((row) => ({ plazo: AGING_LABELS[row.bucket] ?? row.bucket, saldo: row.amount / 100 }))} yKey="plazo" xKey="saldo" height={200} format={pesos} colorOf={() => "var(--series-2)"} />
+                : <Empty>Sin saldos vencidos.</Empty>}
             </Panel>
+          </div>
+          <div className={cn("grid gap-4", wholeTeam && "xl:grid-cols-2")}>
+            <Panel title="Ingresos por forma de pago" subtitle={`Pagos del período · ${currency}`}>
+              {data.payments.byMethod.length
+                ? <PieChartCard data={data.payments.byMethod.map((row) => ({ name: readable(row.name), monto: row.amount / 100 }))} nameKey="name" valueKey="monto" inner height={220} format={pesos} />
+                : <Empty>Sin pagos en el período.</Empty>}
+            </Panel>
+            {wholeTeam && (
+              <Panel title="Gastos por categoría" subtitle={`Egresos del período · ${currency}`}>
+                {data.expenses.byCategory.length
+                  ? <HorizontalBarChart data={data.expenses.byCategory.slice(0, 8).map((row) => ({ categoria: readable(row.name), monto: row.amount / 100 }))} yKey="categoria" xKey="monto" height={200} format={pesos} colorOf={() => "var(--series-2)"} />
+                  : <Empty>Sin gastos en el período.</Empty>}
+              </Panel>
+            )}
           </div>
         </Department>
 
@@ -345,11 +449,18 @@ export function DashboardClient({ userName }: { userName: string }) {
             <Metric icon={<Users className="h-4 w-4" />} label="Leads activos" value={String(data.pipelineSummary.active)} hint={`de ${data.pipelineSummary.total} leads en Prospectos`} />
             <Metric icon={<Handshake className="h-4 w-4" />} label="Conversión de pipeline" value={data.pipelineSummary.total ? `${((data.pipelineSummary.won / data.pipelineSummary.total) * 100).toFixed(1)}%` : "Sin datos"} hint={`${data.pipelineSummary.won} ganados de ${data.pipelineSummary.total} leads`} />
           </div>
-          <Panel title="Etapas del pipeline" subtitle="Leads por etapa a lo largo del período">
-            {stream.data.length && stream.stages.length ? (
-              <AreaChartCard data={stream.data} xKey="semana" yKeys={stream.stages} height={264} stacked />
-            ) : <p className="py-10 text-center text-sm text-muted-foreground">Sin movimientos de etapa en el período.</p>}
-          </Panel>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <Panel title="Etapas del pipeline" subtitle="Leads en cada etapa a lo largo del período. Toca una etapa para verla sola.">
+              {stream.data.length ? (
+                <MountainChart data={stream.data} xKey="fecha" series={stream.series} height={300} />
+              ) : <Empty>Sin leads en el pipeline durante el período.</Empty>}
+            </Panel>
+            <Panel title="Pipeline hoy" subtitle="Leads que hay ahora en cada etapa">
+              {stagesWithLeads.length ? (
+                <HorizontalBarChart data={stagesWithLeads} yKey="name" xKey="count" height={300} colorOf={(name) => stream.series.find((item) => item.key === name)?.color ?? colorByStage.get(name) ?? "var(--series-1)"} />
+              ) : <Empty>Sin leads en el pipeline.</Empty>}
+            </Panel>
+          </div>
         </Department>
 
         {/* ── MARKETING Y ADQUISICIÓN ──────────── */}
@@ -360,7 +471,10 @@ export function DashboardClient({ userName }: { userName: string }) {
             <Metric icon={<TrendingUp className="h-4 w-4" />} label="Clientes ganados desde ads" value={String(data.ads.convertedFromAds)} hint="atribución del CRM" />
             <Metric icon={<Users className="h-4 w-4" />} label="Prospectos nuevos" value={String(data.contacts.prospectsNewThisPeriod)} hint="captados en el período" />
           </div>
-          <MarketingIntegrationsSection period={period} />
+          {/* La inversión en anuncios es del negocio: no se reparte por asesor. */}
+          {wholeTeam ? <MarketingIntegrationsSection period={period} /> : data.scope.canFilter ? (
+            <p className="px-1 text-[12px] text-text-2">La inversión en anuncios es de todo el negocio. Elige «Todos los asesores» para verla.</p>
+          ) : null}
         </Department>
 
         {/* ── OPERACIÓN, ATENCIÓN E INTEGRACIONES ─ */}
@@ -371,18 +485,26 @@ export function DashboardClient({ userName }: { userName: string }) {
             <Metric icon={<AlertTriangle className="h-4 w-4" />} label="Tareas vencidas" value={String(data.tasks.overdue)} hint="requieren atención" />
             <Metric icon={<MessagesSquare className="h-4 w-4" />} label="Mensajes sin abrir" value={String(data.inbox.unreadCount)} hint={`${data.inbox.active} conversaciones activas`} />
           </div>
-          <div className="grid gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <Panel title="Proyectos por etapa" subtitle="Cartera activa">
-              <BarChartCard data={data.projects.projectsByStage.map((row) => ({ etapa: row.name, Proyectos: row.count }))} xKey="etapa" yKey="Proyectos" height={220} />
+              {data.projects.projectsByStage.length
+                ? <HorizontalBarChart data={data.projects.projectsByStage} yKey="name" xKey="count" height={200} colorOf={() => "var(--series-7)"} />
+                : <Empty>Sin proyectos activos.</Empty>}
+            </Panel>
+            <Panel title="Avance de tareas" subtitle="Todas las tareas vigentes">
+              {tasksByStatus.length ? <PieChartCard data={tasksByStatus} nameKey="name" valueKey="count" inner height={220} /> : <Empty>Sin tareas registradas.</Empty>}
             </Panel>
             <Panel title="Tareas por prioridad" subtitle="Pendientes y sin iniciar">
-              <PieChartCard data={data.tasks.byPriority} nameKey="name" valueKey="count" inner height={220} />
+              {data.tasks.byPriority.length ? <PieChartCard data={data.tasks.byPriority} nameKey="name" valueKey="count" inner height={220} /> : <Empty>Sin tareas abiertas.</Empty>}
             </Panel>
-            <Panel title="Conversaciones por canal" subtitle="Mensajes recibidos en el período">
-              {data.inbox.byChannel.length ? <PieChartCard data={data.inbox.byChannel} nameKey="name" valueKey="count" inner height={220} /> : <p className="py-10 text-center text-sm text-muted-foreground">Sin mensajes en el período.</p>}
+            <Panel title="Resultado de las citas" subtitle="Citas con fecha en el período">
+              {data.bookingsByStatus.length ? <PieChartCard data={data.bookingsByStatus.map((row) => ({ ...row, name: BOOKING_STATUS_LABELS[row.name] ?? readable(row.name) }))} nameKey="name" valueKey="count" inner height={220} /> : <Empty>Sin citas en el período.</Empty>}
+            </Panel>
+            <Panel title="Conversaciones por canal" subtitle="Con mensajes en el período">
+              {data.inbox.byChannel.length ? <PieChartCard data={data.inbox.byChannel.map((row) => ({ ...row, name: CHANNEL_LABELS[row.name] ?? readable(row.name) }))} nameKey="name" valueKey="count" inner height={220} /> : <Empty>Sin mensajes en el período.</Empty>}
             </Panel>
           </div>
-          <IntegrationsSummary
+          {wholeTeam && <IntegrationsSummary
             status={data.integrationStatus}
             freshnessByProvider={data.integrationFreshness}
             googleBusiness={data.googleBusiness}
@@ -390,7 +512,7 @@ export function DashboardClient({ userName }: { userName: string }) {
             intel={data.intel}
             mercadoLibreConversations={data.inbox.byChannel.find((row) => row.name === "mercado_libre")?.count ?? 0}
             capi={data.ads.conversions}
-          />
+          />}
         </Department>
       </div>
     </div>

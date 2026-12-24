@@ -410,12 +410,12 @@ export function ProjectTemplateEditor({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
       <div
         role="dialog"
         aria-label={isNew ? "Nueva plantilla" : `Editar plantilla ${template?.label ?? "proyecto"}`}
         aria-modal="true"
-        className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-lg border bg-card shadow-xl"
+        className="sheet-frame flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-lg border bg-card shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3 border-b px-5 py-4">

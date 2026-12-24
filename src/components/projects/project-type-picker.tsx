@@ -20,7 +20,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { ProjectTemplateEditor } from "./project-template-editor";
 import { taskRequest } from "@/components/tasks/api";
@@ -169,15 +170,15 @@ export function ProjectTypePicker({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-label={manageOnly ? "Plantillas de proyecto" : "Nuevo proyecto"}
         aria-modal="true"
-        className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
+        className="sheet max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="sheet-head flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-semibold">
               {manageOnly ? "Plantillas de proyecto" : "Nuevo proyecto"}
@@ -272,10 +273,10 @@ export function ProjectTypePicker({
         {!manageOnly && (
           <div className="mt-4 space-y-1.5">
             <Label htmlFor="np-name">Nombre del proyecto</Label>
-            <Input
+            <LimitedInput
               id="np-name"
               required
-              maxLength={255}
+              limit={PDF_TEXT_LIMITS.projectName}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Escribe el nombre del proyecto"
@@ -286,13 +287,13 @@ export function ProjectTypePicker({
             </div>
             <div className="mt-2">
               <Label htmlFor="np-notes">Descripción (opcional)</Label>
-              <textarea
+              <LimitedTextarea
                 id="np-notes"
+                limit={PDF_TEXT_LIMITS.projectDescription}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Contexto o alcance inicial"
                 rows={3}
-                className="w-full rounded border bg-background p-2 text-sm"
               />
             </div>
           </div>
@@ -304,7 +305,7 @@ export function ProjectTypePicker({
           </p>
         )}
 
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="sheet-foot mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Cerrar
           </Button>

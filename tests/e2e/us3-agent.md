@@ -1,7 +1,11 @@
 # Guion E2E — US3: Agente de IA con acciones tipadas
 
 > Conducido con Playwright (MCP) contra `pnpm dev` con ai-mock
-> (`OPENROUTER_BASE_URL` → `/api/dev/ai-mock`) y `AGENT_COALESCE_MS=2000`.
+> (`OPENROUTER_BASE_URL` → `/api/dev/ai-mock`).
+>
+> Cada campo e interruptor de Configuración → Agente está automatizado en
+> `scripts/e2e-agent-config.mjs` (`pnpm test:e2e:agent-config`), que levanta su
+> propio proveedor de IA en el puerto 3999: `OPENROUTER_BASE_URL=http://localhost:3999`.
 
 ## Preparación
 

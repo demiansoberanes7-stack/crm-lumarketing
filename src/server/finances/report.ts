@@ -1,4 +1,4 @@
-import { eq, gte, lte, desc } from "drizzle-orm";
+import { and, eq, getTableColumns, gte, lte, desc } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { BUSINESS_TIMEZONE, zonedMonthBounds } from "@/lib/dates";
@@ -21,7 +21,9 @@ export function reportPeriod(search: URLSearchParams, timezone = BUSINESS_TIMEZO
 export async function financialReport(organizationId: string, period: { from: Date; to: Date }) {
   return getDb().transaction(async (db) => {
     const payments = await db.select().from(schema.payment).where(scoped(schema.payment.organizationId, organizationId, gte(schema.payment.fecha, period.from), lte(schema.payment.fecha, period.to))).orderBy(desc(schema.payment.fecha));
-    const expenses = await db.select().from(schema.expense).where(scoped(schema.expense.organizationId, organizationId, gte(schema.expense.fecha, period.from), lte(schema.expense.fecha, period.to))).orderBy(desc(schema.expense.fecha));
+    const expenses = await db.select({ ...getTableColumns(schema.expense), expedienteTitle: schema.expediente.title }).from(schema.expense)
+      .leftJoin(schema.expediente, and(eq(schema.expediente.id, schema.expense.expedienteId), eq(schema.expediente.organizationId, organizationId)))
+      .where(scoped(schema.expense.organizationId, organizationId, gte(schema.expense.fecha, period.from), lte(schema.expense.fecha, period.to))).orderBy(desc(schema.expense.fecha));
     const charges = await db.select().from(schema.charge).where(scoped(schema.charge.organizationId, organizationId));
     const ingresos = payments.reduce((total, p) => total + p.monto, 0);
     const egresos = expenses.reduce((total, p) => total + p.monto, 0);

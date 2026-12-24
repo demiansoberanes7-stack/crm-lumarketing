@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { ContactPicker } from "@/components/contact-picker";
 import type { ProductImageDto } from "@/lib/catalog/dto";
@@ -160,7 +162,7 @@ export function NewQuoteDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4"
+      className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4"
       onClick={onClose}
     >
       <div
@@ -204,9 +206,11 @@ export function NewQuoteDialog({
                 <div key={i} className="space-y-2 rounded-md border p-3">
                   <div className="flex items-start gap-2">
                     {item.imageUrl ? <ItemPhoto url={item.imageUrl} name={item.name} /> : null}
-                    <div className="flex-1 space-y-2">
+                    <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex gap-2">
-                        <Input
+                        <LimitedInput
+                          wrapperClassName="flex-1"
+                          limit={PDF_TEXT_LIMITS.itemName}
                           placeholder="Nombre del item"
                           value={item.name}
                           onChange={(e) => updateItem(i, "name", e.target.value)}
@@ -219,7 +223,7 @@ export function NewQuoteDialog({
                         </datalist>
                         <select
                           aria-label={`Producto del catálogo para la partida ${i + 1}`}
-                          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                          className="h-9 min-w-0 max-w-[45%] rounded-md border border-input bg-background px-2 text-sm"
                           value=""
                           onChange={(e) => {
                             if (e.target.value) selectCatalogProduct(i, e.target.value);
@@ -234,7 +238,7 @@ export function NewQuoteDialog({
                         </select>
                       </div>
                       <div className="flex gap-2">
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                           <Label className="text-xs text-muted-foreground">Cantidad</Label>
                           <Input
                             type="number"
@@ -251,7 +255,7 @@ export function NewQuoteDialog({
                             </p>
                           )}
                         </div>
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                           <Label className="text-xs text-muted-foreground">Precio unitario</Label>
                           <Input
                             type="number"
@@ -337,23 +341,25 @@ export function NewQuoteDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Notas</Label>
-            <textarea
+            <Label htmlFor="quote-notes">Notas</Label>
+            <LimitedTextarea
+              id="quote-notes"
+              limit={PDF_TEXT_LIMITS.quoteNotes}
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label>Condiciones de pago</Label>
-            <textarea
+            <Label htmlFor="quote-payment-conditions">Condiciones de pago</Label>
+            <LimitedTextarea
+              id="quote-payment-conditions"
+              limit={PDF_TEXT_LIMITS.quotePaymentConditions}
               rows={2}
               value={paymentConditions}
               onChange={(e) => setPaymentConditions(e.target.value)}
               placeholder="Ej: 50% anticipo, 50% contra entrega. Pago por transferencia bancaria."
-              className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
             <p className="text-xs text-muted-foreground">
               Se imprime dentro del apartado NOTAS del PDF, debajo de las notas

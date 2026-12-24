@@ -75,16 +75,16 @@ export function EmailComposeDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay sm:items-center"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-label="Nuevo mensaje"
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 my-auto max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border bg-card pb-[env(safe-area-inset-bottom)] shadow-xl sm:rounded-2xl"
+        className="sheet sheet-flush relative z-10 my-auto max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border bg-card pb-[env(safe-area-inset-bottom)] shadow-xl sm:rounded-2xl"
       >
-        <div className="flex items-center justify-between border-b px-5 py-3">
+        <div className="sheet-head flex items-center justify-between border-b px-5 py-3">
           <h2 className="text-sm font-semibold">Nuevo mensaje</h2>
           <button onClick={onClose} aria-label="Cerrar" className="text-text-3 hover:text-foreground">
             <X className="h-5 w-5" />
@@ -144,7 +144,7 @@ export function EmailComposeDialog({
               </ul>
             </div>
           )}
-          <div className="flex items-center justify-between border-t px-5 py-3">
+          <div className="sheet-foot flex items-center justify-between border-t px-5 py-3">
             <div className="flex items-center gap-1">
               <Button type="submit" disabled={sending} className="px-6">
                 <Send className="mr-1.5 h-3.5 w-3.5" />

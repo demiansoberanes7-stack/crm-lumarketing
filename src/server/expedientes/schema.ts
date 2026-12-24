@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 /** Repara despliegues con las tablas de expedientes aún sin migrar (0095/0096). */
 let ready: Promise<void> | null = null;
 
 export function ensureExpedientesSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb() as ReturnType<typeof getDb> & {
@@ -24,6 +26,7 @@ export function ensureExpedientesSchema(): Promise<void> {
         )
       `);
       await db.execute(sql`ALTER TABLE expediente ADD COLUMN IF NOT EXISTS assigned_user_id varchar(255)`);
+      await db.execute(sql`ALTER TABLE expediente ADD COLUMN IF NOT EXISTS expected_gain_cents bigint`);
       await db.execute(sql`
         CREATE INDEX IF NOT EXISTS expediente_org_idx ON expediente (organization_id)
       `);

@@ -25,6 +25,24 @@ function sameChannels(a: readonly Channel[], b: readonly Channel[]): boolean {
 }
 
 type PipelineKeywordBlock = { keyword: string; stage: string };
+type StageOption = { name: string; pipelines: string[] };
+
+async function loadStageOptions(): Promise<StageOption[]> {
+  const getJson = async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(url);
+    return response.json();
+  };
+  const { pipelines } = await getJson("/api/pipelines") as { pipelines: { key: string; name: string }[] };
+  const byName = new Map<string, string[]>();
+  await Promise.all(pipelines.map(async (pipeline) => {
+    const { stages } = await getJson(`/api/pipeline/stages?pipeline=${encodeURIComponent(pipeline.key)}`) as { stages: { name: string }[] };
+    for (const { name } of stages) byName.set(name, [...(byName.get(name) ?? []), pipeline.name]);
+  }));
+  return [...byName]
+    .map(([name, names]) => ({ name, pipelines: [...new Set(names)] }))
+    .sort((a, b) => a.name.localeCompare(b.name, "es-MX"));
+}
 
 function parseRuleBlocks(value: string | null): string[] {
   return (value ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -171,7 +189,9 @@ export function AgentClient() {
     }
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
-    void refetch();
+    // Cada tarjeta conserva su propio borrador: guardar una no recarga las
+    // demás, que perdían lo escrito y sin guardar.
+    setProfile((current) => (current ? { ...current, ...patch } : current));
   }
 
   return (
@@ -224,7 +244,7 @@ export function AgentClient() {
               role="switch"
               aria-checked={profile.enabled}
               aria-label={profile.enabled ? "Apagar agente" : "Encender agente"}
-              disabled={!aiConfigured}
+              disabled={!aiConfigured && !profile.enabled}
               onClick={() => void saveProfile({ enabled: !profile.enabled })}
               className={`relative h-6 w-11 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-2 after:-inset-y-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${
                 profile.enabled ? "bg-brand" : "bg-border-strong"
@@ -269,22 +289,18 @@ export function AgentClient() {
       <div className="space-y-4 p-4 sm:space-y-6 sm:p-6">
         {saveError && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{saveError}</p>}
 
-        <div id="agent-tab-identidad" role="tabpanel" className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-2">
-          {tab === "identidad" ? (
-            <>
+        {/* Identidad y Capacidades siguen montadas al cambiar de pestaña para no
+            perder lo que aún no se guarda. */}
+        <div id="agent-tab-identidad" role="tabpanel" className={cn("grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-2", tab !== "identidad" && "hidden")}>
               <div className="min-w-0 space-y-4 sm:space-y-6">
                 <ProfileSection profile={profile} onSave={saveProfile} />
               </div>
               <div className="min-w-0 space-y-4 sm:space-y-6">
                 <BusinessInfoSection profile={profile} agenda={agenda} onSave={saveProfile} />
               </div>
-            </>
-          ) : null}
         </div>
 
-        <div id="agent-tab-capacidades" role="tabpanel" className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-2">
-          {tab === "capacidades" ? (
-            <>
+        <div id="agent-tab-capacidades" role="tabpanel" className={cn("grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-2", tab !== "capacidades" && "hidden")}>
               <div className="min-w-0 space-y-4 sm:space-y-6">
                 <ResponseSection
                   profile={profile}
@@ -297,8 +313,6 @@ export function AgentClient() {
               <div className="min-w-0 space-y-4 sm:space-y-6">
                 <KbSection entries={entries} kbSize={kbSize} catalogCount={catalogCount} strictKnowledgeBase={profile.rules.strictKnowledgeBase} onChanged={() => void refetch()} />
               </div>
-            </>
-          ) : null}
         </div>
 
         <div id="agent-tab-actividad" role="tabpanel">
@@ -404,32 +418,24 @@ function ProfileSection({
   const [form, setForm] = useState(profile);
   const [escalationBlocks, setEscalationBlocks] = useState(() => parseRuleBlocks(profile.escalationRules));
   const [pipelineBlocks, setPipelineBlocks] = useState(() => parsePipelineBlocks(profile.pipelineKeywords));
-  const [stageOptions, setStageOptions] = useState<string[]>([]);
+  const [stageOptions, setStageOptions] = useState<StageOption[] | null>(null);
   const [draggingRule, setDraggingRule] = useState<number | null>(null);
   const [draggingKeyword, setDraggingKeyword] = useState<number | null>(null);
-  useEffect(() => {
-    setForm(profile);
-    setEscalationBlocks(parseRuleBlocks(profile.escalationRules));
-    setPipelineBlocks(parsePipelineBlocks(profile.pipelineKeywords));
-  }, [profile]);
 
-  // Las etapas destino son las que ya existen en el pipeline; aquí solo se
-  // configura la palabra que dice el cliente para mover la conversación.
+  // Las etapas destino son las que ya existen en los pipelines; el agente usa
+  // las del tablero donde esté el lead, así que cada una dice a cuál pertenece.
   useEffect(() => {
     let alive = true;
-    void Promise.all([
-      fetch("/api/pipeline/stages?pipeline=prospectos").then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/pipeline/stages?pipeline=clientes").then((r) => (r.ok ? r.json() : null)),
-    ]).then(([prospectos, clientes]) => {
-      if (!alive) return;
-      const names = new Set<string>();
-      for (const data of [prospectos, clientes]) {
-        for (const stage of data?.stages ?? []) if (stage?.name) names.add(String(stage.name));
-      }
-      setStageOptions([...names].sort((a, b) => a.localeCompare(b, "es-MX")));
+    void loadStageOptions().then((options) => {
+      if (alive) setStageOptions(options);
     }).catch(() => null);
     return () => { alive = false; };
   }, []);
+
+  const stageExists = (name: string) =>
+    !stageOptions || stageOptions.some((option) => option.name.toLowerCase() === name.trim().toLowerCase());
+  const orphanCount = pipelineBlocks.filter(({ stage }) => stage.trim() && !stageExists(stage)).length;
+  const incomplete = pipelineBlocks.some(({ keyword, stage }) => Boolean(keyword.trim()) !== Boolean(stage.trim()));
 
   function save() {
     const escalationRules = escalationBlocks.map((rule) => rule.trim()).filter(Boolean).join("\n") || null;
@@ -437,7 +443,14 @@ function ProfileSection({
       .filter(({ keyword, stage }) => keyword.trim() && stage.trim())
       .map(({ keyword, stage }) => `${keyword.trim()} → ${stage.trim()}`)
       .join("\n") || null;
-    void onSave({ ...form, escalationRules, pipelineKeywords });
+    void onSave({
+      name: form.name,
+      tone: form.tone,
+      instructions: form.instructions,
+      greeting: form.greeting,
+      escalationRules,
+      pipelineKeywords,
+    });
   }
 
   return (
@@ -539,12 +552,22 @@ function ProfileSection({
           <div className="flex items-center justify-between gap-3">
             <div>
               <Label>Estados y palabras clave del pipeline</Label>
-              <p className="text-xs text-muted-foreground">Escribe la palabra que dirá el cliente y elige la etapa a la que debe moverse el lead. Arrástralos para dar prioridad.</p>
+              <p className="text-xs text-muted-foreground">Escribe la palabra que dirá el cliente y elige la etapa a la que debe avanzar el lead. Si coinciden varias, gana la primera de la lista. Si el contacto aún no está en el pipeline, entra ahí. El agente nunca regresa un lead a una etapa anterior.</p>
             </div>
             <Button type="button" size="sm" variant="outline" onClick={() => setPipelineBlocks((items) => [...items, { keyword: "", stage: "" }])}>
               <Plus className="h-4 w-4" /> Agregar estado
             </Button>
           </div>
+          {orphanCount > 0 && (
+            <div role="alert" data-agent-orphan-rules className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning-soft bg-warning-tint p-3 text-xs text-warning-text">
+              <span className="min-w-0 flex-1">
+                {orphanCount === 1 ? "1 regla apunta" : `${orphanCount} reglas apuntan`} a una etapa que ya no existe y no {orphanCount === 1 ? "mueve" : "mueven"} nada. Elige otra etapa o quítalas.
+              </span>
+              <Button type="button" size="sm" variant="outline" onClick={() => setPipelineBlocks((items) => items.filter(({ stage }) => !stage.trim() || stageExists(stage)))}>
+                Quitar sin etapa
+              </Button>
+            </div>
+          )}
           {pipelineBlocks.length === 0 ? (
             <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Sin reglas de estado. Agrega una palabra y el estado al que moverá el lead.</p>
           ) : (
@@ -598,8 +621,10 @@ function ProfileSection({
                       onChange={(event) => setPipelineBlocks((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, stage: event.target.value } : item))}
                     >
                       <option value="">Elige la etapa…</option>
-                      {block.stage && !stageOptions.includes(block.stage) && <option value={block.stage}>{block.stage} (anterior)</option>}
-                      {stageOptions.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+                      {block.stage && !stageOptions?.some((option) => option.name === block.stage) && (
+                        <option value={block.stage}>{block.stage}{stageExists(block.stage) ? "" : " (ya no existe)"}</option>
+                      )}
+                      {stageOptions?.map((option) => <option key={option.name} value={option.name}>{option.name} · {option.pipelines.join(", ")}</option>)}
                       </select>
                     </label>
                   </div>
@@ -622,7 +647,10 @@ function ProfileSection({
             onChange={(e) => setForm({ ...form, greeting: e.target.value })}
           />
         </div>
-        <Button className="min-h-11" onClick={save}>Guardar comportamiento</Button>
+        {incomplete && (
+          <p role="alert" className="text-xs text-danger-text">Hay un estado sin palabra clave o sin etapa. Complétalo o elimínalo para guardar.</p>
+        )}
+        <Button className="min-h-11" disabled={incomplete || !form.name.trim()} onClick={save}>Guardar comportamiento</Button>
       </CardContent>
     </Card>
   );
@@ -643,14 +671,6 @@ function ResponseSection({
   const [emoji, setEmoji] = useState(profile.reactWithEmoji);
   const [newConv, setNewConv] = useState(profile.activeInNewConversations);
   const [disabled, setDisabled] = useState<Channel[]>(profile.disabledChannels);
-  useEffect(() => {
-    setWait(profile.maxResponseWaitSeconds);
-    setLang(profile.responseLanguage);
-    setFallback(profile.fallbackLanguage);
-    setEmoji(profile.reactWithEmoji);
-    setNewConv(profile.activeInNewConversations);
-    setDisabled(profile.disabledChannels);
-  }, [profile]);
 
   const dirty =
     wait !== profile.maxResponseWaitSeconds ||
@@ -687,7 +707,8 @@ function ResponseSection({
             className="w-full accent-primary"
           />
           <p className="text-xs text-muted-foreground">
-            El agente espera este tiempo antes de responder para que la conversación se sienta natural.
+            Desde el primer mensaje, el agente espera este tiempo y contesta en
+            una sola respuesta todo lo que el cliente haya escrito.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -706,11 +727,12 @@ function ResponseSection({
               <option value="fr">Français</option>
             </select>
           </div>
-          <div className="space-y-1.5">
+          <div className={cn("space-y-1.5", lang !== "auto" && "opacity-50")}>
             <Label htmlFor="agent-fallback-lang">Idioma de respaldo</Label>
             <select
               id="agent-fallback-lang"
               value={fallback}
+              disabled={lang !== "auto"}
               onChange={(e) => setFallback(e.target.value)}
               className="h-10 w-full rounded-md border border-input bg-card px-2 text-sm"
             >
@@ -733,8 +755,8 @@ function ResponseSection({
           </label>
           <p className="text-xs text-muted-foreground">
             El agente marca 👍 el mensaje del cliente mientras prepara la
-            respuesta. Solo en WhatsApp conectado; si el servidor no lo admite,
-            el turno sigue igual.
+            respuesta. Solo en WhatsApp conectado por QR o con la API de Meta;
+            los demás canales responden sin reacción.
           </p>
         </div>
         <div className="space-y-1">
@@ -827,11 +849,6 @@ function BusinessInfoSection({
   const [industry, setIndustry] = useState(profile.businessIndustry ?? "");
   const [location, setLocation] = useState(profile.businessLocation ?? "");
   const [description, setDescription] = useState(profile.businessDescription ?? "");
-  useEffect(() => {
-    setIndustry(profile.businessIndustry ?? "");
-    setLocation(profile.businessLocation ?? "");
-    setDescription(profile.businessDescription ?? "");
-  }, [profile]);
 
   const dirty =
     industry !== (profile.businessIndustry ?? "") ||
@@ -922,7 +939,6 @@ function AgentRulesSection({
   onSave: (patch: Partial<Profile>) => Promise<void>;
 }) {
   const [form, setForm] = useState(rules);
-  useEffect(() => setForm(rules), [rules]);
 
   return (
     <Card>
@@ -959,7 +975,6 @@ function FichaFieldsSection({
   onSave: (patch: Partial<Profile>) => Promise<void>;
 }) {
   const [form, setForm] = useState(fields);
-  useEffect(() => setForm(fields), [fields]);
 
   const keys = form.map((field) => field.key);
   const duplicateKeys = new Set(keys.filter((key, index) => keys.indexOf(key) !== index));

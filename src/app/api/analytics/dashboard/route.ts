@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { withAuth } from "@/lib/api";
+import { withManager } from "@/server/auth/advisor-scope";
 import { getIntegration } from "@/server/integrations";
 import { ga4ConnectionState, parseGa4Credentials, readGa4Metrics, type Ga4Metrics } from "@/server/analytics/ga4";
 import { getGoogleAdsDashboard, type GoogleAdsDashboardResult } from "@/server/ads/google-ads-dashboard";
@@ -18,7 +18,7 @@ type DashboardData = {
 const hasText = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0;
 
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withManager(async (session, req: Request) => {
   // Ventana del tablero (7d/30d/90d/1y); GA4 la respeta en sus reports.
   const period = new URL(req.url).searchParams.get("period") ?? "30d";
   const orgId = session.organizationId;

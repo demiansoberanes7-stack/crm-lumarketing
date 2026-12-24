@@ -13,6 +13,7 @@ import {
   isChannelEnabled,
 } from "@/server/channels/enabled";
 import { verifyZernioToken } from "@/server/zernio";
+import { secretForZernioKey } from "@/server/zernio/signature";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export const GET = withOwner(async (session) => {
       accountRef: creds.accountRef,
       status: creds.status,
       tokenLast4: tokenLast4(creds.token),
+      hasWebhookSecret: Boolean(creds.webhookSecret),
     },
   });
 });
@@ -37,8 +39,10 @@ const putSchema = z.object({
   source: z.enum(["zernio", "meta"]).default("meta"),
   pageId: z.string().trim().min(1).nullish(),
   accountRef: z.string().trim().min(1).nullish(),
-  token: z.string().trim().min(1),
-  webhookSecret: z.string().trim().min(1).nullish(),
+  /** Vacío = conservar el guardado, si la cuenta es la misma. */
+  token: z.string().trim().nullish(),
+  /** Vacío = conservar el guardado, si la cuenta es la misma. */
+  webhookSecret: z.string().trim().nullish(),
 });
 
 /**
@@ -69,9 +73,28 @@ export const PUT = withOwner(async (session, req: Request) => {
     );
   }
 
+  // El secreto se perdía en silencio: la pantalla manda el campo vacío cuando
+  // nadie lo tocó, y aquí eso se guardaba como «sin secreto».
+  const previous = await getMessengerCredentialsByOrg(session.organizationId);
+  const sameAccount =
+    previous?.source === data.source &&
+    (data.source === "zernio"
+      ? previous.accountRef === data.accountRef
+      : previous.pageId === data.pageId);
+  const token = data.token || (sameAccount ? previous?.token : null);
+  if (!token) {
+    return apiError(422, "missing_token", "Falta la API key o el token de la cuenta");
+  }
+  // Zernio firma con un solo secreto por llave: un canal nuevo hereda el que ya
+  // usan los demás, o rechazaría todas sus entregas.
+  const webhookSecret =
+    data.webhookSecret ||
+    (sameAccount ? previous?.webhookSecret : null) ||
+    (data.source === "zernio" ? await secretForZernioKey(token) : null);
+
   let check: Check;
   try {
-    check = await verify(data);
+    check = await verify({ ...data, token });
   } catch (err) {
     const message = publicMessage(err, "Error de conexion con la plataforma");
     return apiError(503, "platform_unavailable", message);
@@ -85,8 +108,8 @@ export const PUT = withOwner(async (session, req: Request) => {
       pageId: data.pageId ?? null,
       pageName: check.pageName,
       accountRef: data.accountRef ?? null,
-      token: data.token,
-      webhookSecret: data.webhookSecret ?? null,
+      token,
+      webhookSecret,
     });
   } catch (err) {
     const message = publicMessage(err, "Error desconocido al guardar");
@@ -110,8 +133,9 @@ type Check =
   | { ok: true; pageName: string | null }
   | { ok: false; status: number; code: string; message: string };
 
-type VerifyInput = Omit<z.infer<typeof putSchema>, "source"> & {
+type VerifyInput = Omit<z.infer<typeof putSchema>, "source" | "token"> & {
   source: "zernio" | "meta";
+  token: string;
 };
 
 async function verify(data: VerifyInput): Promise<Check> {

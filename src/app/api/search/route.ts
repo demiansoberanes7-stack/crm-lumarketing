@@ -99,7 +99,7 @@ export const GET = withAuth(async (session, req: Request) => {
   ]);
 
   const results: SearchResult[] = [
-    ...contacts.map((row) => ({ id: row.id, kind: row.estado ? "Cliente" : "Prospecto", module: "Clientes", title: row.name, detail: row.phone ?? "Sin teléfono", href: href("/contacts", row.name) })),
+    ...contacts.map((row) => ({ id: row.id, kind: row.estado ? "Cliente" : "Prospecto", module: row.estado ? "Clientes" : "Prospectos", title: row.name, detail: row.phone ?? "Sin teléfono", href: `${row.estado ? "/contacts" : "/prospectos"}?contact=${encodeURIComponent(row.id)}` })),
     ...leads.map((row) => ({ id: row.id, kind: row.pipeline === "clientes" ? "Cliente" : "Prospecto", module: "Pipeline", title: row.name, detail: row.stage, href: `/pipeline?pipeline=${row.pipeline}&search=${encodeURIComponent(row.name)}` })),
     ...inventory.map((row) => ({ id: row.id, kind: row.tipo === "inmueble" ? "Propiedad" : "Producto", module: "Catálogo", title: row.name, detail: `${row.estado} · ${(row.price / 100).toLocaleString("es-MX")} ${row.currency}`, href: href("/catalog", row.name) })),
     ...projects.map((row) => ({ id: row.id, kind: "Proyecto", module: "Proyectos", title: row.name, detail: `${row.estado}${row.service ? ` · ${row.service}` : ""}`, href: `/projects?projectId=${encodeURIComponent(row.id)}` })),

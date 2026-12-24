@@ -4,6 +4,7 @@ import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import { getQuote, updateQuote, archiveQuote, unarchiveQuote, deleteQuote } from "@/server/quotes/service";
 import { ProjectError } from "@/server/projects/errors";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,24 @@ export const PATCH = withPermission("quotes:access", async (session, req: Reques
   if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
     return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
   }
+  const saved = await getQuote(session.organizationId, id);
+  const savedConditions = (saved?.paymentMethod as Record<string, unknown> | null)?.conditions;
+  const tooLong = textOverLimit([
+    ...(body.data.items ?? []).filter((item) => !item.productId).map((item, index) => ({
+      label: "El nombre de la partida",
+      value: item.name,
+      max: PDF_TEXT_LIMITS.itemName,
+      previous: (saved?.items.find((old) => old.name === item.name) ?? saved?.items[index])?.name,
+    })),
+    { label: "Notas", value: body.data.notes, max: PDF_TEXT_LIMITS.quoteNotes, previous: saved?.message },
+    {
+      label: "Condiciones de pago",
+      value: body.data.paymentConditions,
+      max: PDF_TEXT_LIMITS.quotePaymentConditions,
+      previous: typeof savedConditions === "string" ? savedConditions : null,
+    },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
   try {
     const input: Record<string, unknown> = {};
     if (body.data.contactId !== undefined) input.contactId = body.data.contactId;

@@ -10,7 +10,7 @@ assert(["localhost", "127.0.0.1"].includes(new URL(base).hostname));
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ baseURL: base });
 const page = await context.newPage();
-page.setDefaultTimeout(60000);
+page.setDefaultTimeout(30000);
 page.setDefaultNavigationTimeout(90000);
 
 async function submit(button, path, method) {
@@ -20,22 +20,23 @@ async function submit(button, path, method) {
 }
 
 try {
-  const credentials = { email: "settings-e2e@example.test", password: "settings-local-password", name: "Settings E2E" };
+  const credentials = { email: `settings-e2e-${Date.now()}@example.test`, password: "settings-local-password", name: "Settings E2E" };
   let auth = await context.request.post("/api/auth/sign-up/email", { data: credentials, headers: { origin: base } });
   if (!auth.ok()) auth = await context.request.post("/api/auth/sign-in/email", { data: credentials, headers: { origin: base } });
   assert(auth.ok(), "Login del propietario");
+  // Una cuenta nueva primero crea su negocio; si ya existía, esto no aplica.
+  await context.request.post("/api/auth/organization", { data: { name: "Settings E2E" }, headers: { origin: base } });
 
-  await page.goto("/settings");
+  await page.goto("/settings/whatsapp"); // /settings abre Conexiones
   await page.getByRole("heading", { name: "WhatsApp mediante Zernio" }).waitFor();
-  assert.equal(await page.getByRole("link", { name: "Meta Business", exact: true }).count(), 0);
-  await page.getByRole("link", { name: "WhatsApp · Zernio", exact: true }).waitFor();
-  await page.getByLabel("Account ID de WhatsApp").fill("wa-settings-e2e");
+  await page.getByLabel("Account ID de WhatsApp").fill(`wa-settings-e2e-${Date.now()}`);
   await page.getByLabel("API key de Zernio").fill("key-invalid");
   await page.getByLabel("Secreto de firma del webhook").fill("settings-webhook-secret");
   assert.equal((await submit("Guardar conexión Zernio", "/api/settings/whatsapp/zernio", "PUT")).status(), 422);
   assert.equal((await (await context.request.get("/api/settings/whatsapp/zernio")).json()).connection, null);
   await page.getByLabel("API key de Zernio").fill("settings-valid-key");
-  assert((await submit("Guardar conexión Zernio", "/api/settings/whatsapp/zernio", "PUT")).ok());
+  const guardada = await submit("Guardar conexión Zernio", "/api/settings/whatsapp/zernio", "PUT");
+  assert(guardada.ok(), await guardada.text());
   await page.reload();
   await page.getByText("+52 55 0000 0000", { exact: true }).waitFor();
   assert.equal(await page.getByLabel("API key de Zernio").inputValue(), "");
@@ -44,12 +45,12 @@ try {
   await page.waitForURL("**/settings/whatsapp");
   console.log("OK: WhatsApp abre Zernio, rechaza key inválida, guarda y persiste la conexión");
 
-  await page.getByRole("link", { name: "Google Calendar", exact: true }).click();
+  await page.goto("/settings/google");
   await page.getByRole("heading", { name: "Conectar Google Calendar + Meet", exact: true }).waitFor();
   await page.getByLabel("Client ID", { exact: true }).fill("settings.apps.googleusercontent.com");
   await page.getByLabel("Client Secret", { exact: true }).fill("google-local-secret");
   await page.getByLabel("Refresh token", { exact: true }).fill("refresh-invalid");
-  await page.getByLabel("Calendario", { exact: true }).fill("primary");
+  await page.locator("#google-calendarId").fill("primary");
   assert.equal((await submit("Conectar", "/api/settings/google", "PUT")).status(), 422);
   assert.equal((await (await context.request.get("/api/settings/google")).json()).connection, null);
   await page.getByLabel("Refresh token", { exact: true }).fill("refresh-valid");
@@ -65,7 +66,7 @@ try {
 
   await page.goto("/settings/messenger");
   await page.getByRole("button", { name: "Zernio (API unificada)", exact: true }).click();
-  await page.getByLabel("accountId de Zernio").fill("messenger-settings-e2e");
+  await page.getByLabel("accountId de Zernio").fill(`messenger-settings-e2e-${Date.now()}`);
   await page.getByLabel("API key de Zernio").fill("messenger-valid-key");
   assert((await submit("Probar y guardar", "/api/settings/messenger", "PUT")).ok());
   await page.getByText("Conexión guardada ✓", { exact: true }).waitFor();

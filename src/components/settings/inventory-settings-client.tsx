@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DEFAULT_INVENTORY_MODE, INVENTORY_MODE_LABELS, INVENTORY_MODES, type InventoryMode } from "@/lib/inventory-settings";
@@ -16,19 +17,25 @@ export function InventorySettingsClient() {
   const router = useRouter();
   const [mode, setMode] = useState<InventoryMode>(DEFAULT_INVENTORY_MODE);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetch("/api/settings/inventory")
-      .then((response) => response.ok ? response.json() : null)
-      .then((data: { mode?: InventoryMode } | null) => {
-        if (data?.mode) setMode(data.mode);
-      })
-      .catch(() => setError("No se pudo leer la configuración del inventario."))
-      .finally(() => setLoaded(true));
+  const load = useCallback(async () => {
+    setLoadFailed(false);
+    const response = await fetch("/api/settings/inventory").catch(() => null);
+    const data = response?.ok
+      ? await response.json().catch(() => null) as { mode?: InventoryMode } | null
+      : null;
+    if (!data?.mode) {
+      setLoadFailed(true);
+      return;
+    }
+    setMode(data.mode);
+    setLoaded(true);
   }, []);
+  useEffect(() => { void load(); }, [load]);
 
   async function save() {
     setSaving(true);
@@ -49,6 +56,8 @@ export function InventorySettingsClient() {
     router.refresh();
   }
 
+  if (loadFailed) return <LoadError message="No se pudo leer el tipo de inventario." onRetry={() => void load()} />;
+
   return (
     <Card>
       <CardHeader>
@@ -58,8 +67,8 @@ export function InventorySettingsClient() {
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {INVENTORY_MODES.map((value) => (
-            <label key={value} className={`cursor-pointer rounded-xl border p-4 transition-colors ${mode === value ? "border-primary bg-brand-tint" : "hover:bg-accent"}`}>
-              <input type="radio" name="inventory-mode" value={value} checked={mode === value} onChange={() => { setMode(value); setMessage(""); }} className="sr-only" disabled={!loaded || saving} />
+            <label key={value} className={`cursor-pointer rounded-xl border p-4 transition-colors focus-within:ring-2 focus-within:ring-ring ${loaded && mode === value ? "border-primary bg-brand-tint" : "hover:bg-accent"}`}>
+              <input type="radio" name="inventory-mode" value={value} checked={loaded && mode === value} onChange={() => { setMode(value); setMessage(""); }} className="sr-only" disabled={!loaded || saving} />
               <span className="block text-sm font-semibold">{INVENTORY_MODE_LABELS[value]}</span>
               <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{DESCRIPTIONS[value]}</span>
             </label>
