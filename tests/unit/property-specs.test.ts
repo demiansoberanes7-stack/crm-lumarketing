@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { propertySpecs } from "@/lib/catalog/property-specs";
+import { isCoordinateKey, propertySpecs } from "@/lib/catalog/property-specs";
 
 describe("propertySpecs", () => {
   it("uses the inventory aliases and keeps the four flyer fields in order", () => {
@@ -15,5 +15,12 @@ describe("propertySpecs", () => {
     expect(propertySpecs({ recamaras: "2" }, {
       showSurface: false, showRooms: true, showBathrooms: true, showParking: false,
     }).map(({ value }) => value)).toEqual(["—", "2", "—", "—"]);
+  });
+});
+
+describe("isCoordinateKey", () => {
+  it("reconoce las coordenadas sin confundirlas con otros datos", () => {
+    expect(["Latitud", " longitud ", "LAT", "lng"].every(isCoordinateKey)).toBe(true);
+    expect(["Calle", "Colonia", "Niveles", "Código postal"].some(isCoordinateKey)).toBe(false);
   });
 });

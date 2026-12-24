@@ -23,6 +23,7 @@ export function EditableField<T>({
   hideLabel = false,
   editLabel,
   className,
+  labelClassName,
 }: {
   label: string;
   /** Valor guardado; el borrador arranca de aquí cada vez que se abre. */
@@ -39,6 +40,7 @@ export function EditableField<T>({
   hideLabel?: boolean;
   editLabel?: string;
   className?: string;
+  labelClassName?: string;
 }) {
   const [draft, setDraft] = useState<T | null>(null);
   const [editing, setEditing] = useState(false);
@@ -71,7 +73,7 @@ export function EditableField<T>({
           void save();
         }}
       >
-        <p className="text-xs font-semibold text-text-2">{label}</p>
+        <p className={cn("text-xs font-semibold text-text-2", labelClassName)}>{label}</p>
         {children(draft as T, setDraft)}
         {(problem || (failed && error)) && (
           <p role="alert" className="text-xs text-danger-text">{problem ?? error}</p>
@@ -91,7 +93,7 @@ export function EditableField<T>({
   return (
     <div className={cn("flex items-start gap-2", className)}>
       <div className="min-w-0 flex-1">
-        {!hideLabel && <p className="text-xs font-medium text-text-2">{label}</p>}
+        {!hideLabel && <p className={cn("text-xs font-medium text-text-2", labelClassName)}>{label}</p>}
         <div className="break-words text-sm">{display}</div>
       </div>
       <button

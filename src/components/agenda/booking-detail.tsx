@@ -136,7 +136,7 @@ export function BookingDetail({
       <div className="space-y-3 border-t pt-3">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-text-2">Fecha y hora</p>
+            <p className="text-xs font-medium text-field-label">Fecha y hora</p>
             <p className="text-sm">
               {booking.weekday} {booking.date} · {booking.time} – {hhmm(booking.endMinutes)}
             </p>
@@ -214,6 +214,7 @@ export function BookingDetail({
       )}
         <EditableField
           label="Duración"
+          labelClassName="text-field-label"
           value={booking.durationMinutes}
           display={`${booking.durationMinutes} min`}
           disabled={busy}
@@ -239,6 +240,7 @@ export function BookingDetail({
         {!isBlock && (
           <EditableField
             label="Contacto"
+            labelClassName="text-field-label"
             value={booking.contact?.id ?? null}
             display={booking.contact?.name || "Sin contacto"}
             disabled={busy}
@@ -256,6 +258,7 @@ export function BookingDetail({
         )}
         <EditableField
           label="Responsable"
+          labelClassName="text-field-label"
           value={booking.userId}
           display={booking.assigneeName ?? "Sin asignar"}
           disabled={busy}
@@ -266,6 +269,7 @@ export function BookingDetail({
         </EditableField>
         <EditableField
           label="Lugar o modalidad"
+          labelClassName="text-field-label"
           value={booking.location ?? ""}
           display={booking.location ?? "Sin indicar"}
           disabled={busy}
@@ -278,7 +282,7 @@ export function BookingDetail({
         </EditableField>
         {booking.meetingLink && (
           <div>
-            <p className="text-xs font-medium text-text-2">Enlace</p>
+            <p className="text-xs font-medium text-field-label">Enlace</p>
             <a
               href={webHref(booking.meetingLink) ?? undefined}
               target="_blank"
@@ -291,6 +295,7 @@ export function BookingDetail({
         )}
         <EditableField
           label="Notas"
+          labelClassName="text-field-label"
           value={booking.notes ?? ""}
           display={<span className="whitespace-pre-wrap">{booking.notes ?? "Sin notas"}</span>}
           disabled={busy}
