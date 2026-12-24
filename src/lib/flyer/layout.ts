@@ -58,15 +58,13 @@ export type FlyerArt = Record<(typeof TEXT_KEYS)[number], string> & {
   photoIds: string[];
   /** Sin fotos: reservar su lugar o aprovecharlo para el texto. */
   keepGallery: boolean;
-  /** Una sola foto cuadrada, tan grande como lo permita el texto. */
-  square: boolean;
   qr: string;
 };
 
 export function propertyArt(doc: FlyerDoc): FlyerArt {
   const v = doc.values;
   return {
-    ...v, lbl: "Asesor", background: "#ffffff", ink: INK, photoIds: doc.photoIds, keepGallery: true, square: false, qr: qrTarget(doc),
+    ...v, lbl: "Asesor", background: "#ffffff", ink: INK, photoIds: doc.photoIds, keepGallery: true, qr: qrTarget(doc),
     // Una ficha sin ningún dato (un producto, un terreno sin medir) no deja una caja de guiones.
     specs: STATS.some(([key]) => v[key]) ? STATS.map(([key, label]) => ({ label, value: v[key] || "-", icon: key })) : [],
   };
@@ -74,7 +72,7 @@ export function propertyArt(doc: FlyerDoc): FlyerArt {
 
 export function freeArt(flyer: FreeFlyer): FlyerArt {
   return {
-    ...flyer, photoIds: flyer.photo ? [flyer.photo] : [], keepGallery: false, square: Boolean(flyer.photo) && flyer.photoShape === "square", qr: whatsappLink(flyer.tel),
+    ...flyer, photoIds: flyer.photo ? [flyer.photo] : [], keepGallery: false, qr: whatsappLink(flyer.tel),
     specs: flyer.specs.slice(0, FREE_FLYER_SPECS).filter((spec) => spec.label.trim() || spec.value.trim()),
   };
 }
@@ -147,16 +145,7 @@ function qrPath(target: string): { modules: number; d: string } | null {
   }
 }
 
-const GALLERY_H = 139.2;
-
-export function layoutFlyer(art: FlyerArt): FlyerLayout {
-  const wide = draw(art, GALLERY_H);
-  if (!art.square) return wide;
-  // Lo que el texto deja libre se le da a la foto, sin pasar del ancho del volante.
-  return draw(art, Math.min(W, GALLERY_H + Math.max(0, wide.free - 1)));
-}
-
-function draw(raw: FlyerArt, galleryH: number): FlyerLayout & { free: number } {
+export function layoutFlyer(raw: FlyerArt): FlyerLayout {
   const v = Object.fromEntries(TEXT_KEYS.map((key) => [key, safeFichaText(raw[key])])) as Record<(typeof TEXT_KEYS)[number], string>;
   const { background, ink } = raw;
   const gray = mix(ink, background, 0.65);
@@ -189,16 +178,14 @@ function draw(raw: FlyerArt, galleryH: number): FlyerLayout & { free: number } {
     tagLines.forEach((line, i) => text(line, X + W - tagW / 2, tagY + 10 + i * 8.8, 7.5, { bold: true, fill: raw.c1, align: "center" }));
   }
   if (v.brand) {
-    ops.push({ kind: "rect", x: X, y, w: 24, h: 24, r: 7, fill: raw.c1 });
-    text(v.brand[0]!.toUpperCase(), X + 12, y + 17, 14, { bold: true, fill: textOn(raw.c1), align: "center" });
-    const brand = fit(v.brand, 22, true, W - 30 - (tagW ? tagW + 8 : 0), 11, 0.8);
-    text(brand.text, X + 30, y + 12 + brand.size * 0.36, brand.size, { bold: true, fill: raw.c1, spacing: 0.8 });
+    const brand = fit(v.brand, 22, true, W - (tagW ? tagW + 8 : 0), 11, 0.8);
+    text(brand.text, X, y + 12 + brand.size * 0.36, brand.size, { bold: true, fill: raw.c1, spacing: 0.8 });
   }
   y += 24 + GAP;
 
   // Fotos: una ocupa todo; dos, lado a lado; tres, una grande y dos chicas.
   const showGallery = raw.photoIds.length > 0 || raw.keepGallery;
-  const photoX = raw.square ? X + (W - galleryH) / 2 : X;
+  const galleryH = 139.2;
   const big = (W - 4) * (2 / 3);
   const small = W - 4 - big;
   const half = (galleryH - 4) / 2;
@@ -210,7 +197,7 @@ function draw(raw: FlyerArt, galleryH: number): FlyerLayout & { free: number } {
     ops.push({ kind: "rect", x: X, y, w: W, h: galleryH, r: 6, fill: "#e9ecf3" });
     text("Sin fotos", X + W / 2, y + galleryH / 2 + 3, 9, { fill: "#8a91a5", align: "center" });
   } else if (!second) {
-    photo(first, photoX, y, raw.square ? galleryH : W, galleryH);
+    photo(first, X, y, W, galleryH);
   } else {
     photo(first, X, y, big, galleryH);
     photo(second, X + big + 4, y, small, third ? half : galleryH);
@@ -220,8 +207,8 @@ function draw(raw: FlyerArt, galleryH: number): FlyerLayout & { free: number } {
     const status = v.status.toUpperCase();
     const width = textWidth(status, 9, true, 0.6) + 18;
     const inset = showGallery ? 6 : 0;
-    ops.push({ kind: "rect", x: photoX + inset, y: y + inset, w: width, h: 16.5, r: 4, fill: raw.c2 });
-    text(status, photoX + inset + 9, y + inset + 11.5, 9, { bold: true, fill: textOn(raw.c2), spacing: 0.6 });
+    ops.push({ kind: "rect", x: X + inset, y: y + inset, w: width, h: 16.5, r: 4, fill: raw.c2 });
+    text(status, X + inset + 9, y + inset + 11.5, 9, { bold: true, fill: textOn(raw.c2), spacing: 0.6 });
   }
   if (showGallery) y += galleryH + GAP;
   else if (v.status) y += 16.5 + GAP;
@@ -327,7 +314,6 @@ function draw(raw: FlyerArt, galleryH: number): FlyerLayout & { free: number } {
     text(last ? ellipsis(row, 8.8, false, W) : row, X, y + 8.6 + i * 11.4, 8.8, { fill: mix(ink, background, 0.9) });
   });
   if (infoLines.length > room) clipped.push("info");
-  const free = limit - (infoLines.length ? y + infoLines.length * 11.4 : y - GAP);
 
   // Asesor y QR
   if (hasFooter) {
@@ -363,5 +349,5 @@ function draw(raw: FlyerArt, galleryH: number): FlyerLayout & { free: number } {
       text(email.text, left, top + (v.tel ? 48.5 : 33), email.size, { fill: gray });
     }
   }
-  return { ops, clipped, free };
+  return { ops, clipped };
 }
