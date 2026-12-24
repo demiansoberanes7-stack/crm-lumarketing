@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 type Channel = { channel: "messenger" | "instagram" | "tiktok"; signed: boolean };
+type Rejected = { channel: Channel["channel"]; tokenLast4: string };
 const NAMES: Record<Channel["channel"], string> = { messenger: "Messenger", instagram: "Instagram", tiktok: "TikTok" };
 
 /**
@@ -20,6 +22,8 @@ export function ZernioSignatureCard() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const [rejected, setRejected] = useState<Rejected[]>([]);
+
   const load = useCallback(async () => {
     const res = await fetch("/api/settings/zernio/signature", { cache: "no-store" }).catch(() => null);
     const data = res?.ok ? ((await res.json().catch(() => null)) as { channels: Channel[] } | null) : null;
@@ -31,10 +35,13 @@ export function ZernioSignatureCard() {
   async function activate() {
     setBusy(true);
     setMessage(null);
+    setRejected([]);
     const res = await fetch("/api/settings/zernio/signature", { method: "POST" }).catch(() => null);
-    const data = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
+    const data = (await res?.json().catch(() => null)) as { rejected?: Rejected[]; error?: { message?: string } } | null;
     setBusy(false);
-    setMessage(
+    const failedKeys = data?.rejected ?? [];
+    setRejected(failedKeys);
+    if (!failedKeys.length) setMessage(
       res?.ok
         ? { ok: true, text: "Firma activada en Zernio y en el CRM." }
         : { ok: false, text: data?.error?.message ?? "No se pudo contactar con el CRM." }
@@ -78,6 +85,14 @@ export function ZernioSignatureCard() {
             {message.text}
           </p>
         )}
+        {rejected.map((r) => (
+          <p key={r.channel} role="alert" className="text-sm text-destructive">
+            Zernio ya no acepta la API key guardada en {NAMES[r.channel]} (termina en {r.tokenLast4}): fue revocada o
+            venció. Crea una en Zernio → Settings → API Keys, pégala en{" "}
+            <Link href={`/settings/${r.channel}`} className="font-medium underline">la conexión de {NAMES[r.channel]}</Link>{" "}
+            y vuelve a pulsar «Activar firma».
+          </p>
+        ))}
         <Button variant={signed ? "outline" : "default"} disabled={busy} onClick={() => void activate()}>
           {busy ? "Activando…" : signed ? "Cambiar la clave" : "Activar firma"}
         </Button>
