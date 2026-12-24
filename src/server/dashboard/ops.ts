@@ -141,6 +141,12 @@ export async function queryOps(
   // Los chats del Laboratorio no son actividad con clientes.
   const realConversation = and(eq(c.id, m.conversationId), eq(c.isTest, false));
 
+  // Mensajes y conversaciones de los contactos a cargo de esta persona.
+  const ownConversation = access && !access.admin
+    ? sql`exists (select 1 from conversation own_cv inner join contact own_ct on own_ct.id = own_cv.contact_id
+        where own_cv.id = ${m.conversationId} and own_cv.organization_id = ${orgId} and own_ct.assigned_user_id = ${access.userId})`
+    : undefined;
+
   const [profileRows, conversationRow, msg24Row, lastAiRow, seriesRows, schedRows, appointmentRow, quoteRows, stageRows, agentRows, appointmentHistory] =
     await Promise.all([
       db
@@ -160,7 +166,13 @@ export async function queryOps(
           handoffs: sql<number>`count(*) filter (where ${c.handoffAt} >= ${since24hIso}::timestamptz)::int`,
         })
         .from(c)
-        .where(and(eq(c.organizationId, orgId), eq(c.isTest, false))),
+        .where(and(
+          eq(c.organizationId, orgId),
+          eq(c.isTest, false),
+          access && !access.admin
+            ? sql`exists (select 1 from contact own_ct where own_ct.id = ${c.contactId} and own_ct.organization_id = ${orgId} and own_ct.assigned_user_id = ${access.userId})`
+            : undefined
+        )),
       db
         .select({
           ai: sql<number>`count(*) filter (where ${m.aiGenerated} and ${m.direction} = 'out' and ${m.status} <> 'failed')::int`,
@@ -168,7 +180,7 @@ export async function queryOps(
         })
         .from(m)
         .innerJoin(c, realConversation)
-        .where(and(eq(m.organizationId, orgId), gte(m.createdAt, since24h))),
+        .where(and(eq(m.organizationId, orgId), gte(m.createdAt, since24h), ownConversation)),
       db
         .select({ at: sql<string | null>`max(${m.createdAt})` })
         .from(m)
@@ -178,7 +190,8 @@ export async function queryOps(
             eq(m.organizationId, orgId),
             eq(m.aiGenerated, true),
             eq(m.direction, "out"),
-            sql`${m.status} <> 'failed'`
+            sql`${m.status} <> 'failed'`,
+            ownConversation
           )
         ),
       db
@@ -190,7 +203,7 @@ export async function queryOps(
         })
         .from(m)
         .innerJoin(c, realConversation)
-        .where(and(eq(m.organizationId, orgId), gte(m.createdAt, from)))
+        .where(and(eq(m.organizationId, orgId), gte(m.createdAt, from), ownConversation))
         .groupBy(sql`1`)
         .orderBy(sql`1`),
       db

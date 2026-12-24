@@ -53,7 +53,14 @@ export async function queryDashboard(
   const ownContact = (contactId: SQL) => access && !access.admin
     ? sql`and exists (select 1 from contact own_c where own_c.id = ${contactId} and own_c.organization_id = ${orgId} and own_c.assigned_user_id = ${access.userId})`
     : sql``;
+  // Datos del negocio que no son de ningún asesor (gastos, correo, errores…).
   const managersOnly = access && !access.admin ? sql`and false` : sql``;
+  const ownBooking = access && !access.admin ? sql`and booking.user_id = ${access.userId}` : sql``;
+
+  // Un punto por día, semana o mes según el período, en la hora del negocio.
+  const bucket = periodDays <= 30 ? "day" : periodDays <= 90 ? "week" : "month";
+  const bucketStep = sql.raw(`interval '1 ${bucket}'`);
+  const bucketUnit = sql.raw(`'${bucket}'`);
 
   return getDb().transaction(async (db) => {
     // A stalled/overloaded database produces the existing recoverable API error,
@@ -137,44 +144,48 @@ export async function queryDashboard(
         select message.conversation_id, message.created_at, conversation.channel
         from message join conversation on conversation.id = message.conversation_id
         where ${scope(schema.message)} and message.direction = 'in' and message.created_at between ${from} and ${to}
+          ${ownContact(sql`conversation.contact_id`)}
       ),
       attr as (
         select distinct contact_id from attribution_event
         where ${scope(schema.attributionEvent)} and campaign_id is not null
           and contact_id is not null and occurred_at between ${from} and ${to}
+          ${ownContact(sql`attribution_event.contact_id`)}
       ),
       attr_conv as (
         select distinct conversation_id from attribution_event
         where ${scope(schema.attributionEvent)} and campaign_id is not null
           and conversation_id is not null and occurred_at between ${from} and ${to}
+          ${ownContact(sql`(select conversation.contact_id from conversation where conversation.id = attribution_event.conversation_id)`)}
       ),
       svc as (
         select service, cost_cents from service_cost
-        where ${scope(schema.serviceCost)} and (effective_to is null or effective_to >= ${from})
+        where ${scope(schema.serviceCost)} and (effective_to is null or effective_to >= ${from}) ${managersOnly}
       ),
       auto_err as (
         select count(*) as n from automation_execution
-        where ${scope(schema.automationExecution)} and created_at >= ${to} - interval '24 hours'
+        where ${scope(schema.automationExecution)} ${managersOnly} and created_at >= ${to} - interval '24 hours'
           and (error is not null or status in ('failed', 'error'))
       ),
       ob_fail as (
         select count(*) as n from outbound_delivery
-        where ${scope(schema.outboundDelivery)} and created_at >= ${to} - interval '24 hours'
+        where ${scope(schema.outboundDelivery)} ${managersOnly} and created_at >= ${to} - interval '24 hours'
           and (status = 'failed' or (last_status_code is not null and last_status_code >= 400) or last_error is not null)
       ),
       capi_fail as (
         select count(*) as n from conversion_event
-        where ${scope(schema.conversionEvent)} and created_at >= ${to} - interval '24 hours'
+        where ${scope(schema.conversionEvent)} ${managersOnly} and created_at >= ${to} - interval '24 hours'
           and (error is not null or status = 'error')
       ),
       msg_fail as (
         select count(*) as n from message
-        where ${scope(schema.message)} and created_at >= ${to} - interval '24 hours'
+        where ${scope(schema.message)} ${managersOnly} and created_at >= ${to} - interval '24 hours'
           and (error is not null or status in ('failed', 'error'))
       ),
       conv as (
         select channel from conversation where ${scope(schema.conversation)}
           and is_test = false and last_message_at between ${from} and ${to}
+          ${ownContact(sql`conversation.contact_id`)}
       ),
       latest_conversation_message as (
         select distinct on (message.conversation_id)
@@ -312,7 +323,7 @@ export async function queryDashboard(
           ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
       ),
       ct as (
-        select id, source, created_at, customer_since from contact where ${scope(schema.contact)} ${access && !access.admin ? sql`and assigned_user_id = ${access.userId}` : sql``}
+        select id, source, created_at, customer_since, assigned_user_id from contact where ${scope(schema.contact)} ${access && !access.admin ? sql`and assigned_user_id = ${access.userId}` : sql``}
           and archived_at is null and created_at <= ${to}
       ),
       -- La tarjeta "Clientes" cuenta la cartera persistente, no a cada
@@ -357,22 +368,55 @@ export async function queryDashboard(
       ),
       -- Estancia de cada lead en cada etapa: desde que entra hasta el siguiente evento.
       stage_intervals as (
-        select coalesce(event.to_stage_name, 'Sin etapa') as stage,
+        select event.lead_id, coalesce(current_stage.name, event.to_stage_name, 'Sin etapa') as stage,
           event.occurred_at as started_at,
           lead(event.occurred_at) over (partition by event.lead_id order by event.occurred_at, event.id) as ended_at
         from lead_stage_event event
         inner join lead on lead.id = event.lead_id and lead.organization_id = event.organization_id
         inner join contact on contact.id = lead.contact_id and contact.organization_id = lead.organization_id
+        left join pipeline_stage current_stage on current_stage.id = event.to_stage_id and current_stage.organization_id = event.organization_id
         where event.organization_id = ${orgId} and lead.archived_at is null
           ${access && !access.admin ? sql`and contact.assigned_user_id = ${access.userId}` : sql``}
       ),
-      stage_weeks as (
-        select to_char(weeks.week_start, 'YYYY-MM-DD') as week, stage_intervals.stage, count(*)::int as count
-        from generate_series(date_trunc('week', ${localFrom}), ${localNow}, interval '1 week') as weeks(week_start)
-        cross join stage_intervals
-        where stage_intervals.started_at < weeks.week_start + interval '1 week'
-          and coalesce(stage_intervals.ended_at, ${localNow}) > weeks.week_start
+      buckets as (
+        select to_char(local_start, 'YYYY-MM-DD') as bucket,
+          greatest((local_start at time zone ${timezone}) at time zone 'UTC', ${localFrom}) as start_at,
+          least(((local_start + ${bucketStep}) at time zone ${timezone}) at time zone 'UTC', ${localNow}) as end_at
+        from generate_series(date_trunc(${bucketUnit}, ${localDayStart} - (${periodDays - 1} * interval '1 day')),
+          ${localInstant} at time zone ${timezone}, ${bucketStep}) as series(local_start)
+      ),
+      -- Foto al cierre de cada punto: cada lead cuenta una vez, en la etapa donde estaba.
+      stage_buckets as (
+        select buckets.bucket, stage_intervals.stage, count(*)::int as count
+        from buckets
+        inner join stage_intervals on stage_intervals.started_at <= buckets.end_at
+          and (stage_intervals.ended_at is null or stage_intervals.ended_at > buckets.end_at)
         group by 1, 2
+      ),
+      period_bookings as (
+        select booking.status, booking.scheduled_at, booking.user_id from booking
+        where ${scope(schema.booking)} and booking.is_test = false and booking.kind = 'session'
+          and booking.scheduled_at >= ${localFrom} and booking.scheduled_at <= ${localNow} ${ownBooking}
+      ),
+      lead_trend as (
+        select buckets.bucket,
+          (select count(*)::int from ct where customer_since is null and created_at >= buckets.start_at and created_at < buckets.end_at) as prospects,
+          (select count(*)::int from period_bookings where status <> 'cancelada' and scheduled_at >= buckets.start_at and scheduled_at < buckets.end_at) as appointments,
+          (select count(*)::int from closed_leads where closed_at >= buckets.start_at and closed_at < buckets.end_at) as won
+        from buckets
+      ),
+      advisor_rows as (
+        select id, name from members union all select null, 'Sin asignar'
+      ),
+      advisor_metrics as (
+        select advisor_rows.id, advisor_rows.name,
+          (select count(*)::int from ct where customer_since is null and created_at >= ${localFrom} and assigned_user_id is not distinct from advisor_rows.id) as prospects,
+          (select count(*)::int from pipeline_leads inner join contact on contact.id = pipeline_leads.contact_id
+            where pipeline_leads.kind in ('open', 'qualified') and contact.assigned_user_id is not distinct from advisor_rows.id) as active,
+          (select count(*)::int from period_bookings where status <> 'cancelada' and user_id is not distinct from advisor_rows.id) as appointments,
+          (select count(*)::int from closed_leads inner join contact on contact.id = closed_leads.contact_id
+            where contact.assigned_user_id is not distinct from advisor_rows.id) as won
+        from advisor_rows where true ${managersOnly}
       ),
       months as (select to_char(m, 'YYYY-MM') as month from generate_series(date_trunc('month', ${from}), ${to}, interval '1 month') m),
       months_local as (select to_char(m, 'YYYY-MM') as month from generate_series(date_trunc('month', ${localFrom}), ${localNow}, interval '1 month') m),
@@ -463,7 +507,7 @@ export async function queryDashboard(
         ),
         'inbox', jsonb_build_object(
           'active', (select count(*) from conv),
-          'unreadCount', (select coalesce(sum(unread_count), 0) from conversation where ${scope(schema.conversation)} and is_test = false),
+          'unreadCount', (select coalesce(sum(unread_count), 0) from conversation where ${scope(schema.conversation)} and is_test = false ${ownContact(sql`conversation.contact_id`)}),
           'byChannel', ${list(sql`select channel as name, count(*) as count from conv group by 1 order by count desc, name`)}
         ),
         'attention', jsonb_build_object(
@@ -488,7 +532,19 @@ export async function queryDashboard(
             from stage_durations group by stage order by stage`)}
         ),
         'pipelineSummary', (select jsonb_build_object('total', total, 'active', active, 'won', won) from pipeline_summary),
-        'stageStream', ${list(sql`select week, stage, count from stage_weeks order by week, stage`)},
+        'bucket', ${bucket}::text,
+        'stageStream', ${list(sql`select bucket, stage, count from stage_buckets order by bucket, stage`)},
+        'stagesNow', ${list(sql`
+          select pipeline_stage.name, pipeline_stage.kind,
+            (select count(*)::int from lead where lead.stage_id = pipeline_stage.id and ${scope(schema.lead)}
+              and lead.archived_at is null ${ownContact(sql`lead.contact_id`)}) as count
+          from pipeline_stage where ${scope(schema.pipelineStage)}
+          order by (pipeline_stage.pipeline = 'prospectos') desc, pipeline_stage.pipeline, pipeline_stage.position, pipeline_stage.id`)},
+        'leadTrend', ${list(sql`select bucket, prospects, appointments, won from lead_trend
+          where exists (select 1 from lead_trend where prospects + appointments + won > 0) order by bucket`)},
+        'bookingsByStatus', ${list(sql`select status as name, count(*)::int as count from period_bookings group by 1 order by count desc, name`)},
+        'byAdvisor', ${list(sql`select id, name, prospects, active, appointments, won from advisor_metrics
+          where prospects + active + appointments + won > 0 order by won desc, active desc, name`)},
         'customerSources', ${list(sql`
           select coalesce(nullif(trim(source), ''), 'Sin origen') as name, count(*)::int as count
           from contact where ${scope(schema.contact)} and archived_at is null
@@ -496,20 +552,20 @@ export async function queryDashboard(
             ${access && !access.admin ? sql`and assigned_user_id = ${access.userId}` : sql``}
           group by 1 order by count desc, name`)},
         'googleBusiness', jsonb_build_object(
-          'locations', (select count(*) from google_business_location where ${scope(schema.googleBusinessLocation)}),
-          'reviews', (select coalesce(sum(review_count), 0) from google_business_location where ${scope(schema.googleBusinessLocation)}),
-          'averageRating', (select sum(average_rating * review_count) / nullif(sum(review_count) filter (where average_rating is not null), 0) from google_business_location where ${scope(schema.googleBusinessLocation)}),
-          'newReviews', (select count(*) from google_business_review where ${scope(schema.googleBusinessReview)} and create_time between ${from} and ${to}),
-          'unansweredReviews', (select count(*) from google_business_review where ${scope(schema.googleBusinessReview)} and reply_comment is null)
+          'locations', (select count(*) from google_business_location where ${scope(schema.googleBusinessLocation)} ${managersOnly}),
+          'reviews', (select coalesce(sum(review_count), 0) from google_business_location where ${scope(schema.googleBusinessLocation)} ${managersOnly}),
+          'averageRating', (select sum(average_rating * review_count) / nullif(sum(review_count) filter (where average_rating is not null), 0) from google_business_location where ${scope(schema.googleBusinessLocation)} ${managersOnly}),
+          'newReviews', (select count(*) from google_business_review where ${scope(schema.googleBusinessReview)} ${managersOnly} and create_time between ${from} and ${to}),
+          'unansweredReviews', (select count(*) from google_business_review where ${scope(schema.googleBusinessReview)} ${managersOnly} and reply_comment is null)
         ),
         'email', jsonb_build_object(
-          'accounts', (select count(*) from email_account where ${scope(schema.emailAccount)} and enabled = true),
-          'unread', (select count(*) from email_message where ${scope(schema.emailMessage)} and direction = 'inbound' and seen = false),
-          'received', (select count(*) from email_message where ${scope(schema.emailMessage)} and direction = 'inbound' and created_at between ${from} and ${to}),
-          'sent', (select count(*) from email_message where ${scope(schema.emailMessage)} and direction = 'outbound' and created_at between ${from} and ${to})
+          'accounts', (select count(*) from email_account where ${scope(schema.emailAccount)} ${managersOnly} and enabled = true),
+          'unread', (select count(*) from email_message where ${scope(schema.emailMessage)} ${managersOnly} and direction = 'inbound' and seen = false),
+          'received', (select count(*) from email_message where ${scope(schema.emailMessage)} ${managersOnly} and direction = 'inbound' and created_at between ${from} and ${to}),
+          'sent', (select count(*) from email_message where ${scope(schema.emailMessage)} ${managersOnly} and direction = 'outbound' and created_at between ${from} and ${to})
         ),
         'intel', jsonb_build_object(
-          'activeTerms', (select count(*) from intel_term where ${scope(schema.intelTerm)} and active = true)
+          'activeTerms', (select count(*) from intel_term where ${scope(schema.intelTerm)} ${managersOnly} and active = true)
         ),
         'contacts', (select jsonb_build_object(
           'total', count(*), 'active', count(*) filter (where id in (select contact_id from active_p)),
@@ -543,7 +599,8 @@ export async function queryDashboard(
             'sent', count(*) filter (where status = 'sent'),
             'pending', count(*) filter (where status = 'pending'),
             'failed', count(*) filter (where status = 'error' or error is not null)
-          ) from conversion_event where ${scope(schema.conversionEvent)} and created_at between ${from} and ${to})
+          ) from conversion_event where ${scope(schema.conversionEvent)} and created_at between ${from} and ${to}
+            ${ownContact(sql`(select conversation.contact_id from conversation where conversation.id = conversion_event.conversation_id)`)})
         ),
         'velocity', jsonb_build_object(
           'closedThisPeriod', (select count(*) from closed_leads),
