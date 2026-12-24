@@ -16,7 +16,6 @@ const PANTALLAS: Array<[string, string]> = [
   ["src/components/quotes/quotes-client.tsx", "Comercial · Cotizador"],
   ["src/components/tasks/tasks-client.tsx", "Trabajo · Tareas"],
   ["src/components/branches/branches-client.tsx", "Comercial · Sucursales"],
-  ["src/components/contacts/contacts-client.tsx", "Comercial · Clientes"],
   ["src/components/pipeline/pipeline-client.tsx", "Comercial · Pipeline"],
   ["src/components/projects/projects-client.tsx", "Trabajo · Proyectos"],
   ["src/components/catalog/catalog-client.tsx", "Comercial · Inventario"],

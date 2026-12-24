@@ -22,6 +22,7 @@ import {
   Workflow,
   ListTodo,
   Truck,
+  UserSearch,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -207,6 +208,7 @@ export const NAV: NavItem[] = [
    * trabajo —atender y automatizar la conversación—, no en Ajustes.
    */
   { href: "/agent", label: "Agente IA", icon: Bot, section: "operacion", ownerOnly: true },
+  { href: "/prospectos", label: "Prospectos", icon: UserSearch, section: "operacion" },
   { href: "/contacts", label: "Clientes", icon: Users, section: "operacion" },
   { href: "/quotes", label: "Cotizador", icon: FileText, section: "comercial" },
   { href: "/catalog", label: "Inventario", icon: Package, section: "comercial" },

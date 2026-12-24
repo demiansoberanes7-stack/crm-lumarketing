@@ -4,6 +4,7 @@ import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { normalizeLeadPhone } from "@/lib/global-channel/lead";
 import { requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { resolveAdvisorCatalog } from "@/server/advisor-catalog/resolve";
@@ -55,12 +56,20 @@ export const POST = async (req: Request, context: Params) => {
     `Zona de interés: ${body.data.zonaInteres}`,
     "Aceptó que el asesor lo contacte sobre esta solicitud.",
   ].join("\n");
+  // Con lada internacional, quien después escribe por WhatsApp es el mismo
+  // prospecto. Una ficha antigua guardada sin lada se sigue reconociendo.
+  const digits = body.data.telefono.replace(/\D/g, "");
+  const [saved] = await getDb()
+    .select({ id: schema.contact.id })
+    .from(schema.contact)
+    .where(scoped(schema.contact.organizationId, org, eq(schema.contact.channel, "whatsapp"), eq(schema.contact.waIdentity, digits)))
+    .limit(1);
   const created = await createContact({
     organizationId: org,
     actorUserId: advisor.id,
     assignedUserId: advisor.id,
     name: body.data.nombre,
-    phone: body.data.telefono,
+    phone: saved ? digits : normalizeLeadPhone(body.data.telefono),
     source: "landing",
     medium: "sitio_web",
   });

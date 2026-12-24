@@ -37,6 +37,7 @@
     "test:e2e:google-calendar": "node --env-file=.env scripts/e2e-google-calendar.mjs",
     "test:e2e:correcciones": "node --env-file=.env scripts/e2e-correcciones.mjs",
     "test:e2e:inicio": "node --env-file=.env scripts/e2e-inicio-asistente.mjs",
+    "test:e2e:prospectos": "node --env-file=.env scripts/e2e-prospectos.mjs",
     "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs"
   },
   "dependencies": {

@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Phone,
   Upload,
+  UserCheck,
   UserPlus,
   X,
   DollarSign,
@@ -53,7 +54,30 @@ function stageTone(name: string | null): string {
   return STAGE_TONE[name] ?? "border-border bg-subtle text-text-2";
 }
 
-export function ContactsClient({ role }: { role: string }) {
+/** Clientes y Prospectos comparten pantalla; solo cambia a quién listan y cómo lo nombran. */
+const MODULES = {
+  cliente: {
+    module: "Comercial · Clientes",
+    title: "Clientes",
+    singular: "cliente",
+    plural: "clientes",
+    search: "Buscar cliente, teléfono, RFC o estado…",
+    empty: "Los clientes aparecen aquí cuando conviertes a un prospecto, cuando su trato se gana en el Pipeline o cuando los registras directamente.",
+  },
+  prospecto: {
+    module: "Comercial · Prospectos",
+    title: "Prospectos",
+    singular: "prospecto",
+    plural: "prospectos",
+    search: "Buscar prospecto, teléfono o nota…",
+    empty: "Aquí llegan solos quienes llenan un formulario de la web o la página de un asesor, y quienes escriben a la Bandeja.",
+  },
+} as const;
+
+type Estado = keyof typeof MODULES;
+
+export function ContactsClient({ role, estado }: { role: string; estado: Estado }) {
+  const copy = MODULES[estado];
   const isAdmin = canManageTeam(role);
   const contactTypeLabels = useContactTypeLabels();
   const router = useRouter();
@@ -76,6 +100,9 @@ export function ContactsClient({ role }: { role: string }) {
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
   const [importando, setImportando] = useState(false);
+  const [converting, setConverting] = useState<string | null>(null);
+  const [converted, setConverted] = useState<{ id: string; name: string } | null>(null);
+  const [convertError, setConvertError] = useState("");
 
   useEffect(() => {
     const contactId = new URLSearchParams(window.location.search).get("contact");
@@ -89,7 +116,9 @@ export function ContactsClient({ role }: { role: string }) {
     const params = new URLSearchParams();
     params.set("limit", "50");
     if (query.trim()) params.set("q", query.trim());
+    // Un enlace directo abre la ficha aunque ya haya cambiado de módulo.
     if (openContactId) params.set("contactId", openContactId);
+    else params.set("estado", estado);
     if (append && nextCursorRef.current) params.set("cursor", nextCursorRef.current);
     if (append) setLoadingMore(true);
     else setListLoading(true);
@@ -116,7 +145,7 @@ export function ContactsClient({ role }: { role: string }) {
         if (activeListRequest.current === controller) activeListRequest.current = null;
       }
     }
-  }, [query, openContactId]);
+  }, [query, openContactId, estado]);
 
   useEffect(() => {
     activeListRequest.current?.abort();
@@ -148,11 +177,33 @@ export function ContactsClient({ role }: { role: string }) {
     return true;
   }
 
+  async function convertToCustomer(contact: ContactDto): Promise<boolean> {
+    if (converting) return false;
+    setConverting(contact.id);
+    setConvertError("");
+    setConverted(null);
+    const response = await fetch(`/api/contacts/${contact.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ estado: "cliente" }),
+    }).catch(() => null);
+    setConverting(null);
+    if (!response?.ok) {
+      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setConvertError(data?.error?.message ?? `No se pudo convertir a ${contact.name}. Revisa tu conexión e intenta de nuevo.`);
+    } else {
+      setConverted({ id: contact.id, name: contact.name });
+    }
+    // Sin respuesta no cambió nada: la lista se queda como está.
+    if (response) void refetch();
+    return Boolean(response?.ok);
+  }
+
   async function deleteContact(id: string, name: string) {
-    if (!confirm(`¿Quitar a "${name}" de Clientes? Su conversación y mensajes seguirán disponibles en la Bandeja.`)) return;
+    if (!confirm(`¿Quitar a "${name}" de ${copy.title}? Su conversación y mensajes seguirán disponibles en la Bandeja.`)) return;
     const response = await fetch(`/api/contacts/${id}`, { method: "DELETE" }).catch(() => null);
     if (!response?.ok) {
-      window.alert("No se pudo quitar el cliente de la lista.");
+      window.alert(`No se pudo quitar el ${copy.singular} de la lista.`);
       return;
     }
     void refetch();
@@ -169,13 +220,13 @@ export function ContactsClient({ role }: { role: string }) {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        module="Comercial · Clientes"
-        title="Clientes"
+        module={copy.module}
+        title={copy.title}
         actions={
           <>
             <Button size="sm" onClick={() => setCreando(true)}>
               <UserPlus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nuevo cliente
+              Nuevo {copy.singular}
             </Button>
             {isAdmin && (
               <>
@@ -189,6 +240,7 @@ export function ContactsClient({ role }: { role: string }) {
                   onClick={() => {
                     const params = new URLSearchParams();
                     if (query.trim()) params.set("q", query.trim());
+                    params.set("estado", estado);
                     window.open(`/api/contacts/export?${params}`, "_blank");
                   }}
                 >
@@ -204,15 +256,24 @@ export function ContactsClient({ role }: { role: string }) {
           className="mt-3"
           value={query}
           onChange={setQuery}
-          placeholder="Buscar cliente, teléfono, RFC o estado…"
+          placeholder={copy.search}
           resultCount={contacts.length}
         />
       </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        {converted && (
+          <p role="status" className="form-status--info mb-4 rounded-xl border px-4 py-3 text-sm">
+            {converted.name} ya está en Clientes, con su historial y sus notas.{" "}
+            <Link href={`/contacts?contact=${converted.id}`} className="font-medium underline">Ver ficha</Link>
+          </p>
+        )}
+        {convertError && (
+          <p role="alert" className="form-status--danger mb-4 rounded-xl border px-4 py-3 text-sm">{convertError}</p>
+        )}
         {listLoading ? (
-          <div aria-busy="true" aria-label="Cargando clientes">
-            <span className="sr-only">Cargando clientes</span>
+          <div aria-busy="true" aria-label={`Cargando ${copy.plural}`}>
+            <span className="sr-only">Cargando {copy.plural}</span>
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }, (_, index) => (
                 <li key={`contact-skeleton-${index}`} className="min-h-[330px] rounded-xl border bg-card p-5">
@@ -233,7 +294,7 @@ export function ContactsClient({ role }: { role: string }) {
         ) : listFailed && contacts.length === 0 ? (
           <LoadError
             message="No se pudo leer la cartera."
-            detail="«Aún no hay clientes» sería otra cosa: la lista no llegó. Reintenta y, si sigue, avisa."
+            detail={`«Aún no hay ${copy.plural}» sería otra cosa: la lista no llegó. Reintenta y, si sigue, avisa.`}
             onRetry={() => void refetch()}
           />
         ) : contacts.length === 0 ? (
@@ -242,15 +303,14 @@ export function ContactsClient({ role }: { role: string }) {
               <>
                 <p className="text-sm font-medium">Sin resultados</p>
                 <p className="max-w-sm text-xs text-muted-foreground">
-                  Nadie coincide con «{query.trim()}» entre los clientes.
+                  Nadie coincide con «{query.trim()}» entre los {copy.plural}.
                 </p>
               </>
             ) : (
               <>
-                <p className="text-sm font-medium">Aún no hay clientes</p>
+                <p className="text-sm font-medium">Aún no hay {copy.plural}</p>
                 <p className="max-w-sm text-xs text-muted-foreground">
-                  Los clientes aparecen aquí cuando su trato llega a la etapa
-                  «Cliente» del Pipeline, o cuando los registras directamente.
+                  {copy.empty}
                 </p>
               </>
             )}
@@ -318,7 +378,7 @@ export function ContactsClient({ role }: { role: string }) {
                           onClick={() => { setMenuOpen(null); void deleteContact(c.id, c.name); }}
                           className="w-full px-3 py-1.5 text-left text-sm text-destructive hover:bg-accent"
                         >
-                          Quitar de Clientes
+                          Quitar de {copy.title}
                         </button>}
                       </div>
                     )}
@@ -365,6 +425,21 @@ export function ContactsClient({ role }: { role: string }) {
                         <span className="font-medium text-foreground">{money}</span>
                       </div>
                     )}
+                    {c.estado === "prospecto" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="mb-3 !mt-3 w-full"
+                        data-convert-contact
+                        disabled={converting !== null}
+                        onKeyDown={(event) => event.stopPropagation()}
+                        onClick={(event) => { event.stopPropagation(); void convertToCustomer(c); }}
+                      >
+                        <UserCheck className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+                        {converting === c.id ? "Convirtiendo…" : `Convertir en ${contactTypeLabels.cliente.toLowerCase()}`}
+                      </Button>
+                    )}
                   </div>
 
                   {/* Footer: canal + medio + fuente + acciones rápidas */}
@@ -409,7 +484,7 @@ export function ContactsClient({ role }: { role: string }) {
         )}
         {!listLoading && listFailed && contacts.length > 0 && (
           <p role="alert" className="py-3 text-center text-sm text-destructive">
-            No se pudo actualizar la lista. Puedes volver a intentar cargar más clientes.
+            No se pudo actualizar la lista. Puedes volver a intentar cargar más {copy.plural}.
           </p>
         )}
         {!listLoading && nextCursor && (
@@ -420,7 +495,7 @@ export function ContactsClient({ role }: { role: string }) {
               disabled={loadingMore}
               onClick={() => void refetch(true)}
             >
-              {loadingMore ? "Cargando más clientes…" : "Cargar más clientes"}
+              {loadingMore ? `Cargando más ${copy.plural}…` : `Cargar más ${copy.plural}`}
             </Button>
           </div>
         )}
@@ -433,7 +508,7 @@ export function ContactsClient({ role }: { role: string }) {
           contactTypeLabels={contactTypeLabels}
           onClose={() => setEditing(null)}
           onSave={async (patchBody) => {
-            if (!await patch(editing.id, patchBody)) throw new Error("No se pudo guardar el cliente.");
+            if (!await patch(editing.id, patchBody)) throw new Error(`No se pudo guardar el ${copy.singular}.`);
             setEditing(null);
           }}
         />
@@ -445,6 +520,8 @@ export function ContactsClient({ role }: { role: string }) {
           contactTypeLabels={contactTypeLabels}
           onClose={() => setViewing(null)}
           onNoteAdded={() => void refetch()}
+          converting={converting !== null}
+          onConvert={(contact) => void convertToCustomer(contact).then(() => setViewing(null))}
           onEdit={(contact) => { setViewing(null); setEditing(contact); }}
           onSchedule={(contact) => { setViewing(null); setScheduling(contact); }}
         />
@@ -459,6 +536,7 @@ export function ContactsClient({ role }: { role: string }) {
 
       {importando && (
         <ImportContactsDialog
+          estado={estado}
           onClose={() => setImportando(false)}
           onImported={() => void refetch()}
         />
@@ -467,6 +545,7 @@ export function ContactsClient({ role }: { role: string }) {
       {creando && (
         <NewContactDialog
           role={role}
+          initialTipo={estado}
           contactTypeLabels={contactTypeLabels}
           onClose={() => setCreando(false)}
           onCreated={() => {
@@ -518,6 +597,8 @@ function ContactDetailDialog({
   contactTypeLabels,
   onClose,
   onNoteAdded,
+  converting,
+  onConvert,
   onEdit,
   onSchedule,
 }: {
@@ -525,6 +606,8 @@ function ContactDetailDialog({
   contactTypeLabels: ContactTypeLabels;
   onClose: () => void;
   onNoteAdded: () => void;
+  converting: boolean;
+  onConvert: (contact: ContactDto) => void;
   onEdit: (contact: ContactDto) => void;
   onSchedule: (contact: ContactDto) => void;
 }) {
@@ -632,7 +715,7 @@ function ContactDetailDialog({
             <ContactAvatar name={contact.name} seed={contact.id} size="lg" />
             <div className="min-w-0">
               <h2 className="form-dialog-title truncate">{contact.name}</h2>
-              <p className="text-sm text-muted-foreground">Ficha del cliente</p>
+              <p className="text-sm text-muted-foreground">Ficha del {contact.estado === "cliente" ? "cliente" : "prospecto"}</p>
             </div>
           </div>
           <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground">
@@ -758,7 +841,14 @@ function ContactDetailDialog({
           <Link href={`/inbox?contact=${contact.id}`}>
             <Button variant="outline"><MessageSquareText className="mr-2 h-4 w-4" />Abrir conversación</Button>
           </Link>
-          <Button onClick={() => onEdit(contact)}>Editar cliente</Button>
+          <Button variant={contact.estado === "cliente" ? "default" : "outline"} onClick={() => onEdit(contact)}>
+            Editar {contact.estado === "cliente" ? "cliente" : "prospecto"}
+          </Button>
+          {contact.estado === "prospecto" && (
+            <Button disabled={converting} data-convert-contact onClick={() => onConvert(contact)}>
+              <UserCheck className="mr-2 h-4 w-4" />{converting ? "Convirtiendo…" : `Convertir en ${contactTypeLabels.cliente.toLowerCase()}`}
+            </Button>
+          )}
         </footer>
       </section>
     </InspectorPanel>

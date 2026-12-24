@@ -2,6 +2,7 @@
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { markAsCustomer } from "@/server/leads/customer";
 import type { LossReason, StageChangeSource, StageKind } from "@/lib/types";
 import { reportStageChange } from "@/server/attribution/conversions";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
@@ -219,6 +220,14 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
             )
           )
         );
+    }
+
+    if (target.pipeline === "clientes" && !movingArchivedLead) {
+      await markAsCustomer(tx, {
+        organizationId: input.organizationId,
+        contactId: leadRow.contactId,
+        at: occurredAt,
+      });
     }
 
     return {
