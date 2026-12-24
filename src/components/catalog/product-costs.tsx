@@ -5,6 +5,7 @@ import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   COST_LINES_MAX,
   COST_MAX_QUANTITY,
@@ -248,13 +249,14 @@ export function ProductCosts({ productId, productName, priceCents }: Props) {
                     </Button>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Input
+                    <NumberInput
                       className="w-20 shrink-0 text-right tabular-nums"
                       value={row.quantity}
-                      inputMode="decimal"
+                      decimals={4}
+                      min={0}
                       placeholder="Cant."
                       aria-label={`Cantidad de ${row.name.trim() || "insumo"}`}
-                      onChange={(e) => patchRow(row.key, { quantity: e.target.value })}
+                      onValueChange={(quantity) => patchRow(row.key, { quantity })}
                     />
                     <Input
                       className="w-14 shrink-0"
@@ -264,13 +266,13 @@ export function ProductCosts({ productId, productName, priceCents }: Props) {
                       aria-label={`Unidad de ${row.name.trim() || "insumo"}`}
                       onChange={(e) => patchRow(row.key, { unit: e.target.value })}
                     />
-                    <Input
+                    <NumberInput
                       className="w-24 shrink-0 text-right tabular-nums"
                       value={row.unitPrice}
-                      inputMode="decimal"
+                      min={0}
                       placeholder="$/unidad"
                       aria-label={`Valor por unidad de ${row.name.trim() || "insumo"}`}
-                      onChange={(e) => patchRow(row.key, { unitPrice: e.target.value })}
+                      onValueChange={(unitPrice) => patchRow(row.key, { unitPrice })}
                     />
                     <span className="ml-auto min-w-0 shrink-0 text-right text-xs font-medium tabular-nums">
                       {money(line.costCents)}

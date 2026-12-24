@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Calculator, CheckCircle, Link2, Plus, RotateCcw, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { NewExpenseDialog } from "@/components/finance/new-expense-dialog";
 import { cn } from "@/lib/utils";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
@@ -120,13 +120,12 @@ export function BalanceCard({ expedienteId, title, onChanged }: { expedienteId: 
       <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void guardarGanancia(); }}>
         <div className="min-w-48 flex-1 space-y-1 sm:max-w-xs">
           <label className="text-xs text-muted-foreground" htmlFor="expediente-ganancia">Cuánto se ganará ({balance.currency})</label>
-          <Input
+          <NumberInput
             id="expediente-ganancia"
-            inputMode="decimal"
             placeholder="Ej. 85,000.00"
             value={ganancia}
             aria-invalid={gananciaInvalida}
-            onChange={(event) => setGanancia(event.target.value)}
+            onValueChange={setGanancia}
           />
         </div>
         <Button type="submit" size="sm" disabled={!sinGuardar || saving}>Guardar ganancia</Button>

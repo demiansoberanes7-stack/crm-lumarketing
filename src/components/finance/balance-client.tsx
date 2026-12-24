@@ -18,6 +18,7 @@ import { NewExpenseDialog } from "./new-expense-dialog";
 import { NewReceivable } from "./new-receivable";
 import { PdfActions } from "@/components/pdf-actions";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { PageHeader } from "@/components/page-header";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 
@@ -399,7 +400,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           <Card>
             <CardContent className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
               <Input aria-label="Nombre de la meta" placeholder="Ej. Meta mensual" value={goalForm.name} onChange={(event) => setGoalForm((value) => ({ ...value, name: event.target.value }))} />
-              <Input aria-label="Monto objetivo" type="number" min="0.01" step="0.01" placeholder="Monto objetivo" value={goalForm.targetAmount} onChange={(event) => setGoalForm((value) => ({ ...value, targetAmount: event.target.value }))} />
+              <NumberInput aria-label="Monto objetivo" min={0.01} placeholder="Monto objetivo" value={goalForm.targetAmount} onValueChange={(targetAmount) => setGoalForm((value) => ({ ...value, targetAmount }))} />
               <Input aria-label="Mes y año de la meta" type="month" value={goalForm.targetDate} onChange={(event) => setGoalForm((value) => ({ ...value, targetDate: event.target.value }))} />
               <Button disabled={savingGoal || !goalForm.name.trim() || !goalForm.targetDate || Number(goalForm.targetAmount) <= 0} onClick={() => void createGoal()}>{savingGoal ? "Guardando…" : editingGoalId ? "Guardar meta" : "Crear meta"}</Button>
             </CardContent>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
@@ -69,14 +70,12 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
           <label className="block">Cuenta por cobrar<select className="w-full rounded border bg-background p-2" value={chargeId} onChange={(e) => setChargeId(e.target.value)}><option value="">Ingreso independiente</option>{charges.map((c) => <option value={c.id} key={c.id}>{c.concept} · Pendiente ${((c.totalAmount - c.paidAmount) / 100).toFixed(2)}</option>)}</select></label>
           <div className="space-y-1.5">
             <Label htmlFor="payment-monto">Monto (MXN)</Label>
-            <Input
+            <NumberInput
               id="payment-monto"
-              type="number"
-              min="0"
-              step="0.01"
+              min={0}
               placeholder="0.00"
               value={monto}
-              onChange={(e) => setMonto(e.target.value)}
+              onValueChange={setMonto}
             />
           </div>
           <div className="space-y-1.5">

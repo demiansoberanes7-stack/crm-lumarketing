@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
@@ -181,22 +181,20 @@ export function ProjectItemsCard({ projectId }: { projectId: string }) {
           <div className="flex gap-2">
             <div className="flex-1">
               <Label className="text-xs text-muted-foreground">Cantidad</Label>
-              <Input
-                type="number"
+              <NumberInput
+                decimals={0}
                 min={1}
                 value={draft.quantity}
-                onChange={(e) => setDraft((d) => ({ ...d, quantity: Math.max(1, Number(e.target.value) || 1) }))}
+                onValueChange={(value) => setDraft((d) => ({ ...d, quantity: Math.max(1, Number(value) || 1) }))}
               />
             </div>
             <div className="flex-1">
               <Label className="text-xs text-muted-foreground">Precio unitario</Label>
-              <Input
-                type="number"
+              <NumberInput
                 min={0}
-                step="0.01"
                 value={draft.unitPrice || ""}
                 readOnly={source === "catalog"}
-                onChange={(e) => setDraft((d) => ({ ...d, unitPrice: Number(e.target.value) || 0 }))}
+                onValueChange={(value) => setDraft((d) => ({ ...d, unitPrice: Number(value) || 0 }))}
               />
             </div>
             <div className="flex items-end">

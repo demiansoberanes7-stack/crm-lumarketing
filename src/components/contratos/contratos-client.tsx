@@ -5,6 +5,7 @@ import { Download, FileSignature, Save, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { contractFieldsFromContact, type ContractContact } from "@/lib/contract-client-data";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
@@ -91,6 +92,7 @@ type Formulario = {
 };
 
 const CAMPOS_DOMICILIO: readonly (keyof Formulario)[] = ["direccion", "domicilioCorredora", "domicilioOperacion"];
+const CAMPOS_IMPORTE: readonly (keyof Formulario)[] = ["monto", "enganche", "saldo"];
 const CAMPOS_FIRMA: readonly (keyof Formulario)[] = [
   "contratante", "representanteComprador", "contratista", "representanteCorredora", "testigoUno", "testigoDos",
   "participanteVictor", "representanteVictor", "participanteEfrain", "representanteEfrain", "participanteAxel", "representanteAxel",
@@ -427,7 +429,9 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
           <LimitedTextarea limit={PDF_TEXT_LIMITS.contractLongText} rows={3} value={valor} onChange={(event) => cambiar(event.target.value)} />
         ) : campo.tipo === "fecha"
             ? <Input type="date" value={valor} onChange={(event) => cambiar(event.target.value)} />
-            : <LimitedInput limit={limiteDe(clave)} value={valor} onChange={(event) => cambiar(event.target.value)} />}
+            : CAMPOS_IMPORTE.includes(clave)
+              ? <NumberInput allowText min={0} maxLength={limiteDe(clave)} value={valor} onValueChange={cambiar} />
+              : <LimitedInput limit={limiteDe(clave)} value={valor} onChange={(event) => cambiar(event.target.value)} />}
         <span className="block text-[10px] text-text-3">
           {campo.origen === "negocio" ? "Datos del negocio" : "Se llena con los datos del cliente"}
         </span>

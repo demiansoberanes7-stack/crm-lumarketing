@@ -28,6 +28,7 @@ import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { webHref } from "@/lib/safe-url";
 import { matchesAllTerms } from "@/lib/search";
 import { clientApiFailure } from "@/lib/client-api-failure";
@@ -1418,13 +1419,12 @@ export function CatalogClient({
                       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                           <div className="space-y-1.5">
                            <Label htmlFor="prod-precio">{form.tipo === "inmueble" && form.operacion === "Renta" ? "Renta mensual *" : "Precio *"}</Label>
-                          <Input
+                          <NumberInput
                             id="prod-precio"
-                            inputMode="decimal"
+                            min={0}
                             placeholder="0.00"
                             value={form.precio}
-                            onChange={(e) => setForm((f) => ({ ...f, precio: e.target.value }))}
-                            onBlur={(e) => setForm((f) => ({ ...f, precio: formatAmountInput(e.target.value) }))}
+                            onValueChange={(precio) => setForm((f) => ({ ...f, precio }))}
                           />
                          </div>
                           {form.tipo === "inmueble" && isAdmin && <div className="space-y-1.5">
@@ -1475,9 +1475,9 @@ export function CatalogClient({
                           <div className="space-y-1.5"><Label htmlFor="prod-medio-banos">Medios baños</Label><Input id="prod-medio-banos" value={form.medioBanos} onChange={(e) => setForm((f) => ({ ...f, medioBanos: e.target.value }))} placeholder="Ej. 1" /></div>
                           <div className="space-y-1.5"><Label htmlFor="prod-autos">Autos</Label><Input id="prod-autos" value={form.autos} onChange={(e) => setForm((f) => ({ ...f, autos: e.target.value }))} placeholder="Ej. 2" /></div>
                           <div className="space-y-1.5"><Label htmlFor="prod-niveles">Niveles</Label><Input id="prod-niveles" value={form.niveles} onChange={(e) => setForm((f) => ({ ...f, niveles: e.target.value }))} placeholder="Ej. 2" /></div>
-                          <div className="space-y-1.5"><Label htmlFor="prod-superficie">Superficie (m²)</Label><Input id="prod-superficie" value={form.superficie} onChange={(e) => setForm((f) => ({ ...f, superficie: e.target.value }))} placeholder="Ej. 180" /></div>
-                          <div className="space-y-1.5"><Label htmlFor="prod-terreno">Terreno (m²)</Label><Input id="prod-terreno" value={form.terreno} onChange={(e) => setForm((f) => ({ ...f, terreno: e.target.value }))} placeholder="Ej. 220" /></div>
-                          <div className="space-y-1.5"><Label htmlFor="prod-construccion">Construcción (m²)</Label><Input id="prod-construccion" value={form.construccion} onChange={(e) => setForm((f) => ({ ...f, construccion: e.target.value }))} placeholder="Ej. 165" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-superficie">Superficie (m²)</Label><NumberInput id="prod-superficie" allowText pad={false} min={0} value={form.superficie} onValueChange={(superficie) => setForm((f) => ({ ...f, superficie }))} placeholder="Ej. 180" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-terreno">Terreno (m²)</Label><NumberInput id="prod-terreno" allowText pad={false} min={0} value={form.terreno} onValueChange={(terreno) => setForm((f) => ({ ...f, terreno }))} placeholder="Ej. 220" /></div>
+                          <div className="space-y-1.5"><Label htmlFor="prod-construccion">Construcción (m²)</Label><NumberInput id="prod-construccion" allowText pad={false} min={0} value={form.construccion} onValueChange={(construccion) => setForm((f) => ({ ...f, construccion }))} placeholder="Ej. 165" /></div>
                           <div className="space-y-1.5 sm:col-span-2 lg:col-span-3"><Label htmlFor="prod-amenidades">Amenidades</Label><LimitedTextarea id="prod-amenidades" limit={PDF_TEXT_LIMITS.productAmenities} rows={3} value={form.amenidades} onChange={(e) => setForm((f) => ({ ...f, amenidades: e.target.value }))} placeholder="Alberca, terraza, seguridad…" /></div>
                         </div>
                       </section>
@@ -1589,7 +1589,7 @@ export function CatalogClient({
                       {form.tipo === "producto" && (
                         <div className="space-y-1.5">
                           <Label htmlFor="prod-stock">Inventario (piezas)</Label>
-                          <Input id="prod-stock" type="number" min="0" step="1" placeholder="Vacío = sin control" value={form.stock} onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))} />
+                          <NumberInput id="prod-stock" decimals={0} min={0} placeholder="Vacío = sin control" value={form.stock} onValueChange={(stock) => setForm((f) => ({ ...f, stock }))} />
                         </div>
                       )}
                       <div className="space-y-1.5 sm:col-span-2">

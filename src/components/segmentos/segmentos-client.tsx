@@ -5,6 +5,7 @@ import { Play, Plus, Save, Sparkles, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   SEGMENT_ENTITIES,
   SEGMENT_FIELDS,
@@ -214,12 +215,13 @@ export function SegmentosClient() {
                         <option value="">Elige valor…</option>
                         {optionsFor(rule.field).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </select>
+                    ) : rule.field === "amountCents" ? (
+                      <NumberInput value={String(rule.value ?? "")} onValueChange={(value) => updateRule(rule.id, { value })} placeholder="MXN" />
                     ) : (
                       <Input
                         value={String(rule.value ?? "")}
-                        inputMode={rule.field === "amountCents" ? "decimal" : undefined}
                         onChange={(event) => updateRule(rule.id, { value: event.target.value })}
-                        placeholder={rule.field === "amountCents" ? "MXN" : "Valor"}
+                        placeholder="Valor"
                       />
                     )}
                     <button type="button" aria-label="Quitar regla" onClick={() => setRules((current) => current.filter((item) => item.id !== rule.id))} className="p-2 text-text-3 hover:text-destructive">

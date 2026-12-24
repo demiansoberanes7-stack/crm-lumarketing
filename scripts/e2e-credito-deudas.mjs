@@ -66,7 +66,7 @@ try {
   await page.route("**/api/debts", (route) => route.request().method() === "POST" ? route.abort() : route.continue());
   await dialog.getByRole("button", { name: "Guardar deuda" }).click();
   await dialog.getByRole("alert").filter({ hasText: "No hay conexión" }).waitFor();
-  check("sin red no se pierde lo capturado", (await dialog.getByLabel("Cuánto debes").inputValue()) === "8,500");
+  check("sin red no se pierde lo capturado", (await dialog.getByLabel("Cuánto debes").inputValue()) === "8,500.00");
   await page.unroute("**/api/debts");
   await dialog.getByRole("button", { name: "Guardar deuda" }).click();
   await status("Deuda guardada");

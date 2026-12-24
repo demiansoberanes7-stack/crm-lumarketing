@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
@@ -286,15 +287,13 @@ function InventoryRow({
         >
           Cantidad
         </label>
-        <Input
+        <NumberInput
           id={`branch-qty-${item.id}`}
-          type="number"
-          inputMode="numeric"
+          decimals={0}
           min={0}
           max={BRANCH_QUANTITY_MAX}
-          step={1}
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onValueChange={setValue}
           onKeyDown={(event) => {
             if (event.key === "Enter") void save();
           }}
