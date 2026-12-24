@@ -171,6 +171,7 @@ export function ProjectTypePicker({
   }
 
   return (
+    <>
     <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
       <div
         role="dialog"
@@ -316,19 +317,20 @@ export function ProjectTypePicker({
             </Button>
           )}
         </div>
-
-        {editing && (
-          <ProjectTemplateEditor
-            template={editing.mode === "edit" ? editing.template : null}
-            onClose={() => setEditing(null)}
-            onSaved={() => {
-              setEditing(null);
-              setError(null);
-              void load();
-            }}
-          />
-        )}
       </div>
     </div>
+    {/* Fuera del panel: el vidrio encierra a los `fixed` que tenga dentro. */}
+    {editing && (
+      <ProjectTemplateEditor
+        template={editing.mode === "edit" ? editing.template : null}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          setError(null);
+          void load();
+        }}
+      />
+    )}
+    </>
   );
 }
