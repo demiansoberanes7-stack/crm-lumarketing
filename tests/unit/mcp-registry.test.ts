@@ -14,7 +14,8 @@ import {
 function principalWith(scopes: string[]): McpPrincipal {
   return {
     userId: "usr_test",
-    organizationId: "org_test",
+    role: "owner",
+  organizationId: "org_test",
     scopes: new Set(scopes),
     clientId: "https://chatgpt.com/oauth/client.json",
   };

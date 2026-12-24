@@ -8,6 +8,7 @@ import { processInboundWebhookEvent } from "@/server/webhooks/inbound-dispatch";
 import { schemaIsComplete } from "@/server/schema-state";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
+import { beat } from "@/server/worker-health";
 
 /** A single provider adapter and tenant-scoped envelope. */
 export type InboundWebhookProvider =
@@ -374,6 +375,7 @@ export async function runInboundWebhookWorkerOnce(
 ): Promise<InboundWebhookWorkerResult> {
   const result: InboundWebhookWorkerResult = { processed: 0, retried: 0, failed: 0 };
   if (workerState.__inboundWebhookTick || workerState.__inboundWebhookPausedForTest) return result;
+  beat("mensajes");
   workerState.__inboundWebhookTick = true;
   try {
     await ensureInboundSchema();
@@ -421,6 +423,7 @@ export async function runInboundWebhookWorkerOnce(
         );
       } finally {
         clearInterval(heartbeat);
+        beat("mensajes");
       }
     }
     return result;

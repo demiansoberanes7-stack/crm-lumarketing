@@ -11,6 +11,9 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Mismo número que `MIGRATION_LOCK_KEY` en src/server/database-migrations.ts.
+const MIGRATION_LOCK_KEY = 7_401_640_163;
+
 const url = process.env.DATABASE_URL;
 if (!url) {
   console.error("[migrate] DATABASE_URL no está definida");
@@ -59,6 +62,8 @@ async function reconcileMigrationLedger(sql, manifest) {
   const byHash = new Map(manifest.map((migration) => [migration.hash, migration]));
   let corrected = 0;
   let purged = 0;
+  let newer = 0;
+  const lastWhen = BigInt(manifest.at(-1)?.when ?? 0);
 
   await sql.begin(async (tx) => {
     await tx`lock table drizzle.__drizzle_migrations in exclusive mode`;
@@ -68,10 +73,21 @@ async function reconcileMigrationLedger(sql, manifest) {
       order by id
     `;
     const seen = new Set();
+    // Al regresar a una versión anterior, la base ya tiene migraciones que este
+    // código no conoce. Borrarlas del registro haría que la versión nueva las
+    // repitiera al volver, y no arrancara si alguna no admite repetirse. Solo se
+    // conservan si aquí no falta ninguna por aplicar; si falta, son restos que
+    // taparían la pendiente.
+    const applied = new Set(rows.map((row) => row.hash));
+    const upToDate = manifest.every((migration) => applied.has(migration.hash));
 
     for (const row of rows) {
       const migration = byHash.get(row.hash);
       if (!migration) {
+        if (upToDate && BigInt(row.created_at) > lastWhen) {
+          newer++;
+          continue;
+        }
         await tx`delete from drizzle.__drizzle_migrations where id = ${row.id}`;
         purged++;
         continue;
@@ -92,6 +108,9 @@ async function reconcileMigrationLedger(sql, manifest) {
     }
   });
 
+  if (newer) {
+    console.warn(`[migrate] la base tiene ${newer} migración(es) de una versión más nueva; se conservan`);
+  }
   if (corrected || purged) {
     console.log(
       `[migrate] ledger reconciliado por hash: ${corrected} watermark(s) corregido(s), ${purged} fila(s) huérfana(s) eliminada(s)`
@@ -103,15 +122,20 @@ const manifest = readMigrationManifest();
 const maxAttempts = 15;
 for (let attempt = 1; attempt <= maxAttempts; attempt++) {
   const sql = postgres(url, { max: 1 });
+  // En su propia conexión y atado a la transacción: ver database-migrations.ts.
+  const lock = postgres(url, { max: 1 });
   try {
-    await reconcileMigrationLedger(sql, manifest);
-    const db = drizzle(sql);
-    await migrate(db, { migrationsFolder });
+    await lock.begin(async (tx) => {
+      await tx`set local lock_timeout = '5min'`;
+      await tx`select pg_advisory_xact_lock(${MIGRATION_LOCK_KEY})`;
+      await reconcileMigrationLedger(sql, manifest);
+      await migrate(drizzle(sql), { migrationsFolder });
+    });
     console.log("[migrate] migraciones aplicadas");
-    await sql.end();
+    await Promise.all([sql.end(), lock.end()]);
     process.exit(0);
   } catch (err) {
-    await sql.end().catch(() => {});
+    await Promise.all([sql.end(), lock.end()]).catch(() => {});
     if (attempt === maxAttempts) {
       console.error("[migrate] falló tras varios intentos:", err);
       process.exit(1);

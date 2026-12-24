@@ -24,6 +24,7 @@ import { contactsCreateShape } from "@/server/mcp/actions/contacts";
 import { emailSendShape } from "@/server/mcp/actions/email";
 import { messagesSendShape } from "@/server/mcp/actions/messages";
 import { quotesCreateShape, quotesSendShape } from "@/server/mcp/actions/quotes";
+import { advisorId, mine } from "@/server/auth/advisor-scope";
 import { serializeContact } from "@/server/contacts";
 
 const SERVER_NAME = "zorro-tech-crm";
@@ -231,6 +232,7 @@ export function createMcpServer(): McpServer {
     async ({ query, limit }) => {
       const principal = principalFor("crm.contacts.read");
       if (!principal) return authError("crm.contacts.read");
+      const advisor = advisorId(principal);
       const search = query ? `%${query.replace(/[\\%_]/g, "\\$&")}%` : null;
       const rows = await getDb()
         .select()
@@ -239,7 +241,8 @@ export function createMcpServer(): McpServer {
           scoped(
             schema.contact.organizationId,
             principal.organizationId,
-            search ? ilike(schema.contact.name, search) : undefined
+            search ? ilike(schema.contact.name, search) : undefined,
+            advisor ? mine.contact(advisor) : undefined
           )
         )
         .orderBy(desc(schema.contact.updatedAt))
@@ -261,10 +264,11 @@ export function createMcpServer(): McpServer {
     async ({ contactId }) => {
       const principal = principalFor("crm.contacts.read");
       if (!principal) return authError("crm.contacts.read");
+      const advisor = advisorId(principal);
       const [row] = await getDb()
         .select()
         .from(schema.contact)
-        .where(scoped(schema.contact.organizationId, principal.organizationId, eq(schema.contact.id, contactId)))
+        .where(scoped(schema.contact.organizationId, principal.organizationId, eq(schema.contact.id, contactId), advisor ? mine.contact(advisor) : undefined))
         .limit(1);
       if (!row) return { isError: true, content: [{ type: "text" as const, text: "Contact not found." }] };
       return { structuredContent: { contact: serializeContact(row) }, content: [{ type: "text" as const, text: row.name }] };
@@ -282,6 +286,7 @@ export function createMcpServer(): McpServer {
     async () => {
       const principal = principalFor("crm.pipeline.read");
       if (!principal) return authError("crm.pipeline.read");
+      const advisor = advisorId(principal);
       const db = getDb();
       const [stages, leads] = await Promise.all([
         db.select().from(schema.pipelineStage)
@@ -294,7 +299,8 @@ export function createMcpServer(): McpServer {
             scoped(
               schema.lead.organizationId,
               principal.organizationId,
-              isNull(schema.lead.archivedAt)
+              isNull(schema.lead.archivedAt),
+              advisor ? mine.contact(advisor) : undefined
             )
           )
           .orderBy(asc(schema.lead.position)),
@@ -327,8 +333,9 @@ export function createMcpServer(): McpServer {
     async ({ status, limit }) => {
       const principal = principalFor("crm.quotes.read");
       if (!principal) return authError("crm.quotes.read");
+      const advisor = advisorId(principal);
       const rows = await getDb().select().from(schema.quote)
-        .where(scoped(schema.quote.organizationId, principal.organizationId, status ? eq(schema.quote.status, status) : undefined))
+        .where(scoped(schema.quote.organizationId, principal.organizationId, status ? eq(schema.quote.status, status) : undefined, advisor ? mine.quote(advisor) : undefined))
         .orderBy(desc(schema.quote.updatedAt)).limit(limit ?? 50);
       const quotes = rows.map((quote) => ({
         id: quote.id, quoteNumber: quote.quoteNumber, contactId: quote.contactId,
@@ -352,9 +359,10 @@ export function createMcpServer(): McpServer {
     async ({ query, limit }) => {
       const principal = principalFor("crm.catalog.read");
       if (!principal) return authError("crm.catalog.read");
+      const advisor = advisorId(principal);
       const search = query ? `%${query.replace(/[\\%_]/g, "\\$&")}%` : null;
       const products = await getDb().select().from(schema.catalogProduct)
-        .where(scoped(schema.catalogProduct.organizationId, principal.organizationId, search ? ilike(schema.catalogProduct.name, search) : undefined))
+        .where(scoped(schema.catalogProduct.organizationId, principal.organizationId, search ? ilike(schema.catalogProduct.name, search) : undefined, advisor ? mine.visibleProduct(advisor) : undefined))
         .orderBy(asc(schema.catalogProduct.name)).limit(limit ?? 100);
       const result = products.map((product) => ({
         id: product.id, name: product.name, description: product.description,

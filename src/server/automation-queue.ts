@@ -5,8 +5,9 @@ import { scoped } from "@/lib/db/tenant";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { findAutomationRule, type AutomationTrigger } from "@/server/automation-rules";
 import { getIntegration } from "@/server/integrations";
-import { triggerAiFollowUp } from "@/server/temporal/activities/follow-up";
+import { DEFAULT_FOLLOW_UP_RULE, triggerAiFollowUp } from "@/server/temporal/activities/follow-up";
 import { SendError } from "@/server/inbox/send";
+import { beat } from "@/server/worker-health";
 
 const POLL_MS = 5_000;
 const SCAN_MS = 60_000;
@@ -38,7 +39,7 @@ export async function enqueueFollowUp(input: {
   dedupSince?: Date | null;
 }): Promise<string> {
   const db = getDb();
-  const ruleId = input.ruleId ?? "followup-3d";
+  const ruleId = input.ruleId ?? DEFAULT_FOLLOW_UP_RULE;
 
   if (input.triggeredBy !== "manual") {
     const statuses = input.dedupSince
@@ -150,6 +151,7 @@ export async function startAutomationWorker(): Promise<void> {
 /** Exported for deterministic tests and one immediate startup pass. */
 export async function runAutomationWorkerOnce(): Promise<void> {
   if (workerState.__automationTick) return;
+  beat("automatizaciones");
   workerState.__automationTick = true;
   try {
     const db = getDb();
@@ -184,6 +186,7 @@ export async function runAutomationWorkerOnce(): Promise<void> {
         )
         .returning();
       if (claimed) await processExecution(claimed);
+      beat("automatizaciones");
     }
 
     // Barrido de "sin actividad N horas": los demás triggers se encolan desde
@@ -264,8 +267,22 @@ async function processExecution(execution: Execution): Promise<void> {
       return;
     }
 
+    // Los flujos visuales corren de corrido en `automation-flows`; su fila solo
+    // llega aquí si el proceso murió a medias. No se reanudan: repetirían pasos
+    // ya hechos, y tratarlos como regla enviaba el texto genérico al cliente.
+    if (execution.ruleId.startsWith("flow:")) {
+      await finishExecution(execution.id, "cancelled", "El flujo se interrumpió a medias y no se reanuda");
+      return;
+    }
+
     const integration = await getIntegration(execution.organizationId, "automation_rules");
     const rule = findAutomationRule(integration?.credentials?.rules, execution.ruleId);
+    // Sin regla no hay texto que alguien haya escrito. La única excepción es el
+    // seguimiento de fábrica que el dueño dispara a mano.
+    if (!rule && !(execution.triggeredBy === "manual" && execution.ruleId === DEFAULT_FOLLOW_UP_RULE)) {
+      await finishExecution(execution.id, "cancelled", "La regla ya no existe o no se puede leer");
+      return;
+    }
     // El disparo manual es una orden del dueño y pasa aunque la regla esté
     // apagada; todo lo automático obedece el interruptor de la tarjeta.
     if (execution.triggeredBy !== "manual" && rule?.enabled === false) {

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { syncInbox } from "@/server/email/service";
+import { beat } from "@/server/worker-health";
 
 /**
  * Poller in-process del buzón (IMAP): cada 3 minutos barre las cuentas de
@@ -34,6 +35,7 @@ export async function startEmailWorker(): Promise<void> {
 /** Un barrido de todas las cuentas habilitadas. Exportado para tests. */
 export async function runEmailWorkerOnce(): Promise<void> {
   if (workerState.__emailTick) return;
+  beat("correo");
   workerState.__emailTick = true;
   try {
     const rows = await getDb()

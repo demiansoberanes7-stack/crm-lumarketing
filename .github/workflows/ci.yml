@@ -103,3 +103,79 @@ jobs:
       - name: build
         if: ${{ !cancelled() }}
         run: pnpm build
+
+  # Lo que `next build` no ve: que las migraciones se apliquen de verdad sobre
+  # una base vacía, que la app arranque con ellas y que se pueda trabajar.
+  # Una migración rota detiene el arranque y este trabajo queda en rojo.
+  recorridos:
+    name: base limpia · arranque · recorridos
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17-alpine # la misma versión mayor que producción
+        env:
+          POSTGRES_PASSWORD: solo-para-ci
+          POSTGRES_DB: crm_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d crm_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+
+    # Valores desechables: esta base nace y muere con el trabajo.
+    env:
+      DATABASE_URL: postgres://postgres:solo-para-ci@localhost:5432/crm_ci
+      APP_BASE_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: solo-para-ci-solo-para-ci-solo-para-ci
+      ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      META_WEBHOOK_VERIFY_TOKEN: solo-para-ci
+      META_GRAPH_BASE_URL: http://127.0.0.1:4010
+      ALLOW_SIGNUP: "true"
+      AGENDA: "on"
+      MEDIA_DIR: /tmp/crm-media
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+
+      # `pnpm start` migra primero, igual que en producción. Si el proceso
+      # muere, se deja de esperar y se enseña por qué.
+      - name: migrar una base vacía y arrancar
+        run: |
+          pnpm start > /tmp/crm.log 2>&1 &
+          app=$!
+          for _ in $(seq 90); do
+            if curl -sf http://localhost:3000/api/health; then exit 0; fi
+            kill -0 "$app" 2>/dev/null || break
+            sleep 1
+          done
+          cat /tmp/crm.log
+          exit 1
+
+      # Corren aunque uno falle, para ver la lista completa en una vuelta.
+      - name: entrar y contestar en la Bandeja
+        run: node scripts/e2e-bandeja.mjs
+      - name: permisos del asesor
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-permisos-asesor.mjs
+      - name: capturar propiedades
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-captura-propiedad.mjs
+      - name: crédito y deudas
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-credito-deudas.mjs
+
+      - name: registro de la app
+        if: ${{ failure() }}
+        run: tail -n 200 /tmp/crm.log

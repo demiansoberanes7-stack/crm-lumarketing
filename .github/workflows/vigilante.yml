@@ -1,0 +1,33 @@
+name: Vigilante del CRM
+
+# Pregunta cada 30 minutos si el CRM responde, tiene base y sus tareas internas
+# siguen vivas. Si no, la corrida falla y GitHub manda un correo.
+#
+# Apagado por defecto: solo corre si existe la variable del repositorio
+# HEALTH_URL (por ejemplo https://tu-crm.com/api/health).
+# Guía: docs/publicar-y-regresar.md
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: vigilante
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  salud:
+    if: ${{ vars.HEALTH_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/health-monitor.mjs
+        env:
+          HEALTH_URL: ${{ vars.HEALTH_URL }}

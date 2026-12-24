@@ -10,6 +10,7 @@ import {
   normalizeBusinessSettings,
   type BusinessSettings,
 } from "@/lib/business-settings";
+import { zonedDateInput } from "@/lib/dates";
 
 type Reader = Pick<ReturnType<typeof getDb>, "select">;
 
@@ -60,4 +61,9 @@ export async function saveBusinessSettings(
         isNull(schema.calendarSettings.userId)
       ));
   });
+}
+
+/** `YYYY-MM-DD` de hoy en la zona horaria de este negocio. */
+export async function businessToday(organizationId: string, now = new Date()): Promise<string> {
+  return zonedDateInput(now, (await getBusinessSettings(organizationId)).timezone);
 }
