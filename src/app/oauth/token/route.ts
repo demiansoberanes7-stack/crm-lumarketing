@@ -1,8 +1,9 @@
-import { clientIsAllowed, exchangeAuthorizationCode, mcpResourceUrl } from "@/server/mcp/oauth";
+import { clientIsAllowed, exchangeAuthorizationCode, mcpDisabledResponse, mcpEnabled, mcpResourceUrl } from "@/server/mcp/oauth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<Response> {
+  if (!mcpEnabled()) return mcpDisabledResponse();
   const form = await request.formData();
   const grantType = String(form.get("grant_type") ?? "");
   const code = String(form.get("code") ?? "");

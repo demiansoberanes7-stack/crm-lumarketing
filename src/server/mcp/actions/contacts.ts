@@ -8,6 +8,7 @@ import {
   serializeContact,
   updateContact,
 } from "@/server/contacts";
+import { canAccess } from "@/server/auth/advisor-scope";
 import { defineAction } from "@/server/mcp/registry";
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 
@@ -196,6 +197,7 @@ export const contactsActions = [
     description: "Devuelve un contacto por ID con su etapa de pipeline actual.",
     input: contactsGet,
     handler: async (principal, input) => {
+      if (!(await canAccess(principal, "contact", input.contactId))) throw new Error("Contacto no encontrado");
       const contact = await getContactById(principal.organizationId, input.contactId);
       if (!contact) throw new Error("Contacto no encontrado");
       const stage = await getContactStage(principal.organizationId, input.contactId);

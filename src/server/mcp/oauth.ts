@@ -2,7 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
-import { mcpAccessToken, mcpAuthorizationCode, mcpOauthClient } from "@/lib/db/schema";
+import { canManageTeam } from "@/lib/auth/team-roles";
+import { mcpAccessToken, mcpAuthorizationCode, mcpOauthClient, member } from "@/lib/db/schema";
 
 export const MCP_READ_SCOPES = [
   "crm.profile.read",
@@ -33,6 +34,24 @@ export const MCP_SEND_SCOPES = [
 
 export const MCP_ADMIN_SCOPES = ["crm.audit.read"] as const;
 
+/**
+ * Lo que un asesor puede leer por MCP. Cifras del negocio, cuentas de correo y
+ * configuración son de administración también en las pantallas; contactos,
+ * chats, embudo, cotizaciones e inventario salen filtrados a lo suyo.
+ */
+const ADVISOR_SCOPES: ReadonlySet<string> = new Set([
+  "crm.profile.read",
+  "crm.contacts.read",
+  "crm.pipeline.read",
+  "crm.quotes.read",
+  "crm.catalog.read",
+  "crm.conversations.read",
+]);
+
+export function scopesForRole(scopes: string[], role: string): string[] {
+  return canManageTeam(role) ? scopes : scopes.filter((scope) => ADVISOR_SCOPES.has(scope));
+}
+
 export type McpReadScope = (typeof MCP_READ_SCOPES)[number];
 
 export type McpActionKind = "read" | "write" | "delete" | "send" | "admin";
@@ -40,6 +59,8 @@ export type McpActionKind = "read" | "write" | "delete" | "send" | "admin";
 export type McpPrincipal = {
   userId: string;
   organizationId: string;
+  /** Rol vigente en cada petición, no el que tenía al autorizar. */
+  role: string;
   scopes: Set<string>;
   clientId: string;
 };
@@ -64,6 +85,15 @@ export function oauthIssuer(): string {
 
 export function protectedResourceMetadataUrl(): string {
   return `${baseUrl()}/.well-known/oauth-protected-resource`;
+}
+
+/** `MCP_ENABLED=false` apaga por completo la conexión con asistentes de IA. */
+export function mcpEnabled(): boolean {
+  return process.env.MCP_ENABLED?.trim().toLowerCase() !== "false";
+}
+
+export function mcpDisabledResponse(): Response {
+  return Response.json({ error: "not_found" }, { status: 404 });
 }
 
 export function mcpDcrEnabled(): boolean {
@@ -186,6 +216,17 @@ export function validateRegistrationRedirectUris(value: unknown): string[] {
     return uri;
   });
   return [...new Set(uris)];
+}
+
+/** Nombre con el que se presenta la aplicación en la pantalla de permiso. */
+export async function clientDisplayName(clientId: string): Promise<string> {
+  if (clientId.startsWith("https://chatgpt.com/")) return "ChatGPT";
+  const [row] = await getDb()
+    .select({ clientName: mcpOauthClient.clientName })
+    .from(mcpOauthClient)
+    .where(eq(mcpOauthClient.clientId, clientId))
+    .limit(1);
+  return row?.clientName?.trim() || clientId;
 }
 
 async function findRegisteredClient(clientId: string) {
@@ -360,8 +401,17 @@ export async function resolveMcpBearerToken(
       organizationId: mcpAccessToken.organizationId,
       scopes: mcpAccessToken.scopes,
       clientId: mcpAccessToken.clientId,
+      role: member.role,
     })
     .from(mcpAccessToken)
+    // Quien ya no es del equipo pierde el acceso al instante, no al vencer el token.
+    .innerJoin(
+      member,
+      and(
+        eq(member.userId, mcpAccessToken.userId),
+        eq(member.organizationId, mcpAccessToken.organizationId)
+      )
+    )
     .where(
       and(
         eq(mcpAccessToken.tokenHash, hash(token)),
@@ -375,7 +425,8 @@ export async function resolveMcpBearerToken(
     userId: row.userId,
     organizationId: row.organizationId,
     clientId: row.clientId,
-    scopes: new Set(row.scopes.split(" ").filter(Boolean)),
+    role: row.role,
+    scopes: new Set(scopesForRole(row.scopes.split(" ").filter(Boolean), row.role)),
   };
 }
 

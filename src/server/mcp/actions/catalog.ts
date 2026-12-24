@@ -5,6 +5,7 @@ import {
   listCatalogProducts,
   updateCatalogProduct,
 } from "@/server/catalog/service";
+import { advisorId, canAccess } from "@/server/auth/advisor-scope";
 import { defineAction } from "@/server/mcp/registry";
 
 /** Forma cruda reutilizable por la futura herramienta nativa de catálogo. */
@@ -72,6 +73,8 @@ export const catalogActions = [
       const products = await listCatalogProducts(principal.organizationId, {
         query: input.query,
         limit: input.limit,
+        assignedUserId: advisorId(principal) ?? undefined,
+        includeUnassigned: true,
       });
       return {
         text: `Se encontraron ${products.length} productos.`,
@@ -89,7 +92,9 @@ export const catalogActions = [
     description: "Devuelve un producto del catálogo por ID (precio, stock y URL).",
     input: catalogGet,
     handler: async (principal, input) => {
-      const product = await getCatalogProduct(principal.organizationId, input.productId);
+      const product = (await canAccess(principal, "visibleProduct", input.productId))
+        ? await getCatalogProduct(principal.organizationId, input.productId)
+        : null;
       if (!product) throw new Error("Producto no encontrado");
       return {
         text: product.name,

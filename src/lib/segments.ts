@@ -41,6 +41,8 @@ export type SegmentDefinition = {
   entity: SegmentEntity;
   match: "all" | "any";
   rules: SegmentRule[];
+  /** Quién lo guardó. Falta en los segmentos anteriores a este dato. */
+  createdBy?: string;
 };
 
 export type SegmentRow = {

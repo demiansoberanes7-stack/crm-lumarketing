@@ -56,7 +56,7 @@ const TABLES = {
 
 /** ¿Puede esta persona abrir o cambiar este registro concreto? */
 export async function canAccess(
-  session: SessionContext,
+  session: Pick<SessionContext, "role" | "userId" | "organizationId">,
   kind: keyof typeof mine,
   id: string
 ): Promise<boolean> {

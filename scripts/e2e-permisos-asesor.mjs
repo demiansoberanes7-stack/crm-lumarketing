@@ -1,10 +1,14 @@
 /**
  * E2E de lo que un asesor NO debe ver ni tocar: deudas del negocio, tareas y
- * clientes ajenos, correo, cifras comerciales, automatizaciones y Laboratorio.
+ * clientes ajenos, correo, cifras comerciales, automatizaciones, Laboratorio,
+ * inventario ajeno y lo que lee un asistente de IA conectado con su cuenta.
  * También cubre fechas y montos de las deudas.
  *
  * La app debe correr en localhost con ALLOW_SIGNUP=true y AGENDA=on.
+ * Con DATABASE_URL además comprueba los flujos interrumpidos.
  */
+import { createHash, randomBytes } from "node:crypto";
+
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 if (!["localhost", "127.0.0.1", "::1"].includes(new URL(BASE).hostname)) {
   throw new Error("e2e-permisos-asesor solo puede ejecutarse contra localhost");
@@ -41,6 +45,10 @@ function browserSession() {
     const res = await fetch(BASE + path, { method: "POST", headers: { origin: BASE, cookie: cookie() }, body: form });
     const text = await res.text();
     return { status: res.status, text, json: JSON.parse(text) };
+  };
+  call.form = async (path, fields, headers = {}) => {
+    const res = await fetch(BASE + path, { method: "POST", redirect: "manual", headers: { ...headers, origin: BASE, cookie: cookie() }, body: new URLSearchParams(fields) });
+    return { status: res.status, location: res.headers.get("location"), text: await res.text() };
   };
   /** Canal en vivo: junta lo que llega hasta que se cierra. */
   call.live = async () => {
@@ -167,6 +175,132 @@ check("abonar 30 millones no rompe la lista de deudas", res.status === 200 && re
 const gasto = must("gastos", await owner("/api/expenses")).expenses?.find((expense) => expense.monto === 3_000_000_000);
 res = await owner(`/api/expenses?id=${gasto?.id}`, "DELETE");
 check("borrar un abono devuelve el saldo", res.status === 200, res.text);
+
+// ── Asistentes de IA (MCP) ──
+const mcpClient = "https://chatgpt.com/oauth/client.json";
+const mcpRedirect = "https://chatgpt.com/connector_platform_oauth_redirect";
+const verifier = randomBytes(32).toString("base64url");
+const authorizeUrl = `/oauth/authorize?${new URLSearchParams({
+  client_id: mcpClient, redirect_uri: mcpRedirect, response_type: "code", state: "e2e",
+  resource: `${BASE}/mcp`, code_challenge_method: "S256",
+  code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+})}`;
+const decide = (session, decision, site = "same-origin") => session.form(authorizeUrl, { decision }, { "sec-fetch-site": site });
+const connect = async (session) => {
+  const location = new URL((await decide(session, "allow")).location);
+  const token = await fetch(`${BASE}/oauth/token`, {
+    method: "POST",
+    body: new URLSearchParams({ grant_type: "authorization_code", code: location.searchParams.get("code"), client_id: mcpClient, redirect_uri: mcpRedirect, resource: `${BASE}/mcp`, code_verifier: verifier }),
+  }).then((r) => r.json());
+  const call = async (name, args = {}) => {
+    const r = await fetch(`${BASE}/mcp`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token.access_token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+    });
+    const text = await r.text();
+    return { status: r.status, text, result: r.ok ? JSON.parse(text).result : null };
+  };
+  return { call, scope: token.scope, run: (name, args) => call("actions_run", { name, args }) };
+};
+res = await maria(authorizeUrl);
+check("abrir el enlace pide permiso y no entrega acceso", res.status === 200 && res.text.includes("ChatGPT") && !res.text.includes("Cifras comerciales"), [res.status, res.text]);
+res = await decide(maria, "allow", "cross-site");
+check("otra página no puede aceptar por la persona", res.status === 403, res);
+res = await decide(maria, "deny");
+check("cancelar no entrega acceso", res.location?.includes("error=access_denied") && !res.location.includes("code="), res);
+const ajenaCot = must("cotización ajena", await owner("/api/quotes", "POST", { contactId: ajeno, items: [{ name: "AJENO servicio", quantity: 1, unitPrice: 1000 }] }));
+const ajenaCotId = ajenaCot.id ?? ajenaCot.quoteId ?? ajenaCot.quote?.id;
+const casaPedro = must("catálogo", await owner("/api/catalog")).products.find((p) => p.name === "AJENO Casa de Pedro").id;
+const iaMaria = await connect(maria);
+const iaDuena = await connect(owner);
+check("el permiso de la asesora no incluye cifras, correo ni configuración", !/metrics|email|settings/.test(iaMaria.scope), iaMaria.scope);
+for (const [label, name, args] of [
+  ["contactos", "list_contacts"], ["embudo", "get_pipeline"], ["cotizaciones", "list_quotes"], ["inventario", "list_catalog"],
+]) {
+  const mine = await iaMaria.call(name, args);
+  check(`la IA de la asesora no lee ${label} de otros`, mine.result && !mine.result.isError && !mine.text.includes("AJENO") && !mine.text.includes(ajeno), mine.text);
+  const all = await iaDuena.call(name, args);
+  check(`la IA de la dueña sí lee ${label} de todos`, all.text.includes("AJENO") || all.text.includes(ajeno), all.text);
+}
+check("la IA de la asesora sí lee a su cliente", (await iaMaria.call("list_contacts")).text.includes("Cliente Mío"), null);
+for (const [label, action] of [
+  ["contacto ajeno", () => iaMaria.call("get_contact", { contactId: ajeno })],
+  ["ficha de contacto ajena", () => iaMaria.run("contacts.get", { contactId: ajeno })],
+  ["cotización ajena", () => iaMaria.run("quotes.get", { quoteId: ajenaCotId })],
+  ["propiedad ajena", () => iaMaria.run("catalog.get", { productId: casaPedro })],
+  ["cifras", () => iaMaria.call("get_commercial_metrics")],
+  ["equipo", () => iaMaria.run("members.list", {})],
+  ["cuentas de correo", () => iaMaria.run("email.accounts", {})],
+]) {
+  const out = await action();
+  check(`la IA de la asesora no abre ${label}`, out.result?.isError === true && !out.text.includes("Rogelio"), out.text);
+}
+check("la IA de la dueña abre la cotización", (await iaDuena.run("quotes.get", { quoteId: ajenaCotId })).text.includes("AJENO"), ajenaCot);
+
+// ── Importar inventario, fichas y segmentos ──
+const productos = async () => must("catálogo", await owner("/api/catalog")).products;
+const importar = (session, csv) => session("/api/catalog/import", "POST", { csv });
+res = await importar(maria, "nombre,precio_mxn,comision_porcentaje\nCasa nueva de María,1000000,9\nAJENO Casa de Pedro,1,99\n");
+check("importar sobre una propiedad ajena se rechaza entero", res.status === 403 && res.json.error.message.includes("fila 3"), res.text);
+let lista = await productos();
+check("y no cambia ni crea nada", lista.find((p) => p.id === casaPedro).price === 250_000_000 && !lista.some((p) => p.name === "Casa nueva de María"), lista.map((p) => [p.name, p.price]));
+res = await importar(maria, "nombre,precio_mxn,comision_porcentaje\nCasa nueva de María,1000000,9\n");
+lista = await productos();
+const nuevaMaria = lista.find((p) => p.name === "Casa nueva de María");
+check("lo que importa la asesora queda a su nombre y sin comisión", res.json?.created === 1 && nuevaMaria?.assignedUserId === userId("maria") && nuevaMaria.commissionRateBps === 0, [res.text, nuevaMaria]);
+res = await importar(maria, "nombre,precio_mxn\nCasa nueva de María,2000000\n");
+check("y puede actualizar la suya", res.json?.updated === 1 && (await productos()).find((p) => p.id === nuevaMaria.id).price === 200_000_000, res.text);
+res = await importar(owner, "nombre,precio_mxn,comision_porcentaje\nAJENO Casa de Pedro,2600000,5\n");
+check("la dueña importa sobre cualquiera, con comisión", res.json?.updated === 1 && (await productos()).find((p) => p.id === casaPedro).commissionRateBps === 500, res.text);
+check("la asesora no abre la ficha PDF de una propiedad ajena", (await maria(`/api/catalog/${casaPedro}/ficha`)).status === 404, null);
+check("y sí la de la suya", (await maria(`/api/catalog/${nuevaMaria.id}/ficha`)).status === 200, null);
+const guardar = (session, name, id) => session("/api/segments/saved", "PUT", { ...segmento, name, id });
+const segDuena = must("segmento", await guardar(owner, "De la dueña")).segment.id;
+check("la asesora no cambia el segmento de otra persona", (await guardar(maria, "Pirata", segDuena)).status === 403, null);
+check("ni lo borra", (await maria(`/api/segments/saved?id=${segDuena}`, "DELETE")).status === 403, null);
+const segMaria = must("segmento", await guardar(maria, "De María")).segment.id;
+check("pero sí borra el suyo", (await maria(`/api/segments/saved?id=${segMaria}`, "DELETE")).status === 200, null);
+
+// ── Cuentas de correo ──
+const cuentaCorreo = { email: "ventas@e2e.test", imapHost: "imap.e2e.test", imapPort: 993, smtpHost: "smtp.e2e.test", smtpPort: 465, username: "ventas@e2e.test" };
+const correoId = must("correo", await owner("/api/email/accounts", "POST", { ...cuentaCorreo, password: "secreta" })).accountId;
+res = await owner(`/api/email/accounts/${correoId}`, "PATCH", { ...cuentaCorreo, imapHost: "imap.otro.test" });
+check("cambiar de servidor pide otra vez la contraseña", res.status === 422 && res.json.error.code === "password_required", res.text);
+check("cambiar solo la etiqueta no la pide", (await owner(`/api/email/accounts/${correoId}`, "PATCH", { ...cuentaCorreo, label: "Ventas" })).status === 200, null);
+
+// ── Vencimiento según el día del negocio ──
+const hoyUtc = new Date().toISOString().slice(0, 10);
+const adelantada = new Date().getUTCHours() >= 11; // en Kiritimati (+14) ya es mañana; antes, en Pago Pago (-11) aún es ayer
+must("zona", await owner("/api/settings/business", "PUT", { timezone: adelantada ? "Pacific/Kiritimati" : "Pacific/Pago_Pago" }));
+const vence = adelantada ? hoyUtc : new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+await deuda({ concept: "Vence hoy", originalAmount: 1000, paymentAmount: 1000, frequency: "once", dueDate: vence });
+check("una deuda vence con el día del negocio, no con el de UTC", (await debtOf("Vence hoy")).isOverdue === adelantada, await debtOf("Vence hoy"));
+
+// ── Flujos interrumpidos ──
+if (process.env.DATABASE_URL) {
+  const { default: postgres } = await import("postgres");
+  const sql = postgres(process.env.DATABASE_URL, { max: 1 });
+  const [{ organization_id: org }] = await sql`select organization_id from contact where id = ${ajeno}`;
+  const conv = `cv_e2e_${run}`;
+  await sql`insert into conversation (id, organization_id, contact_id, channel) values (${conv}, ${org}, ${ajeno}, 'whatsapp')
+    on conflict do nothing`;
+  const [{ id: conversationId }] = await sql`select id from conversation where contact_id = ${ajeno} and is_test = false`;
+  const encolar = (id, rule) => sql`insert into automation_execution (id, organization_id, conversation_id, rule_id, triggered_by, status, scheduled_at)
+    values (${id}, ${org}, ${conversationId}, ${rule}, 'stage_change', 'queued', now())`;
+  await encolar(`ax_flujo_${run}`, `flow:${run}`);
+  await encolar(`ax_regla_${run}`, `borrada-${run}`);
+  let filas = [];
+  for (let i = 0; i < 30; i += 1) {
+    filas = await sql`select status, error, attempts from automation_execution where id in (${`ax_flujo_${run}`}, ${`ax_regla_${run}`})`;
+    if (filas.every((fila) => fila.status !== "queued" && fila.status !== "running")) break;
+    await wait(500);
+  }
+  check("un flujo interrumpido o sin regla se cancela y no intenta enviar", filas.length === 2 && filas.every((fila) => fila.status === "cancelled"), filas);
+  const [{ n }] = await sql`select count(*)::int n from message where conversation_id = ${conversationId} and direction = 'out'`;
+  check("y no deja ningún mensaje al cliente", n === 0, n);
+  await sql.end();
+} else console.log("SKIP flujos interrumpidos: falta DATABASE_URL");
 
 // ── Mensajes en vivo ──
 const abiertos = [];
