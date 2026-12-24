@@ -47,7 +47,7 @@ const nextConfig: NextConfig = {
         source: "/advisor-web-template/assets/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=300, s-maxage=600, stale-while-revalidate=60" }],
       },
-      ...["script.js", "properties.js", "styles.css", "properties.css"].map((file) => ({
+      ...["common.js", "script.js", "properties.js", "styles.css", "properties.css"].map((file) => ({
         source: `/advisor-web-template/${file}`,
         headers: [{ key: "Cache-Control", value: "public, max-age=300, s-maxage=600, stale-while-revalidate=60" }],
       })),
