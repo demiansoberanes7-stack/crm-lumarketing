@@ -1,10 +1,7 @@
-import { eq } from "drizzle-orm";
 import { apiError, withAuth } from "@/lib/api";
-import { getDb, schema } from "@/lib/db";
-import { scoped } from "@/lib/db/tenant";
-import { assetViewHeaders } from "@/server/media-path";
+import { findReadableAsset } from "@/server/inbox/media-access";
+import { assetViewHeaders, parseByteRange } from "@/server/media-path";
 import { acceptsWebp, readOptimizedWebp } from "@/server/media-optimization";
-import { canManageTeam } from "@/lib/auth/team-roles";
 import {
   ensureAssetAvailable,
   readMediaFile,
@@ -25,35 +22,8 @@ export const GET = withAuth(async (session, req: Request, ctx: Params) => {
   if (!/^[\w.-]{1,64}$/.test(assetId)) {
     return apiError(422, "invalid", "assetId inválido");
   }
-
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(schema.mediaAsset)
-    .where(
-      scoped(
-        schema.mediaAsset.organizationId,
-        session.organizationId,
-        eq(schema.mediaAsset.id, assetId)
-      )
-    )
-    .limit(1);
-  let asset = rows[0];
+  let asset = await findReadableAsset(session, assetId);
   if (!asset) return apiError(404, "not_found", "Adjunto no encontrado");
-
-  if (!canManageTeam(session.role)) {
-    const [ownedConversation] = await db.select({ id: schema.conversation.id })
-      .from(schema.message)
-      .innerJoin(schema.conversation, eq(schema.conversation.id, schema.message.conversationId))
-      .innerJoin(schema.contact, eq(schema.contact.id, schema.conversation.contactId))
-      .where(scoped(
-        schema.message.organizationId,
-        session.organizationId,
-        eq(schema.message.mediaAssetId, assetId),
-        eq(schema.contact.assignedUserId, session.userId)
-      )).limit(1);
-    if (!ownedConversation) return apiError(404, "not_found", "Adjunto no encontrado");
-  }
 
   if (asset.kind === "location" || asset.kind === "contacts") {
     // Sin binario: el payload viaja en el DTO del mensaje.
@@ -77,10 +47,22 @@ export const GET = withAuth(async (session, req: Request, ctx: Params) => {
       ? await readOptimizedWebp(session.organizationId, assetId)
       : null;
     const data = optimized ?? await readMediaFile(session.organizationId, assetId);
-    return new Response(new Uint8Array(data), {
+    const headers = {
+      ...assetViewHeaders(optimized ? "image/webp" : asset.mimeType, asset.fileName),
+      "accept-ranges": "bytes",
+    };
+    // Safari solo reproduce audio y video si el servidor entrega por partes.
+    const range = parseByteRange(req.headers.get("range"), data.byteLength);
+    if (range === "invalid") {
+      return new Response(null, { status: 416, headers: { "content-range": `bytes */${data.byteLength}` } });
+    }
+    const body = range ? data.subarray(range.start, range.end + 1) : data;
+    return new Response(new Uint8Array(body), {
+      status: range ? 206 : 200,
       headers: {
-        ...assetViewHeaders(optimized ? "image/webp" : asset.mimeType, asset.fileName),
-        "content-length": String(data.byteLength),
+        ...headers,
+        "content-length": String(body.byteLength),
+        ...(range ? { "content-range": `bytes ${range.start}-${range.end}/${data.byteLength}` } : {}),
       },
     });
   } catch {

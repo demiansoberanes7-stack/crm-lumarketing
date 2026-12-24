@@ -1,5 +1,6 @@
 import { IG_PREFIX } from "@/server/inbox/identity";
 import { ingestInboundMessage } from "@/server/inbox/ingest";
+import { zernioAudioMedia } from "@/server/voice/zernio-media";
 import { isChannelEnabled } from "@/server/channels/enabled";
 import { ingestZernioCommentWebhook } from "@/server/comments/sync";
 import {
@@ -103,6 +104,7 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
     return;
   }
 
+  const media = zernioAudioMedia("instagram", accountRef, evt.message);
   await ingestInboundMessage({
     organizationId: creds.organizationId,
     identity: {
@@ -119,8 +121,9 @@ export async function processZernioEvent(payload: unknown): Promise<void> {
     // Prefijado para que no colisione jamas con un id de WhatsApp en el
     // indice unico de mensajes.
     waMessageId: `ig_${zernioMessageId}`,
-    type: "text",
+    type: media ? "audio" : "text",
     text,
+    media,
     timestamp: zernioSentAtSeconds(evt.message?.sentAt),
     threadRef: evt.message?.conversationId ?? null,
   });

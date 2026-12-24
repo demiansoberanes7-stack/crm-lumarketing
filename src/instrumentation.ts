@@ -19,6 +19,13 @@ export async function register(): Promise<void> {
       console.error("[boot] no se pudo comprobar el esquema; siguen activos los respaldos:", error)
     );
 
+    // Mejora la estabilidad, pero no es requisito para atender: si el usuario de
+    // la base no puede cambiar su propio límite, se avisa y se sigue.
+    const { applyStatementTimeout } = await import("./server/statement-timeout");
+    await applyStatementTimeout().catch((error) =>
+      console.error("[boot] no se pudo fijar el límite por consulta:", error)
+    );
+
     // Un fallo de BD/configuración de un worker no debe impedir que Next levante:
     // de lo contrario Hostinger solo muestra un 500 del proxy y ni `/api/health`
     // queda disponible para diagnosticar la instancia.
@@ -38,6 +45,9 @@ export async function register(): Promise<void> {
     await cleanupOrphanRuns();
     const { startAgentTurnWorker } = await import("./server/ai/queue");
     await start("worker IA", startAgentTurnWorker, "agente");
+    const { startVoiceWorker } = await import("./server/voice/queue");
+    const { isTranscriptionEnabled } = await import("./lib/env");
+    await start("worker de notas de voz", startVoiceWorker, isTranscriptionEnabled() ? "voz" : undefined);
     // Eventos autenticados ya confirmados al proveedor: recupera pendientes tras
     // reinicios y los reclama desde PostgreSQL sin una cola externa.
     const { startInboundWebhookWorker } = await import("./server/webhooks/inbound-queue");
