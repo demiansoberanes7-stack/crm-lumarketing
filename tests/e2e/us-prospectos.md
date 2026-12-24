@@ -8,4 +8,5 @@ Automatizado en `scripts/e2e-prospectos.mjs` (`pnpm test:e2e:prospectos`, base v
 4. Sin conexión, el botón avisa y el prospecto sigue en la lista.
 5. Un cliente que repite el formulario o vuelve a escribir sigue en Clientes.
 6. Cambiar el tipo o el pipeline no convierte a nadie; «Regresar a Prospectos» deshace la conversión sin tocar el tipo.
-7. Alta, importación, exportación y buscador respetan el módulo.
+7. «Renta» se elige en el desplegable, se renombra en Configuración y tiene su propio pipeline; un mensaje nuevo no la saca de ahí.
+8. Alta, importación, exportación y buscador respetan el módulo.

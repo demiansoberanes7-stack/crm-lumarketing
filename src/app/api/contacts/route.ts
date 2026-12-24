@@ -1,4 +1,5 @@
 import { and, desc, eq, getTableColumns, inArray, isNull, isNotNull, lt, or, sql, type AnyColumn } from "drizzle-orm";
+import { CONTACT_TYPES } from "@/lib/contact-type-labels";
 import { z } from "zod";
 import { parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
@@ -250,7 +251,7 @@ const createSchema = z.object({
   /** Alta desde la cartera Clientes: se conserva aunque su lead se archive. */
   isCustomer: z.boolean().optional(),
   /** Tipo de contacto (etiqueta editable): define el pipeline de su oportunidad. */
-  tipo: z.enum(["cliente", "prospecto"]).optional(),
+  tipo: z.enum(CONTACT_TYPES).optional(),
   /** Guarda una ficha incompleta sin teléfono ni lead; se completa desde Clientes. */
   draft: z.boolean().optional(),
   /** Cómo se contactó; el detalle (la red) lo resuelve `normalizeMedium`. */

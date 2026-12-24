@@ -19,9 +19,10 @@ type StageInput = { name: string; kind: StageKind };
 const SYSTEM_ROWS = [
   { key: "prospectos", name: "Prospectos" },
   { key: "clientes", name: "Clientes" },
+  { key: "renta", name: "Renta" },
 ] as const;
 
-const SYSTEM_ORDER: Record<string, number> = { prospectos: 0, clientes: 1 };
+const SYSTEM_ORDER: Record<string, number> = { prospectos: 0, clientes: 1, renta: 2 };
 
 const DEFAULT_STAGES: readonly StageInput[] = [
   { name: "Nuevo contacto", kind: "open" },

@@ -13,8 +13,7 @@ import { effectiveSource } from "@/server/contact-source";
 import { validateProjectMember } from "@/server/projects/members";
 import { ensureReadSchema } from "@/server/read-schema";
 import { firstPipelineStage } from "@/server/leads/pipeline";
-import type { ContactType } from "@/lib/contact-type-labels";
-import { pipelineForContactType } from "@/server/leads/contact-type";
+import { CONTACT_TYPE_PIPELINES, toContactType, type ContactType } from "@/lib/contact-type-labels";
 import type { FichaDto, PriorityValue } from "@/lib/types";
 
 export function serializeContact(
@@ -39,7 +38,7 @@ export function serializeContact(
     maritalStatus: c.maritalStatus,
     channel: c.channel,
     estado: c.customerSince ? ("cliente" as const) : ("prospecto" as const),
-    tipo: c.contactType === "cliente" ? ("cliente" as const) : ("prospecto" as const),
+    tipo: toContactType(c.contactType),
     customerStatus: c.customerStatus as "activo" | "pausado" | "cerrado" | "perdido" | null,
     commissionRateBps: c.commissionRateBps,
     isDraft: c.isDraft,
@@ -276,7 +275,7 @@ export async function createContact(
 
   // Si el formulario no envió etapa (p. ej. llamada MCP), toma la primera etapa
   // abierta del pipeline correcto para que el contacto no quede huérfano.
-  const pipeline = pipelineForContactType(contactType);
+  const pipeline = CONTACT_TYPE_PIPELINES[contactType];
   const stage = input.stageId ? null : await firstPipelineStage(input.organizationId, pipeline);
   const stageId = input.stageId ?? stage?.id;
   if (!stageId) {
@@ -402,7 +401,7 @@ export async function updateContact(
     if (!/^\d{7,15}$/.test(phoneDigits)) {
       return { ok: false, code: "phone", message: "Captura un teléfono con código de país para completar el borrador." };
     }
-    const pipeline = pipelineForContactType(input.contactType ?? (current.contactType === "cliente" ? "cliente" : "prospecto"));
+    const pipeline = CONTACT_TYPE_PIPELINES[input.contactType ?? toContactType(current.contactType)];
     const stage = await firstPipelineStage(input.organizationId, pipeline);
     if (!stage) {
       return { ok: false, code: "no_stage", message: "El tablero no tiene una etapa inicial disponible." };

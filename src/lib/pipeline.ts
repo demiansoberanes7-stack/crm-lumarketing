@@ -1,9 +1,9 @@
 /**
  * Claves de los pipelines del sistema. Los pipelines creados por usuarios usan
  * claves arbitrarias (no están aquí): `PIPELINES`/`SYSTEM_PIPELINES` son solo el
- * catálogo heredado de `prospectos` y `clientes`.
+ * catálogo de los que trae cada negocio, uno por tipo de contacto.
  */
-export const PIPELINES = ["prospectos", "clientes"] as const;
+export const PIPELINES = ["prospectos", "clientes", "renta"] as const;
 
 export const SYSTEM_PIPELINES = PIPELINES;
 
@@ -23,16 +23,19 @@ type CatalogValue = ReturnType<typeof JSON.parse>;
 type PipelineCatalog = { [key: string]: CatalogValue } & {
   prospectos: string;
   clientes: string;
+  renta: string;
 };
 
 export const PIPELINE_LABELS: PipelineCatalog = {
   prospectos: "Prospectos",
   clientes: "Clientes",
+  renta: "Renta",
 };
 
 export const PIPELINE_NOUNS: PipelineCatalog = {
   prospectos: "prospecto",
   clientes: "cliente",
+  renta: "renta",
 };
 
 /** «¿Es un pipeline del sistema?», no «¿existe este pipeline?». */
