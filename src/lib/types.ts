@@ -128,8 +128,10 @@ export type ContactDto = {
   maritalStatus?: string | null;
   /** Canal de transporte: whatsapp, instagram, messenger, tiktok, etc. */
   channel: string;
-  /** Tipo comercial: prospecto o cliente. */
+  /** Módulo donde vive: Prospectos o Clientes. No depende de las etiquetas. */
   estado?: "prospecto" | "cliente";
+  /** Tipo de contacto; se muestra con la etiqueta editable del negocio. */
+  tipo?: "prospecto" | "cliente";
   /** Estado operativo del cliente, independiente de su oportunidad en pipeline. */
   customerStatus?: "activo" | "pausado" | "cerrado" | "perdido" | null;
   isDraft?: boolean;

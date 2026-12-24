@@ -43,7 +43,7 @@ export async function listPropertyOffers(organizationId: string, advisorUserId: 
     .select({
       offer: schema.propertyOffer,
       contactName: schema.contact.name,
-      contactSince: schema.contact.customerSince,
+      contactTypeKey: schema.contact.contactType,
       propertyName: schema.catalogProduct.name,
       propertyCharacteristics: schema.catalogProduct.caracteristicas,
       advisorName: schema.user.name,
@@ -61,10 +61,10 @@ export async function listPropertyOffers(organizationId: string, advisorUserId: 
     .where(scoped(schema.propertyOffer.organizationId, organizationId, advisorUserId ? mine.offer(advisorUserId) : undefined))
     .orderBy(desc(schema.propertyOffer.updatedAt))
     .limit(200);
-  return rows.map(({ offer, contactName, contactSince, propertyName, propertyCharacteristics, advisorName }) => ({
+  return rows.map(({ offer, contactName, contactTypeKey, propertyName, propertyCharacteristics, advisorName }) => ({
     ...offer,
     contactName,
-    contactType: contactSince ? "cliente" as const : "prospecto" as const,
+    contactType: contactTypeKey === "cliente" ? "cliente" as const : "prospecto" as const,
     propertyName,
     propertyCode: Object.entries(propertyCharacteristics ?? {}).find(([key]) => ["código", "codigo", "code"].includes(key.trim().toLowerCase()))?.[1] ?? null,
     advisorName,
@@ -138,7 +138,7 @@ export async function getPropertyOffer(organizationId: string, offerId: string) 
       offer: schema.propertyOffer,
       contactName: schema.contact.name,
       contactPhone: schema.contact.phone,
-      contactSince: schema.contact.customerSince,
+      contactTypeKey: schema.contact.contactType,
       propertyName: schema.catalogProduct.name,
       propertyCharacteristics: schema.catalogProduct.caracteristicas,
       propertyDescription: schema.catalogProduct.description,
@@ -165,7 +165,7 @@ export async function getPropertyOffer(organizationId: string, offerId: string) 
     ...row.offer,
     contactName: row.contactName,
     contactPhone: row.contactPhone,
-    contactType: row.contactSince ? "cliente" as const : "prospecto" as const,
+    contactType: row.contactTypeKey === "cliente" ? "cliente" as const : "prospecto" as const,
     propertyName: row.propertyName,
     propertyCode,
     propertyDescription: row.propertyDescription,

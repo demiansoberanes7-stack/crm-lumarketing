@@ -3,7 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { descNullsLast } from "@/lib/db/order";
 import { scoped } from "@/lib/db/tenant";
-import { markAsCustomer } from "@/server/leads/customer";
+import { syncContactType } from "@/server/leads/contact-type";
 import { recordLeadCreated } from "@/server/leads/stage-history";
 import { recordLeadFirstTouch } from "@/server/attribution/touch";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
@@ -256,11 +256,11 @@ export async function createLeadForContact(input: {
       .from(schema.pipelineStage)
       .where(scoped(schema.pipelineStage.organizationId, input.organizationId, eq(schema.pipelineStage.id, stageId)))
       .limit(1);
-    if (fila && stage?.pipeline === "clientes") {
-      await markAsCustomer(tx, {
+    if (fila && !previo) {
+      await syncContactType(tx, {
         organizationId: input.organizationId,
         contactId: input.contactId,
-        at: input.at ?? new Date(),
+        pipeline: stage?.pipeline,
       });
     }
     return fila ? { id: fila.id, stageId: fila.stageId, reused: false } : null;

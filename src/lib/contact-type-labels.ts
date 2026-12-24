@@ -1,3 +1,6 @@
+/** Clave interna del tipo; lo que se ve es siempre la etiqueta del negocio. */
+export type ContactType = "cliente" | "prospecto";
+
 export type ContactTypeLabels = {
   cliente: string;
   prospecto: string;

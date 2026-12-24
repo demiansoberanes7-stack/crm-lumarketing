@@ -4,8 +4,8 @@ Automatizado en `scripts/e2e-prospectos.mjs` (`pnpm test:e2e:prospectos`, base v
 
 1. Una solicitud del formulario web, otra de la página de un asesor y un mensaje de la Bandeja caen en Prospectos y no en Clientes.
 2. Un asesor solo ve los prospectos que tiene asignados.
-3. «Convertir en cliente», en la tarjeta y en la ficha, lo pasa a Clientes con sus notas y mueve su oportunidad al pipeline Clientes.
+3. Con los tipos renombrados a «Exclusiva» y «Venta», el botón dice «Convertir a cliente» en la tarjeta y en la ficha. Lo pasa a Clientes con sus notas, sin cambiar su tipo ni su pipeline.
 4. Sin conexión, el botón avisa y el prospecto sigue en la lista.
 5. Un cliente que repite el formulario o vuelve a escribir sigue en Clientes.
-6. Entrar al pipeline Clientes convierte; editar el tipo de contacto permite regresar.
+6. Cambiar el tipo o el pipeline no convierte a nadie; «Regresar a Prospectos» deshace la conversión sin tocar el tipo.
 7. Alta, importación, exportación y buscador respetan el módulo.
