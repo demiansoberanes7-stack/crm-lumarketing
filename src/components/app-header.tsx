@@ -41,7 +41,7 @@ export function AppHeader({
   const crumbs = breadcrumbsFor(pathname, navPreferences);
 
   return (
-    <header className="header-surface sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b px-2 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-3">
+    <header className="header-surface group-data-[keyboard=true]/shell:hidden sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b px-2 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-3">
       {/* Acceso permanente al menú: cajón en móvil y rail en escritorio. */}
       <button
         type="button"

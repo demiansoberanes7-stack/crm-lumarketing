@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
@@ -54,14 +55,14 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       onClick={onClose}
     >
       <div
-        className="my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
+        className="sheet my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-4 font-semibold">Registrar Pago</h3>
+        <h3 className="sheet-head mb-4 font-semibold">Registrar Pago</h3>
         <div className="space-y-3">
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <label className="block">Fecha<Input type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
@@ -80,17 +81,19 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="payment-metodo">Método de pago</Label>
-            <select
+            <ChoiceField
               id="payment-metodo"
+              label="Método de pago"
               value={metodo}
-              onChange={(e) => setMetodo(e.target.value)}
+              onChange={(next) => setMetodo(next)}
+              options={[
+                { value: "Efectivo", label: "Efectivo" },
+                { value: "Transferencia", label: "Transferencia" },
+                { value: "Tarjeta", label: "Tarjeta" },
+                { value: "Depósito", label: "Depósito" },
+              ]}
               className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
-            >
-              <option value="Efectivo">Efectivo</option>
-              <option value="Transferencia">Transferencia</option>
-              <option value="Tarjeta">Tarjeta</option>
-              <option value="Depósito">Depósito</option>
-            </select>
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="payment-referencia">Referencia</Label>
@@ -114,7 +117,7 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
             />
           </div>
         </div>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="sheet-foot mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Cancelar
           </Button>

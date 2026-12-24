@@ -26,11 +26,13 @@ import { MemberPicker } from "@/components/member-picker";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { mediumLabel, normalizeMedium } from "@/lib/contact-medium";
 import { SOURCE_LABELS, SOURCE_VALUES } from "@/server/contact-source";
+import { ContactTags } from "./contact-tags";
 import { MediumPicker } from "./medium-picker";
 import { priorityRank } from "@/server/leads/priority";
 import { PriorityBadge } from "@/components/pipeline/priority-picker";
@@ -179,21 +181,22 @@ export function ContactsClient({ role }: { role: string }) {
             </Button>
             {isAdmin && (
               <>
-                <Button size="sm" variant="outline" onClick={() => setImportando(true)}>
-                  <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-                  Importar
+                <Button size="sm" variant="outline" title="Importar" onClick={() => setImportando(true)}>
+                  <Upload className="h-4 w-4" strokeWidth={1.8} />
+                  <span className="max-sm:sr-only">Importar</span>
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
+                  title="Exportar"
                   onClick={() => {
                     const params = new URLSearchParams();
                     if (query.trim()) params.set("q", query.trim());
                     window.open(`/api/contacts/export?${params}`, "_blank");
                   }}
                 >
-                  <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-                  Exportar
+                  <Download className="h-4 w-4" strokeWidth={1.8} />
+                  <span className="max-sm:sr-only">Exportar</span>
                 </Button>
               </>
             )}
@@ -346,11 +349,17 @@ export function ContactsClient({ role }: { role: string }) {
                         {c.stageName}
                       </span>
                     )}
-                    {c.priority && <PriorityBadge value={c.priority} />}
+                    {(c.priority || c.isDraft || c.archivedAt) && (
+                      <div className="flex flex-wrap justify-center gap-1">
+                        {c.priority && <PriorityBadge value={c.priority} />}
+                        {c.isDraft && <Badge variant="warning" className="text-[10px]">Borrador</Badge>}
+                        {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
+                      </div>
+                    )}
                   </div>
 
                   {/* Datos de contacto */}
-                  <div className="min-h-[76px] space-y-1.5 border-t pt-3 text-xs text-muted-foreground">
+                  <div className="min-h-[76px] space-y-1.5 border-t py-3 text-xs text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <Phone className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">{c.phone ? formatPhone(c.phone) : "—"}</span>
@@ -367,40 +376,32 @@ export function ContactsClient({ role }: { role: string }) {
                     )}
                   </div>
 
-                  {/* Footer: canal + medio + fuente + acciones rápidas */}
-                  <div className="mt-auto flex min-h-[68px] items-center justify-between border-t pt-3" onClick={(event) => event.stopPropagation()}>
-                    <div className="flex flex-wrap gap-1">
-                      <Badge variant="secondary" className="text-[10px]">{channelLabel}</Badge>
-                      {med && <Badge variant="outline" className="text-[10px]">{med}</Badge>}
-                      {c.source?.source === "capturada" && (
-                        <Badge variant="outline" className="text-[10px]">
-                          {SOURCE_LABELS[c.source.value]}
-                        </Badge>
-                      )}
-                      <Badge variant={c.assignedUserName ? "warning" : "secondary"} className="text-[10px]">Responsable: {c.assignedUserName ?? "Sin asignar"}</Badge>
-                      <Badge variant="outline" data-estado={c.estado ?? "prospecto"} className="text-[10px]">
-                        {c.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}
-                      </Badge>
-                      {c.isDraft && <Badge variant="warning" className="text-[10px]">Borrador</Badge>}
-                      {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
-                    </div>
-                    <div className="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
-                        aria-label="Programar mensaje"
-                        title="Programar mensaje"
-                        onClick={() => setScheduling(c)}
-                      >
-                        <CalendarClock className="h-3.5 w-3.5" />
+                  {/* Pie: un color por TIPO de dato; dos columnas iguales. */}
+                  <ContactTags
+                    channel={channelLabel}
+                    origin={med}
+                    content={c.source?.source === "capturada" ? SOURCE_LABELS[c.source.value] : null}
+                    pipeline={c.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}
+                    estado={c.estado ?? "prospecto"}
+                    assignee={c.assignedUserName ?? null}
+                  />
+                  {/* Atajos con ratón; en pantalla táctil están en «···». */}
+                  <div className="absolute left-2 top-2 hidden gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:flex" onClick={(event) => event.stopPropagation()}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      aria-label="Programar mensaje"
+                      title="Programar mensaje"
+                      onClick={() => setScheduling(c)}
+                    >
+                      <CalendarClock className="h-3.5 w-3.5" />
+                    </Button>
+                    <Link href={`/inbox?contact=${c.id}`}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Abrir conversación">
+                        <MessageSquareText className="h-3.5 w-3.5" />
                       </Button>
-                      <Link href={`/inbox?contact=${c.id}`}>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Abrir conversación">
-                          <MessageSquareText className="h-3.5 w-3.5" />
-                        </Button>
-                      </Link>
-                    </div>
+                    </Link>
                   </div>
                 </li>
               );
@@ -903,7 +904,7 @@ function EditDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       onClick={onClose}
     >
       <div
@@ -951,6 +952,7 @@ function EditDialog({
             </label>
             <Input
               id="edit-phone"
+              type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="521XXXXXXXXXX"
@@ -960,16 +962,18 @@ function EditDialog({
             <label className="text-sm font-medium" htmlFor="edit-tipo">
               Tipo de contacto
             </label>
-            <select
+            <ChoiceField
               id="edit-tipo"
-              value={tipo}
-              onChange={(e) => setTipo(e.target.value as "cliente" | "prospecto")}
-              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
               data-contact-tipo
-            >
-              <option value="prospecto">{contactTypeLabels.prospecto}</option>
-              <option value="cliente">{contactTypeLabels.cliente}</option>
-            </select>
+              label="Tipo de contacto"
+              value={tipo}
+              onChange={(next) => setTipo(next as "cliente" | "prospecto")}
+              options={[
+                { value: "prospecto", label: contactTypeLabels.prospecto },
+                { value: "cliente", label: contactTypeLabels.cliente },
+              ]}
+              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+            />
             <p className="text-xs text-muted-foreground">
               Al guardar, su oportunidad se coloca en el pipeline asociado a «{contactTypeLabels[tipo]}».
             </p>
@@ -977,16 +981,36 @@ function EditDialog({
           {tipo === "cliente" && (
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="edit-customer-status">Estado de {contactTypeLabels.cliente.toLowerCase()}</label>
-              <select id="edit-customer-status" value={customerStatus} onChange={(e) => setCustomerStatus(e.target.value as typeof customerStatus)} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
-                <option value="activo">Activo</option><option value="pausado">Pausado</option><option value="cerrado">Cerrado</option><option value="perdido">Perdido</option>
-              </select>
+              <ChoiceField
+                id="edit-customer-status"
+                label="Estado del cliente"
+                value={customerStatus}
+                onChange={(next) => setCustomerStatus(next as typeof customerStatus)}
+                options={[
+                  { value: "activo", label: "Activo" },
+                  { value: "pausado", label: "Pausado" },
+                  { value: "cerrado", label: "Cerrado" },
+                  { value: "perdido", label: "Perdido" },
+                ]}
+                className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+              />
             </div>
           )}
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-priority">Prioridad</label>
-            <select id="edit-priority" value={priority} onChange={(e) => setPriority(e.target.value)} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
-              <option value="">Sin prioridad</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option>
-            </select>
+            <ChoiceField
+              id="edit-priority"
+              label="Prioridad"
+              value={priority}
+              onChange={(next) => setPriority(next)}
+              options={[
+                { value: "", label: "Sin prioridad" },
+                { value: "alta", label: "Alta" },
+                { value: "media", label: "Media" },
+                { value: "baja", label: "Baja" },
+              ]}
+              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+            />
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-stage">Etapa comercial</label>

@@ -60,8 +60,9 @@ describe("Kanban de tareas por etapas del proyecto", () => {
     expect(board).toContain("rounded-full border px-3 py-1.5 text-xs");
     expect(board).toContain("snap-x snap-mandatory gap-3 overflow-x-auto");
     expect(board).toContain("w-[78vw] max-w-sm shrink-0 snap-start");
-    expect(board).toContain("sticky bottom-3");
-    expect(board).toContain("bg-surface-bright");
+    // Flotando tapaba la tarea que se estaba leyendo.
+    expect(board).not.toContain("sticky bottom-3");
+    expect(board).toContain('href="#nueva-tarea"');
     const detail = leer("src", "components", "projects", "project-detail.tsx");
     expect(detail).toContain('id="nueva-tarea"');
   });

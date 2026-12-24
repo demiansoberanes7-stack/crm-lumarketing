@@ -170,15 +170,15 @@ export function ProjectTypePicker({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-label={manageOnly ? "Plantillas de proyecto" : "Nuevo proyecto"}
         aria-modal="true"
-        className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
+        className="sheet max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="sheet-head flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-semibold">
               {manageOnly ? "Plantillas de proyecto" : "Nuevo proyecto"}
@@ -305,7 +305,7 @@ export function ProjectTypePicker({
           </p>
         )}
 
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="sheet-foot mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Cerrar
           </Button>

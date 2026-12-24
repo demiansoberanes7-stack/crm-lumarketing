@@ -27,16 +27,16 @@ export function LossReasonDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       onClick={onCancel}
     >
       <div
         role="dialog"
         aria-label="Motivo de pérdida"
-        className="my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
+        className="sheet my-auto max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-1 font-semibold">¿Por qué se perdió?</h3>
+        <h3 className="sheet-head mb-1 font-semibold">¿Por qué se perdió?</h3>
         <p className="mb-4 text-xs text-text-3">
           {leadName} pasa a Perdido. El motivo es lo único que después explica
           qué cambiar: sin él, la gráfica de pérdidas no dice nada.
@@ -74,7 +74,7 @@ export function LossReasonDialog({
           />
         </div>
 
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="sheet-foot mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onCancel}>
             Cancelar
           </Button>

@@ -101,11 +101,11 @@ function MonthGrid({
 
   return (
     <div className={cn("overflow-x-auto", className)}>
-      <div className="grid min-w-[640px] grid-cols-7 rounded-md border-l border-t text-sm">
+      <div className="grid sm:min-w-[640px] grid-cols-7 rounded-md border-l border-t text-sm">
         {WEEKDAY_LABELS.map((label) => (
           <div
             key={label}
-            className="border-b border-r bg-subtle p-2 text-center text-xs font-medium text-text-3"
+            className="border-b border-r bg-subtle px-0.5 py-2 text-center sm:p-2 text-xs font-medium text-text-3"
           >
             {label}
           </div>
@@ -118,7 +118,7 @@ function MonthGrid({
             <div
               key={day}
               className={cn(
-                "min-h-[112px] border-b border-r p-1 align-top",
+                "min-h-[72px] min-w-0 border-b border-r p-0.5 align-top sm:min-h-[112px] sm:p-1",
                 outside ? "bg-subtle text-text-3" : "bg-card",
                 day === today && "ring-1 ring-inset ring-brand-soft"
               )}
@@ -129,14 +129,14 @@ function MonthGrid({
                   onClick={() => onPick(day, null)}
                   aria-label={`Agendar algo el ${day}`}
                   className={cn(
-                    "rounded-sm px-1 text-xs font-semibold hover:bg-accent",
+                    "min-h-7 min-w-7 rounded-sm px-1 text-xs font-semibold hover:bg-accent sm:min-h-0 sm:min-w-0",
                     day === today ? "text-brand" : "text-text-2"
                   )}
                 >
                   {Number(day.slice(8, 10))}
                 </button>
                 {openSlots.length > 0 && (
-                  <span className="text-[11px] text-brand-text">
+                  <span className="hidden text-[11px] text-brand-text sm:inline">
                     {openSlots.length} libres
                   </span>
                 )}
@@ -148,17 +148,19 @@ function MonthGrid({
                     type="button"
                     onClick={() => onSelect(b.id)}
                     className={cn(
-                      "block w-full truncate rounded-sm border px-1 py-0.5 text-left text-[11px]",
+                      "block w-full truncate rounded-sm border px-0.5 py-1 text-center text-[11px] sm:px-1 sm:py-0.5 sm:text-left",
                       TONE_CLASS[b.tone],
                       selectedId === b.id && "ring-1 ring-brand"
                     )}
+                    aria-label={`${hhmm(b.startMinutes)} ${b.label}`}
                     title={`${hhmm(b.startMinutes)} ${b.label}${b.meta ? ` · ${b.meta}` : ""}`}
                   >
                     <span className="block truncate">
-                      {b.activityType && <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: activityTypeColor(b.activityType) }} aria-hidden />}
-                      {hhmm(b.startMinutes)} {b.label}
+                      {b.activityType && <span className="mr-1 hidden h-2 w-2 rounded-full sm:inline-block" style={{ backgroundColor: activityTypeColor(b.activityType) }} aria-hidden />}
+                      {/* En el teléfono caben siete columnas si solo va la hora; tocarla abre la cita. */}
+                      {hhmm(b.startMinutes)}<span className="hidden sm:inline"> {b.label}</span>
                     </span>
-                    {b.meta ? <span className="block truncate text-[10px] opacity-75">{b.meta}</span> : null}
+                    {b.meta ? <span className="hidden truncate sm:block text-[10px] opacity-75">{b.meta}</span> : null}
                   </button>
                 ))}
                 {items.length > 3 && (

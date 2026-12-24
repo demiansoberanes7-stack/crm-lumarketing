@@ -155,7 +155,7 @@ function SupplierDialog({
   }
 
   return (
-      <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/40 p-4 sm:items-center" onClick={onClose}>
+      <div className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/40 p-4 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -190,7 +190,7 @@ function SupplierDialog({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Telefono</label>
-              <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Telefono" />
+              <Input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="Telefono" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Email</label>
@@ -477,15 +477,15 @@ function SupplierDetailDialog({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center" onClick={onClose}>
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center" onClick={onClose}>
       <section
         role="dialog"
         aria-modal="true"
         aria-label={`Ficha de proveedor ${supplier.name}`}
-          className="my-auto max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
+          className="sheet my-auto max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border bg-card p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="mb-5 flex items-start justify-between gap-3">
+        <header className="sheet-head mb-5 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{supplier.name}</h2>
             <p className="text-sm text-muted-foreground">Ficha del proveedor</p>
@@ -519,7 +519,7 @@ function SupplierDetailDialog({
           </div>
         )}
         <SupplierServicesPanel supplierId={supplier.id} canManage={canManageServices} />
-        <footer className="mt-5 flex justify-end gap-2">
+        <footer className="sheet-foot mt-5 flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cerrar</Button>
           {canManageSupplier && <Button onClick={() => onEdit(supplier)}>Editar proveedor</Button>}
         </footer>

@@ -398,17 +398,17 @@ function WebhookForm({
 
   return (
     <div
-      className="fixed inset-0 z-50 !mt-0 flex items-center justify-center overflow-y-auto bg-overlay p-4"
+      className="sheet-overlay fixed inset-0 z-50 !mt-0 flex items-center justify-center overflow-y-auto bg-overlay p-4"
       onClick={() => { if (!dirty) onClose(); }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={existing ? "Editar webhook" : "Nuevo webhook"}
-        className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
+        className="sheet max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-4 font-semibold">
+        <h3 className="sheet-head mb-4 font-semibold">
           {existing ? "Editar webhook" : "Nuevo webhook"}
         </h3>
         <div className="space-y-4">
@@ -487,7 +487,7 @@ function WebhookForm({
           </div>
         </div>
         {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="sheet-foot mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button
             disabled={saving || !name.trim() || !url.trim() || events.length === 0}

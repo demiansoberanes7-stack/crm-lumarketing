@@ -2,7 +2,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Badge } from "@/components/ui/badge";
+import { EditableField } from "@/components/ui/editable-field";
 import { Input } from "@/components/ui/input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
@@ -26,20 +28,28 @@ export type Task = {
   createdAt: string; updatedAt: string; archivedAt?: string | null;
 };
 
+const SELECT_CLASS = "w-full rounded-md border bg-background p-2 text-sm";
+
+/** La fecha límite es un DÍA guardado a mediodía UTC: con hora mentiría. */
+function dueDateLabel(value: string): string {
+  return new Date(value).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
 export type TaskStep = { key: string; label: string };
 
-export function TaskForm({ projectId, task, members, steps = [], onSaved, onCancel }: {
-  projectId: string | null; task?: Task; members: CrmMember[]; steps?: TaskStep[]; onSaved: () => void; onCancel?: () => void;
+/** Alta de una tarea. Las que ya existen se corrigen dato por dato en `TaskRow`. */
+export function TaskForm({ projectId, members, steps = [], onSaved }: {
+  projectId: string | null; members: CrmMember[]; steps?: TaskStep[]; onSaved: () => void;
 }) {
-  const [title, setTitle] = useState(task?.title ?? "");
-  const [description, setDescription] = useState(task?.description ?? "");
-  const [assigneeId, setAssigneeId] = useState(task?.assigneeId ?? null);
-  const [estado, setEstado] = useState(task?.estado ?? "no_empezado");
-  const [prioridad, setPrioridad] = useState(task?.priority ?? "");
-  const [dueDate, setDueDate] = useState(task?.dueDate?.slice(0, 10) ?? "");
-  const [startAt, setStartAt] = useState(localDateTimeValue(task?.startAt));
-  const [endAt, setEndAt] = useState(localDateTimeValue(task?.endAt));
-  const [stepKey, setStepKey] = useState(task?.stepKey ?? "");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [estado, setEstado] = useState<Task["estado"]>("no_empezado");
+  const [prioridad, setPrioridad] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
+  const [stepKey, setStepKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <form className="space-y-3 rounded-md border p-3" onSubmit={async (event) => {
@@ -48,8 +58,8 @@ export function TaskForm({ projectId, task, members, steps = [], onSaved, onCanc
     if (startAt && endAt && new Date(`${endAt}:00.000Z`) <= new Date(`${startAt}:00.000Z`)) { setError("El fin debe ser posterior al inicio."); return; }
     setBusy(true); setError("");
     try {
-      await taskRequest(projectId ? `/api/projects/${projectId}/tasks${task ? `/${task.id}` : ""}` : `/api/tareas${task ? `/${task.id}` : ""}`, {
-        method: task ? "PATCH" : "POST", headers: { "content-type": "application/json" },
+      await taskRequest(projectId ? `/api/projects/${projectId}/tasks` : "/api/tareas", {
+        method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           title,
           description: description || null,
@@ -62,26 +72,43 @@ export function TaskForm({ projectId, task, members, steps = [], onSaved, onCanc
           stepKey: stepKey || null,
         }),
       });
-      if (!task) { setTitle(""); setDescription(""); setDueDate(""); setStartAt(""); setEndAt(""); }
+      setTitle(""); setDescription(""); setDueDate(""); setStartAt(""); setEndAt("");
       onSaved();
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar la tarea"); }
     finally { setBusy(false); }
   }}>
     <fieldset disabled={busy} className="space-y-3">
-      <legend className="mb-2 font-semibold">{task ? "Editar tarea" : "Nueva tarea"}</legend>
+      <legend className="mb-2 font-semibold">Nueva tarea</legend>
       <label className="block text-sm">Título<LimitedInput required limit={PDF_TEXT_LIMITS.taskTitle} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
       <label className="block text-sm">Descripción<LimitedTextarea limit={PDF_TEXT_LIMITS.taskDescription} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <MemberPicker value={assigneeId} onChange={setAssigneeId} members={members} />
-        <label className="block text-sm">Estado<select className="mt-1 w-full rounded border bg-background p-2" value={estado} onChange={(e) => setEstado(e.target.value as Task["estado"])}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="block text-sm">Prioridad<select className="mt-1 w-full rounded border bg-background p-2" value={prioridad} onChange={(e) => setPrioridad(e.target.value)}><option value="">Sin prioridad</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
+        <div className="block text-sm">Estado<ChoiceField
+          label="Estado"
+          value={estado}
+          onChange={(next) => setEstado(next as Task["estado"])}
+          options={Object.entries(TASK_STATES).map(([value, label]) => ({ value, label }))}
+          className="mt-1 w-full rounded border bg-background p-2"
+        /></div>
+        <div className="block text-sm">Prioridad<ChoiceField
+          label="Prioridad"
+          value={prioridad}
+          onChange={(next) => setPrioridad(next)}
+          options={[
+            { value: "", label: "Sin prioridad" },
+            { value: "alta", label: "Alta" },
+            { value: "media", label: "Media" },
+            { value: "baja", label: "Baja" },
+          ]}
+          className="mt-1 w-full rounded border bg-background p-2"
+        /></div>
         {projectId && <label className="block text-sm">Etapa<select className="mt-1 w-full rounded border bg-background p-2" value={stepKey} onChange={(e) => setStepKey(e.target.value)}><option value="">Sin etapa</option>{steps.map((step) => <option key={step.key} value={step.key}>{step.label}</option>)}</select></label>}
         <label className="block text-sm">Fecha límite<Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></label>
         <label className="block text-sm">Inicio<Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></label>
         <label className="block text-sm">Fin<Input type="datetime-local" value={endAt} min={startAt || undefined} onChange={(e) => setEndAt(e.target.value)} /></label>
       </div>
       {error && <p role="alert" className="text-destructive">{error}</p>}
-      <div className="flex gap-2"><Button disabled={!title.trim()} type="submit">{busy ? "Guardando…" : task ? "Guardar tarea" : "Agregar tarea"}</Button>{onCancel && <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>}</div>
+      <div className="flex gap-2"><Button disabled={!title.trim()} type="submit">{busy ? "Guardando…" : "Agregar tarea"}</Button></div>
     </fieldset>
   </form>;
 }
@@ -95,7 +122,6 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
   steps?: TaskStep[];
   initialExpanded?: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [expanded, setExpanded] = useState(initialExpanded);
   const [busy, setBusy] = useState(false);
@@ -117,6 +143,8 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
     else await save({ ...(task.estado !== "terminado" ? { estado: "terminado" } : {}), archived: true });
     setExpanded(false);
   }
+  const overdue = Boolean(task.dueDate) && task.estado !== "terminado"
+    && (task.dueDate as string).slice(0, 10) < new Date().toISOString().slice(0, 10);
   const stateTone = task.estado === "terminado"
     ? "bg-success-tint text-success-text"
     : task.estado === "pendiente"
@@ -130,44 +158,84 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
         ? "bg-info-tint text-info"
         : "bg-subtle text-text-3";
   return <li className={`space-y-3 rounded-md border p-3 ${archived ? "bg-subtle opacity-80" : ""}`} aria-label={`Tarea: ${task.title}`}>
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${expanded ? "bg-brand text-brand-fg" : "bg-secondary text-muted-foreground"}`}>{expanded ? "−" : "+"}</span>
-        <span className={`min-w-0 truncate font-medium ${task.estado === "terminado" ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
-      </button>
-      <div className="flex gap-2">
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => setEditing(!editing)}>Editar</Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDeleting(true)}>Eliminar</Button>
-      </div>
-    </div>
+    <button type="button" className="flex w-full items-start gap-2 text-left" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${expanded ? "bg-brand text-brand-fg" : "bg-secondary text-muted-foreground"}`}>{expanded ? "−" : "+"}</span>
+      <span className={`min-w-0 flex-1 break-words font-medium ${task.estado === "terminado" ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
+    </button>
     {archived && <Badge variant="secondary">Archivada</Badge>}
-    {expanded && <div className="space-y-3 rounded-lg border bg-subtle/50 p-4">
+    {expanded && <div className="space-y-4 border-t pt-3">
       {showProject && (task.projectId
         ? <Link href={`/projects?projectId=${encodeURIComponent(task.projectId)}&taskId=${encodeURIComponent(task.id)}`} className="text-sm underline">{task.projectName}</Link>
         : <span className="text-sm text-muted-foreground">Sin proyecto</span>)}
-      <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Descripción</p><p className="whitespace-pre-wrap text-sm">{task.description || "Sin descripción capturada."}</p></div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado</p><p className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${stateTone}`}>{TASK_STATES[task.estado] ?? task.estado}</p></div>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Responsable</p><p className={`mt-1 text-sm font-medium ${task.assigneeName ? "text-info" : "text-text-3"}`}>{task.assigneeName ?? "Sin asignar"}</p></div>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prioridad</p><p className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${priorityTone}`}>{task.priority ?? "Sin prioridad"}</p></div>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fecha límite</p><p className={`text-sm tabular-nums ${task.dueDate && task.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10) && task.estado !== "terminado" ? "font-semibold text-danger-text" : "text-text-2"}`}>{task.dueDate ? date(task.dueDate) : "Sin fecha"}</p></div>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Horario</p><p className="text-sm tabular-nums">{task.startAt && task.endAt ? `${date(task.startAt)} – ${new Date(task.endAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}` : "Sin horario"}</p></div>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Creada</p><p className="text-sm tabular-nums">{date(task.createdAt)}</p></div>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Última actualización</p><p className="text-sm tabular-nums">{date(task.updatedAt)}</p></div>
+      <EditableField label="Título" value={task.title} display={task.title} disabled={busy}
+        validate={(draft) => draft.trim() ? null : "La tarea necesita un título."}
+        onSave={(title) => save({ title: title.trim() })}>
+        {(draft, setDraft) => <LimitedTextarea aria-label="Título" rows={2} limit={PDF_TEXT_LIMITS.taskTitle} value={draft} onChange={(e) => setDraft(e.target.value)} />}
+      </EditableField>
+      <EditableField label="Descripción" value={task.description ?? ""} disabled={busy}
+        display={<span className="whitespace-pre-wrap">{task.description || "Sin descripción capturada."}</span>}
+        onSave={(description) => save({ description: description.trim() || null })}>
+        {(draft, setDraft) => <LimitedTextarea aria-label="Descripción" rows={5} limit={PDF_TEXT_LIMITS.taskDescription} value={draft} onChange={(e) => setDraft(e.target.value)} />}
+      </EditableField>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <EditableField<string> label="Estado" value={task.estado} disabled={busy}
+          display={<span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${stateTone}`}>{TASK_STATES[task.estado] ?? task.estado}</span>}
+          onSave={(estado) => save({ estado })}>
+          {(draft, setDraft) => <ChoiceField
+            label="Estado"
+            value={draft}
+            onChange={(next) => setDraft(next)}
+            options={Object.entries(TASK_STATES).map(([value, label]) => ({ value, label }))}
+          />}
+        </EditableField>
+        <EditableField label="Responsable" value={task.assigneeId} display={task.assigneeName ?? "Sin asignar"} disabled={busy}
+          onSave={(assigneeId) => save({ assigneeId })}>
+          {(draft, setDraft) => <MemberPicker label="Elige a la persona" members={members} value={draft} onChange={setDraft} />}
+        </EditableField>
+        <EditableField label="Prioridad" value={task.priority ?? ""} disabled={busy}
+          display={<span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${priorityTone}`}>{task.priority ?? "Sin prioridad"}</span>}
+          onSave={(prioridad) => save({ prioridad: prioridad || null })}>
+          {(draft, setDraft) => <ChoiceField
+            label="Prioridad"
+            value={draft}
+            onChange={(next) => setDraft(next)}
+            options={[
+              { value: "", label: "Sin prioridad" },
+              { value: "alta", label: "Alta" },
+              { value: "media", label: "Media" },
+              { value: "baja", label: "Baja" },
+            ]}
+          />}
+        </EditableField>
+        {task.projectId && steps.length > 0 && <EditableField label="Etapa" value={task.stepKey ?? ""} disabled={busy}
+          display={steps.find((step) => step.key === task.stepKey)?.label ?? "Sin etapa"}
+          onSave={(stepKey) => save({ stepKey: stepKey || null })}>
+          {(draft, setDraft) => <select aria-label="Etapa" className={SELECT_CLASS} value={draft} onChange={(e) => setDraft(e.target.value)}><option value="">Sin etapa</option>{steps.map((step) => <option key={step.key} value={step.key}>{step.label}</option>)}</select>}
+        </EditableField>}
+        <EditableField label="Fecha límite" value={task.dueDate?.slice(0, 10) ?? ""} disabled={busy}
+          display={<span className={`tabular-nums ${overdue ? "font-semibold text-danger-text" : ""}`}>{task.dueDate ? dueDateLabel(task.dueDate) : "Sin fecha"}</span>}
+          onSave={(dueDate) => save({ dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null })}>
+          {(draft, setDraft) => <Input aria-label="Fecha límite" type="date" value={draft} onChange={(e) => setDraft(e.target.value)} />}
+        </EditableField>
+        <EditableField label="Horario" value={{ start: localDateTimeValue(task.startAt), end: localDateTimeValue(task.endAt) }} disabled={busy}
+          display={<span className="tabular-nums">{task.startAt && task.endAt ? `${date(task.startAt)} – ${new Date(task.endAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}` : "Sin horario"}</span>}
+          validate={({ start, end }) => !start && !end ? null : !start || !end ? "Captura inicio y fin, o deja los dos vacíos." : end <= start ? "El fin debe ser posterior al inicio." : null}
+          onSave={({ start, end }) => save({ startAt: start ? new Date(start).toISOString() : null, endAt: end ? new Date(end).toISOString() : null })}>
+          {(draft, setDraft) => <>
+            <label className="block text-xs">Inicio<Input type="datetime-local" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} /></label>
+            <label className="block text-xs">Fin<Input type="datetime-local" value={draft.end} min={draft.start || undefined} onChange={(e) => setDraft({ ...draft, end: e.target.value })} /></label>
+          </>}
+        </EditableField>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={busy} onClick={() => void finish()}>
+      <p className="text-xs tabular-nums text-text-2">Creada: {date(task.createdAt)}<br />Última actualización: {date(task.updatedAt)}</p>
+      <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void finish()}>
           {archived ? "Desarchivar tarea" : task.estado === "terminado" ? "Archivar tarea" : "Marcar finalizada y archivar"}
         </Button>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <MemberPicker members={members} disabled={busy} value={task.assigneeId} onChange={(assigneeId) => void save({ assigneeId })} />
-        <label className="block text-sm">Estado<select className="mt-1 w-full rounded border bg-background p-2" disabled={busy} value={task.estado} onChange={(e) => void save({ estado: e.target.value })}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        {task.projectId && <label className="block text-sm">Etapa<select className="mt-1 w-full rounded border bg-background p-2" disabled={busy} value={task.stepKey ?? ""} onChange={(e) => void save({ stepKey: e.target.value || null })}><option value="">Sin etapa</option>{steps.map((step) => <option key={step.key} value={step.key}>{step.label}</option>)}</select></label>}
+        <Button size="sm" variant="ghost" className="text-danger-text" disabled={busy} onClick={() => setDeleting(true)}>Eliminar</Button>
       </div>
     </div>}
-    {error && <p role="alert" className="text-destructive">{error}</p>}
-    {deleting && <div className="flex flex-wrap items-center gap-2"><span>¿Eliminar esta tarea?</span><Button size="sm" variant="destructive" disabled={busy} onClick={() => void save()}>Confirmar eliminación</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setDeleting(false)}>Cancelar</Button></div>}
-    {editing && <TaskForm task={task} projectId={task.projectId} members={members} steps={steps} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onUpdated(); }} />}
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {deleting && <div className="flex flex-wrap items-center gap-2 text-sm"><span>¿Eliminar esta tarea?</span><Button size="sm" variant="destructive" disabled={busy} onClick={() => void save()}>Confirmar eliminación</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setDeleting(false)}>Cancelar</Button></div>}
   </li>;
 }

@@ -20,11 +20,8 @@ export default async function InicioPage() {
       return rows[0] ?? null;
     })(),
   ]);
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
   return (
     <InicioClient
-      greeting={greeting}
       displayName={settings.companyName || org?.name || "Zorro Tech"}
     />
   );

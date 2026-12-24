@@ -140,17 +140,31 @@ export function ProjectDetail({
   const taskSteps: TaskStep[] = steps.map((step) => ({ key: step.key, label: step.label }));
 
   return <div className="flex h-full flex-col overflow-y-auto">
-    <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3 sm:px-6">
-      <Button variant="ghost" size="icon" aria-label="Volver a proyectos" onClick={onBack}><ArrowLeft className="h-4 w-4" /></Button>
-      <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{project.code}</p><h1 className="text-lg font-bold">{project.name}</h1><p className="text-sm">{project.service}</p><p className="mt-1 truncate text-xs text-muted-foreground">{report?.contact?.name ? `Contacto: ${report.contact.name}` : "Sin contacto"} · Responsable: {members.find((member) => member.userId === project.assignedUserId)?.name ?? "Sin asignar"} · {dateFmt(project.startDate)} – {dateFmt(project.endDate)}</p>{project.notas && <p className="mt-1 line-clamp-2 text-xs text-text-2">{project.notas}</p>}</div>
-      <Badge variant="outline">{typeLabel}</Badge>
-      <Badge variant={PROJECT_STATUS_BADGE[project.status] ?? "secondary"}>{PROJECT_STATUS_LABELS[project.status] ?? project.status}</Badge>
-      <Button variant="outline" size="sm" disabled={busy} onClick={() => void handleArchive(!project.archivedAt)}>
-        {project.archivedAt ? <ArchiveRestore className="mr-1.5 h-4 w-4" /> : <Archive className="mr-1.5 h-4 w-4" />}
-        {project.archivedAt ? "Desarchivar" : "Archivar"}
-      </Button>
-      <PdfActions url={`/api/projects/${projectId}/pdf`} filename={`${project.code}.pdf`} />
-      <Button onClick={() => setEditing(true)}>Editar proyecto</Button>
+    <header className="space-y-3 border-b px-4 py-3 sm:px-6">
+      {/* Las etiquetas van en el renglón del código, no junto al título: a su
+          lado le dejaban una columna de una palabra por línea en el teléfono. */}
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="icon" className="-ml-2 shrink-0" aria-label="Volver a proyectos" onClick={onBack}><ArrowLeft className="h-4 w-4" /></Button>
+        <p className="shrink-0 text-xs text-muted-foreground">{project.code}</p>
+        <div className="ml-auto flex min-w-0 flex-wrap justify-end gap-1.5">
+          <Badge variant="outline">{typeLabel}</Badge>
+          <Badge variant={PROJECT_STATUS_BADGE[project.status] ?? "secondary"}>{PROJECT_STATUS_LABELS[project.status] ?? project.status}</Badge>
+        </div>
+      </div>
+      <div className="min-w-0">
+        <h1 className="break-words text-lg font-bold leading-snug sm:text-xl">{project.name}</h1>
+        {project.service && <p className="text-sm">{project.service}</p>}
+        <p className="mt-1 break-words text-xs text-muted-foreground">{report?.contact?.name ? `Contacto: ${report.contact.name}` : "Sin contacto"} · Responsable: {members.find((member) => member.userId === project.assignedUserId)?.name ?? "Sin asignar"} · {dateFmt(project.startDate)} – {dateFmt(project.endDate)}</p>
+        {project.notas && <p className="mt-1 whitespace-pre-line break-words text-xs text-text-2">{project.notas}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={() => setEditing(true)}>Editar proyecto</Button>
+        <PdfActions url={`/api/projects/${projectId}/pdf`} filename={`${project.code}.pdf`} />
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => void handleArchive(!project.archivedAt)}>
+          {project.archivedAt ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+          {project.archivedAt ? "Desarchivar" : "Archivar"}
+        </Button>
+      </div>
     </header>
     <div className="space-y-6 p-4 sm:p-6">
       {notice && <p role="status">{notice}</p>}

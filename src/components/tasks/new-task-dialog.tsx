@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { TASK_STATES } from "@/lib/project-contract";
@@ -58,14 +59,14 @@ export function NewTaskDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
       <form
         onSubmit={(event) => void submit(event)}
         aria-label="Nueva tarea"
-        className="my-auto max-h-[85dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-xl border bg-card p-5 shadow-pop"
+        className="sheet my-auto max-h-[85dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-xl border bg-card p-5 shadow-pop"
         onClick={(event) => event.stopPropagation()}
       >
-        <h3 className="font-semibold">Nueva tarea</h3>
+        <h3 className="sheet-head font-semibold">Nueva tarea</h3>
 
         <label className="block text-sm">
           Proyecto
@@ -88,28 +89,38 @@ export function NewTaskDialog({
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <MemberPicker label="Responsable" emptyLabel="Sin asignar" members={members} value={assigneeId} onChange={setAssigneeId} />
-          <label className="block text-sm">
+          <div className="block text-sm">
             Prioridad
-            <select value={prioridad} onChange={(e) => setPrioridad(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2">
-              <option value="">Sin prioridad</option>
-              <option value="alta">Alta</option>
-              <option value="media">Media</option>
-              <option value="baja">Baja</option>
-            </select>
-          </label>
-          <label className="block text-sm">
+            <ChoiceField
+              label="Prioridad"
+              value={prioridad}
+              onChange={(next) => setPrioridad(next)}
+              options={[
+                { value: "", label: "Sin prioridad" },
+                { value: "alta", label: "Alta" },
+                { value: "media", label: "Media" },
+                { value: "baja", label: "Baja" },
+              ]}
+              className="mt-1 w-full rounded-md border bg-background p-2"
+            />
+          </div>
+          <div className="block text-sm">
             Estado
-            <select value={estado} onChange={(e) => setEstado(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2">
-              {Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
+            <ChoiceField
+              label="Estado"
+              value={estado}
+              onChange={(next) => setEstado(next)}
+              options={Object.entries(TASK_STATES).map(([value, label]) => ({ value, label }))}
+              className="mt-1 w-full rounded-md border bg-background p-2"
+            />
+          </div>
           <label className="block text-sm">
             Fecha límite
             <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1" />
           </label>
         </div>
         {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
-        <div className="flex justify-end gap-2 border-t pt-3">
+        <div className="sheet-foot flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button>
           <Button type="submit" disabled={!title.trim() || saving}>{saving ? "Guardando…" : "Crear tarea"}</Button>
         </div>

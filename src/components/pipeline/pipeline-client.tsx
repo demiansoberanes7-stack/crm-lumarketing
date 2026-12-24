@@ -5,8 +5,8 @@ import Link from "next/link";
 import {
   DndContext,
   DragOverlay,
+  MouseSensor,
   TouchSensor,
-  PointerSensor,
   useDraggable,
   useDroppable,
   useSensor,
@@ -44,6 +44,8 @@ import { PriorityBadge } from "./priority-picker";
 import { LeadDrawer } from "./lead-drawer";
 import { NewLeadDialog } from "./new-lead-dialog";
 import { NewPipelineDialog } from "./new-pipeline-dialog";
+import { PipelineMobile } from "./pipeline-mobile";
+import { useIsPhone } from "@/components/use-is-phone";
 import { PageHeader } from "@/components/page-header";
 import type { CrmMember } from "@/components/member-picker";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
@@ -156,7 +158,6 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [view, setView] = useState<"kanban" | "lista" | "forecast">("kanban");
-  const [mobileStageId, setMobileStageId] = useState<string | null>(null);
   const [advisorFilter, setAdvisorFilter] = useState("todos");
   const [advisors, setAdvisors] = useState<CrmMember[]>([]);
   const [sourceFilter, setSourceFilter] = useState("todos");
@@ -178,10 +179,12 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const pipelineItem = pipelineNoun.charAt(0).toUpperCase() + pipelineNoun.slice(1);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 5 } })
+    // Ratón y dedo por separado: con `PointerSensor`, deslizar el dedo para
+    // recorrer la lista levantaba la tarjeta en vez de desplazarla.
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } })
   );
-  const mobileStage = stages.find((stage) => stage.id === mobileStageId) ?? stages[0] ?? null;
+  const isPhone = useIsPhone();
 
   useEffect(() => {
     let alive = true;
@@ -442,82 +445,161 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     }
   }
 
+  function quitarSinSeguimiento() {
+    setOnlyUntouched(false);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("sinSeguimiento");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+
+  function limpiarFiltros() {
+    setQuery("");
+    setChannelFilter("all");
+    setDateFrom("");
+    setDateTo("");
+    setAdvisorFilter("todos");
+    setSourceFilter("todos");
+    setTicketFilter("todos");
+    setOnlyUntouched(false);
+    // Se quitan también de la URL: si no, al recargar volverían.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("search");
+    url.searchParams.delete("sinSeguimiento");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+
+  const hayFiltros = Boolean(
+    query || channelFilter !== "all" || dateFrom || dateTo || advisorFilter !== "todos" ||
+    sourceFilter !== "todos" || ticketFilter !== "todos" || onlyUntouched
+  );
+
+  const pipelineSelector = (
+    <div className="relative z-20" data-pipeline-selector>
+      <button
+        id="pipeline-selector"
+        type="button"
+        aria-label="Seleccionar pipeline"
+        aria-haspopup="menu"
+        aria-expanded={pipelineMenuOpen}
+        onClick={() => setPipelineMenuOpen((open) => !open)}
+        className="inline-flex h-10 min-w-[152px] max-w-full items-center justify-between gap-3 rounded-full border border-border-strong bg-card px-4 text-sm font-semibold text-foreground shadow-sm sm:h-8 sm:px-3 sm:text-xs transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft"
+      >
+        <span className="truncate">{pipelineLabel}</span>
+        <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", pipelineMenuOpen && "rotate-180")} aria-hidden />
+      </button>
+      {pipelineMenuOpen && (
+        <div role="menu" aria-label="Pipelines disponibles" className="absolute left-0 top-full z-20 mt-2 min-w-[240px] overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
+          {definitions.map((def) => {
+            const definitionLabel = displayPipelineDefinitionLabel(def, contactTypeLabels);
+            return (
+              <button
+                key={def.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={pipeline === def.key}
+                onClick={() => {
+                  seleccionarPipeline(def.key);
+                  setPipelineMenuOpen(false);
+                }}
+                className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-foreground hover:bg-accent"
+              >
+                <span className="truncate">{definitionLabel}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  {def.ownerUserId === userId && (
+                    <span className="text-[10px] font-medium text-brand-text">Tuyo</span>
+                  )}
+                  {pipeline === def.key && <Check className="h-4 w-4 text-success-text" aria-hidden />}
+                </span>
+              </button>
+            );
+          })}
+          {!definitionsReady && (
+            <p className="px-3 py-2 text-xs text-muted-foreground">Cargando pipelines…</p>
+          )}
+          {definitionsReady && definitions.length === 0 && (
+            <div className="px-3 py-2">
+              <p className="text-xs text-danger-text">
+                {definitionsError
+                  ? "No se pudieron cargar los pipelines."
+                  : "No hay pipelines visibles."}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setPipelineMenuOpen(false);
+                  void refreshDefinitions();
+                }}
+                className="mt-1 text-xs text-muted-foreground underline hover:text-foreground"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+          <p className="border-t px-3 py-2 text-[11px] text-muted-foreground">
+            {canManageTeam(role)
+              ? "Ves todos los pipelines de la organización."
+              : "Ves los pipelines del sistema y los que creas."}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+
+  const emptyBoard = loadFailed ? (
+    <LoadError
+      message="No se pudo leer el pipeline."
+      detail={`${loadFailureDetail || "El tablero no se pudo leer."} El detalle interno está en Configuración → Diagnóstico.`}
+      onRetry={() => void refetch()}
+    />
+  ) : (
+    <p className="p-6 text-xs text-text-3">
+      Esta organización aún no tiene etapas configuradas.
+    </p>
+  );
+
   return (
     <div className="flex h-full flex-col">
+      {isPhone ? (
+        <PipelineMobile
+          selector={pipelineSelector}
+          stages={stages}
+          leads={filteredLeads}
+          currency={currency}
+          stageDot={(stage) => stageStyle(stage).dot}
+          describe={(lead) => ({
+            source: sourceText(lead),
+            property: interestProperty(lead),
+            advisor: advisorOf(lead, advisors),
+            followUp: followUpState(lead),
+            followUpClass: INSIGHT_TONES[followUpTone(followUpState(lead))].chip,
+          })}
+          empty={emptyBoard}
+          filterNotice={
+            !hayFiltros
+              ? null
+              : query
+                ? `Buscando «${query}»`
+                : onlyUntouched
+                  ? "Solo sin actividad en 7 días o más"
+                  : "Hay filtros activos"
+          }
+          onClearFilters={limpiarFiltros}
+          canManage={canManageTeam(role)}
+          onAdd={() => setNuevoAbierto(true)}
+          onNewPipeline={() => setNuevoPipelineAbierto(true)}
+          onManageStages={() => setManaging(true)}
+          onOpen={(lead) => setAbiertoId(lead.id)}
+          onMoveStage={moverDesdeCajon}
+        />
+      ) : (
+      // Hasta que el navegador dice su tamaño, el teléfono no pinta los filtros.
+      <div className={cn("flex min-h-0 flex-1 flex-col", isPhone === null && "max-md:invisible")}>
       <PageHeader
         module="Comercial · Pipeline"
         title={`Pipeline Comercial de ${pipelineLabel}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative z-20" data-pipeline-selector>
-              <button
-                id="pipeline-selector"
-                type="button"
-                aria-label="Seleccionar pipeline"
-                aria-haspopup="menu"
-                aria-expanded={pipelineMenuOpen}
-                onClick={() => setPipelineMenuOpen((open) => !open)}
-                className="inline-flex h-8 min-w-[152px] items-center justify-between gap-3 rounded-full border border-border-strong bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition-colors hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft"
-              >
-                <span className="truncate">{pipelineLabel}</span>
-                <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", pipelineMenuOpen && "rotate-180")} aria-hidden />
-              </button>
-              {pipelineMenuOpen && (
-                <div role="menu" aria-label="Pipelines disponibles" className="absolute left-0 top-full z-20 mt-2 min-w-[240px] overflow-hidden rounded-xl border bg-card p-1 shadow-pop">
-                  {definitions.map((def) => {
-                    const definitionLabel = displayPipelineDefinitionLabel(def, contactTypeLabels);
-                    return (
-                      <button
-                        key={def.id}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={pipeline === def.key}
-                        onClick={() => {
-                          seleccionarPipeline(def.key);
-                          setPipelineMenuOpen(false);
-                        }}
-                        className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-foreground hover:bg-accent"
-                      >
-                        <span className="truncate">{definitionLabel}</span>
-                        <span className="flex shrink-0 items-center gap-2">
-                          {def.ownerUserId === userId && (
-                            <span className="text-[10px] font-medium text-brand-text">Tuyo</span>
-                          )}
-                          {pipeline === def.key && <Check className="h-4 w-4 text-success-text" aria-hidden />}
-                        </span>
-                      </button>
-                    );
-                  })}
-                  {!definitionsReady && (
-                    <p className="px-3 py-2 text-xs text-muted-foreground">Cargando pipelines…</p>
-                  )}
-                  {definitionsReady && definitions.length === 0 && (
-                    <div className="px-3 py-2">
-                      <p className="text-xs text-danger-text">
-                        {definitionsError
-                          ? "No se pudieron cargar los pipelines."
-                          : "No hay pipelines visibles."}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPipelineMenuOpen(false);
-                          void refreshDefinitions();
-                        }}
-                        className="mt-1 text-xs text-muted-foreground underline hover:text-foreground"
-                      >
-                        Reintentar
-                      </button>
-                    </div>
-                  )}
-                  <p className="border-t px-3 py-2 text-[11px] text-muted-foreground">
-                    {canManageTeam(role)
-                      ? "Ves todos los pipelines de la organización."
-                      : "Ves los pipelines del sistema y los que creas."}
-                  </p>
-                </div>
-              )}
-            </div>
+            {pipelineSelector}
             <div className="flex items-center gap-1" role="group" aria-label="Vista del pipeline">
               <Button
                 size="sm"
@@ -617,12 +699,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
         {onlyUntouched && (
           <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-border bg-subtle px-3 py-2 text-xs text-text-2">
             <span>Filtro activo: prospectos sin actividad en 7 días o más</span>
-            <button type="button" className="font-semibold underline" onClick={() => {
-              setOnlyUntouched(false);
-              const url = new URL(window.location.href);
-              url.searchParams.delete("sinSeguimiento");
-              window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-            }}>Quitar filtro</button>
+            <button type="button" className="font-semibold underline" onClick={quitarSinSeguimiento}>Quitar filtro</button>
           </div>
         )}
         {/* Barra de filtros: canal + fechas */}
@@ -650,9 +727,9 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} aria-label="Desde" className="h-8 w-36 text-xs" />
             <span className="text-xs text-muted-foreground">—</span>
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} aria-label="Hasta" className="h-8 w-36 text-xs" />
-            {(query || channelFilter !== "all" || dateFrom || dateTo || advisorFilter !== "todos" || sourceFilter !== "todos" || ticketFilter !== "todos" || onlyUntouched) && (
+            {hayFiltros && (
                <button
-                onClick={() => { setQuery(""); setChannelFilter("all"); setDateFrom(""); setDateTo(""); setAdvisorFilter("todos"); setSourceFilter("todos"); setTicketFilter("todos"); setOnlyUntouched(false); const url = new URL(window.location.href); url.searchParams.delete("sinSeguimiento"); window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`); }}
+                onClick={limpiarFiltros}
                 className="text-xs text-muted-foreground underline hover:text-foreground"
               >
                 Limpiar
@@ -663,7 +740,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
       </PageHeader>
 
       {/* En escritorio el tablero queda acotado a la ventana: las tarjetas
-          desplazan dentro de su etapa. En móvil se usa una etapa a la vez. */}
+          desplazan dentro de su etapa. En teléfono manda `PipelineMobile`. */}
       <div className={cn("flex min-h-0 flex-1 flex-col p-3 sm:p-4", view === "kanban" ? "overflow-hidden" : "overflow-auto")}>
       {view === "kanban" ? (
       <DndContext
@@ -671,44 +748,13 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
           onDragStart={onDragStart}
           onDragEnd={(e) => void onDragEnd(e)}
         >
-          <div className="mb-3 flex gap-2 overflow-x-auto pb-1 sm:hidden" role="tablist" aria-label="Etapas del pipeline">
-            {stages.map((stage) => {
-              const count = filteredLeads.filter((lead) => lead.stageId === stage.id).length;
-              const selected = (mobileStage?.id ?? stage.id) === stage.id;
-              return (
-                <button
-                  key={stage.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setMobileStageId(stage.id)}
-                  className={cn(
-                    "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3 text-xs font-semibold",
-                    selected ? "border-brand bg-brand-tint text-brand-text" : "border-border-strong bg-card text-text-2"
-                  )}
-                >
-                  {stage.name}<span className="rounded-full bg-background px-1.5 py-0.5 tabular-nums">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row sm:overflow-x-auto">
+          <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto">
             {stages.length === 0 ? (
-              loadFailed ? (
-                <LoadError
-                  message="No se pudo leer el pipeline."
-                  detail={`${loadFailureDetail || "El tablero no se pudo leer."} El detalle interno está en Configuración → Diagnóstico.`}
-                  onRetry={() => void refetch()}
-                />
-              ) : (
-                <p className="p-6 text-xs text-text-3">
-                  Esta organización aún no tiene etapas configuradas.
-                </p>
-              )
+              emptyBoard
             ) : stages.map((stage) => (
               <div
                 key={stage.id}
-                className={cn("min-h-0 min-w-0 flex-1 sm:flex-none sm:shrink-0", mobileStage?.id !== stage.id && "hidden sm:block")}
+                className="min-h-0 shrink-0"
               >
                 <StageColumn
                   stage={stage}
@@ -718,7 +764,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
                   leads={filteredLeads
                     .filter((l) => l.stageId === stage.id)
                     .sort((a, b) => a.position - b.position)}
-                  className="h-full min-h-0 w-full sm:w-64"
+                  className="h-full min-h-0 w-64"
                 />
               </div>
             ))}
@@ -782,6 +828,8 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
         </div>
       )}
       </div>
+      </div>
+      )}
 
       {managing && (
         <StageManager

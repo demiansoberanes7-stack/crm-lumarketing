@@ -120,7 +120,7 @@ function DraggableTask({ task, members, steps, onUpdated, onComplete, focusTaskI
           <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", detalles && "rotate-180")} />
         </div>
       </div>
-      {detalles && <div className="border-t p-3"><ul className="space-y-2"><TaskRow task={task} members={members} steps={steps} onUpdated={onUpdated} initialExpanded={task.id === focusTaskId} /></ul></div>}
+      {detalles && <div className="border-t p-3"><ul className="space-y-2"><TaskRow task={task} members={members} steps={steps} onUpdated={onUpdated} initialExpanded /></ul></div>}
     </div>
   );
 }
@@ -274,10 +274,11 @@ export function ProjectTaskBoard({ projectId, steps, tasks, members, focusTaskId
             <p className="rounded-2xl border bg-card p-6 text-center text-xs text-muted-foreground">Sin tareas en esta etapa.</p>
           )}
         </div>
-        <div className="pointer-events-none sticky bottom-3 z-10 flex justify-center px-4">
-          <div className="pointer-events-auto flex w-full max-w-sm items-center justify-between rounded-full bg-surface-bright px-4 py-2 text-card-foreground shadow-lg ring-1 ring-border">
-            <span className="text-xs text-muted-foreground">{tasks.length} tareas · {activa === SIN_ETAPA ? "Sin etapa" : etapas.find((e) => e.key === activa)?.label}</span>
-            <a href="#nueva-tarea" className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg">
+        {/* En el flujo y no pegada: flotando tapaba la tarea que se leía. */}
+        <div className="px-4">
+          <div className="flex items-center justify-between gap-3 border-t pt-3">
+            <span className="min-w-0 text-xs text-muted-foreground">{tasks.length} {tasks.length === 1 ? "tarea" : "tareas"} en el proyecto</span>
+            <a href="#nueva-tarea" className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-fg">
               <Plus className="h-3.5 w-3.5" /> Nueva tarea
             </a>
           </div>

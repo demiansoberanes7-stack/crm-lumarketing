@@ -84,7 +84,7 @@ export function NewPipelineDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-label="Nuevo pipeline"
@@ -92,9 +92,9 @@ export function NewPipelineDialog({
     >
       <form
         onSubmit={(event) => void submit(event)}
-        className="my-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-lg border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop"
+        className="sheet my-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-lg border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop"
       >
-        <div className="flex items-center justify-between">
+        <div className="sheet-head flex items-center justify-between">
           <h3 className="font-semibold">Nuevo pipeline</h3>
           <button
             type="button"
@@ -153,7 +153,7 @@ export function NewPipelineDialog({
           </p>
         )}
 
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="sheet-foot mt-5 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>

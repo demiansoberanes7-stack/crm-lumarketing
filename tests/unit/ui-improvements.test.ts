@@ -52,7 +52,7 @@ describe("Mejoras de UI y auditoría", () => {
     const service = read("src", "server", "contacts.ts");
     const migration = read("drizzle", "0103_customer_status_task_archive.sql");
     for (const status of ["activo", "pausado", "cerrado", "perdido"]) {
-      expect(contacts).toContain(`value="${status}"`);
+      expect(contacts).toContain(`{ value: "${status}"`);
       expect(route).toContain(`"${status}"`);
     }
     expect(contacts).toContain('htmlFor="edit-priority"');
@@ -159,7 +159,9 @@ describe("Mejoras de UI y auditoría", () => {
     const segmentos = read("src", "components", "segmentos", "segmentos-client.tsx");
     expect(inicio).toContain("/api/copilot/conversations");
     expect(inicio).toContain("Nueva conversación");
-    expect(inicio).toContain("Analizar");
+    expect(inicio).toContain("¿En qué estás pensando hoy?");
+    expect(inicio).not.toContain("Ver historial");
+    expect(inicio).not.toContain("SUGGESTIONS");
     expect(flows).toContain("Arrastra la salida");
     expect(flows).toContain("Configurar nodo");
     expect(copiloto).toContain('redirect("/inicio")');

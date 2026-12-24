@@ -4,8 +4,10 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { EditableField } from "@/components/ui/editable-field";
 import { Label } from "@/components/ui/label";
-import { Trash2, X } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { ChevronDown, Pencil, Trash2, X } from "lucide-react";
 import { zonedInputToUtc } from "@/lib/caltodo";
 import { webHref } from "@/lib/safe-url";
 import { hhmm } from "@/lib/agenda/view-model";
@@ -15,7 +17,7 @@ import { ContactPicker } from "@/components/contact-picker";
 import { MemberPicker } from "@/components/member-picker";
 
 /**
- * El panel de una cita: primero se lee, luego se edita.
+ * El panel de una cita: cada dato se lee y se corrige en el mismo renglón.
  *
  * Las operaciones pasan por las acciones del contenedor: `onAct` para el PATCH
  * de edición/estado y `onDelete` para retirar la cita. El contenedor refresca
@@ -50,46 +52,24 @@ export function BookingDetail({
   onClose: () => void;
 }) {
   const isBlock = booking.kind === "block";
-  const [title, setTitle] = useState(booking.title ?? "");
-  const [contactId, setContactId] = useState(booking.contact?.id ?? null);
-  const [userId, setUserId] = useState(booking.userId);
-  const [location, setLocation] = useState(booking.location ?? "");
-  const [duration, setDuration] = useState(booking.durationMinutes);
-  const [notes, setNotes] = useState(booking.notes ?? "");
+  const maxDuration = isBlock ? 1440 : 600;
   const [rescheduling, setRescheduling] = useState(false);
   const [customDay, setCustomDay] = useState("");
   const [customStart, setCustomStart] = useState("");
   const [moveError, setMoveError] = useState<string | null>(null);
-
-  const dirty =
-    title !== (booking.title ?? "") ||
-    contactId !== (booking.contact?.id ?? null) ||
-    userId !== booking.userId ||
-    location !== (booking.location ?? "") ||
-    duration !== booking.durationMinutes ||
-    notes !== (booking.notes ?? "");
 
   // Se ofrecen TODOS los huecos del rango visible, no solo los de otro día: el
   // que ya no esté libre lo dirá el servidor, y ese mensaje es más útil que un
   // filtrado hecho aquí con la zona del navegador.
   const nearSlots = slots.filter((s) => s.startUtc !== booking.scheduledAtUtc);
 
-  async function saveFields() {
-    const ok = await onAct({
-      action: "update",
-      title: title.trim() || null,
-      contactId,
-      userId,
-      location: location.trim() || null,
-      notes: notes.trim() || null,
-      durationMinutes: duration,
-    });
-    if (ok) setRescheduling(false);
-  }
+  // Solo viaja el dato que se tocó: corregir una nota jamás debe re-validar el
+  // hueco ni pisar lo que otra persona cambió mientras tanto.
+  const update = (fields: Record<string, unknown>) => onAct({ action: "update", ...fields });
 
   async function moveUtc(startUtc: string) {
     setMoveError(null);
-    await onAct({ action: "reschedule", startUtc });
+    if (await onAct({ action: "reschedule", startUtc })) setRescheduling(false);
   }
 
   // La hora se lee en la ZONA DEL CALENDARIO, igual que en el alta: si se
@@ -107,14 +87,24 @@ export function BookingDetail({
   return (
     <aside className="space-y-4 p-4 sm:p-5">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold">
-            {booking.title ?? (isBlock ? "Bloqueo" : "Cita")}
-          </h3>
-          <p className="text-xs text-text-3">
-            {booking.weekday} {booking.date} · {booking.time} –{" "}
-            {hhmm(booking.endMinutes)} · {booking.durationMinutes} min
-          </p>
+        <div className="min-w-0 flex-1">
+          {isBlock ? (
+            <h3 className="break-words text-base font-semibold">{booking.title ?? "Bloqueo"}</h3>
+          ) : (
+            <EditableField
+              label="Motivo"
+              hideLabel
+              value={booking.title ?? ""}
+              display={<h3 className="text-base font-semibold leading-snug">{booking.title ?? "Cita"}</h3>}
+              disabled={busy}
+              error={error}
+              onSave={(title) => update({ title: title.trim() || null })}
+            >
+              {(draft, setDraft) => (
+                <Textarea aria-label="Motivo" rows={2} maxLength={255} value={draft} onChange={(e) => setDraft(e.target.value)} />
+              )}
+            </EditableField>
+          )}
         </div>
         <Button size="icon" variant="ghost" onClick={onClose} aria-label="Cerrar">
           <X className="h-4 w-4" />
@@ -143,153 +133,28 @@ export function BookingDetail({
         )}
       </div>
 
-      <dl className="space-y-1 text-sm">
-        {!isBlock && (
-          <Row label="Contacto">
-            {booking.contact?.name || "Sin contacto"}
-          </Row>
-        )}
-        <Row label="Responsable">{booking.assigneeName ?? "Sin asignar"}</Row>
-        <Row label="Lugar o modalidad">{booking.location ?? "Sin indicar"}</Row>
-        {booking.meetingLink && (
-          <Row label="Enlace">
-            <a
-              href={webHref(booking.meetingLink) ?? undefined}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="text-brand-text hover:underline"
+      <div className="space-y-3 border-t pt-3">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium text-text-2">Fecha y hora</p>
+            <p className="text-sm">
+              {booking.weekday} {booking.date} · {booking.time} – {hhmm(booking.endMinutes)}
+            </p>
+          </div>
+          {booking.status === "agendada" && (
+            <button
+              type="button"
+              disabled={busy}
+              aria-label="Reagendar"
+              title="Reagendar"
+              aria-expanded={rescheduling}
+              onClick={() => setRescheduling((r) => !r)}
+              className="-my-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
-              Unirse a la reunión
-            </a>
-          </Row>
-        )}
-        {booking.notes && <Row label="Notas">{booking.notes}</Row>}
-      </dl>
-
-      {/* Editar lo que la cita es, sin mover su instante. `update` existe justo
-          para esto: corregir una nota jamás debe re-validar el hueco. */}
-      <div className="space-y-2 border-t pt-3">
-        <div className="grid gap-2 sm:grid-cols-2">
-          {!isBlock && (
-            <ContactPicker
-              value={contactId}
-              selectedContact={booking.contact ? { ...booking.contact, phone: null } : null}
-              onChange={(id) => setContactId(id)}
-            />
+              {rescheduling ? <X className="h-4 w-4" aria-hidden /> : <Pencil className="h-4 w-4" strokeWidth={1.8} aria-hidden />}
+            </button>
           )}
-          <MemberPicker
-            id="det-assignee"
-            value={userId}
-            onChange={setUserId}
-            label="Responsable"
-          />
-          <div className="space-y-1">
-            <Label htmlFor="det-title">Motivo</Label>
-            <Input
-              id="det-title"
-              value={title}
-              maxLength={255}
-              disabled={isBlock}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="det-loc">Lugar o modalidad</Label>
-            <Input
-              id="det-loc"
-              value={location}
-              maxLength={255}
-              onChange={(e) => setLocation(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="det-dur">Duración (min)</Label>
-            <Input
-              id="det-dur"
-              type="number"
-              min={5}
-              max={600}
-              step={5}
-              value={duration}
-              onChange={(e) => setDuration(Number(e.target.value) || 0)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="det-notes">Notas</Label>
-            <Input
-              id="det-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
         </div>
-        <Button size="sm" onClick={() => void saveFields()} disabled={busy || !dirty}>
-          {busy ? "Guardando…" : "Guardar cambios"}
-        </Button>
-        {!dirty && (
-          <p className="text-xs text-text-3">
-            Nada por guardar: cambia un campo y vuelve a intentar.
-          </p>
-        )}
-      </div>
-
-      {booking.linkPending && booking.status !== "cancelada" && (
-        <div className="space-y-2 rounded-sm bg-subtle p-2">
-          <p className="text-sm text-text-2">
-            Esta cita quedó sin enlace: el proveedor no respondió.
-          </p>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => void onAct({ action: "retry_link" })}
-          >
-            Reintentar enlace
-          </Button>
-        </div>
-      )}
-
-      {booking.status === "agendada" && (
-        <div className="flex flex-wrap gap-2 border-t pt-3">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => setRescheduling((r) => !r)}
-          >
-            {rescheduling ? "Cancelar reagendamiento" : "Reagendar"}
-          </Button>
-          {!isBlock && (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void onAct({ action: "status", status: "realizada" })}
-              >
-                Realizada
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void onAct({ action: "status", status: "no_show" })}
-              >
-                No asistió
-              </Button>
-            </>
-          )}
-          <Button
-            size="sm"
-            variant="destructive"
-            disabled={busy}
-            onClick={() => void onAct({ action: "cancel" })}
-          >
-            {isBlock ? "Quitar bloqueo" : "Cancelar"}
-          </Button>
-        </div>
-      )}
-
       {rescheduling && (
         <div className="space-y-2 rounded-sm bg-subtle p-2">
           <p className="text-xs text-text-3">
@@ -347,34 +212,153 @@ export function BookingDetail({
           {moveError && <p className="text-xs text-danger">{moveError}</p>}
         </div>
       )}
-
-      <div className="flex justify-end border-t pt-3">
-        <Button
-          size="sm"
-          variant="destructive"
+        <EditableField
+          label="Duración"
+          value={booking.durationMinutes}
+          display={`${booking.durationMinutes} min`}
           disabled={busy}
-          onClick={() => {
-            const item = isBlock ? "bloqueo" : "cita";
-            if (window.confirm(`¿Eliminar definitivamente esta ${item}? Esta acción no se puede deshacer.`)) {
-              void onDelete();
-            }
-          }}
+          error={error}
+          validate={(minutes) =>
+            Number.isInteger(minutes) && minutes >= 5 && minutes <= maxDuration
+              ? null
+              : `Escribe entre 5 y ${maxDuration} minutos.`
+          }
+          onSave={(durationMinutes) => update({ durationMinutes })}
         >
-          <Trash2 className="mr-1.5 h-4 w-4" />
-          {isBlock ? "Eliminar bloqueo" : "Eliminar cita"}
-        </Button>
+          {(draft, setDraft) => (
+            <Input
+              aria-label="Duración en minutos"
+              type="number"
+              min={5}
+              max={maxDuration}
+              value={draft || ""}
+              onChange={(e) => setDraft(Number(e.target.value) || 0)}
+            />
+          )}
+        </EditableField>
+        {!isBlock && (
+          <EditableField
+            label="Contacto"
+            value={booking.contact?.id ?? null}
+            display={booking.contact?.name || "Sin contacto"}
+            disabled={busy}
+            error={error}
+            onSave={(contactId) => update({ contactId })}
+          >
+            {(draft, setDraft) => (
+              <ContactPicker
+                value={draft}
+                selectedContact={booking.contact ? { ...booking.contact, phone: null } : null}
+                onChange={(id) => setDraft(id)}
+              />
+            )}
+          </EditableField>
+        )}
+        <EditableField
+          label="Responsable"
+          value={booking.userId}
+          display={booking.assigneeName ?? "Sin asignar"}
+          disabled={busy}
+          error={error}
+          onSave={(userId) => update({ userId })}
+        >
+          {(draft, setDraft) => <MemberPicker label="Elige a la persona" value={draft} onChange={setDraft} />}
+        </EditableField>
+        <EditableField
+          label="Lugar o modalidad"
+          value={booking.location ?? ""}
+          display={booking.location ?? "Sin indicar"}
+          disabled={busy}
+          error={error}
+          onSave={(location) => update({ location: location.trim() || null })}
+        >
+          {(draft, setDraft) => (
+            <Input aria-label="Lugar o modalidad" maxLength={255} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          )}
+        </EditableField>
+        {booking.meetingLink && (
+          <div>
+            <p className="text-xs font-medium text-text-2">Enlace</p>
+            <a
+              href={webHref(booking.meetingLink) ?? undefined}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="text-sm text-brand-text hover:underline"
+            >
+              Unirse a la reunión
+            </a>
+          </div>
+        )}
+        <EditableField
+          label="Notas"
+          value={booking.notes ?? ""}
+          display={<span className="whitespace-pre-wrap">{booking.notes ?? "Sin notas"}</span>}
+          disabled={busy}
+          error={error}
+          onSave={(notes) => update({ notes: notes.trim() || null })}
+        >
+          {(draft, setDraft) => (
+            <Textarea aria-label="Notas" rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          )}
+        </EditableField>
       </div>
-    </aside>
-  );
-}
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex gap-2">
-      <dt className="w-36 shrink-0 text-xs uppercase tracking-wide text-text-3">
-        {label}
-      </dt>
-      <dd className="min-w-0 flex-1 break-words">{children}</dd>
-    </div>
+      {booking.linkPending && booking.status !== "cancelada" && (
+        <div className="space-y-2 rounded-sm bg-subtle p-2">
+          <p className="text-sm text-text-2">
+            Esta cita quedó sin enlace: el proveedor no respondió.
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => void onAct({ action: "retry_link" })}
+          >
+            Reintentar enlace
+          </Button>
+        </div>
+      )}
+
+      {/* Lo que no es un dato de la cita sino su desenlace. Plegado: se usa una
+          vez por cita y no debe competir con lo que se viene a leer. */}
+      <details className="group border-t pt-1">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm text-text-2 [&::-webkit-details-marker]:hidden">
+          Más acciones
+          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="flex flex-wrap gap-2 pb-1 pt-1">
+          {booking.status === "agendada" && !isBlock && (
+            <>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void onAct({ action: "status", status: "realizada" })}>
+                Realizada
+              </Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void onAct({ action: "status", status: "no_show" })}>
+                No asistió
+              </Button>
+            </>
+          )}
+          {booking.status === "agendada" && (
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void onAct({ action: "cancel" })}>
+              {isBlock ? "Quitar bloqueo" : "Cancelar cita"}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-danger-text"
+            disabled={busy}
+            onClick={() => {
+              const item = isBlock ? "bloqueo" : "cita";
+              if (window.confirm(`¿Eliminar definitivamente esta ${item}? Esta acción no se puede deshacer.`)) {
+                void onDelete();
+              }
+            }}
+          >
+            <Trash2 className="h-4 w-4" />
+            {isBlock ? "Eliminar bloqueo" : "Eliminar cita"}
+          </Button>
+        </div>
+      </details>
+    </aside>
   );
 }
