@@ -10,6 +10,7 @@ import type {
 } from "@/lib/project-templates";
 import {
   bigint,
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -999,6 +1000,11 @@ export const booking = pgTable(
       () => contact.id,
       { onDelete: "set null" }
     ),
+    /** Proveedor vinculado; excluyente con `contactId`. */
+    supplierId: varchar("supplier_id", { length: 255 }).references(
+      (): AnyPgColumn => supplier.id,
+      { onDelete: "set null" }
+    ),
     projectId: varchar("project_id", { length: 255 }).references(
       () => project.id,
       { onDelete: "set null" }
@@ -1445,6 +1451,11 @@ export const project = pgTable(
       () => contact.id,
       { onDelete: "set null" }
     ),
+    /** Proveedor vinculado; excluyente con `contactId`. */
+    supplierId: varchar("supplier_id", { length: 255 }).references(
+      (): AnyPgColumn => supplier.id,
+      { onDelete: "set null" }
+    ),
     service: varchar("service", { length: 100 }),
     estado: varchar("estado", { length: 20 })
       .notNull()
@@ -1561,6 +1572,15 @@ export const projectTask = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     projectId: varchar("project_id", { length: 255 }).references(
       () => project.id,
+      { onDelete: "set null" }
+    ),
+    contactId: varchar("contact_id", { length: 255 }).references(
+      () => contact.id,
+      { onDelete: "set null" }
+    ),
+    /** Proveedor vinculado; excluyente con `contactId`. */
+    supplierId: varchar("supplier_id", { length: 255 }).references(
+      (): AnyPgColumn => supplier.id,
       { onDelete: "set null" }
     ),
     /** Etapa del expediente (project_step.stepKey) a la que pertenece la tarea. */
@@ -2320,6 +2340,11 @@ export const rentalContract = pgTable(
       () => contact.id,
       { onDelete: "set null" }
     ),
+    /** Proveedor vinculado; excluyente con `contactId`. */
+    supplierId: varchar("supplier_id", { length: 255 }).references(
+      (): AnyPgColumn => supplier.id,
+      { onDelete: "set null" }
+    ),
     tenantName: varchar("tenant_name", { length: 255 }).notNull(),
     monthlyRent: money("monthly_rent").notNull(),
     deposit: money("deposit").notNull().default(0),
@@ -2450,6 +2475,11 @@ export const charge = pgTable(
       () => contact.id,
       { onDelete: "set null" }
     ),
+    /** Proveedor vinculado; excluyente con `contactId`. */
+    supplierId: varchar("supplier_id", { length: 255 }).references(
+      (): AnyPgColumn => supplier.id,
+      { onDelete: "set null" }
+    ),
     concept: varchar("concept", { length: 255 }).notNull(),
     totalAmount:   money("total_amount").notNull().default(0),
     paidAmount:   money("paid_amount").notNull().default(0),
@@ -2482,6 +2512,11 @@ export const payment = pgTable(
     ),
     contactId: varchar("contact_id", { length: 255 }).references(
       () => contact.id,
+      { onDelete: "set null" }
+    ),
+    /** Proveedor vinculado; excluyente con `contactId`. */
+    supplierId: varchar("supplier_id", { length: 255 }).references(
+      (): AnyPgColumn => supplier.id,
       { onDelete: "set null" }
     ),
     fecha: timestamp("fecha").notNull().defaultNow(),

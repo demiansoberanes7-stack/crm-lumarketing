@@ -1051,6 +1051,13 @@
       "when": 1798700000008,
       "tag": "0151_contact_type",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1798700000009,
+      "tag": "0152_party_supplier",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { createTaskSchema, updateTaskSchema } from "@/lib/project-contract";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
+import { partyName } from "@/server/party";
 import { validateProjectMember } from "./members";
 import { validateTaskStep } from "./service";
 import { ProjectError } from "./errors";
@@ -20,9 +21,11 @@ export async function listAllTasks(organizationId: string, filters: { projectId?
   if (filters.assigneeId) conditions.push(eq(schema.projectTask.assigneeId, filters.assigneeId));
   if (filters.estado) conditions.push(eq(schema.projectTask.estado, filters.estado));
   if (!filters.includeArchived) conditions.push(isNull(schema.projectTask.archivedAt));
-  return getDb().select({ ...getTableColumns(schema.projectTask), projectName: schema.project.name, assigneeName: schema.user.name })
+  return getDb().select({ ...getTableColumns(schema.projectTask), projectName: schema.project.name, assigneeName: schema.user.name, contactName: partyName() })
     .from(schema.projectTask).leftJoin(schema.project, eq(schema.project.id, schema.projectTask.projectId))
     .leftJoin(schema.user, eq(schema.user.id, schema.projectTask.assigneeId))
+    .leftJoin(schema.contact, and(eq(schema.contact.id, schema.projectTask.contactId), eq(schema.contact.organizationId, organizationId)))
+    .leftJoin(schema.supplier, and(eq(schema.supplier.id, schema.projectTask.supplierId), eq(schema.supplier.organizationId, organizationId)))
     .where(and(...conditions)).orderBy(desc(schema.projectTask.createdAt));
 }
 
@@ -79,6 +82,8 @@ export async function createStandaloneTask(
     title: input.title,
     description: input.description ?? null,
     assigneeId: input.assigneeId ?? null,
+    contactId: input.contactId ?? null,
+    supplierId: input.contactId ? null : input.supplierId ?? null,
     priority: input.prioridad ?? null,
     estado: input.estado ?? "pendiente",
     dueDate: input.dueDate ? new Date(input.dueDate) : null,
@@ -107,6 +112,8 @@ export async function updateTask(organizationId: string, projectId: string | nul
   const { prioridad, dueDate, startAt, endAt, archived, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({
     ...fields,
+    // Contacto y proveedor se excluyen: elegir uno suelta al otro.
+    ...(fields.contactId ? { supplierId: null } : fields.supplierId ? { contactId: null } : {}),
     priority: prioridad,
     archivedAt: archived === undefined ? undefined : archived ? new Date() : null,
     dueDate: dueDate === undefined ? undefined : dueDate === null ? null : new Date(dueDate),

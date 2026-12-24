@@ -51,6 +51,7 @@ export type BookingDto = {
   /** Minutos desde la medianoche de ese día. `endMinutes` pasa de 1440 si cruza. */
   startMinutes: number;
   endMinutes: number;
+  /** Con quién es: un contacto o un proveedor (`lib/party` los distingue por el id). */
   contact: { id: string; name: string } | null;
   conversationId: string | null;
   /** Motivo escrito por quien creó la cita; null ⇒ «Cita». */

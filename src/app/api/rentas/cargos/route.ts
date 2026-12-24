@@ -2,6 +2,7 @@ import { advisorId, canAccess, contactExists } from "@/server/auth/advisor-scope
 import { z } from "zod";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, parseBody, withAuth } from "@/lib/api";
+import { partyError } from "@/server/party";
 import { createRentalCharge } from "@/server/rentas/service";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 const schema = z.object({
   contractId: z.string().nullable().optional(),
   contactId: z.string().nullable().optional(),
+  supplierId: z.string().nullable().optional(),
   concept: z.string().trim().min(1).max(255),
   amount: z.number().int().positive(),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Usa YYYY-MM-DD"),
@@ -21,8 +23,12 @@ export const POST = withAuth(async (session, req: Request) => {
     { label: "El concepto", value: body.data.concept, max: PDF_TEXT_LIMITS.financeConcept },
   ]);
   if (tooLong) return apiError(422, "text_too_long", tooLong);
+  const invalid = await partyError(session, body.data);
+  if (invalid) return invalid;
   if (advisorId(session)) {
-    const { contractId, contactId } = body.data;
+    const { contractId, contactId, supplierId } = body.data;
+    // Un cobro suelto a un proveedor no tiene responsable: el asesor no volvería a verlo.
+    if (supplierId && !contractId) return apiError(422, "supplier_charge", "Para un proveedor elige «Cada mes», o pide a administración que registre el cobro único.");
     const allowed = contractId
       ? await canAccess(session, "rental", contractId)
       : Boolean(contactId) && await contactExists(session, contactId!);
@@ -32,6 +38,7 @@ export const POST = withAuth(async (session, req: Request) => {
     organizationId: session.organizationId,
     contractId: body.data.contractId ?? null,
     contactId: body.data.contactId ?? null,
+    supplierId: body.data.supplierId ?? null,
     concept: body.data.concept,
     totalAmount: body.data.amount,
     dueDate: new Date(`${body.data.dueDate}T12:00:00.000Z`),

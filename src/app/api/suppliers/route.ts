@@ -5,6 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import { likeContains } from "@/lib/db/like";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { nameOrPhoneSearch } from "@/server/name-search";
 import { serializeSupplier } from "@/server/suppliers";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export const GET = withAuth(async (session, req: Request) => {
   const admin = isAdministrator(session.role);
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
+  const byName = url.searchParams.get("by") === "name";
   const category = url.searchParams.get("category")?.trim() ?? "";
   const rating = url.searchParams.get("rating")?.trim() ?? "";
   const showArchived = admin && url.searchParams.get("archived") === "1";
@@ -27,7 +29,10 @@ export const GET = withAuth(async (session, req: Request) => {
     conditions.push(isNull(schema.supplier.archivedAt));
   }
 
-  if (q) {
+  if (q && byName) {
+    const named = nameOrPhoneSearch([schema.supplier.name, schema.supplier.tradeName], schema.supplier.phone, q);
+    if (named) conditions.push(named);
+  } else if (q) {
     // Los comodines del término se escapan: buscar «100%» no debe devolver
     // todos los proveedores, y `?q=%` no debe barrer la tabla.
     const pattern = likeContains(q);
@@ -63,7 +68,7 @@ export const GET = withAuth(async (session, req: Request) => {
     .orderBy(desc(schema.supplier.updatedAt))
     .limit(200);
 
-  return Response.json({ suppliers: rows.map((row) => serializeSupplier(row, admin)) });
+  return Response.json({ suppliers: rows.map((row) => serializeSupplier(row, admin)), canManage: admin });
 });
 
 const createSchema = z.object({

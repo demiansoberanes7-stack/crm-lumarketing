@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { ContactPicker } from "@/components/contact-picker";
+import { partyFields, partyId } from "@/lib/party";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +24,7 @@ function localDateTimeValue(value: string | null | undefined): string {
 export type Task = {
   id: string; projectId: string | null; projectName: string | null; title: string; description: string | null;
   estado: keyof typeof TASK_STATES; assigneeId: string | null; assigneeName: string | null;
+  contactId?: string | null; supplierId?: string | null; contactName?: string | null;
   priority: string | null; dueDate: string | null;
   startAt: string | null; endAt: string | null;
   stepKey: string | null;
@@ -44,6 +47,7 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [party, setParty] = useState<string | null>(null);
   const [estado, setEstado] = useState<Task["estado"]>("no_empezado");
   const [prioridad, setPrioridad] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -64,6 +68,7 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
           title,
           description: description || null,
           assigneeId,
+          ...partyFields(party),
           estado,
           prioridad: prioridad || null,
           dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null,
@@ -72,7 +77,7 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
           stepKey: stepKey || null,
         }),
       });
-      setTitle(""); setDescription(""); setDueDate(""); setStartAt(""); setEndAt("");
+      setTitle(""); setDescription(""); setParty(null); setDueDate(""); setStartAt(""); setEndAt("");
       onSaved();
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar la tarea"); }
     finally { setBusy(false); }
@@ -81,6 +86,7 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
       <legend className="mb-2 font-semibold">Nueva tarea</legend>
       <label className="block text-sm">Título<LimitedInput required limit={PDF_TEXT_LIMITS.taskTitle} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
       <label className="block text-sm">Descripción<LimitedTextarea limit={PDF_TEXT_LIMITS.taskDescription} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      <ContactPicker label="Contacto (opcional)" value={party} onChange={setParty} disabled={busy} />
       <div className="grid gap-3 sm:grid-cols-2">
         <MemberPicker value={assigneeId} onChange={setAssigneeId} members={members} />
         <div className="block text-sm">Estado<ChoiceField
@@ -191,6 +197,10 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
         <EditableField label="Responsable" value={task.assigneeId} display={task.assigneeName ?? "Sin asignar"} disabled={busy}
           onSave={(assigneeId) => save({ assigneeId })}>
           {(draft, setDraft) => <MemberPicker label="Elige a la persona" members={members} value={draft} onChange={setDraft} />}
+        </EditableField>
+        <EditableField label="Contacto" value={partyId({ contactId: task.contactId ?? null, supplierId: task.supplierId })} display={task.contactName ?? "Sin contacto"} disabled={busy}
+          onSave={(id) => save(partyFields(id))}>
+          {(draft, setDraft) => <ContactPicker label="Elige con quién es" value={draft} selectedContact={draft ? { id: draft, name: task.contactName ?? null } : null} onChange={setDraft} />}
         </EditableField>
         <EditableField label="Prioridad" value={task.priority ?? ""} disabled={busy}
           display={<span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${priorityTone}`}>{task.priority ?? "Sin prioridad"}</span>}

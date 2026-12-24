@@ -28,6 +28,7 @@ import { taskRequest } from "@/components/tasks/api";
 import { cn } from "@/lib/utils";
 import type { ProjectTemplateDetail, ProjectTemplateSummary } from "@/lib/project-templates";
 import { ContactPicker } from "@/components/contact-picker";
+import { partyFields } from "@/lib/party";
 
 /**
  * Selector de plantilla de proyecto: punto de entrada de "Nuevo proyecto".
@@ -124,7 +125,7 @@ export function ProjectTypePicker({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name: projectName,
-          contactId: contactId || undefined,
+          ...partyFields(contactId),
           notas: notes.trim() || undefined,
         }),
       });
@@ -282,8 +283,7 @@ export function ProjectTypePicker({
               placeholder="Escribe el nombre del proyecto"
             />
             <div className="mt-2">
-              <p className="mb-1.5 text-sm font-medium">Cliente (opcional)</p>
-              <ContactPicker value={contactId} onChange={setContactId} />
+              <ContactPicker label="Contacto (opcional)" value={contactId} onChange={setContactId} />
             </div>
             <div className="mt-2">
               <Label htmlFor="np-notes">Descripción (opcional)</Label>

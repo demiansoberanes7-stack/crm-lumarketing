@@ -2,6 +2,7 @@ import { withOwnRecord } from "@/server/auth/advisor-scope";
 import { parseBody } from "@/lib/api";
 import { updateTaskSchema } from "@/lib/project-contract";
 import { deleteTask, updateTask } from "@/server/projects/tasks";
+import { partyError } from "@/server/party";
 import { projectErrorResponse } from "@/server/projects/errors";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,8 @@ export const PATCH = withOwnRecord("task", "Tarea no encontrada", async (session
   const { id } = await ctx.params;
   const body = await parseBody(req, updateTaskSchema);
   if (!body.ok) return body.response;
+  const invalid = await partyError(session, body.data);
+  if (invalid) return invalid;
   try {
     const task = await updateTask(session.organizationId, null, id, body.data);
     return Response.json({ ok: true, task });

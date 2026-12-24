@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, FileSignature, Save, Trash2, UserRound } from "lucide-react";
+import { Download, FileSignature, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ContactPicker, PEOPLE_KINDS } from "@/components/contact-picker";
 import { Input } from "@/components/ui/input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
@@ -203,8 +204,6 @@ const CLAVE_FORMULARIO: Record<string, keyof Formulario> = {
 const ESTADOS_CIVILES = ["Soltera", "Casada", "Divorciada", "Viuda", "Soltero", "Casado", "Divorciado", "Viudo"];
 
 export function ContratosClient({ organizationId }: { organizationId: string }) {
-  const [contactos, setContactos] = useState<Contacto[]>([]);
-  const [busqueda, setBusqueda] = useState("");
   const [form, setForm] = useState<Formulario>(VACIO);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [descargando, setDescargando] = useState(false);
@@ -230,7 +229,6 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
 
   useEffect(() => {
     cargarGuardados();
-    void fetch("/api/contacts").then((r) => r.ok ? r.json() : null).then((d: { contacts?: Contacto[] } | null) => setContactos(d?.contacts ?? [])).catch(() => {});
     void fetch("/api/settings/business").then((r) => r.ok ? r.json() : null).then((d: { settings?: Empresa } | null) => {
       const empresa = d?.settings;
       if (!empresa) return;
@@ -247,6 +245,13 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
 
   function actualizar(campo: keyof Formulario, valor: string) {
     setForm((actual) => ({ ...actual, [campo]: valor }));
+  }
+
+  async function elegirContactoPorId(id: string) {
+    const res = await fetch(`/api/contacts/${id}`).catch(() => null);
+    const data = res?.ok ? await res.json().catch(() => null) as { contact?: Contacto } | null : null;
+    if (data?.contact) elegirContacto(data.contact);
+    else setMensaje("No se pudieron cargar los datos del cliente. Intenta de nuevo.");
   }
 
   function elegirContacto(contacto: Contacto) {
@@ -412,10 +417,6 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
     );
   }
 
-  const filtrados = contactos.filter((contacto) =>
-    !busqueda.trim() || `${contacto.name} ${contacto.phone ?? ""}`.toLowerCase().includes(busqueda.trim().toLowerCase())
-  );
-
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -480,17 +481,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
           <CardContent className="space-y-4">
             {plantilla === "corretaje" && <div className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground">1 · Selecciona al cliente</p>
-              <Input aria-label="Buscar cliente" placeholder="Buscar cliente…" value={busqueda} onChange={(event) => setBusqueda(event.target.value)} />
-              <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-1">
-                {filtrados.slice(0, 30).map((contacto) => (
-                  <button key={contacto.id} type="button" onClick={() => elegirContacto(contacto)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent">
-                    <UserRound className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{contacto.name}</span>
-                    <span className="ml-auto truncate text-xs text-muted-foreground">{contacto.phone ?? ""}</span>
-                  </button>
-                ))}
-                {filtrados.length === 0 && <p className="p-2 text-xs text-muted-foreground">Sin clientes que coincidan.</p>}
-              </div>
+              <ContactPicker label="Cliente" kinds={PEOPLE_KINDS} defaultKind="cliente" value={contactoId} onChange={(id) => { if (id) void elegirContactoPorId(id); else setContactoId(null); }} />
             </div>}
 
             {plantilla === "colaboracion" ? (

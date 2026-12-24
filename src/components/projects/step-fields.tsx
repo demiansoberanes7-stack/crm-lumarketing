@@ -3,7 +3,7 @@
 import { Input } from "@/components/ui/input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { Label } from "@/components/ui/label";
-import { ContactPicker } from "@/components/contact-picker";
+import { ContactPicker, PEOPLE_KINDS } from "@/components/contact-picker";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { fieldTextLimit, type ProjectFieldDef, type ProjectStepDef } from "@/lib/project-types";
 
@@ -190,6 +190,9 @@ function FieldControl({
         <ContactPicker
           value={typeof value === "string" ? value : null}
           onChange={(v) => onChange(v)}
+          label={field.label}
+          kinds={PEOPLE_KINDS}
+          disabled={disabled}
         />
       );
     case "member":

@@ -23,7 +23,7 @@ import {
 } from "@/lib/project-types";
 
 interface Project {
-  id: string; contactId: string | null; notas: string | null; code: string; name: string;
+  id: string; contactId: string | null; supplierId?: string | null; notas: string | null; code: string; name: string;
   projectType: string; projectTypeLabel?: string | null; status: ProjectStatus; avance: number; prioridad: string | null; riesgo: string | null;
   service: string | null; assignedUserId: string | null; stageId: string | null; currentStageIndex: number;
   startDate: string | null; endDate: string | null; archivedAt: string | null;
@@ -31,6 +31,7 @@ interface Project {
 }
 interface Report {
   contact: { id: string; name: string | null; phone: string | null } | null;
+  supplier: { id: string; name: string } | null;
   stageHistory: { id: string; fromStageName: string | null; toStageName: string; source: string; createdAt: string }[];
 }
 interface StepView {
@@ -154,7 +155,7 @@ export function ProjectDetail({
       <div className="min-w-0">
         <h1 className="break-words text-lg font-bold leading-snug sm:text-xl">{project.name}</h1>
         {project.service && <p className="text-sm">{project.service}</p>}
-        <p className="mt-1 break-words text-xs text-muted-foreground">{report?.contact?.name ? `Contacto: ${report.contact.name}` : "Sin contacto"} · Responsable: {members.find((member) => member.userId === project.assignedUserId)?.name ?? "Sin asignar"} · {dateFmt(project.startDate)} – {dateFmt(project.endDate)}</p>
+        <p className="mt-1 break-words text-xs text-muted-foreground">{report?.contact?.name ? `Contacto: ${report.contact.name}` : report?.supplier ? `Proveedor: ${report.supplier.name}` : "Sin contacto"} · Responsable: {members.find((member) => member.userId === project.assignedUserId)?.name ?? "Sin asignar"} · {dateFmt(project.startDate)} – {dateFmt(project.endDate)}</p>
         {project.notas && <p className="mt-1 whitespace-pre-line break-words text-xs text-text-2">{project.notas}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">

@@ -46,6 +46,7 @@ export function TasksClient() {
         t.estado,
         TASK_STATES[t.estado],
         t.assigneeName,
+        t.contactName,
         t.assigneeId,
         t.priority,
         t.dueDate,
