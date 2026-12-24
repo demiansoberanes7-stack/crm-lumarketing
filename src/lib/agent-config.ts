@@ -42,7 +42,7 @@ export const AGENT_RULE_OPTIONS: {
   {
     key: "moveStageOnIntent",
     title: "Mover la etapa ante intención de compra",
-    description: "Aplicar las palabras clave configuradas y mover el lead cuando exprese intención clara de compra.",
+    description: "Aplicar las palabras clave configuradas y avanzar el lead cuando exprese intención clara de compra. Nunca lo regresa de etapa; ganarlo o perderlo solo ocurre con una palabra clave tuya.",
   },
   {
     key: "strictKnowledgeBase",

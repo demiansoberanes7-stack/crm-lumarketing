@@ -8,7 +8,7 @@ import { filterAgentFichaToConfiguredFields, normalizeAgentRules } from "@/lib/a
 import { ensurePipelineSchema } from "@/server/leads/pipeline-schema";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { moveLeadToStage as moveLeadThroughHistory } from "@/server/leads/stage-history";
-import { getEnv, isAiConfigured } from "@/lib/env";
+import { isAiConfigured } from "@/lib/env";
 import { chatJson, resolveAiConfig, type ChatMessage } from "@/lib/ai";
 import { publish } from "@/server/events/bus";
 import { isWindowOpenFor } from "@/server/inbox/window";
@@ -27,7 +27,7 @@ import {
 } from "@/server/ai/actions";
 import { isChannelAiDisabled } from "@/server/ai/channel-policy";
 import { formatAgentReply, fitsChannel } from "@/server/ai/reply-format";
-import { matchesHandoffIntent, matchesPipelineKeyword } from "@/server/ai/handoff";
+import { matchesHandoffIntent, matchPipelineKeywords } from "@/server/ai/handoff";
 import { buildAgentSystemPrompt } from "@/server/ai/prompts";
 import { renderInventoryResults, searchInventory } from "@/server/ai/inventory";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -36,32 +36,6 @@ import { bookSlot, offerSlots } from "@/server/agenda/agent";
 import { getOffers, mapaDeHuecosParaModelo } from "@/server/agenda/offers";
 import { getBusinessSettings } from "@/server/business-settings";
 import { upsertFicha } from "@/server/bot/ficha";
-
-/**
- * Turno del agente (FR-021..FR-025).
- *
- * Coalesce + lock in-process por conversación: ráfagas de mensajes → UNA
- * respuesta; nunca dos turnos simultáneos; lo que llega durante un turno
- * re-encola exactamente un turno más. Suficiente para el monolito de una
- * instancia (sin colas externas — Constitución II).
- */
-
-type CoalesceEntry = {
-  timer: ReturnType<typeof setTimeout> | null;
-  running: boolean;
-  pending: boolean;
-};
-
-const globalForAgent = globalThis as unknown as {
-  __agentCoalesce?: Map<string, CoalesceEntry>;
-};
-
-function coalesceMap(): Map<string, CoalesceEntry> {
-  if (!globalForAgent.__agentCoalesce) {
-    globalForAgent.__agentCoalesce = new Map();
-  }
-  return globalForAgent.__agentCoalesce;
-}
 
 /**
  * TODO silencio se reporta. Un turno que no responde sin dejar rastro es
@@ -79,51 +53,10 @@ function silentTurn(
   );
 }
 
-/** Punto de entrada con debounce (mensajes entrantes reales). */
-export function scheduleAgentTurn(conversationId: string): void {
-  const map = coalesceMap();
-  const entry = map.get(conversationId) ?? {
-    timer: null,
-    running: false,
-    pending: false,
-  };
-  map.set(conversationId, entry);
-
-  if (entry.running) {
-    entry.pending = true; // se re-encola al terminar el turno actual
-    return;
-  }
-  if (entry.timer) clearTimeout(entry.timer);
-  const delay = getEnv().AGENT_COALESCE_MS;
-  entry.timer = setTimeout(() => {
-    entry.timer = null;
-    void executeTurn(conversationId);
-  }, delay);
-}
-
-async function executeTurn(conversationId: string): Promise<void> {
-  const map = coalesceMap();
-  const entry = map.get(conversationId);
-  if (!entry || entry.running) return;
-  entry.running = true;
-  try {
-    await runAgentTurn(conversationId);
-  } catch (err) {
-    console.error("[agente] turno falló:", err);
-  } finally {
-    entry.running = false;
-    if (entry.pending) {
-      entry.pending = false;
-      void executeTurn(conversationId);
-    } else {
-      map.delete(conversationId);
-    }
-  }
-}
-
 /**
- * Ejecuta UN turno del agente ahora (el Laboratorio lo llama directo, con
- * debounce 0 y sin pasar por el coalesce).
+ * Ejecuta UN turno del agente ahora (FR-021..FR-025). La cola durable
+ * (`queue.ts`) agrupa las ráfagas y garantiza un solo turno por conversación;
+ * el Laboratorio lo llama directo.
  */
 export async function runAgentTurn(conversationId: string): Promise<void> {
   const db = getDb();
@@ -257,10 +190,20 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
     return;
   }
 
+  // Todo lo que el cliente escribió desde la última respuesta: en una ráfaga
+  // ("quiero un asesor" + "gracias") la petición no siempre va al final.
+  const lastReplyIndex = history.findLastIndex((m) => m.direction === "out");
+  const pendingText = history
+    .slice(lastReplyIndex + 1)
+    .map((m) => m.text?.trim())
+    .filter(Boolean)
+    .join(". ") || lastInbound.text;
+
   // Patrón de respaldo ANTES del LLM (FR-022).
-  if (agentRules.handoffOnRequest && lastInbound.text && matchesHandoffIntent(lastInbound.text)) {
-    silentTurn(conversationId, organizationId, "handoff_patron_previo");
+  if (agentRules.handoffOnRequest && pendingText && matchesHandoffIntent(pendingText)) {
+    // Primero la marca: si el envío falla, un humano ya la tiene en su bandeja.
     await applyHandoff(conversationId, organizationId, "cliente");
+    await deliverReply(conversation, agentPhrase(profile, "handoff"));
     return;
   }
 
@@ -276,37 +219,59 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
     .orderBy(asc(schema.catalogProduct.name));
   await ensureCatalogFichaSchema();
   await ensurePipelineSchema();
-  const stages = await db
-    .select({ id: schema.pipelineStage.id, name: schema.pipelineStage.name })
+  const allStages = await db
+    .select({
+      id: schema.pipelineStage.id,
+      name: schema.pipelineStage.name,
+      kind: schema.pipelineStage.kind,
+      position: schema.pipelineStage.position,
+      pipeline: schema.pipelineStage.pipeline,
+    })
     .from(schema.pipelineStage)
-    .where(
-      and(
-        eq(schema.pipelineStage.organizationId, organizationId),
-        eq(schema.pipelineStage.pipeline, "prospectos")
-      )
-    )
+    .where(eq(schema.pipelineStage.organizationId, organizationId))
     .orderBy(asc(schema.pipelineStage.position));
+  // Las etapas son las del pipeline donde ESTÁ el lead. Ofrecer siempre las de
+  // prospectos sacaba de su tablero a los leads de Clientes o de un pipeline
+  // propio en cuanto el agente los movía.
+  const currentStageId = allStages.length > 0
+    ? (await primaryLead(organizationId, conversation.contactId))?.stageId
+    : undefined;
+  const currentStage = allStages.find((stage) => stage.id === currentStageId) ?? null;
+  const stages = allStages.filter(
+    (stage) => stage.pipeline === (currentStage?.pipeline ?? "prospectos")
+  );
+  // El agente solo avanza: un "hola" no regresa a la primera columna una cita
+  // agendada, y una venta cerrada o perdida solo la reabre una persona.
+  const canAdvanceTo = (stage: (typeof stages)[number]) =>
+    !currentStage ||
+    (currentStage.kind !== "won" &&
+      currentStage.kind !== "lost" &&
+      stage.position > currentStage.position);
 
   // Pipeline keywords: si el mensaje contiene una keyword configurada,
-  // mover directamente a la etapa sin pasar por el LLM.
+  // mover directamente a la etapa sin pasar por el LLM. Gana la primera regla
+  // que de verdad mueve el lead.
   let keywordStageMoved: string | null = null;
-  if (agentRules.moveStageOnIntent && lastInbound.text && profile.pipelineKeywords) {
-    const targetStage = matchesPipelineKeyword(lastInbound.text, profile.pipelineKeywords);
-    if (targetStage) {
-      const stage = resolveStage(targetStage, stages);
-      if (stage) {
-        await moveLeadToStage(organizationId, conversation.contactId, stage.id);
-        keywordStageMoved = stage.name;
-        publish(organizationId, {
-          type: "conversation.updated",
-          data: { conversation: { id: conversationId } },
-        });
-        // El atajo también debe la espera y el emoji configurados: antes los
-        // saltaba, así que «Espera máxima» solo funcionaba en las respuestas
-        // que pasaban por el modelo.
-      }
+  if (agentRules.moveStageOnIntent && pendingText) {
+    for (const rule of matchPipelineKeywords(pendingText, profile.pipelineKeywords)) {
+      const stage = resolveStage(rule.stage, stages);
+      if (!stage || !canAdvanceTo(stage)) continue;
+      const moved = await moveLeadToStage(organizationId, conversation.contactId, stage, {
+        keyword: rule.keyword,
+        canCreate: !conversation.isTest,
+      });
+      if (!moved) continue;
+      keywordStageMoved = stage.name;
+      publish(organizationId, {
+        type: "conversation.updated",
+        data: { conversation: { id: conversationId } },
+      });
+      break;
     }
   }
+  // Cerrar una venta o darla por perdida exige una regla escrita por el dueño:
+  // el modelo solo propone etapas abiertas.
+  const modelStages = stages.filter((stage) => stage.kind !== "won" && stage.kind !== "lost");
 
   const agenda = agendaEnabled();
 
@@ -351,7 +316,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
         profile,
         kb,
         catalog,
-        stages,
+        stages: modelStages,
         agenda,
         businessHours,
         businessName: business.companyName,
@@ -378,6 +343,17 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
         }]
       : []),
   ];
+
+  // La reacción va ANTES de pensar la respuesta: es la señal de "ya te leí".
+  // Decorativa: si el canal no admite reacciones, el turno sigue igual.
+  if (profile.reactWithEmoji && !conversation.isTest) {
+    await reactToInbound({
+      conversationId,
+      organizationId,
+      messageId: lastInbound.waMessageId ?? lastInbound.providerMessageId,
+      emoji: "👍",
+    });
+  }
 
   /**
    * Consulta de inventario en dos fases: el modelo pide una búsqueda, el
@@ -461,17 +437,6 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
     action = { ...action, ficha: undefined };
   }
 
-  // Zorro Tech — la espera humana y la reacción con emoji, justo antes de
-  // contestar. Viven en un helper porque las dos son costumbres de TODA
-  // respuesta, no solo de la que sale del modelo.
-  if (action.action !== "none") {
-    await observeEtiquette(
-      conversation,
-      profile,
-      lastInbound.waMessageId ?? lastInbound.providerMessageId
-    );
-  }
-
   // 015 — Agenda. Un fallo del motor degrada el turno (el agente responde sin
   // agendar), nunca lo tumba: quedarse callado es peor que no agendar.
   if (action.action === "offer_slots" || action.action === "book_slot") {
@@ -508,15 +473,19 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
   }
 
   if (action.action === "move_stage") {
-    const stage = resolveStage(action.stage, stages);
+    const stage = resolveStage(action.stage, modelStages);
     if (!stage) {
       action = degradeAction(action);
     } else {
-      await moveLeadToStage(organizationId, conversation.contactId, stage.id);
-      publish(organizationId, {
-        type: "conversation.updated",
-        data: { conversation: { id: conversationId } },
-      });
+      if (canAdvanceTo(stage) && !keywordStageMoved) {
+        await moveLeadToStage(organizationId, conversation.contactId, stage, {
+          canCreate: !conversation.isTest,
+        });
+        publish(organizationId, {
+          type: "conversation.updated",
+          data: { conversation: { id: conversationId } },
+        });
+      }
       // El seguimiento automático de etapa no vive aquí: lo decide la regla
       // con su propio trigger (`stage_change`, ver `automation-events.ts`), y
       // este gancho exigía el nombre literal "Cotizado", que ninguna etapa
@@ -558,7 +527,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
       if (atendida) return;
       await deliverReply(
         conversation,
-        profile.greeting?.trim() || "¡Hola! Gracias por escribir. ¿En qué te puedo ayudar?"
+        profile.greeting?.trim() || agentPhrase(profile, "greeting")
       );
       return;
     }
@@ -801,8 +770,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
       // se quedaba mudo mientras la conversación pasaba a un humano.
       await deliverReply(
         conversation,
-        action.farewell?.trim() ||
-          "Te paso con una persona de nuestro equipo para continuar tu atención por aquí."
+        action.farewell?.trim() || agentPhrase(profile, "handoff")
       );
       await applyHandoff(conversationId, organizationId, "modelo");
       return;
@@ -813,31 +781,26 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
 type Conversation = typeof schema.conversation.$inferSelect;
 type AgentProfileRow = typeof schema.agentProfile.$inferSelect;
 
-/**
- * Las dos costumbres que Ajustes → Agente configura antes de cada respuesta:
- * la espera «humana» (`maxResponseWaitSeconds`) y la reacción con emoji.
- * Decorativas ambas: si el canal no admite reacciones, `reactToInbound` no hace
- * nada y el turno sigue. El Laboratorio no espera — evalúa el modelo.
- */
-async function observeEtiquette(
-  conversation: Conversation,
-  profile: AgentProfileRow,
-  inboundMessageId: string | null
-): Promise<void> {
-  if (conversation.isTest) return;
-  if (profile.maxResponseWaitSeconds > 0) {
-    await new Promise((resolve) =>
-      setTimeout(resolve, profile.maxResponseWaitSeconds * 1000)
-    );
-  }
-  if (profile.reactWithEmoji) {
-    await reactToInbound({
-      conversationId: conversation.id,
-      organizationId: conversation.organizationId,
-      messageId: inboundMessageId,
-      emoji: "👍",
-    });
-  }
+/** Frases que el sistema dice por el agente cuando el modelo no escribe ninguna. */
+const AGENT_PHRASES = {
+  greeting: {
+    es: "¡Hola! Gracias por escribir. ¿En qué te puedo ayudar?",
+    en: "Hi! Thanks for your message. How can I help you?",
+    pt: "Olá! Obrigado pela mensagem. Como posso ajudar?",
+    fr: "Bonjour ! Merci pour votre message. Comment puis-je vous aider ?",
+  },
+  handoff: {
+    es: "Te paso con una persona de nuestro equipo para continuar tu atención por aquí.",
+    en: "I'm passing you to someone on our team, who will continue helping you here.",
+    pt: "Vou passar você para uma pessoa da nossa equipe, que continuará o atendimento por aqui.",
+    fr: "Je vous mets en relation avec une personne de notre équipe, qui prendra la suite ici.",
+  },
+} as const;
+
+/** En el idioma fijado en Ajustes; en automático, el de respaldo. */
+function agentPhrase(profile: AgentProfileRow, key: keyof typeof AGENT_PHRASES): string {
+  const phrases: Record<string, string> = AGENT_PHRASES[key];
+  return phrases[profile.responseLanguage] ?? phrases[profile.fallbackLanguage] ?? AGENT_PHRASES[key].es;
 }
 
 /** Entrega la respuesta: envío real o persistencia sandbox (is_test). */
@@ -987,14 +950,9 @@ export async function applyHandoff(
   });
 }
 
-async function moveLeadToStage(
-  organizationId: string,
-  contactId: string,
-  stageId: string
-): Promise<void> {
-  const db = getDb();
-  const rows = await db
-    .select({ id: schema.lead.id })
+async function primaryLead(organizationId: string, contactId: string) {
+  const rows = await getDb()
+    .select({ id: schema.lead.id, stageId: schema.lead.stageId })
     .from(schema.lead)
     .where(
       scoped(
@@ -1006,22 +964,58 @@ async function moveLeadToStage(
     )
     .orderBy(desc(schema.lead.isPrimary), descNullsLast(schema.lead.lastActivityAt))
     .limit(1);
-  const leadId = rows[0]?.id;
-  if (!leadId) return;
+  return rows[0] ?? null;
+}
+
+/**
+ * Escribir no mete a nadie al Pipeline, pero una regla que manda mover sí: sin
+ * esto, las palabras clave no hacían nada con ningún contacto nuevo. Si alguien
+ * del equipo ya quitó su tarjeta del tablero, se respeta.
+ */
+async function openLead(organizationId: string, contactId: string) {
+  const [removed] = await getDb()
+    .select({ id: schema.lead.id })
+    .from(schema.lead)
+    .where(scoped(schema.lead.organizationId, organizationId, eq(schema.lead.contactId, contactId)))
+    .limit(1);
+  if (removed) return null;
+  const { createLeadForContact } = await import("@/server/inbox/lead-activity");
+  const created = await createLeadForContact({
+    organizationId,
+    contactId,
+    source: "bot",
+    at: new Date(),
+  });
+  return created && !("blocked" in created) ? created : null;
+}
+
+/** Devuelve si el lead quedó en la etapa: la puerta puede rechazar el movimiento. */
+async function moveLeadToStage(
+  organizationId: string,
+  contactId: string,
+  stage: { id: string; kind: string },
+  { keyword, canCreate }: { keyword?: string; canCreate: boolean }
+): Promise<boolean> {
+  const lead = await primaryLead(organizationId, contactId)
+    ?? (canCreate && stage.kind !== "lost" ? await openLead(organizationId, contactId) : null);
+  if (!lead) return false;
 
   // Por la puerta única: el agente mueve tarjetas igual que el dueño, y su
   // movimiento tiene que quedar en la bitácora o el embudo mentirá sobre
   // quién hizo avanzar cada lead.
-  await moveLeadThroughHistory({
+  const result = await moveLeadThroughHistory({
     organizationId,
-    leadId,
-    toStageId: stageId,
+    leadId: lead.id,
+    toStageId: stage.id,
     source: "bot",
     extra: { lastActivityAt: new Date() },
-    // El agente no clasifica pérdidas: si su etapa destino resultara ser la
-    // perdida, la puerta lo rechaza y el lead se queda donde está — mejor eso
-    // que un motivo inventado.
+    // A una etapa perdida solo se llega por una regla del dueño, y el motivo
+    // registrado es exactamente ese: qué frase la activó.
+    ...(stage.kind === "lost" && keyword
+      ? { lossReason: "otro" as const, lossNote: `Palabra clave del agente: "${keyword}"` }
+      : {}),
   });
+  return result.ok;
 }
 
 async function appendLeadNote(

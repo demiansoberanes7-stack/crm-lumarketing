@@ -119,7 +119,8 @@ function queueTurn(
     [{ id: "msg_1", direction: "in", text: "¿Tienen ramos?", createdAt: inboundAt }],
     [],
     [products[0] ?? product()],
-    [{ id: "stg_1", name: "Nuevo" }],
+    [{ id: "stg_1", name: "Nuevo", kind: "open", position: 0, pipeline: "prospectos" }],
+    [{ id: "ld_1", stageId: "stg_1" }], // el lead y su etapa actual
     [],
     products
   );

@@ -623,9 +623,9 @@ El agente utiliza un adaptador compatible con OpenRouter (un solo límite LLM po
 
 ### Pipeline del Agente (`src/server/ai/pipeline.ts`)
 
-#### `scheduleAgentTurn(conversationId)`
-- Punto de entrada con debounce (configurable via `AGENT_COALESCE_MS`, default 6000ms)
-- Coalesce: si llega otro mensaje mientras se procesa, se reprograma
+#### `maybeRunAgentTurn(conversationId)` (`trigger.ts` + `queue.ts`)
+- Encola el turno con la «Espera máxima» de Configuración → Agente, contada desde el primer mensaje de la ráfaga
+- Lo que llega mientras el turno corre pide exactamente un turno más
 
 #### `runAgentTurn(conversationId)`
 1. Carga conversación y verifica config de IA
@@ -1658,7 +1658,6 @@ MEDIA_DIR=/data/media
 ### Agent
 
 ```bash
-AGENT_COALESCE_MS=6000
 ```
 
 ---

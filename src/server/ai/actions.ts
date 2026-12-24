@@ -106,10 +106,10 @@ export type AgentActionType = z.infer<typeof AgentAction>;
  * Resuelve el nombre de etapa devuelto por el modelo contra las etapas reales
  * de la organización (exacto → lower-case). Sin match: degradar a reply/none.
  */
-export function resolveStage(
+export function resolveStage<Stage extends { id: string; name: string }>(
   requested: string,
-  stages: { id: string; name: string }[]
-): { id: string; name: string } | null {
+  stages: Stage[]
+): Stage | null {
   const exact = stages.find((s) => s.name === requested.trim());
   if (exact) return exact;
   const lower = requested.trim().toLowerCase();

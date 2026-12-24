@@ -87,7 +87,8 @@ function queueTurn(
     [{ id: "msg_1", direction: "in", text: "Quiero una cotización de dos servicios", createdAt: inboundAt }],
     [],
     [baseProduct],
-    [{ id: "stg_1", name: "Nuevo" }],
+    [{ id: "stg_1", name: "Nuevo", kind: "open", position: 0, pipeline: "prospectos" }],
+    [{ id: "ld_1", stageId: "stg_1" }], // el lead y su etapa actual
     [], // datos de empresa (el nombre va ahora en el system prompt)
     ...(options.extras ?? []),
     options.quoteProducts ?? [baseProduct]
