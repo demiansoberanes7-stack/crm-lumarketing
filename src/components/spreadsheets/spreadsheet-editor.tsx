@@ -3,9 +3,9 @@
 import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import "./sheet-grid.css";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, Eye, FileSpreadsheet, Loader2, Search, Table2, Users } from "lucide-react";
+import { ArrowLeft, Download, Eye, FileSpreadsheet, Loader2, MoreVertical, Redo2, Search, Table2, Type, Undo2, Users } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { csvBlob, escapeCsvCell } from "@/lib/csv";
@@ -13,11 +13,13 @@ import type { FunctionTable } from "@/lib/spreadsheet/engine";
 import { SHEET_LIMITS, VISIBILITIES, VISIBILITY_LABELS, type SpreadsheetContent, type SpreadsheetFile, type SpreadsheetVisibility } from "@/lib/spreadsheet/model";
 import { cn } from "@/lib/utils";
 import { call, download } from "./api";
+import { CellBar } from "./cell-bar";
 import { ColumnDialog, CommentDialog } from "./dialogs";
 import type { Jss } from "./jss";
 import { Menu, MenuItem } from "./menu";
 import { SheetTabs } from "./sheet-tabs";
 import { Toolbar } from "./toolbar";
+import { usePhone } from "./use-phone";
 import { Workbook, type SelectionInfo } from "./workbook";
 
 type SaveState = "saved" | "dirty" | "saving" | "error";
@@ -29,6 +31,8 @@ export function SpreadsheetEditor({ id }: { id: string }) {
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const workbook = useRef<Workbook | null>(null);
+  const cellField = useRef<HTMLTextAreaElement>(null);
+  const phone = usePhone();
   const functions = useRef<FunctionTable>({});
   const [file, setFile] = useState<SpreadsheetFile | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -39,6 +43,7 @@ export function SpreadsheetEditor({ id }: { id: string }) {
   const [info, setInfo] = useState<SelectionInfo | null>(null);
   const [notice, setNotice] = useState("");
   const [dialog, setDialog] = useState<"comment" | "column" | null>(null);
+  const [formatting, setFormatting] = useState(false);
   const [searching, setSearching] = useState(false);
   const [state, setState] = useState<SaveState>("saved");
   const [saveError, setSaveError] = useState("");
@@ -108,7 +113,7 @@ export function SpreadsheetEditor({ id }: { id: string }) {
       const refresh = () => { if (opened) setView({ tabs: opened.tabs, active: opened.active, freeze: opened.freeze, filters: opened.filters }); };
       opened = new Workbook(container, structuredClone(file.content), jss.default as unknown as Jss, functions.current, file.canEdit, {
         change: touched, sheets: refresh, select: setInfo, notice: setNotice, save: () => void save(),
-        editComment: () => setDialog("comment"), editColumn: () => setDialog("column"),
+        editComment: () => setDialog("comment"), editColumn: () => setDialog("column"), editCell: () => cellField.current?.focus({ preventScroll: true }),
       });
       workbook.current = opened;
       refresh();
@@ -166,23 +171,44 @@ export function SpreadsheetEditor({ id }: { id: string }) {
 
   const editable = !!file?.canEdit;
   const book = ready ? workbook.current : null;
-  return <div data-no-guide className="flex h-full flex-col">
-    <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-b bg-background px-2 py-2 sm:px-4">
-      <Button variant="ghost" size="icon" title="Volver a Hojas de cálculo" aria-label="Volver a Hojas de cálculo" onClick={() => void save().finally(() => router.push("/hojas"))}><ArrowLeft className="h-4 w-4" /></Button>
-      <input aria-label="Nombre del archivo" value={name} maxLength={SHEET_LIMITS.name} readOnly={!editable} onChange={(event) => { setName(event.target.value); saving.current.name = event.target.value; touched(); }}
-        className="h-9 min-w-0 flex-1 truncate rounded-lg border border-transparent bg-transparent px-2 text-base font-semibold hover:border-border focus:border-border-strong focus:outline-none sm:max-w-md" />
-      {file && <span role="status" className={cn("text-xs max-sm:order-last max-sm:w-full max-sm:pl-2", state === "error" ? "text-danger-text" : "text-text-2")}>
-        {!editable ? <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" />Solo lectura</span> : state === "saving" ? "Guardando…" : state === "dirty" ? "Cambios sin guardar" : state === "error" ? `No se guardó. ${conflict ? "" : saveError}` : "Guardado"}
-        {state === "error" && !conflict && <button type="button" className="ml-1 underline" onClick={() => void save()}>Reintentar</button>}
-      </span>}
-      <div className="ml-auto flex items-center gap-1">
-        <Button variant="ghost" size="icon" aria-label="Buscar en la hoja" title="Buscar en la hoja" aria-pressed={searching} onClick={() => { if (searching) workbook.current?.search(""); setSearching(!searching); }}><Search className="h-4 w-4" /></Button>
-        {file?.canManage && <Menu label="Compartir" width={260} icon={<><Users className="h-4 w-4" /><span className="max-sm:hidden">{visibility === "private" ? "Compartir" : "Compartido"}</span></>}>{(close) => VISIBILITIES.map((option) =>
-          <MenuItem key={option} checked={option === visibility} onClick={() => { close(); void share(option); }}>{VISIBILITY_LABELS[option]}</MenuItem>)}</Menu>}
-        <Menu label="Descargar" disabled={!ready} width={250} icon={<><Download className="h-4 w-4" /><span className="max-sm:hidden">Descargar</span></>}>{(close) => <>
-          <MenuItem onClick={() => { close(); void exportXlsx(); }}><FileSpreadsheet className="h-4 w-4" />Excel, con fórmulas (.xlsx)</MenuItem>
-          <MenuItem onClick={() => { close(); exportCsv(); }}><Table2 className="h-4 w-4" />Solo esta hoja (.csv)</MenuItem>
-        </>}</Menu>
+  const bar = book && <CellBar info={info} editable={editable} phone={phone} field={cellField} onCommit={(cell, value) => book.setValue(cell, value)} onNext={() => book.selectNext()}
+    onDone={() => { if (phone) cellField.current?.blur(); else book.focus(); }} />;
+  const visibilityItems = (close: () => void) => VISIBILITIES.map((option) =>
+    <MenuItem key={option} checked={option === visibility} onClick={() => { close(); void share(option); }}>{VISIBILITY_LABELS[option]}</MenuItem>);
+  const downloadItems = (close: () => void) => <>
+    <MenuItem onClick={() => { close(); void exportXlsx(); }}><FileSpreadsheet className="h-4 w-4" />Excel, con fórmulas (.xlsx)</MenuItem>
+    <MenuItem onClick={() => { close(); exportCsv(); }}><Table2 className="h-4 w-4" />Solo esta hoja (.csv)</MenuItem>
+  </>;
+  const toggleSearch = () => { if (searching) workbook.current?.search(""); setSearching(!searching); };
+  const status = !editable ? "Solo lectura" : state === "saving" ? "Guardando…" : state === "dirty" ? "Cambios sin guardar" : state === "error" ? `No se guardó. ${conflict ? "" : saveError}` : "Guardado";
+  return <div data-no-guide className="flex h-full flex-col overflow-hidden">
+    <header className="flex shrink-0 items-center gap-1 border-b bg-background px-2 py-1.5 group-data-[keyboard=true]/shell:hidden sm:gap-2 sm:px-4 sm:py-2">
+      <Button variant="ghost" size="icon" className="shrink-0" title="Volver a Hojas de cálculo" aria-label="Volver a Hojas de cálculo" onClick={() => void save().finally(() => router.push("/hojas"))}><ArrowLeft className="h-4 w-4" /></Button>
+      <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-2">
+        <input aria-label="Nombre del archivo" value={name} maxLength={SHEET_LIMITS.name} readOnly={!editable} onChange={(event) => { setName(event.target.value); saving.current.name = event.target.value; touched(); }}
+          className="h-7 min-w-0 truncate rounded-lg border border-transparent bg-transparent px-1.5 text-base font-semibold hover:border-border focus:border-border-strong focus:outline-none sm:h-9 sm:max-w-md sm:flex-1 sm:px-2" />
+        {file && <span role="status" className={cn("truncate pl-2 text-xs", state === "error" ? "text-danger-text" : "text-text-2")}>
+          {!editable && <Eye className="mr-1 inline h-3.5 w-3.5" />}{status}
+          {state === "error" && !conflict && <button type="button" className="ml-1 underline" onClick={() => void save()}>Reintentar</button>}
+        </span>}
+      </div>
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+        {phone ? <>
+          {book && editable && <>
+            <PhoneButton label="Deshacer" onClick={() => book.undo()}><Undo2 className="h-5 w-5" /></PhoneButton>
+            <PhoneButton label="Rehacer" onClick={() => book.redo()}><Redo2 className="h-5 w-5" /></PhoneButton>
+            <PhoneButton label="Formato" pressed={formatting} onClick={() => setFormatting(!formatting)}><Type className="h-5 w-5" /></PhoneButton>
+          </>}
+          <Menu label="Más opciones" disabled={!ready} width={270} className="h-10 w-10 justify-center px-0" icon={<MoreVertical className="h-5 w-5" />}>{(close) => <>
+            <MenuItem onClick={() => { close(); toggleSearch(); }}><Search className="h-4 w-4" />{searching ? "Quitar búsqueda" : "Buscar en la hoja"}</MenuItem>
+            <p className="px-2.5 pb-1 pt-3 text-xs font-semibold text-text-2">Descargar</p>{downloadItems(close)}
+            {file?.canManage && <><p className="px-2.5 pb-1 pt-3 text-xs font-semibold text-text-2">Quién puede abrirla</p>{visibilityItems(close)}</>}
+          </>}</Menu>
+        </> : <>
+          <Button variant="ghost" size="icon" aria-label="Buscar en la hoja" title="Buscar en la hoja" aria-pressed={searching} onClick={toggleSearch}><Search className="h-4 w-4" /></Button>
+          {file?.canManage && <Menu label="Compartir" width={260} icon={<><Users className="h-4 w-4" /><span>{visibility === "private" ? "Compartir" : "Compartido"}</span></>}>{visibilityItems}</Menu>}
+          <Menu label="Descargar" disabled={!ready} width={250} icon={<><Download className="h-4 w-4" /><span>Descargar</span></>}>{downloadItems}</Menu>
+        </>}
       </div>
     </header>
     {conflict && <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-warning-soft bg-warning-tint px-4 py-2 text-sm text-warning-text">
@@ -190,27 +216,19 @@ export function SpreadsheetEditor({ id }: { id: string }) {
       <Button size="sm" variant="outline" onClick={() => void saveCopy()}>Guardar mis cambios en una copia</Button>
       {!conflict.missing && <Button size="sm" variant="outline" onClick={() => { saving.current.savedEdits = saving.current.edits; void load(); }}>Abrir la versión actual</Button>}
     </div>}
-    {book && editable && <Toolbar workbook={book} info={info} freeze={view.freeze} filters={view.filters} onColumn={() => setDialog("column")} onComment={() => setDialog("comment")} />}
+    {book && editable && (!phone || formatting) && <Toolbar phone={phone} workbook={book} info={info} freeze={view.freeze} filters={view.filters} onColumn={() => setDialog("column")} onComment={() => setDialog("comment")} />}
     {searching && <div className="shrink-0 border-b bg-background px-2 py-1.5 sm:px-4"><input autoFocus aria-label="Texto a buscar" placeholder="Mostrar solo las filas que contienen…" onChange={(event) => workbook.current?.search(event.target.value)} className="h-9 w-full rounded-lg border bg-background px-3 text-sm [@media(pointer:coarse)]:text-base" /></div>}
-    {book && <FormulaBar info={info} editable={editable} onCommit={(value) => { book.setActiveValue(value); book.focus(); }} />}
+    {!phone && bar}
     {notice && <p role="status" className="shrink-0 border-b border-info-soft bg-info-tint px-4 py-1.5 text-xs text-info-text">{notice}</p>}
     <div ref={host} className="sheet-host">{!ready && <p className="flex items-center gap-2 p-6 text-sm text-text-2"><Loader2 className="h-4 w-4 animate-spin" />Abriendo la hoja…</p>}</div>
+    {phone && bar}
     {book && <SheetTabs workbook={book} tabs={view.tabs} active={view.active} info={info} editable={editable} />}
     {dialog === "comment" && info && <CommentDialog info={info} onClose={() => setDialog(null)} onSave={(text) => { setDialog(null); book?.setComment(text); }} />}
     {dialog === "column" && info && <ColumnDialog info={info} onClose={() => setDialog(null)} onSave={(column) => { setDialog(null); book?.setColumn(column); }} />}
   </div>;
 }
 
-function FormulaBar({ info, editable, onCommit }: { info: SelectionInfo | null; editable: boolean; onCommit: (value: string) => void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const cancelled = useRef(false);
-  const raw = info?.raw ?? "";
-  return <div className="flex shrink-0 items-center gap-2 border-b bg-background px-2 py-1 sm:px-4">
-    <span data-sheet-cell className="min-w-16 rounded-md bg-secondary px-2 py-1 text-center font-mono text-xs">{info?.name ?? "—"}</span>
-    <input aria-label="Contenido de la celda" value={draft ?? raw} readOnly={!editable || !info} maxLength={SHEET_LIMITS.cell} placeholder={info ? "" : "Elige una celda"}
-      onFocus={() => { cancelled.current = false; if (editable && info) setDraft(raw); }} onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => { if (draft !== null && draft !== raw && !cancelled.current) onCommit(draft); setDraft(null); }}
-      onKeyDown={(event) => { if (event.key === "Escape") cancelled.current = true; if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur(); }}
-      className="h-8 min-w-0 flex-1 bg-transparent font-mono text-[13px] focus:outline-none [@media(pointer:coarse)]:text-base" />
-  </div>;
+function PhoneButton({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
+  return <button type="button" title={label} aria-label={label} aria-pressed={pressed} onClick={onClick}
+    className={cn("inline-flex h-10 w-10 items-center justify-center rounded-md", pressed && "bg-brand-soft text-brand-text")}>{children}</button>;
 }
