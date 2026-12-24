@@ -4,6 +4,7 @@ const { session, events, rowsByTable, transaction } = vi.hoisted(() => {
   const events: Array<{ kind: string; table?: unknown; values?: Record<string, unknown> }> = [];
   const rowsByTable = new Map<unknown, Record<string, unknown>[]>();
   const tx = {
+    execute: vi.fn(async () => []),
     select: () => ({
       from: (table: unknown) => ({
         where: async () => rowsByTable.get(table) ?? [],

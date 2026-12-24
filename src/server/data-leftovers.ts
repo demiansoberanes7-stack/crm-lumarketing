@@ -22,6 +22,7 @@ import {
   type CleanupPlan,
   type CleanupSelection,
 } from "@/server/data-cleanup";
+import { allowLongStatements } from "@/server/statement-timeout";
 import { buildCleanupFileArchive } from "@/server/data-cleanup-files";
 import { publish } from "@/server/events/bus";
 import { optimizedWebpStoragePath } from "@/server/media-optimization";
@@ -441,6 +442,7 @@ export async function deleteLeftovers(actor: LeftoversActor, target: LeftoverTar
   }
 
   const { plan, archive, backupId, quoted, taskEvents } = await db.transaction(async (tx) => {
+    await allowLongStatements(tx);
     const plan = await buildPlan(tx, organizationId, target);
     if (plan.totalCount === 0) throw new LeftoversChangedError("Ya no queda nada por borrar en esta sección. Actualiza la lista.");
     const archive = await buildCleanupFileArchive(organizationId, plan.records, { allowMissing: true });

@@ -47,6 +47,17 @@ después se puede volver a subir de versión.
 Restaurar un respaldo es el último recurso: pierde todo lo capturado desde
 entonces. Ver [respaldos.md](respaldos.md).
 
+## Límite de tiempo por consulta
+
+Al arrancar, el CRM guarda en su usuario de la base un límite de 15 segundos por
+consulta (`DB_STATEMENT_TIMEOUT_MS`). Una pantalla que lo pase muestra «La
+consulta tardó demasiado» y libera su conexión. Migraciones y borrados masivos
+tienen su propio límite.
+
+Revertir el código no quita ese límite, porque vive en la base. Para quitarlo,
+pon `DB_STATEMENT_TIMEOUT_MS=0` y reinicia. Las conexiones abiertas conservan el
+anterior hasta que se renuevan.
+
 ## Aviso cuando algo falla
 
 `.github/workflows/vigilante.yml` pregunta cada 30 minutos desde fuera del
