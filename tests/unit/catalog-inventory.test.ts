@@ -129,6 +129,12 @@ describe("ficha de producto en el chat (renderProductCard)", () => {
 });
 
 describe("ficha para compartir (renderProductShare)", () => {
+  it("no comparte las coordenadas del mapa", () => {
+    const card = renderProductShare({ ...PRODUCT, caracteristicas: { Colonia: "La Presa", Latitud: "32.5014766", Longitud: "-116.8568329" } });
+    expect(card).toContain("Colonia: La Presa");
+    expect(card).not.toMatch(/latitud|longitud|32\.50|116\.85/i);
+  });
+
   it("incluye nombre, precio, descripciones y sitio, pero NUNCA la cantidad de piezas", () => {
     const card = renderProductShare(PRODUCT);
     expect(card).toContain("*Ramo primavera*");

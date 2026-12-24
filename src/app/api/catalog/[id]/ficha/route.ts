@@ -267,16 +267,17 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     return loaded;
   }
 
-  function section(title: string) {
-    ensure(46);
+  /** `firstBlock`: alto de lo que sigue, para no dejar el título solo al pie. */
+  function section(title: string, firstBlock = 20) {
+    ensure(47 + firstBlock);
     y -= 8;
     page.drawRectangle({ x: margin, y: y - 5, width: contentWidth, height: 1, color: LINE });
-    y -= 18;
+    y -= 21;
     text(title.toUpperCase(), { font: bold, size: 11, color: HEADER });
   }
 
   wrap(`INVENTARIO · ${(business.companyName || "CATÁLOGO INMOBILIARIO").toLocaleUpperCase("es-MX")}`, bold, 8, GRAY);
-  y -= 4;
+  y -= 8;
   drawTitle(product.name);
 
   const photos = design.showPhotos ? await loadImages() : [];
@@ -323,9 +324,9 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     y -= 4;
     page.drawRectangle({ x: margin, y: y - 36, width: contentWidth, height: 36, color: LIGHT });
     if (assignedAdvisor) {
-      page.drawText("ASESOR RESPONSABLE", { x: margin + 12, y: y - 14, size: 8, font: bold, color: GRAY });
+      page.drawText("ASESOR RESPONSABLE", { x: margin + 14, y: y - 14, size: 8, font: bold, color: GRAY });
       const name = fitText(bold, safeFichaText(assignedAdvisor), 11, contentWidth / 2 - 24, 5);
-      page.drawText(name.text, { x: margin + 12, y: y - 30, size: name.size, font: bold, color: INK });
+      page.drawText(name.text, { x: margin + 14, y: y - 30, size: name.size, font: bold, color: INK });
     }
     if (supplierName) {
       const x = margin + contentWidth / 2;
@@ -349,23 +350,27 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   const characteristics = publicCharacteristics((product.caracteristicas ?? {}) as Record<string, unknown>, design);
   const entries = Object.entries(characteristics);
   if (entries.length > 0) {
-    section("Características");
+    section("Características", 40);
+    // Aire entre el título y la primera franja, que sube por encima del texto.
+    y -= 6;
     entries.forEach(([key, value], index) => {
-      const keyLines = wrappedLines(safeFichaText(key), bold, 10, 160);
-      const valueLines = wrappedLines(safeFichaText(value), regular, 10, contentWidth - 183);
-      const rowHeight = Math.max(keyLines.length, valueLines.length, 1) * 14 + 10;
+      const keyLines = wrappedLines(safeFichaText(key), bold, 10, 150);
+      const valueLines = wrappedLines(safeFichaText(value), regular, 10, contentWidth - 189);
+      const rowHeight = Math.max(keyLines.length, valueLines.length, 1) * 14 + 8;
       ensure(rowHeight + 4);
       if (index % 2 === 0) {
-        page.drawRectangle({ x: margin, y: y - rowHeight + 5, width: contentWidth, height: rowHeight, color: LIGHT });
+        // `y` es la base de la letra: la franja deja el mismo aire arriba y abajo.
+        page.drawRectangle({ x: margin, y: y - rowHeight + 14.5, width: contentWidth, height: rowHeight, color: LIGHT });
       }
       keyLines.forEach((line, lineIndex) => {
-        page.drawText(line, { x: margin + 8, y: y - lineIndex * 14, size: 10, font: bold, color: INK });
+        page.drawText(line, { x: margin + 14, y: y - lineIndex * 14, size: 10, font: bold, color: INK });
       });
       valueLines.forEach((line, lineIndex) => {
         page.drawText(line, { x: margin + 175, y: y - lineIndex * 14, size: 10, font: regular, color: INK });
       });
       y -= rowHeight;
     });
+    y -= 8;
   }
 
   if (business.phone && design.showPhone) {
@@ -386,8 +391,9 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     const cleanFooter = (design.footer || "Información comercial").replace(/CRM Lumark|Lumark Propiedades/gi, business.companyName || "").trim() || business.companyName || "Información comercial";
     const footer = fitText(regular, safeFichaText(cleanFooter), 8, contentWidth - 80, 6);
     target.drawText(footer.text, { x: margin, y: 30, size: footer.size, font: regular, color: GRAY });
-    target.drawText(`Página ${index + 1} de ${totalPages}`, {
-      x: width - margin - 70,
+    const pageLabel = `Página ${index + 1} de ${totalPages}`;
+    target.drawText(pageLabel, {
+      x: width - margin - textWidth(regular, pageLabel, 8),
       y: 30,
       size: 8,
       font: regular,

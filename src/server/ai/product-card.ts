@@ -1,3 +1,5 @@
+import { isCoordinateKey } from "@/lib/catalog/property-specs";
+
 /**
  * Ficha de producto para el chat, ordenada y separada:
  * nombre, precio, disponibilidad, descripción, ficha técnica y sitio.
@@ -44,7 +46,7 @@ export function renderProductShare(
   detailLines(lines, product);
   const privateCharacteristic = /(propietario|owner|dueño|dueno|asesor.?id|comisi[oó]n|honorario|nota.?interna|observaci[oó]n.?interna|documento)/i;
   const characteristics = Object.entries(product.caracteristicas ?? {})
-    .filter(([key]) => !privateCharacteristic.test(key))
+    .filter(([key]) => !privateCharacteristic.test(key) && !isCoordinateKey(key))
     .filter(([key, value]) => key.trim() && value.trim())
     .map(([key, value]) => `${key.trim()}: ${value.trim()}`);
   if (characteristics.length) lines.push("", "Ficha técnica", ...characteristics);
