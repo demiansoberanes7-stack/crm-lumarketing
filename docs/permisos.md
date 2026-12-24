@@ -57,6 +57,11 @@ cambia nada. Lo verifica `pnpm test:e2e:inicio`.
   se permite si esa persona también pertenece a otro negocio.
 - Con `AUTH_SMTP_*` configurado, `/recuperar` envía un enlace por correo. Es la
   única salida para el propietario si pierde su contraseña.
+- El propietario nombra administradores y también les quita el cargo. Un
+  administrador puede nombrar a otro, pero no quitárselo. Nadie cambia su propio
+  rol ni el del propietario.
+- Al eliminar a alguien, su sesión se cierra en ese momento, también en la
+  pantalla que tenga abierta. Al cambiarle el rol, su menú se actualiza solo.
 - Diez intentos fallidos bloquean una cuenta diez minutos, salvo en los
   navegadores donde esa persona ya había entrado (cookie firmada `crm_device`).
 

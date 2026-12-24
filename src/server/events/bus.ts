@@ -6,6 +6,8 @@ import { EventEmitter } from "node:events";
  * así que un EventEmitter es suficiente (sin colas externas — Constitución II).
  */
 
+export type MemberAccessChange = "removed" | "role";
+
 export type SseEvent =
   | { type: "waha.session_status"; data: { status: string } }
   | { type: "message.new"; data: { conversationId: string; message: unknown } }
@@ -34,6 +36,8 @@ export type SseEvent =
         score?: number | null;
       };
     }
+  /** A esta persona se le retiró el acceso o se le cambió el rol. Solo se le entrega a ella. */
+  | { type: "member.access"; data: { userId: string; change: MemberAccessChange } }
   /** Cambió la publicación de un catálogo de asesor: refetch de vistas. */
   | { type: "catalog.published"; data: { configId: string; userId: string; slug: string; action: string } };
 
