@@ -22,6 +22,7 @@ import {
   primaryKey,
   numeric,
   pgTable,
+  real,
   text,
   timestamp,
   unique,
@@ -744,6 +745,60 @@ export const mediaAsset = pgTable(
   (t) => [
     index("media_asset_org_idx").on(t.organizationId, t.createdAt),
     index("media_asset_wa_media_idx").on(t.waMediaId),
+  ]
+);
+
+/**
+ * Cola durable de transcripción de notas de voz. Hay una fila por audio: el
+ * índice único impide pagar dos veces por el mismo archivo aunque el aviso
+ * llegue repetido. No guarda el texto (vive en `media_asset.transcript`), solo
+ * el estado y lo necesario para medir calidad, demora y consumo.
+ */
+export const voiceTranscription = pgTable(
+  "voice_transcription",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    conversationId: varchar("conversation_id", { length: 255 })
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    messageId: varchar("message_id", { length: 255 })
+      .notNull()
+      .references(() => message.id, { onDelete: "cascade" }),
+    assetId: varchar("asset_id", { length: 255 })
+      .notNull()
+      .references(() => mediaAsset.id, { onDelete: "cascade" }),
+    /** `inbound` = llegó del cliente; `manual` = una persona pidió reintentar. */
+    trigger: varchar("trigger", { length: 20 }).notNull().default("inbound"),
+    /** El agente y los flujos pueden actuar cuando termine. */
+    autoReply: boolean("auto_reply").notNull().default(false),
+    status: varchar("status", { length: 20 }).notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    runAt: timestamp("run_at").notNull().defaultNow(),
+    lockedUntil: timestamp("locked_until"),
+    lockToken: varchar("lock_token", { length: 255 }),
+    errorCode: varchar("error_code", { length: 40 }),
+    model: varchar("model", { length: 120 }),
+    language: varchar("language", { length: 40 }),
+    confidence: real("confidence"),
+    durationSeconds: real("duration_seconds"),
+    providerMs: integer("provider_ms"),
+    /** Inicio del plazo vigente: un reintento manual lo reinicia. */
+    requestedAt: timestamp("requested_at").notNull().defaultNow(),
+    finishedAt: timestamp("finished_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("voice_transcription_asset_uq").on(t.assetId),
+    index("voice_transcription_due_idx").on(t.status, t.runAt),
+    index("voice_transcription_conversation_idx").on(t.conversationId, t.status),
+    index("voice_transcription_org_idx").on(t.organizationId, t.createdAt),
+    check(
+      "voice_transcription_status_check",
+      sql`${t.status} IN ('pending', 'running', 'completed', 'uncertain', 'no_speech', 'failed')`
+    ),
   ]
 );
 

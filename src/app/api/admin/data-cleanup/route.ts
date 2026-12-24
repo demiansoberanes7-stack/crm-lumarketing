@@ -5,6 +5,7 @@ import { gte, lte, and, eq } from "drizzle-orm";
 import { parseBody, withOwner } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import { buildCleanupPlan, CleanupSnapshotTooLargeError, CrossOrganizationCascadeError, insertCleanupBackup, sealLegacyCleanupBackups, TABLE_MAP } from "@/server/data-cleanup";
+import { allowLongStatements } from "@/server/statement-timeout";
 import { buildCleanupFileArchive, CleanupAttachmentError } from "@/server/data-cleanup-files";
 import { requireVerifiedBackupBeforeCleanup } from "@/server/backups/service";
 
@@ -93,6 +94,7 @@ export const POST = withOwner(async (session, req: Request) => {
       // Snapshot, cifrado y borrado comparten transacción. Ninguna cascada
       // queda fuera de la copia ni se borra sin una copia cifrada persistida.
       return await db.transaction(async (tx) => {
+        await allowLongStatements(tx);
         const snapshot = await buildCleanupPlan(tx, session.organizationId, tables, start, end);
         const fileArchive = await buildCleanupFileArchive(session.organizationId, snapshot.records);
         const backupId = await insertCleanupBackup(tx, {

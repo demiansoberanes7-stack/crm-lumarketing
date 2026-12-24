@@ -244,6 +244,11 @@ export function InboxClient({
       // Un entrante nuevo puede crear/mover el lead: refresca el panel.
       setDetailRev((v) => v + 1);
     },
+    onMessageUpdated: ({ conversationId, message }) => {
+      if (selectedIdRef.current !== conversationId) return;
+      const updated = message as MessageDto;
+      setMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+    },
     onMessageStatus: ({ conversationId, messageId, status, error }) => {
       if (selectedIdRef.current !== conversationId) return;
       setMessages((prev) =>

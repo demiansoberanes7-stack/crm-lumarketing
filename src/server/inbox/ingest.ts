@@ -7,7 +7,7 @@ import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { getCredentialsByPhoneNumberId } from "@/server/whatsapp/credentials";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
-import { ensureAssetAvailable, readMediaFile } from "@/server/whatsapp/media";
+import { ensureAssetAvailable } from "@/server/whatsapp/media";
 import type { Channel } from "@/lib/channels";
 import {
   interactiveReplyText,
@@ -30,7 +30,10 @@ import { onLeadActivity } from "@/server/inbox/lead-activity";
 import { captureContactPhoneFromText } from "@/server/inbox/phone-capture";
 import { requeueWaitingBroadcasts } from "@/server/broadcasts/requeue";
 import { maybeRunAgentTurn } from "@/server/ai/trigger";
-import { transcribeAudio } from "@/server/ai/transcribe";
+import { isTranscriptionEnabled } from "@/lib/env";
+import { spokenText, VOICE_MARKER } from "@/server/voice/notes";
+import { enqueueVoiceTranscription } from "@/server/voice/queue";
+import { ZERNIO_INBOX_PROVIDER, type ZernioInboxRef } from "@/server/voice/zernio-media";
 import type { MessageCommentDto, MessageDto, MessageMediaDto } from "@/lib/types";
 
 /** Pasado este plazo, un mensaje entrante ya no recibe respuesta automática. */
@@ -53,6 +56,8 @@ type MediaInput = {
   caption: string | null;
   payload: unknown;
   fetchStatus: "available" | "pending";
+  /** Audio de Instagram o Messenger: se pide a Zernio por mensaje, no por id de media. */
+  inboxRef?: { accountId: string; ref: ZernioInboxRef };
 };
 
 /**
@@ -128,6 +133,13 @@ async function attachMediaAsset(
         caption: media.caption,
         payload: media.payload ?? null,
         fetchStatus: media.fetchStatus,
+        ...(media.inboxRef
+          ? {
+              provider: ZERNIO_INBOX_PROVIDER,
+              providerAccount: media.inboxRef.accountId,
+              providerRef: JSON.stringify(media.inboxRef.ref),
+            }
+          : {}),
       });
     await db
       .update(schema.message)
@@ -594,49 +606,30 @@ export async function ingestInboundMessage(input: {
     asset = existingAsset ?? null;
   }
 
-  // B4: el agente y las automatizaciones solo corren después de que el asset
-  // quedó disponible y, si aplica, la nota de voz fue transcrita.
+  // B4: una nota de voz se transcribe en su propia cola: descargarla y
+  // esperar al proveedor aquí detenía los mensajes de todos los demás. El turno
+  // del agente espera a que termine (ver `hasPendingVoice` en ai/queue).
   let automationText = input.text?.trim() || asset?.caption?.trim() || "";
-  if (asset && asset.fetchStatus === "pending") {
+  const queueVoice = asset?.kind === "audio" && isTranscriptionEnabled();
+  if (asset && asset.fetchStatus === "pending" && !queueVoice) {
     asset = await ensureAssetAvailable(organizationId, asset.id) ?? asset;
   }
   if (asset?.kind === "audio") {
-    if (asset.transcriptionStatus !== "completed" && asset.fetchStatus === "available" && asset.storagePath) {
-      await db.update(schema.mediaAsset)
-        .set({ transcriptionStatus: "pending", updatedAt: new Date() })
-        .where(eq(schema.mediaAsset.id, asset.id));
-      const result = await (async () => {
-        try {
-          return await transcribeAudio({
-            data: await readMediaFile(organizationId, asset!.id),
-            mimeType: asset!.mimeType,
-            fileName: asset!.fileName,
-          });
-        } catch {
-          return { ok: false as const, status: "provider_error" as const, detail: "No se pudo leer el audio" };
-        }
-      })();
-      if (result.ok) {
-        await db.update(schema.mediaAsset)
-          .set({ transcript: result.text, transcriptionStatus: "completed", updatedAt: new Date() })
-          .where(eq(schema.mediaAsset.id, asset.id));
-        await db.update(schema.message)
-          .set({ text: `[Nota de voz transcrita]\n${result.text}` })
-          .where(eq(schema.message.id, message.id));
-        automationText = result.text;
-      } else {
-        await db.update(schema.mediaAsset)
-          .set({ transcriptionStatus: result.status === "disabled" ? "not_requested" : "failed", updatedAt: new Date() })
-          .where(eq(schema.mediaAsset.id, asset.id));
-        if (!message.text) {
-          const marker = asset.caption ? `[Nota de voz]\n${asset.caption}` : "[Nota de voz]";
-          await db.update(schema.message)
-            .set({ text: marker })
-            .where(eq(schema.message.id, message.id));
-        }
-      }
-    } else if (asset.transcript) {
-      automationText = asset.transcript;
+    if (asset.transcript) {
+      automationText = spokenText(message.text);
+    } else if (queueVoice) {
+      await enqueueVoiceTranscription({
+        organizationId,
+        conversationId: conversation.id,
+        messageId: message.id,
+        assetId: asset.id,
+        autoReply: !tooOldToAnswer,
+      });
+    } else if (!message.text) {
+      const marker = asset.caption ? `${VOICE_MARKER.unheard}\n${asset.caption}` : VOICE_MARKER.unheard;
+      await db.update(schema.message)
+        .set({ text: marker })
+        .where(eq(schema.message.id, message.id));
     }
   } else if (asset && !message.text) {
     const marker = asset.caption ? `[Adjunto: ${asset.kind}]\n${asset.caption}` : `[Adjunto: ${asset.kind}]`;
@@ -792,6 +785,13 @@ function serializeComment(
   };
 }
 
+function transcriptionState(status: string): MessageMediaDto["transcription"] {
+  if (status === "pending") return "processing";
+  return status === "completed" || status === "uncertain" || status === "no_speech" || status === "failed"
+    ? status
+    : "none";
+}
+
 export function serializeMessage(
   m: typeof schema.message.$inferSelect,
   media: typeof schema.mediaAsset.$inferSelect | null = null,
@@ -817,6 +817,7 @@ export function serializeMessage(
           fileSize: media.fileSize,
           caption: media.caption,
           transcript: media.transcript,
+          transcription: transcriptionState(media.transcriptionStatus),
           fetchStatus: media.fetchStatus as MessageMediaDto["fetchStatus"],
           payload: media.payload,
         }

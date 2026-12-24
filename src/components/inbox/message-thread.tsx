@@ -7,6 +7,7 @@ import {
   Clock3,
   FileText,
   MapPin,
+  Mic,
   Paperclip,
   Smartphone,
   Sparkles,
@@ -15,6 +16,7 @@ import {
 import type { MessageDto, MessageMediaDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatBytes, mediaLabel } from "./helpers";
+import { VoiceTranscript } from "./voice-transcript";
 import { useLatestInView } from "./use-latest-in-view";
 
 function StatusTicks({ status }: { status: MessageDto["status"] }) {
@@ -106,6 +108,18 @@ function MediaBlock({ media }: { media: MessageMediaDto }) {
     );
   }
 
+  // Una nota de voz enseña su estado aunque el archivo siga bajando.
+  if (media.fetchStatus !== "available" && media.kind === "audio" && media.transcription !== "none") {
+    return (
+      <span className="flex flex-col gap-1.5">
+        <span className="inline-flex items-center gap-1.5 text-text-3">
+          <Mic className="h-3.5 w-3.5" strokeWidth={1.7} /> Nota de voz
+        </span>
+        <VoiceTranscript media={media} />
+      </span>
+    );
+  }
+
   if (media.fetchStatus !== "available") {
     return (
       <span className="inline-flex items-center gap-1.5 text-text-3">
@@ -142,11 +156,7 @@ function MediaBlock({ media }: { media: MessageMediaDto }) {
     return (
       <span className="flex flex-col gap-1.5">
         <audio controls preload="metadata" src={src} className="max-w-full" />
-        {media.transcript && (
-          <span className="block whitespace-pre-wrap border-l-2 border-brand/40 pl-2 text-[12.5px] text-text-2">
-            {media.transcript}
-          </span>
-        )}
+        <VoiceTranscript media={media} />
       </span>
     );
   }
