@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { CONTRACT_DATA_LIMITS, updateContractData, type ContractData, type ContractDataKey } from "@/lib/contract-client-data";
 import { CURRENCIES } from "@/lib/money";
@@ -60,7 +61,7 @@ export function ContractDataFields({
       );
     }
     if (kind === "fecha") return <Input id={id} type="date" value={current} onChange={(event) => set(key, event.target.value)} />;
-    if (kind === "monto") return <Input id={id} inputMode="decimal" maxLength={CONTRACT_DATA_LIMITS[key]} value={current} onChange={(event) => set(key, event.target.value)} placeholder={placeholder} />;
+    if (kind === "monto") return <NumberInput id={id} allowText min={0} maxLength={CONTRACT_DATA_LIMITS[key]} value={current} onValueChange={(next) => set(key, next)} placeholder={placeholder} />;
     if (kind === "area") return <LimitedTextarea id={id} rows={3} limit={CONTRACT_DATA_LIMITS[key]} value={current} onChange={(event) => set(key, event.target.value)} placeholder={placeholder} />;
     return <LimitedInput id={id} limit={CONTRACT_DATA_LIMITS[key]} value={current} onChange={(event) => set(key, event.target.value)} placeholder={placeholder} />;
   }
