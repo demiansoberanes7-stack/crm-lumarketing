@@ -3,6 +3,7 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { withCombinedBathrooms } from "@/lib/catalog/bathrooms";
 import { hasInventoryCode, inventoryCodeFromId } from "@/lib/catalog/code";
 import type { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 
@@ -55,7 +56,7 @@ export async function createCatalogProduct(
   input: CreateCatalogProductInput
 ): Promise<{ id: string }> {
   const id = newId("catalogProduct");
-  const characteristics = { ...(input.caracteristicas ?? {}) };
+  const characteristics = { ...withCombinedBathrooms(input.caracteristicas ?? {}) };
   if (!hasInventoryCode(characteristics)) characteristics["Código"] = inventoryCodeFromId(id);
   const estado = input.estado ?? "disponible";
   const db = getDb();
@@ -141,7 +142,7 @@ export async function updateCatalogProduct(
     set.available = current ? availableForEstado(current.estado as CatalogEstado) && input.available : input.available;
   }
   if (input.description !== undefined) set.description = input.description;
-  if (input.caracteristicas !== undefined) set.caracteristicas = input.caracteristicas;
+  if (input.caracteristicas !== undefined) set.caracteristicas = withCombinedBathrooms(input.caracteristicas);
   if (input.shortDescription !== undefined) set.shortDescription = input.shortDescription;
   if (input.websiteUrl !== undefined) set.websiteUrl = input.websiteUrl;
   if (input.stock !== undefined) set.stock = input.stock;
@@ -192,7 +193,8 @@ export async function getCatalogProduct(organizationId: string, productId: strin
       )
     )
     .limit(1);
-  return rows[0] ?? null;
+  const product = rows[0];
+  return product ? { ...product, caracteristicas: withCombinedBathrooms(product.caracteristicas) } : null;
 }
 
 export async function getSupplierName(organizationId: string, supplierId: string | null | undefined) {
@@ -230,5 +232,6 @@ export async function listCatalogProducts(
       )
     )
     .orderBy(asc(schema.catalogProduct.createdAt), asc(schema.catalogProduct.id));
-  return opts?.limit === null ? query : query.limit(opts?.limit ?? 500);
+  const rows = await (opts?.limit === null ? query : query.limit(opts?.limit ?? 500));
+  return rows.map((row) => ({ ...row, caracteristicas: withCombinedBathrooms(row.caracteristicas) }));
 }

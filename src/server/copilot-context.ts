@@ -1,5 +1,6 @@
 import { contactTypeForPipeline } from "@/lib/contact-type-labels";
 import { getBusinessSettings } from "@/server/business-settings";
+import { withCombinedBathrooms } from "@/lib/catalog/bathrooms";
 import { and, asc, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 import { enabledCopilotDataSources, COPILOT_DATA_SOURCES, type CopilotDataSource } from "@/lib/copilot-config";
 import { getDb, schema } from "@/lib/db";
@@ -308,7 +309,7 @@ export async function buildCopilotContext(
       .orderBy(desc(schema.catalogProduct.updatedAt))
       .limit(30);
     return rows.map((row) => {
-      const values = row.characteristics ?? {};
+      const values = withCombinedBathrooms(row.characteristics) ?? {};
       const known = ["Código", "Subtipo", "Tipo de propiedad", "Ubicación", "Ciudad", "Operación", "Recámaras", "Baños", "Autos", "Superficie", "Financiamiento"]
         .map((key) => values[key] ? `${key}: ${values[key]}` : "")
         .filter(Boolean)

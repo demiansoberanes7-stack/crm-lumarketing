@@ -1,4 +1,5 @@
 import { absoluteConnectAssetUrl } from "@/lib/connect/catalog";
+import { withCombinedBathrooms } from "@/lib/catalog/bathrooms";
 import { matchesConnectPublicationRules } from "@/lib/connect/publication-rules";
 
 export type ChannelRule = { organizationId: string; productId: string | null; included: boolean };
@@ -42,7 +43,7 @@ function normalizeKey(value: string): string {
 /** Las claves de `caracteristicas` las escribe el formulario, con acentos y variantes. */
 function reader(characteristics: Record<string, string> | null) {
   const map = new Map(
-    Object.entries(characteristics ?? {}).map(([key, value]) => [normalizeKey(key), String(value ?? "").trim()])
+    Object.entries(withCombinedBathrooms(characteristics) ?? {}).map(([key, value]) => [normalizeKey(key), String(value ?? "").trim()])
   );
   const text = (...keys: string[]) => keys.map((key) => map.get(key)).find(Boolean) ?? "";
   const number = (...keys: string[]) => {

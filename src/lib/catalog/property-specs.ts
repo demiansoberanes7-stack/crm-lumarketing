@@ -14,9 +14,9 @@ function normalizeKey(value: string): string {
   return value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-MX");
 }
 
-const COORDINATE_KEYS = new Set(["latitud", "latitude", "lat", "longitud", "longitude", "lon", "lng"]);
+const COORDINATE_KEYS = new Set(["latitud", "latitude", "lat", "longitud", "longitude", "lon", "lng", "_enlacegooglemaps"]);
 
-/** Las coordenadas se guardan para el mapa, pero no se leen como un dato de la ficha. */
+/** Las coordenadas y el enlace de Google Maps se guardan para el mapa, pero no se leen como un dato de la ficha. */
 export function isCoordinateKey(key: string): boolean {
   return COORDINATE_KEYS.has(normalizeKey(key));
 }

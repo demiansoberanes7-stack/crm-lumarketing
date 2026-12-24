@@ -13,7 +13,7 @@ describe("ubicaciones desde Google Maps", () => {
     expect(parseGoogleMapsLocationUrl("https://www.google.com/maps/place/Hospital+del+prado/@32.5099979,-116.9927842,17z/data=!3d32.5099979!4d-116.9902093")).toMatchObject({
       query: "Hospital del prado",
       latitude: "32.5099979",
-      longitude: "-116.9927842",
+      longitude: "-116.9902093",
     });
   });
 });

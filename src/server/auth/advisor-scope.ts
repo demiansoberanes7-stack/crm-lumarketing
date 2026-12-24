@@ -38,7 +38,7 @@ export const mine = {
     )!,
   project: (userId: string) => eq(schema.project.assignedUserId, userId),
   contact: (userId: string) => eq(schema.contact.assignedUserId, userId),
-  /** El inventario sin asesor es de todos para consultar, no para editar. */
+  /** El inventario sin asesor es de todos para consultar y mover su estatus; editarlo, ver `canEditProduct`. */
   visibleProduct: (userId: string) =>
     or(isNull(schema.catalogProduct.assignedUserId), eq(schema.catalogProduct.assignedUserId, userId))!,
 };
