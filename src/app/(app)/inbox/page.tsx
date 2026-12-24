@@ -15,9 +15,9 @@ export default async function InboxPage() {
    * todavía se vería como una instancia de un solo canal, y el primer mensaje
    * repintaría la lista entera.
    *
-   * La fila de bandejas pinta los canales visibles para esta organización; los
-   * que el dueño ocultó en Ajustes no aparecen, y los apagados en el despliegue
-   * se ven atenuados.
+   * La fila de bandejas pinta los canales encendidos y visibles para esta
+   * organización; los que el dueño ocultó en Ajustes o están apagados en el
+   * despliegue no aparecen (cómo encenderlos se explica en Ajustes → Conexiones).
    */
   const session = await requireSession();
   const prefs = await getNavPreferences(session.organizationId).catch(() => EMPTY_NAV_PREFERENCES);

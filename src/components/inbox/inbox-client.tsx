@@ -439,7 +439,6 @@ export function InboxClient({
           showEmail={showEmail}
           selectedId={selectedId}
           onSelect={select}
-          onSeeded={() => void refetchConversations()}
         />
       </section>
 

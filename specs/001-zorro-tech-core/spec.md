@@ -338,8 +338,8 @@ Ruta B literalmente (modo de pruebas interno) hasta ver la bandeja funcionando.
    explícitamente: "entra a Configuración → WhatsApp para conectar tu número; ahí verás
    la URL exacta del webhook" — la conexión de WhatsApp NO es parte del despliegue.
 4. **Given** la base de datos vacía en el primer arranque, **When** el usuario entra,
-   **Then** ve un estado vacío con botón "Cargar datos de demostración" que puebla el
-   negocio demo ("Ferretería El Martillo": ~8 contactos, conversaciones realistas en MXN,
+   **Then** ve un estado vacío sin datos falsos ni botón de demostración; `pnpm seed:demo`
+   puebla, solo en instalaciones de prueba, el negocio demo ("Ferretería El Martillo": ~8 contactos, conversaciones realistas en MXN,
    leads en el kanban, knowledge base lleno con 1–2 huecos INTENCIONALES —garantías y
    devoluciones— y una corrida de Laboratorio de ejemplo guardada).
 5. **Given** el README público, **When** una agencia lo lee, **Then** encuentra: qué es
@@ -517,9 +517,10 @@ Ruta B literalmente (modo de pruebas interno) hasta ver la bandeja funcionando.
 - **FR-074**: `.env.example` MUST contener todas las variables con placeholders
   `REEMPLAZA_...`, guía inline y comando de generación de cada secreto; la variable del
   modo de pruebas interno MUST NOT aparecer en él.
-- **FR-075**: Con base de datos vacía, la UI MUST ofrecer "Cargar datos de demostración"
-  (también vía script y variable), sembrando el negocio demo con los huecos intencionales
-  del KB y una corrida de Laboratorio de ejemplo, de forma idempotente.
+- **FR-075**: La UI MUST NOT ofrecer datos de demostración (retirado a petición del dueño,
+  2026-12-23). El script `pnpm seed:demo` siembra, con base de datos vacía,
+  el negocio demo con los huecos intencionales del KB y una corrida de Laboratorio de
+  ejemplo, de forma idempotente.
 
 **Seguridad de instancia pública (transversal, cada regla con test unitario)**
 

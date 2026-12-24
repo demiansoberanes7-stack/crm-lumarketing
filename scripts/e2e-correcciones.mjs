@@ -210,6 +210,45 @@ try {
   const plano = (text) => text.replace(/\s/g, "");
   check("la cita sale con la hora del negocio, no la del equipo", plano(await linea.innerText()).includes(plano(esperada)), [await linea.innerText(), esperada]);
   await lejos.close();
+
+  // Negocio sin conversaciones: la Bandeja no ofrece datos falsos.
+  const nueva = browserSession();
+  must("alta vacía", await nueva("/api/auth/sign-up/email", "POST", { email: emailOf("vacia"), password: PASSWORD, name: "Vacía" }));
+  must("negocio vacío", await nueva("/api/auth/organization", "POST", { name: `Vacío ${run}` }));
+  check("la ruta de la demo ya no existe", (await nueva("/api/seed/demo", "POST")).status === 404);
+  const vacia = await open(nueva, { viewport: { width: 390, height: 844 } });
+  const bandeja = await vacia.newPage();
+  await bandeja.goto(`${BASE}/inbox`, { waitUntil: "load", timeout: 90_000 });
+  await bandeja.getByText("Sin conversaciones todavía").waitFor({ timeout: 30_000 });
+  check("la Bandeja vacía no ofrece cargar la demo", (await bandeja.getByRole("button", { name: /demo/i }).count()) === 0);
+  if (process.env.E2E_SHOTS) await bandeja.screenshot({ path: `${process.env.E2E_SHOTS}/bandeja_vacia.png` });
+  const chips = bandeja.locator("button[data-channel]");
+  check("la Bandeja muestra filtros de canal", (await chips.count()) > 0);
+  await chips.last().click();
+  check("cada filtro de canal filtra", (await chips.last().getAttribute("aria-pressed")) === "true");
+
+  // Ajustes → Correo: solo la gestión de cuentas; el buzón vive en la Bandeja.
+  const cuentas = [{ id: "em_1", label: "Ventas", email: "ventas@e2e.test", enabled: true, imapHost: "i", imapPort: 993, smtpHost: "s", smtpPort: 465, username: "v" }];
+  await bandeja.route("**/api/email/accounts", (route) => route.fulfill({ json: { accounts: cuentas } }));
+  await bandeja.route("**/api/email/accounts/em_1", (route) => {
+    cuentas[0].enabled = route.request().postDataJSON().enabled;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await bandeja.goto(`${BASE}/settings/email`, { waitUntil: "load", timeout: 90_000 });
+  await bandeja.getByText("ventas@e2e.test").waitFor({ timeout: 30_000 });
+  check("Ajustes → Correo no repite los botones del buzón", (await bandeja.getByRole("button", { name: /Redactar|Bandeja de entrada/ }).count()) === 0);
+  await bandeja.getByRole("button", { name: "Apagar", exact: true }).click();
+  await bandeja.getByRole("button", { name: "Encender", exact: true }).waitFor({ timeout: 10_000 });
+  check("una cuenta de correo se apaga desde Ajustes", cuentas[0].enabled === false);
+  await bandeja.getByRole("button", { name: "Agregar cuenta" }).click();
+  await bandeja.locator("input[type=password]").first().waitFor({ timeout: 10_000 });
+  check("Agregar cuenta abre el formulario", true);
+  if (process.env.E2E_SHOTS) {
+    await bandeja.reload({ waitUntil: "load" });
+    await bandeja.getByText("ventas@e2e.test").waitFor();
+    await bandeja.screenshot({ path: `${process.env.E2E_SHOTS}/ajustes_correo.png` });
+  }
+  await vacia.close();
 } finally {
   await browser.close();
 }

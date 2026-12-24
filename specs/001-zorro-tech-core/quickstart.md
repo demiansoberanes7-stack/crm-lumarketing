@@ -14,8 +14,8 @@ pnpm db:migrate                                            # aplicar migraciones
 pnpm dev                                                   # http://localhost:3000
 ```
 
-Primer uso: registrarse (crea la organización) → botón "Cargar datos de demostración"
-(o `pnpm seed:demo`).
+Primer uso: registrarse (crea la organización) → `pnpm seed:demo` si
+quieres datos de prueba.
 
 ## Modo de pruebas interno (self-test)
 
