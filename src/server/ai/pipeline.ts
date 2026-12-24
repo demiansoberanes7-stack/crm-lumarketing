@@ -10,6 +10,7 @@ import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { moveLeadToStage as moveLeadThroughHistory } from "@/server/leads/stage-history";
 import { isAiConfigured } from "@/lib/env";
 import { chatJson, resolveAiConfig, type ChatMessage } from "@/lib/ai";
+import { isVoiceText, spokenText } from "@/server/voice/notes";
 import { publish } from "@/server/events/bus";
 import { isWindowOpenFor } from "@/server/inbox/window";
 import {
@@ -195,9 +196,9 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
   const lastReplyIndex = history.findLastIndex((m) => m.direction === "out");
   const pendingText = history
     .slice(lastReplyIndex + 1)
-    .map((m) => m.text?.trim())
+    .map((m) => spokenText(m.text))
     .filter(Boolean)
-    .join(". ") || lastInbound.text;
+    .join(". ") || spokenText(lastInbound.text);
 
   // Patrón de respaldo ANTES del LLM (FR-022).
   if (agentRules.handoffOnRequest && pendingText && matchesHandoffIntent(pendingText)) {
@@ -321,6 +322,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
         businessHours,
         businessName: business.companyName,
         channel: conversation.channel as Channel,
+        voiceNotes: history.some((m) => m.direction === "in" && isVoiceText(m.text)),
       }),
     },
     ...history

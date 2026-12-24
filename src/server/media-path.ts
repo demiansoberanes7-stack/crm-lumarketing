@@ -242,3 +242,18 @@ export function assetViewHeaders(
       : {}),
   };
 }
+
+/**
+ * Un solo rango de bytes. `null` = entregar completo (sin cabecera, o varios
+ * rangos, que se pueden ignorar); `invalid` = fuera del archivo.
+ */
+export function parseByteRange(
+  header: string | null,
+  size: number
+): { start: number; end: number } | "invalid" | null {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? "");
+  if (!match || (!match[1] && !match[2])) return null;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return start > end || start >= size ? "invalid" : { start, end };
+}
