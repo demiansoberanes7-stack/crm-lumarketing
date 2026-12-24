@@ -21,14 +21,13 @@ describe("Gestión administrativa de pipelines", () => {
     expect(client).toContain('url.searchParams.set("pipeline", key)');
     expect(client).toContain("window.history.replaceState(null, \"\",");
     expect(client).toContain("selectedDefinition?.isSystem");
-    expect(client).toContain("contactTypeLabels.cliente");
-    expect(client).toContain("contactTypeLabels.prospecto");
+    expect(client).toContain("contactTypeLabels[contactTypeForPipeline(pipeline)");
     expect(client).toContain("displayPipelineDefinitionLabel(def, contactTypeLabels)");
     expect(client).toContain("canManageTeam(role)");
     expect(client).toContain("def.ownerUserId === userId");
     expect(client).toContain("<NewPipelineDialog");
     expect(client).toContain("pipeline={pipeline}");
-    expect(client).toContain("pipelines={definitions}");
+    expect(client).toContain("pipelines={namedDefinitions}");
     expect(client).toContain("void refreshDefinitions(key)");
     expect(client).toContain("Nuevo pipeline");
   });
@@ -39,7 +38,7 @@ describe("Gestión administrativa de pipelines", () => {
     expect(client).toContain('instagram: "#e1306c"');
     expect(client).toContain('messenger: "#0099ff"');
     expect(client).toContain("function displayPipelineDefinitionLabel(");
-    expect(client).toContain('return definition.key === "clientes" ? labels.cliente : labels.prospecto;');
+    expect(client).toContain('return labels[contactTypeForPipeline(definition.key) ?? "prospecto"];');
   });
 
   it("ofrece la administración de pipelines desde Configuración", () => {

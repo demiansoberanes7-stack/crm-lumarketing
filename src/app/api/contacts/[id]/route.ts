@@ -8,7 +8,7 @@ import {
   updateContact,
 } from "@/server/contacts";
 import { ensureContactInPipeline } from "@/server/leads/contact-pipeline";
-import { pipelineForContactType } from "@/server/leads/contact-type";
+import { CONTACT_TYPES, CONTACT_TYPE_PIPELINES } from "@/lib/contact-type-labels";
 import { getDb, schema } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
 import { scoped } from "@/lib/db/tenant";
@@ -90,7 +90,7 @@ const patchSchema = z.object({
   /** Módulo en el que vive. No toca su tipo ni su oportunidad. */
   estado: z.enum(["cliente", "prospecto"]).optional(),
   /** Tipo de contacto (etiqueta editable): mueve su oportunidad a ese pipeline. */
-  tipo: z.enum(["cliente", "prospecto"]).optional(),
+  tipo: z.enum(CONTACT_TYPES).optional(),
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
   amountCents: z.number().int().min(0).max(100_000_000_000).nullable().optional(),
   priority: z.enum(["alta", "media", "baja"]).nullable().optional(),
@@ -137,7 +137,7 @@ export const PATCH = withPermission("contacts:access", async (session, req: Requ
     return apiError(status, result.code, result.message);
   }
 
-  const desiredPipeline = pipelineForContactType(tipo ?? result.contact.tipo);
+  const desiredPipeline = CONTACT_TYPE_PIPELINES[tipo ?? result.contact.tipo];
   if (tipo && !result.contact.isDraft) {
     const pipeline = await ensureContactInPipeline({
       organizationId: session.organizationId,

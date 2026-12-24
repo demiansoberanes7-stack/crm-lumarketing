@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_CONTACT_TYPE_LABELS } from "@/lib/contact-type-labels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Upload, X } from "lucide-react";
@@ -27,7 +28,7 @@ export function BusinessSettingsClient() {
     commissionRateBps: 400,
     usdMxnRate: null,
     fichaDesign: DEFAULT_FICHA_DESIGN,
-    contactTypeLabels: { cliente: "Cliente", prospecto: "Prospecto" },
+    contactTypeLabels: DEFAULT_CONTACT_TYPE_LABELS,
   });
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -188,9 +189,9 @@ export function BusinessSettingsClient() {
         <section className="space-y-3 rounded-xl border border-border p-4" aria-labelledby="bs-contact-labels-title">
           <div>
             <h3 id="bs-contact-labels-title" className="text-sm font-semibold">Etiquetas de tipo de contacto</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Nombra los dos tipos de contacto que manejas, por ejemplo «Exclusiva» y «Venta». Son solo etiquetas, cada una con su pipeline: que alguien esté en Prospectos o en Clientes no depende de ellas.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Nombra los tipos de contacto que manejas, por ejemplo «Exclusiva», «Venta» y «Renta». Son solo etiquetas, cada una con su pipeline: que alguien esté en Prospectos o en Clientes no depende de ellas.</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="bs-contact-label-client">Etiqueta del primer tipo</Label>
               <Input
@@ -209,6 +210,16 @@ export function BusinessSettingsClient() {
                 value={settings.contactTypeLabels.prospecto}
                 onChange={(event) => update("contactTypeLabels", { ...settings.contactTypeLabels, prospecto: event.target.value })}
                 placeholder="Venta"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bs-contact-label-rental">Etiqueta del tercer tipo</Label>
+              <Input
+                id="bs-contact-label-rental"
+                maxLength={50}
+                value={settings.contactTypeLabels.renta}
+                onChange={(event) => update("contactTypeLabels", { ...settings.contactTypeLabels, renta: event.target.value })}
+                placeholder="Renta"
               />
             </div>
           </div>

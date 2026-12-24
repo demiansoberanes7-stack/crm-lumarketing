@@ -16,6 +16,7 @@ import {
   type SegmentRule,
 } from "@/lib/segments";
 import { cn } from "@/lib/utils";
+import { contactTypeOptions } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
 const FIELD_LABELS: Record<SegmentField, string> = {
@@ -28,7 +29,6 @@ const OPERATOR_LABELS: Record<SegmentOperator, string> = {
   gt: "mayor que", lt: "menor que", is_empty: "está vacío", is_not_empty: "no está vacío",
 };
 const FIELD_OPTIONS: Partial<Record<SegmentField, { value: string; label: string }[]>> = {
-  estado: [{ value: "cliente", label: "Cliente" }, { value: "prospecto", label: "Prospecto" }],
   customerStatus: [
     { value: "activo", label: "Activo" }, { value: "pausado", label: "Pausado" },
     { value: "cerrado", label: "Cerrado" }, { value: "perdido", label: "Perdido" },
@@ -79,10 +79,7 @@ export function SegmentosClient() {
   const optionsFor = (field: SegmentField): { value: string; label: string }[] => {
     if (field === "stageName") return stages.map((stage) => ({ value: stage.name, label: stage.name }));
     if (field === "assignedUserId") return members.map((member) => ({ value: member.id, label: member.name }));
-    if (field === "estado") return [
-      { value: "cliente", label: contactTypeLabels.cliente },
-      { value: "prospecto", label: contactTypeLabels.prospecto },
-    ];
+    if (field === "estado") return contactTypeOptions(contactTypeLabels);
     return FIELD_OPTIONS[field] ?? [];
   };
 

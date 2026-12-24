@@ -1,3 +1,5 @@
+import { contactTypeForPipeline } from "@/lib/contact-type-labels";
+import { getBusinessSettings } from "@/server/business-settings";
 import { and, asc, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 import { enabledCopilotDataSources, COPILOT_DATA_SOURCES, type CopilotDataSource } from "@/lib/copilot-config";
 import { getDb, schema } from "@/lib/db";
@@ -127,12 +129,17 @@ export async function buildCopilotContext(
       .where(scoped(schema.pipelineStage.organizationId, organizationId))
       .groupBy(schema.pipelineStage.id, schema.pipelineStage.name, schema.pipelineStage.position, schema.pipelineStage.pipeline)
       .orderBy(asc(schema.pipelineStage.position));
+    const { contactTypeLabels } = await getBusinessSettings(organizationId);
+    const label = (pipeline: string) => {
+      const type = contactTypeForPipeline(pipeline);
+      return type ? contactTypeLabels[type] : "Pipeline propio";
+    };
     const total = rows.reduce((sum, row) => sum + Number(row.count ?? 0), 0);
     const weekly = rows.reduce((sum, row) => sum + Number(row.newThisWeek ?? 0), 0);
     return [
       `Total de oportunidades activas: ${total}`,
       `Oportunidades creadas en los últimos 7 días: ${weekly}`,
-      ...rows.map((row) => `${row.pipeline === "clientes" ? "Clientes" : "Prospectos"} · ${row.stage}: ${row.count} activas, ${row.newThisWeek} nuevas esta semana`),
+      ...rows.map((row) => `${label(row.pipeline)} · ${row.stage}: ${row.count} activas, ${row.newThisWeek} nuevas esta semana`),
     ].join("\n");
   });
 
@@ -312,7 +319,8 @@ export async function buildCopilotContext(
 
   await collect("offers", async () => {
     const offers = await listPropertyOffers(organizationId, advisorId);
-    return offers.slice(0, 30).map((offer) => `- ${offer.code} · ${offer.propertyName} · ${offer.contactName} (${offer.contactType}) · ${offer.status} · precio publicado $${(offer.askingPriceCents / 100).toLocaleString("es-MX")} ${offer.currency} · última oferta $${(offer.currentAmountCents / 100).toLocaleString("es-MX")} ${offer.currency} · asesor ${offer.advisorName ?? "sin asignar"}`).join("\n");
+    const { contactTypeLabels } = await getBusinessSettings(organizationId);
+    return offers.slice(0, 30).map((offer) => `- ${offer.code} · ${offer.propertyName} · ${offer.contactName} (${contactTypeLabels[offer.contactType]}) · ${offer.status} · precio publicado $${(offer.askingPriceCents / 100).toLocaleString("es-MX")} ${offer.currency} · última oferta $${(offer.currentAmountCents / 100).toLocaleString("es-MX")} ${offer.currency} · asesor ${offer.advisorName ?? "sin asignar"}`).join("\n");
   });
 
   await collect("rentas", async () => {

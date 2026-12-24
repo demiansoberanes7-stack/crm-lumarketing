@@ -21,7 +21,7 @@ export async function POST(req: Request): Promise<Response> {
   const auth = await authenticateApiKey(req.headers.get("x-api-key"), req.headers.get("x-api-secret"));
   if (!auth) return apiError(401, "invalid_credentials", "Credenciales de integración inválidas o revocadas");
   const respond = async (response: Response) => {
-    // Sin datos personales en la bitácora: el prospecto vive en Clientes.
+    // Sin datos personales en la bitácora: el prospecto vive en Prospectos.
     await logConnectAudit({
       organizationId: auth.organizationId,
       integrationId: auth.integrationId,

@@ -17,7 +17,7 @@ import {
   DollarSign,
 } from "lucide-react";
 import type { ContactDto } from "@/lib/types";
-import type { ContactTypeLabels } from "@/lib/contact-type-labels";
+import { CONTACT_TYPE_PIPELINES, contactTypeOptions, type ContactType, type ContactTypeLabels } from "@/lib/contact-type-labels";
 import { cn, formatPhone } from "@/lib/utils";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
@@ -463,7 +463,7 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
                     channel={channelLabel}
                     origin={med}
                     content={c.source?.source === "capturada" ? SOURCE_LABELS[c.source.value] : null}
-                    pipeline={c.tipo === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}
+                    pipeline={contactTypeLabels[c.tipo ?? "prospecto"]}
                     estado={c.estado ?? "prospecto"}
                     assignee={c.assignedUserName ?? null}
                   />
@@ -889,7 +889,7 @@ function EditDialog({
   onSave: (patch: Record<string, unknown>) => Promise<void>;
 }) {
   const [name, setName] = useState(contact.name);
-  const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.tipo ?? "prospecto");
+  const [tipo, setTipo] = useState<ContactType>(contact.tipo ?? "prospecto");
   const [priority, setPriority] = useState(contact.priority ?? "");
   const [stageId, setStageId] = useState("");
   const [stages, setStages] = useState<{ id: string; name: string; kind: string }[]>([]);
@@ -933,7 +933,7 @@ function EditDialog({
 
   useEffect(() => {
     let active = true;
-    const pipeline = tipo === "cliente" ? "clientes" : "prospectos";
+    const pipeline = CONTACT_TYPE_PIPELINES[tipo];
     fetch(`/api/pipeline/stages?pipeline=${pipeline}`)
       .then((response) => response.ok ? response.json() as Promise<{ stages?: { id: string; name: string; kind: string }[] }> : null)
       .then((data) => {
@@ -1065,11 +1065,8 @@ function EditDialog({
               data-contact-tipo
               label="Tipo de contacto"
               value={tipo}
-              onChange={(next) => setTipo(next as "cliente" | "prospecto")}
-              options={[
-                { value: "prospecto", label: contactTypeLabels.prospecto },
-                { value: "cliente", label: contactTypeLabels.cliente },
-              ]}
+              onChange={(next) => setTipo(next as ContactType)}
+              options={contactTypeOptions(contactTypeLabels)}
               className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
             />
             <p className="text-xs text-muted-foreground">

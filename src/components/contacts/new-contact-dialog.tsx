@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MemberPicker } from "@/components/member-picker";
 import { MediumPicker } from "./medium-picker";
 import { canManageTeam } from "@/lib/auth/team-roles";
-import type { ContactTypeLabels } from "@/lib/contact-type-labels";
+import { CONTACT_TYPE_PIPELINES, contactTypeOptions, type ContactType, type ContactTypeLabels } from "@/lib/contact-type-labels";
 
 const SOURCES: { value: SourceValue; label: string }[] = [
   { value: "referido", label: "Referido" },
@@ -47,7 +47,7 @@ export function NewContactDialog({
   const isAdmin = canManageTeam(role);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [tipo, setTipo] = useState<"cliente" | "prospecto">(estado);
+  const [tipo, setTipo] = useState<ContactType>(estado);
   const [source, setSource] = useState<SourceValue>("referido");
   const [medium, setMedium] = useState("");
   const [mediumDetail, setMediumDetail] = useState("");
@@ -64,7 +64,7 @@ export function NewContactDialog({
   const [activeTab, setActiveTab] = useState<"basicos" | "seguimiento">("basicos");
 
   const loadStages = useCallback(async () => {
-    const pipeline = tipo === "cliente" ? "clientes" : "prospectos";
+    const pipeline = CONTACT_TYPE_PIPELINES[tipo];
     setStages([]);
     setStageId("");
     setStageStatus("loading");
@@ -205,11 +205,8 @@ export function NewContactDialog({
               data-contact-tipo
               label="Tipo de contacto"
               value={tipo}
-              onChange={(next) => setTipo(next as "cliente" | "prospecto")}
-              options={[
-                { value: "cliente", label: contactTypeLabels.cliente },
-                { value: "prospecto", label: contactTypeLabels.prospecto },
-              ]}
+              onChange={(next) => setTipo(next as ContactType)}
+              options={contactTypeOptions(contactTypeLabels)}
               className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"
             />
           </div>

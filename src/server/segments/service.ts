@@ -1,3 +1,4 @@
+import { toContactType } from "@/lib/contact-type-labels";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -72,7 +73,7 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
         id: contact.id,
         name: contact.name,
         phone: contact.phone,
-        estado: contact.contactType === "cliente" ? "cliente" : "prospecto",
+        estado: toContactType(contact.contactType),
         customerStatus: contact.customerStatus,
         source: contact.source,
         medium: contact.medium,
@@ -93,7 +94,7 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
       id: lead.contactId,
       name: contact.name,
       phone: contact.phone,
-      estado: contact.contactType === "cliente" ? "cliente" : "prospecto",
+      estado: toContactType(contact.contactType),
       customerStatus: contact.customerStatus,
       source: contact.source,
       medium: contact.medium,

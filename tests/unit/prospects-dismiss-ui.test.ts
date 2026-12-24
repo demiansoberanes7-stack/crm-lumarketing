@@ -21,7 +21,7 @@ describe("Clientes: estado comercial y descarte interno", () => {
 
   it("muestra el estado derivado en cada ficha", () => {
     expect(clientes).toContain('estado={c.estado ?? "prospecto"}');
-    expect(clientes).toContain('c.tipo === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto');
+    expect(clientes).toContain('contactTypeLabels[c.tipo ?? "prospecto"]');
   });
 });
 

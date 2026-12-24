@@ -16,10 +16,10 @@ import { matchesAllTerms } from "@/lib/search";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
-import type { ContactTypeLabels } from "@/lib/contact-type-labels";
+import { toContactType, type ContactType, type ContactTypeLabels } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
-type ContactOption = { id: string; name: string; phone: string | null; tipo?: "cliente" | "prospecto"; assignedUserId?: string | null };
+type ContactOption = { id: string; name: string; phone: string | null; tipo?: ContactType; assignedUserId?: string | null };
 type PropertyOption = { id: string; name: string; tipo: "producto" | "inmueble"; price: number; currency: string; caracteristicas: Record<string, string> | null };
 type MemberOption = { userId: string; name: string; role?: string };
 type OfferEvent = { id: string; kind: string; amountCents: number | null; message: string | null; actorUserId: string | null; createdAt: string };
@@ -28,7 +28,7 @@ type Offer = {
   code: string;
   contactId: string;
   contactName: string;
-  contactType: "cliente" | "prospecto";
+  contactType: ContactType;
   propertyId: string;
   propertyName: string;
   propertyCode: string | null;
@@ -67,7 +67,7 @@ function eventLabel(kind: string): string {
 
 export function OffersClient() {
   const contactTypeLabels = useContactTypeLabels();
-  const contactTypeLabel = (type: "cliente" | "prospecto") => type === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto;
+  const contactTypeLabel = (type: ContactType) => contactTypeLabels[type];
   const [offers, setOffers] = useState<Offer[]>([]);
   const [contacts, setContacts] = useState<ContactOption[]>([]);
   const [properties, setProperties] = useState<PropertyOption[]>([]);
@@ -216,7 +216,7 @@ function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const property = properties.find((item) => item.id === propertyId);
-  const contactTypeLabel = (type: "cliente" | "prospecto") => type === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto;
+  const contactTypeLabel = (type: ContactType) => contactTypeLabels[type];
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -252,7 +252,7 @@ function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, o
               setAdvisorUserId(selectedContact?.assignedUserId ?? "");
             }} className="h-10 w-full rounded-md border bg-background px-3">
               <option value="">Selecciona un contacto</option>
-              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contactTypeLabel(contact.tipo === "cliente" ? "cliente" : "prospecto")}</option>)}
+              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contactTypeLabel(toContactType(contact.tipo))}</option>)}
             </select>
           </label>
           <label className="space-y-1.5 text-sm">Propiedad
@@ -291,7 +291,7 @@ function OfferDetailDialog({ offer, contactTypeLabels, onClose, onChanged }: { o
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const contactTypeLabel = offer.contactType === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto;
+  const contactTypeLabel = contactTypeLabels[offer.contactType];
 
   async function addEvent(eventKind: "contraoferta" | "aceptada" | "rechazada" | "nota") {
     setBusy(true);

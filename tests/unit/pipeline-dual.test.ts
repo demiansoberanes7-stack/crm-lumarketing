@@ -21,8 +21,7 @@ describe("Dos pipelines: prospectos y clientes", () => {
     expect(client).toContain('fetch("/api/pipelines")');
     expect(client).toContain("definitions.map(");
     expect(client).toContain("selectedDefinition?.isSystem");
-    expect(client).toContain("contactTypeLabels.cliente");
-    expect(client).toContain("contactTypeLabels.prospecto");
+    expect(client).toContain("contactTypeLabels[contactTypeForPipeline(pipeline)");
     expect(client).toContain("onMovePipeline");
   });
 

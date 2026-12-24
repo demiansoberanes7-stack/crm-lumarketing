@@ -159,6 +159,38 @@ try {
   check("«Regresar a Prospectos» deshace la conversión y conserva el tipo", (await luciaNow()).estado === "prospecto" && (await luciaNow()).tipo === "cliente", await luciaNow());
   check("la asesora no convierte a uno ajeno", (await marta.call(`/api/contacts/${wendy.id}`, "PATCH", { estado: "cliente" })).status === 404);
 
+  console.log("Tipo Renta");
+  check("guardar solo dos etiquetas conserva Renta", must("etiquetas", await owner.call("/api/contact-type-labels")).labels.renta === "Renta");
+  await page.goto(`${BASE}/settings/business`);
+  await page.locator("#bs-contact-label-rental").fill("Arrendamiento");
+  if (SHOTS) await page.locator("section[aria-labelledby=bs-contact-labels-title]").screenshot({ path: `${SHOTS}/etiquetas.png` });
+  await page.getByRole("button", { name: /^Guardar/ }).first().click();
+  for (let i = 0; i < 40 && (await owner.call("/api/contact-type-labels")).json.labels.renta !== "Arrendamiento"; i++) await page.waitForTimeout(250);
+  check("la etiqueta se renombra desde Configuración", (await owner.call("/api/contact-type-labels")).json.labels.renta === "Arrendamiento");
+  await page.goto(`${BASE}/contacts`);
+  await card("Wendy Web").waitFor({ timeout: 60_000 });
+  await card("Wendy Web").getByRole("button", { name: "Acciones" }).click();
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  await page.locator("#edit-tipo").selectOption({ label: "Arrendamiento" });
+  await page.getByText("pipeline asociado a «Arrendamiento»").scrollIntoViewIfNeeded();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/tipo-renta.png` });
+  const wendyNow = async () => must("wendy", await owner.call(`/api/contacts/${wendy.id}`)).contact;
+  for (let i = 0; i < 4 && await page.getByRole("button", { name: "Siguiente" }).isVisible(); i++) await page.getByRole("button", { name: "Siguiente" }).click();
+  await page.getByRole("button", { name: /^Guardar( cambios)?$/ }).click();
+  for (let i = 0; i < 40 && (await wendyNow()).tipo !== "renta"; i++) await page.waitForTimeout(250);
+  check("editar el tipo a Renta la guarda y sigue en Clientes", (await wendyNow()).tipo === "renta" && (await wendyNow()).estado === "cliente", await wendyNow());
+  check("su oportunidad queda solo en el pipeline de Renta", await inBoard("renta", wendy.id) && !(await inBoard("prospectos", wendy.id)) && !(await inBoard("clientes", wendy.id)));
+  must("Wendy escribe", await inbound(`wamid.p4.${Date.now()}`, "5216641110001", "Wendy Web"));
+  await page.waitForTimeout(1500);
+  check("un mensaje nuevo no la saca de Renta", (await wendyNow()).tipo === "renta" && !(await inBoard("prospectos", wendy.id)));
+  await page.goto(`${BASE}/pipeline?pipeline=renta`);
+  await page.getByText("Wendy Web").first().waitFor({ timeout: 60_000 });
+  check("el tablero muestra el nombre nuevo y sus etapas", /Arrendamiento/.test(await page.locator("body").innerText()) && /Revisión de documentos/i.test(await page.locator("body").innerText()));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pipeline-renta.png` });
+  must("alta en Renta", await owner.call("/api/contacts", "POST", { name: "Rita Renta", phone: "5216641110010", isCustomer: false, tipo: "renta" }));
+  const rita = must("rita", await owner.call("/api/contacts?estado=prospecto&q=Rita")).contacts[0];
+  check("un prospecto nace en Renta con su pipeline", rita?.tipo === "renta" && await inBoard("renta", rita.id));
+
   console.log("Alta, importación, exportación y buscador");
   must("importar", await owner.call("/api/contacts/import", "POST", { csv: "nombre,telefono\nPaco Importado,5216641110004", estado: "prospecto" }));
   check("importar desde Prospectos crea prospectos", (await names(owner, "prospecto")).includes("Paco Importado"));

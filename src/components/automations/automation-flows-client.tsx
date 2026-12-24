@@ -1,5 +1,6 @@
 "use client";
 
+import { SYSTEM_PIPELINES } from "@/lib/pipeline";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   BadgeCheck, Filter, Flag, LayoutGrid, Link2, Mail, MessageSquare, MoveRight, Package, Play,
@@ -222,7 +223,7 @@ export function AutomationFlowsClient() {
     }).catch(() => {});
     void fetch("/api/email/accounts").then((r) => r.ok ? r.json() : null).then((d: { accounts?: EmailAccount[] } | null) => setEmailAccounts(d?.accounts ?? [])).catch(() => {});
     void fetch("/api/settings/team").then((r) => r.ok ? r.json() : null).then((d: { members?: TeamMember[] } | null) => setTeamMembers(d?.members ?? [])).catch(() => {});
-    void Promise.all(["prospectos", "clientes"].map((pipeline) =>
+    void Promise.all(SYSTEM_PIPELINES.map((pipeline) =>
       fetch(`/api/pipeline/stages?pipeline=${pipeline}`).then((r) => r.ok ? r.json() : null).catch(() => null)
     )).then((respuestas) => {
       const todas = respuestas.flatMap((d) => (d as { stages?: Stage[] } | null)?.stages ?? []);
