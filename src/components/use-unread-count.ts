@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useEvents } from "@/components/use-events";
 
 /**
@@ -11,15 +11,26 @@ import { useEvents } from "@/components/use-events";
  * Devuelve `null` cuando el total no se pudo leer. Un `0` es una afirmación
  * («nadie está esperando»), y con un 500 se leía justo eso: la Bandeja llena
  * y el contador apagado. `null` se pinta como si no hubiera badge.
+ *
+ * `onAccessChange` avisa si a la persona le quitaron el acceso o le cambiaron el
+ * rol. Va aquí para no abrir otra conexión en vivo: esta ya existe en toda la app,
+ * y su lectura periódica detecta la baja si el aviso no llegó (equipo dormido).
  */
-export function useUnreadCount(): number | null {
+export function useUnreadCount(onAccessChange?: (change: "removed" | "role") => void): number | null {
   const [unread, setUnread] = useState<number | null>(null);
+
+  const accessRef = useRef(onAccessChange);
+  accessRef.current = onAccessChange;
 
   const refetch = useCallback(async () => {
     const [conversaciones, correo] = await Promise.all([
       fetch("/api/conversations/unread").catch(() => null),
       fetch("/api/email/stats").catch(() => null),
     ]);
+    if (conversaciones?.status === 401) {
+      accessRef.current?.("removed");
+      return;
+    }
     const total = await Promise.all([conversaciones, correo].map(async (res) => {
       if (!res?.ok) return null;
       const data = (await res.json().catch(() => null)) as { unread?: number } | null;
@@ -35,13 +46,23 @@ export function useUnreadCount(): number | null {
   useEffect(() => {
     void refetch();
     const timer = window.setInterval(() => void refetch(), 60_000);
-    return () => window.clearInterval(timer);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refetch();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [refetch]);
 
   useEvents({
     onMessageNew: () => void refetch(),
     onConversationUpdated: () => void refetch(),
     onConversationDeleted: () => void refetch(),
+    onMemberAccess: ({ change }) => accessRef.current?.(change),
+    // Quizá ya no hay sesión: la lectura lo confirma con su 401.
+    onRejected: () => void refetch(),
     onReconnect: () => void refetch(),
   });
 

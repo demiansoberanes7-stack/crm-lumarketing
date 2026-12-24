@@ -57,7 +57,7 @@ describe("una sola suscripción SSE por pestaña", () => {
   });
 
   it("el cascarón, que sí se suscribe, pasa el contador al rail", () => {
-    expect(shell).toMatch(/const unread = useUnreadCount\(\)/);
+    expect(shell).toMatch(/const unread = useUnreadCount\(/);
     expect(shell).toMatch(/<AppNav[\s\S]*?unread=\{unread\}/);
     const header = leer("src", "components", "app-header.tsx");
     expect(header).toContain("unread > 9 ? \"9+\" : unread");
