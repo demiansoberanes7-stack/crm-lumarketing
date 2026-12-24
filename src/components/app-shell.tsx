@@ -116,6 +116,15 @@ export function AppShell({
     };
   }, []);
 
+  // Al abrirse el teclado la ventana encoge y el campo que se está llenando
+  // quedaba detrás de los botones fijos del formulario.
+  const visibleHeight = viewport?.height;
+  useEffect(() => {
+    if (!visibleHeight) return;
+    const field = document.activeElement;
+    if (field?.closest(".sheet-overlay")) field.scrollIntoView({ block: "center" });
+  }, [visibleHeight]);
+
   useCommandPaletteShortcut(useCallback(() => setSearchOpen((o) => !o), []));
 
   // Navegar = cerrar el cajón. Sin esto, tocar "Pipeline" deja el velo encima

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Badge } from "@/components/ui/badge";
 import { EditableField } from "@/components/ui/editable-field";
 import { Input } from "@/components/ui/input";
@@ -81,8 +82,25 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
       <label className="block text-sm">Descripción<textarea className="w-full rounded border bg-background p-2" maxLength={10000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <MemberPicker value={assigneeId} onChange={setAssigneeId} members={members} />
-        <label className="block text-sm">Estado<select className="mt-1 w-full rounded border bg-background p-2" value={estado} onChange={(e) => setEstado(e.target.value as Task["estado"])}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="block text-sm">Prioridad<select className="mt-1 w-full rounded border bg-background p-2" value={prioridad} onChange={(e) => setPrioridad(e.target.value)}><option value="">Sin prioridad</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
+        <div className="block text-sm">Estado<ChoiceField
+          label="Estado"
+          value={estado}
+          onChange={(next) => setEstado(next as Task["estado"])}
+          options={Object.entries(TASK_STATES).map(([value, label]) => ({ value, label }))}
+          className="mt-1 w-full rounded border bg-background p-2"
+        /></div>
+        <div className="block text-sm">Prioridad<ChoiceField
+          label="Prioridad"
+          value={prioridad}
+          onChange={(next) => setPrioridad(next)}
+          options={[
+            { value: "", label: "Sin prioridad" },
+            { value: "alta", label: "Alta" },
+            { value: "media", label: "Media" },
+            { value: "baja", label: "Baja" },
+          ]}
+          className="mt-1 w-full rounded border bg-background p-2"
+        /></div>
         {projectId && <label className="block text-sm">Etapa<select className="mt-1 w-full rounded border bg-background p-2" value={stepKey} onChange={(e) => setStepKey(e.target.value)}><option value="">Sin etapa</option>{steps.map((step) => <option key={step.key} value={step.key}>{step.label}</option>)}</select></label>}
         <label className="block text-sm">Fecha límite<Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></label>
         <label className="block text-sm">Inicio<Input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></label>
@@ -162,7 +180,12 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
         <EditableField<string> label="Estado" value={task.estado} disabled={busy}
           display={<span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${stateTone}`}>{TASK_STATES[task.estado] ?? task.estado}</span>}
           onSave={(estado) => save({ estado })}>
-          {(draft, setDraft) => <select aria-label="Estado" className={SELECT_CLASS} value={draft} onChange={(e) => setDraft(e.target.value)}>{Object.entries(TASK_STATES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>}
+          {(draft, setDraft) => <ChoiceField
+            label="Estado"
+            value={draft}
+            onChange={(next) => setDraft(next)}
+            options={Object.entries(TASK_STATES).map(([value, label]) => ({ value, label }))}
+          />}
         </EditableField>
         <EditableField label="Responsable" value={task.assigneeId} display={task.assigneeName ?? "Sin asignar"} disabled={busy}
           onSave={(assigneeId) => save({ assigneeId })}>
@@ -171,7 +194,17 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
         <EditableField label="Prioridad" value={task.priority ?? ""} disabled={busy}
           display={<span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${priorityTone}`}>{task.priority ?? "Sin prioridad"}</span>}
           onSave={(prioridad) => save({ prioridad: prioridad || null })}>
-          {(draft, setDraft) => <select aria-label="Prioridad" className={SELECT_CLASS} value={draft} onChange={(e) => setDraft(e.target.value)}><option value="">Sin prioridad</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select>}
+          {(draft, setDraft) => <ChoiceField
+            label="Prioridad"
+            value={draft}
+            onChange={(next) => setDraft(next)}
+            options={[
+              { value: "", label: "Sin prioridad" },
+              { value: "alta", label: "Alta" },
+              { value: "media", label: "Media" },
+              { value: "baja", label: "Baja" },
+            ]}
+          />}
         </EditableField>
         {task.projectId && steps.length > 0 && <EditableField label="Etapa" value={task.stepKey ?? ""} disabled={busy}
           display={steps.find((step) => step.key === task.stepKey)?.label ?? "Sin etapa"}

@@ -26,6 +26,7 @@ import { MemberPicker } from "@/components/member-picker";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -903,7 +904,7 @@ function EditDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       onClick={onClose}
     >
       <div
@@ -951,6 +952,7 @@ function EditDialog({
             </label>
             <Input
               id="edit-phone"
+              type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="521XXXXXXXXXX"
@@ -960,16 +962,18 @@ function EditDialog({
             <label className="text-sm font-medium" htmlFor="edit-tipo">
               Tipo de contacto
             </label>
-            <select
+            <ChoiceField
               id="edit-tipo"
-              value={tipo}
-              onChange={(e) => setTipo(e.target.value as "cliente" | "prospecto")}
-              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
               data-contact-tipo
-            >
-              <option value="prospecto">{contactTypeLabels.prospecto}</option>
-              <option value="cliente">{contactTypeLabels.cliente}</option>
-            </select>
+              label="Tipo de contacto"
+              value={tipo}
+              onChange={(next) => setTipo(next as "cliente" | "prospecto")}
+              options={[
+                { value: "prospecto", label: contactTypeLabels.prospecto },
+                { value: "cliente", label: contactTypeLabels.cliente },
+              ]}
+              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+            />
             <p className="text-xs text-muted-foreground">
               Al guardar, su oportunidad se coloca en el pipeline asociado a «{contactTypeLabels[tipo]}».
             </p>
@@ -977,16 +981,36 @@ function EditDialog({
           {tipo === "cliente" && (
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="edit-customer-status">Estado de {contactTypeLabels.cliente.toLowerCase()}</label>
-              <select id="edit-customer-status" value={customerStatus} onChange={(e) => setCustomerStatus(e.target.value as typeof customerStatus)} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
-                <option value="activo">Activo</option><option value="pausado">Pausado</option><option value="cerrado">Cerrado</option><option value="perdido">Perdido</option>
-              </select>
+              <ChoiceField
+                id="edit-customer-status"
+                label="Estado del cliente"
+                value={customerStatus}
+                onChange={(next) => setCustomerStatus(next as typeof customerStatus)}
+                options={[
+                  { value: "activo", label: "Activo" },
+                  { value: "pausado", label: "Pausado" },
+                  { value: "cerrado", label: "Cerrado" },
+                  { value: "perdido", label: "Perdido" },
+                ]}
+                className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+              />
             </div>
           )}
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-priority">Prioridad</label>
-            <select id="edit-priority" value={priority} onChange={(e) => setPriority(e.target.value)} className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm">
-              <option value="">Sin prioridad</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option>
-            </select>
+            <ChoiceField
+              id="edit-priority"
+              label="Prioridad"
+              value={priority}
+              onChange={(next) => setPriority(next)}
+              options={[
+                { value: "", label: "Sin prioridad" },
+                { value: "alta", label: "Alta" },
+                { value: "media", label: "Media" },
+                { value: "baja", label: "Baja" },
+              ]}
+              className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+            />
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-stage">Etapa comercial</label>

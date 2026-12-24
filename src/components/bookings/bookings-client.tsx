@@ -511,7 +511,7 @@ export function BookingsClient() {
 
       {selected && (
         <div
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-overlay p-3 sm:items-center sm:p-5"
+          className="sheet-overlay fixed inset-0 z-[70] flex items-end justify-center bg-overlay p-3 sm:items-center sm:p-5"
           onClick={(event) => {
             if (event.target === event.currentTarget) setSelectedId(null);
           }}
@@ -520,7 +520,7 @@ export function BookingsClient() {
             role="dialog"
             aria-modal="true"
             aria-label={`Detalle de ${selected.title ?? "cita"}`}
-            className="my-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card shadow-pop"
+            className="sheet sheet-flush my-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card shadow-pop"
           >
             <BookingDetail
               key={selected.id}

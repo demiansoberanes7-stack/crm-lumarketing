@@ -52,7 +52,7 @@ describe("Mejoras de UI y auditoría", () => {
     const service = read("src", "server", "contacts.ts");
     const migration = read("drizzle", "0103_customer_status_task_archive.sql");
     for (const status of ["activo", "pausado", "cerrado", "perdido"]) {
-      expect(contacts).toContain(`value="${status}"`);
+      expect(contacts).toContain(`{ value: "${status}"`);
       expect(route).toContain(`"${status}"`);
     }
     expect(contacts).toContain('htmlFor="edit-priority"');

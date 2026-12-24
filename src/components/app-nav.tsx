@@ -77,6 +77,9 @@ function avatarOption(value: string | null | undefined) {
   return AVATARS.find((option) => option.id === (value === "wolf" ? "bear" : value)) ?? null;
 }
 
+const VERSION_CLASS =
+  "mt-2 hidden text-center font-mono text-[10px] tracking-[0.06em] text-text-2 lg:block";
+
 export function AppNav({
   branding,
   businessLogoUrl,
@@ -380,21 +383,21 @@ export function AppNav({
         )}
       </div>
 
-      {/* Versión del build: discreta, clic para ver el commit. */}
-      <button
-        className={cn(
-          "mt-2 hidden text-center font-mono text-[10px] tracking-[0.06em] text-text-2 lg:block",
-          collapsed && "lg:mt-1"
-        )}
-        title={
-          sha
-            ? `${branding.name} ${APP_VERSION}, construido del commit ${sha}`
-            : `${branding.name} ${APP_VERSION}`
-        }
-        onClick={() => setShowVersion((v) => !v)}
-      >
-        {showVersion && sha ? versionLabel(sha) : APP_VERSION}
-      </button>
+      {/* Versión del build: discreta. Con commit conocido, un clic lo muestra. */}
+      {sha ? (
+        <button
+          type="button"
+          className={cn(VERSION_CLASS, collapsed && "lg:mt-1")}
+          title={`${branding.name} ${APP_VERSION}, construido del commit ${sha}`}
+          onClick={() => setShowVersion((v) => !v)}
+        >
+          {showVersion ? versionLabel(sha) : APP_VERSION}
+        </button>
+      ) : (
+        <p className={cn(VERSION_CLASS, collapsed && "lg:mt-1")} title={`${branding.name} ${APP_VERSION}`}>
+          {APP_VERSION}
+        </p>
+      )}
 
       {/*
         Globo del renglón bajo el cursor, solo con el menú plegado. Es hijo del

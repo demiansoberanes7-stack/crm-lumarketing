@@ -669,7 +669,7 @@ function Metric({ label, value, tone }: { label: string; value: string; tone: "s
 }
 
 function InstructionView({ instruction, onClose }: { instruction: Instruction; onClose: () => void }) {
-  return <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
+  return <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
     <section role="dialog" aria-modal="true" aria-label={`Instructivo ${instruction.name}`} className="form-dialog-shell my-auto max-w-3xl" onClick={(event) => event.stopPropagation()}>
       <header className="form-dialog-header"><div><h2 className="form-dialog-title">{instruction.name}</h2><p className="mt-1 text-sm text-muted-foreground">{instruction.productName ?? "Sin producto vinculado"} · Versión {instruction.version}</p></div><button aria-label="Cerrar" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-bg-hover"><X /></button></header>
       <div className="form-dialog-scroll space-y-4">
@@ -698,7 +698,7 @@ function InstructionEditor({
   onSave: () => void;
   onClose: () => void;
 }) {
-  return <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
+  return <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
     <section role="dialog" aria-modal="true" aria-label={`Editar instructivo ${instruction.name}`} className="form-dialog-shell my-auto max-w-4xl" onClick={(event) => event.stopPropagation()}>
       <header className="form-dialog-header"><div><h2 className="form-dialog-title">Editar instructivo</h2><p className="mt-1 text-sm text-muted-foreground">Guarda una versión nueva sin modificar la receta original.</p></div><button type="button" aria-label="Cerrar" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-bg-hover"><X /></button></header>
       <div className="form-dialog-scroll space-y-4">
@@ -721,12 +721,12 @@ function InstructionEditor({
               <div className="grid gap-4 sm:grid-cols-3">
                 <label className="grid gap-1 text-xs font-semibold text-warning-text">
                   Cantidad por pieza (q) {material ? `· ${material.unit}` : ""}
-                  <input className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" type="number" min="0" step="0.0001" value={line.quantity} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, quantity: event.target.value } : row))} placeholder="0.000" />
+                  <input className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" type="number" inputMode="decimal" min="0" step="0.0001" value={line.quantity} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, quantity: event.target.value } : row))} placeholder="0.000" />
                   <span className="text-[10px] font-normal text-muted-foreground">Lo que se usa para fabricar 1 pieza.</span>
                 </label>
                 <label className="grid gap-1 text-xs font-semibold text-warning-text">
                   Merma (%)
-                  <input className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" type="number" min="0" max="100" step="0.01" value={line.wastePercent} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, wastePercent: event.target.value } : row))} placeholder="Ej. 4" />
+                  <input className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" type="number" inputMode="decimal" min="0" max="100" step="0.01" value={line.wastePercent} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, wastePercent: event.target.value } : row))} placeholder="Ej. 4" />
                   <span className="text-[10px] font-normal text-muted-foreground">Escribe 4 para 4 %; vacío = incompleto.</span>
                 </label>
                 <div className="grid content-start gap-1 text-xs font-semibold text-info-text">
@@ -762,15 +762,15 @@ function MaterialEditor({
   onSave: () => void;
   onClose: () => void;
 }) {
-  return <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
+  return <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
     <section role="dialog" aria-modal="true" aria-label={material ? `Editar insumo ${material.name}` : "Nuevo insumo"} className="form-dialog-shell my-auto max-w-2xl" onClick={(event) => event.stopPropagation()}>
       <header className="form-dialog-header"><div><h2 className="form-dialog-title">{material ? "Existencia del insumo" : "Nuevo insumo"}</h2><p className="mt-1 text-sm text-muted-foreground">Los movimientos quedan en el módulo, separados del stock de productos terminados.</p></div><button type="button" aria-label="Cerrar" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-bg-hover"><X /></button></header>
       <div className="form-dialog-scroll"><section className="form-dialog-section grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-medium">Nombre<input className="h-11 rounded-xl border border-input bg-background px-3" value={name} onChange={(event) => onName(event.target.value)} placeholder="Fragancia" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Unidad<input className="h-11 rounded-xl border border-input bg-background px-3" value={unit} disabled={Boolean(material)} onChange={(event) => onUnit(event.target.value)} placeholder="kg, l, pza" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-info-text">Precio por unidad (MXN)<input className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" type="number" min="0" step="0.01" value={price} onChange={(event) => onPrice(event.target.value)} placeholder="Sin capturar" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-info-text">Existencia mínima<input className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" type="number" min="0" step="0.0001" value={minimum} onChange={(event) => onMinimum(event.target.value)} placeholder="Sin capturar" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-warning-text sm:col-span-2">{material ? "Existencia actual objetivo" : "Existencia inicial"}<input className="h-11 rounded-xl border border-warning-soft bg-warning-tint px-3 text-right tabular-nums text-foreground" type="number" min="0" step="0.0001" value={quantity} onChange={(event) => onQuantity(event.target.value)} placeholder={material ? "Deja vacío para conservar" : "Sin capturar"} />{material && <span className="text-[11px] font-normal text-muted-foreground">Al guardar se registra sólo la diferencia como movimiento; nunca se altera el stock de catálogo.</span>}</label>
+        <label className="grid gap-1.5 text-sm font-medium text-info-text">Precio por unidad (MXN)<input className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" type="number" inputMode="decimal" min="0" step="0.01" value={price} onChange={(event) => onPrice(event.target.value)} placeholder="Sin capturar" /></label>
+        <label className="grid gap-1.5 text-sm font-medium text-info-text">Existencia mínima<input className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" type="number" inputMode="decimal" min="0" step="0.0001" value={minimum} onChange={(event) => onMinimum(event.target.value)} placeholder="Sin capturar" /></label>
+        <label className="grid gap-1.5 text-sm font-medium text-warning-text sm:col-span-2">{material ? "Existencia actual objetivo" : "Existencia inicial"}<input className="h-11 rounded-xl border border-warning-soft bg-warning-tint px-3 text-right tabular-nums text-foreground" type="number" inputMode="decimal" min="0" step="0.0001" value={quantity} onChange={(event) => onQuantity(event.target.value)} placeholder={material ? "Deja vacío para conservar" : "Sin capturar"} />{material && <span className="text-[11px] font-normal text-muted-foreground">Al guardar se registra sólo la diferencia como movimiento; nunca se altera el stock de catálogo.</span>}</label>
       </section></div>
       <footer className="form-dialog-footer"><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={saving || !name.trim() || !unit.trim()} onClick={onSave}>{saving ? "Guardando…" : material ? "Guardar movimiento" : "Crear insumo"}</Button></footer>
     </section>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Download, Handshake, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -236,9 +237,9 @@ function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, o
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
-      <form onSubmit={(event) => void submit(event)} onClick={(event) => event.stopPropagation()} className="my-auto max-h-[88dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-pop" role="dialog" aria-modal="true" aria-label="Nueva oferta">
-        <div className="flex items-start justify-between gap-3">
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
+      <form onSubmit={(event) => void submit(event)} onClick={(event) => event.stopPropagation()} className="sheet my-auto max-h-[88dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-pop" role="dialog" aria-modal="true" aria-label="Nueva oferta">
+        <div className="sheet-head flex items-start justify-between gap-3">
           <div><h2 className="text-lg font-semibold">Nueva oferta</h2><p className="text-sm text-muted-foreground">El precio publicado se registra automáticamente como oferta inicial.</p></div>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar"><X className="h-4 w-4" /></Button>
         </div>
@@ -274,7 +275,7 @@ function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, o
         </div>
         {property && <p className="rounded-lg bg-subtle p-3 text-sm">Precio publicado: <strong>{formatMoneyCents(property.price, property.currency)}</strong></p>}
         {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
-        <div className="flex justify-end gap-2 border-t pt-4">
+        <div className="sheet-foot flex justify-end gap-2 border-t pt-4">
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
           <Button type="submit" disabled={!contactId || !propertyId || busy}>{busy ? "Guardando…" : "Crear oferta"}</Button>
         </div>
@@ -317,9 +318,9 @@ function OfferDetailDialog({ offer, contactTypeLabels, onClose, onChanged }: { o
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
-      <section className="my-auto max-h-[90dvh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-pop" role="dialog" aria-modal="true" aria-label={`Seguimiento de ${offer.code}`} onClick={(event) => event.stopPropagation()}>
-        <header className="flex items-start justify-between gap-3">
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
+      <section className="sheet my-auto max-h-[90dvh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-pop" role="dialog" aria-modal="true" aria-label={`Seguimiento de ${offer.code}`} onClick={(event) => event.stopPropagation()}>
+        <header className="sheet-head flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{offer.code} · {offer.status}</p>
             <h2 className="text-lg font-semibold">{offer.propertyName}</h2>
@@ -345,10 +346,16 @@ function OfferDetailDialog({ offer, contactTypeLabels, onClose, onChanged }: { o
         {offer.status === "negociacion" && <section className="space-y-3 rounded-xl border p-3">
           <h3 className="text-sm font-semibold">Registrar movimiento</h3>
           <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-            <select value={kind} onChange={(event) => setKind(event.target.value as typeof kind)} className="h-10 rounded-md border bg-background px-3 text-sm">
-              <option value="contraoferta">Contraoferta</option>
-              <option value="nota">Nota</option>
-            </select>
+            <ChoiceField
+              label="Tipo de movimiento"
+              value={kind}
+              onChange={(next) => setKind(next as typeof kind)}
+              options={[
+                { value: "contraoferta", label: "Contraoferta" },
+                { value: "nota", label: "Nota" },
+              ]}
+              className="h-10 rounded-md border bg-background px-3 text-sm"
+            />
             {kind === "contraoferta" && <Input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={`Monto (${offer.currency})`} />}
           </div>
           <Textarea rows={2} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Detalle o condiciones de la respuesta" />

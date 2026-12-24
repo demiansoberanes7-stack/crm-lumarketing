@@ -76,14 +76,14 @@ export function NewAccountDialog({ open, onClose, onCreated, initial }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-4 sm:items-center">
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-4 sm:items-center">
       <button
         aria-label="Cerrar"
         onClick={onClose}
         className="absolute inset-0 bg-overlay"
       />
-      <div className="relative z-10 my-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border border-border-strong bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-lg">
-        <h2 className="text-lg font-bold">{initial ? "Editar cuenta de correo" : "Nueva Cuenta de Correo"}</h2>
+      <div className="sheet relative z-10 my-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border border-border-strong bg-card p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-lg">
+        <h2 className="sheet-head text-lg font-bold">{initial ? "Editar cuenta de correo" : "Nueva Cuenta de Correo"}</h2>
         <p className="mb-4 mt-1 text-sm text-text-2">
           Configura una cuenta IMAP/SMTP para recibir y enviar correos.
         </p>
@@ -124,6 +124,7 @@ export function NewAccountDialog({ open, onClose, onCreated, initial }: Props) {
               <Input
                 id="imap-port"
                 type="number"
+                min="1"
                 required
                 value={imapPort}
                 onChange={(e) => setImapPort(e.target.value)}
@@ -146,6 +147,7 @@ export function NewAccountDialog({ open, onClose, onCreated, initial }: Props) {
               <Input
                 id="smtp-port"
                 type="number"
+                min="1"
                 required
                 value={smtpPort}
                 onChange={(e) => setSmtpPort(e.target.value)}
@@ -179,7 +181,7 @@ export function NewAccountDialog({ open, onClose, onCreated, initial }: Props) {
           {error && (
             <p className="text-sm text-danger-text">{error}</p>
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="sheet-foot flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancelar
             </Button>

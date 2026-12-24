@@ -559,6 +559,89 @@
     min-width: 0;
   }
 
+  /* Formularios en ventana: hoja pegada abajo, del ancho de la pantalla. El
+     título (`sheet-head`) y los botones (`sheet-foot`) se quedan fijos y solo
+     se mueven los campos. El alto sale del velo, que mide el espacio libre
+     arriba del teclado; `dvh` no lo descuenta en iPhone. */
+  .sheet-overlay.fixed {
+    align-items: flex-end;
+    padding: 0;
+    overflow: hidden;
+  }
+  .sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100% - 12px);
+    margin: 0;
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .sheet-overlay > .sheet {
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sheet-overlay > .sheet:has(.sheet-foot),
+  .sheet-overlay > .sheet-flush {
+    padding-bottom: 0;
+  }
+  .sheet-overlay > .sheet-flush {
+    padding-inline: 0;
+  }
+  .sheet .sheet-head,
+  .sheet .sheet-foot {
+    position: sticky;
+    z-index: 10;
+    margin-inline: -16px !important;
+    background: var(--bg);
+  }
+  .sheet .sheet-head {
+    top: 0;
+    margin-block: 0 12px !important;
+    border-bottom: 1px solid var(--border);
+    padding: 14px 16px 12px;
+  }
+  .sheet .sheet-foot {
+    bottom: 0;
+    margin-block: 16px 0 !important;
+    border-top: 1px solid var(--border);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+  .sheet-flush :is(.sheet-head, .sheet-foot) {
+    margin: 0 !important;
+  }
+  .form-dialog-footer {
+    padding-block: 10px calc(10px + env(safe-area-inset-bottom));
+  }
+  .form-dialog-scroll {
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+  .form-dialog-header {
+    padding-block: 12px;
+  }
+  /* Botones de la barra: parejos y cómodos para el pulgar. */
+  .sheet:not(.sheet-flush) .sheet-foot > button,
+  .sheet-overlay .form-dialog-footer > button {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+  .sheet-overlay .form-dialog-footer > div {
+    display: contents;
+  }
+  .sheet-overlay .form-dialog-footer > div > button {
+    flex: 1 1 40%;
+    min-height: 44px;
+  }
+  /* Con el teclado abierto no hay barra del iPhone que esquivar. */
+  [data-keyboard="true"] :is(.sheet .sheet-foot, .form-dialog-footer) {
+    padding-bottom: 10px;
+  }
+  .sheet :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select) {
+    min-height: 44px;
+  }
+
   /* Un título cortado con «…» en el teléfono no se puede leer de otra forma:
      no hay cursor que muestre el resto. */
   .app-shell :is(h1, h2, h3).truncate {

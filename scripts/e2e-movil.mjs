@@ -118,7 +118,7 @@ await visit("/tareas");
 const row = page.getByRole("listitem", { name: `Tarea: ${taskTitle}` });
 await row.getByRole("button", { expanded: false }).first().click();
 await row.getByRole("button", { name: "Editar prioridad" }).click();
-await row.getByLabel("Prioridad", { exact: true }).selectOption("baja");
+await row.getByRole("group", { name: "Prioridad" }).getByRole("button", { name: "Baja" }).tap();
 await row.getByRole("button", { name: "Guardar" }).click();
 await row.getByRole("button", { name: "Editar prioridad" }).waitFor();
 await row.getByRole("button", { name: "Editar horario" }).click();
@@ -200,6 +200,88 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(300);
 ok("al cerrar el teclado vuelve la cabecera", await page.getByRole("button", { name: "Abrir menú de navegación" }).isVisible());
+
+console.log("== Formularios ==");
+/** La ventana cabe en la pantalla, no se mueve de lado y deja fijos el título y los botones. */
+const checkForm = async (name, own = page) => {
+  const panel = own.locator(".sheet-overlay > *").last();
+  await panel.waitFor();
+  const measure = () => panel.evaluate((el) => {
+    const view = window.visualViewport;
+    const head = el.querySelector(".sheet-head, .form-dialog-header");
+    const foot = el.querySelector(".sheet-foot, .form-dialog-footer");
+    const inside = (part) => {
+      const box = part.getBoundingClientRect();
+      return box.top >= -1 && box.bottom <= view.height + 1 && box.left >= -1 && box.right <= view.width + 1;
+    };
+    const scrollers = [el, ...el.querySelectorAll(".form-dialog-scroll")];
+    const wide = [...el.querySelectorAll("input, select, textarea, button")].filter((field) => {
+      const box = field.getBoundingClientRect();
+      return box.width > 0 && box.right > view.width + 1;
+    });
+    for (const scroller of scrollers) { scroller.scrollLeft = 60; }
+    return {
+      head: inside(head), foot: inside(foot), sideways: scrollers.some((scroller) => scroller.scrollLeft > 0),
+      wide: wide.map((field) => field.id || field.textContent || field.tagName),
+      scrollers: scrollers.map((scroller) => { scroller.scrollTop = scroller.scrollHeight; return scroller.scrollTop; }),
+    };
+  });
+  const top = await measure();
+  await shot(`form-${name.replace(/\W+/g, "-")}`);
+  const bottom = await measure();
+  const good = (state) => state.head && state.foot && !state.sideways && state.wide.length === 0;
+  ok(`${name}: título y botones fijos`, good(top) && good(bottom), JSON.stringify({ top, bottom }));
+};
+
+await visit("/balance");
+await page.getByRole("button", { name: "Registrar Pago" }).click();
+await checkForm("Registrar pago");
+ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
+await page.locator("#payment-notas").focus();
+await page.evaluate(() => {
+  Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => 400 });
+  window.visualViewport.dispatchEvent(new Event("resize"));
+});
+await page.locator("[data-keyboard=true]").waitFor();
+const [note, foot] = await Promise.all([page.locator("#payment-notas").boundingBox(), page.locator(".sheet-foot").boundingBox()]);
+ok("con el teclado abierto se ven el campo activo y Guardar", note.y + note.height <= foot.y + 1 && foot.y + foot.height <= 401, JSON.stringify({ note, foot }));
+await shot("form-teclado");
+await page.evaluate(() => {
+  delete window.visualViewport.height;
+  window.visualViewport.dispatchEvent(new Event("resize"));
+});
+await page.getByRole("button", { name: "Transferencia" }).tap();
+ok("el método de pago se elige de un toque", (await page.getByRole("button", { name: "Transferencia" }).getAttribute("aria-pressed")) === "true");
+await page.locator("#payment-monto").fill("1250.50");
+const [payment] = await Promise.all([
+  page.waitForRequest((request) => request.url().endsWith("/api/charges") && request.method() === "POST"),
+  page.locator(".sheet-foot").getByRole("button", { name: "Guardar" }).tap(),
+]);
+ok("el pago se guarda con lo elegido", payment.postDataJSON().metodo === "Transferencia" && payment.postDataJSON().monto === 125050);
+ok("el servidor acepta el pago", (await payment.response())?.ok() === true);
+await page.locator(".sheet-overlay").waitFor({ state: "detached" });
+await page.getByRole("button", { name: "Registrar Gasto" }).click();
+await checkForm("Registrar gasto");
+await page.getByRole("button", { name: "Cancelar" }).click();
+await page.getByRole("button", { name: "Nueva cuenta por cobrar" }).click();
+await checkForm("Cuenta por cobrar");
+
+for (const [name, path, open] of [
+  ["Nuevo cliente", "/contacts", /^Nuevo cliente/],
+  ["Nueva tarea", "/tareas", /^Nueva tarea/],
+  ["Nueva cotización", "/quotes", /^Nueva Cotización/],
+  ["Nuevo proveedor", "/suppliers", /^Nuevo proveedor/],
+  ["Nueva sucursal", "/branches", /^Nueva sucursal/],
+  ["Nuevo proyecto", "/projects", /^Nuevo Proyecto/],
+  ["Nueva oferta", "/ofertas", /^Nueva oferta/],
+]) {
+  await visit(path);
+  const button = page.locator("main").getByRole("button", { name: open }).first();
+  await button.waitFor();
+  if (await button.isDisabled()) { console.log(`  · ${name}: sin datos para abrirlo`); continue; }
+  await button.click();
+  await checkForm(name);
+}
 
 console.log("== Ninguna pantalla se mueve de lado ==");
 const routes = [

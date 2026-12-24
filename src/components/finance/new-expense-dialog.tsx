@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,7 +51,7 @@ export function NewExpenseDialog({ onClose, onSaved, timezone }: NewExpenseDialo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
+      className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       onClick={onClose}
     >
       <div
@@ -79,18 +80,20 @@ export function NewExpenseDialog({ onClose, onSaved, timezone }: NewExpenseDialo
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="expense-categoria">Categoría</Label>
-            <select
+            <ChoiceField
               id="expense-categoria"
+              label="Categoría"
               value={categoria}
-              onChange={(e) => setCategoria(e.target.value)}
+              onChange={(next) => setCategoria(next)}
+              options={[
+                { value: "Publicidad", label: "Publicidad" },
+                { value: "Operaciones", label: "Operaciones" },
+                { value: "Salarios", label: "Salarios" },
+                { value: "Servicios", label: "Servicios" },
+                { value: "Otros", label: "Otros" },
+              ]}
               className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
-            >
-              <option value="Publicidad">Publicidad</option>
-              <option value="Operaciones">Operaciones</option>
-              <option value="Salarios">Salarios</option>
-              <option value="Servicios">Servicios</option>
-              <option value="Otros">Otros</option>
-            </select>
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="expense-monto">Monto (MXN)</Label>
@@ -106,17 +109,19 @@ export function NewExpenseDialog({ onClose, onSaved, timezone }: NewExpenseDialo
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="expense-metodo">Método de pago</Label>
-            <select
+            <ChoiceField
               id="expense-metodo"
+              label="Método de pago"
               value={metodo}
-              onChange={(e) => setMetodo(e.target.value)}
+              onChange={(next) => setMetodo(next)}
+              options={[
+                { value: "Efectivo", label: "Efectivo" },
+                { value: "Transferencia", label: "Transferencia" },
+                { value: "Tarjeta", label: "Tarjeta" },
+                { value: "Depósito", label: "Depósito" },
+              ]}
               className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
-            >
-              <option value="Efectivo">Efectivo</option>
-              <option value="Transferencia">Transferencia</option>
-              <option value="Tarjeta">Tarjeta</option>
-              <option value="Depósito">Depósito</option>
-            </select>
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="expense-proveedor">Proveedor</Label>
