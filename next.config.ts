@@ -37,6 +37,13 @@ const nextConfig: NextConfig = {
     "/api/**/*": ["./node_modules/@resvg/**/*", "./node_modules/sharp/**/*", "./node_modules/@img/**/*", "./drizzle/**/*"],
     "/*": ["./drizzle/**/*"],
   },
+  // Hojas de cálculo: el evaluador original de jspreadsheet ejecuta como código
+  // el texto de las celdas. Ver src/lib/spreadsheet/engine.ts.
+  webpack: (config) => {
+    config.resolve.alias["@jspreadsheet/formula"] = fileURLToPath(new URL("./src/lib/spreadsheet/no-eval.cjs", import.meta.url));
+    return config;
+  },
+  turbopack: { resolveAlias: { "@jspreadsheet/formula": "./src/lib/spreadsheet/no-eval.cjs" } },
   // Se congelan al construir: el binario lleva dentro de qué código salió, así
   // que no puede mentir en tiempo de ejecución. `SOURCE_COMMIT` lo inyecta
   // Coolify solo; con docker compose se pasa por `--build-arg` y si falta, la
