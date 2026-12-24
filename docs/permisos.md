@@ -20,6 +20,7 @@ consulta: un permiso nunca permite cruzar tenants.
 | Buzón de correo del negocio | leer y escribir | leer y escribir | solo si el propietario habilita «Correo» para asesores |
 | Deudas del negocio (también en el calendario) | leer y escribir | leer y escribir | sin acceso |
 | Volantes de diseño libre | leer y escribir | leer y escribir | solo los que creó |
+| Hojas de cálculo | leer y escribir | leer y escribir | las que creó y las compartidas con el equipo, para ver o para editar |
 | Sucursales | leer y escribir | leer y escribir | leer |
 
 `src/lib/auth/permissions.ts` es la fuente de verdad. `withPermission()`

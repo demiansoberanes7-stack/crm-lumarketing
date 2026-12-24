@@ -34,7 +34,10 @@ export type Permission =
   | "quotes:read"
   | "quotes:write"
   | "settings:read"
-  | "settings:write";
+  | "settings:write"
+  | "spreadsheets:access"
+  | "spreadsheets:read"
+  | "spreadsheets:write";
 
 const assignedOnly = new Set<Permission>([
   "expedientes:read",
@@ -59,6 +62,7 @@ const allPermissions = Object.freeze(
       "catalog",
       "quotes",
       "settings",
+      "spreadsheets",
     ].flatMap((area) => [`${area}:access`, `${area}:read`, `${area}:write`])
       .map((permission) => [permission, true])
   ) as Record<Permission, true>
@@ -84,6 +88,8 @@ export const PERMISSION_MATRIX: Readonly<Record<Role, ReadonlySet<Permission>>> 
     "quotes:access",
     "contratos:access",
     "settings:access",
+    // Cuáles ve y cuáles edita lo decide `src/server/spreadsheets/service.ts`.
+    "spreadsheets:access",
   ]),
 };
 

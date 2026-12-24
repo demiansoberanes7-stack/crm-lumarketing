@@ -335,7 +335,7 @@ await walkForm("Configuración del negocio", page.locator("[data-guided] input")
 
 console.log("== Ninguna pantalla se mueve de lado ==");
 const routes = [
-  "/dashboard", "/inbox", "/pipeline", "/contacts", "/prospectos", "/quotes", "/catalog", "/volantes", "/balance", "/tareas", "/projects",
+  "/dashboard", "/inbox", "/pipeline", "/contacts", "/prospectos", "/quotes", "/catalog", "/volantes", "/hojas", "/balance", "/tareas", "/projects",
   "/expedientes", "/contratos", "/suppliers", "/bookings", "/lab", "/inteligencia", "/inicio", "/segmentos", "/branches",
   "/broadcasts", "/modulo-insumos", "/commercial", "/cuenta", "/settings/business", "/settings/agent", "/settings/roles",
   "/settings/monitoreo-web", "/settings/performance", "/settings/ficha", "/settings/pipelines",
