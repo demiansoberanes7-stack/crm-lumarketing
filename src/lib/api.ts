@@ -76,7 +76,12 @@ export function withAuth<Args extends unknown[]>(
           errorCode: errorCode(err),
           errorType: err instanceof Error ? err.name : typeof err,
         });
-        const response = apiError(500, "internal", "Error interno");
+        // 57014: la base cortó la consulta por el límite de tiempo.
+        const timedOut = errorCode(err) === "57014";
+        if (timedOut) status = 503;
+        const response = timedOut
+          ? apiError(503, "timeout", "La consulta tardó demasiado. Inténtalo de nuevo.")
+          : apiError(500, "internal", "Error interno");
         response.headers.set("x-correlation-id", correlationId);
         return response;
       } finally {

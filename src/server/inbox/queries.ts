@@ -9,11 +9,15 @@ import type { Channel } from "@/lib/channels";
 import type { ConversationDto } from "@/lib/types";
 import { ensureReadSchema } from "@/server/read-schema";
 
+// Toda subconsulta de `message` filtra también por negocio: el índice es
+// (organization_id, conversation_id, created_at) y sin la primera columna
+// Postgres recorre todos los mensajes por cada conversación de la lista.
 function effectiveLastInboundAtSql() {
   const latestInbound = sql<Date | null>`(
     select coalesce(m.wa_timestamp, m.created_at)
     from message m
     where m.conversation_id = ${schema.conversation.id}
+      and m.organization_id = ${schema.conversation.organizationId}
       and m.direction = 'in'
     order by coalesce(m.wa_timestamp, m.created_at) desc
     limit 1
@@ -35,6 +39,7 @@ export async function listConversations(
     select coalesce(m.text, m.type)
     from message m
     where m.conversation_id = ${schema.conversation.id}
+      and m.organization_id = ${schema.conversation.organizationId}
     order by m.created_at desc
     limit 1
   )`;
