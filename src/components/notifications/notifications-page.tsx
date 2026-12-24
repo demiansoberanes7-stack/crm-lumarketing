@@ -1,0 +1,169 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LoadError } from "@/components/load-error";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NOTIFICATION_SIGNAL } from "@/components/use-unread-count";
+import { MODULES, PRIORITIES, PRIORITY_LABELS, type NotificationPreferences } from "@/lib/notifications/catalog";
+import { request, type NotificationItem } from "./api";
+import { Check, Field, ScheduleField, selectClass, Tabs } from "./fields";
+import { NotificationRow } from "./notification-row";
+
+const PAGE_SIZE = 30;
+type Page = { notifications: NotificationItem[]; hasMore: boolean; unread: number };
+
+export function NotificationsPage({ admin }: { admin: boolean }) {
+  const [tab, setTab] = useState<"avisos" | "preferencias">("avisos");
+  return (
+    <div className="flex h-full flex-col">
+      <PageHeader module="Sistema" title="Notificaciones" description="Lo que necesita tu atención en el CRM."
+        actions={admin ? <Link href="/settings/notifications" className="inline-flex min-h-10 items-center rounded-lg border border-border-strong px-3 text-sm font-semibold hover:border-foreground">Reglas y grupos</Link> : undefined} />
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="mx-auto max-w-3xl space-y-4">
+          <Tabs label="Sección" tabs={{ avisos: "Mis avisos", preferencias: "Mis preferencias" }} active={tab} onChange={setTab} />
+          {tab === "avisos" ? <NotificationList /> : <Preferences />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NotificationList() {
+  const [items, setItems] = useState<NotificationItem[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState("");
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [module, setModule] = useState("");
+  const [priority, setPriority] = useState("");
+  const [search, setSearch] = useState("");
+  const [q, setQ] = useState("");
+  // Una respuesta lenta de un filtro anterior no debe pisar la del actual.
+  const turn = useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const load = useCallback(async (before?: string) => {
+    const mine = ++turn.current;
+    const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
+    if (unreadOnly) query.set("unread", "1");
+    if (module) query.set("module", module);
+    if (priority) query.set("priority", priority);
+    if (q) query.set("q", q);
+    if (before) query.set("before", before);
+    const result = await request<Page>(`/api/notifications?${query}`);
+    if (mine !== turn.current) return;
+    if (!result.ok) { setError(result.message); return; }
+    setError("");
+    setHasMore(result.data.hasMore);
+    setItems((current) => before && current ? [...current, ...result.data.notifications] : result.data.notifications);
+  }, [unreadOnly, module, priority, q]);
+
+  useEffect(() => {
+    void load();
+    const refresh = () => void load();
+    window.addEventListener(NOTIFICATION_SIGNAL, refresh);
+    return () => window.removeEventListener(NOTIFICATION_SIGNAL, refresh);
+  }, [load]);
+
+  async function mark(body: { ids?: string[]; all?: boolean; read: boolean }) {
+    const result = await request("/api/notifications/read", "POST", body);
+    if (!result.ok) { setError(result.message); return; }
+    const readAt = body.read ? new Date().toISOString() : null;
+    setItems((current) => current?.map((item) => body.all || body.ids?.includes(item.id) ? { ...item, readAt } : item) ?? null);
+  }
+
+  if (items === null && error) return <LoadError message={error} onRetry={() => void load()} />;
+  const filtered = unreadOnly || module || priority || q;
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-2 sm:grid-cols-3">
+        <Input type="search" aria-label="Buscar en mis avisos" placeholder="Buscar" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <select aria-label="Módulo" className={selectClass} value={module} onChange={(event) => setModule(event.target.value)}>
+          <option value="">Todos los módulos</option>
+          {Object.entries(MODULES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <select aria-label="Prioridad" className={selectClass} value={priority} onChange={(event) => setPriority(event.target.value)}>
+          <option value="">Todas las prioridades</option>
+          {[...PRIORITIES].reverse().map((key) => <option key={key} value={key}>{PRIORITY_LABELS[key]}</option>)}
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Check checked={unreadOnly} onChange={setUnreadOnly}>Solo sin leer</Check>
+        <Button size="lg" variant="outline" onClick={() => void mark({ all: true, read: true })} disabled={!items?.length}>Marcar todo como leído</Button>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {items === null ? <p className="text-sm text-text-2">Cargando…</p>
+        : items.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-8 text-center text-sm text-text-2">
+            {filtered ? "Ningún aviso coincide con los filtros." : "Sin notificaciones. Aquí verás lo que necesite tu atención."}
+          </div>
+        ) : (
+          <ul className="rounded-lg border bg-card">
+            {items.map((item) => <NotificationRow key={item.id} item={item} onRead={(target, read) => void mark({ ids: [target.id], read })} />)}
+          </ul>
+        )}
+      {hasMore && items && <Button size="lg" variant="outline" className="w-full" onClick={() => void load(items.at(-1)?.deliveredAt)}>Ver más</Button>}
+    </div>
+  );
+}
+
+function Preferences() {
+  const [value, setValue] = useState<NotificationPreferences | null>(null);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    const result = await request<{ preferences: NotificationPreferences }>("/api/notifications/preferences");
+    if (result.ok) { setValue(result.data.preferences); setError(""); } else setError(result.message);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  if (!value) return error ? <LoadError message={error} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
+  const change = (next: Partial<NotificationPreferences>) => { setValue({ ...value, ...next }); setSaved(false); };
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    const result = await request("/api/notifications/preferences", "PUT", value);
+    setSaving(false);
+    setError(result.ok ? "" : result.message);
+    setSaved(result.ok);
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-5">
+      <Field id="pref-priority" label="Avisarme a partir de esta prioridad">
+        <select id="pref-priority" className={selectClass} value={value.minPriority} onChange={(event) => change({ minPriority: event.target.value as NotificationPreferences["minPriority"] })}>
+          {PRIORITIES.map((key) => <option key={key} value={key}>{key === "informativa" ? "Todas" : `${PRIORITY_LABELS[key]}${key === "critica" ? "" : " o más"}`}</option>)}
+        </select>
+      </Field>
+      <Field id="pref-schedule" label="Cuándo quiero recibirlas" hint="Fuera de ese horario los avisos se guardan y llegan al empezar el siguiente.">
+        <ScheduleField id="pref-schedule" value={value.schedule} onChange={(schedule) => change({ schedule })} always="A cualquier hora" limited="Solo en un horario" />
+      </Field>
+      <fieldset>
+        <legend className="text-sm font-medium">Módulos de los que quiero avisos</legend>
+        <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
+          {(Object.keys(MODULES) as (keyof typeof MODULES)[]).map((key) => (
+            <Check key={key} checked={!value.mutedModules.includes(key)}
+              onChange={(on) => change({ mutedModules: on ? value.mutedModules.filter((item) => item !== key) : [...value.mutedModules, key] })}>
+              {MODULES[key]}
+            </Check>
+          ))}
+        </div>
+      </fieldset>
+      <p className="text-sm text-text-2">Los avisos críticos siempre llegan, aunque silencies el módulo o estés fuera de horario.</p>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex items-center gap-3">
+        <Button type="submit" size="lg" disabled={saving}>{saving ? "Guardando…" : "Guardar preferencias"}</Button>
+        <span role="status" className="text-sm text-success-text">{saved ? "Preferencias guardadas" : ""}</span>
+      </div>
+    </form>
+  );
+}

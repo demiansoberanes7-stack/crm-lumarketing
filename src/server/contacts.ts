@@ -7,6 +7,7 @@ import { isMediumValue, isSocialNetwork, normalizeMedium } from "@/lib/contact-m
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 import { normalizeMx } from "@/lib/meta/client";
 import { createLeadForContact } from "@/server/inbox/lead-activity";
+import { recordEvent } from "@/server/notifications/events";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { upsertFicha } from "@/server/bot/ficha";
 import { effectiveSource } from "@/server/contact-source";
@@ -274,6 +275,7 @@ export async function createContact(
         createdBy: input.actorUserId,
       });
     }
+    notifyAssignment({ ...input, contactId: existingContact.id });
     return { ok: true, contact: serializeContact(existingContact), lead: null, draft: true };
   }
 
@@ -282,6 +284,7 @@ export async function createContact(
       contact: { id: existingContact.id, name: existingContact.name, phone: existingContact.phone },
       lead: null,
     });
+    notifyAssignment({ ...input, contactId: existingContact.id });
     return { ok: true, contact: serializeContact(existingContact), lead: null };
   }
 
@@ -335,6 +338,7 @@ export async function createContact(
     });
   }
 
+  notifyAssignment({ ...input, contactId: existingContact.id });
   publishWebhook(input.organizationId, "contact.created", {
     contact: {
       id: existingContact.id,
@@ -586,11 +590,23 @@ export async function updateContact(
       return { ok: false, code: "no_stage", message: "No se pudo abrir la oportunidad; el borrador se conservó." };
     }
   }
+  if (assignmentChanged) notifyAssignment(input);
   const contact = await getContactById(input.organizationId, input.contactId);
   if (!contact) {
     return { ok: false, code: "not_found", message: "Contacto no encontrado" };
   }
   return { ok: true, contact: serializeContact(contact) };
+}
+
+/** Solo si cambió de persona; a quien se asigna a sí mismo no se le avisa. */
+function notifyAssignment(input: { organizationId: string; contactId: string; assignedUserId?: string | null; actorUserId?: string | null }): void {
+  if (!input.assignedUserId) return;
+  void recordEvent({
+    organizationId: input.organizationId,
+    type: "contact.assigned",
+    subject: { type: "contact", id: input.contactId },
+    actorUserId: input.actorUserId ?? null,
+  });
 }
 
 export type DeleteContactResult =

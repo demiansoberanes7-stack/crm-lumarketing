@@ -41,17 +41,20 @@ jobs:
           - name: default
             channels: ""
             agenda: ""
+            notifications: ""
             googleBusiness: ""
             globalChannel: ""
           - name: completo
             channels: "whatsapp,instagram,messenger"
             agenda: "on"
+            notifications: "on"
             googleBusiness: "on"
             globalChannel: "on"
 
     env:
       CHANNELS: ${{ matrix.config.channels }}
       AGENDA: ${{ matrix.config.agenda }}
+      NOTIFICATIONS: ${{ matrix.config.notifications }}
       GOOGLE_BUSINESS: ${{ matrix.config.googleBusiness }}
       GLOBAL_CHANNEL: ${{ matrix.config.globalChannel }}
 
@@ -136,6 +139,7 @@ jobs:
       META_GRAPH_BASE_URL: http://127.0.0.1:4010
       ALLOW_SIGNUP: "true"
       AGENDA: "on"
+      NOTIFICATIONS: "on"
       MEDIA_DIR: /tmp/crm-media
 
     steps:
@@ -163,8 +167,12 @@ jobs:
           cat /tmp/crm.log
           exit 1
 
+      # Primero: comprueba los avisos de plataforma, que son del primer negocio de la base.
+      - name: centro de notificaciones
+        run: node scripts/e2e-notificaciones.mjs
       # Corren aunque uno falle, para ver la lista completa en una vuelta.
       - name: entrar y contestar en la Bandeja
+        if: ${{ !cancelled() }}
         run: node scripts/e2e-bandeja.mjs
       - name: permisos del asesor
         if: ${{ !cancelled() }}

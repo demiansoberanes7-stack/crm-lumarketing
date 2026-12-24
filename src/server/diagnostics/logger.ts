@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { diagnosticError, diagnosticMetadata, errorCode } from "./redact";
+import { recordDiagnosticEvent } from "@/server/notifications/events";
 import { currentDiagnosticCorrelationId } from "./context";
 
 const messages = {
@@ -51,6 +52,7 @@ export async function recordDiagnostic(input: {
       ? { correlationId: input.correlationId ?? currentDiagnosticCorrelationId() }
       : {}),
   };
+  recordDiagnosticEvent(input.organizationId, { source: input.source, code: input.code, errorCode: safe.errorCode, metadata });
   try {
     const db = getDb();
     await db.transaction(async (tx) => {

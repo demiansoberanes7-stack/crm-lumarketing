@@ -32,6 +32,8 @@ export type SseEvent =
         score?: number | null;
       };
     }
+  /** Aviso nuevo o leído de UNA persona; `/api/events` lo filtra por `userId`. */
+  | { type: "notification.new"; data: { userId: string } }
   /** Cambió la publicación de un catálogo de asesor: refetch de vistas. */
   | { type: "catalog.published"; data: { configId: string; userId: string; slug: string; action: string } };
 

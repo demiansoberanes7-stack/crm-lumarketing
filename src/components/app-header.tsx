@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Building2, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles } from "lucide-react";
+import { Bell, Building2, ChevronDown, Inbox, Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
 import { breadcrumbsFor } from "@/config/nav";
 import { BrandLogo } from "@/components/brand-mark";
+import { NotificationCenter } from "@/components/notifications/notification-center";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import type { NavPreferences } from "@/config/nav";
@@ -26,6 +27,7 @@ export function AppHeader({
   navCollapsed,
   onOpenSearch,
   navPreferences,
+  notifications,
 }: {
   branding: Branding;
   theme: ThemePreference;
@@ -36,6 +38,8 @@ export function AppHeader({
   navCollapsed: boolean;
   onOpenSearch: () => void;
   navPreferences: NavPreferences;
+  /** Con el centro de notificaciones, la campana es suya y la Bandeja usa su propio icono. */
+  notifications: boolean;
 }) {
   const pathname = usePathname();
   const crumbs = breadcrumbsFor(pathname, navPreferences);
@@ -129,7 +133,7 @@ export function AppHeader({
           aria-label={unread ? `Bandeja: ${unread} sin leer` : "Bandeja"}
           className="relative flex min-h-9 min-w-9 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground"
         >
-          <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />
+          {notifications ? <Inbox className="h-[18px] w-[18px]" strokeWidth={1.8} /> : <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />}
           {unread ? (
             <span
               className={cn(
@@ -140,6 +144,7 @@ export function AppHeader({
             </span>
           ) : null}
         </Link>
+        {notifications && <NotificationCenter />}
         <ThemeToggle initial={theme} className="min-h-9 min-w-9 rounded-lg hover:bg-accent" />
       </div>
     </header>

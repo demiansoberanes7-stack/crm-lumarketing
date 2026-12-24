@@ -49,6 +49,8 @@ const CONNECT_TAB: Tab = { href: "/settings/integrations", label: "WordPress Pan
 /** Solo para quien administra la instancia principal; lo decide el servidor en el layout. */
 const GLOBAL_CHANNEL_TAB: Tab = { href: "/settings/monitoreo-web", label: "Monitoreo y Conexión Web (Multi-Instancia)" };
 const WEBHOOKS_TAB: Tab = { href: "/settings/webhooks", label: "Webhooks" };
+/** Solo con `NOTIFICATIONS`: sin la bandera la ruta responde 404. */
+const NOTIFICATIONS_TAB: Tab = { href: "/settings/notifications", label: "Notificaciones" };
 const DIAGNOSTICS_TAB: Tab = { href: "/settings/diagnostics", label: "Diagnóstico" };
 const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza de Datos" };
 
@@ -60,7 +62,7 @@ const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza
  */
 const PERSONAL_CALENDAR_TAB: Tab = { href: "/settings/google", label: "Mi calendario" };
 
-export function SettingsNav({ owner = false, admin = false, agenda = false, globalChannel = false, navPreferences = EMPTY_NAV_PREFERENCES }: { owner?: boolean; admin?: boolean; agenda?: boolean; globalChannel?: boolean; navPreferences?: NavPreferences }) {
+export function SettingsNav({ owner = false, admin = false, agenda = false, notifications = false, globalChannel = false, navPreferences = EMPTY_NAV_PREFERENCES }: { owner?: boolean; admin?: boolean; agenda?: boolean; notifications?: boolean; globalChannel?: boolean; navPreferences?: NavPreferences }) {
   const pathname = usePathname();
   const activeTabRef = useRef<HTMLAnchorElement | null>(null);
 
@@ -85,6 +87,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false, glob
           label: "Operación",
           tabs: [
             ...(agenda ? [CALENDAR_TAB] : []),
+            ...(notifications ? [NOTIFICATIONS_TAB] : []),
             WEBHOOKS_TAB,
             DIAGNOSTICS_TAB,
             DATA_CLEANUP_TAB,
@@ -103,7 +106,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false, glob
         { label: "Conexiones", tabs: [CONNECT_TAB, ADVISOR_PORTALS_TAB, EMAIL_TAB] },
         {
           label: "Operación",
-          tabs: agenda ? [CALENDAR_TAB, PERSONAL_CALENDAR_TAB] : [],
+          tabs: [...(agenda ? [CALENDAR_TAB, PERSONAL_CALENDAR_TAB] : []), ...(notifications ? [NOTIFICATIONS_TAB] : [])],
         },
       ];
 

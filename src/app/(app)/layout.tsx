@@ -5,6 +5,7 @@ import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { notificationsEnabled } from "@/server/notifications/flag";
 import { getNavPreferences } from "@/server/nav-preferences";
 import { EMPTY_NAV_PREFERENCES } from "@/config/nav";
 import { AppShell } from "@/components/app-shell";
@@ -41,6 +42,7 @@ export default async function AppLayout({
       theme={theme}
       commit={resolveBuildCommit()}
       agenda={agendaEnabled()}
+      notifications={notificationsEnabled()}
       navPreferences={navPreferences}
     >
       <ModuleAccessGate role={session.role} navPreferences={navPreferences} agenda={agendaEnabled()}>

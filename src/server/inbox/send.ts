@@ -1,3 +1,4 @@
+import { recordEvent } from "@/server/notifications/events";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { whatsappProvider } from "@/server/whatsapp/provider";
 import { getWhatsappZernio, zernioWhatsappEnabled, type WhatsappZernioCredentials } from "@/server/whatsapp/zernio-credentials";
@@ -671,6 +672,9 @@ async function persistOutbound(input: {
     conversationId: input.conversationId,
     messageId: message.id,
   });
+  if (input.status === "failed") {
+    void recordEvent({ organizationId: input.organizationId, type: "message.failed", subject: { type: "conversation", id: input.conversationId } });
+  }
 
   return message.id;
 }

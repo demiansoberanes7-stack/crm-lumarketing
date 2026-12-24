@@ -161,6 +161,13 @@ const prefixes = {
   saasBackupConfig: "sbc",
   saasBackupRun: "sbr",
   saasBackupJob: "sbj",
+  // Centro de notificaciones (0165)
+  appEvent: "evt",
+  alertRule: "arl",
+  notification: "ntf",
+  notificationDelivery: "ntd",
+  notificationPreference: "ntp",
+  notificationGroup: "ntg",
 } as const;
 
 export type IdKind = keyof typeof prefixes;

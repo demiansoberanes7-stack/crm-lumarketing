@@ -62,6 +62,11 @@ export async function register(): Promise<void> {
     await start("worker de correo", startEmailWorker, "correo");
     const { startAgendaWorker } = await import("./server/agenda/poller");
     await start("worker de agenda", startAgendaWorker, "agenda");
+    const { notificationsEnabled } = await import("./server/notifications/flag");
+    if (notificationsEnabled()) {
+      const { startNotificationsWorker } = await import("./server/notifications/worker");
+      await start("worker de notificaciones", startNotificationsWorker, "notificaciones");
+    }
     const { startKeepAwake } = await import("./server/keep-awake");
     await start("visita propia", startKeepAwake);
     const { startCleanupBackupPruner } = await import("./server/data-cleanup");

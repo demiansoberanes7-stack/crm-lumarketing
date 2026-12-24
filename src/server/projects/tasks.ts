@@ -1,3 +1,4 @@
+import { recordEvent } from "@/server/notifications/events";
 import { mine } from "@/server/auth/advisor-scope";
 import { and, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -92,6 +93,7 @@ export async function createStandaloneTask(
     createdAt: now,
     updatedAt: now,
   });
+  if (input.assigneeId) void recordEvent({ organizationId, type: "task.assigned", subject: { type: "task", id } });
   return id;
 }
 
@@ -109,6 +111,10 @@ export async function updateTask(organizationId: string, projectId: string | nul
     ]);
     if (tooLong) throw new ProjectError(422, tooLong);
   }
+  const [before] = input.assigneeId
+    ? await getDb().select({ assigneeId: schema.projectTask.assigneeId }).from(schema.projectTask)
+        .where(scoped(schema.projectTask.organizationId, organizationId, eq(schema.projectTask.id, taskId))).limit(1)
+    : [];
   const { prioridad, dueDate, startAt, endAt, archived, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({
     ...fields,
@@ -123,6 +129,9 @@ export async function updateTask(organizationId: string, projectId: string | nul
   }).where(scoped(schema.projectTask.organizationId, organizationId, ...(projectId ? [eq(schema.projectTask.projectId, projectId)] : []), eq(schema.projectTask.id, taskId))).returning();
   if (!task) throw new ProjectError(404, "Tarea no encontrada en este proyecto");
   await syncTaskById(organizationId, taskId);
+  if (before && before.assigneeId !== task.assigneeId) {
+    void recordEvent({ organizationId, type: "task.assigned", subject: { type: "task", id: taskId } });
+  }
   return task;
 }
 

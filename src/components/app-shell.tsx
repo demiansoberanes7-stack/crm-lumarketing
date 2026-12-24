@@ -37,6 +37,7 @@ export function AppShell({
   theme,
   commit,
   agenda,
+  notifications,
   navPreferences,
   children,
 }: {
@@ -51,6 +52,8 @@ export function AppShell({
   commit?: string;
   /** Decidido en el servidor con `agendaEnabled()`: gobierna el menú. */
   agenda: boolean;
+  /** Centro de notificaciones encendido (`NOTIFICATIONS`). */
+  notifications: boolean;
   navPreferences: NavPreferences;
   children: React.ReactNode;
 }) {
@@ -207,6 +210,7 @@ export function AppShell({
           navOpen={navOpen}
           navCollapsed={navCollapsed}
           onOpenSearch={() => setSearchOpen(true)}
+          notifications={notifications}
           navPreferences={navPreferences}
         />
 

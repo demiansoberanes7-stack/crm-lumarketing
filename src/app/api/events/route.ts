@@ -36,9 +36,12 @@ function conversationOf(event: SseEvent): string | null {
  * clientes, igual que en la Bandeja.
  */
 function eventFilter(session: SessionContext): (event: SseEvent) => Promise<boolean> {
-  if (canManageTeam(session.role)) return async () => true;
+  // Los avisos son personales: ni el propietario recibe los de otra persona.
+  const personal = (event: SseEvent) => event.type !== "notification.new" || event.data.userId === session.userId;
+  if (canManageTeam(session.role)) return async (event) => personal(event);
   const known = new Map<string, { mine: boolean; at: number }>();
   return async (event) => {
+    if (!personal(event)) return false;
     const id = conversationOf(event);
     if (!id) return event.type !== "conversation.updated";
     const cached = known.get(id);

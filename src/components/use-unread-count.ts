@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useEvents } from "@/components/use-events";
 
+/** Un solo canal en vivo por pestaña: la campana escucha este aviso en vez de abrir otro. */
+export const NOTIFICATION_SIGNAL = "lumark:notifications";
+
 /**
  * Total de mensajes sin leer. Lo usan el badge del menú y la campana de la
  * cabecera: suma WhatsApp (`/api/conversations/unread`) y correo
@@ -42,7 +45,11 @@ export function useUnreadCount(): number | null {
     onMessageNew: () => void refetch(),
     onConversationUpdated: () => void refetch(),
     onConversationDeleted: () => void refetch(),
-    onReconnect: () => void refetch(),
+    onNotification: () => window.dispatchEvent(new Event(NOTIFICATION_SIGNAL)),
+    onReconnect: () => {
+      void refetch();
+      window.dispatchEvent(new Event(NOTIFICATION_SIGNAL));
+    },
   });
 
   return unread;

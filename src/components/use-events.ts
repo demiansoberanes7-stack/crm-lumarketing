@@ -23,6 +23,8 @@ export type EventHandlers = {
   onBookingUpdated?: (data: { bookingId: string }) => void;
   /** Cambió la publicación de un catálogo de asesor. */
   onCatalogPublished?: (data: { configId: string; userId: string; slug: string; action: string }) => void;
+  /** Llegó o se leyó un aviso de esta persona. */
+  onNotification?: () => void;
   /** Se llama tras RECONECTAR (no en la conexión inicial): catch-up con refetch. */
   onReconnect?: () => void;
 };
@@ -74,6 +76,7 @@ export function useEvents(handlers: EventHandlers): void {
       listen("catalog.published", (d) =>
         handlersRef.current.onCatalogPublished?.(d as never)
       );
+      listen("notification.new", () => handlersRef.current.onNotification?.());
 
       source.onerror = () => {
         hadError = true;
