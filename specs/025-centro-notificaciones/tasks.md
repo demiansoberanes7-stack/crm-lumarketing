@@ -1,6 +1,6 @@
 # Tareas — 025
 
-- [x] Migración 0165, esquema y prefijos
+- [x] Migración 0166, esquema y prefijos
 - [x] Catálogo de eventos, reglas y horarios (`src/lib/notifications/`)
 - [x] Registro, motor, revisión por minuto y entrega (`src/server/notifications/`)
 - [x] La ruta de cada error vuelve a quedar en Diagnóstico

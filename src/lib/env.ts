@@ -64,6 +64,12 @@ const envSchema = z.object({
   TRANSCRIPTION_BASE_URL: z.string().url().default("http://localhost:8000/v1"),
   TRANSCRIPTION_MODEL: z.string().default("whisper-1"),
   TRANSCRIPTION_API_KEY: z.string().optional(),
+  // Código de dos letras (es, en…). Vacío = el proveedor detecta el idioma.
+  TRANSCRIPTION_LANGUAGE: z
+    .string()
+    .trim()
+    .regex(/^([a-z]{2})?$/)
+    .optional(),
   // 015: bases de los conectores. Solo se sobreescriben para apuntar a los
   // mocks en el self-test; en producción se usan las reales.
   ZOOM_BASE_URL: z.string().url().default("https://api.zoom.us/v2"),

@@ -58,7 +58,7 @@ avisos y máximo diario. Dentro de la espera, la repetición suma al aviso sin l
 («3 veces»). Si nadie de la lista puede ver el registro, avisa a administración.
 A quien hizo el cambio no se le avisa.
 
-## Datos (migración `0165_notifications`)
+## Datos (migración `0166_notifications`)
 
 `app_event`, `alert_rule`, `alert_rule_state`, `notification`, `notification_delivery`,
 `notification_preference`, `notification_group`, `notification_group_member`. Solo agrega

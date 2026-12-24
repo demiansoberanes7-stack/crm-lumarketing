@@ -141,6 +141,15 @@ jobs:
       AGENDA: "on"
       NOTIFICATIONS: "on"
       MEDIA_DIR: /tmp/crm-media
+      # Notas de voz encendidas contra los simuladores de scripts/e2e-voz.mjs.
+      # Apagadas (el valor por defecto) las cubren las pruebas unitarias.
+      CHANNELS: whatsapp,instagram,messenger
+      WHATSAPP_ZERNIO_ENABLED: "true"
+      ZERNIO_BASE_URL: http://127.0.0.1:4011/zernio
+      OPENROUTER_BASE_URL: http://127.0.0.1:4011/llm
+      OPENROUTER_MODEL: simulador
+      TRANSCRIPTION: "on"
+      TRANSCRIPTION_BASE_URL: http://127.0.0.1:4011/stt
 
     steps:
       - uses: actions/checkout@v4
@@ -183,6 +192,10 @@ jobs:
       - name: crédito y deudas
         if: ${{ !cancelled() }}
         run: node scripts/e2e-credito-deudas.mjs
+
+      - name: notas de voz
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-voz.mjs
 
       - name: registro de la app
         if: ${{ failure() }}

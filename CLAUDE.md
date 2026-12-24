@@ -45,6 +45,7 @@ externas: el trabajo en segundo plano (agente, Laboratorio) es in-process.
 | Los respaldos en Google Drive | `src/server/backups/` · ejecutor externo: `scripts/backup-runner.ts` + `.github/workflows/backup.yml` · guía: [docs/respaldos.md](docs/respaldos.md) |
 | El canal web de todas las instancias (ADR-003) | `src/server/global-channel/` + `src/lib/global-channel/` — detrás de la bandera `GLOBAL_CHANNEL` (`flag.ts`) · guía: [docs/adr-003-canal-web-multi-instancia.md](docs/adr-003-canal-web-multi-instancia.md) |
 | El centro de notificaciones | `src/lib/notifications/` (catálogo de eventos, reglas) · `src/server/notifications/` (registro, motor, entrega) — detrás de la bandera `NOTIFICATIONS` (`flag.ts`) · guía: [specs/025-centro-notificaciones/spec.md](specs/025-centro-notificaciones/spec.md) |
+| Las notas de voz (transcripción) | `src/server/voice/` (cola, descarga, marcas de texto) + `src/server/ai/transcribe.ts` — detrás de la bandera `TRANSCRIPTION` · guía: [docs/notas-de-voz.md](docs/notas-de-voz.md) |
 | Las hojas de cálculo | `src/lib/spreadsheet/` (cálculo propio, plantillas, Excel) · `src/components/spreadsheets/workbook.ts` (une jspreadsheet CE con el modelo). El evaluador de jspreadsheet ejecuta el texto de las celdas como código: sigue anulado en `next.config.ts` |
 | UI | `src/components/` + `src/app/(app)/` |
 

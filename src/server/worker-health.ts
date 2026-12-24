@@ -11,6 +11,7 @@ const MINUTE = 60_000;
 /** Tareas vigiladas: nombre visible y silencio máximo antes de darla por detenida. */
 const WORKERS = {
   agente: { label: "Agente de IA", maxSilenceMs: 15 * MINUTE },
+  voz: { label: "Notas de voz", maxSilenceMs: 10 * MINUTE },
   mensajes: { label: "Mensajes entrantes", maxSilenceMs: 10 * MINUTE },
   webhooks: { label: "Webhooks de salida", maxSilenceMs: 15 * MINUTE },
   automatizaciones: { label: "Automatizaciones", maxSilenceMs: 15 * MINUTE },

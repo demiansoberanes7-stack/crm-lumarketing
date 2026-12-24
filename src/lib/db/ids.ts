@@ -90,6 +90,7 @@ const prefixes = {
   freeFlyer: "ffl",
   freeFlyerPhoto: "fph",
   spreadsheet: "sht",
+  voiceTranscription: "vtr",
   advisorCatalogConfig: "accfg",
   catalogEmbedBinding: "ceb",
   landingTheme: "lth",
@@ -161,7 +162,7 @@ const prefixes = {
   saasBackupConfig: "sbc",
   saasBackupRun: "sbr",
   saasBackupJob: "sbj",
-  // Centro de notificaciones (0165)
+  // Centro de notificaciones (0166)
   appEvent: "evt",
   alertRule: "arl",
   notification: "ntf",
