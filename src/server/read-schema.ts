@@ -21,6 +21,7 @@ export function ensureReadSchema(): Promise<void> {
 
       await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS customer_since timestamp`);
       await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS archived_at timestamp`);
+      await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS contact_type varchar(20) NOT NULL DEFAULT 'prospecto'`);
       await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS customer_status varchar(20)`);
       await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS is_draft boolean NOT NULL DEFAULT false`);
       await db.execute(sql`ALTER TABLE contact ADD COLUMN IF NOT EXISTS commission_rate_bps integer`);

@@ -7,7 +7,6 @@ import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 import { digitsOnly, normalizeForSearch } from "@/lib/search";
 import { createContact, serializeContact } from "@/server/contacts";
 import { ensureReadSchema } from "@/server/read-schema";
-import { reconcilePipelineCustomers } from "@/server/leads/customer";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +47,6 @@ function encodeContactCursor(row: { cursorUpdatedAt: string; id: string }): stri
 
 export const GET = withPermission("contacts:access", async (session, req: Request) => {
   await ensureReadSchema();
-  await reconcilePipelineCustomers();
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
   const stage = url.searchParams.get("stage")?.trim();
@@ -251,6 +249,8 @@ const createSchema = z.object({
     .optional(),
   /** Alta desde la cartera Clientes: se conserva aunque su lead se archive. */
   isCustomer: z.boolean().optional(),
+  /** Tipo de contacto (etiqueta editable): define el pipeline de su oportunidad. */
+  tipo: z.enum(["cliente", "prospecto"]).optional(),
   /** Guarda una ficha incompleta sin teléfono ni lead; se completa desde Clientes. */
   draft: z.boolean().optional(),
   /** Cómo se contactó; el detalle (la red) lo resuelve `normalizeMedium`. */
@@ -282,7 +282,7 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
 
   // Toda la alta (lead + webhook + normalización) vive en el servicio para que
   // la UI y el MCP creen contactos idénticos; aquí solo se traduce a HTTP.
-  const { draft, ...contactInput } = body.data;
+  const { draft, tipo, ...contactInput } = body.data;
   const result = await createContact({
     organizationId: session.organizationId,
     actorUserId: session.userId,
@@ -291,6 +291,7 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
       ? contactInput.assignedUserId
       : session.userId,
     phone: contactInput.phone ?? "",
+    contactType: tipo,
     isDraft: draft,
   });
   if (!result.ok) {

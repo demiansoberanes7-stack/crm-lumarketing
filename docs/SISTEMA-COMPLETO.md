@@ -808,16 +808,21 @@ contact: {
   ficha: json | null      // Ficha técnica (JSON)
   source: string | null   // Fuente del contacto
   customerSince: Date | null // Ingresó a la cartera de clientes; sticky
+  contactType: "cliente" | "prospecto" // Etiqueta editable de tipo; no indica si es cliente
   archivedAt: Date | null // Fecha de archivado
 }
 ```
 
 **Prospectos** (`/prospectos`) y **Clientes** (`/contacts`) son la misma pantalla y la misma tabla:
 `customer_since IS NULL` es prospecto. Los formularios web, las páginas de los asesores y los
-mensajes de la Bandeja crean contactos sin esa marca, así que caen en Prospectos. «Convertir en
-cliente» (`PATCH /api/contacts/[id]` con `estado: "cliente"`) la fija y mueve su oportunidad al
-pipeline Clientes; entrar a ese pipeline por cualquier otro camino también la fija
-(`src/server/leads/customer.ts`). Quien ya es cliente y vuelve a llenar un formulario sigue en Clientes.
+mensajes de la Bandeja crean contactos sin esa marca, así que caen en Prospectos. «Convertir a
+cliente» (`PATCH /api/contacts/[id]` con `estado: "cliente"`) la fija sin tocar su oportunidad;
+«Regresar a Prospectos» la quita. Quien ya es cliente y vuelve a llenar un formulario sigue en Clientes.
+
+El **tipo de contacto** es otra cosa: `contact.contact_type` (`cliente`/`prospecto` son claves internas)
+se muestra con las dos etiquetas que el negocio renombra en Ajustes → Empresa, por ejemplo «Exclusiva»
+y «Venta». Cada tipo tiene su pipeline y siguen juntos (`src/server/leads/contact-type.ts`), pero ni la
+etiqueta ni el pipeline deciden si alguien es prospecto o cliente.
 
 La cartera de **Clientes** se basa en `contact.customer_since`, no en la existencia de una
 oportunidad activa. Entrar a una etapa `kind = 'won'` fija la fecha por primera vez; el alta manual

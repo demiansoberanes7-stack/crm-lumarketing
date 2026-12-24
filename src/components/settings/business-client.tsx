@@ -188,27 +188,27 @@ export function BusinessSettingsClient() {
         <section className="space-y-3 rounded-xl border border-border p-4" aria-labelledby="bs-contact-labels-title">
           <div>
             <h3 id="bs-contact-labels-title" className="text-sm font-semibold">Etiquetas de tipo de contacto</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Personaliza cómo se nombran estos tipos en formularios, fichas y Pipeline. No cambia los registros existentes.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Nombra los dos tipos de contacto que manejas, por ejemplo «Exclusiva» y «Venta». Son solo etiquetas, cada una con su pipeline: que alguien esté en Prospectos o en Clientes no depende de ellas.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="bs-contact-label-client">Etiqueta de cliente</Label>
+              <Label htmlFor="bs-contact-label-client">Etiqueta del primer tipo</Label>
               <Input
                 id="bs-contact-label-client"
                 maxLength={50}
                 value={settings.contactTypeLabels.cliente}
                 onChange={(event) => update("contactTypeLabels", { ...settings.contactTypeLabels, cliente: event.target.value })}
-                placeholder="Cliente en venta"
+                placeholder="Exclusiva"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="bs-contact-label-prospect">Etiqueta de prospecto</Label>
+              <Label htmlFor="bs-contact-label-prospect">Etiqueta del segundo tipo</Label>
               <Input
                 id="bs-contact-label-prospect"
                 maxLength={50}
                 value={settings.contactTypeLabels.prospecto}
                 onChange={(event) => update("contactTypeLabels", { ...settings.contactTypeLabels, prospecto: event.target.value })}
-                placeholder="Exclusiva"
+                placeholder="Venta"
               />
             </div>
           </div>
