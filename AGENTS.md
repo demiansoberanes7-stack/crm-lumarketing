@@ -19,7 +19,7 @@ Ese es el orden real de `.github/workflows/ci.yml`, con matriz `default` y `comp
 
 - Unit: `pnpm vitest run tests/unit/<archivo>.test.ts`; watch: `pnpm test:watch`. Vitest solo incluye `tests/unit/**/*.test.ts`, entorno `node`, alias `@` → `src/`, JSX automático.
 - Muchos tests unitarios leen el código fuente con `readFileSync` + `toContain`: cambiar un texto, clase o línea puede romper el test aunque la app funcione. Actualízalos con cada cambio de UI.
-- E2E: `pnpm test:e2e` ejecuta los guiones de `scripts/e2e-*.mjs`. Necesitan app viva con mocks (`WA_MOCK_ENABLED=true`, wa-mock y ai-mock) y BD aislada `zorro_test`; rechazan otra BD o hosts no locales salvo `E2E_ALLOW_REMOTE=1`. `docker-compose.test.yml` levanta Postgres y la app en `127.0.0.1:3101`. `E2E_BROWSER=1` añade flujo visual en algunos guiones. Nunca apuntes E2E a producción.
+- E2E: `pnpm test:e2e` ejecuta los guiones de `scripts/e2e-*.mjs`. Necesitan app viva con mocks (`WA_MOCK_ENABLED=true`, wa-mock y ai-mock) y BD aislada `zorro_test`; rechazan otra BD o hosts no locales salvo `E2E_ALLOW_REMOTE=1`. `docker-compose.test.yml` levanta Postgres y la app en `127.0.0.1:3101`. `E2E_BROWSER=1` añade flujo visual en algunos guiones. `e2e-bandeja`, `e2e-permisos-asesor`, `e2e-captura-propiedad` y `e2e-credito-deudas` no usan mocks: corren en CI contra `next start`. Nunca apuntes E2E a producción.
 
 ## Migraciones y esquema
 

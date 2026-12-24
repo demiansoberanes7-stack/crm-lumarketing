@@ -1,3 +1,5 @@
+import type { WorkerId } from "./server/worker-health";
+
 /**
  * Hook de arranque de Next. El trabajo real vive en instrumentation-node.ts
  * (import dinámico condicionado al runtime para que el bundler edge no
@@ -20,10 +22,14 @@ export async function register(): Promise<void> {
     // Un fallo de BD/configuración de un worker no debe impedir que Next levante:
     // de lo contrario Hostinger solo muestra un 500 del proxy y ni `/api/health`
     // queda disponible para diagnosticar la instancia.
-    async function start(label: string, worker: () => Promise<void>): Promise<void> {
+    // El fallo queda registrado: `/api/health` lo nombra y el vigilante avisa.
+    const { workerStarted, workerFailed } = await import("./server/worker-health");
+    async function start(label: string, worker: () => Promise<void>, id?: WorkerId): Promise<void> {
       try {
+        if (id) workerStarted(id);
         await worker();
       } catch (error) {
+        if (id) workerFailed(id);
         console.error(`[boot] ${label} no pudo iniciar; continuará desactivado:`, error);
       }
     }
@@ -31,31 +37,31 @@ export async function register(): Promise<void> {
     const { cleanupOrphanRuns } = await import("./instrumentation-node");
     await cleanupOrphanRuns();
     const { startAgentTurnWorker } = await import("./server/ai/queue");
-    await start("worker IA", startAgentTurnWorker);
+    await start("worker IA", startAgentTurnWorker, "agente");
     // Eventos autenticados ya confirmados al proveedor: recupera pendientes tras
     // reinicios y los reclama desde PostgreSQL sin una cola externa.
     const { startInboundWebhookWorker } = await import("./server/webhooks/inbound-queue");
-    await start("worker de webhooks", startInboundWebhookWorker);
+    await start("worker de webhooks", startInboundWebhookWorker, "mensajes");
     const { startOutboundWebhookWorker } = await import("./server/webhooks/dispatcher");
-    await start("worker de webhooks de salida", startOutboundWebhookWorker);
+    await start("worker de webhooks de salida", startOutboundWebhookWorker, "webhooks");
     const { startAutomationWorker } = await import("./server/automation-queue");
-    await start("worker de automatizaciones", startAutomationWorker);
+    await start("worker de automatizaciones", startAutomationWorker, "automatizaciones");
     const { startBroadcastWorker } = await import("./server/broadcast-queue");
-    await start("worker de campañas", startBroadcastWorker);
+    await start("worker de campañas", startBroadcastWorker, "campanas");
     // Los pollers consultan su propia bandera en cada barrido; si uno falla al
     // arrancar, el resto de la aplicación y los demás workers siguen disponibles.
     const { startGoogleBusinessWorker } = await import("./server/google-business/poller");
-    await start("worker de Google Business", startGoogleBusinessWorker);
+    await start("worker de Google Business", startGoogleBusinessWorker, "google-business");
     const { startMetaAdsWorker } = await import("./server/ads/poller");
-    await start("worker de Meta Ads", startMetaAdsWorker);
+    await start("worker de Meta Ads", startMetaAdsWorker, "anuncios");
     const { startCommentsWorker } = await import("./server/comments/poller");
-    await start("worker de comentarios", startCommentsWorker);
+    await start("worker de comentarios", startCommentsWorker, "comentarios");
     const { startMercadoLibreWorker } = await import("./server/mercado-libre/poller");
-    await start("worker de Mercado Libre", startMercadoLibreWorker);
+    await start("worker de Mercado Libre", startMercadoLibreWorker, "mercado-libre");
     const { startEmailWorker } = await import("./server/email/poller");
-    await start("worker de correo", startEmailWorker);
+    await start("worker de correo", startEmailWorker, "correo");
     const { startAgendaWorker } = await import("./server/agenda/poller");
-    await start("worker de agenda", startAgendaWorker);
+    await start("worker de agenda", startAgendaWorker, "agenda");
     const { startKeepAwake } = await import("./server/keep-awake");
     await start("visita propia", startKeepAwake);
     const { startCleanupBackupPruner } = await import("./server/data-cleanup");
@@ -65,7 +71,7 @@ export async function register(): Promise<void> {
     // La cola durable se procesa solo en Node; su poller no bloquea el arranque
     // y únicamente ejecuta trabajos previamente configurados por el owner.
     const { startSaasBackupWorker, runDailyBackupOnce } = await import("./server/backups/service");
-    await start("worker de respaldos SaaS", startSaasBackupWorker);
+    await start("worker de respaldos SaaS", startSaasBackupWorker, "respaldos");
     // Respaldos diarios: solo si hay configuración cifrada y herramientas pg_*.
     // Un fallo aquí nunca bloquea el arranque ni toca producción.
     void runDailyBackupOnce()

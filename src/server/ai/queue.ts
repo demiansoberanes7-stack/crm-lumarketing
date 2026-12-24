@@ -5,6 +5,7 @@ import { newId } from "@/lib/db/ids";
 import { currentDiagnosticCorrelationId, withDiagnosticCorrelation } from "@/server/diagnostics/context";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { runAgentTurn } from "@/server/ai/pipeline";
+import { beat } from "@/server/worker-health";
 
 const POLL_MS = 1_000;
 const LEASE_MS = 5 * 60_000;
@@ -83,6 +84,7 @@ export async function recoverPendingAgentTurns(now = new Date()): Promise<void> 
 
 async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
   if (workerState.__agentTurnTick) return;
+  beat("agente");
   workerState.__agentTurnTick = true;
   let claimedId: string | null = null;
   let attempts = 1;

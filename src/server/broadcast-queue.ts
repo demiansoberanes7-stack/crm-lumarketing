@@ -8,6 +8,7 @@ import { normalizeEmail } from "@/server/email-campaigns/recipients";
 import { personalizeEmail, personalizeHtml } from "@/server/email-campaigns/personalize";
 import { SendError, sendTemplate, sendText } from "@/server/inbox/send";
 import { templateRequiresOptIn } from "@/server/whatsapp/templates";
+import { beat } from "@/server/worker-health";
 
 const POLL_MS = 2_000;
 const BATCH_SIZE = 5;
@@ -69,6 +70,7 @@ export async function startBroadcastWorker(): Promise<void> {
 
 export async function runBroadcastWorkerOnce(): Promise<void> {
   if (workerState.__broadcastTick) return;
+  beat("campanas");
   workerState.__broadcastTick = true;
   try {
     if (Date.now() - (workerState.__broadcastRecoveredAt ?? 0) >= RECOVERY_MS) await failStaleDeliveries();
@@ -127,6 +129,7 @@ export async function runBroadcastWorkerOnce(): Promise<void> {
         .returning({ id: schema.broadcastRecipient.id });
       if (!claimed) continue;
       await deliver(recipient);
+      beat("campanas");
     }
   } catch (error) {
     console.error("[broadcasts] Falló el ciclo de envíos masivos:", error);

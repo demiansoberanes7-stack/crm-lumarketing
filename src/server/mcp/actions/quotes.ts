@@ -10,6 +10,7 @@ import {
   unarchiveQuote,
   updateQuote,
 } from "@/server/quotes/service";
+import { advisorId, canAccess } from "@/server/auth/advisor-scope";
 import { sendActionError } from "./send-errors";
 import { defineAction } from "@/server/mcp/registry";
 
@@ -282,6 +283,7 @@ export const quotesActions = [
         limit: input.limit,
         offset: input.offset,
         archived: input.archived,
+        advisorId: advisorId(principal),
       });
       return {
         text: `Se encontraron ${rows.length} cotizaciones.`,
@@ -299,7 +301,9 @@ export const quotesActions = [
     description: "Devuelve una cotización por ID con sus partidas y datos del contacto.",
     input: quoteIdInput,
     handler: async (principal, input) => {
-      const quote = await getQuote(principal.organizationId, input.quoteId);
+      const quote = (await canAccess(principal, "quote", input.quoteId))
+        ? await getQuote(principal.organizationId, input.quoteId)
+        : null;
       if (!quote) throw new Error("Cotización no encontrada");
       return {
         text: quote.quoteNumber,

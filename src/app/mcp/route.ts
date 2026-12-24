@@ -1,7 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createMcpServer } from "@/server/mcp/server";
 import { withMcpPrincipal } from "@/server/mcp/context";
-import { resolveMcpBearerToken, unauthorizedChallengeResponse } from "@/server/mcp/oauth";
+import { mcpDisabledResponse, mcpEnabled, resolveMcpBearerToken, unauthorizedChallengeResponse } from "@/server/mcp/oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
  * el estado vivo queda únicamente en Postgres (OAuth, auditoría, dominio).
  */
 async function handleMcpPost(request: Request): Promise<Response> {
+  if (!mcpEnabled()) return mcpDisabledResponse();
   const principal = await resolveMcpBearerToken(request);
   if (!principal) return unauthorizedChallengeResponse();
 

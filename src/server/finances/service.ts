@@ -9,6 +9,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { zonedMonthBounds } from "@/lib/dates";
 import { scoped } from "@/lib/db/tenant";
+import { businessToday } from "@/server/business-settings";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { createHash } from "node:crypto";
 import { nextPaymentDate, previousPaymentDate } from "@/server/finances/debts";
@@ -326,6 +327,7 @@ export async function deletePayment(organizationId: string, paymentId: string): 
 
 /** Delete an expense; debt-linked expenses also unwind their payment ledger atomically. */
 export async function deleteExpense(organizationId: string, expenseId: string): Promise<FinanceDeleteResult> {
+  const today = await businessToday(organizationId);
   return getDb().transaction(async (tx) => {
     const [expense] = await tx.select().from(schema.expense).where(scoped(
       schema.expense.organizationId,
@@ -395,7 +397,7 @@ export async function deleteExpense(organizationId: string, expenseId: string): 
             nextDate = debtPayment.nextPaymentDateBefore ?? debt.dueDate ?? debt.startDate ?? debtPayment.paidAt.toISOString().slice(0, 10);
           }
         }
-        const overdue = Boolean((debt.dueDate ?? nextDate) && (debt.dueDate ?? nextDate)! < new Date().toISOString().slice(0, 10));
+        const overdue = Boolean((debt.dueDate ?? nextDate) && (debt.dueDate ?? nextDate)! < today);
         const status = debt.status === "cancelada"
           ? "cancelada"
           : remainingAmount === 0

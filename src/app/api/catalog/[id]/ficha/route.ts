@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { asc, eq } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { apiError, withPermission } from "@/lib/api";
+import { advisorId } from "@/server/auth/advisor-scope";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { catalogImageUrl } from "@/lib/product-images";
@@ -44,7 +45,11 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   await ensureCatalogFichaSchema();
   const { id } = await ctx.params;
   const product = await getCatalogProduct(session.organizationId, id);
-  if (!product) return apiError(404, "not_found", "Ficha no encontrada");
+  // Igual que en el listado: el asesor ve lo suyo y lo que no tiene asesor.
+  const advisor = advisorId(session);
+  if (!product || (advisor && product.assignedUserId !== null && product.assignedUserId !== advisor)) {
+    return apiError(404, "not_found", "Ficha no encontrada");
+  }
   const business = await getBusinessSettings(session.organizationId);
   const design = normalizeFichaDesign(business.fichaDesign);
   const supplierName = await getSupplierName(session.organizationId, product.supplierId);
