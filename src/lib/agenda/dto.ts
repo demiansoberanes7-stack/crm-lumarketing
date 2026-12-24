@@ -52,7 +52,7 @@ export type BookingDto = {
   startMinutes: number;
   endMinutes: number;
   /** Con quién es: un contacto o un proveedor (`lib/party` los distingue por el id). */
-  contact: { id: string; name: string } | null;
+  contact: { id: string; name: string; phone: string | null } | null;
   conversationId: string | null;
   /** Motivo escrito por quien creó la cita; null ⇒ «Cita». */
   title: string | null;

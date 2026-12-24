@@ -26,6 +26,10 @@ export type EventHandlers = {
   onCatalogPublished?: (data: { configId: string; userId: string; slug: string; action: string }) => void;
   /** Llegó o se leyó un aviso de esta persona. */
   onNotification?: () => void;
+  /** A quien mira la pantalla le quitaron el acceso o le cambiaron el rol. */
+  onMemberAccess?: (data: { change: "removed" | "role" }) => void;
+  /** El servidor rechazó la conexión: sin sesión (401), saturado o reiniciándose. */
+  onRejected?: () => void;
   /** Se llama tras RECONECTAR (no en la conexión inicial): catch-up con refetch. */
   onReconnect?: () => void;
 };
@@ -79,6 +83,9 @@ export function useEvents(handlers: EventHandlers): void {
         handlersRef.current.onCatalogPublished?.(d as never)
       );
       listen("notification.new", () => handlersRef.current.onNotification?.());
+      listen("member.access", (d) =>
+        handlersRef.current.onMemberAccess?.(d as never)
+      );
 
       source.onerror = () => {
         hadError = true;
@@ -86,6 +93,7 @@ export function useEvents(handlers: EventHandlers): void {
         // navegador cierra el canal y ya no insiste: la Bandeja quedaba muda
         // hasta recargar la página.
         if (source.readyState !== EventSource.CLOSED) return;
+        handlersRef.current.onRejected?.();
         clearTimeout(retry);
         retry = setTimeout(connect, wait);
         wait = Math.min(wait * 2, RETRY_MAX_MS);

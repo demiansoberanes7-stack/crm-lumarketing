@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
 import type { NavPreferences } from "@/config/nav";
@@ -62,7 +62,12 @@ export function AppShell({
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [viewport, setViewport] = useState<{ height?: string; offsetTop: string } | null>(null);
-  const unread = useUnreadCount();
+  const router = useRouter();
+  const unread = useUnreadCount((change) => {
+    // Carga completa: descarta lo que quedaba en pantalla y en memoria.
+    if (change === "removed") window.location.replace("/login");
+    else router.refresh();
+  });
   const projectTaskCounts = useProjectTaskCounts();
 
   useEffect(() => {
