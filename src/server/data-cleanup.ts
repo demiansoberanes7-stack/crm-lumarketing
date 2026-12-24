@@ -1,5 +1,7 @@
 import { getDb, schema } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
+import { newId } from "@/lib/db/ids";
+import type { CleanupFileArchive } from "@/server/data-cleanup-files";
 import { and, eq, getTableColumns, gte, isNull, lt, lte, or } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { scoped } from "@/lib/db/tenant";
@@ -212,13 +214,32 @@ export type CleanupPlan = {
   totalCount: number;
 };
 
-/**
- * Captura filas seleccionadas y todos sus descendientes ON DELETE CASCADE
- * usando las claves foráneas declaradas en el esquema. Los descendientes no
- * respetan el rango de fechas porque la cascada los borrará de cualquier modo.
- */
+/** Filas elegidas directamente, bajo la clave de `TABLE_MAP` de su tabla. */
+export type CleanupSelection = Record<string, Record<string, unknown>[]>;
+
+/** Captura las filas del rango de fechas y todos sus descendientes por cascada. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function buildCleanupPlan(tx: any, organizationId: string, tables: string[], start: Date | null, end: Date | null): Promise<CleanupPlan> {
+  const selection: CleanupSelection = {};
+  for (const tableKey of tables) {
+    const mapping = TABLE_MAP[tableKey]!;
+    const where = and(
+      scoped(mapping.orgColumn, organizationId),
+      start ? gte(mapping.dateColumn, start) : undefined,
+      end ? lte(mapping.dateColumn, end) : undefined
+    );
+    selection[tableKey] = await tx.select().from(mapping.table).where(where) as Record<string, unknown>[];
+  }
+  return expandCleanupSelection(tx, organizationId, selection);
+}
+
+/**
+ * Añade a las filas elegidas todos sus descendientes ON DELETE CASCADE usando
+ * las claves foráneas declaradas en el esquema. Los descendientes no respetan
+ * ningún filtro porque la cascada los borrará de cualquier modo.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function expandCleanupSelection(tx: any, organizationId: string, selection: CleanupSelection): Promise<CleanupPlan> {
   const rowsByTable = new Map<string, Map<string, Record<string, unknown>>>();
   const directKeys = new Map<string, Set<string>>();
   const directCounts: Record<string, number> = {};
@@ -247,16 +268,9 @@ export async function buildCleanupPlan(tx: any, organizationId: string, tables: 
     }
   };
 
-  for (const tableKey of tables) {
-    const mapping = TABLE_MAP[tableKey]!;
-    const info = schemaTableByObject.get(mapping.table);
+  for (const [tableKey, selected] of Object.entries(selection)) {
+    const info = schemaTableByObject.get(TABLE_MAP[tableKey]!.table);
     if (!info) throw new Error(`Tabla de limpieza no está en el esquema: ${tableKey}`);
-    const where = and(
-      scoped(mapping.orgColumn, organizationId),
-      start ? gte(mapping.dateColumn, start) : undefined,
-      end ? lte(mapping.dateColumn, end) : undefined
-    );
-    const selected = await tx.select().from(mapping.table).where(where) as Record<string, unknown>[];
     directCounts[tableKey] = selected.length;
     for (const row of selected) enqueue(info, row, tableKey, true);
   }
@@ -303,4 +317,41 @@ export async function buildCleanupPlan(tx: any, organizationId: string, tables: 
     if (cascadeCount > 0) cascadeCounts[tableKey] = cascadeCount;
   }
   return { records, directCounts, cascadeCounts, totalCount };
+}
+
+/** Guarda la copia cifrada (7 días) en la misma transacción que hará el borrado. */
+export async function insertCleanupBackup(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  tx: any,
+  input: { organizationId: string; requestedBy: string; scope: unknown; plan: CleanupPlan; fileArchive: CleanupFileArchive }
+): Promise<string> {
+  await tx.delete(schema.dataCleanupBackup).where(and(
+    eq(schema.dataCleanupBackup.organizationId, input.organizationId),
+    lt(schema.dataCleanupBackup.expiresAt, new Date())
+  ));
+  const serialized = JSON.stringify(input.plan.records, (_key, value) =>
+    typeof value === "bigint" ? { __crmType: "bigint", value: value.toString() } : value
+  ) ?? "{}";
+  if (Buffer.byteLength(serialized, "utf8") > 128 * 1024 * 1024) {
+    throw new CleanupSnapshotTooLargeError();
+  }
+  const encrypted = encryptSecret(serialized);
+  const id = newId("dataCleanupBackup");
+  await tx.insert(schema.dataCleanupBackup).values({
+    id,
+    organizationId: input.organizationId,
+    requestedBy: input.requestedBy,
+    scope: input.scope,
+    records: {},
+    recordsCiphertext: encrypted.cipher,
+    recordsIv: encrypted.iv,
+    recordsTag: encrypted.tag,
+    filesCiphertext: input.fileArchive.ciphertext,
+    filesIv: input.fileArchive.iv,
+    filesTag: input.fileArchive.tag,
+    filesManifest: input.fileArchive.manifest,
+    recordCount: input.plan.totalCount,
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+  });
+  return id;
 }
