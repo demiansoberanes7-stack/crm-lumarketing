@@ -5,6 +5,8 @@ import { apiError, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { canManageTeam } from "@/lib/auth/team-roles";
+import { canEditProduct } from "@/server/catalog/service";
 import { parseCsv } from "@/lib/csv";
 import { safeHttpUrl } from "@/lib/safe-url";
 
@@ -92,10 +94,37 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
 
   // Mapa de productos existentes por nombre (minúsculas) para hacer upsert.
   const existing = await db
-    .select({ id: schema.catalogProduct.id, name: schema.catalogProduct.name })
+    .select({
+      id: schema.catalogProduct.id,
+      name: schema.catalogProduct.name,
+      assignedUserId: schema.catalogProduct.assignedUserId,
+      createdBy: schema.catalogProduct.createdBy,
+    })
     .from(schema.catalogProduct)
     .where(scoped(schema.catalogProduct.organizationId, session.organizationId));
-  const byName = new Map(existing.map((p) => [p.name.toLowerCase(), p.id]));
+  const manager = canManageTeam(session.role);
+  const editable = existing.filter((p) => canEditProduct(session, p));
+  const byName = new Map(editable.map((p) => [p.name.toLowerCase(), p.id]));
+
+  // Un asesor solo importa lo suyo. Si el archivo toca una ficha que no puede
+  // editar se rechaza entero, antes de escribir nada: a medias no sabría qué
+  // precios cambiaron. Se dan los números de fila, no de quién es la ficha.
+  if (!manager) {
+    const taken = new Set(existing.map((p) => p.name.toLowerCase()));
+    const blocked: number[] = [];
+    rows.forEach((row, index) => {
+      const key = row ? mapRow(row)?.name.toLowerCase() : undefined;
+      if (key && taken.has(key) && !byName.has(key)) blocked.push(index + 2);
+    });
+    if (blocked.length > 0) {
+      const shown = blocked.slice(0, 10).join(", ") + (blocked.length > 10 ? "…" : "");
+      return apiError(
+        403,
+        "forbidden",
+        `No se importó nada: el archivo cambia fichas que no están a tu nombre (${blocked.length === 1 ? "fila" : "filas"} ${shown}). Quítalas o pide el cambio a administración.`
+      );
+    }
+  }
 
   let created = 0;
   let updated = 0;
@@ -127,7 +156,8 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
             shortDescription: mapped.shortDescription,
             websiteUrl: mapped.websiteUrl,
             stock: mapped.stock,
-            commissionRateBps: mapped.commissionRateBps,
+            // La comisión la fija administración, igual que en la ficha.
+            ...(manager ? { commissionRateBps: mapped.commissionRateBps } : {}),
             updatedAt: new Date(),
           })
           .where(
@@ -146,7 +176,10 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
           shortDescription: mapped.shortDescription,
           websiteUrl: mapped.websiteUrl,
           stock: mapped.stock,
-          commissionRateBps: mapped.commissionRateBps,
+          ...(manager
+            ? { commissionRateBps: mapped.commissionRateBps }
+            : { assignedUserId: session.userId }),
+          createdBy: session.userId,
           price: mapped.priceCents,
           currency: "MXN",
         });

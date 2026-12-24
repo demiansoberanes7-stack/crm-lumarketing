@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -7,6 +8,20 @@ import { fileURLToPath } from "node:url";
 const { version } = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8")
 ) as { version: string };
+
+// Hostinger construye desde el repositorio pero no anuncia el commit: se le
+// pregunta a git. Sin git ni carpeta .git se queda vacío, como antes.
+function commitFromGit(): string {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: fileURLToPath(new URL(".", import.meta.url)),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+}
 
 const nextConfig: NextConfig = {
   // standalone es para la imagen Docker (Linux). En Windows el trazado crea
@@ -22,13 +37,22 @@ const nextConfig: NextConfig = {
     "/api/**/*": ["./node_modules/@resvg/**/*", "./node_modules/sharp/**/*", "./node_modules/@img/**/*", "./drizzle/**/*"],
     "/*": ["./drizzle/**/*"],
   },
+  // Hojas de cálculo: el evaluador original de jspreadsheet ejecuta como código
+  // el texto de las celdas. Ver src/lib/spreadsheet/engine.ts.
+  webpack: (config) => {
+    config.resolve.alias["@jspreadsheet/formula"] = fileURLToPath(new URL("./src/lib/spreadsheet/no-eval.cjs", import.meta.url));
+    return config;
+  },
+  turbopack: { resolveAlias: { "@jspreadsheet/formula": "./src/lib/spreadsheet/no-eval.cjs" } },
   // Se congelan al construir: el binario lleva dentro de qué código salió, así
   // que no puede mentir en tiempo de ejecución. `SOURCE_COMMIT` lo inyecta
   // Coolify solo; con docker compose se pasa por `--build-arg` y si falta, la
   // app enseña solo la versión.
   env: {
     NEXT_PUBLIC_APP_VERSION: version,
-    NEXT_PUBLIC_BUILD_COMMIT: process.env.SOURCE_COMMIT || process.env.GIT_SHA || "",
+    NEXT_PUBLIC_BUILD_COMMIT: process.env.SOURCE_COMMIT || process.env.GIT_SHA || commitFromGit(),
+    // Responde «¿ya se publicó?» incluso donde no se conoce el commit.
+    BUILD_TIME: new Date().toISOString(),
   },
   // Cabeceras de seguridad en todas las respuestas. No se declara CSP global:
   // Tailwind inyecta estilos en línea y una CSP mal calibrada rompería la UI en

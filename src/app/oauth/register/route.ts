@@ -1,5 +1,7 @@
 import {
   mcpDcrEnabled,
+  mcpDisabledResponse,
+  mcpEnabled,
   registerClient,
   validateRegistrationRedirectUris,
 } from "@/server/mcp/oauth";
@@ -17,6 +19,7 @@ type RegistrationBody = {
  * defecto: solo responde cuando MCP_DCR_ENABLED=true.
  */
 export async function POST(request: Request): Promise<Response> {
+  if (!mcpEnabled()) return mcpDisabledResponse();
   if (!mcpDcrEnabled()) {
     return Response.json(
       { error: "invalid_request", error_description: "Dynamic client registration is disabled" },

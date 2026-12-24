@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { isChannelEnabled } from "@/server/channels/enabled";
 import { syncOrganizationComments } from "@/server/comments/sync";
+import { beat } from "@/server/worker-health";
 
 /**
  * Poller in-process de comentarios de publicaciones (patrón
@@ -35,6 +36,7 @@ export async function startCommentsWorker(): Promise<void> {
 /** Un barrido de todas las orgs con credenciales. Exportado para tests. */
 export async function runCommentsWorkerOnce(): Promise<void> {
   if (workerState.__commentsTick) return;
+  beat("comentarios");
   // El canal `comments` viaja en CHANNELS; apagado = el poller no barre.
   if (!isChannelEnabled("comments")) return;
   workerState.__commentsTick = true;

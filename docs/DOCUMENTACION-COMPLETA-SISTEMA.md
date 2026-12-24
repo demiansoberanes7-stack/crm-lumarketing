@@ -701,10 +701,11 @@ obligatorio esta en `drizzle/meta/_journal.json`.
   tabla congelada aqui quedo obsoleta al poco de existir).
 - Cambios de esquema: editar `src/lib/db/schema.ts` → `pnpm db:generate` →
   revisar el SQL → commitear archivo y journal.
-- **Ya no se aplican solas.** Desde el 28-10-2026 (Hostinger + Supabase) el arranque
-  **no** corre `scripts/migrate.mjs`: desplegar codigo no toca el esquema. Aplicar una
-  migracion es un paso manual, deliberado y suelto, y por eso el orden de cualquier
-  despliegue es respaldo → esquema → codigo.
+- **Se aplican solas al publicar.** Hostinger compila `main` y, al arrancar, Next ejecuta
+  `applyDatabaseMigrations` (`src/server/database-migrations.ts`, llamado desde
+  `src/instrumentation.ts`) antes de atender visitas. Unir a `main` **si cambia la base de
+  produccion**; si una migracion falla, el CRM no arranca. Por eso el orden es respaldo → ensayo
+  en una copia → unir. (Entre el 28-10-2026 y la incorporacion de ese arranque fue un paso manual.)
 - **Ninguna herramienta autorizada podia aplicarlas** (estado del 04 al 05-11-2026): las tablas
   de la app son de `lumark_app` y la sesion administrativa corre como `postgres`, que no
   puede `SET ROLE` (`set_option = false`) ni hacer DDL ajeno. Se resolvio el 05-11-2026 con un
@@ -2538,8 +2539,8 @@ Un solo contenedor = despliegue simple, latencia minima, debugging facil. Suitab
 > desde `main`, sin docker en el host) y la BD en **Supabase Free** (`lumark-prod`), a la que se
 > entra por el *session pooler* `aws-0-us-east-1.pooler.supabase.com:5432` como `lumark_app` o
 > desde el SQL Editor del dashboard como `postgres` (solo lectura: ver §6.26 de
-> `docs/deuda-tecnica.md`). Lo que sigue vigente es el orden: respaldo → esquema → codigo, y que
-> desplegar codigo **no** aplica migraciones.
+> `docs/deuda-tecnica.md`). Ojo: desplegar codigo **si** aplica las migraciones pendientes al
+> arrancar. Respaldo y ensayo van antes de unir a `main`.
 
 ```bash
 # --- En la VM (desde ~/crm-lumarketing) ---
@@ -2581,8 +2582,8 @@ pnpm db:guard
 # Generar migracion
 pnpm db:generate
 
-# Aplicar migraciones — SOLO en la era de la VM. En Hostinger+Supabase el arranque no
-# las aplica; es un paso manual (y hoy requiere ser dueno de las tablas, §6.26 deuda-tecnica)
+# Aplicar migraciones a mano (BD local o de pruebas). En Hostinger no hace falta: el
+# arranque de la app las aplica solo
 node scripts/migrate.mjs
 ```
 
@@ -2639,10 +2640,9 @@ maquina**. Rollback: fijar `APP_IMAGE=…@sha256:<digest>` en `.env` y `docker c
    tambien es error, no aviso.
 7. Antes de empujar, dry-run en una copia: restaurar un `pg_dump` en una BD de pruebas y aplicar el
    `.sql` con `ON_ERROR_STOP=1`
-8. **Las migraciones NO se aplican solas.** Con Docker en la VM el `CMD` si las corrida antes de
-   arrancar Next; desde el 28-10-2026 (Hostinger + Supabase) el despliegue no toca el esquema.
-   Primero respaldo, luego esquema, al final codigo — y nunca empujar codigo que lea columnas que
-   aun no existen.
+8. **Las migraciones se aplican solas al arrancar**, tambien en Hostinger
+   (`src/server/database-migrations.ts`). Unir a `main` cambia la base de produccion: primero
+   respaldo y ensayo, despues unir.
 
 ## Monitoreo
 

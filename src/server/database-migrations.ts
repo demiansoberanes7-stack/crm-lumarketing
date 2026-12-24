@@ -4,6 +4,13 @@ import postgres from "postgres";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+/**
+ * Candado de migraciones, el mismo número que en `scripts/migrate.mjs`. Dos
+ * arranques a la vez (una publicación encima de otra) leían «falta la 0164» y
+ * la aplicaban dos veces.
+ */
+export const MIGRATION_LOCK_KEY = 7_401_640_163;
+
 /** Apply the checked-in migration journal before this Next worker accepts traffic. */
 export async function applyDatabaseMigrations(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
@@ -23,13 +30,20 @@ export async function applyDatabaseMigrations(): Promise<void> {
   }
 
   const client = postgres(databaseUrl, { max: 1, connect_timeout: 15, idle_timeout: 5 });
+  // El candado va en su propia conexión y dura lo que su transacción: uno de
+  // sesión se quedaría tomado para siempre detrás de un pooler de transacciones.
+  const lock = postgres(databaseUrl, { max: 1, connect_timeout: 15 });
   try {
-    await migrate(drizzle(client), { migrationsFolder });
+    await lock.begin(async (tx) => {
+      await tx`set local lock_timeout = '5min'`;
+      await tx`select pg_advisory_xact_lock(${MIGRATION_LOCK_KEY})`;
+      await migrate(drizzle(client), { migrationsFolder });
+    });
     console.info(`[boot] migraciones aplicadas desde ${migrationsFolder}`);
   } catch (cause) {
     console.error("[boot] migraciones fallaron; Next no atenderá solicitudes con esquema incierto", cause);
     throw cause;
   } finally {
-    await client.end({ timeout: 5 });
+    await Promise.all([client.end({ timeout: 5 }), lock.end({ timeout: 5 })]);
   }
 }

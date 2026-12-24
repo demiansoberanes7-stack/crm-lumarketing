@@ -89,6 +89,7 @@ const prefixes = {
   productFlyer: "pfl",
   freeFlyer: "ffl",
   freeFlyerPhoto: "fph",
+  spreadsheet: "sht",
   advisorCatalogConfig: "accfg",
   catalogEmbedBinding: "ceb",
   landingTheme: "lth",

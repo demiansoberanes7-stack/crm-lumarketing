@@ -1,8 +1,9 @@
-import { mcpDcrEnabled, oauthIssuer, supportedScopes } from "@/server/mcp/oauth";
+import { mcpDcrEnabled, mcpDisabledResponse, mcpEnabled, oauthIssuer, supportedScopes } from "@/server/mcp/oauth";
 
 export const dynamic = "force-dynamic";
 
 export function GET(): Response {
+  if (!mcpEnabled()) return mcpDisabledResponse();
   const issuer = oauthIssuer();
   const metadata: Record<string, unknown> = {
     issuer,

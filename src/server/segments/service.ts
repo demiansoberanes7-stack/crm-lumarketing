@@ -1,5 +1,6 @@
 import { toContactType } from "@/lib/contact-type-labels";
 import { scoped } from "@/lib/db/tenant";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import { mine } from "@/server/auth/advisor-scope";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -27,24 +28,45 @@ export async function getSavedSegments(organizationId: string): Promise<SegmentD
 
 const MAX_SEGMENTS = 50;
 
-/** Devuelve `null` si ya no caben más: antes el número 51 se perdía en silencio. */
-export async function saveSegment(organizationId: string, definition: SegmentDefinition): Promise<SegmentDefinition | null> {
+type Actor = { role: string; userId: string };
+
+/**
+ * Los segmentos se comparten, pero solo los cambia quien los guardó o
+ * administración. Los antiguos no dicen de quién son: quedan en administración.
+ */
+function canChangeSegment(actor: Actor, segment: SegmentDefinition): boolean {
+  return canManageTeam(actor.role) || segment.createdBy === actor.userId;
+}
+
+/** `limit` si ya no caben más: antes el número 51 se perdía en silencio. */
+export async function saveSegment(
+  organizationId: string,
+  definition: SegmentDefinition,
+  actor: Actor
+): Promise<SegmentDefinition | "limit" | "forbidden"> {
   const id = definition.id ?? `seg_${randomBytes(6).toString("hex")}`;
-  const next = { ...definition, id };
   return updateOrganizationMetadata(organizationId, (meta) => {
     const saved = savedSegments(meta);
     const index = saved.findIndex((item) => item.id === id);
-    if (index >= 0) saved[index] = next;
-    else if (saved.length >= MAX_SEGMENTS) return null;
+    const previous = saved[index];
+    if (previous && !canChangeSegment(actor, previous)) return "forbidden";
+    const next = { ...definition, id, createdBy: previous ? previous.createdBy : actor.userId };
+    if (previous) saved[index] = next;
+    else if (saved.length >= MAX_SEGMENTS) return "limit";
     else saved.push(next);
     meta[KEY] = saved;
     return next;
   });
 }
 
-export async function deleteSegment(organizationId: string, id: string): Promise<void> {
-  await updateOrganizationMetadata(organizationId, (meta) => {
-    meta[KEY] = savedSegments(meta).filter((item) => item.id !== id);
+/** `false` si el segmento es de otra persona. */
+export async function deleteSegment(organizationId: string, id: string, actor: Actor): Promise<boolean> {
+  return updateOrganizationMetadata(organizationId, (meta) => {
+    const saved = savedSegments(meta);
+    const target = saved.find((item) => item.id === id);
+    if (target && !canChangeSegment(actor, target)) return false;
+    meta[KEY] = saved.filter((item) => item.id !== id);
+    return true;
   });
 }
 

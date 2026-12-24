@@ -21,6 +21,7 @@ import {
   verifyDriveFile,
 } from "./google-drive";
 import { createEncryptedDump, isProductionDatabase, parseDatabaseUrl, pgToolsAvailable, restoreEncryptedDump, verifyStagingDatabase } from "./pg-tools";
+import { beat } from "@/server/worker-health";
 
 const CONFIG_ID = "default";
 const HOUR_MS = 3_600_000;
@@ -468,6 +469,7 @@ async function claimBackupJob() {
 
 export async function runSaasBackupWorkerOnce(): Promise<void> {
   if (workerState.__saasBackupTick) return;
+  beat("respaldos");
   workerState.__saasBackupTick = true;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let claimedJob: Awaited<ReturnType<typeof claimBackupJob>> = null;
@@ -489,6 +491,7 @@ export async function runSaasBackupWorkerOnce(): Promise<void> {
     claimedJob = await claimBackupJob();
     if (!claimedJob) return;
     heartbeat = setInterval(() => {
+      beat("respaldos");
       void getDb().update(schema.saasBackupJob).set({ heartbeatAt: new Date(), updatedAt: new Date() })
         .where(and(eq(schema.saasBackupJob.id, claimedJob!.id), eq(schema.saasBackupJob.status, "running"))).catch(() => undefined);
     }, 60_000);
