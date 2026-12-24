@@ -7,6 +7,7 @@ import {
   type ConnectorId,
 } from "@/lib/agenda-connectors";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { getSupplierById } from "@/server/suppliers";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { googleFetch } from "@/server/agenda/connectors/google";
 import {
@@ -92,7 +93,7 @@ async function contactName(
  */
 export async function bookingSummary(
   organizationId: string,
-  booking: { title: string | null; contactId: string | null },
+  booking: { title: string | null; contactId: string | null; supplierId?: string | null },
   /** Nombre ya resuelto por el llamador, para no releer el contacto. */
   contactNameHint?: string
 ): Promise<string> {
@@ -100,7 +101,8 @@ export async function bookingSummary(
   if (own) return own;
   const name =
     contactNameHint ??
-    (booking.contactId ? await contactName(organizationId, booking.contactId) : "");
+    (booking.contactId ? await contactName(organizationId, booking.contactId)
+      : booking.supplierId ? (await getSupplierById(organizationId, booking.supplierId))?.name ?? "" : "");
   return name ? `Cita — ${name}` : "Cita";
 }
 

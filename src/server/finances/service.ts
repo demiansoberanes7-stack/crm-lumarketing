@@ -150,6 +150,8 @@ export async function createPayment(
   input: {
     chargeId?: string;
     contactId?: string;
+    /** Ya validado por la ruta. */
+    supplierId?: string;
     monto: number;
     metodo: string;
     referencia?: string;
@@ -171,6 +173,7 @@ export async function createPayment(
     organizationId,
     chargeId: input.chargeId ?? null,
     contactId: input.contactId ?? null,
+    supplierId: input.supplierId ?? null,
     fecha: input.fecha ?? new Date(),
     monto: input.monto,
     metodo: input.metodo,

@@ -6,12 +6,13 @@ import { MemberPicker } from "@/components/member-picker";
 import { Input } from "@/components/ui/input";
 import { shortDate } from "@/lib/cartera";
 import { addMonthsIso } from "@/lib/debt-dates";
+import { partyFields, partyId } from "@/lib/party";
 import { parseMoneyToCents } from "@/lib/money";
 import { Choice, Field, FIELD_CLASS, FormDialog, MoneyInput, MoreOptions, SELECT_CLASS, sendJson } from "./form-dialog";
 import { pesos } from "./cartera-ui";
 
 type PropertyOption = { id: string; name: string; tipo?: "producto" | "inmueble"; caracteristicas: Record<string, string> | null };
-export type ContractOption = { id: string; contactId: string | null; propertyName?: string | null; monthlyRent: number; currency: string };
+export type ContractOption = { id: string; contactId: string | null; supplierId?: string | null; propertyName?: string | null; monthlyRent: number; currency: string };
 
 const MAX_MONTHS = 120;
 
@@ -45,10 +46,10 @@ export function CreditFormDialog({ contracts, onClose, onSaved }: { contracts: C
   const count = Number(months);
   const validCount = Number.isInteger(count) && count >= 1 && count <= MAX_MONTHS;
   const lastDate = date && validCount ? addMonthsIso(date, count - 1) : null;
-  const own = contact ? contracts.filter((contract) => contract.contactId === contact.id) : [];
+  const own = contact ? contracts.filter((contract) => partyId(contract) === contact.id) : [];
 
   async function submit() {
-    if (!contact) return setError("Elige al cliente.");
+    if (!contact) return setError("Elige quién te debe.");
     if (mode === "once" && !concept.trim()) return setError("Escribe de qué es el cobro.");
     if (cents <= 0) return setError(mode === "once" ? "Escribe cuánto te debe." : "Escribe cuánto paga cada mes.");
     if (mode === "monthly" && !validCount) return setError(`Escribe cuántos meses, entre 1 y ${MAX_MONTHS}.`);
@@ -56,9 +57,9 @@ export function CreditFormDialog({ contracts, onClose, onSaved }: { contracts: C
     setBusy(true);
     setError("");
     const failure = mode === "once"
-      ? await sendJson("/api/rentas/cargos", "POST", { concept: concept.trim(), amount: cents, dueDate: date, contactId: contact.id, contractId: contractId || null })
+      ? await sendJson("/api/rentas/cargos", "POST", { concept: concept.trim(), amount: cents, dueDate: date, ...partyFields(contact.id), contractId: contractId || null })
       : await sendJson("/api/rentas/contratos", "POST", {
-          contactId: contact.id,
+          ...partyFields(contact.id),
           inventoryId: propertyId || null,
           tenantName: contact.name?.trim() || "Cliente",
           monthlyRent: cents,
@@ -73,9 +74,10 @@ export function CreditFormDialog({ contracts, onClose, onSaved }: { contracts: C
   }
 
   return (
-    <FormDialog title="Agregar cobro" description="Dinero que un cliente te tiene que pagar." submitLabel="Guardar" busy={busy} error={error} onSubmit={() => void submit()} onClose={onClose}>
+    <FormDialog title="Agregar cobro" description="Dinero que un cliente, prospecto o proveedor te tiene que pagar." submitLabel="Guardar" busy={busy} error={error} onSubmit={() => void submit()} onClose={onClose}>
       <ContactPicker
         label="¿Quién te debe?"
+        defaultKind="cliente"
         value={contact?.id ?? null}
         selectedContact={contact}
         onChange={(_id, next) => { setContact(next ?? null); setContractId(""); setAssignedUserId(next?.assignedUserId ?? null); }}

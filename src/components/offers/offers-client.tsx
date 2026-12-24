@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NumberInput } from "@/components/ui/number-input";
+import { ContactPicker, PEOPLE_KINDS } from "@/components/contact-picker";
 import { LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { LoadError } from "@/components/load-error";
@@ -16,10 +17,9 @@ import { matchesAllTerms } from "@/lib/search";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
-import { toContactType, type ContactType, type ContactTypeLabels } from "@/lib/contact-type-labels";
+import type { ContactType, ContactTypeLabels } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
-type ContactOption = { id: string; name: string; phone: string | null; tipo?: ContactType; assignedUserId?: string | null };
 type PropertyOption = { id: string; name: string; tipo: "producto" | "inmueble"; price: number; currency: string; caracteristicas: Record<string, string> | null };
 type MemberOption = { userId: string; name: string; role?: string };
 type OfferEvent = { id: string; kind: string; amountCents: number | null; message: string | null; actorUserId: string | null; createdAt: string };
@@ -69,7 +69,6 @@ export function OffersClient() {
   const contactTypeLabels = useContactTypeLabels();
   const contactTypeLabel = (type: ContactType) => contactTypeLabels[type];
   const [offers, setOffers] = useState<Offer[]>([]);
-  const [contacts, setContacts] = useState<ContactOption[]>([]);
   const [properties, setProperties] = useState<PropertyOption[]>([]);
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [failed, setFailed] = useState(false);
@@ -78,24 +77,21 @@ export function OffersClient() {
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
-    const [offersRes, contactsRes, propertiesRes, membersRes] = await Promise.all([
+    const [offersRes, propertiesRes, membersRes] = await Promise.all([
       fetch("/api/ofertas").catch(() => null),
-      fetch("/api/contacts?archived=false").catch(() => null),
       fetch("/api/catalog?limit=500").catch(() => null),
       fetch("/api/members").catch(() => null),
     ]);
-    if (!offersRes?.ok || !contactsRes?.ok || !propertiesRes?.ok || !membersRes?.ok) {
+    if (!offersRes?.ok || !propertiesRes?.ok || !membersRes?.ok) {
       setFailed(true);
       return;
     }
-    const [offersData, contactsData, propertiesData, membersData] = await Promise.all([
+    const [offersData, propertiesData, membersData] = await Promise.all([
       offersRes.json() as Promise<{ offers: Offer[] }>,
-      contactsRes.json() as Promise<{ contacts: ContactOption[] }>,
       propertiesRes.json() as Promise<{ products: PropertyOption[] }>,
       membersRes.json() as Promise<{ members: MemberOption[] }>,
     ]);
     setOffers(offersData.offers ?? []);
-    setContacts(contactsData.contacts ?? []);
     setProperties((propertiesData.products ?? []).filter((property) => property.tipo === "inmueble"));
     setMembers(membersData.members ?? []);
     setFailed(false);
@@ -144,7 +140,7 @@ export function OffersClient() {
         module="Comercial · Negociación"
         title="Ofertas"
         description="Vincula propiedades, clientes y asesores; registra cada propuesta y contraoferta."
-        actions={<Button onClick={() => setShowCreate(true)} disabled={!contacts.length || !properties.length}><Plus className="mr-1 h-4 w-4" />Nueva oferta</Button>}
+        actions={<Button onClick={() => setShowCreate(true)} disabled={!properties.length}><Plus className="mr-1 h-4 w-4" />Nueva oferta</Button>}
       />
       <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
         <ModuleSearch
@@ -190,22 +186,20 @@ export function OffersClient() {
             <Handshake className="h-8 w-8 text-muted-foreground/50" />
             <p className="text-sm font-medium">Sin ofertas</p>
             <p className="text-xs text-muted-foreground">Selecciona un cliente y una propiedad para iniciar una negociación.</p>
-            <Button size="sm" onClick={() => setShowCreate(true)} disabled={!contacts.length || !properties.length}>Crear oferta</Button>
+            <Button size="sm" onClick={() => setShowCreate(true)} disabled={!properties.length}>Crear oferta</Button>
           </div>
         )}
       </div>
 
-      {showCreate && <CreateOfferDialog contacts={contacts} properties={properties} members={members} contactTypeLabels={contactTypeLabels} onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); void load(); }} />}
+      {showCreate && <CreateOfferDialog properties={properties} members={members} onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); void load(); }} />}
       {detail && <OfferDetailDialog offer={detail} contactTypeLabels={contactTypeLabels} onClose={() => setDetail(null)} onChanged={() => { void openDetail(detail.id); void load(); }} />}
     </div>
   );
 }
 
-function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, onClose, onCreated }: {
-  contacts: ContactOption[];
+function CreateOfferDialog({ properties, members, onClose, onCreated }: {
   properties: PropertyOption[];
   members: MemberOption[];
-  contactTypeLabels: ContactTypeLabels;
   onClose: () => void;
   onCreated: () => void;
 }) {
@@ -216,7 +210,6 @@ function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const property = properties.find((item) => item.id === propertyId);
-  const contactTypeLabel = (type: ContactType) => contactTypeLabels[type];
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -245,16 +238,10 @@ function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, o
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar"><X className="h-4 w-4" /></Button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1.5 text-sm">Cliente o prospecto
-            <select required value={contactId} onChange={(event) => {
-              const selectedContact = contacts.find((contact) => contact.id === event.target.value);
-              setContactId(event.target.value);
-              setAdvisorUserId(selectedContact?.assignedUserId ?? "");
-            }} className="h-10 w-full rounded-md border bg-background px-3">
-              <option value="">Selecciona un contacto</option>
-              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contactTypeLabel(toContactType(contact.tipo))}</option>)}
-            </select>
-          </label>
+          <ContactPicker label="Cliente o prospecto" kinds={PEOPLE_KINDS} value={contactId || null} onChange={(id, contact) => {
+            setContactId(id ?? "");
+            setAdvisorUserId(contact?.assignedUserId ?? "");
+          }} />
           <label className="space-y-1.5 text-sm">Propiedad
             <select required value={propertyId} onChange={(event) => {
               setPropertyId(event.target.value);

@@ -8,7 +8,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
-import { ContactPicker } from "@/components/contact-picker";
+import { ContactPicker, PEOPLE_KINDS } from "@/components/contact-picker";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 import { ItemPhoto } from "./item-photo";
 import { QuoteItem, formatMXNDisplay } from "./shared";
@@ -185,7 +185,7 @@ export function NewQuoteDialog({
         <h4 className="form-dialog-section-title">Cliente y conceptos</h4>
         <div className="space-y-4">
           {error && <p role="alert" className="form-status--danger rounded-xl border px-4 py-3">{error}</p>}
-          <ContactPicker value={contactId} onChange={setContactId} />
+          <ContactPicker value={contactId} onChange={setContactId} kinds={PEOPLE_KINDS} />
           <div className="space-y-1.5">
             <Label htmlFor="quote-client-phone">Teléfono del cliente</Label>
             <Input

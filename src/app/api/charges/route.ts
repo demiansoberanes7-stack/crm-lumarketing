@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { parseBody, withPermission, apiError } from "@/lib/api";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { partyError } from "@/server/party";
 import { createPayment, deletePayment, getAccountsReceivable } from "@/server/finances/service";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export const GET = withPermission("charges:access", async (session) => {
 const postSchema = z.object({
   chargeId: z.string().optional(),
   contactId: z.string().nullable().optional(),
+  supplierId: z.string().nullable().optional(),
   monto: z.number().int().positive(),
   metodo: z.string().min(1),
   referencia: z.string().nullable().optional(),
@@ -35,6 +37,9 @@ export const POST = withPermission("charges:access", async (session, req: Reques
   ]);
   if (tooLong) return apiError(422, "text_too_long", tooLong);
 
+  const invalid = await partyError(session, body.data);
+  if (invalid) return invalid;
+
   try {
   const id = await createPayment(
     session.organizationId,
@@ -42,6 +47,7 @@ export const POST = withPermission("charges:access", async (session, req: Reques
       chargeId: body.data.chargeId,
       requestId: body.data.requestId,
       contactId: body.data.contactId ?? undefined,
+      supplierId: body.data.supplierId ?? undefined,
       monto: body.data.monto,
       metodo: body.data.metodo,
       referencia: body.data.referencia ?? undefined,

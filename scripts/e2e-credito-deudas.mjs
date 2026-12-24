@@ -120,10 +120,8 @@ try {
   await tab("Crédito");
   await page.getByText("Nadie te debe por ahora.").waitFor();
   await page.getByRole("button", { name: "Agregar cobro" }).click();
-  await dialog.locator("select").first().selectOption({ label: "Ana López · 6641230001" }).catch(async () => {
-    const value = await dialog.locator("select").first().locator("option", { hasText: "Ana López" }).getAttribute("value");
-    await dialog.locator("select").first().selectOption(value);
-  });
+  await dialog.getByLabel("¿Quién te debe?").fill("ana");
+  await dialog.getByRole("option", { name: /Ana López/ }).click();
   await dialog.getByLabel("Pago mensual").fill("5000");
   await dialog.getByLabel("¿Cuántos meses?").fill("3");
   await dialog.getByLabel("¿Cuándo es el primer pago?").fill("2027-01-31");
@@ -136,7 +134,8 @@ try {
   check("el día 31 respeta los meses cortos", dates.join() === "2027-01-31,2027-02-28,2027-03-31", dates);
 
   await page.getByRole("button", { name: "Agregar cobro" }).click();
-  await dialog.locator("select").first().selectOption(credit.contracts[0].contactId);
+  await dialog.getByLabel("¿Quién te debe?").fill("ana");
+  await dialog.getByRole("option", { name: /Ana López/ }).click();
   await dialog.getByRole("button", { name: "Un solo pago" }).click();
   await dialog.getByLabel("¿De qué es?").fill("Comisión de venta");
   await dialog.getByLabel("Cuánto te debe").fill("2000");

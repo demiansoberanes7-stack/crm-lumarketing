@@ -151,6 +151,8 @@ export type CreateContactInput = {
   contactType?: ContactType;
   /** Ficha incompleta que se completa después; no abre oportunidad todavía. */
   isDraft?: boolean;
+  /** No abre oportunidad: quien lo da de alta la creará enseguida con su etapa y monto. */
+  skipLead?: boolean;
   assignedUserId?: string | null;
 };
 
@@ -273,6 +275,14 @@ export async function createContact(
       });
     }
     return { ok: true, contact: serializeContact(existingContact), lead: null, draft: true };
+  }
+
+  if (input.skipLead) {
+    publishWebhook(input.organizationId, "contact.created", {
+      contact: { id: existingContact.id, name: existingContact.name, phone: existingContact.phone },
+      lead: null,
+    });
+    return { ok: true, contact: serializeContact(existingContact), lead: null };
   }
 
   // Si el formulario no envió etapa (p. ej. llamada MCP), toma la primera etapa

@@ -32,6 +32,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { webHref } from "@/lib/safe-url";
 import { matchesAllTerms } from "@/lib/search";
 import { clientApiFailure } from "@/lib/client-api-failure";
+import { ContactPicker } from "@/components/contact-picker";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
@@ -598,7 +599,6 @@ export function CatalogClient({
   const estatus = "todos";
   const asesor = "todos";
   const [members, setMembers] = useState<CrmMember[]>([]);
-  const [suppliers, setSuppliers] = useState<Array<{ id: string; name: string; tradeName: string | null }>>([]);
   const locationValue: PropertyLocation = {
     pais: form.pais, estado: form.estadoUbicacion, municipio: form.municipio,
     ciudad: form.ciudad, colonia: form.colonia, calle: form.calle,
@@ -670,10 +670,6 @@ export function CatalogClient({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => { if (alive) setMembers(data?.members ?? []); })
       .catch(() => null);
-    fetch("/api/suppliers")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => { if (alive) setSuppliers(data?.suppliers ?? []); })
-      .catch(() => { if (alive) setSuppliers([]); });
     return () => { alive = false; };
   }, []);
 
@@ -1499,11 +1495,7 @@ export function CatalogClient({
                     </section>
                     <section className="form-dialog-section space-y-2">
                       <h4 className="form-dialog-section-title">Proveedor vinculado</h4>
-                      <Label htmlFor="prod-supplier">Proveedor</Label>
-                      <select id="prod-supplier" aria-label="Proveedor" className={SELECT_CLASS} value={form.supplierId} onChange={(event) => setForm((current) => ({ ...current, supplierId: event.target.value }))}>
-                        <option value="">Sin proveedor</option>
-                        {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.tradeName || supplier.name}</option>)}
-                      </select>
+                      <ContactPicker label="Proveedor" kinds={["proveedor"]} value={form.supplierId || null} onChange={(id) => setForm((current) => ({ ...current, supplierId: id ?? "" }))} />
                       <p className="text-xs text-muted-foreground">El proveedor queda vinculado a esta ficha y aparece en el resumen comercial.</p>
                     </section>
                     {form.tipo === "producto" && <section className="form-dialog-section space-y-1.5">

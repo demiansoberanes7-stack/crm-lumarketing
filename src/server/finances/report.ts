@@ -2,6 +2,7 @@ import { and, eq, getTableColumns, gte, lte, desc } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { BUSINESS_TIMEZONE, zonedMonthBounds } from "@/lib/dates";
+import { partyName } from "@/server/party";
 export function reportPeriod(search: URLSearchParams, timezone = BUSINESS_TIMEZONE) {
   const start = search.get("from"); const end = search.get("to");
   if (!!start !== !!end) throw new Error("Indica ambas fechas");
@@ -20,17 +21,19 @@ export function reportPeriod(search: URLSearchParams, timezone = BUSINESS_TIMEZO
 }
 export async function financialReport(organizationId: string, period: { from: Date; to: Date }) {
   return getDb().transaction(async (db) => {
-    const payments = await db.select().from(schema.payment).where(scoped(schema.payment.organizationId, organizationId, gte(schema.payment.fecha, period.from), lte(schema.payment.fecha, period.to))).orderBy(desc(schema.payment.fecha));
+    const payments = await db.select({ ...getTableColumns(schema.payment), contactName: partyName() }).from(schema.payment)
+      .leftJoin(schema.contact, and(eq(schema.contact.id, schema.payment.contactId), eq(schema.contact.organizationId, organizationId)))
+      .leftJoin(schema.supplier, and(eq(schema.supplier.id, schema.payment.supplierId), eq(schema.supplier.organizationId, organizationId)))
+      .where(scoped(schema.payment.organizationId, organizationId, gte(schema.payment.fecha, period.from), lte(schema.payment.fecha, period.to))).orderBy(desc(schema.payment.fecha));
     const expenses = await db.select({ ...getTableColumns(schema.expense), expedienteTitle: schema.expediente.title }).from(schema.expense)
       .leftJoin(schema.expediente, and(eq(schema.expediente.id, schema.expense.expedienteId), eq(schema.expediente.organizationId, organizationId)))
       .where(scoped(schema.expense.organizationId, organizationId, gte(schema.expense.fecha, period.from), lte(schema.expense.fecha, period.to))).orderBy(desc(schema.expense.fecha));
-    const charges = await db.select().from(schema.charge).where(scoped(schema.charge.organizationId, organizationId));
+    const charges = await db.select({ ...getTableColumns(schema.charge), contactName: partyName() }).from(schema.charge)
+      .leftJoin(schema.contact, and(eq(schema.contact.id, schema.charge.contactId), eq(schema.contact.organizationId, organizationId)))
+      .leftJoin(schema.supplier, and(eq(schema.supplier.id, schema.charge.supplierId), eq(schema.supplier.organizationId, organizationId)))
+      .where(scoped(schema.charge.organizationId, organizationId));
     const ingresos = payments.reduce((total, p) => total + p.monto, 0);
     const egresos = expenses.reduce((total, p) => total + p.monto, 0);
     return { balance: { ingresos, egresos, balance: ingresos - egresos, periodo: period }, pagosRecientes: payments, gastosRecientes: expenses, cuentasPorCobrar: charges.filter((c) => c.status !== "cancelado" && c.totalAmount > c.paidAmount) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
-}
-export async function validContact(organizationId: string, contactId: string) {
-  const [contact] = await getDb().select({ id: schema.contact.id }).from(schema.contact).where(scoped(schema.contact.organizationId, organizationId, eq(schema.contact.id, contactId)));
-  return !!contact;
 }

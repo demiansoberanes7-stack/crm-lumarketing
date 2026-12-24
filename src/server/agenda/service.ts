@@ -35,6 +35,7 @@ import {
 } from "@/server/agenda/bookings-sync";
 import { moveLeadToStage } from "@/server/leads/stage-history";
 import { publish } from "@/server/events/bus";
+import { getSupplierById } from "@/server/suppliers";
 
 /**
  * 015 — Ciclo de vida de la cita y las dos reglas INNEGOCIABLES:
@@ -104,6 +105,8 @@ export async function createSessionBooking(input: {
   conversationId?: string | null;
   /** Camino manual del operador. */
   contactId?: string | null;
+  /** Cita con un proveedor, en vez de un contacto. */
+  supplierId?: string | null;
   notes?: string | null;
   /** Motivo de la cita; en null se muestra el título por defecto. */
   title?: string | null;
@@ -183,6 +186,8 @@ export async function createSessionBooking(input: {
   // (el nombre quedaba vacío y nadie se daba cuenta).
   if (contactId) {
     contactName = await requireContactName(input.organizationId, contactId);
+  } else if (input.supplierId) {
+    contactName = await requireSupplierName(input.organizationId, input.supplierId);
   }
 
   // REGLA 1: solo se reserva lo que se ofreció.
@@ -269,6 +274,7 @@ export async function createSessionBooking(input: {
           activityType: input.activityType ?? "cita",
           source: input.source === "ai" ? "ai" : "manual",
           contactId,
+          supplierId: contactId ? null : input.supplierId ?? null,
           conversationId: input.conversationId ?? null,
           leadId,
           scheduledAt: new Date(slot.startUtc),
@@ -679,6 +685,7 @@ export async function updateBooking(input: {
   bookingId: string;
   title?: string | null;
   contactId?: string | null;
+  supplierId?: string | null;
   userId?: string | null;
   location?: string | null;
   notes?: string | null;
@@ -692,6 +699,11 @@ export async function updateBooking(input: {
   const contactId = input.contactId === undefined ? booking.contactId : input.contactId;
   if (contactId && contactId !== booking.contactId) {
     await requireContactName(input.organizationId, contactId);
+  }
+  // Elegir un contacto suelta al proveedor, y al revés.
+  const supplierId = contactId ? null : input.supplierId === undefined ? booking.supplierId : input.supplierId;
+  if (supplierId && supplierId !== booking.supplierId) {
+    await requireSupplierName(input.organizationId, supplierId);
   }
   const userId = input.userId === undefined ? booking.userId : input.userId;
   if (userId && userId !== booking.userId) {
@@ -734,6 +746,7 @@ export async function updateBooking(input: {
 
   const values = {
     contactId,
+    supplierId,
     userId,
     leadId,
     // `undefined` = no se tocó; `null` = se borró. Distintos, y el cliente
@@ -754,6 +767,7 @@ export async function updateBooking(input: {
   // sin ese PATCH el dueño se quedaría viendo el motivo viejo en su agenda.
   const contentChanged =
     values.contactId !== booking.contactId ||
+    values.supplierId !== booking.supplierId ||
     values.title !== booking.title ||
     values.location !== booking.location ||
     values.notes !== booking.notes;
@@ -851,7 +865,9 @@ export async function retryMeetingLink(input: {
   const settings = await getSettings(input.organizationId);
   const contactName = booking.contactId
     ? await getContactName(input.organizationId, booking.contactId)
-    : "";
+    : booking.supplierId
+      ? (await getSupplierById(input.organizationId, booking.supplierId))?.name ?? ""
+      : "";
   const delivered = await deliverMeeting(booking, settings, contactName);
 
   publish(input.organizationId, {
@@ -1083,6 +1099,12 @@ async function requireContactName(
     throw new BookingError("not_found", "Contacto no encontrado");
   }
   return rows[0].name;
+}
+
+async function requireSupplierName(organizationId: string, supplierId: string): Promise<string> {
+  const supplier = await getSupplierById(organizationId, supplierId);
+  if (!supplier) throw new BookingError("not_found", "Proveedor no encontrado");
+  return supplier.name;
 }
 
 /**

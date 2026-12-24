@@ -5,6 +5,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { ensureCatalogFichaSchema } from "@/server/catalog/ficha-schema";
 import { validateProjectMember } from "@/server/projects/members";
+import { partyName } from "@/server/party";
 import { ensureRentasSchema } from "./schema";
 
 export type CreateRentalContractInput = {
@@ -12,6 +13,7 @@ export type CreateRentalContractInput = {
   actorUserId: string;
   inventoryId?: string | null;
   contactId?: string | null;
+  supplierId?: string | null;
   tenantName: string;
   monthlyRent: number;
   deposit?: number;
@@ -45,13 +47,19 @@ export async function createRentalContract(input: CreateRentalContractInput) {
   await ensureRentasSchema();
   await ensureCatalogFichaSchema();
   const db = getDb();
-  if (!input.contactId) throw new Error("Selecciona un cliente o prospecto para vincular el crédito.");
-  const [contact] = await db
-    .select({ name: schema.contact.name, assignedUserId: schema.contact.assignedUserId })
-    .from(schema.contact)
-    .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, input.contactId)))
-    .limit(1);
-  if (!contact) throw new Error("El cliente o prospecto seleccionado no existe en esta organización.");
+  if (!input.contactId && !input.supplierId) throw new Error("Selecciona un cliente, prospecto o proveedor para vincular el crédito.");
+  const [contact] = input.contactId
+    ? await db
+        .select({ name: schema.contact.name, assignedUserId: schema.contact.assignedUserId })
+        .from(schema.contact)
+        .where(scoped(schema.contact.organizationId, input.organizationId, eq(schema.contact.id, input.contactId)))
+        .limit(1)
+    : await db
+        .select({ name: schema.supplier.name, assignedUserId: sql<string | null>`null` })
+        .from(schema.supplier)
+        .where(scoped(schema.supplier.organizationId, input.organizationId, eq(schema.supplier.id, input.supplierId!)))
+        .limit(1);
+  if (!contact) throw new Error("El cliente, prospecto o proveedor seleccionado no existe en esta organización.");
   const assignedUserId = input.assignedUserId === undefined ? contact.assignedUserId : input.assignedUserId;
   try {
     await validateProjectMember(input.organizationId, assignedUserId);
@@ -81,6 +89,7 @@ export async function createRentalContract(input: CreateRentalContractInput) {
       organizationId: input.organizationId,
       inventoryId: input.inventoryId ?? null,
       contactId: input.contactId ?? null,
+      supplierId: input.contactId ? null : input.supplierId ?? null,
       tenantName,
       monthlyRent: input.monthlyRent,
       deposit: input.deposit ?? 0,
@@ -104,6 +113,7 @@ export async function createRentalContract(input: CreateRentalContractInput) {
         organizationId: input.organizationId,
         rentalContractId: id,
         contactId: input.contactId ?? null,
+        supplierId: input.contactId ? null : input.supplierId ?? null,
         concept: `Renta ${tenantName} · ${month}`,
         totalAmount: input.monthlyRent,
         paidAmount: 0,
@@ -124,7 +134,7 @@ export async function listRentalContracts(organizationId: string, advisorId: str
   const rows = await db
     .select({
       contract: schema.rentalContract,
-      contactName: schema.contact.name,
+      contactName: partyName(),
       propertyName: schema.catalogProduct.name,
       assignedUserName: schema.user.name,
     })
@@ -132,6 +142,10 @@ export async function listRentalContracts(organizationId: string, advisorId: str
     .leftJoin(schema.contact, and(
       eq(schema.contact.id, schema.rentalContract.contactId),
       eq(schema.contact.organizationId, organizationId)
+    ))
+    .leftJoin(schema.supplier, and(
+      eq(schema.supplier.id, schema.rentalContract.supplierId),
+      eq(schema.supplier.organizationId, organizationId)
     ))
     .leftJoin(schema.catalogProduct, and(
       eq(schema.catalogProduct.id, schema.rentalContract.inventoryId),
@@ -155,11 +169,15 @@ export async function listRentalContracts(organizationId: string, advisorId: str
 export async function listReceivableCharges(organizationId: string, advisorId: string | null = null) {
   await ensureRentasSchema();
   const rows = await getDb()
-    .select({ charge: schema.charge, contactName: schema.contact.name })
+    .select({ charge: schema.charge, contactName: partyName() })
     .from(schema.charge)
     .leftJoin(schema.contact, and(
       eq(schema.contact.id, schema.charge.contactId),
       eq(schema.contact.organizationId, organizationId)
+    ))
+    .leftJoin(schema.supplier, and(
+      eq(schema.supplier.id, schema.charge.supplierId),
+      eq(schema.supplier.organizationId, organizationId)
     ))
     .where(
       scoped(
@@ -205,15 +223,17 @@ export async function createRentalCharge(input: {
   organizationId: string;
   contractId: string | null;
   contactId?: string | null;
+  supplierId?: string | null;
   concept: string;
   totalAmount: number;
   dueDate: Date;
 }) {
   await ensureRentasSchema();
   let contactId = input.contactId ?? null;
+  let supplierId = contactId ? null : input.supplierId ?? null;
   if (input.contractId) {
     const rows = await getDb()
-      .select({ id: schema.rentalContract.id, contactId: schema.rentalContract.contactId })
+      .select({ id: schema.rentalContract.id, contactId: schema.rentalContract.contactId, supplierId: schema.rentalContract.supplierId })
       .from(schema.rentalContract)
       .where(
         scoped(
@@ -225,6 +245,7 @@ export async function createRentalCharge(input: {
       .limit(1);
     if (!rows[0]) return { ok: false as const, code: "contract_not_found" };
     contactId = rows[0].contactId;
+    supplierId = rows[0].supplierId;
   } else if (contactId) {
     const [contact] = await getDb()
       .select({ id: schema.contact.id })
@@ -239,6 +260,7 @@ export async function createRentalCharge(input: {
     organizationId: input.organizationId,
     rentalContractId: input.contractId,
     contactId,
+    supplierId,
     concept: input.concept,
     totalAmount: input.totalAmount,
     paidAmount: 0,

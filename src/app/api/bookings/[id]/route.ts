@@ -1,6 +1,7 @@
-import { contactExists, withOwnRecord } from "@/server/auth/advisor-scope";
+import { withOwnRecord } from "@/server/auth/advisor-scope";
+import { partyError } from "@/server/party";
 import { z } from "zod";
-import { apiError, parseBody } from "@/lib/api";
+import { parseBody } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import {
   cancelBooking,
@@ -30,6 +31,7 @@ const patchSchema = z.discriminatedUnion("action", [
     action: z.literal("update"),
     title: z.string().max(255).nullish(),
     contactId: z.string().min(1).nullable().optional(),
+    supplierId: z.string().min(1).nullable().optional(),
     userId: z.string().min(1).nullable().optional(),
     location: z.string().max(255).nullish(),
     notes: z.string().nullish(),
@@ -84,14 +86,14 @@ export const PATCH = withOwnRecord("booking", "Cita no encontrada", async (sessi
         });
       }
       case "update": {
-        if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
-          return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
-        }
+        const invalid = await partyError(session, body.data);
+        if (invalid) return invalid;
         const result = await updateBooking({
           organizationId: session.organizationId,
           bookingId: id,
           title: body.data.title,
           contactId: body.data.contactId,
+          supplierId: body.data.supplierId,
           userId: body.data.userId,
           location: body.data.location,
           notes: body.data.notes,

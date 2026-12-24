@@ -1055,6 +1055,13 @@
     {
       "idx": 151,
       "version": "7",
+      "when": 1798700000009,
+      "tag": "0152_party_supplier",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
       "when": 1798700000013,
       "tag": "0156_contact_contract_data",
       "breakpoints": true

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ContactNameField } from "@/components/contact-picker";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
@@ -142,11 +143,12 @@ export function NewExpenseDialog({ onClose, onSaved, timezone, expediente }: New
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="expense-proveedor">Proveedor</Label>
-            <Input
+            <ContactNameField
               id="expense-proveedor"
+              label="Proveedor"
               placeholder="Opcional"
               value={proveedor}
-              onChange={(e) => setProveedor(e.target.value)}
+              onChange={(name) => setProveedor(name.slice(0, 255))}
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ContactPicker } from "@/components/contact-picker";
+import { partyFields } from "@/lib/party";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
@@ -29,6 +31,7 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
   // 18:00 de la Ciudad de México ya es mañana — el pago quedaba fechado un día
   // después y se salía del periodo consultado.
   const [fecha, setFecha] = useState(() => zonedDateInput(new Date(), timezone));
+  const [party, setParty] = useState<string | null>(null);
   const [chargeId, setChargeId] = useState("");
   const [charges, setCharges] = useState<Array<{ id: string; concept: string; totalAmount: number; paidAmount: number }>>([]);
   useEffect(() => { void fetch("/api/charges").then((r) => r.json()).then((d) => setCharges(d.charges)).catch(() => setError("No se pudieron consultar las cuentas por cobrar")); }, []);
@@ -42,6 +45,8 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
       body: JSON.stringify({
         requestId,
         chargeId: chargeId || undefined,
+        // Al pagar una cuenta, quién paga ya lo dice la cuenta.
+        ...(chargeId ? {} : partyFields(party)),
         fecha: new Date(`${fecha}T12:00:00Z`).toISOString(),
         monto: Math.round(Number(monto) * 100),
         metodo,
@@ -68,6 +73,7 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <label className="block">Fecha<Input type="date" required value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
           <label className="block">Cuenta por cobrar<select className="w-full rounded border bg-background p-2" value={chargeId} onChange={(e) => setChargeId(e.target.value)}><option value="">Ingreso independiente</option>{charges.map((c) => <option value={c.id} key={c.id}>{c.concept} · Pendiente ${((c.totalAmount - c.paidAmount) / 100).toFixed(2)}</option>)}</select></label>
+          {!chargeId && <ContactPicker label="¿Quién paga? (opcional)" defaultKind="cliente" value={party} onChange={setParty} />}
           <div className="space-y-1.5">
             <Label htmlFor="payment-monto">Monto (MXN)</Label>
             <NumberInput

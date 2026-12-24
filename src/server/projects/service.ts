@@ -11,6 +11,7 @@ import { scoped } from "@/lib/db/tenant";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { DEFAULT_PROJECT_STAGES } from "@/lib/project-contract";
 import { frozenStepDefinition } from "@/lib/project-templates";
+import { getSupplierById } from "@/server/suppliers";
 import { ProjectError } from "./errors";
 import { validateProjectMember } from "./members";
 import { ensureReadSchema } from "@/server/read-schema";
@@ -48,6 +49,8 @@ export async function createProject(
   input: {
     name: string;
     contactId?: string;
+    /** Ya validado por la ruta. */
+    supplierId?: string;
     quoteId?: string;
     service?: string;
     projectType?: string;
@@ -117,6 +120,7 @@ export async function createProject(
     code,
     name: input.name,
     contactId: input.contactId ?? quoteContactId ?? null,
+    supplierId: input.contactId ?? quoteContactId ? null : input.supplierId ?? null,
     service: input.service ?? null,
     projectType,
     projectTypeLabel: template?.label ?? "Proyecto personalizado",
@@ -356,6 +360,8 @@ export async function createTask(
     title: string;
     description?: string;
     assigneeId?: string;
+    contactId?: string | null;
+    supplierId?: string | null;
     prioridad?: string;
     dueDate?: Date;
     startAt?: Date | null;
@@ -380,6 +386,8 @@ export async function createTask(
     title: input.title,
     description: input.description ?? null,
     assigneeId: assigneeId ?? null,
+    contactId: input.contactId ?? null,
+    supplierId: input.contactId ? null : input.supplierId ?? null,
     priority: input.prioridad ?? null,
     estado: input.estado ?? "no_empezado",
     dueDate: input.dueDate ?? null,
@@ -473,10 +481,12 @@ export async function getProjectReport(organizationId: string, projectId: string
       .limit(1);
     contact = c ?? null;
   }
+  const supplier = project.supplierId ? await getSupplierById(organizationId, project.supplierId) : null;
 
   return {
     project,
     contact,
+    supplier: supplier ? { id: supplier.id, name: supplier.name } : null,
     tasks,
     stageHistory,
     stats: {

@@ -32,6 +32,7 @@ interface Balance {
 interface CuentaPorCobrar {
   id: string;
   concept: string;
+  contactName: string | null;
   totalAmount: number;
   paidAmount: number;
   status: string;
@@ -42,6 +43,7 @@ interface Pago {
   monto: number;
   metodo: string;
   referencia: string | null;
+  contactName: string | null;
   fecha: string;
 }
 
@@ -49,6 +51,7 @@ interface Gasto {
   id: string;
   descripcion: string;
   categoria: string;
+  proveedor: string | null;
   expedienteTitle: string | null;
   monto: number;
   metodo: string;
@@ -289,7 +292,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
                     <span className="text-sm font-medium">{cuenta.concept}</span>
                     <p className="text-xs text-muted-foreground">
-                      Total: {formatCurrency(cuenta.totalAmount)} · Pagado: {formatCurrency(cuenta.paidAmount)} · Pendiente: {formatCurrency(cuenta.totalAmount - cuenta.paidAmount)}
+                      {cuenta.contactName ? `${cuenta.contactName} · ` : ""}Total: {formatCurrency(cuenta.totalAmount)} · Pagado: {formatCurrency(cuenta.paidAmount)} · Pendiente: {formatCurrency(cuenta.totalAmount - cuenta.paidAmount)}
                     </p>
                   </div>
                   <Badge variant={cuenta.status === "pagado" ? "success" : "warning"}>
@@ -324,6 +327,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
                 >
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
+                    {pago.contactName && <span className="text-sm font-medium">{pago.contactName}</span>}
                     <p className="text-xs text-muted-foreground">
                       {formatDate(pago.fecha, data?.timezone ?? "America/Tijuana")}
                     </p>
@@ -367,7 +371,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
                     <span className="text-sm font-medium">{gasto.descripcion}</span>
                     <p className="text-xs text-muted-foreground">
-                      {formatDate(gasto.fecha, data?.timezone ?? "America/Tijuana")} · {gasto.categoria}{gasto.expedienteTitle ? ` · Expediente ${gasto.expedienteTitle}` : ""}
+                      {formatDate(gasto.fecha, data?.timezone ?? "America/Tijuana")} · {gasto.categoria}{gasto.proveedor ? ` · ${gasto.proveedor}` : ""}{gasto.expedienteTitle ? ` · Expediente ${gasto.expedienteTitle}` : ""}
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-danger-text">

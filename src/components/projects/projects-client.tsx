@@ -25,6 +25,7 @@ interface Project {
   code: string;
   name: string;
   contactId: string | null;
+  supplierId?: string | null;
   service: string | null;
   projectType: string;
   /** Etiqueta congelada del proceso con el que nació el proyecto. */
@@ -89,12 +90,12 @@ export function ProjectsClient() {
     void Promise.all([
       fetch("/api/contacts?limit=200").then((res) => res.ok ? res.json() : null).catch(() => null),
       fetch("/api/members").then((res) => res.ok ? res.json() : null).catch(() => null),
-    ]).then(([contactsData, membersData]) => {
+      fetch("/api/suppliers").then((res) => res.ok ? res.json() : null).catch(() => null),
+    ]).then(([contactsData, membersData, suppliersData]) => {
       if (!active) return;
       const contacts = (contactsData as { contacts?: { id: string; name: string }[] } | null)?.contacts;
-      if (Array.isArray(contacts)) {
-        setClientNames(Object.fromEntries(contacts.map((c) => [c.id, c.name])));
-      }
+      const suppliers = (suppliersData as { suppliers?: { id: string; name: string }[] } | null)?.suppliers;
+      setClientNames(Object.fromEntries([...(contacts ?? []), ...(suppliers ?? [])].map((c) => [c.id, c.name])));
       const members = (membersData as { members?: { userId: string; name: string }[] } | null)?.members;
       if (Array.isArray(members)) {
         setMemberNames(Object.fromEntries(members.map((m) => [m.userId, m.name])));
@@ -156,7 +157,7 @@ export function ProjectsClient() {
         p.riesgo,
         p.notas,
         p.contactId,
-        p.contactId ? clientNames[p.contactId] : null,
+        clientNames[p.contactId ?? p.supplierId ?? ""] ?? null,
         p.assignedUserId,
         p.assignedUserId ? memberNames[p.assignedUserId] : null,
         p.stageId,

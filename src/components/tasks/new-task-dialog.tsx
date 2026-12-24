@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
+import { ContactPicker } from "@/components/contact-picker";
+import { partyFields } from "@/lib/party";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
@@ -26,6 +28,7 @@ export function NewTaskDialog({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assigneeId, setAssigneeId] = useState<string | null>(projects[0]?.assignedUserId ?? null);
+  const [party, setParty] = useState<string | null>(null);
   const [prioridad, setPrioridad] = useState("");
   const [estado, setEstado] = useState("pendiente");
   const [dueDate, setDueDate] = useState("");
@@ -45,6 +48,7 @@ export function NewTaskDialog({
           title: title.trim(),
           description: description.trim() || null,
           assigneeId: assigneeId || null,
+          ...partyFields(party),
           prioridad: prioridad || null,
           estado,
           dueDate: dueDate ? new Date(`${dueDate}T12:00:00`).toISOString() : null,
@@ -87,6 +91,7 @@ export function NewTaskDialog({
           Descripción
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="Detalle opcional" />
         </label>
+        <ContactPicker label="Contacto (opcional)" value={party} onChange={setParty} />
         <div className="grid gap-3 sm:grid-cols-2">
           <MemberPicker label="Responsable" emptyLabel="Sin asignar" members={members} value={assigneeId} onChange={setAssigneeId} />
           <div className="block text-sm">

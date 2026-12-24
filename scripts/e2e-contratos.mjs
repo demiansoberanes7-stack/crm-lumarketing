@@ -77,7 +77,10 @@ try {
   // ── Contratos ──
   await page.goto("/contratos");
   const preview = page.locator("pre");
-  const pick = (name) => page.getByRole("button", { name: new RegExp(name) }).click();
+  const pick = async (name) => {
+    await page.getByRole("combobox", { name: "Cliente", exact: true }).click();
+    await page.getByRole("option", { name: new RegExp(name) }).click();
+  };
   await pick("Ana López");
   await page.getByText("Datos de Ana López cargados").waitFor();
   const text = await preview.innerText();
