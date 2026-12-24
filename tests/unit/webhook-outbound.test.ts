@@ -7,6 +7,7 @@ import {
   deliverWebhook,
   dispatchWebhooks,
   publishWebhook,
+  runOutboundRetriesOnce,
 } from "@/server/webhooks/dispatcher";
 import { encryptSecret } from "@/lib/crypto";
 
@@ -271,6 +272,64 @@ describe("deliverWebhook", () => {
     expect(h.calls.diagnostics[0]).toMatchObject({
       source: "webhook",
       code: "webhook_failed",
+    });
+  });
+
+  it("con reintentos disponibles → queda pendiente con fecha y sin alarma", async () => {
+    h.state.statusQueue.push(503);
+    const before = Date.now();
+    const result = await deliverWebhook(webhookRow({ maxRetries: 3 }) as never, "contact.created", {});
+    expect(result).toMatchObject({ ok: false, attempts: 1 });
+    // Un solo intento en el proceso: el siguiente lo hace el worker.
+    expect(h.calls.fetch).toHaveLength(1);
+    const update = h.calls.updates[0]!;
+    expect(update).toMatchObject({ status: "pending", attempts: 1, lastStatusCode: 503 });
+    expect((update.nextRetryAt as Date).getTime()).toBeGreaterThanOrEqual(before + 15_000);
+    expect(h.calls.diagnostics).toHaveLength(0);
+  });
+
+  it("secreto ilegible → falla sin mandar nada sin firma", async () => {
+    const result = await deliverWebhook(
+      webhookRow({ maxRetries: 3, secretCipher: "x", secretIv: "x", secretTag: "x" }) as never,
+      "contact.created",
+      {}
+    );
+    expect(result.ok).toBe(false);
+    expect(h.calls.fetch).toHaveLength(0);
+    expect(h.calls.updates[0]).toMatchObject({ status: "failed", nextRetryAt: null });
+  });
+
+  describe("reintentos desde la base", () => {
+    const pending = (overrides: Row = {}) => ({
+      id: "wd_1", webhookId: "wh_1", event: "contact.created", payload: { a: 1 },
+      createdAt: new Date("2026-01-01T00:00:00Z"), attempts: 1, ...overrides,
+    });
+
+    it("repite el mismo identificador y la misma fecha del evento", async () => {
+      h.state.updateQueue.push([pending()]);
+      h.state.selectQueue.push([], [webhookRow({ maxRetries: 3 })]);
+      expect(await runOutboundRetriesOnce()).toBe(1);
+      const { init } = h.calls.fetch[0]!;
+      expect((init.headers as Record<string, string>)["X-Webhook-Delivery"]).toBe("wd_1");
+      expect(JSON.parse(String(init.body)).timestamp).toBe("2026-01-01T00:00:00.000Z");
+      expect(h.calls.updates.at(-1)).toMatchObject({ status: "delivered", attempts: 2 });
+    });
+
+    it("agotados los intentos → failed y aviso en Diagnóstico", async () => {
+      h.state.statusQueue.push(500);
+      h.state.updateQueue.push([pending({ attempts: 3 })]);
+      h.state.selectQueue.push([], [webhookRow({ maxRetries: 3 })]);
+      await runOutboundRetriesOnce();
+      expect(h.calls.updates.at(-1)).toMatchObject({ status: "failed", attempts: 4, nextRetryAt: null });
+      expect(h.calls.diagnostics).toHaveLength(1);
+    });
+
+    it("webhook pausado → no se entrega", async () => {
+      h.state.updateQueue.push([pending()]);
+      h.state.selectQueue.push([], [webhookRow({ active: false })]);
+      await runOutboundRetriesOnce();
+      expect(h.calls.fetch).toHaveLength(0);
+      expect(h.calls.updates.at(-1)).toMatchObject({ status: "failed" });
     });
   });
 

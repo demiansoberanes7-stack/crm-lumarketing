@@ -11,6 +11,7 @@ import {
   type DeliveryInspection,
   type RepairResult,
 } from "@/server/zernio/delivery";
+import { secretForZernioKey, shareZernioSecret } from "@/server/zernio/signature";
 
 export const dynamic = "force-dynamic";
 
@@ -97,12 +98,15 @@ export const POST = withOwner(async (session) => {
 
   let result: RepairResult;
   try {
+    const secret = creds.webhookSecret ?? (await secretForZernioKey(creds.token));
     result = await repairZernioDelivery({
       token: creds.token,
       expectedUrl,
-      secret: creds.webhookSecret,
+      secret,
       name,
     });
+    // El endpoint es compartido: los demás canales deben conocer la misma clave.
+    if (secret) await shareZernioSecret(creds.token, secret);
   } catch (err) {
     return Response.json({
       source: "zernio",

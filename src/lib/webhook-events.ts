@@ -20,6 +20,7 @@ export const AVAILABLE_EVENTS = [
   "project.stage_changed",
   "service_order.created",
   "service_order.status_changed",
+  "catalog.published",
 ] as const;
 
 export type AvailableEvent = (typeof AVAILABLE_EVENTS)[number];
@@ -46,4 +47,5 @@ export const EVENT_LABELS: Record<AvailableEvent, string> = {
   "project.stage_changed": "Cambio de etapa en proyecto",
   "service_order.created": "Orden de servicio creada",
   "service_order.status_changed": "Cambio de estado en orden de servicio",
+  "catalog.published": "Web de asesor publicada",
 };

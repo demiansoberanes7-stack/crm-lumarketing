@@ -130,3 +130,20 @@ export async function deleteTikTokCredentials(
 export function tokenLast4(token: string): string {
   return token.slice(-4);
 }
+
+/** Cambia solo el secreto de firma del webhook, sin tocar el token. */
+export async function setTikTokWebhookSecret(
+  organizationId: string,
+  webhookSecret: string
+): Promise<void> {
+  await getDb()
+    .update(schema.tiktokCredentials)
+    .set({ webhookSecret: sealSecret(webhookSecret), updatedAt: new Date() })
+    .where(eq(schema.tiktokCredentials.organizationId, organizationId));
+}
+
+/** Todas las conexiones de la instancia: solo para emparejar una misma llave de Zernio. */
+export async function listAllTikTokCredentials(): Promise<TikTokCredentials[]> {
+  const rows = await getDb().select().from(schema.tiktokCredentials);
+  return rows.map(toCredentials).filter((c): c is TikTokCredentials => c !== null);
+}

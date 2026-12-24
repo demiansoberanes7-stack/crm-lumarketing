@@ -72,3 +72,11 @@ export async function resolveWebhookAddress(url: URL): Promise<{ address: string
   }
   return resolved;
 }
+
+/** Mensaje para la pantalla: un fallo de DNS llega como `getaddrinfo ENOTFOUND`. */
+export function webhookUrlMessage(err: Error): string {
+  const code = (err as { code?: string }).code;
+  if (code === "ENOTFOUND") return "No existe ese dominio. Revisa que la dirección esté bien escrita.";
+  if (code) return "No se pudo comprobar el dominio en este momento. Intenta de nuevo.";
+  return err.message;
+}

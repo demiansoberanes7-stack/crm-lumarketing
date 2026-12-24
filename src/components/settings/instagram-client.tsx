@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ZernioSignatureCard } from "@/components/settings/zernio-signature-card";
 import { cn } from "@/lib/utils";
 
 type Source = "zernio" | "meta";
@@ -41,7 +42,6 @@ const HELP: Record<Source, { title: string; items: string[] }> = {
       "La cuenta de Instagram se vincula en el panel de Zernio, no desde Zorro Tech. Copia de ahí el accountId de la cuenta conectada.",
       "La API key se crea en Zernio → Settings → API Keys y se muestra una sola vez (empieza con sk_).",
       "El mismo webhook de Zernio entrega WhatsApp, Messenger y X si esas cuentas están conectadas; Zorro Tech filtra por plataforma y solo ingesta lo de Instagram aquí.",
-      "El secreto del webhook es opcional pero recomendado: con él se verifica la firma de cada entrega.",
     ],
   },
   meta: {
@@ -62,7 +62,6 @@ export function InstagramClient() {
   const [igUserId, setIgUserId] = useState("");
   const [accountRef, setAccountRef] = useState("");
   const [token, setToken] = useState("");
-  const [webhookSecret, setWebhookSecret] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -103,7 +102,6 @@ export function InstagramClient() {
         igUserId: source === "meta" ? igUserId.trim() : null,
         accountRef: source === "zernio" ? accountRef.trim() : null,
         token: token.trim(),
-        webhookSecret: webhookSecret.trim() || null,
       }),
     }).catch(() => null);
     if (!res?.ok) {
@@ -116,7 +114,6 @@ export function InstagramClient() {
     }
     const data = (await res.json().catch(() => null)) as { username?: string | null } | null;
     setToken("");
-    setWebhookSecret("");
     setSaved(data?.username ? `Instagram conectado: @${data.username}` : "Conexión guardada");
     await refetch();
     setSaving(false);
@@ -150,15 +147,18 @@ export function InstagramClient() {
     setToken("");
     setAccountRef("");
     setIgUserId("");
-    setWebhookSecret("");
     setSaved("Instagram desvinculado del CRM. Ya puedes conectar otra cuenta de Zernio.");
   }
 
   if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
 
   const help = HELP[source];
+  // El token guardado sirve mientras no cambie la cuenta.
+  const keepsToken =
+    connection?.source === source &&
+    (source === "zernio" ? connection.accountRef === accountRef.trim() : connection.igUserId === igUserId.trim());
   const canSave =
-    token.trim().length > 0 &&
+    (keepsToken || token.trim().length > 0) &&
     ((source === "zernio" && accountRef.trim().length > 0) ||
      (source === "meta" && igUserId.trim().length > 0));
 
@@ -270,23 +270,10 @@ export function InstagramClient() {
                 type="password"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder={source === "zernio" ? "sk_…" : "IGQVJ…"}
+                placeholder={keepsToken ? `Guardado ····${connection?.tokenLast4}; vacío para conservarlo` : source === "zernio" ? "sk_…" : "IGQVJ…"}
                 autoComplete="off"
               />
             </div>
-            {source === "zernio" && (
-              <div className="space-y-1.5">
-                <Label htmlFor="ig-secret">Secreto del webhook (opcional)</Label>
-                <Input
-                  id="ig-secret"
-                  type="password"
-                  value={webhookSecret}
-                  onChange={(e) => setWebhookSecret(e.target.value)}
-                  placeholder="el mismo que pusiste en Zernio"
-                  autoComplete="off"
-                />
-              </div>
-            )}
           </div>
 
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -315,6 +302,8 @@ export function InstagramClient() {
         </CardContent>
       </Card>
 
+      {source === "zernio" && connection?.source === "zernio" && <ZernioSignatureCard key={connection.accountRef} />}
+
       {webhook?.instagramUrl && (
         <Card>
           <CardHeader>
@@ -324,8 +313,7 @@ export function InstagramClient() {
                 <>
                   En Zernio, da de alta este endpoint con el evento{" "}
                   <code>message.received</code> y <code>comment.received</code> (si
-                  activas Comentarios), y, si usas secreto, el mismo que pegaste
-                  arriba.
+                  activas Comentarios).
                 </>
               ) : (
                 <>
@@ -370,12 +358,12 @@ export function InstagramClient() {
             <p className="flex items-start gap-2 text-xs text-text-2">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {source === "zernio"
-                ? "Con secreto configurado, cada entrega se verifica con su firma HMAC; sin él, la protección es el segmento secreto de la URL."
+                ? "No compartas esta URL: lleva una clave de acceso. Activa la firma para que además se compruebe cada mensaje."
                 : webhook.signatureLayer
                   ? "Cada entrega se verifica con la firma del App Secret de tu app."
                   : "Define META_APP_SECRET en la instancia para que además se verifique la firma de cada entrega."}
             </p>
-            {webhook.signatureWarning && (
+            {source === "meta" && webhook.signatureWarning && (
               <p role="alert" className="text-xs text-destructive">{webhook.signatureWarning}</p>
             )}
           </CardContent>

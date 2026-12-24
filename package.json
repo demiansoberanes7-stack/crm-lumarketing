@@ -26,6 +26,7 @@
     "test:e2e:webhooks": "node --env-file=.env scripts/e2e-outbound-webhooks.mjs",
     "test:e2e:messenger": "node --env-file=.env scripts/e2e-messenger.mjs",
     "test:e2e:global-channel": "node --env-file=.env scripts/e2e-global-channel.mjs",
+    "test:e2e:settings": "node --env-file=.env scripts/e2e-settings-robustas.mjs",
     "test:e2e:projects": "node scripts/e2e-projects-tasks.mjs",
     "plugin:build:wordpress-connect": "node scripts/build-wordpress-connect-plugin.mjs",
     "test:watch": "vitest",

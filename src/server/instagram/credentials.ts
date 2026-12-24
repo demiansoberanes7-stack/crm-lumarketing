@@ -99,7 +99,6 @@ export async function saveInstagramCredentials(input: {
 }): Promise<void> {
   const db = getDb();
   const enc = encryptSecret(input.token);
-  const existing = await getInstagramCredentialsByOrg(input.organizationId);
 
   const values = {
     organizationId: input.organizationId,
@@ -115,16 +114,16 @@ export async function saveInstagramCredentials(input: {
     updatedAt: new Date(),
   };
 
-  if (existing) {
-    await db
-      .update(schema.instagramCredentials)
-      .set(values)
-      .where(eq(schema.instagramCredentials.id, existing.id));
-    return;
-  }
+  // Upsert como en Messenger y TikTok. Antes se buscaba la fila descifrándola:
+  // si el cifrado ya no abría, contaba como inexistente, el INSERT chocaba con
+  // el índice único y reconectar Instagram era imposible.
   await db
     .insert(schema.instagramCredentials)
-    .values({ id: newId("credentials"), ...values });
+    .values({ id: newId("credentials"), ...values })
+    .onConflictDoUpdate({
+      target: [schema.instagramCredentials.organizationId],
+      set: values,
+    });
 }
 
 /** El token murió: se pausan los envíos y la UI pide reconectar. */
@@ -148,4 +147,21 @@ export async function deleteInstagramCredentials(
   await getDb()
     .delete(schema.instagramCredentials)
     .where(scoped(schema.instagramCredentials.organizationId, organizationId));
+}
+
+/** Cambia solo el secreto de firma del webhook, sin tocar el token. */
+export async function setInstagramWebhookSecret(
+  organizationId: string,
+  webhookSecret: string
+): Promise<void> {
+  await getDb()
+    .update(schema.instagramCredentials)
+    .set({ webhookSecret: sealSecret(webhookSecret), updatedAt: new Date() })
+    .where(eq(schema.instagramCredentials.organizationId, organizationId));
+}
+
+/** Todas las conexiones de la instancia: solo para emparejar una misma llave de Zernio. */
+export async function listAllInstagramCredentials(): Promise<InstagramCredentials[]> {
+  const rows = await getDb().select().from(schema.instagramCredentials);
+  return rows.map(toCredentials).filter((c): c is InstagramCredentials => c !== null);
 }

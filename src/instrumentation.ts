@@ -36,6 +36,8 @@ export async function register(): Promise<void> {
     // reinicios y los reclama desde PostgreSQL sin una cola externa.
     const { startInboundWebhookWorker } = await import("./server/webhooks/inbound-queue");
     await start("worker de webhooks", startInboundWebhookWorker);
+    const { startOutboundWebhookWorker } = await import("./server/webhooks/dispatcher");
+    await start("worker de webhooks de salida", startOutboundWebhookWorker);
     const { startAutomationWorker } = await import("./server/automation-queue");
     await start("worker de automatizaciones", startAutomationWorker);
     const { startBroadcastWorker } = await import("./server/broadcast-queue");

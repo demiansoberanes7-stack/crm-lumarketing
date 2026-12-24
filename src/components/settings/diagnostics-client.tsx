@@ -14,7 +14,7 @@ const EXPLAIN: Record<string, { what: string; fix: string }> = {
   connection_saved: { what: "La conexión se guardó y se verificó correctamente.", fix: "No requiere acción." },
   provider_activated: { what: "El proveedor de WhatsApp quedó activo.", fix: "No requiere acción." },
   disconnected: { what: "La conexión con el canal se desconectó.", fix: "Vuelve a conectar el canal desde su configuración." },
-  webhook_failed: { what: "Llegó un aviso del proveedor, pero no se pudo procesar.", fix: "El proveedor puede reintentarlo. Revisa la configuración del webhook si se repite." },
+  webhook_failed: { what: "Un webhook falló: el CRM no pudo procesar un aviso recibido o entregar uno a tu sistema externo.", fix: "Si tiene una URL en los detalles, revísala en Configuración → Webhooks. Si es de un canal, revisa su conexión." },
   webhook_received: { what: "Aviso del proveedor recibido y procesado.", fix: "No requiere acción." },
   subscription_failed: { what: "Las credenciales se guardaron, pero Meta no confirmó la suscripción.", fix: "Entra a WhatsApp Cloud API y repara la suscripción; luego guarda de nuevo." },
   session_changed: { what: "Cambió el estado de la sesión de WhatsApp (WAHA).", fix: "Si quedó desconectada, escanea el código QR desde WAHA." },
@@ -95,6 +95,16 @@ export function DiagnosticsClient() {
   async function resolve(event: Event) {
     const res = await fetch("/api/settings/diagnostics", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: event.id, resolved: !event.resolved_at }) }).catch(() => null);
     if (!res?.ok) { setError("No se pudo actualizar el evento"); return; }
+    // Se marca en su sitio: recargar perdía las páginas ya abiertas.
+    const at = event.resolved_at ? null : new Date().toISOString();
+    setData((old) => old ? { ...old, events: old.events.map((e) => e.id === event.id ? { ...e, resolved_at: at } : e) } : old);
+  }
+  async function resolveAll() {
+    if (!window.confirm("¿Marcar como resueltos todos los eventos pendientes que coinciden con estos filtros? Si el problema sigue, aparecerá uno nuevo.")) return;
+    setBusy(true); setError("");
+    const res = await fetch("/api/settings/diagnostics", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(source ? { source } : {}), ...(severity ? { severity } : {}) }) }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) { setError("No se pudieron marcar los eventos."); return; }
     await load();
   }
   return <div className="max-w-5xl space-y-6">
@@ -104,11 +114,12 @@ export function DiagnosticsClient() {
       {([ ["zernio", "WhatsApp · Zernio", "/settings/whatsapp"], ["waha", "WAHA", "/settings/waha"], ["instagram", "Instagram", "/settings/instagram"], ["messenger", "Messenger", "/settings/messenger"], ["tiktok", "TikTok", "/settings/tiktok"] ] as const).map(([key, label, href]) => <Link key={key} href={href} className="rounded border p-4"><strong>{label}</strong><p>{labels[data.status[key]] ?? data.status[key]}</p>{data.status.provider === key && <span className="text-xs">Proveedor activo</span>}</Link>)}
       <Link href="/settings/email" className="rounded border p-4"><strong>Buzón</strong><p>{data.status.emailAccounts} cuentas configuradas</p></Link>
     </section>}
-    <p className="text-sm text-text-2">Los estados de credenciales no equivalen a una prueba en vivo. Abre cada integración para probarla. Los errores de arranque o de una base inaccesible se consultan en EasyPanel.</p>
+    <p className="text-sm text-text-2">Los estados de credenciales no equivalen a una prueba en vivo. Abre cada integración para probarla. Los errores de arranque o de una base inaccesible se consultan en los registros (logs) de tu hosting.</p>
     <div className="flex flex-wrap gap-3">
       <label>Origen <select className="rounded border bg-background p-2" value={source} onChange={(e) => setSource(e.target.value)}><option value="">Todos</option>{["api", "meta", "waha", "instagram", "messenger", "tiktok", "email", "ai", "media", "webhook"].map((s) => <option key={s}>{s}</option>)}</select></label>
       <label>Nivel <select className="rounded border bg-background p-2" value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">Todos</option><option value="error">Error</option><option value="warning">Advertencia</option><option value="info">Información</option></select></label>
       <button className="rounded border px-3" disabled={busy} onClick={() => void load()}>{busy ? "Cargando…" : "Actualizar"}</button>
+      {data?.events.some((e) => !e.resolved_at) && <button className="rounded border px-3" disabled={busy} onClick={() => void resolveAll()}>Marcar todos como resueltos</button>}
     </div>
     {error && <p role="alert" className="text-red-600">{error}</p>}
     <section className="space-y-3" aria-label="Eventos recientes">

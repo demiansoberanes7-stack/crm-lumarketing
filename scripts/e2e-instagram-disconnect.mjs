@@ -37,6 +37,8 @@ try {
     data: { email: `ig-${id}@example.test`, password: "test-password-instagram-123", name: "IG Test" },
   });
   assert.ok(signup.ok(), `signup: ${signup.status()}`);
+  const org = await api.post("/api/auth/organization", { headers: { origin: base }, data: { name: "IG Test" } });
+  assert.ok(org.ok(), `crear negocio: ${org.status()}`);
   await page.goto(`${base}/settings/instagram`);
   await connect(accountA);
 
@@ -93,7 +95,7 @@ try {
   await page.getByRole("button", { name: "Desconectar Instagram", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Instagram desvinculado" }).waitFor();
   assert.equal((await checkState()).connection, null);
-  for (const label of ["accountId de Zernio", "API key de Zernio", "Secreto del webhook (opcional)"]) {
+  for (const label of ["accountId de Zernio", "API key de Zernio"]) {
     assert.equal(await page.getByLabel(label, { exact: true }).inputValue(), "");
   }
   assert.equal((await api.delete(settings)).status(), 200, "DELETE idempotente");

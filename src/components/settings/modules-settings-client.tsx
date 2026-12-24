@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,24 +13,27 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
   const router = useRouter();
   const [preferences, setPreferences] = useState<NavPreferences>(EMPTY_NAV_PREFERENCES);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/settings/modules")
-      .then((response) => response.ok ? response.json() : null)
-      .then((data: { preferences?: NavPreferences } | null) => {
-        if (!active) return;
-        if (data?.preferences) setPreferences(data.preferences);
-        setLoaded(true);
-      })
-      .catch(() => {
-        if (active) setLoaded(true);
-      });
-    return () => { active = false; };
+  // Guardar encima de una lectura fallida volvería a mostrar a los asesores
+  // módulos que el propietario había restringido.
+  const load = useCallback(async () => {
+    setLoadFailed(false);
+    const response = await fetch("/api/settings/modules").catch(() => null);
+    const data = response?.ok
+      ? await response.json().catch(() => null) as { preferences?: NavPreferences } | null
+      : null;
+    if (!data?.preferences) {
+      setLoadFailed(true);
+      return;
+    }
+    setPreferences(data.preferences);
+    setLoaded(true);
   }, []);
+  useEffect(() => { void load(); }, [load]);
 
   const sections = useMemo(() => navSectionsFor({ agenda: true }), []);
 
@@ -102,10 +106,13 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
   }
 
   function reset() {
+    if (!window.confirm("¿Restablecer el menú? Se perderán los nombres, los módulos ocultos y los permisos por rol que configuraste.")) return;
     setPreferences(EMPTY_NAV_PREFERENCES);
     setSaved(false);
     void save(EMPTY_NAV_PREFERENCES);
   }
+
+  if (loadFailed) return <LoadError message="No se pudo cargar la configuración de módulos." onRetry={() => void load()} />;
 
   return (
     <div className="max-w-4xl space-y-5">
@@ -126,6 +133,7 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
             <input
               type="checkbox"
               checked={preferences.hideSectionLabels}
+              disabled={!loaded}
               onChange={(event) => {
                 setPreferences((current) => ({ ...current, hideSectionLabels: event.target.checked }));
                 setSaved(false);
