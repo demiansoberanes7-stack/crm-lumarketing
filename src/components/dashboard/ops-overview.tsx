@@ -221,7 +221,7 @@ export function OpsOverview({
       {/* Historial de citas reemplaza el gráfico sin actividad del agente. */}
       <Panel
         title="Historial de citas"
-        subtitle="Fechas, contacto, responsable y detalles de cada cita"
+        subtitle="Primero las próximas, de la más cercana en adelante; después las más recientes"
         action={
           <Link href="/bookings" className="inline-flex items-center gap-1 text-[12px] font-medium text-text-2 hover:text-foreground">
             Agenda <ArrowUpRight className="h-3.5 w-3.5" />
