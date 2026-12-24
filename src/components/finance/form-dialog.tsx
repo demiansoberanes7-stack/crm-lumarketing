@@ -97,7 +97,7 @@ export function Choice<T extends string>({ label, value, options, onChange }: {
   onChange: (value: T) => void;
 }) {
   return (
-    <fieldset className="space-y-1.5 text-sm">
+    <fieldset data-choice-field className="space-y-1.5 text-sm">
       <legend className="font-medium">{label}</legend>
       <div className="grid grid-cols-2 gap-2">
         {options.map((option) => (

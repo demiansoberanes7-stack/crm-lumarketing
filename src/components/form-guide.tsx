@@ -1,0 +1,242 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+
+/**
+ * Llenar formularios en el teléfono, campo por campo.
+ *
+ * Al tocar un campo, el formulario ocupa toda la pantalla y sus botones se
+ * retiran hasta terminar de escribir. NO se encoge al abrirse el teclado: se
+ * extiende por detrás, porque Safari en iOS 26 descuenta del espacio útil su
+ * barra flotante de dirección y ajustarse a esa medida dejaba un hueco vacío.
+ * Como el campo ya está arriba cuando sube el teclado, Safari tampoco arrastra
+ * la pantalla para enseñarlo.
+ */
+
+const PHONE = "(max-width: 767px)";
+const TYPED =
+  'input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="date"]):not([type="time"]):not([type="datetime-local"]):not([type="month"]):not([type="button"]):not([type="submit"]), textarea';
+const CHOICES = "[data-choice-field]";
+const STOPS = `${TYPED}, input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], select, ${CHOICES}`;
+const SCOPE = ".sheet-overlay, [data-guided]";
+/** Alto de la barra de guía más un respiro. */
+const TOP = 56;
+/** Entre un campo y el siguiente el foco pasa un instante por ningún lado. */
+const EXIT_DELAY = 200;
+
+/** Formulario al que pertenece un campo, o `null` si se escribe suelto (chat, buscadores). */
+export function guideScope(element: Element | null): HTMLElement | null {
+  if (!element?.matches(TYPED) || element.closest("[data-no-guide]")) return null;
+  if (!window.matchMedia(PHONE).matches) return null;
+  return element.closest<HTMLElement>(SCOPE);
+}
+
+function stopsIn(scope: HTMLElement): HTMLElement[] {
+  return [...scope.querySelectorAll<HTMLElement>(STOPS)].filter(
+    (element) =>
+      element.getClientRects().length > 0 &&
+      !element.matches(":disabled, [readonly]") &&
+      !element.closest("[data-no-guide]")
+  );
+}
+
+function scrollerOf(element: HTMLElement): HTMLElement | null {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(parent).overflowY)) return parent;
+  }
+  return null;
+}
+
+function ownText(node: Element | null | undefined): string {
+  for (const child of node?.childNodes ?? []) {
+    const text = child.textContent?.trim();
+    if (text && !(child instanceof HTMLSelectElement)) return text;
+  }
+  return "";
+}
+
+/** El nombre visible del campo; los formularios no lo asocian todos igual. */
+function labelOf(field: HTMLElement): string {
+  const labels = (field as HTMLInputElement).labels;
+  return (
+    ownText(labels?.[0]) ||
+    ownText(field.parentElement?.querySelector("label, legend")) ||
+    field.getAttribute("aria-label") ||
+    field.getAttribute("placeholder") ||
+    "Campo"
+  );
+}
+
+/** El campo junto con su etiqueta, para que las dos queden a la vista. */
+function blockOf(field: HTMLElement): HTMLElement {
+  const block = field.closest("label") ?? field.parentElement;
+  return block && block.offsetHeight <= field.offsetHeight + 90 ? block : field;
+}
+
+type Guide = { index: number; total: number; label: string };
+
+export function FormGuide() {
+  const [guide, setGuide] = useState<Guide | null>(null);
+  const session = useRef<{ scope: HTMLElement; scroller: HTMLElement | null; field: HTMLElement } | null>(null);
+  const exitTimer = useRef<number | undefined>(undefined);
+  /** Alto libre arriba del teclado; se recuerda para acomodar ANTES de que suba. */
+  const freeHeight = useRef<number | null>(null);
+
+  const reveal = useCallback(() => {
+    const active = session.current;
+    if (!active?.scroller) return;
+    const view = window.visualViewport;
+    const shift = view?.offsetTop ?? 0;
+    const typed = active.field.matches(TYPED);
+    const bottom = shift + (typed ? (freeHeight.current ?? window.innerHeight / 2) : window.innerHeight) - 12;
+    const box = blockOf(active.field).getBoundingClientRect();
+    const top = Math.max(shift + TOP, active.scroller.getBoundingClientRect().top + 8);
+    if (box.top < top || box.bottom > bottom) active.scroller.scrollTop += box.top - top;
+  }, []);
+
+  const exit = useCallback(() => {
+    window.clearTimeout(exitTimer.current);
+    const active = session.current;
+    if (!active) return;
+    session.current = null;
+    // Al volver el título y los botones, el campo se queda donde estaba.
+    const before = active.field.getBoundingClientRect().top;
+    delete active.scope.dataset.filling;
+    if (active.scroller) {
+      active.scroller.style.paddingBottom = "";
+      active.scroller.scrollTop += active.field.getBoundingClientRect().top - before;
+    }
+    setGuide(null);
+  }, []);
+
+  const show = useCallback((field: HTMLElement) => {
+    const active = session.current;
+    if (!active) return;
+    active.field = field;
+    const stops = stopsIn(active.scope);
+    const index = stops.indexOf(field);
+    if (field.matches("input")) (field as HTMLInputElement).enterKeyHint = index === stops.length - 1 ? "done" : "next";
+    setGuide({ index, total: stops.length, label: labelOf(field) });
+    reveal();
+  }, [reveal]);
+
+  const go = useCallback((step: number) => {
+    const active = session.current;
+    if (!active) return;
+    const stops = stopsIn(active.scope);
+    const target = stops[stops.indexOf(active.field) + step];
+    if (!target) {
+      (document.activeElement as HTMLElement | null)?.blur();
+      exit();
+      return;
+    }
+    const focusable = target.matches(CHOICES)
+      ? (target.querySelector<HTMLElement>('[aria-pressed="true"]') ?? target.querySelector<HTMLElement>("button"))
+      : target;
+    focusable?.focus({ preventScroll: true });
+  }, [exit]);
+
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement;
+      const active = session.current;
+      const stop = target.closest<HTMLElement>(CHOICES) ?? target;
+      if (active?.scope.contains(stop) && stopsIn(active.scope).includes(stop)) {
+        window.clearTimeout(exitTimer.current);
+        show(stop);
+        return;
+      }
+      const scope = guideScope(target);
+      if (!scope) return;
+      exit();
+      const before = target.getBoundingClientRect().top;
+      const scroller = scrollerOf(target);
+      scope.dataset.filling = "true";
+      if (scroller) {
+        // Espacio para subir también el último campo por encima del teclado.
+        scroller.style.paddingBottom = `${Math.round(window.innerHeight * 0.6)}px`;
+        scroller.scrollTop += target.getBoundingClientRect().top - before;
+      }
+      session.current = { scope, scroller, field: target };
+      show(target);
+    };
+    const onFocusOut = () => {
+      if (!session.current) return;
+      window.clearTimeout(exitTimer.current);
+      exitTimer.current = window.setTimeout(() => {
+        const focused = document.activeElement;
+        const active = session.current;
+        if (!active) return;
+        const stop = focused?.closest<HTMLElement>(CHOICES) ?? (focused as HTMLElement | null);
+        if (!stop || !active.scope.contains(stop) || !stopsIn(active.scope).includes(stop)) exit();
+      }, EXIT_DELAY);
+    };
+    // «Siguiente» del teclado. Si el campo ya usa Enter para lo suyo, se respeta.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || event.defaultPrevented || event.isComposing || !session.current) return;
+      if (!(event.target instanceof HTMLInputElement)) return;
+      event.preventDefault();
+      go(1);
+    };
+    const onViewport = () => {
+      const view = window.visualViewport;
+      if (!view || view.scale > 1.01 || window.innerHeight - view.height <= 120) return;
+      freeHeight.current = view.height;
+      reveal();
+    };
+    // Guardar o cerrar quita el formulario sin avisar que perdió el foco.
+    const removed = new MutationObserver(() => {
+      const active = session.current;
+      if (active && !(active.scope.isConnected && active.field.isConnected)) exit();
+    });
+    removed.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    document.addEventListener("keydown", onKeyDown);
+    window.visualViewport?.addEventListener("resize", onViewport);
+    return () => {
+      removed.disconnect();
+      window.clearTimeout(exitTimer.current);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+      document.removeEventListener("keydown", onKeyDown);
+      window.visualViewport?.removeEventListener("resize", onViewport);
+    };
+  }, [exit, go, reveal, show]);
+
+  if (!guide) return null;
+  const last = guide.index === guide.total - 1;
+  const arrow = "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-2 disabled:opacity-30";
+
+  return (
+    <div
+      role="toolbar"
+      aria-label="Avance del formulario"
+      data-form-guide
+      // Sin esto, tocar la barra quitaría el foco del campo y cerraría el teclado.
+      onPointerDown={(event) => event.preventDefault()}
+      onMouseDown={(event) => event.preventDefault()}
+      className="fixed inset-x-0 top-0 z-[100] flex h-12 items-center gap-1 border-b bg-background px-1 md:hidden"
+    >
+      <button type="button" aria-label="Campo anterior" disabled={guide.index <= 0} onClick={() => go(-1)} className={arrow}>
+        <ChevronUp className="h-5 w-5" strokeWidth={1.8} />
+      </button>
+      <button type="button" aria-label="Campo siguiente" disabled={last} onClick={() => go(1)} className={arrow}>
+        <ChevronDown className="h-5 w-5" strokeWidth={1.8} />
+      </button>
+      <p className="min-w-0 flex-1 px-1 leading-tight">
+        <span className="block truncate text-sm font-semibold">{guide.label}</span>
+        <span className="block text-[11px] tabular-nums text-text-3">{guide.index + 1} de {guide.total}</span>
+      </p>
+      <button
+        type="button"
+        onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); exit(); }}
+        className="h-11 shrink-0 px-3 text-sm font-semibold text-brand"
+      >
+        Listo
+      </button>
+      <span aria-hidden className="absolute bottom-0 left-0 h-0.5 bg-brand transition-[width]" style={{ width: `${((guide.index + 1) / guide.total) * 100}%` }} />
+    </div>
+  );
+}

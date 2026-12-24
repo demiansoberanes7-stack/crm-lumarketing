@@ -244,7 +244,7 @@ export function Composer({
   );
 
   return (
-    <div className="border-t bg-background px-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-2 group-data-[keyboard=true]/shell:pb-2 sm:px-[18px] sm:pt-3">
+    <div className="border-t bg-background px-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] pt-1.5 group-data-[keyboard=true]/shell:pb-1.5 sm:px-[18px] sm:pb-3.5 sm:pt-3">
       {file && (
         <div className="mb-2.5 flex items-center gap-2.5 rounded-md border bg-subtle p-2.5">
           {filePreview ? (
@@ -476,7 +476,7 @@ export function Composer({
       )}
 
       {/* La caja de escritura en píldora, como la del mockup de la landing */}
-      <div className="flex items-end gap-2 rounded-[23px] border border-border-strong bg-background py-1.5 pl-2 pr-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
+      <div className="flex items-end gap-1 rounded-[21px] border border-border-strong bg-background p-0.5 sm:gap-2 sm:rounded-[23px] sm:py-1.5 sm:pl-2 sm:pr-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
         <input
           ref={fileRef}
           type="file"
@@ -496,7 +496,7 @@ export function Composer({
             onClick={() => setSheetOpen(true)}
             aria-label="Adjuntar"
             aria-expanded={sheetOpen}
-            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-text-3 transition-colors hover:bg-secondary hover:text-foreground sm:hidden"
+            className="flex h-9 w-10 shrink-0 items-center justify-center rounded text-text-3 transition-colors hover:bg-secondary hover:text-foreground sm:hidden"
           >
             <Plus className="h-5 w-5" strokeWidth={1.7} />
           </button>
@@ -581,7 +581,7 @@ export function Composer({
           disabled={sending || !canSubmit}
           aria-label="Enviar"
           className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg transition-[opacity,background-color] hover:bg-brand-hover",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand sm:h-11 sm:w-11 text-brand-fg transition-[opacity,background-color] hover:bg-brand-hover",
             (sending || !canSubmit) && "opacity-40"
           )}
         >
@@ -594,11 +594,12 @@ export function Composer({
           {warning && <p role="status" className="text-xs text-warning-text">{warning}</p>}
         </div>
       )}
-      {/* Con el teclado abierto cada renglón es conversación que no se ve: el
-          aviso solo se queda si impide o condiciona el envío. */}
+      {/* En el teléfono cada renglón es conversación que no se ve, y la cabecera
+          ya dice «ventana abierta»: el aviso solo se queda si impide o
+          condiciona el envío. */}
       <div className={cn(
         "mt-1.5 flex items-center justify-between",
-        conversation.windowOpen && !conversation.humanAgentMode && "group-data-[keyboard=true]/shell:hidden"
+        conversation.windowOpen && !conversation.humanAgentMode && "max-md:hidden"
       )}>
         <span />
         <p className={cn(

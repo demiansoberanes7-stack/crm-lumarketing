@@ -39,7 +39,7 @@ export function ChoiceField({
 
   if (phone && options.length <= MAX_BUTTONS) {
     return (
-      <div {...rest} id={id} role="group" aria-label={label} className="flex flex-wrap gap-2">
+      <div {...rest} id={id} data-choice-field role="group" aria-label={label} className="flex flex-wrap gap-2">
         {options.map((option) => (
           <button
             key={option.value}
