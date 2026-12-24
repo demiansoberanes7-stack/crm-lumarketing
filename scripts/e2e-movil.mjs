@@ -324,11 +324,14 @@ for (const [name, path, open] of [
   await button.waitFor();
   if (await button.isDisabled()) { console.log(`  · ${name}: sin datos para abrirlo`); continue; }
   await button.click();
+  // Un toque antes de que la pantalla termine de cargar se pierde: se repite una vez y se avisa.
+  const opened = await page.locator(".sheet-overlay").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  if (!opened) { console.log(`  · ${name}: el primer toque llegó antes de cargar`); await button.click(); }
   await checkForm(name);
   await walkForm(name, page.locator('.sheet-overlay').locator('input[type="text"], input[type="tel"], input:not([type]), textarea').locator("visible=true").first());
 }
 await visit("/catalog");
-await page.getByRole("button", { name: /agregar a catalogo/i }).click();
+await page.getByRole("button", { name: /^agregar al inventario/i }).click();
 await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
 await visit("/settings/agent");
 await walkForm("Agente IA", page.locator("[data-guided] :is(input[type=text], input:not([type]), textarea)").locator("visible=true").first());
