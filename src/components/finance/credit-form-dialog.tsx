@@ -81,7 +81,7 @@ export function CreditFormDialog({ contracts, onClose, onSaved }: { contracts: C
         onChange={(_id, next) => { setContact(next ?? null); setContractId(""); setAssignedUserId(next?.assignedUserId ?? null); }}
       />
       <Choice label="¿Cómo te va a pagar?" value={mode} onChange={setMode} options={[{ value: "monthly", label: "Cada mes" }, { value: "once", label: "Un solo pago" }]} />
-      {mode === "once" && <Field label="¿De qué es?"><Input className={FIELD_CLASS} maxLength={255} placeholder="Ej. Enganche, comisión, seguro" value={concept} onChange={(e) => setConcept(e.target.value)} /></Field>}
+      {mode === "once" && <Field label="¿De qué es?"><Input className={FIELD_CLASS} maxLength={100} placeholder="Ej. Enganche, comisión, seguro" value={concept} onChange={(e) => setConcept(e.target.value)} /></Field>}
       {mode === "once" ? (
         <Field label="¿Cuánto te debe?"><MoneyInput label="Cuánto te debe" value={amount} onChange={setAmount} /></Field>
       ) : (

@@ -40,7 +40,7 @@ export function FormDialog({ title, description, submitLabel, busy, error, onSub
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay sm:items-center sm:p-4">
+    <div className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center bg-overlay sm:items-center sm:p-4">
       <form
         ref={panel}
         role="dialog"
@@ -49,9 +49,9 @@ export function FormDialog({ title, description, submitLabel, busy, error, onSub
         tabIndex={-1}
         noValidate
         onSubmit={submit}
-        className="flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-2xl border bg-card shadow-xl outline-none sm:rounded-2xl"
+        className="sheet sheet-flush flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-2xl border bg-card shadow-xl outline-none sm:rounded-2xl"
       >
-        <div className="flex items-start justify-between gap-3 border-b px-5 py-4">
+        <div className="sheet-head flex items-start justify-between gap-3 border-b px-4 py-4 sm:px-5">
           <div className="min-w-0">
             <h3 id={titleId} className="font-semibold">{title}</h3>
             {description && <p className="mt-0.5 text-sm text-text-2">{description}</p>}
@@ -60,8 +60,8 @@ export function FormDialog({ title, description, submitLabel, busy, error, onSub
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">{children}</div>
-        <div className="space-y-3 border-t px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        <div className="sheet-foot space-y-3 border-t px-4 sm:px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
           {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
           <Button type="submit" disabled={busy} className="h-11 w-full">{busy ? "Guardando…" : submitLabel}</Button>
         </div>
