@@ -4,7 +4,7 @@
 .sheet-grid[hidden] { display: none; }
 .sheet-grid > div, .sheet-grid .jss_container { display: block; width: 100%; height: 100%; padding: 0; outline: none; }
 .sheet-grid .jss_filter, .sheet-grid .jss_pagination, .sheet-grid .jss_toolbar, .sheet-grid .jtabs-headers-container { display: none; }
-.sheet-grid .jss_content { position: absolute; inset: 0; display: block; width: auto !important; max-height: none !important; padding: 0 24px 24px 0; overflow: auto; overscroll-behavior: contain; box-shadow: none; scrollbar-color: var(--border-strong) transparent; }
+.sheet-grid .jss_content { position: absolute; inset: 0; display: block; width: auto !important; max-height: none !important; padding: 0 24px 24px 0; overflow: auto; overscroll-behavior: none; touch-action: pan-x pan-y; box-shadow: none; scrollbar-color: var(--border-strong) transparent; }
 .sheet-grid .jss_content::-webkit-scrollbar { width: 10px; height: 10px; }
 .sheet-grid .jss_content::-webkit-scrollbar-track { background: transparent; }
 .sheet-grid .jss_content::-webkit-scrollbar-thumb { border-radius: 8px; background: var(--border-strong); }
@@ -71,6 +71,7 @@
 @media (pointer: coarse) {
   .sheet-grid .jss_worksheet > tbody > tr > td { height: 34px; }
   .sheet-grid .jss_worksheet > tbody > tr > td.editor > :is(input, textarea) { font-size: 16px; }
-  .sheet-grid .jss_corner { width: 8px; height: 8px; }
+  /* La esquina se arrastra con ratón; con el dedo solo estorba al tocar. */
+  .sheet-grid .jss_corner { display: none; }
 }
 .sheet-grid .jdropdown-container > .jdropdown-content { border: 0; border-radius: 12px; box-shadow: none; }
