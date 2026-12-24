@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { createExpense, deleteExpense, getRecentExpenses } from "@/server/finances/service";
@@ -35,6 +36,10 @@ export const POST = withPermission("expenses:access", async (session, req: Reque
   if (expedienteId && !(await expedienteExists(session.organizationId, expedienteId))) {
     return apiError(422, "invalid_expediente", "El expediente seleccionado ya no existe.");
   }
+  const tooLong = textOverLimit([
+    { label: "La descripción", value: body.data.descripcion, max: PDF_TEXT_LIMITS.financeConcept },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
 
   const id = await createExpense(
     session.organizationId,

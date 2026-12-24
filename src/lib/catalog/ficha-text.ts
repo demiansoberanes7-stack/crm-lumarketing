@@ -25,7 +25,12 @@ const REPLACEMENTS: Record<string, string> = {
 export function safeFichaText(value: unknown): string {
   const text = typeof value === "string" ? value : value == null ? "" : JSON.stringify(value);
   let out = "";
-  for (const char of text) {
+  for (const char of text.normalize("NFC")) {
+    // Un salto de línea separa palabras: descartarlo las imprimía pegadas.
+    if (char === "\n" || char === "\r" || char === "\t") {
+      out += " ";
+      continue;
+    }
     const replacement = REPLACEMENTS[char];
     if (replacement !== undefined) {
       out += replacement;

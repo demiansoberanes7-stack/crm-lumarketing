@@ -1,5 +1,6 @@
 import { apiError, withAuth, parseBody } from "@/lib/api";
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -58,6 +59,12 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
   if (!canManageTeam(session.role) && body.data.assignedUserId !== undefined) {
     return apiError(403, "forbidden", "Solo administración puede cambiar al responsable del proyecto.");
   }
+  const saved = await getProject(session.organizationId, id);
+  const tooLong = textOverLimit([
+    { label: "El nombre del proyecto", value: body.data.name, max: PDF_TEXT_LIMITS.projectName, previous: saved?.name },
+    { label: "Notas", value: body.data.notas, max: PDF_TEXT_LIMITS.projectDescription, previous: saved?.notas },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
   const db = getDb();
   try { await validateProjectMember(session.organizationId, body.data.assignedUserId); }
   catch (error) { return projectErrorResponse(error); }

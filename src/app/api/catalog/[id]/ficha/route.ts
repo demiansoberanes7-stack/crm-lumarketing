@@ -14,7 +14,7 @@ import { getCatalogProduct, getSupplierName } from "@/server/catalog/service";
 import { getBusinessSettings } from "@/server/business-settings";
 import { normalizeFichaDesign } from "@/lib/business-settings";
 import { listProjectMembers } from "@/server/projects/members";
-import { fitText, tryLoadLogo } from "@/server/documents/pdf";
+import { fitText, tryLoadLogo, textWidth } from "@/server/documents/pdf";
 
 export const dynamic = "force-dynamic";
 
@@ -194,8 +194,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   }
 
   function wrap(value: string, font = regular, size = 10.5, color = INK) {
-    const paragraphs = safeFichaText(value).replace(/\r/g, "").split("\n")
-      .map((paragraph) => paragraph.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const paragraphs = value.split(/\r?\n/).map((paragraph) => safeFichaText(paragraph)).filter(Boolean);
     paragraphs.forEach((paragraph, index) => {
       if (index > 0) y -= 4;
       for (const line of wrappedLines(paragraph, font, size, contentWidth)) text(line, { font, size, color });
@@ -207,7 +206,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     let line = "";
     for (const word of value.split(" ")) {
       const candidate = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+      if (textWidth(font, candidate, size) <= maxWidth) {
         line = candidate;
         continue;
       }
@@ -215,7 +214,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
       line = "";
       for (const char of word) {
         const chunk = line + char;
-        if (font.widthOfTextAtSize(chunk, size) > maxWidth && line) {
+        if (textWidth(font, chunk, size) > maxWidth && line) {
           lines.push(line);
           line = char;
         } else {
@@ -228,19 +227,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   }
 
   function drawTitle(value: string) {
-    const size = 16;
-    const words = safeFichaText(value).replace(/\s+/g, " ").trim().split(" ");
-    let line = "";
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (bold.widthOfTextAtSize(candidate, size) > contentWidth && line) {
-        text(line, { font: bold, size, color: INK });
-        line = word;
-      } else {
-        line = candidate;
-      }
-    }
-    if (line) text(line, { font: bold, size, color: INK });
+    wrap(value, bold, 16, INK);
     y -= 4;
   }
 
@@ -288,7 +275,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     text(title.toUpperCase(), { font: bold, size: 11, color: HEADER });
   }
 
-  text(`INVENTARIO · ${(business.companyName || "CATÁLOGO INMOBILIARIO").toLocaleUpperCase("es-MX")}`, { font: bold, size: 8, color: GRAY });
+  wrap(`INVENTARIO · ${(business.companyName || "CATÁLOGO INMOBILIARIO").toLocaleUpperCase("es-MX")}`, bold, 8, GRAY);
   y -= 4;
   drawTitle(product.name);
 
@@ -337,13 +324,13 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     page.drawRectangle({ x: margin, y: y - 36, width: contentWidth, height: 36, color: LIGHT });
     if (assignedAdvisor) {
       page.drawText("ASESOR RESPONSABLE", { x: margin + 12, y: y - 14, size: 8, font: bold, color: GRAY });
-      const name = fitText(bold, safeFichaText(assignedAdvisor), 11, contentWidth / 2 - 24, 7);
+      const name = fitText(bold, safeFichaText(assignedAdvisor), 11, contentWidth / 2 - 24, 5);
       page.drawText(name.text, { x: margin + 12, y: y - 30, size: name.size, font: bold, color: INK });
     }
     if (supplierName) {
       const x = margin + contentWidth / 2;
       page.drawText("PROVEEDOR", { x, y: y - 14, size: 8, font: bold, color: GRAY });
-      const name = fitText(regular, safeFichaText(supplierName), 11, contentWidth / 2 - 20, 7);
+      const name = fitText(regular, safeFichaText(supplierName), 11, contentWidth / 2 - 20, 5);
       page.drawText(name.text, { x, y: y - 30, size: name.size, font: regular, color: INK });
     }
     y -= 48;
@@ -387,7 +374,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   }
   if (design.cta) {
     ensure(24);
-    text(design.cta, { font: bold, size: 10, color: PRIMARY });
+    wrap(design.cta, bold, 10, PRIMARY);
   }
   if (design.notice) {
     ensure(24);

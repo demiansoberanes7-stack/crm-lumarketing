@@ -7,6 +7,8 @@ import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LimitedInput } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_FICHA_DESIGN, type BusinessSettings } from "@/lib/business-settings";
 
@@ -173,9 +175,10 @@ export function BusinessSettingsClient() {
 
         <div className="space-y-1.5">
           <Label htmlFor="bs-company">Nombre de la empresa</Label>
-          <Input
+          <LimitedInput
             id="bs-company"
-            maxLength={200}
+            limit={PDF_TEXT_LIMITS.companyName}
+            wrapperClassName="max-w-md"
             value={settings.companyName}
             onChange={(e) => update("companyName", e.target.value)}
             placeholder="Mi Empresa S.A. de C.V."
@@ -212,9 +215,10 @@ export function BusinessSettingsClient() {
         </section>
         <div className="space-y-1.5">
           <Label htmlFor="bs-legal-representative">Representante legal</Label>
-          <Input
+          <LimitedInput
             id="bs-legal-representative"
-            maxLength={200}
+            limit={PDF_TEXT_LIMITS.personName}
+            wrapperClassName="max-w-md"
             value={settings.legalRepresentativeName}
             onChange={(e) => update("legalRepresentativeName", e.target.value)}
             placeholder="Nombre completo; si no se captura, el contrato lo marcará pendiente"
@@ -248,10 +252,11 @@ export function BusinessSettingsClient() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="bs-email">Correo electrónico</Label>
-            <Input
+            <LimitedInput
               id="bs-email"
               type="email"
-              maxLength={254}
+              limit={PDF_TEXT_LIMITS.companyEmail}
+              wrapperClassName="max-w-md"
               value={settings.email}
               onChange={(e) => update("email", e.target.value)}
               placeholder="ventas@miempresa.com"
@@ -260,9 +265,10 @@ export function BusinessSettingsClient() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="bs-website">Sitio web</Label>
-            <Input
+            <LimitedInput
               id="bs-website"
-              maxLength={254}
+              limit={PDF_TEXT_LIMITS.companyWebsite}
+              wrapperClassName="max-w-md"
               value={settings.website}
               onChange={(e) => update("website", e.target.value)}
               placeholder="www.miempresa.com"
@@ -317,9 +323,9 @@ export function BusinessSettingsClient() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="bs-address">Dirección fiscal</Label>
-          <Input
+          <LimitedInput
             id="bs-address"
-            maxLength={500}
+            limit={PDF_TEXT_LIMITS.companyAddress}
             value={settings.address}
             onChange={(e) => update("address", e.target.value)}
             placeholder="Calle #123, Col. Centro, Ciudad, Estado, CP 00000"

@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { randomUuid } from "@/lib/utils";
 import { zonedDateInput } from "@/lib/dates";
 
@@ -93,7 +94,8 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="payment-referencia">Referencia</Label>
-            <Input
+            <LimitedInput
+              limit={PDF_TEXT_LIMITS.financeReference}
               id="payment-referencia"
               placeholder="Opcional"
               value={referencia}
@@ -102,7 +104,8 @@ export function NewPaymentDialog({ onClose, onSaved, timezone }: NewPaymentDialo
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="payment-notas">Notas</Label>
-            <Textarea
+            <LimitedTextarea
+              limit={PDF_TEXT_LIMITS.financeNotes}
               id="payment-notas"
               rows={3}
               placeholder="Opcional"

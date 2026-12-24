@@ -10,6 +10,7 @@
  * tocar componentes, endpoints ni base de datos.
  */
 import { z } from "zod";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 
 /* ─── Estados de workflow del proyecto ─── */
 
@@ -775,6 +776,27 @@ export function fieldZod(field: ProjectFieldDef): z.ZodTypeAny {
         : str.optional().nullable();
     }
   }
+}
+
+/** Máximo de caracteres de un campo de texto, según dónde lo imprime el PDF. */
+export function fieldTextLimit(field: Pick<ProjectFieldDef, "key" | "type">, stepKind?: ProjectStepKind): number {
+  if (field.type === "textarea") return field.key === "notas" && stepKind === "project" ? PDF_TEXT_LIMITS.projectDescription : PDF_TEXT_LIMITS.stepLongText;
+  return field.key === "name" && stepKind === "project" ? PDF_TEXT_LIMITS.projectName : PDF_TEXT_LIMITS.stepText;
+}
+
+/** Mensaje del primer campo que creció por encima de su límite, o `null`. */
+export function stepTextOverLimit(step: ProjectStepDef, data: Record<string, unknown>, previous: Record<string, unknown>): string | null {
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  return textOverLimit(
+    step.fields
+      .filter((field) => field.type === "text" || field.type === "textarea")
+      .map((field) => ({
+        label: `«${field.label}»`,
+        value: text(data[field.key]),
+        previous: text(previous[field.key]),
+        max: fieldTextLimit(field, step.kind),
+      }))
+  );
 }
 
 /** Schema Zod de un paso, generado desde sus campos (`.strict()`). */

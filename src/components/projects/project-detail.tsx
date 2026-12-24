@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Circle, FileText, Plus } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { LimitedInput } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -212,7 +213,7 @@ export function ProjectDetail({
           </ol>
           {!steps.length && <p className="text-sm text-muted-foreground">Sin pasos todavía</p>}
           <form className="mt-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); void addStep(); }}>
-            <Input value={newStepLabel} onChange={(event) => setNewStepLabel(event.target.value)} placeholder="Nueva etapa" maxLength={255} />
+            <LimitedInput wrapperClassName="flex-1" limit={PDF_TEXT_LIMITS.stepLabel} value={newStepLabel} onChange={(event) => setNewStepLabel(event.target.value)} placeholder="Nueva etapa" />
             <Button type="submit" variant="outline" disabled={!newStepLabel.trim() || addingStep}><Plus className="mr-1.5 h-4 w-4" /> Agregar etapa</Button>
           </form>
         </CardContent>

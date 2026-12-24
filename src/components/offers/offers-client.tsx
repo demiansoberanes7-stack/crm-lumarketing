@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { LimitedTextarea } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { LoadError } from "@/components/load-error";
 import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
@@ -269,7 +270,7 @@ function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, o
           </label>
           <div className="space-y-1.5 text-sm"><span>Oferta inicial</span><p className="rounded-md border bg-subtle px-3 py-2">{property ? formatMoneyCents(property.price, property.currency) : "Se tomará del precio publicado"}</p></div>
           <label className="space-y-1.5 text-sm sm:col-span-2">Mensaje inicial / condiciones
-            <Textarea rows={3} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Vigencia, condiciones o contexto de la propuesta" />
+            <LimitedTextarea limit={PDF_TEXT_LIMITS.offerMessage} rows={3} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Vigencia, condiciones o contexto de la propuesta" />
           </label>
         </div>
         {property && <p className="rounded-lg bg-subtle p-3 text-sm">Precio publicado: <strong>{formatMoneyCents(property.price, property.currency)}</strong></p>}
@@ -351,7 +352,7 @@ function OfferDetailDialog({ offer, contactTypeLabels, onClose, onChanged }: { o
             </select>
             {kind === "contraoferta" && <Input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={`Monto (${offer.currency})`} />}
           </div>
-          <Textarea rows={2} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Detalle o condiciones de la respuesta" />
+          <LimitedTextarea limit={PDF_TEXT_LIMITS.offerMessage} rows={2} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Detalle o condiciones de la respuesta" />
           {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="destructive" disabled={busy} onClick={() => void addEvent("rechazada")}>Rechazar</Button>

@@ -1,5 +1,6 @@
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { createTaskSchema, taskStateSchema } from "@/lib/project-contract";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { createStandaloneTask, listAllTasks } from "@/server/projects/tasks";
 import { projectErrorResponse } from "@/server/projects/errors";
 import { canManageTeam } from "@/lib/auth/team-roles";
@@ -21,6 +22,11 @@ export const GET = withAuth(async (session, req: Request) => {
 export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, createTaskSchema);
   if (!body.ok) return body.response;
+  const tooLong = textOverLimit([
+    { label: "El título", value: body.data.title, max: PDF_TEXT_LIMITS.taskTitle },
+    { label: "La descripción", value: body.data.description, max: PDF_TEXT_LIMITS.taskDescription },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
   try {
     const taskId = await createStandaloneTask(session.organizationId, {
       ...body.data,

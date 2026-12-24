@@ -5,6 +5,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LimitedInput } from "@/components/ui/limited-field";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
 import { taskRequest } from "@/components/tasks/api";
 
@@ -161,14 +163,17 @@ export function ProjectItemsCard({ projectId }: { projectId: string }) {
             </label>
           )}
           <div className="flex gap-2">
-            <Input
+            <LimitedInput
+              wrapperClassName="flex-1"
+              limit={PDF_TEXT_LIMITS.itemName}
               placeholder="Nombre del producto o servicio"
               value={draft.name}
               readOnly={source === "catalog"}
               onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
             />
           </div>
-          <Input
+          <LimitedInput
+            limit={PDF_TEXT_LIMITS.itemDescription}
             placeholder="Descripción (opcional, va en letra chica al PDF)"
             value={draft.description}
             onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}

@@ -2,6 +2,14 @@
 import { useEffect, useState } from "react";
 import { Download, ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PdfPages } from "./pdf-pages";
+
+/**
+ * Celulares y tabletas: su navegador muestra un PDF incrustado a tamaño real
+ * (cortado a los lados en iPhone) o no lo muestra. Ahí las hojas se dibujan al
+ * ancho de la pantalla; en computadora se conserva el visor del navegador.
+ */
+const FIT_PAGES_QUERY = "(pointer: coarse), (max-width: 639px)";
 
 /**
  * Vista previa del PDF dentro de la app. El archivo se baja como blob y se
@@ -18,6 +26,8 @@ export function PdfPreview({
   onClose: () => void;
 }) {
   const [src, setSrc] = useState("");
+  const [file, setFile] = useState<Blob | null>(null);
+  const [fitPages, setFitPages] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -30,11 +40,14 @@ export function PdfPreview({
         if (!res.ok || !res.headers.get("content-type")?.includes("application/pdf")) {
           throw new Error("No se pudo cargar el PDF");
         }
-        objectUrl = URL.createObjectURL(await res.blob());
+        const blob = await res.blob();
+        objectUrl = URL.createObjectURL(blob);
         if (cancelled) {
           URL.revokeObjectURL(objectUrl);
           return;
         }
+        setFitPages(window.matchMedia(FIT_PAGES_QUERY).matches);
+        setFile(blob);
         setSrc(objectUrl);
       } catch (e) {
         setError(e instanceof Error ? e.message : "No se pudo cargar el PDF");
@@ -75,26 +88,28 @@ export function PdfPreview({
         className="my-auto flex h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border bg-card pb-[env(safe-area-inset-bottom)] shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5 sm:px-4">
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{filename}</span>
+        <div className="flex items-center gap-2 border-b px-3 py-2.5 sm:px-4">
+          <span className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold">{filename}</span>
           <a
-            className="rounded border px-3 py-1.5 text-sm hover:bg-accent"
+            className="shrink-0 rounded border p-2 text-sm hover:bg-accent sm:px-3 sm:py-1.5"
             href={downloadUrl}
             download={filename}
+            aria-label="Descargar"
           >
-            <Download className="mr-1.5 inline h-3.5 w-3.5" aria-hidden />
-            Descargar
+            <Download className="inline h-4 w-4 sm:mr-1.5 sm:h-3.5 sm:w-3.5" aria-hidden />
+            <span className="hidden sm:inline">Descargar</span>
           </a>
           <a
-            className="rounded border px-3 py-1.5 text-sm hover:bg-accent"
+            className="shrink-0 rounded border p-2 text-sm hover:bg-accent sm:px-3 sm:py-1.5"
             href={url}
             target="_blank"
             rel="noreferrer"
+            aria-label="Pestaña nueva"
           >
-            <ExternalLink className="mr-1.5 inline h-3.5 w-3.5" aria-hidden />
-            Pestaña nueva
+            <ExternalLink className="inline h-4 w-4 sm:mr-1.5 sm:h-3.5 sm:w-3.5" aria-hidden />
+            <span className="hidden sm:inline">Pestaña nueva</span>
           </a>
-          <Button variant="ghost" size="icon" aria-label="Cerrar vista previa" onClick={onClose}>
+          <Button variant="ghost" size="icon" className="shrink-0" aria-label="Cerrar vista previa" onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -107,6 +122,9 @@ export function PdfPreview({
             <p role="status" className="p-6 text-sm text-muted-foreground">
               Cargando PDF…
             </p>
+          ) : fitPages && file ? (
+            // Si no se pudieran dibujar, queda el visor del navegador.
+            <PdfPages file={file} onError={() => setFitPages(false)} />
           ) : (
             <iframe
               src={src}

@@ -12,7 +12,11 @@ import { pdfInkOn } from "@/lib/branding";
 import {
   clean,
   tryLoadLogo,
+  drawFooterInfo,
+  fitLines,
   fitText,
+  linesThatFit,
+  wrapParagraphs,
   wrapText,
   money,
   PAGE_W,
@@ -20,6 +24,7 @@ import {
   MARGIN,
   CONTENT_W,
   pdfHeaderRuleY,
+  textWidth,
 } from "@/server/documents/pdf";
 import {
   PROJECT_STATUS_LABELS,
@@ -121,9 +126,10 @@ export async function projectPdf(
   };
 
   const line = (text: string, font = regular, size = 9, color = GRAY, x = MARGIN) => {
-    const lines = wrapText(text, font, size, PAGE_W - MARGIN - x);
-    checkPage(lines.length * (size + 4) + 6);
-    for (const l of lines) {
+    // Renglón por renglón: un texto más alto que la hoja continúa en la
+    // siguiente en vez de imprimirse encima del pie.
+    for (const l of wrapParagraphs(text, font, size, PAGE_W - MARGIN - x)) {
+      checkPage(size + 4);
       page.drawText(clean(l), { x, y, size, font, color });
       y -= size + 4;
     }
@@ -148,11 +154,6 @@ export async function projectPdf(
   // El nombre no debe invadir la columna derecha (EXPEDIENTE / código / fecha).
   const rightColX = PAGE_W - MARGIN - 160;
   const headerRightWidth = PAGE_W - MARGIN - rightColX;
-  const fit = (size: number): string => {
-    const maxW = rightColX - MARGIN - 12;
-    const t = clean(companyName);
-    return fitText(bold, t, size, maxW, 7).text;
-  };
   const logoData = await tryLoadLogo(bs.logoUrl, organizationId);
   let logoDrawn = false;
   let leftContentBottom = headerTop - 20;
@@ -180,8 +181,11 @@ export async function projectPdf(
     }
   }
   if (!logoDrawn) {
-    page.drawText(fit(18), { x: MARGIN, y: headerTop, size: 18, font: bold, color: DARK });
-    leftContentBottom = headerTop - 20;
+    const company = fitLines(bold, companyName, 18, rightColX - MARGIN - 12, 3, 8);
+    company.lines.forEach((l, index) => {
+      page.drawText(l, { x: MARGIN, y: headerTop - index * (company.size + 2), size: company.size, font: bold, color: DARK });
+    });
+    leftContentBottom = headerTop - company.lines.length * (company.size + 2);
   }
 
   const headerRight = (value: string, baseline: number, font: typeof regular, size: number, color: typeof DARK) => {
@@ -285,23 +289,31 @@ export async function projectPdf(
 
   // ─── PRODUCTOS / SERVICIOS ───
   if (items.length) {
-    const colQty = MARGIN + 330;
-    const colUnit = MARGIN + 395;
-    const colTotal = MARGIN + 465;
+    // Importes alineados al borde derecho de su columna: antes arrancaban en
+    // una x fija y un total de cinco cifras ya salía del margen.
+    const descW = 300;
+    const qtyRight = MARGIN + 342;
+    const unitRight = MARGIN + 414;
+    const totalRight = PAGE_W - MARGIN - 8;
+    const cell = (text: string, right: number, maxWidth: number, baseline: number, font: typeof regular, color: typeof DARK, size = 10) => {
+      const fitted = fitText(font, clean(text), size, maxWidth);
+      page.drawText(fitted.text, { x: right - textWidth(font, fitted.text, fitted.size), y: baseline, size: fitted.size, font, color });
+    };
+    const drawItemsHeader = () => {
+      page.drawRectangle({ x: MARGIN, y: y - 4, width: CONTENT_W, height: 20, color: HEADER_BG });
+      page.drawText("Descripción", { x: MARGIN + 8, y: y + 2, size: 9, font: bold, color: HEADER_INK });
+      cell("Cant.", qtyRight, 40, y + 2, bold, HEADER_INK, 9);
+      cell("P. Unit.", unitRight, 60, y + 2, bold, HEADER_INK, 9);
+      cell("Total", totalRight, 60, y + 2, bold, HEADER_INK, 9);
+      y -= 24;
+    };
 
     checkPage(70);
     page.drawText("PRODUCTOS / SERVICIOS", { x: MARGIN, y, size: 10, font: bold, color: DARK });
     y -= 16;
 
     // Cabecera de tabla (mismo estilo que el resto del documento)
-    const headerH = 20;
-    page.drawRectangle({ x: MARGIN, y: y - 4, width: CONTENT_W, height: headerH, color: HEADER_BG });
-    const headerY = y + 2;
-    page.drawText("Descripción", { x: MARGIN + 8, y: headerY, size: 9, font: bold, color: HEADER_INK });
-    page.drawText("Cant.", { x: colQty, y: headerY, size: 9, font: bold, color: HEADER_INK });
-    page.drawText("P. Unit.", { x: colUnit, y: headerY, size: 9, font: bold, color: HEADER_INK });
-    page.drawText("Total", { x: colTotal, y: headerY, size: 9, font: bold, color: HEADER_INK });
-    y -= headerH + 4;
+    drawItemsHeader();
 
     const subtotals = new Map<string, number>();
     for (let i = 0; i < items.length; i++) {
@@ -309,31 +321,44 @@ export async function projectPdf(
       const amount = item.quantity * item.unitPrice;
       subtotals.set(item.currency, (subtotals.get(item.currency) ?? 0) + amount);
 
-      const nameLines = wrapText(item.name, bold, 11, CONTENT_W - 170);
-      const descLines = item.description
-        ? wrapText(item.description, regular, 8, CONTENT_W - 170)
-        : [];
-      const rowH = Math.max(nameLines.length * 14 + descLines.length * 10 + 12, 30);
-      checkPage(rowH + 10);
+      const rowLines = [
+        ...wrapText(item.name, bold, 11, descW).map((text) => ({ text, font: bold, size: 11, color: DARK, h: 14 })),
+        ...(item.description ? wrapParagraphs(item.description, regular, 8, descW) : [])
+          .map((text) => ({ text, font: regular, size: 8, color: GRAY, h: 10 })),
+      ];
+      const rowH = Math.max(rowLines.reduce((sum, l) => sum + l.h, 0) + 12, 30);
+      const roomLeft = () => y - (MARGIN + 40) - 10;
+      const nextPage = () => {
+        page = doc.addPage([PAGE_W, PAGE_H]);
+        y = PAGE_H - MARGIN;
+        drawItemsHeader();
+      };
+      // La fila entera pasa a la hoja siguiente; solo si ni ahí cabe, se parte.
+      const fullPage = PAGE_H - MARGIN * 2 - 40 - 34;
+      if (rowH > roomLeft() && (rowH <= fullPage || roomLeft() < 110)) nextPage();
 
-      if (i % 2 === 0) {
-        page.drawRectangle({ x: MARGIN, y: y - rowH + 12, width: CONTENT_W, height: rowH, color: ROW_ALT });
-      }
-
-      let textY = y;
-      for (const l of nameLines) {
-        page.drawText(clean(l), { x: MARGIN + 8, y: textY, size: 11, font: bold, color: DARK });
-        textY -= 14;
-      }
-      for (const l of descLines) {
-        page.drawText(clean(l), { x: MARGIN + 8, y: textY, size: 8, font: regular, color: GRAY });
-        textY -= 10;
-      }
-
-      page.drawText(String(item.quantity), { x: colQty + 8, y, size: 10, font: regular, color: DARK });
-      page.drawText(money(item.unitPrice, item.currency), { x: colUnit, y, size: 10, font: regular, color: DARK });
-      page.drawText(money(amount, item.currency), { x: colTotal, y, size: 10, font: bold, color: DARK });
-      y -= rowH;
+      let shown = 0;
+      do {
+        if (shown > 0) nextPage();
+        const rest = rowLines.slice(shown);
+        const lines = rest.slice(0, Math.max(1, linesThatFit(rest.map((l) => l.h), roomLeft() - 12)));
+        const height = lines.length === rowLines.length ? rowH : lines.reduce((sum, l) => sum + l.h, 0) + 12;
+        if (i % 2 === 0) {
+          page.drawRectangle({ x: MARGIN, y: y - height + 12, width: CONTENT_W, height, color: ROW_ALT });
+        }
+        let textY = y;
+        for (const l of lines) {
+          page.drawText(l.text, { x: MARGIN + 8, y: textY, size: l.size, font: l.font, color: l.color });
+          textY -= l.h;
+        }
+        if (shown === 0) {
+          cell(String(item.quantity), qtyRight, 30, y, regular, DARK);
+          cell(money(item.unitPrice, item.currency), unitRight, unitRight - qtyRight - 8, y, regular, DARK);
+          cell(money(amount, item.currency), totalRight, totalRight - unitRight - 8, y, bold, DARK);
+        }
+        y -= height;
+        shown += lines.length;
+      } while (shown < rowLines.length);
     }
 
     // Total de la sección
@@ -351,8 +376,9 @@ export async function projectPdf(
     });
     let totalY = y - 3;
     for (const [currency, amount] of subtotals) {
-      page.drawText(subtotals.size > 1 ? `TOTAL ${currency}:` : "TOTAL:", { x: totalLabelX, y: totalY, size: 10, font: bold, color: HEADER_INK });
-      page.drawText(money(amount, currency), { x: MARGIN + 465, y: totalY, size: 10, font: bold, color: HEADER_INK });
+      const totalLabel = subtotals.size > 1 ? `TOTAL ${currency}:` : "TOTAL:";
+      page.drawText(totalLabel, { x: totalLabelX, y: totalY, size: 10, font: bold, color: HEADER_INK });
+      cell(money(amount, currency), totalRight, totalRight - totalLabelX - textWidth(bold, totalLabel, 10) - 10, totalY, bold, HEADER_INK);
       totalY -= 14;
     }
     y -= totalBoxH + 12;
@@ -379,7 +405,7 @@ export async function projectPdf(
     const labelX = MARGIN + 8;
     const statusText =
       step.status === "completado" ? "Completado" : step.status === "en_proceso" ? "En proceso" : "Pendiente";
-    const statusWidth = regular.widthOfTextAtSize(statusText, 9);
+    const statusWidth = textWidth(regular, statusText, 9);
     const labelWidth = PAGE_W - MARGIN - 74 - labelX - 12;
     const fittedLabel = fitText(bold, clean(`${index + 1}. ${step.label}`), 9, labelWidth, 6);
     page.drawText(fittedLabel.text, {
@@ -403,10 +429,13 @@ export async function projectPdf(
         const text = formatFieldValue(field, step.data[field.key]);
         if (!text) continue;
         checkPage(30);
-        page.drawText(clean(field.label), { x: MARGIN + 8, y, size: 8, font: bold, color: GRAY });
-        y -= 11;
-        for (const l of wrapText(text, regular, 9, CONTENT_W - 24)) {
-          page.drawText(clean(l), { x: MARGIN + 8, y, size: 9, font: regular, color: DARK });
+        for (const l of wrapText(field.label, bold, 8, CONTENT_W - 24)) {
+          page.drawText(l, { x: MARGIN + 8, y, size: 8, font: bold, color: GRAY });
+          y -= 11;
+        }
+        for (const l of wrapParagraphs(text, regular, 9, CONTENT_W - 24)) {
+          checkPage(12);
+          page.drawText(l, { x: MARGIN + 8, y, size: 9, font: regular, color: DARK });
           y -= 12;
         }
         y -= 3;
@@ -444,10 +473,13 @@ export async function projectPdf(
       const description = task.description?.trim();
       const titleLines = wrapText(task.title, bold, 10, CONTENT_W - 12);
       const metadataLines = metadata ? wrapText(metadata, regular, 8, CONTENT_W - 12) : [];
-      const descriptionLines = description ? wrapText(description, regular, 9, CONTENT_W - 24) : [];
-      const required =
+      const descriptionLines = description ? wrapParagraphs(description, regular, 9, CONTENT_W - 24) : [];
+      // Una tarea más larga que media hoja no se reserva entera: dejaría un hueco.
+      const required = Math.min(
         titleLines.length * 14 + 16 + metadataLines.length * 12 +
-        (description ? 12 + descriptionLines.length * 13 : 0) + 12;
+          (description ? 12 + descriptionLines.length * 13 : 0) + 12,
+        (PAGE_H - MARGIN * 2) / 2
+      );
 
       // Reservar el bloque antes de empezarlo; las líneas extensas siguen
       // verificando el espacio individualmente y pueden continuar en otra página.
@@ -496,14 +528,7 @@ export async function projectPdf(
     if (bs.address) parts.push(bs.address);
     if (bs.website) parts.push(bs.website);
     if (parts.length) {
-      const footer = fitText(regular, clean(parts.join("   |   ")), 8, PAGE_W - MARGIN * 2 - 100, 5.5);
-      p.drawText(footer.text, {
-        x: MARGIN,
-        y: 30,
-        size: footer.size,
-        font: regular,
-        color: GRAY,
-      });
+      drawFooterInfo(p, regular, parts.join("   |   "), { x: MARGIN, y: 30, maxWidth: CONTENT_W - 100, color: GRAY });
     }
     p.drawText(`${project.code}  ·  ${i + 1} / ${pages.length}`, {
       x: PAGE_W - MARGIN - 90,

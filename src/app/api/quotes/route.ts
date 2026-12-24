@@ -3,6 +3,7 @@ import { advisorId, contactExists } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, intParam, parseBody, withPermission } from "@/lib/api";
 import { listQuotes, createQuote, listQuotesForProjectLink } from "@/server/quotes/service";
+import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,14 @@ export const POST = withPermission("quotes:access", async (session, req: Request
   if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
     return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
   }
+
+  // Una partida del inventario conserva el nombre de su ficha, mida lo que mida.
+  const tooLong = textOverLimit([
+    ...body.data.items.filter((item) => !item.productId).map((item) => ({ label: "El nombre de la partida", value: item.name, max: PDF_TEXT_LIMITS.itemName })),
+    { label: "Notas", value: body.data.notes, max: PDF_TEXT_LIMITS.quoteNotes },
+    { label: "Condiciones de pago", value: body.data.paymentConditions, max: PDF_TEXT_LIMITS.quotePaymentConditions },
+  ]);
+  if (tooLong) return apiError(422, "text_too_long", tooLong);
 
   let id: string;
   try {
