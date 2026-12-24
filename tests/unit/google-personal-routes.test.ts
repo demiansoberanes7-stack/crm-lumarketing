@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   session: vi.fn(),
   agendaEnabled: vi.fn(),
   peekGoogleCredentials: vi.fn(),
-  getBusinessGoogleCredentials: vi.fn(),
+  resolveGoogleApp: vi.fn(),
   setGoogleTasksSync: vi.fn(),
   deleteGoogleCredentials: vi.fn(),
   startGoogleOAuth: vi.fn(),
@@ -40,9 +40,11 @@ vi.mock("@/server/agenda/flag", async (importOriginal) => ({
 }));
 vi.mock("@/server/agenda/connectors/google-credentials", () => ({
   peekGoogleCredentials: mocks.peekGoogleCredentials,
-  getBusinessGoogleCredentials: mocks.getBusinessGoogleCredentials,
   setGoogleTasksSync: mocks.setGoogleTasksSync,
   deleteGoogleCredentials: mocks.deleteGoogleCredentials,
+}));
+vi.mock("@/server/agenda/google-app", () => ({
+  resolveGoogleApp: mocks.resolveGoogleApp,
 }));
 vi.mock("@/server/agenda/google-oauth", () => ({
   startGoogleOAuth: mocks.startGoogleOAuth,
@@ -80,7 +82,7 @@ beforeEach(() => {
   mocks.session.mockResolvedValue(MEMBER as never);
   mocks.agendaEnabled.mockReturnValue(true);
   mocks.peekGoogleCredentials.mockResolvedValue(null as never);
-  mocks.getBusinessGoogleCredentials.mockResolvedValue(null as never);
+  mocks.resolveGoogleApp.mockResolvedValue(null as never);
   mocks.setGoogleTasksSync.mockResolvedValue(undefined);
   mocks.deleteGoogleCredentials.mockResolvedValue(undefined);
   mocks.startGoogleOAuth.mockResolvedValue("https://oauth.test/auth?state=xyz");
@@ -88,17 +90,17 @@ beforeEach(() => {
 });
 
 describe("leer la propia conexión", () => {
-  it("enseña la fila personal exacta, aunque la del negocio sí esté conectada", async () => {
-    mocks.getBusinessGoogleCredentials.mockResolvedValue({
-      status: "connected",
-      calendarId: "primary",
+  it("enseña la fila personal exacta, aunque ya se pueda conectar", async () => {
+    mocks.resolveGoogleApp.mockResolvedValue({
+      clientId: "app",
+      clientSecret: "sec",
     } as never);
 
     const res = await GET();
     expect(await res.json()).toEqual({
       connection: null,
       syncTasks: false,
-      businessConnected: true,
+      canConnect: true,
     });
     // `peek` y no la cascada: la tarjeta no puede decir «conectado» por merced
     // del calendario de la empresa.
@@ -112,7 +114,7 @@ describe("leer la propia conexión", () => {
     expect(body).toEqual({
       connection: { status: "connected", calendarId: "ana@correo.test" },
       syncTasks: true,
-      businessConnected: false,
+      canConnect: false,
     });
     expect(JSON.stringify(body)).not.toContain("clientSecret");
     expect(JSON.stringify(body)).not.toContain("secretLast4");
@@ -186,18 +188,16 @@ describe("desconectar", () => {
 });
 
 describe("pedir el consentimiento a Google", () => {
-  it("sin Google del negocio conectado, un miembro no tiene a quién pedirle el permiso", async () => {
+  it("sin app de Google configurada, un miembro no tiene a quién pedirle el permiso", async () => {
     const res = await startRoute(startRequest());
     expect(res.status).toBe(409);
     expect(mocks.startGoogleOAuth).not.toHaveBeenCalled();
   });
 
-  it("el estado se inicia a nombre de la sesión, con las credenciales del negocio", async () => {
-    mocks.getBusinessGoogleCredentials.mockResolvedValue({
-      status: "connected",
+  it("el estado se inicia a nombre de la sesión, con la app de la instancia", async () => {
+    mocks.resolveGoogleApp.mockResolvedValue({
       clientId: "app.apps.googleusercontent.com",
-      clientSecret: "secreto-del-negocio",
-      calendarId: "primary",
+      clientSecret: "secreto-de-la-app",
     } as never);
 
     const res = await startRoute(startRequest({ calendarId: "ana@correo.test" }));
@@ -205,18 +205,16 @@ describe("pedir el consentimiento a Google", () => {
     expect(mocks.startGoogleOAuth).toHaveBeenCalledWith({
       organizationId: "org_1",
       clientId: "app.apps.googleusercontent.com",
-      clientSecret: "secreto-del-negocio",
+      clientSecret: "secreto-de-la-app",
       calendarId: "ana@correo.test",
       userId: "usr_a",
     });
   });
 
   it("el body no puede elegir negocio ni usuario", async () => {
-    mocks.getBusinessGoogleCredentials.mockResolvedValue({
-      status: "connected",
+    mocks.resolveGoogleApp.mockResolvedValue({
       clientId: "app.apps.googleusercontent.com",
-      clientSecret: "secreto-del-negocio",
-      calendarId: "primary",
+      clientSecret: "secreto-de-la-app",
     } as never);
 
     await startRoute(startRequest({ userId: "usr_b", organizationId: "org_9" }));
@@ -225,12 +223,20 @@ describe("pedir el consentimiento a Google", () => {
     );
   });
 
+  it("volver a conectar conserva SU calendario", async () => {
+    mocks.resolveGoogleApp.mockResolvedValue({ clientId: "app", clientSecret: "sec" } as never);
+    mocks.peekGoogleCredentials.mockResolvedValue(personal as never);
+
+    await startRoute(startRequest());
+    expect(mocks.startGoogleOAuth).toHaveBeenCalledWith(
+      expect.objectContaining({ calendarId: "ana@correo.test" })
+    );
+  });
+
   it("sin calendarId propio, se pide el primario", async () => {
-    mocks.getBusinessGoogleCredentials.mockResolvedValue({
-      status: "connected",
+    mocks.resolveGoogleApp.mockResolvedValue({
       clientId: "app",
       clientSecret: "sec",
-      calendarId: "primary",
     } as never);
 
     await startRoute(startRequest());

@@ -1,16 +1,12 @@
 import { z } from "zod";
 import { apiError, parseBody, withOwner } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
-import { googleConnector } from "@/server/agenda/connectors/google";
 import {
   deleteGoogleCredentials,
   getBusinessGoogleCredentials,
-  saveGoogleCredentials,
-  secretLast4,
   setGoogleTasksSync,
 } from "@/server/agenda/connectors/google-credentials";
-import { googleOAuthRedirectUri } from "@/server/agenda/google-oauth";
-import { syncPendingBookings } from "@/server/agenda/bookings-sync";
+import { getInstanceGoogleApp } from "@/server/agenda/google-app";
 import { syncPendingTasks } from "@/server/agenda/tasks-sync";
 
 export const dynamic = "force-dynamic";
@@ -24,74 +20,22 @@ export const dynamic = "force-dynamic";
  * y jamás se escribe desde aquí —por eso ninguna ruta de esta ficha acepta un
  * `userId` venido del body.
  *
- * Los secretos entran y no vuelven a salir.
+ * Conectar es siempre autorizar en Google (`oauth/start`): aquí no se escriben
+ * credenciales a mano y ningún secreto sale hacia el navegador.
  */
 
 export const GET = withOwner(async (session) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
-  const creds = await getBusinessGoogleCredentials(session.organizationId);
-  if (!creds)
-    return Response.json({
-      connection: null,
-      syncTasks: false,
-      redirectUri: googleOAuthRedirectUri(),
-    });
+  const [creds, app] = await Promise.all([
+    getBusinessGoogleCredentials(session.organizationId),
+    getInstanceGoogleApp(),
+  ]);
   return Response.json({
-    connection: {
-      status: creds.status,
-      secretLast4: secretLast4(creds.clientSecret),
-      fields: { clientId: creds.clientId, calendarId: creds.calendarId },
-    },
-    syncTasks: creds.syncTasks,
-    redirectUri: googleOAuthRedirectUri(),
-  });
-});
-
-const credsSchema = z.object({
-  clientId: z.string().trim().min(1),
-  clientSecret: z.string().trim().min(1),
-  refreshToken: z.string().trim().min(1),
-  calendarId: z.string().trim().optional(),
-});
-
-export const PUT = withOwner(async (session, req: Request) => {
-  if (!agendaEnabled()) return agendaDisabledResponse();
-  const body = await parseBody(req, credsSchema);
-  if (!body.ok) return body.response;
-
-  const calendarId = body.data.calendarId?.trim() || "primary";
-  const check = await googleConnector.testConnection({
-    ...body.data,
-    calendarId,
-    status: "connected",
-  });
-  if (!check.ok) return apiError(422, "google_invalid", check.error);
-
-  await saveGoogleCredentials({
-    organizationId: session.organizationId,
-    ...body.data,
-    calendarId,
-  });
-
-  // Credenciales nuevas con el interruptor ya encendido: las tareas que
-  // quedaron sin evento durante el corte se crean ahora. Las citas van detrás
-  // por el mismo motivo —quien pega el token a mano espera ver SU agenda, no
-  // solo las tareas— y con la misma regla: un fallo de Google no puede devolver
-  // 500 de una operación que ya se guardó.
-  const backfilled = await syncPendingTasks(session.organizationId);
-  const bookings = await syncPendingBookings(session.organizationId).catch(() => ({
-    synced: 0,
-    failed: 0,
-  }));
-
-  return Response.json({
-    connection: {
-      status: "connected",
-      secretLast4: secretLast4(body.data.clientSecret),
-      fields: { clientId: body.data.clientId, calendarId },
-    },
-    backfilled,
-    bookings,
+    connection: creds && { status: creds.status, calendarId: creds.calendarId },
+    syncTasks: creds?.syncTasks ?? false,
+    // Un negocio que conectó con su propia app puede renovar el permiso con ella
+    // aunque la instancia todavía no tenga la suya.
+    canConnect: Boolean(app ?? creds),
   });
 });
 
@@ -106,8 +50,7 @@ const syncSchema = z.object({ syncTasks: z.boolean() });
 
 /**
  * Enciende o apaga la sincronización de Pendientes y tareas de proyecto.
- * Va aparte del PUT de credenciales: quien ya conectó no debe volver a pegar
- * secretos solo por mover un interruptor.
+ * Quien ya conectó no debe volver a autorizar solo por mover un interruptor.
  */
 export const PATCH = withOwner(async (session, req: Request) => {
   if (!agendaEnabled()) return agendaDisabledResponse();

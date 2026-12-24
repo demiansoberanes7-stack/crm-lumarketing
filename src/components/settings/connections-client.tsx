@@ -87,7 +87,7 @@ const DATA_CONNECTIONS = [
     name: "Google Calendar",
     href: "/settings/google",
     detail:
-      "App de Google Cloud del negocio para agendar citas en su calendario. Cada persona puede enlazar además el suyo, para sus tareas.",
+      "Conecta la cuenta de Google del negocio para recibir las citas en su calendario. Cada persona puede enlazar además el suyo, para sus tareas.",
     activationSetting: "AGENDA=on",
     hint: null,
     account: (s: ConnectionsStatus) => s.calendar_id,

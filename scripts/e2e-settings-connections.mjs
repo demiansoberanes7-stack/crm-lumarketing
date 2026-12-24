@@ -46,23 +46,18 @@ try {
   console.log("OK: WhatsApp abre Zernio, rechaza key inválida, guarda y persiste la conexión");
 
   await page.goto("/settings/google");
-  await page.getByRole("heading", { name: "Conectar Google Calendar + Meet", exact: true }).waitFor();
-  await page.getByLabel("Client ID", { exact: true }).fill("settings.apps.googleusercontent.com");
-  await page.getByLabel("Client Secret", { exact: true }).fill("google-local-secret");
-  await page.getByLabel("Refresh token", { exact: true }).fill("refresh-invalid");
-  await page.locator("#google-calendarId").fill("primary");
-  assert.equal((await submit("Conectar", "/api/settings/google", "PUT")).status(), 422);
-  assert.equal((await (await context.request.get("/api/settings/google")).json()).connection, null);
-  await page.getByLabel("Refresh token", { exact: true }).fill("refresh-valid");
+  await page.getByLabel("ID de cliente").fill("settings.apps.googleusercontent.com");
+  await page.getByLabel("Secreto del cliente").fill("google-invalid");
+  assert.equal((await submit("Guardar", "/api/settings/google/app", "PUT")).status(), 422);
+  await page.getByLabel("Secreto del cliente").fill("google-local-secret");
+  assert((await submit("Guardar", "/api/settings/google/app", "PUT")).ok());
+  await page.getByRole("button", { name: "Conectar con Google", exact: true }).click();
+  await page.getByText("Google Calendar del negocio conectado", { exact: true }).waitFor();
   assert((await submit("Probar", "/api/settings/google/test", "POST")).ok());
-  assert((await submit("Conectar", "/api/settings/google", "PUT")).ok());
-  await page.getByText("Google Calendar + Meet conectado", { exact: true }).waitFor();
   await page.reload();
-  await page.getByRole("button", { name: "Actualizar", exact: true }).waitFor();
-  assert.equal(await page.getByLabel("Client ID", { exact: true }).inputValue(), "settings.apps.googleusercontent.com");
-  assert.equal(await page.getByLabel("Client Secret", { exact: true }).inputValue(), "");
-  assert.equal(await page.getByLabel("Refresh token", { exact: true }).inputValue(), "");
-  console.log("OK: Google Calendar accesible, validación real contra mock y credenciales persistidas sin exponer secretos");
+  await page.getByRole("button", { name: "Cambiar de cuenta", exact: true }).waitFor();
+  assert(!(await page.content()).includes("google-local-secret"));
+  console.log("OK: la app de Google se valida una vez, el botón conecta y ningún secreto vuelve al navegador");
 
   await page.goto("/settings/messenger");
   await page.getByRole("button", { name: "Zernio (API unificada)", exact: true }).click();
