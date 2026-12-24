@@ -1,7 +1,8 @@
 import { and, desc, eq, getTableColumns, inArray, isNull, isNotNull, lt, or, sql } from "drizzle-orm";
 import { CONTACT_TYPES } from "@/lib/contact-type-labels";
 import { z } from "zod";
-import { parseBody, withPermission } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
+import { contactExists } from "@/server/auth/advisor-scope";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
@@ -301,6 +302,10 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
   });
   if (!result.ok) {
     const status = result.code === "duplicate" ? 409 : 422;
+    // El teléfono puede ser de la cartera de otro asesor: se avisa sin decir de quién es.
+    if (result.contact && !(await contactExists(session, result.contact.id))) {
+      return apiError(status, result.code, "Ese teléfono ya está registrado con otra persona del equipo. Pide a administración que te asigne el contacto.");
+    }
     return Response.json(
       {
         error: { code: result.code, message: result.message },
