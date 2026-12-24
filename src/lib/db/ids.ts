@@ -90,6 +90,7 @@ const prefixes = {
   freeFlyer: "ffl",
   freeFlyerPhoto: "fph",
   spreadsheet: "sht",
+  voiceTranscription: "vtr",
   advisorCatalogConfig: "accfg",
   catalogEmbedBinding: "ceb",
   landingTheme: "lth",

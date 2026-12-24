@@ -19,6 +19,8 @@ export type SseEvent =
         error?: string | null;
       };
     }
+  /** El mensaje ya mostrado cambió de contenido (p. ej. terminó su transcripción). */
+  | { type: "message.updated"; data: { conversationId: string; message: unknown } }
   | { type: "conversation.updated"; data: { conversation: unknown } }
   | { type: "conversation.deleted"; data: { conversationIds: string[] } }
   /** 015 — algo cambió en la agenda: la pantalla de Citas se refresca sola. */

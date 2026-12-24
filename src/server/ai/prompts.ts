@@ -1,3 +1,4 @@
+import { VOICE_PROMPT } from "@/server/voice/notes";
 import type { schema } from "@/lib/db";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { WEEKDAYS, type WeekdayKey } from "@/lib/time/slots";
@@ -127,6 +128,8 @@ export function buildAgentSystemPrompt(input: {
    * chat de Messenger) empuja al modelo a prometer cosas del canal equivocado.
    */
   channel?: Channel;
+  /** El historial trae notas de voz: añade cómo leerlas. */
+  voiceNotes?: boolean;
 }): string {
   const { profile } = input;
   const stageNames = input.stages.map((s) => s.name).join(" | ");
@@ -286,6 +289,7 @@ export function buildAgentSystemPrompt(input: {
     input.catalog.length > 0
       ? `CATÁLOGO DE PRODUCTOS (precios ya expresados en pesos; "Inventario: consultar" = sin control de stock):\n${renderCatalog(input.catalog, CATALOG_PROMPT_LIMIT, rules.sendProductQuotes)}`
       : null,
+    input.voiceNotes ? VOICE_PROMPT : null,
     `Etapas del pipeline disponibles: ${stageNames}`,
     [...actionLines, ...(configuredRules.length ? ["Reglas configuradas:", ...configuredRules] : []), ...agendaRules, "JSON puro, sin markdown ni texto adicional."].join("\n"),
   ]

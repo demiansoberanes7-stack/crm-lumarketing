@@ -5,6 +5,7 @@ import { newId } from "@/lib/db/ids";
 import { currentDiagnosticCorrelationId, withDiagnosticCorrelation } from "@/server/diagnostics/context";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { runAgentTurn } from "@/server/ai/pipeline";
+import { hasPendingVoice, noVoicePendingForTurn } from "@/server/voice/queue";
 import { beat } from "@/server/worker-health";
 
 const POLL_MS = 1_000;
@@ -98,7 +99,8 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
     }
     const db = getDb();
     const [candidate] = await db.select().from(schema.agentTurn)
-      .where(and(eq(schema.agentTurn.status, "queued"), lte(schema.agentTurn.runAt, now)))
+      // Un turno espera a que terminen las notas de voz de su conversación.
+      .where(and(eq(schema.agentTurn.status, "queued"), lte(schema.agentTurn.runAt, now), noVoicePendingForTurn()))
       .orderBy(asc(schema.agentTurn.runAt))
       .limit(1);
     if (!candidate) return;
@@ -139,7 +141,10 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
     }
 
     // Lo último que el turno va a leer: solo lo que llegue después pide otro.
-    const seen = await latestInboundId(claimed.organizationId, claimed.conversationId);
+    // Un audio que entró justo al reclamar aún no se puede leer: no cuenta.
+    const seen = await hasPendingVoice(claimed.organizationId, claimed.conversationId)
+      ? null
+      : await latestInboundId(claimed.organizationId, claimed.conversationId);
     await withDiagnosticCorrelation(
       async () => runAgentTurn(claimed.conversationId),
       claimed.correlationId ?? claimed.id

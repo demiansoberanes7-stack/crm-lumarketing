@@ -8,6 +8,8 @@ import { writeOptimizedWebp } from "@/server/media-optimization";
 import { graphRequest, MetaApiError } from "@/lib/meta/client";
 import { getWhatsappZernio } from "./zernio-credentials";
 import { ZERNIO_BASE } from "@/server/zernio";
+import { detectAudioFormat } from "@/server/voice/audio-format";
+import { downloadZernioInboxAudio, ZERNIO_INBOX_PROVIDER } from "@/server/voice/zernio-media";
 import {
   getCredentialsByOrg,
   type Credentials,
@@ -206,10 +208,15 @@ export async function ensureAssetAvailable(
   const asset = rows[0];
   if (!asset || asset.organizationId !== organizationId) return null;
   if (asset.fetchStatus === "available") return asset;
-  if (!asset.waMediaId) return null; // location/contacts no tienen binario
+  const fromInbox = asset.provider === ZERNIO_INBOX_PROVIDER;
+  if (!asset.waMediaId && !fromInbox) return null; // location/contacts no tienen binario
 
   try {
     const { data, mimeType, fileSize } = await (async () => {
+      if (fromInbox) {
+        const audio = await downloadZernioInboxAudio(organizationId, asset.providerAccount, asset.providerRef);
+        return { ...audio, fileSize: audio.data.byteLength };
+      }
       if (asset.waMediaId!.startsWith("zernio:")) {
         const [, accountId, mediaId] = asset.waMediaId!.split(":");
         const creds = await getWhatsappZernio(organizationId);
@@ -232,12 +239,15 @@ export async function ensureAssetAvailable(
       if (!creds) throw new MediaFetchError("WhatsApp no configurado");
       return downloadGraphMedia(creds.token, asset.waMediaId!);
     })();
+    // Las redes entregan notas de voz como `video/mp4`; con el tipo real el
+    // navegador las reproduce y el proveedor de transcripción las acepta.
+    const audioMime = asset.kind === "audio" ? detectAudioFormat(data)?.mimeType : undefined;
     const storagePath = await saveMediaFile(organizationId, assetId, data, mimeType);
     await db
       .update(schema.mediaAsset)
       .set({
         storagePath,
-        mimeType: asset.mimeType ?? mimeType,
+        mimeType: audioMime ?? asset.mimeType ?? mimeType,
         fileSize,
         fetchStatus: "available",
         fetchError: null,

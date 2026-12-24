@@ -38,6 +38,9 @@ export async function register(): Promise<void> {
     await cleanupOrphanRuns();
     const { startAgentTurnWorker } = await import("./server/ai/queue");
     await start("worker IA", startAgentTurnWorker, "agente");
+    const { startVoiceWorker } = await import("./server/voice/queue");
+    const { isTranscriptionEnabled } = await import("./lib/env");
+    await start("worker de notas de voz", startVoiceWorker, isTranscriptionEnabled() ? "voz" : undefined);
     // Eventos autenticados ya confirmados al proveedor: recupera pendientes tras
     // reinicios y los reclama desde PostgreSQL sin una cola externa.
     const { startInboundWebhookWorker } = await import("./server/webhooks/inbound-queue");

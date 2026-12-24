@@ -4,6 +4,7 @@ import { isChannelEnabled } from "@/server/channels/enabled";
 import { ingestZernioCommentWebhook } from "@/server/comments/sync";
 import { FB_PREFIX } from "@/server/inbox/identity";
 import { ingestInboundMessage } from "@/server/inbox/ingest";
+import { zernioAudioMedia } from "@/server/voice/zernio-media";
 import {
   getMessengerCredentialsByAccountRef,
   getMessengerCredentialsByPageId,
@@ -44,6 +45,8 @@ export type MessengerInbound = {
   profileName: string | null;
   /** Hilo en la plataforma de origen: hace falta para responder por Zernio. */
   threadRef: string | null;
+  /** Nota de voz descargable; solo por Zernio. */
+  media?: ReturnType<typeof zernioAudioMedia>;
 };
 
 type MetaPagePayload = {
@@ -174,6 +177,7 @@ export function normalizeZernioEvent(payload: unknown): MessengerInbound[] {
       // Opaco por contrato: se guarda tal cual y no se parsea. Es lo que hace
       // falta para responder por Zernio.
       threadRef: evt.message?.conversationId ?? null,
+      ...(type === "audio" ? { media: zernioAudioMedia("messenger", accountRef, evt.message) } : {}),
     },
   ];
 }
@@ -319,6 +323,7 @@ async function ingestAll(
         waMessageId: `fb_${evt.messageId}`,
         type: evt.type,
         text: evt.text,
+        media: evt.media ?? null,
         timestamp: evt.timestamp,
         threadRef: evt.threadRef,
       });
