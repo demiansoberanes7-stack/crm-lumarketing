@@ -1632,3 +1632,13 @@ body.theme-dark .contact-details a {
   object-fit: contain;
   border-radius: 4px;
 }
+
+/* `hidden` manda sobre los `display` de clase (botón de WhatsApp, redes). */
+[hidden] {
+  display: none !important;
+}
+
+/* La foto llega con el catálogo: hasta entonces no se pinta el icono de imagen rota. */
+.watsi-hero-img:not([src]) {
+  visibility: hidden;
+}
