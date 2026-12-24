@@ -50,8 +50,8 @@ export function FreeFlyerEditor({ initial, onSaved, onClose }: {
     void run(async () => {
       const form = new FormData();
       form.set("file", file);
-      const { id: photo, shape: photoShape } = await request<{ id: string; shape: FreeFlyer["photoShape"] }>("/api/volantes/photos", "POST", form);
-      change(() => ({ photo, photoShape }));
+      const { id: photo } = await request<{ id: string }>("/api/volantes/photos", "POST", form);
+      change(() => ({ photo }));
       return "Foto agregada.";
     });
   }
@@ -87,7 +87,7 @@ export function FreeFlyerEditor({ initial, onSaved, onClose }: {
       <div className="flex items-center gap-3">
         {design.photo && <>
           {/* eslint-disable-next-line @next/next/no-img-element -- foto privada servida con sesión; el optimizador no la puede leer. */}
-          <img src={freeFlyerPhotoUrl(design.photo)} alt="Foto del volante" className="h-16 w-auto max-w-28 rounded-md border" />
+          <img src={freeFlyerPhotoUrl(design.photo)} alt="Foto del volante" className="h-16 w-24 rounded-md border object-cover" />
         </>}
         <label className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border-strong px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring ${busy ? "pointer-events-none opacity-50" : "hover:border-foreground"}`}>
           <ImagePlus className="h-4 w-4" /> {design.photo ? "Cambiar foto" : "Subir foto"}
@@ -95,11 +95,7 @@ export function FreeFlyerEditor({ initial, onSaved, onClose }: {
         </label>
         {design.photo && <Button size="sm" variant="ghost" onClick={() => change(() => ({ photo: null }))} disabled={busy}><Trash2 className="h-3.5 w-3.5" /> Quitar</Button>}
       </div>
-      {design.photo && <div className="space-y-1"><Label htmlFor="flyer-photoShape" className="text-xs">Formato de la foto</Label>
-        <select id="flyer-photoShape" value={design.photoShape} disabled={busy} onChange={(event) => { const photoShape = event.target.value as FreeFlyer["photoShape"]; change(() => ({ photoShape })); }} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
-          <option value="square">Cuadrada (1080 × 1080)</option><option value="wide">Horizontal, a todo lo ancho</option>
-        </select></div>}
-      <p className="text-xs text-muted-foreground">{design.photo && design.photoShape === "square" ? "La foto crece o se reduce según el espacio que deje el texto." : "Una foto por volante. Sin foto, el texto usa ese espacio."}</p>
+      <p className="text-xs text-muted-foreground">Una foto por volante. Sin foto, el texto usa ese espacio.</p>
     </section>
     <section className="space-y-3">
       <h3 className={heading}>Contenido</h3>
