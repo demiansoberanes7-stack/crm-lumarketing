@@ -37,7 +37,7 @@ const escrituras: Record<string, unknown>[] = [];
 
 function thenableChain(rows: unknown[]) {
   const chain: Record<string, unknown> = {};
-  for (const method of ["from", "where", "limit", "orderBy"]) {
+  for (const method of ["from", "where", "limit", "orderBy", "for"]) {
     chain[method] = () => chain;
   }
   (chain as { then: unknown }).then = (resolve: (value: unknown) => void) =>
@@ -54,6 +54,7 @@ const db = {
     },
   }),
   insert: () => ({ values: () => Promise.resolve(undefined) }),
+  transaction: (run: (tx: unknown) => Promise<unknown>): Promise<unknown> => run(db),
 };
 
 /** La fila de `organization` como la guarda Better Auth: metadata en JSON. */

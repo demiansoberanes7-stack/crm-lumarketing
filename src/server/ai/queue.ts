@@ -8,10 +8,15 @@ import { runAgentTurn } from "@/server/ai/pipeline";
 
 const POLL_MS = 1_000;
 const LEASE_MS = 5 * 60_000;
+const RECOVERY_MS = 60_000;
+/** Un turno que lleva media hora fallando se da por perdido: no se reintenta para siempre. */
+const GIVE_UP_ATTEMPTS = 8;
+const GIVE_UP_MS = 30 * 60_000;
 
 const workerState = globalThis as typeof globalThis & {
   __agentTurnPoll?: ReturnType<typeof setInterval>;
   __agentTurnTick?: boolean;
+  __agentTurnRecoveredAt?: number;
 };
 
 function isUniqueViolation(error: unknown): boolean {
@@ -82,12 +87,23 @@ async function runAgentTurnWorkerOnce(now = new Date()): Promise<void> {
   let claimedId: string | null = null;
   let attempts = 1;
   try {
+    // Un reinicio a medio turno lo deja en `running`; mientras siga así, el
+    // índice único impide encolar otro y esa conversación se queda muda. Se
+    // rescata en cuanto vence su plazo, no solo en el siguiente arranque.
+    if (Date.now() - (workerState.__agentTurnRecoveredAt ?? 0) >= RECOVERY_MS) {
+      workerState.__agentTurnRecoveredAt = Date.now();
+      await recoverPendingAgentTurns(now);
+    }
     const db = getDb();
     const [candidate] = await db.select().from(schema.agentTurn)
       .where(and(eq(schema.agentTurn.status, "queued"), lte(schema.agentTurn.runAt, now)))
       .orderBy(asc(schema.agentTurn.runAt))
       .limit(1);
     if (!candidate) return;
+    if (candidate.attempts >= GIVE_UP_ATTEMPTS && now.getTime() - candidate.createdAt.getTime() >= GIVE_UP_MS) {
+      await finishAgentTurn(candidate.id, "failed");
+      return;
+    }
     const [claimed] = await db.update(schema.agentTurn)
       .set({
         status: "running",
@@ -190,6 +206,11 @@ async function finishAgentTurn(id: string, status: "completed" | "failed"): Prom
   }).where(eq(schema.agentTurn.id, id));
 }
 
+/** El sondeo nunca lanza: sin base, ni siquiera se puede anotar el fallo del turno. */
+function tick(): void {
+  void runAgentTurnWorkerOnce().catch((error) => console.error("[agente] falló el ciclo de turnos:", error));
+}
+
 export function agentTurnWorkerReady(): boolean {
   return Boolean(workerState.__agentTurnPoll);
 }
@@ -197,8 +218,8 @@ export function agentTurnWorkerReady(): boolean {
 export async function startAgentTurnWorker(): Promise<void> {
   if (workerState.__agentTurnPoll) return;
   await recoverPendingAgentTurns();
-  void runAgentTurnWorkerOnce();
-  workerState.__agentTurnPoll = setInterval(() => void runAgentTurnWorkerOnce(), POLL_MS);
+  tick();
+  workerState.__agentTurnPoll = setInterval(tick, POLL_MS);
   workerState.__agentTurnPoll.unref?.();
 }
 

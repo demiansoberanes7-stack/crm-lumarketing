@@ -1,6 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import {
+  parseOrganizationMetadata,
+  readOrganizationMetadata,
+  updateOrganizationMetadata,
+} from "@/server/organization-metadata";
 import { normalizeWebchatSettings, type WebchatSettings } from "@/lib/webchat";
 
 /**
@@ -22,18 +26,6 @@ export function resetWebchatKeyCache(): void {
   keyCache = null;
 }
 
-function parseMetadata(metadata: string | null): Record<string, unknown> {
-  if (!metadata) return {};
-  try {
-    const parsed = JSON.parse(metadata) as unknown;
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
 export function newWebchatKey(): string {
   return `wc_${randomBytes(12).toString("hex")}`;
 }
@@ -51,33 +43,23 @@ export function ensureWebchatKey(settings: WebchatSettings): WebchatSettings {
 export async function getWebchatSettings(
   organizationId: string
 ): Promise<WebchatSettings> {
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  const meta = parseMetadata(rows[0]?.metadata ?? null);
-  return normalizeWebchatSettings(meta.webchat);
+  return normalizeWebchatSettings((await readOrganizationMetadata(organizationId))?.webchat);
 }
 
 export async function saveWebchatSettings(
   organizationId: string,
   settings: WebchatSettings
 ): Promise<WebchatSettings> {
-  const db = getDb();
-  const rows = await db
-    .select({ metadata: schema.organization.metadata })
-    .from(schema.organization)
-    .where(eq(schema.organization.id, organizationId))
-    .limit(1);
-  const meta = parseMetadata(rows[0]?.metadata ?? null);
-  const normalized = ensureWebchatKey(normalizeWebchatSettings(settings));
-  meta.webchat = normalized;
-  await db
-    .update(schema.organization)
-    .set({ metadata: JSON.stringify(meta) })
-    .where(eq(schema.organization.id, organizationId));
+  const normalized = await updateOrganizationMetadata(organizationId, (meta) => {
+    // Si otro guardado simultáneo ya generó la llave, se respeta esa.
+    const current = normalizeWebchatSettings(meta.webchat);
+    const incoming = normalizeWebchatSettings(settings);
+    const next = ensureWebchatKey(
+      incoming.publicKey ? incoming : { ...incoming, publicKey: current.publicKey }
+    );
+    meta.webchat = next;
+    return next;
+  });
   keyCache = null;
   return normalized;
 }
@@ -90,7 +72,7 @@ async function webchatIndex(): Promise<Map<string, string>> {
   const index = new Map<string, string>();
   for (const row of rows) {
     const settings = normalizeWebchatSettings(
-      parseMetadata(row.metadata).webchat
+      parseOrganizationMetadata(row.metadata).webchat
     );
     if (settings.publicKey) index.set(settings.publicKey, row.id);
   }

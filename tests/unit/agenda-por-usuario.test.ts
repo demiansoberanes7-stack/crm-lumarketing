@@ -45,15 +45,15 @@ const captured: { values?: Record<string, unknown>; conflict?: unknown } = {};
 
 function chain() {
   const c: Record<string, unknown> = {};
-  for (const m of ["from", "where", "orderBy", "leftJoin"]) c[m] = () => c;
-  c.limit = () => Promise.resolve(rows);
+  for (const m of ["from", "where", "orderBy", "leftJoin", "limit", "for"]) c[m] = () => c;
   // `getSettings` ya no hace `limit(1)`: espera dos filas como mucho y elige.
   c.then = (fn: (v: unknown) => unknown) => Promise.resolve(rows).then(fn);
   return c;
 }
 
-vi.mock("@/lib/db", () => ({
-  getDb: () => ({
+vi.mock("@/lib/db", () => {
+  const db = {
+    transaction: (run: (tx: unknown) => unknown) => run(db),
     select: () => chain(),
     update: () => ({
       set: () => ({ where: () => Promise.resolve() }),
@@ -69,8 +69,8 @@ vi.mock("@/lib/db", () => ({
         };
       },
     }),
-  }),
-  schema: {
+  };
+  return { getDb: () => db, schema: {
     organization: {
       id: "id",
       metadata: "metadata",
@@ -79,8 +79,8 @@ vi.mock("@/lib/db", () => ({
       organizationId: "organization_id",
       userId: "user_id",
     },
-  },
-}));
+  } };
+});
 
 function expectBusiness(s: Awaited<ReturnType<typeof import("@/server/agenda/settings").getSettings>>) {
   expect(s.slotMinutes).toBe(45);

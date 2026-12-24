@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 let ready: Promise<void> | null = null;
 
 export function ensurePropertyOffersSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb() as ReturnType<typeof getDb> & { execute?: (query: ReturnType<typeof sql>) => Promise<unknown> };

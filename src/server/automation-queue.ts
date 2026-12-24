@@ -110,9 +110,8 @@ export function automationWorkerReady(): boolean {
   return Boolean(workerState.__automationPoll);
 }
 
-/** Recover work interrupted by a process restart and begin polling Postgres. */
-export async function startAutomationWorker(): Promise<void> {
-  if (workerState.__automationPoll) return;
+/** Reencola lo que quedó a medias al reiniciarse el proceso. */
+async function recoverStaleExecutions(): Promise<void> {
   try {
     const now = new Date();
     await getDb()
@@ -130,6 +129,12 @@ export async function startAutomationWorker(): Promise<void> {
   } catch (err) {
     console.error("[automations] No se pudieron recuperar ejecuciones pendientes:", err);
   }
+}
+
+/** Recover work interrupted by a process restart and begin polling Postgres. */
+export async function startAutomationWorker(): Promise<void> {
+  if (workerState.__automationPoll) return;
+  await recoverStaleExecutions();
 
   // El barrido de inactividad no corre en el arranque: a los 60 s ya habrá
   // terminado de compilar las rutas y no se despacha un lote de seguimientos
@@ -189,6 +194,7 @@ export async function runAutomationWorkerOnce(): Promise<void> {
     if (workerState.__automationLastScan === undefined) workerState.__automationLastScan = nowMs;
     if (nowMs - workerState.__automationLastScan >= SCAN_MS) {
       workerState.__automationLastScan = nowMs;
+      await recoverStaleExecutions();
       const { scanInactivity } = await import("@/server/automation-events");
       await scanInactivity();
     }

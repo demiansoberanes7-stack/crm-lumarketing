@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 /** Repara despliegues con las tablas de expedientes aún sin migrar (0095/0096). */
 let ready: Promise<void> | null = null;
 
 export function ensureExpedientesSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb() as ReturnType<typeof getDb> & {

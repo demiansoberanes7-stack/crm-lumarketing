@@ -239,3 +239,25 @@ export async function resolveMembership(
     .limit(1);
   return rows[0] ?? null;
 }
+
+/**
+ * Misma membresía que `resolveMembership(userId)`, pero partiendo del token de
+ * la cookie. NO autentica: quien la llama debe comprobar que `userId` es el de
+ * una sesión ya validada.
+ */
+export async function resolveMembershipBySessionToken(
+  token: string
+): Promise<{ userId: string; organizationId: string; role: string } | null> {
+  const rows = await getDb()
+    .select({
+      userId: schema.member.userId,
+      organizationId: schema.member.organizationId,
+      role: schema.member.role,
+    })
+    .from(schema.member)
+    .innerJoin(schema.session, eq(schema.session.userId, schema.member.userId))
+    .where(eq(schema.session.token, token))
+    .orderBy(asc(schema.member.createdAt), asc(schema.member.id))
+    .limit(1);
+  return rows[0] ?? null;
+}

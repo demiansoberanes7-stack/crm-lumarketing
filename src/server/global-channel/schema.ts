@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { schemaIsComplete } from "@/server/schema-state";
 
 let ready: Promise<void> | null = null;
 
 /** Respaldo idempotente de `drizzle/0145_global_channel.sql` para bases atrasadas. */
 export function ensureGlobalChannelSchema(): Promise<void> {
+  if (schemaIsComplete()) return Promise.resolve();
   if (!ready) {
     ready = (async () => {
       const db = getDb();

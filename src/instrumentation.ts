@@ -10,6 +10,12 @@ export async function register(): Promise<void> {
     // instrumentation hook too, before background workers or request traffic.
     const { applyDatabaseMigrations } = await import("./server/database-migrations");
     await applyDatabaseMigrations();
+    // Con la base al día, los `ensure*Schema` de cada pantalla no vuelven a
+    // mandar sus ALTER. Si la comprobación falla, siguen actuando como antes.
+    const { verifySchema } = await import("./server/schema-state");
+    await verifySchema().catch((error) =>
+      console.error("[boot] no se pudo comprobar el esquema; siguen activos los respaldos:", error)
+    );
 
     // Un fallo de BD/configuración de un worker no debe impedir que Next levante:
     // de lo contrario Hostinger solo muestra un 500 del proxy y ni `/api/health`

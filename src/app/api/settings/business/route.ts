@@ -36,7 +36,6 @@ export const PUT = withAuth(async (session, req: Request) => {
   if (!isAdministrator(session.role)) return apiError(403, "forbidden", "Solo administración puede cambiar los datos de la empresa.");
   const body = await parseBody(req, putSchema);
   if (!body.ok) return body.response;
-  const current = await getBusinessSettings(session.organizationId);
-  await saveBusinessSettings(session.organizationId, { ...current, ...body.data });
+  await saveBusinessSettings(session.organizationId, body.data);
   return Response.json({ ok: true });
 });

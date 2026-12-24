@@ -18,21 +18,18 @@ export const GET = withAuth(async (session, req: Request) => {
   const db = getDb();
   const requested = new URL(req.url).searchParams.get("pipeline") ?? "prospectos";
   const untouchedOnly = new URL(req.url).searchParams.get("sinSeguimiento") === "1";
-  const pipeline = await getVisiblePipeline(
-    session.organizationId,
-    session.userId,
-    session.role,
-    requested
-  );
+  // Independientes entre sí: en paralelo cuestan un solo viaje a la base.
+  const [pipeline, business, branding] = await Promise.all([
+    getVisiblePipeline(session.organizationId, session.userId, session.role, requested),
+    getBusinessSettings(session.organizationId),
+    getBranding(session.organizationId),
+  ]);
   if (!pipeline) return apiError(404, "pipeline_not_found", "Pipeline no encontrado");
   const key = pipeline.key;
 
-  const business = await getBusinessSettings(session.organizationId);
   const now = new Date();
   const untouchedCutoff = sql`((${now.toISOString()}::timestamptz AT TIME ZONE ${business.timezone}) - interval '7 days') AT TIME ZONE ${business.timezone}`;
-  const stages = await listPipelineStages(session.organizationId, key);
-
-  const leads = await db
+  const leadsQuery = db
     .select({
       lead: schema.lead,
       contact: schema.contact,
@@ -88,9 +85,14 @@ export const GET = withAuth(async (session, req: Request) => {
     )
     .orderBy(asc(schema.lead.position));
 
+  const [stages, leads] = await Promise.all([
+    listPipelineStages(session.organizationId, key),
+    leadsQuery,
+  ]);
+
   // La moneda del negocio viaja con el tablero: el cliente suma sus columnas y
   // necesita saber cuál es la única sumable, sin adivinarla ni pedirla aparte.
-  const { currency } = await getBranding(session.organizationId);
+  const { currency } = branding;
 
   return Response.json({
     currency,

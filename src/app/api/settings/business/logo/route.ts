@@ -2,7 +2,7 @@ import { writeFileSync, mkdirSync, existsSync } from "fs";
 import { join } from "path";
 import { nanoid } from "nanoid";
 import { withAdmin } from "@/lib/api";
-import { getBusinessSettings, saveBusinessSettings } from "@/server/business-settings";
+import { saveBusinessSettings } from "@/server/business-settings";
 import { writeOptimizedWebp } from "@/server/media-optimization";
 
 export const dynamic = "force-dynamic";
@@ -46,8 +46,7 @@ export const POST = withAdmin(async (session, req: Request) => {
   await writeOptimizedWebp(session.organizationId, filename, buffer, mime);
 
   const logoUrl = `/api/media/public/${session.organizationId}/${filename}`;
-  const current = await getBusinessSettings(session.organizationId);
-  await saveBusinessSettings(session.organizationId, { ...current, logoUrl });
+  await saveBusinessSettings(session.organizationId, { logoUrl });
 
   return Response.json({ ok: true, logoUrl });
 });
