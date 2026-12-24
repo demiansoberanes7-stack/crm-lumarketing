@@ -75,8 +75,9 @@ async function reconcileMigrationLedger(sql, manifest) {
     const seen = new Set();
     // Al regresar a una versión anterior, la base ya tiene migraciones que este
     // código no conoce. Borrarlas del registro haría que la versión nueva las
-    // aplicara otra vez al volver y no arrancara. Solo se conservan si aquí no
-    // falta ninguna por aplicar; si falta, son restos que taparían la pendiente.
+    // repitiera al volver, y no arrancara si alguna no admite repetirse. Solo se
+    // conservan si aquí no falta ninguna por aplicar; si falta, son restos que
+    // taparían la pendiente.
     const applied = new Set(rows.map((row) => row.hash));
     const upToDate = manifest.every((migration) => applied.has(migration.hash));
 
