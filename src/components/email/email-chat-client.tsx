@@ -22,6 +22,7 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { ChannelBadge } from "@/components/channel-badge";
 import { LoadError } from "@/components/load-error";
 import { formatTime } from "@/components/inbox/helpers";
+import { useLatestInView } from "@/components/inbox/use-latest-in-view";
 import type { EmailChatThread } from "@/app/api/email/threads/route";
 import { bufferToBase64 } from "@/lib/base64";
 import { emailSnippet, parseEmailBody } from "@/lib/email-format";
@@ -188,7 +189,6 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
   const [composeOpen, setComposeOpen] = useState(false);
   const [replyAttachments, setReplyAttachments] = useState<EmailAttachment[]>([]);
   const replyFileRef = useRef<HTMLInputElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const syncingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -272,10 +272,7 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
 
   const selected = threads?.find((t) => t.id === selectedId) ?? null;
 
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [selectedId, selected?.messages.length]);
+  const { box, content } = useLatestInView(selected?.id, selected?.messages.length ?? 0);
 
   function autogrow() {
     const el = taRef.current;
@@ -641,10 +638,10 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
             </header>
 
             <div
-              ref={scrollRef}
+              ref={box}
               className="thread-bg flex flex-1 flex-col overflow-y-auto overscroll-contain px-3 py-5 sm:px-[5%]"
             >
-              <div className="mx-auto flex w-full max-w-[820px] flex-col gap-3">
+              <div ref={content} className="mx-auto flex w-full max-w-[820px] flex-col gap-3">
                 <div className="rounded-xl border border-border-strong bg-background px-4 py-3 shadow-sm">
                   <p className="kicker text-text-3">Asunto</p>
                   <h3 className="mt-0.5 text-[16px] font-semibold leading-snug tracking-tight">

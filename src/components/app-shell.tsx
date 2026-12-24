@@ -11,10 +11,11 @@ import { AppHeader } from "@/components/app-header";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
+import { keyboardViewport } from "@/lib/keyboard-viewport";
 
 const NAV_COLLAPSE_KEY = "lumark.nav.collapsed";
-/** Menos que esto es la barra del navegador, no un teclado. */
-const KEYBOARD_MIN_HEIGHT = 120;
+/** Lo que tarda el iPhone en subir o bajar el teclado, con margen. */
+const KEYBOARD_SETTLE_MS = 1000;
 
 /**
  * Cascaron de la app:
@@ -96,26 +97,50 @@ export function AppShell({
   // SOLO con el teclado abierto. Safari deja `offsetTop` con un resto después
   // de cerrarlo, y al hacer zoom con los dedos el viewport visual también
   // encoge: aplicarlo siempre subía la app y recortaba el menú por abajo.
+  //
+  // Safari a veces avisa ANTES de tener las medidas finales y no vuelve a
+  // avisar: la conversación quedaba fuera de la pantalla hasta arrastrarla. Por
+  // eso se sigue midiendo, cuadro por cuadro, mientras el teclado se mueve.
   useEffect(() => {
     const vv = window.visualViewport;
+    let frame = 0;
+    let until = 0;
     const update = () => {
-      const keyboardOpen = vv && vv.scale <= 1.01 && window.innerHeight - vv.height > KEYBOARD_MIN_HEIGHT;
-      if (!keyboardOpen) { setViewport(null); return; }
+      const view = keyboardViewport();
+      if (!view) { setViewport(null); return; }
       // Un formulario guiado se extiende detrás del teclado: no se encoge.
-      const filling = guideScope(document.activeElement) !== null;
-      setViewport({
-        height: filling ? undefined : `${Math.round(vv.height)}px`,
-        offsetTop: `${Math.round(vv.offsetTop)}px`,
-      });
+      // Sigue guiado al pasar por un grupo de botones, que no es un campo.
+      const filling = guideScope(document.activeElement) !== null || document.querySelector("[data-filling]") !== null;
+      const height = filling ? undefined : `${Math.round(view.height)}px`;
+      const offsetTop = `${Math.round(view.offsetTop)}px`;
+      setViewport((current) =>
+        current && current.height === height && current.offsetTop === offsetTop ? current : { height, offsetTop }
+      );
+    };
+    const tick = () => {
+      update();
+      frame = performance.now() < until ? requestAnimationFrame(tick) : 0;
+    };
+    const follow = () => {
+      until = performance.now() + KEYBOARD_SETTLE_MS;
+      if (!frame) tick();
+    };
+    const onFocus = (event: FocusEvent) => {
+      if (event.target instanceof Element && event.target.matches("input, textarea, select, [contenteditable]")) follow();
     };
     update();
-    vv?.addEventListener("resize", update);
-    vv?.addEventListener("scroll", update);
-    window.addEventListener("resize", update);
+    vv?.addEventListener("resize", follow);
+    vv?.addEventListener("scroll", follow);
+    window.addEventListener("resize", follow);
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("focusout", onFocus);
     return () => {
-      vv?.removeEventListener("resize", update);
-      vv?.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
+      cancelAnimationFrame(frame);
+      vv?.removeEventListener("resize", follow);
+      vv?.removeEventListener("scroll", follow);
+      window.removeEventListener("resize", follow);
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("focusout", onFocus);
     };
   }, []);
 

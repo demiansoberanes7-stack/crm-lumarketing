@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useState } from "react";
 import {
   AlertTriangle,
   ExternalLink,
@@ -14,6 +14,7 @@ import { commentBodyText } from "@/lib/comments-format";
 import { groupCommentsByPost } from "@/lib/comment-thread";
 import type { MessageCommentDto, MessageDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useLatestInView } from "./use-latest-in-view";
 
 /**
  * Hilo del canal Comentarios con la lectura de Facebook: cada publicación se
@@ -217,12 +218,7 @@ export function CommentsThread({
   messages: MessageDto[];
   contactName: string;
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
+  const { box, content } = useLatestInView(messages[0]?.conversationId, messages.length);
 
   const comments = messages.flatMap((m) => (m.comment ? [m.comment] : []));
   const groups = groupCommentsByPost(messages);
@@ -233,11 +229,11 @@ export function CommentsThread({
 
   return (
     <div
-      ref={scrollRef}
+      ref={box}
       data-message-thread
       className="thread-bg flex flex-1 flex-col overflow-y-auto overscroll-contain px-3 py-5 sm:px-[4%]"
     >
-      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3">
+      <div ref={content} className="mx-auto flex w-full max-w-[760px] flex-col gap-3">
         {groups.map((group) => (
           <Fragment key={group.key}>
             <PostContext
