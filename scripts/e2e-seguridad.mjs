@@ -54,7 +54,14 @@ const entrar = async (name, password = PASSWORD) => {
 };
 const negocio = async (name) => {
   const session = browserSession();
-  must("alta", await session("/api/auth/sign-up/email", "POST", { email: emailOf(name), password: PASSWORD, name }));
+  const alta = () => session("/api/auth/sign-up/email", "POST", { email: emailOf(name), password: PASSWORD, name });
+  let res = await alta();
+  // Tres altas por cada 10 s entre todos: los recorridos anteriores pudieron gastarlas.
+  if (res.status === 429) {
+    await new Promise((resolve) => setTimeout(resolve, 11_000));
+    res = await alta();
+  }
+  must("alta", res);
   must("negocio", await session("/api/auth/organization", "POST", { name: `Seguridad ${name} ${run}` }));
   return { call: session, org: must("organización", await session("/api/settings/organizations")).organizations[0].id };
 };

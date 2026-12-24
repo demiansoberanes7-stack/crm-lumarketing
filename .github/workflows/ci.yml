@@ -169,15 +169,15 @@ jobs:
       - name: permisos del asesor
         if: ${{ !cancelled() }}
         run: node scripts/e2e-permisos-asesor.mjs
-      - name: puertas cerradas entre negocios
-        if: ${{ !cancelled() }}
-        run: node scripts/e2e-seguridad.mjs
       - name: capturar propiedades
         if: ${{ !cancelled() }}
         run: node scripts/e2e-captura-propiedad.mjs
       - name: crédito y deudas
         if: ${{ !cancelled() }}
         run: node scripts/e2e-credito-deudas.mjs
+      - name: puertas cerradas entre negocios
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-seguridad.mjs
 
       - name: registro de la app
         if: ${{ failure() }}
