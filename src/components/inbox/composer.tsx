@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   FileText,
+  Mic,
   Package,
   Paperclip,
   Plus,
@@ -14,7 +15,9 @@ import {
 import type { ConversationDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatMoneyCents } from "@/lib/money";
+import { supportsVoiceNotes } from "@/lib/voice-note/encode";
 import { formatBytes, formatRemaining } from "./helpers";
+import { VoiceRecorder } from "./voice-recorder";
 
 type AttachPanel = "product" | "contact" | null;
 type ShareProduct = {
@@ -78,6 +81,8 @@ export function Composer({
   const [contactPhone, setContactPhone] = useState("");
   /** Hoja inferior de adjuntos (solo celular): el patrón «+» de las apps de mensajería. */
   const [sheetOpen, setSheetOpen] = useState(false);
+  /** Conversación para la que se está grabando: una nota nunca cambia de destinatario. */
+  const [voiceFor, setVoiceFor] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -87,6 +92,8 @@ export function Composer({
       if (filePreview) URL.revokeObjectURL(filePreview);
     };
   }, [filePreview]);
+
+  useEffect(() => setVoiceFor(null), [conversation.id]);
 
   function autogrow() {
     const el = taRef.current;
@@ -202,6 +209,15 @@ export function Composer({
     }
   }
 
+  async function sendVoice(note: File): Promise<string | null> {
+    const form = new FormData();
+    form.set("file", note);
+    form.set("voice", "1");
+    const err = await apiSend(`/api/conversations/${conversation.id}/messages/media`, { method: "POST", body: form });
+    if (!err) onSent();
+    return err;
+  }
+
   async function submitContact() {
     if (!contactName.trim() || contactPhone.trim().length < 5) {
       setError("El contacto necesita nombre y teléfono");
@@ -231,6 +247,8 @@ export function Composer({
 
   const canSubmit = file !== null || text.trim().length > 0;
   const canAttach = conversation.channel === "whatsapp" || conversation.channel === "messenger";
+  const canRecord = supportsVoiceNotes(conversation.channel);
+  const recording = voiceFor === conversation.id;
   const canSendProduct = SEND_PRODUCT_CHANNELS.includes(conversation.channel);
   const isReview = conversation.channel === "google_business";
   const isWebchat = conversation.channel === "webchat";
@@ -476,7 +494,15 @@ export function Composer({
       )}
 
       {/* La caja de escritura en píldora, como la del mockup de la landing */}
-      <div className="flex items-end gap-1 rounded-[21px] border border-border-strong bg-background p-0.5 sm:gap-2 sm:rounded-[23px] sm:py-1.5 sm:pl-2 sm:pr-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
+      {recording && (
+        <VoiceRecorder
+          key={conversation.id}
+          channel={conversation.channel}
+          onSend={sendVoice}
+          onClose={() => setVoiceFor(null)}
+        />
+      )}
+      <div className={cn("flex items-end gap-1 rounded-[21px] border border-border-strong bg-background p-0.5 sm:gap-2 sm:rounded-[23px] sm:py-1.5 sm:pl-2 sm:pr-1.5 shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft", recording && "hidden")}>
         <input
           ref={fileRef}
           type="file"
@@ -576,6 +602,23 @@ export function Composer({
           }}
           className="max-h-[120px] min-w-0 flex-1 resize-none self-center bg-transparent py-1 text-sm leading-relaxed outline-none placeholder:text-text-3"
         />
+        {/* Sin nada escrito, el botón de enviar es el micrófono. */}
+        {canRecord && !canSubmit ? (
+        <button
+          type="button"
+          onClick={() => {
+            setPanel(null);
+            setError(null);
+            setWarning(null);
+            setVoiceFor(conversation.id);
+          }}
+          aria-label="Grabar nota de voz"
+          title="Grabar nota de voz"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-brand-fg transition-colors hover:bg-brand-hover sm:h-11 sm:w-11"
+        >
+          <Mic className="h-4 w-4" strokeWidth={1.7} />
+        </button>
+        ) : (
         <button
           onClick={() => void submit()}
           disabled={sending || !canSubmit}
@@ -587,6 +630,7 @@ export function Composer({
         >
           <Send className="h-4 w-4" strokeWidth={1.7} />
         </button>
+        )}
       </div>
       {(error || warning) && (
         <div className="mt-1.5 space-y-1">

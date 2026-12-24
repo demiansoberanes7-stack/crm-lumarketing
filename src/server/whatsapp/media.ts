@@ -93,6 +93,23 @@ export function validateOutgoing(mime: string, sizeBytes: number) {
   return kind;
 }
 
+/**
+ * Valida una nota de voz por su contenido (no por el tipo declarado) y contra lo
+ * que acepta el canal; devuelve el tipo real. Instagram y Messenger piden WAV o
+ * M4A; WhatsApp no acepta WAV.
+ */
+export function validateVoiceNote(data: Uint8Array, channel: string): string {
+  const format = detectAudioFormat(data);
+  const accepted = channel === "whatsapp" ? ["audio/ogg", "audio/mp4"] : ["audio/wav", "audio/mp4"];
+  if (!format || !accepted.includes(format.mimeType)) {
+    throw new MediaValidationError("unsupported_type", "La grabación no tiene un formato que este canal acepte");
+  }
+  if (data.byteLength > MEDIA_LIMITS.audio.maxBytes) {
+    throw new MediaValidationError("too_large", "La nota de voz excede el límite de 16 MB");
+  }
+  return format.mimeType;
+}
+
 /* ---------- Disco local ---------- */
 
 function assertSafeSegment(s: string): void {
