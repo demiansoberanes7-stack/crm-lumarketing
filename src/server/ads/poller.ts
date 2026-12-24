@@ -1,4 +1,5 @@
 import { listOrganizationsWithMetaAds, syncMetaAdsInsights } from "@/server/ads/sync";
+import { beat } from "@/server/worker-health";
 
 /**
  * Poller in-process de insights de Meta Ads (patrón google-business/poller):
@@ -35,6 +36,7 @@ export async function startMetaAdsWorker(): Promise<void> {
 /** Un barrido de todas las orgs con credenciales. Exportado para tests. */
 export async function runMetaAdsWorkerOnce(): Promise<void> {
   if (workerState.__metaAdsTick) return;
+  beat("anuncios");
   workerState.__metaAdsTick = true;
   try {
     const orgIds = await listOrganizationsWithMetaAds();

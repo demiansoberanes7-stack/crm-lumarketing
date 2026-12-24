@@ -7,6 +7,7 @@ import { findAutomationRule, type AutomationTrigger } from "@/server/automation-
 import { getIntegration } from "@/server/integrations";
 import { triggerAiFollowUp } from "@/server/temporal/activities/follow-up";
 import { SendError } from "@/server/inbox/send";
+import { beat } from "@/server/worker-health";
 
 const POLL_MS = 5_000;
 const SCAN_MS = 60_000;
@@ -150,6 +151,7 @@ export async function startAutomationWorker(): Promise<void> {
 /** Exported for deterministic tests and one immediate startup pass. */
 export async function runAutomationWorkerOnce(): Promise<void> {
   if (workerState.__automationTick) return;
+  beat("automatizaciones");
   workerState.__automationTick = true;
   try {
     const db = getDb();
@@ -184,6 +186,7 @@ export async function runAutomationWorkerOnce(): Promise<void> {
         )
         .returning();
       if (claimed) await processExecution(claimed);
+      beat("automatizaciones");
     }
 
     // Barrido de "sin actividad N horas": los demás triggers se encolan desde

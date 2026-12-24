@@ -1,0 +1,22 @@
+name: Etiquetar lo publicado
+
+# Unir a main publica. Cada publicación deja una etiqueta con su fecha y su
+# commit, para saber a qué versión regresar. Guía: docs/publicar-y-regresar.md
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  etiqueta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crear la etiqueta
+        run: |
+          tag="publicado-$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"

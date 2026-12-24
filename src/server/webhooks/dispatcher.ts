@@ -11,6 +11,7 @@ import { newId } from "@/lib/db/ids";
 import { decryptSecret } from "@/lib/crypto";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { validateWebhookUrl } from "./url";
+import { beat } from "@/server/worker-health";
 
 const MAX_RETRIES = 3;
 /** Espera antes del reintento N (el último valor se repite si hay más). */
@@ -350,6 +351,7 @@ export async function startOutboundWebhookWorker(): Promise<void> {
   if (workerState.__outboundWebhookPoll) return;
   const tick = async () => {
     if (workerState.__outboundWebhookTick) return;
+    beat("webhooks");
     workerState.__outboundWebhookTick = true;
     try {
       await runOutboundRetriesOnce();
