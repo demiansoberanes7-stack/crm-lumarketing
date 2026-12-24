@@ -61,8 +61,8 @@ describe("Riqueza de fichas y consistencia visual", () => {
     const fotos = leer("src/components/catalog/product-images.tsx");
     const ruta = leer("src/app/api/catalog/[id]/images/route.ts");
     const servicio = leer("src/server/catalog/images.ts");
-    expect(catalogo).toContain('"Todos los créditos"');
-    expect(catalogo).toContain("«Todos los créditos» queda disponible en los espacios de fichas de las propiedades.");
+    expect(leer("src/lib/catalog/financing.ts")).toContain('"Todos los créditos"');
+    expect(catalogo).toContain("Palomea todos los que acepta la propiedad.");
     expect(fotos).toContain('title="Marcar como principal"');
     expect(fotos).toContain("setImages((current) => current.map((item) => ({ ...item, isPrimary: item.id === image.id })))");
     expect(fotos).toContain('data?.error?.message ?? "No se pudo actualizar la tira de fotos."');

@@ -1,3 +1,5 @@
+import { combineBathrooms } from "@/lib/catalog/bathrooms";
+import { financingLabel } from "@/lib/catalog/financing";
 import { z } from "zod";
 import type { FichaDesign } from "@/lib/business-settings";
 import type { ProductImageDto } from "@/lib/catalog/dto";
@@ -151,13 +153,6 @@ function reader(characteristics: Record<string, string> | null) {
 
 const area = (value: string) => (/^[\d.,\s]+$/.test(value) ? `${value.trim()} m²` : value);
 
-/** 2 baños y 1 medio baño se anuncian como 2.5. */
-function bathrooms(full: string, half: string): string {
-  if (!(Number(half) > 0)) return full;
-  if (!full) return "0.5";
-  return /^\d+$/.test(full) ? `${full}.5` : full;
-}
-
 export function displayPhone(value: string): string {
   const digits = value.replace(/\D/g, "").replace(/^52(?:1(?=\d{10}$))?(?=\d{10}$)/, "");
   return digits.length === 10 ? `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}` : value.trim();
@@ -187,11 +182,11 @@ export function automaticValues(product: FlyerProduct, advisor: FlyerAdvisor | u
       ? (product.price / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : "",
     cur: product.currency ?? "MXN",
-    fin: show.showFinancing && financing ? (/^contado$/i.test(financing) ? "Pago de contado" : `Acepta ${financing}`) : "",
+    fin: show.showFinancing && financing ? financingLabel(financing) : "",
     ter: show.showSurface ? area(read("superficie de terreno", "terreno", "m² de terreno")) : "",
     con: show.showSurface ? area(read("superficie de construcción", "construcción", "superficie construccion", "superficie", "m²", "m2")) : "",
     rec: show.showRooms ? read("recámaras", "recs") : "",
-    ban: show.showBathrooms ? bathrooms(read("baños"), read("medios baños", "medio baño")) : "",
+    ban: show.showBathrooms ? combineBathrooms(read("baños"), read("medios baños", "medio baño")) : "",
     aut: show.showParking ? read("autos", "estacionamiento") : "",
     niv: read("niveles", "plantas"),
     feat: read("amenidades", "amenities").split(/[\n,;]+/).map((item) => item.trim()).filter(Boolean).slice(0, FLYER_MAX_FEATURES).join("\n"),

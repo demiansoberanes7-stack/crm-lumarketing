@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ export const EMPTY_LOCATION: PropertyLocation = {
   calle: "", numeroExterior: "", numeroInterior: "", codigoPostal: "",
   latitud: "", longitud: "", googleMapsUrl: "",
 };
+
+const WEB_LINK = /^https?:\/\/\S+$/i;
 
 type NominatimResult = {
   place_id: number;
@@ -60,7 +62,10 @@ export function LocationPicker({
   value: PropertyLocation;
   onChange: (next: PropertyLocation) => void;
 }) {
-  const [query, setQuery] = useState("");
+  // El campo de búsqueda es también donde vive el enlace guardado de Google Maps.
+  const [query, setQuery] = useState(value.googleMapsUrl);
+  const latest = useRef(value);
+  latest.current = value;
   const [results, setResults] = useState<NominatimResult[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -68,7 +73,7 @@ export function LocationPicker({
   async function search(searchText = query) {
     const raw = searchText.trim();
     if (!raw) return;
-    const mapUrl = isGoogleMapsUrl(raw);
+    const mapUrl = WEB_LINK.test(raw);
     setBusy(true); setMessage(mapUrl ? "Resolviendo enlace de Google Maps…" : "");
     try {
       let queryText = raw;
@@ -84,13 +89,14 @@ export function LocationPicker({
           error?: { message?: string };
         } | null;
         if (!resolveResponse.ok || !resolved?.location) {
-          setMessage(resolved?.error?.message ?? "No pude leer el enlace. Pega la URL completa de Google Maps o escribe la dirección.");
+          setMessage(resolved?.error?.message ?? "No pude leer el enlace, pero quedó guardado. Completa la dirección a mano.");
           setBusy(false);
           return;
         }
         queryText = resolved.location.query ?? "";
         if (resolved.location.latitude && resolved.location.longitude) {
           point = { latitude: resolved.location.latitude, longitude: resolved.location.longitude };
+          onChange({ ...latest.current, latitud: point.latitude, longitud: point.longitude, googleMapsUrl: raw });
         }
         if (!point && !queryText) {
           setMessage("El enlace no contiene una dirección o coordenadas reconocibles. Puedes completar los campos manualmente.");
@@ -106,8 +112,8 @@ export function LocationPicker({
       if (!response.ok) throw new Error("No se pudo consultar el geocodificador.");
       const payload = await response.json() as NominatimResult | NominatimResult[];
       const data = Array.isArray(payload) ? payload : [payload];
-      if (mapUrl && data[0]) {
-        choose(data[0], raw);
+      if (mapUrl && data[0]?.lat) {
+        choose(point ? { ...data[0], lat: point.latitude, lon: point.longitude } : data[0], raw);
         setMessage("Ubicación cargada. Puedes editar manualmente cualquiera de los campos.");
         return;
       }
@@ -120,16 +126,18 @@ export function LocationPicker({
     }
   }
 
-  function choose(result: NominatimResult, originalMapsUrl = "") {
-    const location = locationFromResult(result);
-    const originalUrl = originalMapsUrl || (isGoogleMapsUrl(query) ? query.trim() : location.googleMapsUrl);
-    onChange({ ...location, googleMapsUrl: originalUrl });
+  function choose(result: NominatimResult, mapsUrl = "") {
+    onChange({ ...locationFromResult(result), googleMapsUrl: mapsUrl });
     setResults([]);
-    setQuery(result.display_name.split(",").slice(0, 2).join(",").trim());
+    setQuery(mapsUrl || result.display_name.split(",").slice(0, 2).join(",").trim());
   }
 
-  function updateAddress(next: PropertyLocation) {
-    onChange({ ...next, googleMapsUrl: "" });
+  function changeQuery(text: string) {
+    setQuery(text);
+    const link = WEB_LINK.test(text.trim()) ? text.trim() : "";
+    if (link === value.googleMapsUrl) return;
+    // Un enlace nuevo deja sin efecto el punto que venía del anterior.
+    onChange({ ...value, googleMapsUrl: link, ...(link ? { latitud: "", longitud: "" } : {}) });
   }
 
   const hasPoint = Boolean(value.latitud && value.longitud);
@@ -148,12 +156,12 @@ export function LocationPicker({
           <Input
             id="ubicacion-buscar"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => changeQuery(event.target.value)}
             onPaste={(event) => {
               const pasted = event.clipboardData.getData("text").trim();
               if (isGoogleMapsUrl(pasted)) {
                 event.preventDefault();
-                setQuery(pasted);
+                changeQuery(pasted);
                 void search(pasted);
               }
             }}
@@ -170,12 +178,11 @@ export function LocationPicker({
       </ul>}
       {hasPoint && <iframe title="Mapa de la propiedad" src={mapSrc} className="h-48 w-full rounded-lg border" loading="lazy" />}
       <div className="grid gap-2 sm:grid-cols-2">
-        <div className="space-y-1"><Label htmlFor="ub-estado">Estado</Label><Input id="ub-estado" value={value.estado} onChange={(e) => updateAddress({ ...value, estado: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-ciudad">Ciudad</Label><Input id="ub-ciudad" value={value.ciudad} onChange={(e) => updateAddress({ ...value, ciudad: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-colonia">Colonia / fraccionamiento</Label><Input id="ub-colonia" value={value.colonia} onChange={(e) => updateAddress({ ...value, colonia: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-calle">Calle</Label><Input id="ub-calle" value={value.calle} onChange={(e) => updateAddress({ ...value, calle: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="ub-cp">Código postal</Label><Input id="ub-cp" value={value.codigoPostal} onChange={(e) => updateAddress({ ...value, codigoPostal: e.target.value })} /></div>
-        <div className="space-y-1 sm:col-span-2"><Label htmlFor="ub-maps-url">Enlace original de Google Maps</Label><Input id="ub-maps-url" value={value.googleMapsUrl} onChange={(e) => onChange({ ...value, googleMapsUrl: e.target.value })} placeholder="https://maps.app.goo.gl/…" /></div>
+        <div className="space-y-1"><Label htmlFor="ub-estado">Estado</Label><Input id="ub-estado" value={value.estado} onChange={(e) => onChange({ ...value, estado: e.target.value })} /></div>
+        <div className="space-y-1"><Label htmlFor="ub-ciudad">Ciudad</Label><Input id="ub-ciudad" value={value.ciudad} onChange={(e) => onChange({ ...value, ciudad: e.target.value })} /></div>
+        <div className="space-y-1"><Label htmlFor="ub-colonia">Colonia / fraccionamiento</Label><Input id="ub-colonia" value={value.colonia} onChange={(e) => onChange({ ...value, colonia: e.target.value })} /></div>
+        <div className="space-y-1"><Label htmlFor="ub-calle">Calle</Label><Input id="ub-calle" value={value.calle} onChange={(e) => onChange({ ...value, calle: e.target.value })} /></div>
+        <div className="space-y-1"><Label htmlFor="ub-cp">Código postal</Label><Input id="ub-cp" value={value.codigoPostal} onChange={(e) => onChange({ ...value, codigoPostal: e.target.value })} /></div>
       </div>
     </div>
   );

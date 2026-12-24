@@ -18,7 +18,7 @@ import {
   primaryImagesByProducts,
   removeProductImageFilesByPath,
 } from "@/server/catalog/images";
-import { canEditProduct, getCatalogProduct, getSupplierName, updateCatalogProduct } from "@/server/catalog/service";
+import { availableForEstado, canEditProduct, getCatalogProduct, getSupplierName, updateCatalogProduct } from "@/server/catalog/service";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { validateProjectMember } from "@/server/projects/members";
 
@@ -76,8 +76,12 @@ export const PATCH = withPermission("catalog:access", async (session, req: Reque
   if (!current || (!canManageTeam(session.role) && current.assignedUserId !== null && current.assignedUserId !== session.userId)) {
     return apiError(404, "not_found", "Producto no encontrado");
   }
-  if (!canEditProduct(session, current)) {
-    return apiError(403, "forbidden", "Este producto no está asignado a ti; solo administración puede cambiarlo.");
+  // El estatus de una propiedad sí lo mueve el asesor, aunque sea de «Todos los asesores».
+  const advisorStatusChange = !canManageTeam(session.role) && current.tipo === "inmueble"
+    && body.data.estado !== undefined && current.estado !== "retirado";
+  const onlyStatus = Object.keys(body.data).every((key) => key === "estado");
+  if (!canEditProduct(session, current) && !(advisorStatusChange && onlyStatus)) {
+    return apiError(403, "forbidden", "Esta ficha no está asignada a ti; solo administración puede editarla.");
   }
   if (!canManageTeam(session.role) && body.data.assignedUserId !== undefined && body.data.assignedUserId !== session.userId) {
     return apiError(403, "forbidden", "Solo administración puede reasignar inventario.");
@@ -87,6 +91,7 @@ export const PATCH = withPermission("catalog:access", async (session, req: Reque
   }
   if (
     !canManageTeam(session.role) &&
+    !advisorStatusChange &&
     body.data.estado !== undefined &&
     ["vendido", "rentado", "retirado", "borrador"].includes(current.estado) &&
     body.data.estado !== current.estado
@@ -105,6 +110,8 @@ export const PATCH = withPermission("catalog:access", async (session, req: Reque
     actorUserId: session.userId,
     productId: id,
     ...body.data,
+    // Lo que administración ocultó a mano sigue oculto aunque cambie el estatus.
+    ...(advisorStatusChange && !current.available && availableForEstado(current.estado as z.infer<typeof productEstadoSchema>) ? { available: false } : {}),
   });
   if (!result.ok) return apiError(404, result.code, result.message);
 
