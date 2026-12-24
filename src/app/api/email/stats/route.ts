@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { withAuth } from "@/lib/api";
+import { requireAdvisorSettingsModule, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 
@@ -14,6 +14,8 @@ export const dynamic = "force-dynamic";
  * `/api/email/messages/[id]`, que el buzón dispara al abrir un hilo.
  */
 export const GET = withAuth(async (session) => {
+  // Quien no abre el buzón no debe ver un contador que no puede atender.
+  if (await requireAdvisorSettingsModule(session, "/settings/email")) return Response.json({ unread: 0 });
   const [row] = await getDb()
     .select({ count: sql<number>`count(*)::int` })
     .from(schema.emailMessage)

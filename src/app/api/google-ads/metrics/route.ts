@@ -1,4 +1,5 @@
-import { apiError, withAuth } from "@/lib/api";
+import { withManager } from "@/server/auth/advisor-scope";
+import { apiError } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import { schema } from "@/lib/db";
 import { eq, gte, lte, isNull } from "drizzle-orm";
@@ -24,7 +25,7 @@ const googleAdsMetricCreateSchema = z.object({
  * GET  /api/google-ads/metrics?from=2024-01-01&to=2024-12-31&campaignId=xxx
  * POST /api/google-ads/metrics  → upsert métricas
  */
-export const GET = withAuth(async (session, req: Request) => {
+export const GET = withManager(async (session, req: Request) => {
   const url = new URL(req.url);
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
@@ -55,7 +56,7 @@ export const GET = withAuth(async (session, req: Request) => {
   return Response.json({ metrics });
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withManager(async (session, req: Request) => {
   const body = await req.json().catch(() => null);
   const parsed = googleAdsMetricCreateSchema.safeParse(body);
   if (!parsed.success) {

@@ -47,6 +47,8 @@ export type NavItem = {
    * una puerta a la nada. La capa de servidor decide con `agendaEnabled()`.
    */
   agendaOnly?: boolean;
+  /** Su API es de propietario y administradores: a un asesor le respondería 403. */
+  adminOnly?: boolean;
   /** Su API es solo del propietario: al resto no se le ofrece la puerta. */
   ownerOnly?: boolean;
   /** Grupo del menú. El orden del array `NAV` sigue siendo el orden visible. */
@@ -130,6 +132,9 @@ export const ADMIN_SETTINGS_PATHS = [
   "/settings/monitoreo-web",
 ] as const;
 
+/** Módulos cuya API rechaza a un asesor: la pantalla tampoco se abre escribiendo la dirección. */
+export const ADMIN_ONLY_PATHS = ["/automations", "/broadcasts", "/lab", "/commercial"] as const;
+
 const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 /** ¿Esta pantalla de Ajustes (o el Agente) le sirve de algo a este rol? */
@@ -141,6 +146,7 @@ export function roleCanOpen(
 ): boolean {
   if (role === "owner") return true;
   if (within(pathname, "/agent")) return false;
+  if (role !== "admin" && ADMIN_ONLY_PATHS.some((href) => within(pathname, href))) return false;
   if (!within(pathname, "/settings") || pathname === "/settings") return true;
   if (role === "admin") return ADMIN_SETTINGS_PATHS.some((href) => within(pathname, href));
   // Su propio calendario de Google es de cada persona.
@@ -200,7 +206,7 @@ export const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: PieChart, section: "home" },
   { href: "/inbox", label: "Bandeja", icon: MessagesSquare, badge: true, section: "operacion" },
   { href: "/segmentos", label: "Segmentos", icon: Layers, section: "operacion" },
-  { href: "/automations", label: "IA y Automatización", icon: Workflow, section: "operacion" },
+  { href: "/automations", label: "IA y Automatización", icon: Workflow, section: "operacion", adminOnly: true },
   { href: "/pipeline", label: "Pipeline", icon: Kanban, section: "operacion" },
   /**
    * «Agente de IA» ya existía como pantalla (`/agent`) pero solo se alcanzaba
@@ -221,7 +227,7 @@ export const NAV: NavItem[] = [
   { href: "/projects", label: "Proyectos", icon: FolderKanban, taskBadge: "projects", section: "trabajo" },
   { href: "/expedientes", label: "Expedientes", icon: FolderOpen, section: "trabajo" },
   { href: "/contratos", label: "Contratos", icon: FileSignature, section: "trabajo" },
-  { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo" },
+  { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo", adminOnly: true },
   { href: "/suppliers", label: "Proveedores", icon: Truck, section: "trabajo" },
   /**
    * «Citas», no «Calendario»: la pantalla es la lista de compromisos y su
@@ -229,7 +235,7 @@ export const NAV: NavItem[] = [
    * pestaña de Ajustes, que es donde se configura el horario.
    */
   { href: "/bookings", label: "Calendario", icon: CalendarDays, agendaOnly: true, section: "operacion" },
-  { href: "/lab", label: "Laboratorio", icon: FlaskConical, section: "inteligencia" },
+  { href: "/lab", label: "Laboratorio", icon: FlaskConical, section: "inteligencia", adminOnly: true },
   { href: "/inteligencia", label: "Inteligencia", icon: BarChart3, section: "inteligencia" },
 ];
 
@@ -249,7 +255,8 @@ export function navItemsFor(
   role?: string
 ): NavItem[] {
   const available = NAV.filter((item) =>
-    (!item.agendaOnly || features.agenda) && (!item.ownerOnly || !role || role === "owner")
+    (!item.agendaOnly || features.agenda) && (!item.ownerOnly || !role || role === "owner") &&
+    (!item.adminOnly || !role || role === "owner" || role === "admin")
   );
   return applyPreferences(available, prefs, role);
 }

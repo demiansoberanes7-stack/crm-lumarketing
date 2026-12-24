@@ -1,6 +1,7 @@
+import { withManager } from "@/server/auth/advisor-scope";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { parseBody, withAuth } from "@/lib/api";
+import { parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -8,7 +9,7 @@ import { serializeMarketplaceOrder } from "@/server/commercial/serialize";
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session) => {
+export const GET = withManager(async (session) => {
   const db = getDb();
   const rows = await db
     .select()
@@ -32,7 +33,7 @@ const createSchema = z.object({
   notes: z.string().max(4000).nullable().optional(),
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withManager(async (session, req: Request) => {
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 

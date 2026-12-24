@@ -1,5 +1,6 @@
+import { withManager } from "@/server/auth/advisor-scope";
 import { z } from "zod";
-import { apiError, withAuth } from "@/lib/api";
+import { apiError } from "@/lib/api";
 import { FLOW_ACTIONS, FLOW_CONDITIONS, FLOW_NODE_TYPES, FLOW_TRIGGERS, type AutomationFlow } from "@/lib/automation-flows";
 import { deleteAutomationFlow, getAutomationFlows, saveAutomationFlow } from "@/server/automation-flows/service";
 
@@ -43,18 +44,18 @@ const flowSchema = z.object({
   })).max(120).default([]),
 });
 
-export const GET = withAuth(async (session) => {
+export const GET = withManager(async (session) => {
   return Response.json({ flows: await getAutomationFlows(session.organizationId) });
 });
 
-export const PUT = withAuth(async (session, req: Request) => {
+export const PUT = withManager(async (session, req: Request) => {
   const body = await flowSchema.safeParseAsync(await req.json().catch(() => null));
   if (!body.success) return apiError(422, "invalid_flow", "Flujo inválido");
   const flow = await saveAutomationFlow(session.organizationId, body.data as AutomationFlow);
   return Response.json({ flow });
 });
 
-export const DELETE = withAuth(async (session, req: Request) => {
+export const DELETE = withManager(async (session, req: Request) => {
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return apiError(422, "invalid_flow", "Falta el id");
   await deleteAutomationFlow(session.organizationId, id);

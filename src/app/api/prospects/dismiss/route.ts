@@ -1,3 +1,5 @@
+import { advisorId, contactExists } from "@/server/auth/advisor-scope";
+import type { SessionContext } from "@/lib/auth/session";
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import {
@@ -25,7 +27,7 @@ const bodySchema = z.object({
   email: z.string().trim().max(254).nullish(),
 });
 
-async function targetOf(body: z.infer<typeof bodySchema>) {
+async function targetOf(session: SessionContext, body: z.infer<typeof bodySchema>) {
   const target = prospectTargetOf(body);
   if (!target) {
     return apiError(
@@ -34,13 +36,20 @@ async function targetOf(body: z.infer<typeof bodySchema>) {
       "Indica el prospecto a descartar: un contacto o una dirección de correo"
     );
   }
+  // Los remitentes sin ficha solo los ve administración; un contacto, quien lo atiende.
+  if (target.kind === "email" && advisorId(session)) {
+    return apiError(403, "forbidden", "Solo administración puede ocultar remitentes de correo.");
+  }
+  if (target.kind === "contact" && advisorId(session) && !(await contactExists(session, target.key))) {
+    return apiError(404, "not_found", "Prospecto no encontrado.");
+  }
   return { target } as const;
 }
 
 export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, bodySchema);
   if (!body.ok) return body.response;
-  const parsed = await targetOf(body.data);
+  const parsed = await targetOf(session, body.data);
   if (!("target" in parsed)) return parsed;
   await dismissProspect(session.organizationId, session.userId, parsed.target);
   return Response.json({ dismissed: true });
@@ -54,7 +63,7 @@ export const POST = withAuth(async (session, req: Request) => {
  */
 export const DELETE = withAuth(async (session, req: Request) => {
   const url = new URL(req.url);
-  const parsed = await targetOf({
+  const parsed = await targetOf(session, {
     contactId: url.searchParams.get("contactId"),
     email: url.searchParams.get("email"),
   });

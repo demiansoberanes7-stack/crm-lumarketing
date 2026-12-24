@@ -185,7 +185,8 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
                 const locked = item.href === "/settings";
                 const unavailable = item.agendaOnly && !agenda;
                 const visible = locked || !preferences.hidden.includes(item.href);
-                const visibility = locked ? "all" : preferences.roleVisibility[item.href] ?? "all";
+                const adminOnly = item.adminOnly || item.ownerOnly;
+                const visibility = locked ? "all" : adminOnly ? "admin" : preferences.roleVisibility[item.href] ?? "all";
                 return (
                   <div key={item.href} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(150px,220px)_minmax(150px,190px)] sm:items-center">
                     <label className="flex min-w-0 items-start gap-3">
@@ -215,7 +216,7 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
                     <select
                       aria-label={`Visibilidad de ${item.label}`}
                       value={visibility}
-                      disabled={locked || unavailable || !loaded}
+                      disabled={locked || adminOnly || unavailable || !loaded}
                       onChange={(event) => setRoleVisibility(item.href, event.target.value as NavRoleVisibility)}
                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
                     >

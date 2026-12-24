@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, intParam, parseBody, withAuth } from "@/lib/api";
+import { apiError, intParam, parseBody, withAuth, requireAdvisorSettingsModule } from "@/lib/api";
 import { listMessages, sendEmail } from "@/server/email/service";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
@@ -8,6 +8,8 @@ export const dynamic = "force-dynamic";
 
 /** GET — listar mensajes */
 export const GET = withAuth(async (session, req: Request) => {
+  const denied = await requireAdvisorSettingsModule(session, "/settings/email");
+  if (denied) return denied;
   const url = new URL(req.url);
   const accountId = url.searchParams.get("accountId");
   if (!accountId) return apiError(400, "missing_param", "accountId es requerido");
@@ -40,6 +42,8 @@ const sendSchema = z.object({
 
 /** POST — enviar email */
 export const POST = withAuth(async (session, req: Request) => {
+  const denied = await requireAdvisorSettingsModule(session, "/settings/email");
+  if (denied) return denied;
   const body = await parseBody(req, sendSchema);
   if (!body.ok) return body.response;
 

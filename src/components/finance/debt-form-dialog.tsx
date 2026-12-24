@@ -40,7 +40,7 @@ function plan(balance: number, payment: number, first: string, frequency: DebtFr
   const count = Math.ceil(balance / payment);
   if (count > 1200) return { count, last: null };
   let last = first;
-  if (first) for (let i = 1; i < count; i++) last = nextPaymentDate(frequency, last, interval, unit);
+  if (first) for (let i = 1; i < count; i++) last = nextPaymentDate(frequency, last, interval, unit, Number(first.slice(8, 10)));
   return { count, last: last || null };
 }
 

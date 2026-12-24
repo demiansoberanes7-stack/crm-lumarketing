@@ -1,4 +1,4 @@
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody, withPermission } from "@/lib/api";
 import { createEmailTemplateSchema } from "@/server/email-campaigns/schema";
 import {
   createEmailTemplate,
@@ -8,12 +8,12 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const GET = withAuth(async (session) => {
+export const GET = withPermission("broadcasts:access", async (session) => {
   const templates = await listEmailTemplates(session.organizationId);
   return Response.json({ templates });
 });
 
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withPermission("broadcasts:access", async (session, req: Request) => {
   const body = await parseBody(req, createEmailTemplateSchema);
   if (!body.ok) return body.response;
   try {

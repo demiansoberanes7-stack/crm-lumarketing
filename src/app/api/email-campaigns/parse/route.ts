@@ -1,4 +1,4 @@
-import { apiError, withAuth } from "@/lib/api";
+import { apiError, withPermission } from "@/lib/api";
 import {
   EmailImportError,
   EMAIL_AUDIENCE_LIMIT,
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  * Lee un .xlsx/.csv/.tsv/.txt y devuelve los correos normalizados.
  * El archivo no se guarda en disco: se parsea en memoria y se descarta.
  */
-export const POST = withAuth(async (_session, req: Request) => {
+export const POST = withPermission("broadcasts:access", async (_session, req: Request) => {
   // Se mira antes de tocar el cuerpo: `formData()` materializaría la subida
   // completa en memoria y el límite del archivo llegaría tarde.
   if (exceedsUploadBudget(req.headers.get("content-length"))) {

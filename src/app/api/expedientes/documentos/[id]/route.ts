@@ -39,7 +39,7 @@ export const GET = withPermission("expedientes:access", async (session, req: Req
     status: 200,
     headers: {
       "content-type": "application/pdf",
-      "content-disposition": `${inline ? "inline" : "attachment"}; filename="${safeName}"`,
+      "content-disposition": `${inline ? "inline" : "attachment"}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(doc.name)}`,
       "x-content-type-options": "nosniff",
       "cache-control": "private, no-store",
     },

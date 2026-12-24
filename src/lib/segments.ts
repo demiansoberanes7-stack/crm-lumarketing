@@ -79,11 +79,19 @@ function ruleMatches(row: SegmentRow, rule: SegmentRule): boolean {
   if (rule.operator === "is_empty") return value === null || value === undefined || value === "";
   if (rule.operator === "is_not_empty") return !(value === null || value === undefined || value === "");
   if (typeof value === "number") {
-    const amount = Number(expected);
-    if (!Number.isFinite(amount)) return false;
-    return rule.operator === "gt" ? value > amount : rule.operator === "lt" ? value < amount : value === amount;
+    // La regla se escribe en pesos («1,000») y el monto se guarda en centavos.
+    const typed = String(expected ?? "").replace(/[$,\s]/g, "");
+    const amount = Math.round(Number(typed) * 100);
+    if (typed === "" || !Number.isFinite(amount)) return false;
+    if (rule.operator === "gt") return value > amount;
+    if (rule.operator === "lt") return value < amount;
+    return rule.operator === "not_equals" ? value !== amount : value === amount;
   }
-  if (typeof value === "boolean") return rule.operator === "equals" ? value === Boolean(expected) : value !== Boolean(expected);
+  if (typeof value === "boolean") {
+    // El selector manda «false» como texto, y Boolean("false") es verdadero.
+    const wanted = expected === true || expected === "true";
+    return rule.operator === "not_equals" ? value !== wanted : value === wanted;
+  }
   const actual = normalize(value);
   const target = normalize(expected);
   if (rule.operator === "contains") return actual.includes(target);

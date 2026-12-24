@@ -118,7 +118,9 @@ export const POST = withPermission("expedientes:access", async (session, req: Re
     return apiError(415, "unsupported_file", "Solo se permiten archivos PDF");
   }
   const name = (String(form.get("name") ?? file.name) || "documento.pdf")
-    .replace(/[^\w.\- ]/g, "_")
+    // Mac manda la tilde separada de la letra; NFC las une para no perderla.
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N}_.\- ]/gu, "_")
     .slice(0, 255);
   const id = newId("expedienteDocumento");
   const absolute = resolveMediaFile(session.organizationId, "expedientes", `${id}.pdf`);
