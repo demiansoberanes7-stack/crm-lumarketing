@@ -69,7 +69,7 @@ async function claimRequest(
 }
 
 /**
- * Da de alta el lead en Clientes de la instancia principal, que atiende toda la
+ * Da de alta el lead en Prospectos de la instancia principal, que atiende toda la
  * web. Si cita una propiedad, la nota dice de qué instancia es. Un teléfono
  * conocido no se duplica: suma la nota y reabre su oportunidad.
  */
@@ -91,7 +91,7 @@ export async function registerChannelLead(ctx: ChannelContext, lead: ChannelLead
       await getDb().delete(schema.globalChannelEvent).where(event);
       return result;
     }
-    // Sin datos personales en la bitácora: el lead vive en Clientes.
+    // Sin datos personales en la bitácora: el lead vive en Prospectos.
     await getDb().update(schema.globalChannelEvent)
       .set({ statusCode: 201, detail: lead.leadType })
       .where(event);
