@@ -46,11 +46,37 @@ texto en la Bandeja y no le vuelve a escribir al cliente.
 | Canal | Estado |
 |---|---|
 | WhatsApp (Zernio y Meta directo) | Implementado y probado con simulador. Falta prueba real |
-| Instagram y Messenger por Zernio | Implementado y probado con simulador. Falta prueba real |
+| Messenger por Zernio | Probado con audios reales el 2026-12-24 |
+| Instagram por Zernio | Implementado y probado con simulador. Falta prueba real |
 | Instagram y Messenger por Meta directo | Sin cambios: no descargan audio |
 | TikTok | No disponible: TikTok no comparte los audios por su API |
 
 Un canal no se da por compatible hasta probarlo con un audio real.
+
+## Mandar notas de voz desde la Bandeja
+
+Con el campo de texto vacío, el botón de enviar es un micrófono. Se graba, se
+escucha si se quiere y se envía; dura cinco minutos como máximo. No depende de
+`TRANSCRIPTION` ni usa IA.
+
+El hosting no trae ffmpeg, así que el navegador deja el audio en el formato de
+cada red (`src/lib/voice-note/encode.ts`) y el servidor lo comprueba por su
+contenido.
+
+| Canal | Cómo sale |
+|---|---|
+| WhatsApp | Nota de voz (OGG/Opus mono). Un Safari que no graba Opus manda M4A, que llega como audio común |
+| Instagram y Messenger por Zernio | Audio WAV |
+| Messenger por Meta directo | Audio WAV |
+| Instagram por Meta directo | No disponible: Meta pide una dirección pública y los adjuntos son privados |
+| TikTok, comentarios, reseñas, chat del sitio | No disponible |
+
+Si la red la rechaza, el intento queda en el hilo como «No se entregó» y la
+grabación se conserva para volver a mandarla. Cambiar de chat la descarta.
+Los envíos están probados con simulador; falta la prueba real en cada canal.
+
+El micrófono exige HTTPS y el permiso del navegador. `Permissions-Policy` lo
+permite solo a esta app, no a lo que se incruste en ella.
 
 ## Seguridad
 
