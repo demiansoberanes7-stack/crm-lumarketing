@@ -30,7 +30,7 @@ const MODULE_ROUTES = {
   leads: ["/pipeline", "/contacts"],
   inventory: ["/catalog"],
   work: ["/tareas", "/projects"],
-  commercial: ["/ofertas", "/contratos"],
+  commercial: ["/contratos"],
   finance: ["/balance"],
 } as const;
 

@@ -1,3 +1,4 @@
+import type { FreeFlyer } from "@/lib/flyer/free";
 import type { FlyerEdits, FlyerStyle } from "@/lib/flyer/model";
 import { eq, sql } from "drizzle-orm";
 import type { SiteSettings } from "@/lib/global-channel/settings";
@@ -1949,6 +1950,21 @@ export const productFlyer = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("product_flyer_org_product_uq").on(t.organizationId, t.productId)]
+);
+
+/** Hoja de volantes de diseño libre (sección Volantes): sin vínculo con inventario ni equipo. */
+export const freeFlyer = pgTable(
+  "free_flyer",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    designs: jsonb("designs").$type<FreeFlyer[]>().notNull(),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("free_flyer_org_idx").on(t.organizationId, t.updatedAt)]
 );
 
 /**

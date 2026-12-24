@@ -2,7 +2,8 @@ import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FICHA_DESIGN } from "@/lib/business-settings";
 import { textWidth } from "@/lib/flyer/helvetica";
-import { FLYER_H, FLYER_W, layoutFlyer, textOn } from "@/lib/flyer/layout";
+import { FREE_FLYER_DEFAULT, FREE_FLYER_LIMITS, freeFlyerSchema, type FreeFlyer } from "@/lib/flyer/free";
+import { FLYER_H, FLYER_W, freeArt, layoutFlyer, propertyArt, textOn, type FlyerArt } from "@/lib/flyer/layout";
 import {
   displayPhone, FLYER_LIMITS, flyerDocSchema, priceLabel, qrTarget, resolveFlyer,
   type FlyerDoc, type FlyerProduct, type FlyerSetup, type FlyerStyle,
@@ -29,8 +30,8 @@ const setup: FlyerSetup = {
 const resolve = (edits = {}, templateId: string | null = null, changes: Partial<FlyerSetup> = {}, item = product) => resolveFlyer(item, { templateId, edits }, { ...setup, ...changes });
 
 /** Ninguna pieza sale del volante ni invade sus márgenes laterales. */
-function expectInside(doc: FlyerDoc) {
-  const { ops } = layoutFlyer(doc);
+function expectInside(art: FlyerArt) {
+  const { ops } = layoutFlyer(art);
   for (const op of ops) {
     const width = op.kind === "text" ? op.width : op.kind === "icon" || op.kind === "qr" ? op.size : op.w;
     const bottom = op.kind === "text" ? op.y : op.y + (op.kind === "icon" || op.kind === "qr" ? op.size : op.h);
@@ -109,9 +110,9 @@ describe("volante de una propiedad", () => {
     const full = Object.fromEntries(Object.entries(FLYER_LIMITS).filter(([key]) => key !== "qrl").map(([key, max]) => [key, "MMMMMM WWWWWWWW ".repeat(40).slice(0, max)]));
     const solid = Object.fromEntries(Object.entries(full).map(([key, value]) => [key, "W".repeat(value.length)]));
     const { doc } = resolve();
-    for (const values of [{}, full, { ...full, feat: Array(8).fill("W".repeat(36)).join("\n") }, solid]) expectInside({ ...doc, values: { ...doc.values, ...values } });
-    expect(layoutFlyer(doc).clipped).toEqual([]);
-    expect(layoutFlyer({ ...doc, values: { ...doc.values, ...full } }).clipped).toContain("info");
+    for (const values of [{}, full, { ...solid, tel: "664 549 5385" }, { ...full, feat: Array(8).fill("W".repeat(36)).join("\n") }, solid]) expectInside(propertyArt({ ...doc, values: { ...doc.values, ...values } }));
+    expect(layoutFlyer(propertyArt(doc)).clipped).toEqual([]);
+    expect(layoutFlyer(propertyArt({ ...doc, values: { ...doc.values, ...full } })).clipped).toContain("info");
   });
 
   it("usa texto oscuro sobre colores claros", () => {
@@ -129,8 +130,46 @@ describe("volante de una propiedad", () => {
 
   it("genera una sola hoja carta aunque falte el archivo de una foto", async () => {
     const { doc } = resolve();
-    const pdf = await PDFDocument.load(await flyerSheetPdf([doc, doc, doc, doc], new Map([["a", ["/no/existe.jpg"]]]), "ARVEO"));
+    const pdf = await PDFDocument.load(await flyerSheetPdf(Array(4).fill(propertyArt(doc)), new Map([["a", ["/no/existe.jpg"]]]), "ARVEO"));
     expect(pdf.getPageCount()).toBe(1);
     expect(pdf.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+  });
+});
+
+describe("volante de diseño libre", () => {
+  const make = (changes: Partial<FreeFlyer> = {}): FreeFlyer => ({ ...FREE_FLYER_DEFAULT, ...changes });
+  const texts = (flyer: FreeFlyer) => layoutFlyer(freeArt(flyer)).ops.flatMap((op) => op.kind === "text" ? [op.text] : []).join("|");
+
+  it("imprime solo lo que se escribe, con las etiquetas que se quieran", () => {
+    const text = texts(make({ title: "Taller de pintura", lbl: "Informes", adv: "Lupita", specs: [{ label: "Cupo", value: "12" }, { label: "", value: "" }] }));
+    expect(text).toContain("TALLER DE PINTURA");
+    expect(text).toContain("CUPO");
+    expect(text).toContain("INFORMES");
+    expect(text).not.toMatch(/ASESOR|RECÁM|TERRENO/);
+  });
+
+  it("el QR abre el WhatsApp del número escrito y sin número no hay QR", () => {
+    expect(freeArt(make({ tel: "664 111 2233" })).qr).toBe("https://wa.me/526641112233");
+    expect(freeArt(make({ tel: "+1 619 555 0100" })).qr).toBe("https://wa.me/16195550100");
+    expect(layoutFlyer(freeArt(make({ tel: "" }))).ops.some((op) => op.kind === "qr")).toBe(false);
+  });
+
+  it("aprovecha el lugar de la foto cuando no hay y respeta el color de fondo", () => {
+    const long = { info: "Texto de prueba para llenar. ".repeat(12), feat: Array(8).fill("Una ventaja más").join("\n"), background: "#101820", ink: "#ffffff" };
+    expect(layoutFlyer(freeArt(make({ ...long, photo: null }))).clipped).toEqual([]);
+    expect(layoutFlyer(freeArt(make({ ...long, photo: "fph_1" }))).ops.find((op) => op.kind === "photo")).toMatchObject({ background: "#101820" });
+  });
+
+  it("nunca se sale de los márgenes con todo al tope", () => {
+    const { spec, ...limits } = FREE_FLYER_LIMITS;
+    const full = make({
+      ...Object.fromEntries(Object.entries(limits).map(([key, max]) => [key, "W".repeat(max)])),
+      specs: Array.from({ length: 6 }, () => ({ label: "W".repeat(spec), value: "W".repeat(spec) })),
+      tel: "664 111 2233",
+    });
+    for (const photo of [null, "fph_1"]) expectInside(freeArt({ ...full, photo }));
+    expect(freeFlyerSchema.safeParse(full).success).toBe(true);
+    expect(freeFlyerSchema.safeParse({ ...full, title: `${full.title}W` }).success).toBe(false);
+    expect(freeFlyerSchema.safeParse({ ...full, photo: "../otro" }).success).toBe(false);
   });
 });

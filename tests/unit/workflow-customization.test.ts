@@ -205,7 +205,7 @@ describe("Ajustes de operación", () => {
   });
 
   it("mantiene las acciones del volante visibles mientras el formulario se desplaza", () => {
-    const flyer = read("src/components/catalog/flyer-dialog.tsx");
+    const flyer = read("src/components/catalog/flyer-editor-shell.tsx");
     expect(flyer).toContain("min-h-0 space-y-6 overflow-y-auto p-4");
     expect(flyer).toContain("form-dialog-footer");
   });

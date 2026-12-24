@@ -87,6 +87,8 @@ const prefixes = {
   advisorPortal: "ap",
   flyerTemplate: "flt",
   productFlyer: "pfl",
+  freeFlyer: "ffl",
+  freeFlyerPhoto: "fph",
   advisorCatalogConfig: "accfg",
   catalogEmbedBinding: "ceb",
   landingTheme: "lth",

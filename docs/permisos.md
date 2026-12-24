@@ -15,6 +15,7 @@ consulta: un permiso nunca permite cruzar tenants.
 | Settings: equipo, empresa, marca | leer y escribir | leer y escribir | sin acceso |
 | Settings: credenciales, IA, webhooks, diagnóstico, módulos, tipo de inventario | leer y escribir | sin acceso | sin acceso |
 | Ofertas, créditos, citas, tareas | leer y escribir | leer y escribir | solo registros propios o de sus clientes |
+| Volantes de diseño libre | leer y escribir | leer y escribir | solo los que creó |
 | Sucursales | leer y escribir | leer y escribir | leer |
 
 `src/lib/auth/permissions.ts` es la fuente de verdad. `withPermission()`

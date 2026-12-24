@@ -1,4 +1,4 @@
--- Volantes: plantillas del negocio y el volante guardado de cada propiedad.
+-- Volantes: plantillas del negocio, el volante guardado de cada propiedad y las hojas de diseño libre.
 CREATE TABLE IF NOT EXISTS "flyer_template" (
 	"id" varchar(255) PRIMARY KEY NOT NULL,
 	"organization_id" varchar(255) NOT NULL REFERENCES "organization"("id") ON DELETE cascade,
@@ -26,3 +26,15 @@ CREATE TABLE IF NOT EXISTS "product_flyer" (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "product_flyer_org_product_uq" ON "product_flyer" USING btree ("organization_id","product_id");
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "free_flyer" (
+	"id" varchar(255) PRIMARY KEY NOT NULL,
+	"organization_id" varchar(255) NOT NULL REFERENCES "organization"("id") ON DELETE cascade,
+	"name" varchar(80) NOT NULL,
+	"designs" jsonb NOT NULL,
+	"created_by" varchar(255) REFERENCES "user"("id") ON DELETE set null,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "free_flyer_org_idx" ON "free_flyer" USING btree ("organization_id","updated_at");

@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, Printer, RotateCcw, Save, Star, Trash2 } from "lucide-react";
-import { FlyerPreview } from "@/components/catalog/flyer-preview";
+import { RotateCcw, Star, Trash2 } from "lucide-react";
+import { FlyerEditorShell, FlyerField, request, useFlyerActions } from "@/components/catalog/flyer-editor-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { layoutFlyer } from "@/lib/flyer/layout";
+import { propertyArt } from "@/lib/flyer/layout";
 import {
   FLYER_LIMITS, FLYER_MAX_FEATURES, FLYER_MAX_PHOTOS, FLYER_STYLE_KEYS, FLYER_TEMPLATE_NAME_MAX, FLYERS_PER_SHEET,
   productPhotos, resolveFlyer, templateFor,
@@ -47,15 +46,6 @@ function without(edits: FlyerEdits, keys: readonly string[]): FlyerEdits {
   return Object.fromEntries(Object.entries(edits).filter(([key]) => !keys.includes(key))) as FlyerEdits;
 }
 
-async function request<T>(url: string, method = "GET", body?: unknown): Promise<T> {
-  const response = await fetch(url, {
-    method, ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-  }).catch(() => null);
-  const data = await response?.json().catch(() => null) as (T & { error?: { message?: string } }) | null;
-  if (!response?.ok || !data) throw new Error(data?.error?.message ?? "No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.");
-  return data;
-}
-
 export function FlyerDialog({ product, availableProducts, onClose }: {
   product: FlyerProduct | null;
   availableProducts: FlyerProduct[];
@@ -69,13 +59,9 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
   const [slots, setSlots] = useState<SavedFlyer[]>([]);
   const [selected, setSelected] = useState(0);
   const [sync, setSync] = useState(true);
-  const [pane, setPane] = useState<"edit" | "preview">("edit");
-  const [single, setSingle] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const actions = useFlyerActions();
+  const { busy, run, setError, setNotice } = actions;
   const [templateName, setTemplateName] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -94,7 +80,7 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
     } catch (cause) {
       setError((cause as Error).message);
     }
-  }, [product.id]);
+  }, [product.id, setError]);
   // La propiedad abierta no cambia mientras el editor está montado (`key` en el inventario).
   useEffect(() => { void load(); }, [load]);
 
@@ -102,10 +88,9 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
     () => setup ? slots.map((slot) => resolveFlyer(products.get(slot.productId) ?? product, slot, setup)) : [],
     [setup, slots, products, product]
   );
-  const docs = useMemo(() => flyers.map((flyer) => flyer.doc), [flyers]);
+  const arts = useMemo(() => flyers.map((flyer) => propertyArt(flyer.doc)), [flyers]);
   const slot = slots[selected];
   const current = flyers[selected];
-  const clipped = useMemo(() => current ? layoutFlyer(current.doc).clipped : [], [current]);
   const photoUrls = useMemo(
     () => new Map([...products.values()].flatMap((candidate) => productPhotos(candidate).map((photo) => [photo.id, photo.url] as const))),
     [products]
@@ -114,7 +99,7 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
 
   function changeSlots(applies: (slot: SavedFlyer, index: number) => boolean, change: (slot: SavedFlyer) => SavedFlyer) {
     setSlots((previous) => previous.map((item, index) => index === selected || (sync && applies(item, index)) ? change(item) : item));
-    setDirty(true); setNotice(""); setClosing(false);
+    setDirty(true); setNotice("");
   }
 
   function setEdit<K extends keyof FlyerEdits>(key: K, value: FlyerEdits[K]) {
@@ -150,13 +135,6 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
     else if (photoIds.length < FLYER_MAX_PHOTOS) setEdit("photoIds", [...photoIds, id]);
   }
 
-  async function run(action: () => Promise<string>) {
-    setBusy(true); setError(""); setNotice("");
-    try { setNotice(await action()); return true; }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo completar la acción."); return false; }
-    finally { setBusy(false); }
-  }
-
   /** Un volante por propiedad: manda el que se está editando y luego el primero de la hoja. */
   async function save() {
     const byProduct = new Map<string, SavedFlyer>();
@@ -166,37 +144,6 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
     setSetup((previous) => previous && { ...previous, saved: [...previous.saved.filter((item) => !byProduct.has(item.productId)), ...saved] });
     setDirty(false);
     return saved.length > 1 ? "Volantes guardados en sus propiedades." : "Volante guardado en la propiedad.";
-  }
-
-  async function pdf(): Promise<string> {
-    const response = await fetch("/api/catalog/flyer", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ flyers: docs }),
-    }).catch(() => null);
-    if (!response?.ok || !response.headers.get("content-type")?.includes("application/pdf")) {
-      const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
-      throw new Error(data?.error?.message ?? "No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.");
-    }
-    const href = URL.createObjectURL(await response.blob());
-    window.setTimeout(() => URL.revokeObjectURL(href), 300_000);
-    return href;
-  }
-
-  function download() {
-    return run(async () => {
-      const link = document.createElement("a");
-      link.href = await pdf(); link.download = "volantes.pdf"; link.click();
-      return dirty ? `PDF descargado. ${await save()}` : "PDF descargado.";
-    });
-  }
-
-  function print() {
-    // La pestaña se abre antes de esperar al servidor; después, el navegador la bloquearía.
-    const tab = window.open("", "_blank");
-    if (!tab) return download();
-    return run(async () => {
-      try { tab.location.href = await pdf(); } catch (cause) { tab.close(); throw cause; }
-      return "El PDF se abrió en otra pestaña. Imprímelo en tamaño Carta, al 100 %.";
-    });
   }
 
   const template = setup ? templateFor(setup, slot?.templateId ?? null) : undefined;
@@ -244,31 +191,10 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
     });
   }
 
-  function close() {
-    if (dirty && !closing) setClosing(true);
-    else onClose();
-  }
-
   function field({ key, label, placeholder, inputMode }: FieldSpec, rows?: number, hint?: string) {
     if (!current || !slot) return null;
-    const id = `flyer-${key}`;
-    const value = current.doc.values[key];
-    const max = FLYER_LIMITS[key];
-    const edited = slot.edits[key] !== undefined;
-    const props = { id, value, maxLength: max, placeholder, disabled: busy };
-    return <div key={key} className={`min-w-0 space-y-1 ${rows ? "col-span-full" : ""}`}>
-      <div className="flex min-h-5 items-center justify-between gap-2">
-        <Label htmlFor={id} className="text-xs">{label}</Label>
-        <span className="flex shrink-0 items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
-          {edited && <button type="button" title="Volver al valor automático" aria-label={`Volver al valor automático de ${label}`} onClick={() => setEdit(key, undefined)} disabled={busy} className="rounded p-0.5 hover:bg-accent"><RotateCcw className="h-3 w-3" /></button>}
-          {value.length}/{max}
-        </span>
-      </div>
-      {rows
-        ? <Textarea {...props} rows={rows} onChange={(event) => setEdit(key, event.target.value)} />
-        : <Input {...props} inputMode={inputMode} onChange={(event) => setEdit(key, event.target.value)} />}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>;
+    return <FlyerField key={key} id={`flyer-${key}`} label={label} value={current.doc.values[key]} max={FLYER_LIMITS[key]} placeholder={placeholder} inputMode={inputMode} rows={rows} hint={hint} disabled={busy}
+      onChange={(value) => setEdit(key, value)} onReset={slot.edits[key] !== undefined ? () => setEdit(key, undefined) : undefined} />;
   }
 
   function color(key: "c1" | "c2", label: string) {
@@ -280,26 +206,12 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
   const heading = "form-dialog-section-title border-b pb-1 !text-sm";
   const fields = "grid grid-cols-2 gap-3";
 
-  return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-overlay p-2 sm:p-4">
-    <div role="dialog" aria-modal="true" aria-labelledby="flyer-title" className="form-dialog-shell !h-[96dvh] !max-h-none !w-full !max-w-[1240px]">
-      <div className="form-dialog-header !px-4 !py-3 sm:!px-6">
-        <div className="min-w-0"><h2 id="flyer-title" className="form-dialog-title !text-lg">Editor de volantes</h2><p className="truncate text-xs text-muted-foreground">{product.name} · 4 volantes por hoja carta</p></div>
-        <Button variant="ghost" onClick={close} disabled={busy}>Cerrar</Button>
-      </div>
-
-      {!setup || !current || !slot ? <div className="flex min-h-0 flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-        {error ? <div className="space-y-3 text-center"><p role="alert" className="text-danger-text">{error}</p><Button variant="outline" onClick={() => void load()}>Reintentar</Button></div> : "Cargando la propiedad…"}
-      </div> : <>
-        <div className="flex shrink-0 gap-1 border-b p-2 lg:hidden">
-          {(["edit", "preview"] as const).map((value) => <Button key={value} size="sm" className="flex-1" variant={pane === value ? "default" : "ghost"} aria-pressed={pane === value} onClick={() => setPane(value)}>{value === "edit" ? "Editar" : "Vista previa"}</Button>)}
-        </div>
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
-          <div className={`min-h-0 space-y-6 overflow-y-auto p-4 lg:border-r ${pane === "edit" ? "" : "hidden lg:block"}`}>
+  return <FlyerEditorShell
+    title="Editor de volantes" subtitle={`${product.name} · 4 volantes por hoja carta`} loading="Cargando la propiedad…" onRetry={() => void load()}
+    arts={arts} selected={selected} onSelect={(index) => { setSelected(index); setDeleting(false); }} photoUrl={photoUrl}
+    actions={actions} dirty={dirty} onSave={save} pdf={{ url: "/api/catalog/flyer", body: () => ({ flyers: flyers.map((flyer) => flyer.doc) }) }} onClose={onClose}
+  >{setup && current && slot && <>
             <section className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold">Editando volante</span>
-                {slots.map((_, index) => <Button key={index} size="sm" className="w-8 px-0" variant={index === selected ? "default" : "outline"} aria-label={`Volante ${index + 1}`} aria-pressed={index === selected} onClick={() => { setSelected(index); setDeleting(false); }}>{index + 1}</Button>)}
-              </div>
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={sync} onChange={(event) => setSync(event.target.checked)} /><span>Replicar cambios en los 4<span className="block text-xs text-muted-foreground">Los datos y las fotos solo se replican en volantes de la misma propiedad.</span></span></label>
               <div className="space-y-1"><Label htmlFor="flyer-product" className="text-xs">Propiedad de este volante</Label>
                 <select id="flyer-product" className={SELECT_CLASS} value={slot.productId} onChange={(event) => setProduct(event.target.value)} disabled={busy}>
@@ -376,32 +288,5 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
               {field({ key: "feat", label: "Características" }, 4, `Una por línea, máximo ${FLYER_MAX_FEATURES}.`)}
               {field({ key: "info", label: "Descripción" }, 4)}
             </section>
-          </div>
-
-          <div className={`min-h-0 flex-col gap-2 bg-subtle p-3 ${pane === "preview" ? "flex" : "hidden lg:flex"}`}>
-            <div className="flex shrink-0 items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">{single ? `Volante ${selected + 1}` : "Toca un volante para editarlo."}</p>
-              <Button size="sm" variant="outline" onClick={() => setSingle((value) => !value)}>{single ? "Ver hoja completa" : "Ver en grande"}</Button>
-            </div>
-            <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto">
-              <FlyerPreview docs={docs} selected={selected} only={single} onSelect={setSelected} photoUrl={photoUrl} className="h-auto max-h-full w-full border shadow-md" />
-            </div>
-            {clipped.length > 0 && <p role="status" className="shrink-0 text-xs text-danger-text">No cabe todo: se recorta {clipped.map((key) => ({ title: "el título", feat: "la lista de características", info: "la descripción" })[key]).join(" y ")}. Acorta el texto para que salga completo.</p>}
-          </div>
-        </div>
-        {(error || notice) && <p role={error ? "alert" : "status"} className={`shrink-0 px-4 pt-2 text-sm ${error ? "text-danger-text" : "text-muted-foreground"}`}>{error || notice}</p>}
-        <div className="form-dialog-footer flex-wrap !px-4">
-          {closing ? <>
-            <p className="mr-auto self-center text-sm">Tienes cambios sin guardar.</p>
-            <Button variant="outline" onClick={onClose} disabled={busy}>Descartar</Button>
-            <Button onClick={() => void run(save).then((ok) => { if (ok) onClose(); })} disabled={busy}>Guardar y cerrar</Button>
-          </> : <>
-            <Button variant="outline" onClick={() => void run(save)} disabled={busy || !dirty}><Save className="h-4 w-4" /> Guardar</Button>
-            <Button variant="outline" onClick={() => void print()} disabled={busy}><Printer className="h-4 w-4" /> Imprimir</Button>
-            <Button onClick={() => void download()} disabled={busy}><Download className="h-4 w-4" /> {busy ? "Un momento…" : "Descargar PDF"}</Button>
-          </>}
-        </div>
-      </>}
-    </div>
-  </div>;
+  </>}</FlyerEditorShell>;
 }

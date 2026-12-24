@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { LineCapStyle, LineJoinStyle, PDFDocument, StandardFonts, rgb, setCharacterSpacing, setLineJoin, type PDFImage } from "pdf-lib";
-import { FLYER_H, FLYER_W, layoutFlyer, SHEET_H, SHEET_W } from "@/lib/flyer/layout";
-import type { FlyerDoc } from "@/lib/flyer/model";
+import { FLYER_H, FLYER_W, layoutFlyer, SHEET_H, SHEET_W, type FlyerArt } from "@/lib/flyer/layout";
 
 /** Píxeles CSS (96 por pulgada) a puntos PDF (72 por pulgada). */
 const K = 0.75;
@@ -16,7 +15,7 @@ function roundedPath(w: number, h: number, radius: number): string {
   return `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${h - r}A${r} ${r} 0 0 1 ${w - r} ${h}H${r}A${r} ${r} 0 0 1 0 ${h - r}V${r}A${r} ${r} 0 0 1 ${r} 0Z`;
 }
 
-async function cropPhoto(paths: string[], w: number, h: number, radius: number): Promise<Uint8Array | null> {
+async function cropPhoto(paths: string[], w: number, h: number, radius: number, background: string): Promise<Uint8Array | null> {
   const { default: sharp } = await import("sharp");
   const width = Math.round(w * PHOTO_SCALE);
   const height = Math.round(h * PHOTO_SCALE);
@@ -25,16 +24,16 @@ async function cropPhoto(paths: string[], w: number, h: number, radius: number):
     try {
       const rounded = await sharp(await readFile(path)).rotate().resize(width, height, { fit: "cover" })
         .ensureAlpha().composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
-      return new Uint8Array(await sharp(rounded).flatten({ background: "#ffffff" }).jpeg({ quality: 88 }).toBuffer());
+      return new Uint8Array(await sharp(rounded).flatten({ background }).jpeg({ quality: 88 }).toBuffer());
     } catch { /* Archivo ilegible: se intenta la siguiente variante. */ }
   }
   return null;
 }
 
 /** Hoja carta con cuatro volantes y guías de corte. `photoFiles` da las rutas de cada foto, en orden de preferencia. */
-export async function flyerSheetPdf(flyers: readonly FlyerDoc[], photoFiles: ReadonlyMap<string, string[]>, author: string): Promise<Uint8Array> {
+export async function flyerSheetPdf(flyers: readonly FlyerArt[], photoFiles: ReadonlyMap<string, string[]>, author: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle("Volantes de propiedades");
+  doc.setTitle("Volantes");
   doc.setAuthor(author);
   const page = doc.addPage([SHEET_W * K, SHEET_H * K]);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
@@ -43,11 +42,11 @@ export async function flyerSheetPdf(flyers: readonly FlyerDoc[], photoFiles: Rea
 
   // El mismo recorte se repite en los cuatro volantes: se incrusta una sola vez.
   const photos = new Map<string, Promise<PDFImage | null>>();
-  const photo = (id: string, w: number, h: number, r: number) => {
-    const key = `${id}:${w}:${h}`;
+  const photo = (id: string, w: number, h: number, r: number, background: string) => {
+    const key = `${id}:${w}:${h}:${background}`;
     let pending = photos.get(key);
     if (!pending) {
-      pending = cropPhoto(photoFiles.get(id) ?? [], w, h, r).then((bytes) => bytes ? doc.embedJpg(bytes) : null);
+      pending = cropPhoto(photoFiles.get(id) ?? [], w, h, r, background).then((bytes) => bytes ? doc.embedJpg(bytes) : null);
       photos.set(key, pending);
     }
     return pending;
@@ -56,6 +55,9 @@ export async function flyerSheetPdf(flyers: readonly FlyerDoc[], photoFiles: Rea
   for (const [index, flyer] of flyers.entries()) {
     const px = (x: number) => ((index % 2) * FLYER_W + x) * K;
     const py = (y: number) => (SHEET_H - Math.floor(index / 2) * FLYER_H - y) * K;
+    if (flyer.background !== "#ffffff") {
+      page.drawRectangle({ x: px(0), y: py(FLYER_H), width: FLYER_W * K, height: FLYER_H * K, color: color(flyer.background) });
+    }
     for (const op of layoutFlyer(flyer).ops) {
       if (op.kind === "rect") {
         page.drawSvgPath(roundedPath(op.w, op.h, op.r ?? 0), {
@@ -72,7 +74,7 @@ export async function flyerSheetPdf(flyers: readonly FlyerDoc[], photoFiles: Rea
       } else if (op.kind === "qr") {
         page.drawSvgPath(op.d, { x: px(op.x), y: py(op.y), scale: (op.size / op.modules) * K, color: rgb(0, 0, 0) });
       } else {
-        const image = await photo(op.photoId, op.w, op.h, op.r);
+        const image = await photo(op.photoId, op.w, op.h, op.r, op.background);
         const box = { x: px(op.x), y: py(op.y + op.h), width: op.w * K, height: op.h * K };
         if (image) page.drawImage(image, box);
         else page.drawRectangle({ ...box, color: color("#e9ecf3") });

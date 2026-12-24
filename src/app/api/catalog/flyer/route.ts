@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
+import { propertyArt } from "@/lib/flyer/layout";
 import { FLYERS_PER_SHEET, flyerDocSchema, savedFlyerSchema } from "@/lib/flyer/model";
 import { getBranding } from "@/server/branding";
 import { canUseProducts, flyerPhotoFiles, getFlyerSetup, saveFlyers } from "@/server/catalog/flyers";
@@ -44,6 +45,6 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
     return apiError(400, "invalid_photos", "Selecciona fotos que pertenezcan a la propiedad.");
   }
   const branding = await getBranding(session.organizationId);
-  const pdf = await flyerSheetPdf(flyers, new Map([...photos].map(([id, photo]) => [id, photo.paths])), branding.name);
+  const pdf = await flyerSheetPdf(flyers.map(propertyArt), new Map([...photos].map(([id, photo]) => [id, photo.paths])), branding.name);
   return pdfResponse(pdf, "volantes.pdf", true);
 });
