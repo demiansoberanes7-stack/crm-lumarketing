@@ -63,7 +63,7 @@ export function NumberInput({ value, onValueChange, decimals = 2, pad = decimals
       {...props}
       ref={input}
       type="text"
-      inputMode={allowText || options.negative && min !== undefined ? undefined : decimals > 0 ? "decimal" : "numeric"}
+      inputMode={options.negative && min !== undefined ? undefined : decimals > 0 ? "decimal" : "numeric"}
       value={shown}
       onChange={(event) => {
         const raw = event.target.value;

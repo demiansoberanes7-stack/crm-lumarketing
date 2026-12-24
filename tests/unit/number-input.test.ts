@@ -61,6 +61,9 @@ describe("NumberInput", () => {
     expect(html({ decimals: 0, pad: false, value: 12000 })).toContain('inputMode="numeric"');
     expect(html({})).not.toContain('type="number"');
   });
+  it("abre el teclado numérico también donde se tolera texto", () => {
+    expect(html({ allowText: true, min: 0 })).toContain('inputMode="decimal"');
+  });
   it("respeta un texto libre ya guardado cuando se le permite", () => {
     expect(html({ value: "180 m2", allowText: true, pad: false })).toContain('value="180 m2"');
   });
