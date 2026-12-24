@@ -51,7 +51,7 @@ async function must(label, promise) {
 const words = (prefix, count) => Array.from({ length: count }, (_, i) => `${prefix}${i}`);
 
 /** Descarga un PDF y comprueba márgenes, pie y que no falte ninguna palabra. */
-async function checkPdf(name, path, { margin, bottom = 12, expected = [], method, data }) {
+async function checkPdf(name, path, { margin, bottom = 12, expected = [], forbidden = [], method, data }) {
   const res = await request(path, method, data);
   if (res.status !== 200) return check(`${name}: se genera`, false, { status: res.status, body: await res.text() });
   const file = join(OUT, `${name}.pdf`);
@@ -71,6 +71,7 @@ async function checkPdf(name, path, { margin, bottom = 12, expected = [], method
     if (x0 < margin - 1 || x1 > page.w - margin + 1 || y0 < 5 || y1 > page.h - bottom) outside.push({ pages, word: word[5], x0, x1, y1 });
   }
   check(`${name}: nada sale de los márgenes (${pages} hojas)`, outside.length === 0, outside.slice(0, 5));
+  if (forbidden.length) check(`${name}: no imprime datos internos`, !forbidden.some((word) => printed.has(word)), forbidden);
   const missing = expected.filter((word) => !printed.has(word));
   check(`${name}: no se pierde texto`, missing.length === 0, { faltan: missing.length, de: expected.length, ejemplos: missing.slice(0, 5) });
 }
@@ -103,7 +104,10 @@ try {
   await rejects("un pie de ficha largo", "/api/settings/ficha-design", "PUT", { footer: long(101) });
 
   const productId = (await must("propiedad", api("/api/catalog", "POST", {
-    name: "C".repeat(100), tipo: "inmueble", price: 250_000_000, caracteristicas: { Ciudad: "Tijuana", Recámaras: "3" },
+    name: "C".repeat(100), tipo: "inmueble", price: 250_000_000, caracteristicas: {
+      Autos: "2", Calle: "Avenida De Las Aguas", País: "México", Baños: "1", Ciudad: "Tijuana", Estado: "Baja California", Moneda: "MXN", Colonia: "Del. La Presa",
+      Latitud: "32.5014766", Longitud: "-116.8568329", Niveles: "2", Recámaras: "3", "Entrega de la propiedad": "Inmediata, con escritura y pagos de servicios al corriente hasta la fecha de la firma ante notario",
+    },
   }))).product.id;
   const quoteId = (await must("cotización", api("/api/quotes", "POST", {
     contactId, items: [{ name: "Avalúo", quantity: 1, unitPrice: 9_000_000_000 }, { name: "Trámite", quantity: 12, unitPrice: 150_000 }], notes: "Vigente", paymentConditions: "Contado",
@@ -164,7 +168,7 @@ try {
     ...old.projectName, ...old.projectNotes, ...old.projectItem, ...old.projectItemDescription, ...old.objetivo, ...old.taskTitle, ...old.taskDescription, "$4,938,271.56",
   ] });
   await checkPdf("oferta", `/api/ofertas/${offerId}/pdf`, { margin: 48, expected: [...old.productName, ...old.productDescription, ...old.offer] });
-  await checkPdf("ficha", `/api/catalog/${productId}/ficha`, { margin: 40, expected: [...old.productName, ...old.productDescription] });
+  await checkPdf("ficha", `/api/catalog/${productId}/ficha`, { margin: 40, expected: [...old.productName, ...old.productDescription, "Colonia", "notario"], forbidden: ["Latitud", "Longitud", "32.5014766", "-116.8568329"] });
   await checkPdf("balance", `/api/finances/balance?from=${year}-01-01&to=${year}-12-31&format=pdf`, { margin: 50, expected: [...old.expense, ...old.paymentNotes, ...old.concept, "Referencia", "CONSTRUCTORA-", "DESARROLLO"] });
   const campos = {
     COMPRADOR: words("comprador", 20).join(" "), CORREDORA: words("corredora", 20).join(" "), TESTIGO_UNO: words("testigo", 20).join(" "),
