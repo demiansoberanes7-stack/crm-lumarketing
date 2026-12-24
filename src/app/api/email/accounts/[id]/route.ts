@@ -43,6 +43,10 @@ const patchSchema = z
     "Faltan los datos de la cuenta (o manda solo `enabled`)"
   );
 
+function sameHost(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 export const PATCH = withPermission("settings:access", async (session, req: Request, { params }: _Params) => {
   const blocked = await requireAdvisorSettingsModule(session, "/settings/email");
   if (blocked) return blocked;
@@ -50,6 +54,29 @@ export const PATCH = withPermission("settings:access", async (session, req: Requ
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
   const input = body.data;
+  // Sin esto bastaba con apuntar la cuenta a otro servidor y pulsar «Probar»
+  // para que el CRM le entregara la contraseña guardada.
+  if (input.email && !input.password) {
+    const [current] = await getDb()
+      .select({
+        imapHost: schema.emailAccount.imapHost,
+        imapPort: schema.emailAccount.imapPort,
+        smtpHost: schema.emailAccount.smtpHost,
+        smtpPort: schema.emailAccount.smtpPort,
+      })
+      .from(schema.emailAccount)
+      .where(scoped(schema.emailAccount.organizationId, session.organizationId, eq(schema.emailAccount.id, id)))
+      .limit(1);
+    if (!current) return apiError(404, "not_found", "Cuenta no encontrada");
+    if (
+      !sameHost(current.imapHost, input.imapHost!) ||
+      !sameHost(current.smtpHost, input.smtpHost!) ||
+      current.imapPort !== input.imapPort ||
+      current.smtpPort !== input.smtpPort
+    ) {
+      return apiError(422, "password_required", "Para cambiar el servidor o el puerto, escribe otra vez la contraseña de la cuenta.");
+    }
+  }
   const secret = input.password ? encryptSecret(input.password) : null;
   const [account] = await getDb().update(schema.emailAccount).set({
     ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),

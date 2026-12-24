@@ -1,0 +1,76 @@
+/* Marca del CRM sobre la rejilla de jspreadsheet: mismos tokens, claro y oscuro. */
+.sheet-host { position: relative; min-height: 0; flex: 1; background: var(--bg-subtle); }
+.sheet-grid { position: absolute; inset: 0; }
+.sheet-grid[hidden] { display: none; }
+.sheet-grid > div, .sheet-grid .jss_container { display: block; width: 100%; height: 100%; padding: 0; outline: none; }
+.sheet-grid .jss_filter, .sheet-grid .jss_pagination, .sheet-grid .jss_toolbar, .sheet-grid .jtabs-headers-container { display: none; }
+.sheet-grid .jss_content { position: absolute; inset: 0; display: block; width: auto !important; max-height: none !important; padding: 0 24px 24px 0; overflow: auto; overscroll-behavior: contain; box-shadow: none; scrollbar-color: var(--border-strong) transparent; }
+.sheet-grid .jss_content::-webkit-scrollbar { width: 10px; height: 10px; }
+.sheet-grid .jss_content::-webkit-scrollbar-track { background: transparent; }
+.sheet-grid .jss_content::-webkit-scrollbar-thumb { border-radius: 8px; background: var(--border-strong); }
+
+.sheet-grid .jss_worksheet { border: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; }
+.sheet-grid .jss_worksheet > tbody > tr > td { height: 26px; padding: 4px 6px; border-top-color: var(--border); border-left-color: var(--border); background-color: var(--bg); line-height: 1.35; }
+.sheet-grid .jss_worksheet > tbody > tr > td[data-x] { overflow: hidden; text-overflow: ellipsis; }
+.sheet-grid .jss_worksheet > thead > tr > td, .sheet-grid .jss_worksheet > tbody > tr > td:first-child { border-top-color: var(--border); border-left-color: var(--border); background-color: var(--bg-panel); color: var(--text-2); font-size: 11.5px; }
+.sheet-grid .jss_worksheet > thead > tr > td { height: 28px; padding: 4px 6px; font-weight: 600; text-overflow: ellipsis; }
+.sheet-grid .jss_worksheet > thead > tr > td[title]:not([title=""]) { color: var(--text); font-size: 12.5px; }
+.sheet-grid .jss_worksheet > thead > tr > td[title]:not([title=""])::before { content: attr(data-letter); margin-right: 6px; color: var(--text-3); font: 500 10px var(--font-geist-mono, monospace); }
+.sheet-grid .jss_worksheet > thead > tr > td:first-child { z-index: 5; }
+.sheet-grid .jss_worksheet > tbody > tr > td:first-child { position: sticky; left: 0; z-index: 2; padding: 4px 2px; }
+.sheet-grid .jss_worksheet > thead > tr > td:first-child { left: 0; }
+.sheet-grid .jss_worksheet > thead > tr > td.selected, .sheet-grid .jss_worksheet > tbody > tr.selected > td:first-child { background-color: var(--accent-soft); color: var(--accent-text); }
+.sheet-grid .jss_worksheet > thead > tr > td.arrow-up, .sheet-grid .jss_worksheet > thead > tr > td.arrow-down { text-decoration: none; }
+
+.sheet-grid td[data-kind="number"][style*="text-align: start"] { text-align: end !important; font-variant-numeric: tabular-nums; }
+.sheet-grid td[data-kind="error"] { color: var(--danger-text); }
+.sheet-grid td.jss_dropdown { padding-right: 22px !important; }
+
+.sheet-grid .jss_worksheet .highlight { background-image: linear-gradient(var(--sheet-veil), var(--sheet-veil)); }
+.sheet-grid { --sheet-veil: color-mix(in srgb, var(--accent) 12%, transparent); }
+.sheet-grid .jss_worksheet .highlight-selected:not(.editor) { background-image: none; }
+.sheet-grid .jss_worksheet .highlight-top { border-top: 1px solid var(--accent) !important; box-shadow: 0 -1px var(--accent); }
+.sheet-grid .jss_worksheet .highlight-left { border-left: 1px solid var(--accent) !important; box-shadow: -1px 0 var(--accent); }
+.sheet-grid .jss_worksheet .highlight-top.highlight-left { box-shadow: -1px -1px var(--accent), -1px 0 var(--accent), 0 -1px var(--accent); }
+.sheet-grid .jss_worksheet .highlight-right { border-right: 1px solid var(--accent) !important; }
+.sheet-grid .jss_worksheet .highlight-bottom { border-bottom: 1px solid var(--accent) !important; }
+.sheet-grid .jss_worksheet .selection { background-image: linear-gradient(var(--sheet-veil), var(--sheet-veil)); }
+.sheet-grid .jss_worksheet :is(.selection-left, .copying-left) { border-left-color: var(--accent); }
+.sheet-grid .jss_worksheet :is(.selection-right, .copying-right) { border-right-color: var(--accent); }
+.sheet-grid .jss_worksheet :is(.selection-top, .copying-top) { border-top-color: var(--accent); }
+.sheet-grid .jss_worksheet :is(.selection-bottom, .copying-bottom) { border-bottom-color: var(--accent); }
+.sheet-grid .jss_corner { border-color: var(--bg); background-color: var(--accent); }
+.sheet-grid .jss_worksheet td.resizing, .sheet-grid .jss_worksheet tr.resizing > td { border-right-color: var(--accent) !important; }
+
+/* Edición: el campo cubre la celda y crece hacia afuera. */
+.sheet-grid .jss_worksheet > tbody > tr > td.editor { padding: 0; background: var(--bg); overflow: visible; z-index: 3; }
+.sheet-grid .jss_worksheet > tbody > tr > td.editor > :is(input, textarea) { padding: 4px 6px !important; background: var(--bg); color: var(--text); font: inherit; outline: none; }
+.sheet-grid .jss_worksheet input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); }
+
+/* Listas, calendario y menú contextual de jsuites. */
+:is(.sheet-grid, .jcontextmenu) :is(.jdropdown-container, .jdropdown-content, .jdropdown-header, .jcalendar-content, .jcalendar-container) { background-color: var(--bg); color: var(--text); }
+.sheet-grid :is(.jdropdown-container, .jcalendar-content) { border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-pop); font-size: 13px; }
+.sheet-grid .jdropdown-item { border: 0; color: var(--text); }
+.sheet-grid :is(.jdropdown-item:hover, .jdropdown-cursor) { background-color: var(--bg-hover) !important; color: var(--text); }
+.sheet-grid .jdropdown-selected { background-color: var(--accent-soft) !important; color: var(--accent-text); }
+.sheet-grid .jdropdown-close { font-size: 0; }
+.sheet-grid .jdropdown-close::after { content: "Listo"; font-size: 15px; }
+.sheet-grid .jcalendar-table td { color: var(--text); }
+.sheet-grid .jcalendar-table .jcalendar-selected { background-color: var(--accent) !important; color: var(--accent-fg); }
+.sheet-grid .jcalendar-table .jcalendar-set-day:hover { background-color: var(--bg-hover); }
+.sheet-grid .jcalendar-table .jcalendar-disabled { color: var(--text-3); }
+.sheet-grid .jcalendar input[type="button"] { color: var(--accent-text); }
+.jcontextmenu { overflow: hidden; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg) !important; color: var(--text); box-shadow: var(--shadow-pop); font: inherit; font-size: 13px; }
+.jcontextmenu > div { padding: 8px 14px; }
+.jcontextmenu > div a { font: inherit; color: var(--text) !important; text-decoration: none; }
+.jcontextmenu > div span { color: var(--text-3); }
+.jcontextmenu > div:hover { background-color: var(--bg-hover) !important; }
+.jcontextmenu hr { border-color: var(--border); }
+
+/* Safari agranda la pantalla al enfocar un campo de menos de 16 px. */
+@media (pointer: coarse) {
+  .sheet-grid .jss_worksheet > tbody > tr > td { height: 34px; }
+  .sheet-grid .jss_worksheet > tbody > tr > td.editor > :is(input, textarea) { font-size: 16px; }
+  .sheet-grid .jss_corner { width: 8px; height: 8px; }
+}
+.sheet-grid .jdropdown-container > .jdropdown-content { border: 0; border-radius: 12px; box-shadow: none; }

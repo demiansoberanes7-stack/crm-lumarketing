@@ -312,10 +312,10 @@ La cadena completa de migraciones vive en `drizzle/` (`drizzle/0000_baseline.sql
 - La lista canónica es `ls drizzle/*.sql` — este documento no la duplica: ya hubo doc obsoleto que hablaba de "9 migraciones" cuando el sistema iba mucho más allá.
 - Para añadir cambios de esquema: editar `src/lib/db/schema.ts` → `pnpm db:generate` → revisar el SQL generado en `drizzle/` → commitear el archivo **y** el journal.
 
-**Cómo decide `migrate()` qué aplicar.** `Dockerfile:68` arranca `node migrate.mjs && node
-server.js` —**nota: ese es el camino de la VM (apagada el 27-10-2026); en Hostinger el arranque
-no corre `migrate.mjs`**, así que este párrafo describe cómo decide el script *cuando alguien lo
-ejecuta a mano*, no un paso automático del despliegue.** Dentro del script, drizzle lee el journal
+**Cómo decide `migrate()` qué aplicar.** Docker arranca con `node migrate.mjs && node
+server.js`; en Hostinger lo hace la propia app al arrancar (`src/server/database-migrations.ts`,
+llamado desde `src/instrumentation.ts`). **Publicar sí cambia la base de producción.** En los dos
+caminos, drizzle lee el journal
 y lo compara contra el **último** `created_at` del
 ledger (`… order by created_at desc limit 1`), y ejecuta únicamente las entradas cuyo `when`
 sea mayor. Es una regla de *watermark*, no un "está o no está en la tabla". De ahí dos
@@ -1696,12 +1696,10 @@ MEDIA_DIR=/data/media
 2. `docker.yml` corre **independiente** de CI: valida el journal (`db:guard`), construye
    con buildx, sube `latest` a Docker Hub y entra por SSH al VPS a ejecutar
    `docker compose pull && docker compose up -d`.
-3. ~~El arranque del contenedor nuevo aplica migraciones (`node migrate.mjs`) y luego levanta
-   Next~~ — **eso era con la VM y ya no ocurre.** Desde el 28-10-2026 el host es Hostinger Node
-   hosting, que hace `git pull` + build + restart **sin** correr `migrate.mjs`; el `docker.yml`
-   del paso 2 sigue en el repo pero apunta a un VPS que está apagado. El esquema es un paso
-   manual aparte: **respaldo → esquema → código**, y por eso el código que lee columnas nuevas
-   no se empuja antes de aplicar su migración (§6.26 de `docs/deuda-tecnica.md`).
+3. Hostinger Node hosting hace `git pull` + build + restart. Al arrancar, la app aplica las
+   migraciones pendientes antes de atender visitas (`src/server/database-migrations.ts`); si una
+   falla, el CRM no levanta. El orden seguro es **respaldo → ensayo en una copia → unir**. El
+   `docker.yml` del paso 2 sigue en el repo pero apunta a un VPS que está apagado.
 
 **Consecuencia operativa, y la causa de la caída de 2026-10-16**: `push` a `main` **es**
 el despliegue. No hay paso intermedio ni pin por defecto, y un push directo no lo frena

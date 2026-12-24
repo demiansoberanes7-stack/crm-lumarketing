@@ -36,7 +36,10 @@ import { PATCH } from "@/app/api/email/accounts/[id]/route";
 const escrituras: Record<string, unknown>[] = [];
 let devuelveFila = true;
 
+let guardada = { imapHost: "imap.gmail.com", imapPort: 993, smtpHost: "smtp.gmail.com", smtpPort: 465 };
+
 const db = {
+  select: () => ({ from: () => ({ where: () => ({ limit: () => Promise.resolve([guardada]) }) }) }),
   update: () => ({
     set: (values: Record<string, unknown>) => {
       escrituras.push(values);
@@ -74,6 +77,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   escrituras.length = 0;
   devuelveFila = true;
+  guardada = { imapHost: "imap.gmail.com", imapPort: 993, smtpHost: "smtp.gmail.com", smtpPort: 465 };
   mocks.getDb.mockReturnValue(db);
   mocks.requireSession.mockResolvedValue({
     userId: "u_1",
@@ -115,6 +119,23 @@ describe("interruptor de la cuenta de email", () => {
   it("una edición sin `enabled` no toca el interruptor", async () => {
     await expect(patch(credenciales)).resolves.toMatchObject({ status: 200 });
     expect(escrituras[0]).not.toHaveProperty("enabled");
+  });
+
+  it.each([
+    { imapHost: "imap.atacante.test" },
+    { smtpHost: "smtp.atacante.test" },
+    { imapPort: 143 },
+    { smtpPort: 25 },
+  ])("cambiar de servidor sin la contraseña se rechaza: %o", async (cambio) => {
+    await expect(patch({ ...credenciales, ...cambio })).resolves.toMatchObject({ status: 422 });
+    expect(escrituras).toHaveLength(0);
+  });
+
+  it("cambiar de servidor con la contraseña sí se guarda", async () => {
+    await expect(
+      patch({ ...credenciales, imapHost: "imap.nuevo.test", password: "otra" })
+    ).resolves.toMatchObject({ status: 200 });
+    expect(escrituras[0]).toMatchObject({ imapHost: "imap.nuevo.test", imapPassCipher: "c" });
   });
 
   it("un body a medias no escribe nada", async () => {

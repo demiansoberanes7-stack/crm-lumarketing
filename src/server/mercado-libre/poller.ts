@@ -1,6 +1,7 @@
 import { getDb, schema } from "@/lib/db";
 import { isChannelEnabled } from "@/server/channels/enabled";
 import { syncOrganization } from "@/server/mercado-libre/sync";
+import { beat } from "@/server/worker-health";
 
 /**
  * Poller in-process de mensajes post-venta de Mercado Libre (patrón
@@ -34,6 +35,7 @@ export async function startMercadoLibreWorker(): Promise<void> {
 /** Un barrido de todas las orgs con credenciales. Exportado para tests. */
 export async function runMercadoLibreWorkerOnce(): Promise<void> {
   if (workerState.__mlTick) return;
+  beat("mercado-libre");
   if (!isChannelEnabled("mercado_libre")) return;
   workerState.__mlTick = true;
   try {

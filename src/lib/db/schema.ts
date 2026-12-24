@@ -1,5 +1,6 @@
 import type { ContractData } from "@/lib/contract-client-data";
 import type { FreeFlyer } from "@/lib/flyer/free";
+import type { SpreadsheetContent, SpreadsheetVisibility } from "@/lib/spreadsheet/model";
 import type { FlyerEdits, FlyerStyle } from "@/lib/flyer/model";
 import { eq, sql } from "drizzle-orm";
 import type { SiteSettings } from "@/lib/global-channel/settings";
@@ -2010,6 +2011,27 @@ export const freeFlyer = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [index("free_flyer_org_idx").on(t.organizationId, t.updatedAt)]
+);
+
+/** Archivo del módulo Hojas de cálculo. `version` evita que dos personas se pisen al guardar. */
+export const spreadsheet = pgTable(
+  "spreadsheet",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    content: jsonb("content").$type<SpreadsheetContent>().notNull(),
+    visibility: varchar("visibility", { length: 20 }).$type<SpreadsheetVisibility>().notNull().default("private"),
+    version: integer("version").notNull().default(1),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    updatedBy: varchar("updated_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("spreadsheet_org_idx").on(t.organizationId, t.updatedAt),
+    check("spreadsheet_visibility_check", sql`${t.visibility} in ('private', 'team_view', 'team_edit')`),
+  ]
 );
 
 /**

@@ -5,6 +5,7 @@ import { listGoogleCalendars } from "@/server/agenda/connectors/google-credentia
 import { syncPendingBookings } from "@/server/agenda/bookings-sync";
 import { syncGoogleCalendarEvents } from "@/server/agenda/google-events-import";
 import { syncPendingTasks } from "@/server/agenda/tasks-sync";
+import { beat } from "@/server/worker-health";
 
 /**
  * Poller in-process de Google Calendar (B1d).
@@ -76,7 +77,9 @@ export async function runAgendaWorkerOnce(): Promise<AgendaTickResult> {
     tasks: 0,
     failed: 0,
   };
-  if (!agendaEnabled() || workerState.__agendaTick) return empty;
+  if (workerState.__agendaTick) return empty;
+  beat("agenda");
+  if (!agendaEnabled()) return empty;
   workerState.__agendaTick = true;
   try {
     const calendars = await listGoogleCalendars();

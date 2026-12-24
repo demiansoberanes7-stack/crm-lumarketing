@@ -1,6 +1,7 @@
 import { getDb, schema } from "@/lib/db";
 import { googleBusinessEnabled } from "@/server/google-business/flag";
 import { syncOrganization } from "@/server/google-business/sync";
+import { beat } from "@/server/worker-health";
 
 /**
  * Poller in-process de reseñas de Google Business (patrón automation-queue):
@@ -33,6 +34,7 @@ export async function startGoogleBusinessWorker(): Promise<void> {
 /** Un barrido de todas las orgs con credenciales. Exportado para tests. */
 export async function runGoogleBusinessWorkerOnce(): Promise<void> {
   if (workerState.__gbTick) return;
+  beat("google-business");
   if (!googleBusinessEnabled()) return;
   workerState.__gbTick = true;
   try {

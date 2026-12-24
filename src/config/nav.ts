@@ -19,6 +19,7 @@ import {
   Package,
   PieChart,
   Settings,
+  Sheet,
   Sparkles,
   Store,
   Workflow,
@@ -225,6 +226,7 @@ export const NAV: NavItem[] = [
   { href: "/balance", label: "Crédito y Balance", icon: DollarSign, section: "comercial" },
   { href: "/tareas", label: "Tareas", icon: ListTodo, taskBadge: "pending", section: "trabajo" },
   { href: "/projects", label: "Proyectos", icon: FolderKanban, taskBadge: "projects", section: "trabajo" },
+  { href: "/hojas", label: "Hojas de cálculo", icon: Sheet, section: "trabajo" },
   { href: "/expedientes", label: "Expedientes", icon: FolderOpen, section: "trabajo" },
   { href: "/contratos", label: "Contratos", icon: FileSignature, section: "trabajo" },
   { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo", adminOnly: true },
@@ -311,6 +313,8 @@ export function breadcrumbsFor(
   const crumbs: { label: string; href?: string }[] = [{ label: match.label, href: match.href }];
   const rest = pathname.slice(match.href.length).split("/").filter(Boolean);
   for (const segment of rest) {
+    // El nombre de una hoja de cálculo se edita en su propia barra; su id no dice nada aquí.
+    if (segment.startsWith("sht_")) continue;
     crumbs.push({
       label: segment.charAt(0).toUpperCase() + segment.slice(1).replaceAll("-", " "),
     });
