@@ -13,6 +13,8 @@ import { effectiveSource } from "@/server/contact-source";
 import { validateProjectMember } from "@/server/projects/members";
 import { ensureReadSchema } from "@/server/read-schema";
 import { firstPipelineStage } from "@/server/leads/pipeline";
+import type { ContactType } from "@/lib/contact-type-labels";
+import { pipelineForContactType } from "@/server/leads/contact-type";
 import type { FichaDto, PriorityValue } from "@/lib/types";
 
 export function serializeContact(
@@ -37,6 +39,7 @@ export function serializeContact(
     maritalStatus: c.maritalStatus,
     channel: c.channel,
     estado: c.customerSince ? ("cliente" as const) : ("prospecto" as const),
+    tipo: c.contactType === "cliente" ? ("cliente" as const) : ("prospecto" as const),
     customerStatus: c.customerStatus as "activo" | "pausado" | "cerrado" | "perdido" | null,
     commissionRateBps: c.commissionRateBps,
     isDraft: c.isDraft,
@@ -143,6 +146,8 @@ export type CreateContactInput = {
   stageId?: string;
   /** Se crea desde la cartera Clientes, no desde una captura de prospecto. */
   isCustomer?: boolean;
+  /** Etiqueta de tipo: decide en qué pipeline se abre su oportunidad. */
+  contactType?: ContactType;
   /** Ficha incompleta que se completa después; no abre oportunidad todavía. */
   isDraft?: boolean;
   assignedUserId?: string | null;
@@ -167,6 +172,7 @@ export async function createContact(
 ): Promise<CreateContactResult> {
   await ensureReadSchema();
   const draft = Boolean(input.isDraft);
+  const contactType = input.contactType ?? (input.isCustomer ? "cliente" : "prospecto");
   const name = input.name?.trim() ?? "";
   if (!draft && !name) return { ok: false, code: "name", message: "Captura el nombre del cliente." };
   const medium = normalizeMedium({
@@ -209,6 +215,7 @@ export async function createContact(
       mediumDetail: medium.ok ? medium.mediumDetail : null,
       customerSince: input.isCustomer ? new Date() : null,
       customerStatus: input.isCustomer ? "activo" : null,
+      contactType,
       isDraft: draft,
     })
     // El canal entra en el target porque entra en el índice único desde 014
@@ -269,7 +276,7 @@ export async function createContact(
 
   // Si el formulario no envió etapa (p. ej. llamada MCP), toma la primera etapa
   // abierta del pipeline correcto para que el contacto no quede huérfano.
-  const pipeline = input.isCustomer ? "clientes" : "prospectos";
+  const pipeline = pipelineForContactType(contactType);
   const stage = input.stageId ? null : await firstPipelineStage(input.organizationId, pipeline);
   const stageId = input.stageId ?? stage?.id;
   if (!stageId) {
@@ -356,8 +363,10 @@ export type UpdateContactInput = {
   purchaseAmountCents?: number | null;
   /** Registra o revoca el consentimiento para plantillas de marketing. */
   waMarketingOptIn?: boolean;
-  /** true = cliente activo; false = prospecto. Ausente = no se toca. */
+  /** Módulo: true = Clientes; false = Prospectos. Ausente = no se toca. */
   isCustomer?: boolean;
+  /** Etiqueta de tipo; independiente de que ya sea cliente. */
+  contactType?: ContactType;
   /** Permite guardar incompleta o convertir un borrador en ficha operativa. */
   isDraft?: boolean;
   assignedUserId?: string | null;
@@ -393,7 +402,7 @@ export async function updateContact(
     if (!/^\d{7,15}$/.test(phoneDigits)) {
       return { ok: false, code: "phone", message: "Captura un teléfono con código de país para completar el borrador." };
     }
-    const pipeline = (input.isCustomer ?? Boolean(current.customerSince)) ? "clientes" : "prospectos";
+    const pipeline = pipelineForContactType(input.contactType ?? (current.contactType === "cliente" ? "cliente" : "prospecto"));
     const stage = await firstPipelineStage(input.organizationId, pipeline);
     if (!stage) {
       return { ok: false, code: "no_stage", message: "El tablero no tiene una etapa inicial disponible." };
@@ -502,6 +511,7 @@ export async function updateContact(
     if (input.isCustomer && !current.customerStatus) set.customerStatus = "activo";
     if (!input.isCustomer) set.customerStatus = null;
   }
+  if (input.contactType !== undefined) set.contactType = input.contactType;
   if (input.customerStatus !== undefined) set.customerStatus = input.customerStatus;
   if (input.commissionRateBps !== undefined) set.commissionRateBps = input.commissionRateBps;
   if (input.isDraft !== undefined) set.isDraft = input.isDraft;

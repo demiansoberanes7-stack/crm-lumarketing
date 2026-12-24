@@ -2,7 +2,7 @@ import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FICHA_DESIGN } from "@/lib/business-settings";
 import { textWidth } from "@/lib/flyer/helvetica";
-import { FREE_FLYER_DEFAULT, FREE_FLYER_LIMITS, freeFlyerSchema, type FreeFlyer } from "@/lib/flyer/free";
+import { FREE_FLYER_DEFAULT, FREE_FLYER_LIMITS, freeFlyerSchema, photoShapeFor, type FreeFlyer } from "@/lib/flyer/free";
 import { FLYER_H, FLYER_W, freeArt, layoutFlyer, propertyArt, textOn, type FlyerArt } from "@/lib/flyer/layout";
 import {
   displayPhone, FLYER_LIMITS, flyerDocSchema, priceLabel, qrTarget, resolveFlyer,
@@ -167,9 +167,35 @@ describe("volante de diseño libre", () => {
       specs: Array.from({ length: 6 }, () => ({ label: "W".repeat(spec), value: "W".repeat(spec) })),
       tel: "664 111 2233",
     });
-    for (const photo of [null, "fph_1"]) expectInside(freeArt({ ...full, photo }));
+    for (const photo of [null, "fph_1"]) for (const photoShape of ["wide", "square"] as const) expectInside(freeArt({ ...full, photo, photoShape }));
     expect(freeFlyerSchema.safeParse(full).success).toBe(true);
     expect(freeFlyerSchema.safeParse({ ...full, title: `${full.title}W` }).success).toBe(false);
     expect(freeFlyerSchema.safeParse({ ...full, photo: "../otro" }).success).toBe(false);
+  });
+
+  it("muestra completa una foto de 1080 × 1080 sin quitarle lugar al texto", () => {
+    const photoOf = (changes: Partial<FreeFlyer>) => {
+      const { ops, clipped } = layoutFlyer(freeArt(make({ photo: "fph_1", photoShape: "square", ...changes })));
+      const photo = ops.find((op) => op.kind === "photo");
+      if (photo?.kind !== "photo") throw new Error("sin foto");
+      return { ...photo, clipped };
+    };
+    const short = photoOf({});
+    const long = photoOf({ price: "450", info: "Texto de prueba. ".repeat(20) });
+    for (const photo of [short, long]) {
+      expect(photo.w).toBe(photo.h);
+      expect(photo.x + photo.w / 2).toBeCloseTo(FLYER_W / 2, 5);
+      expect(photo.clipped).toEqual([]);
+    }
+    expect(short.w).toBeGreaterThan(250);
+    expect(long.w).toBeLessThan(short.w);
+    expectInside(freeArt(make({ photo: "fph_1", photoShape: "square" })));
+    expect(photoShapeFor(1080, 1080)).toBe("square");
+    expect(photoShapeFor(1080, 1350)).toBe("wide");
+  });
+
+  it("abre los volantes guardados antes de poder elegir el formato", () => {
+    const { photoShape: _, ...old } = make();
+    expect(freeFlyerSchema.parse(old).photoShape).toBe("wide");
   });
 });

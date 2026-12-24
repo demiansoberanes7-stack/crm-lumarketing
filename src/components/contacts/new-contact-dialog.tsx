@@ -29,7 +29,7 @@ const SOURCES: { value: SourceValue; label: string }[] = [
  */
 export function NewContactDialog({
   role,
-  initialTipo = "cliente",
+  estado = "cliente",
   onClose,
   onCreated,
   onOpenExisting,
@@ -37,7 +37,7 @@ export function NewContactDialog({
 }: {
   role: string;
   /** El módulo desde el que se abre decide si nace cliente o prospecto. */
-  initialTipo?: "cliente" | "prospecto";
+  estado?: "cliente" | "prospecto";
   onClose: () => void;
   onCreated: () => void;
   /** Duplicado: en vez de un error seco, se ofrece ir a quien ya existe. */
@@ -47,7 +47,7 @@ export function NewContactDialog({
   const isAdmin = canManageTeam(role);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [tipo, setTipo] = useState<"cliente" | "prospecto">(initialTipo);
+  const [tipo, setTipo] = useState<"cliente" | "prospecto">(estado);
   const [source, setSource] = useState<SourceValue>("referido");
   const [medium, setMedium] = useState("");
   const [mediumDetail, setMediumDetail] = useState("");
@@ -103,7 +103,8 @@ export function NewContactDialog({
         mediumDetail: mediumDetail || undefined,
         notes: notes.trim() || undefined,
         stageId: borrador ? undefined : stageId || undefined,
-        isCustomer: tipo === "cliente",
+        isCustomer: estado === "cliente",
+        tipo,
         assignedUserId,
         draft: borrador,
       }),
@@ -350,7 +351,7 @@ export function NewContactDialog({
             disabled={!listo || saving}
             onClick={() => void guardar()}
           >
-            {saving ? "Guardando…" : `Crear: ${contactTypeLabels[tipo]}`}
+            {saving ? "Guardando…" : `Crear ${estado}`}
           </Button>
         </div>
       </div>

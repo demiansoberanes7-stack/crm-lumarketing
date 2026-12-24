@@ -282,6 +282,11 @@ export const contact = pgTable(
     mediumDetail: varchar("medium_detail", { length: 60 }),
     /** Se fija al ganar una oportunidad y sobrevive a su archivo o eliminación. */
     customerSince: timestamp("customer_since"),
+    /**
+     * Tipo de contacto con nombre editable (Ajustes → Empresa) y pipeline propio.
+     * Es solo una etiqueta: si ya es cliente lo dice `customer_since`.
+     */
+    contactType: varchar("contact_type", { length: 20 }).notNull().default("prospecto"),
     /** Estado operativo del cliente, independiente de la etapa del pipeline. */
     customerStatus: varchar("customer_status", { length: 20 }),
     /** Ficha incompleta guardada para continuarla más tarde. */

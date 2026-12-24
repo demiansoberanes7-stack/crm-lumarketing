@@ -8,6 +8,7 @@ import {
   updateContact,
 } from "@/server/contacts";
 import { ensureContactInPipeline } from "@/server/leads/contact-pipeline";
+import { pipelineForContactType } from "@/server/leads/contact-type";
 import { getDb, schema } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
 import { scoped } from "@/lib/db/tenant";
@@ -86,8 +87,10 @@ const patchSchema = z.object({
   purchaseAmountCents: z.number().int().nullable().optional(),
   /** Opt-in para plantillas de WhatsApp de marketing (requisito de Meta). */
   waMarketingOptIn: z.boolean().optional(),
-  /** Cliente activo o prospecto; define en qué pipeline cae su oportunidad. */
+  /** Módulo en el que vive. No toca su tipo ni su oportunidad. */
   estado: z.enum(["cliente", "prospecto"]).optional(),
+  /** Tipo de contacto (etiqueta editable): mueve su oportunidad a ese pipeline. */
+  tipo: z.enum(["cliente", "prospecto"]).optional(),
   assignedUserId: z.string().min(1).max(255).nullable().optional(),
   amountCents: z.number().int().min(0).max(100_000_000_000).nullable().optional(),
   priority: z.enum(["alta", "media", "baja"]).nullable().optional(),
@@ -117,7 +120,7 @@ export const PATCH = withPermission("contacts:access", async (session, req: Requ
     return apiError(422, "consent_settings_only", "Administra este consentimiento desde Configuración.");
   }
 
-  const { estado, stageId, ...contactPatch } = body.data;
+  const { estado, tipo, stageId, ...contactPatch } = body.data;
 
   // Misma fuente que el MCP: identidad, ficha, compra y la nota derivada de
   // cambios en notas viven en un solo lugar (server/contacts.ts).
@@ -127,18 +130,20 @@ export const PATCH = withPermission("contacts:access", async (session, req: Requ
     contactId: id,
     ...contactPatch,
     isCustomer: estado === undefined ? undefined : estado === "cliente",
+    contactType: tipo,
   });
   if (!result.ok) {
     const status = result.code === "not_found" ? 404 : result.code === "duplicate" ? 409 : 422;
     return apiError(status, result.code, result.message);
   }
 
-  if (estado && !result.contact.isDraft) {
+  const desiredPipeline = pipelineForContactType(tipo ?? result.contact.tipo);
+  if (tipo && !result.contact.isDraft) {
     const pipeline = await ensureContactInPipeline({
       organizationId: session.organizationId,
       actorUserId: session.userId,
       contactId: id,
-      pipeline: estado === "cliente" ? "clientes" : "prospectos",
+      pipeline: desiredPipeline,
     });
     if (!pipeline.ok) {
       return apiError(422, "pipeline_sync_failed", pipeline.message);
@@ -147,7 +152,6 @@ export const PATCH = withPermission("contacts:access", async (session, req: Requ
 
   if (stageId && !result.contact.isDraft) {
     const db = getDb();
-    const desiredPipeline = (estado ?? result.contact.estado) === "cliente" ? "clientes" : "prospectos";
     const [lead] = await db.select({ id: schema.lead.id })
       .from(schema.lead)
       .innerJoin(schema.pipelineStage, eq(schema.pipelineStage.id, schema.lead.stageId))

@@ -3,7 +3,7 @@ import path from "node:path";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { navSectionsFor } from "@/config/nav";
-import { markAsCustomer } from "@/server/leads/customer";
+import { syncContactType } from "@/server/leads/contact-type";
 
 const read = (...parts: string[]) => readFileSync(path.resolve(import.meta.dirname, "..", "..", ...parts), "utf8");
 
@@ -22,7 +22,13 @@ describe("módulo Prospectos", () => {
     expect(client).toContain('module: "Comercial · Prospectos"');
   });
 
-  it("marcar como cliente no pisa la fecha de quien ya lo era", async () => {
+  it("el botón dice siempre «Convertir a cliente», sin la etiqueta editable", () => {
+    const client = read("src", "components", "contacts", "contacts-client.tsx");
+    expect(client.match(/"Convertir a cliente"/g)).toHaveLength(2);
+    expect(client).not.toContain("Convertir en ");
+  });
+
+  it("cambiar de pipeline actualiza el tipo y nunca convierte en cliente", async () => {
     const calls: { values: Record<string, unknown>; sql: string }[] = [];
     const db = {
       update: () => ({
@@ -33,10 +39,10 @@ describe("módulo Prospectos", () => {
         }),
       }),
     };
-    const at = new Date("2026-12-24T00:00:00.000Z");
-    await markAsCustomer(db, { organizationId: "org_1", contactId: "ct_1", at });
-    expect(calls[0]?.values.customerSince).toBe(at);
-    expect(calls[0]?.sql).toContain('"contact"."customer_since" is null');
+    for (const pipeline of ["clientes", "prospectos", "a-medida", null]) {
+      await syncContactType(db, { organizationId: "org_1", contactId: "ct_1", pipeline });
+    }
+    expect(calls.map((call) => call.values)).toEqual([{ contactType: "cliente" }, { contactType: "prospecto" }]);
     expect(calls[0]?.sql).toContain('"contact"."organization_id"');
   });
 });

@@ -5,9 +5,9 @@ import { teamRoleLabel } from "@/lib/auth/team-roles";
 
 export type CrmMember = { userId: string; name: string; email: string; role?: string };
 
-export function MemberPicker({ value, onChange, members, disabled, label = "Responsable", emptyLabel = "Sin asignar", id: providedId }: {
+export function MemberPicker({ value, onChange, members, disabled, label = "Responsable", emptyLabel = "Sin asignar", id: providedId, labelClassName }: {
   value: string | null; onChange: (userId: string | null) => void; members?: CrmMember[]; disabled?: boolean; label?: string; emptyLabel?: string;
-  id?: string;
+  id?: string; labelClassName?: string;
 }) {
   const [loaded, setLoaded] = useState<CrmMember[]>([]);
   const generatedId = useId();
@@ -21,7 +21,7 @@ export function MemberPicker({ value, onChange, members, disabled, label = "Resp
     return () => controller.abort();
   }, [members]);
   const choices = members ?? loaded;
-  return <div className="text-sm"><label htmlFor={id}>{label}</label>
+  return <div className="text-sm"><label htmlFor={id} className={labelClassName}>{label}</label>
     <select id={id} className="mt-1 w-full rounded-md border bg-background p-2" disabled={disabled} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
       <option value="">{emptyLabel}</option>
       {value && !choices.some((m) => m.userId === value) && <option value={value}>Miembro no disponible</option>}

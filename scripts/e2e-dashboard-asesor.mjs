@@ -98,6 +98,9 @@ await db.begin(async (tx) => {
       }
     }
   }
+  for (const [title, days, status] of [["En diez días", 10, "agendada"], ["Mañana", 1, "agendada"], ["Cancelada de hoy", 0.2, "cancelada"], ["En tres días", 3, "agendada"]]) {
+    await tx`insert into booking ${tx({ id: `bk-${run}-futura-${days}`, organization_id: org, scheduled_at: ago(-days), duration_minutes: 60, title, status })}`;
+  }
   await tx`insert into expense ${tx({ id: `gs-${run}`, organization_id: org, descripcion: "Renta", categoria: "servicios", monto: 2_500_000, metodo: "transferencia", fecha: ago(6) })}`;
   for (let day = 0; day < 20; day += 1) {
     for (const [c, name] of ["Casas en Tijuana con alberca y vista al mar", "Preventa"].entries()) {
@@ -133,6 +136,10 @@ check("la tendencia suma los prospectos del período", suma(todo.leadTrend, "pro
 const [opsTodo, opsMaria, opsFiltro] = [await ops(owner), await ops(maria), await ops(owner, `&asesor=${userId("maria")}`)];
 check("los mensajes por día de la asesora son los suyos", suma(opsMaria.series, "inbound") === 24 && suma(opsTodo.series, "inbound") === 48 && same(opsMaria.series, opsFiltro.series), [suma(opsMaria.series, "inbound"), suma(opsTodo.series, "inbound")]);
 check("las citas de la asesora son las suyas", opsMaria.appointments.every((row) => row.title === "Cita de maria"), opsMaria.appointments);
+const citas = opsTodo.appointments;
+check("las citas empiezan por la próxima más cercana", same(citas.slice(0, 4).map((row) => row.title), ["Mañana", "En tres días", "En diez días", "Cancelada de hoy"]), citas.map((row) => row.title));
+const pasadas = citas.slice(4).map((row) => row.scheduledAt);
+check("y siguen con las pasadas, de la más reciente a la más antigua", pasadas.length === 4 && same(pasadas, [...pasadas].sort().reverse()), pasadas);
 for (const path of ["/api/dashboard", "/api/dashboard/ops"]) {
   check(`${path} niega a la asesora los datos de otro`, (await maria(`${path}?period=30d&asesor=${userId("pedro")}`)).status === 403);
   check(`${path} no acepta a alguien ajeno al negocio`, (await owner(`${path}?period=30d&asesor=otra-persona`)).status === 404);

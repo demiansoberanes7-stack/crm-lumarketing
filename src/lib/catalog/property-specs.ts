@@ -14,6 +14,13 @@ function normalizeKey(value: string): string {
   return value.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es-MX");
 }
 
+const COORDINATE_KEYS = new Set(["latitud", "latitude", "lat", "longitud", "longitude", "lon", "lng"]);
+
+/** Las coordenadas se guardan para el mapa, pero no se leen como un dato de la ficha. */
+export function isCoordinateKey(key: string): boolean {
+  return COORDINATE_KEYS.has(normalizeKey(key));
+}
+
 export function propertySpecs(
   characteristics: Record<string, string> | null | undefined,
   design?: Pick<FichaDesign, "showSurface" | "showRooms" | "showBathrooms" | "showParking">

@@ -19,7 +19,7 @@ import { teamRoleLabel } from "@/lib/auth/team-roles";
 import type { ContactTypeLabels } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
-type ContactOption = { id: string; name: string; phone: string | null; estado?: "cliente" | "prospecto"; assignedUserId?: string | null };
+type ContactOption = { id: string; name: string; phone: string | null; tipo?: "cliente" | "prospecto"; assignedUserId?: string | null };
 type PropertyOption = { id: string; name: string; tipo: "producto" | "inmueble"; price: number; currency: string; caracteristicas: Record<string, string> | null };
 type MemberOption = { userId: string; name: string; role?: string };
 type OfferEvent = { id: string; kind: string; amountCents: number | null; message: string | null; actorUserId: string | null; createdAt: string };
@@ -252,7 +252,7 @@ function CreateOfferDialog({ contacts, properties, members, contactTypeLabels, o
               setAdvisorUserId(selectedContact?.assignedUserId ?? "");
             }} className="h-10 w-full rounded-md border bg-background px-3">
               <option value="">Selecciona un contacto</option>
-              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contactTypeLabel(contact.estado === "cliente" ? "cliente" : "prospecto")}</option>)}
+              {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name} · {contactTypeLabel(contact.tipo === "cliente" ? "cliente" : "prospecto")}</option>)}
             </select>
           </label>
           <label className="space-y-1.5 text-sm">Propiedad

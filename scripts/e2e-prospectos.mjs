@@ -53,6 +53,10 @@ try {
   must("página de la asesora", await owner.call("/api/settings/advisor-catalog/configs", "PUT", {
     userId: martaId, advisorSlug: "marta", visibilityMode: "public", selectionMode: "all", status: "published", headline: "Marta",
   }));
+  const business = must("ajustes", await owner.call("/api/settings/business"));
+  must("renombrar tipos", await owner.call("/api/settings/business", "PUT", {
+    ...(business.settings ?? business), contactTypeLabels: { cliente: "Exclusiva", prospecto: "Venta" },
+  }));
   const org = must("organización", await owner.call("/api/auth/organization/list"))[0].id;
 
   console.log("Los tres orígenes caen en Prospectos");
@@ -94,6 +98,8 @@ try {
   const card = (name) => page.getByRole("button", { name: `Ver ficha de ${name}` });
   await card("Wendy Web").waitFor({ timeout: 60_000 });
   check("el menú enlaza a Prospectos", await page.locator('a[href="/prospectos"]').first().isVisible());
+  await card("Wendy Web").getByText("Venta", { exact: true }).waitFor();
+  check("el botón no usa las etiquetas renombradas", (await card("Wendy Web").locator("[data-convert-contact]").innerText()).trim() === "Convertir a cliente");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/prospectos.png` });
 
   await page.route("**/api/contacts/ct_*", (route) => route.request().method() === "PATCH" ? route.abort() : route.continue());
@@ -116,6 +122,7 @@ try {
   await card("Beto Bandeja").click();
   const sheet = page.getByRole("region", { name: "Ficha de Beto Bandeja" });
   await sheet.locator("[data-convert-contact]").waitFor();
+  check("la ficha usa el mismo texto", (await sheet.locator("[data-convert-contact]").innerText()).trim() === "Convertir a cliente");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/ficha-prospecto.png` });
   await sheet.locator("[data-convert-contact]").click();
   await sheet.waitFor({ state: "detached" });
@@ -123,8 +130,8 @@ try {
   check("también se convierte desde la ficha", (await names(owner, "cliente")).includes("Beto Bandeja"));
 
   const wendy = must("clientes", await owner.call("/api/contacts?estado=cliente&q=Wendy")).contacts[0];
-  const board = must("tablero", await owner.call("/api/pipeline/board?pipeline=clientes"));
-  check("su oportunidad pasa al pipeline Clientes", JSON.stringify(board).includes(wendy.id));
+  const inBoard = async (pipeline, id) => JSON.stringify(must("tablero", await owner.call(`/api/pipeline/board?pipeline=${pipeline}`))).includes(id);
+  check("convertir no cambia su tipo ni su pipeline", wendy.tipo === "prospecto" && await inBoard("prospectos", wendy.id) && !(await inBoard("clientes", wendy.id)), wendy);
   check("conserva las notas del formulario", JSON.stringify(must("notas", await owner.call(`/api/contacts/${wendy.id}/notes`))).includes("w@example.com"));
 
   console.log("Lo que no debe moverse");
@@ -136,10 +143,20 @@ try {
 
   const lucia = must("lucía", await marta.call("/api/contacts?estado=prospecto")).contacts[0];
   must("agregar al pipeline", await owner.call("/api/pipeline/leads?pipeline=clientes", "POST", { contactId: lucia.id }));
-  check("entrar al pipeline Clientes también convierte", (await names(owner, "cliente")).includes("Lucía Landing"));
-  must("regresar", await marta.call(`/api/contacts/${lucia.id}`, "PATCH", { estado: "prospecto" }));
-  check("se puede regresar a Prospectos", (await names(marta, "prospecto")).includes("Lucía Landing"));
+  const luciaNow = async () => must("lucía", await marta.call(`/api/contacts/${lucia.id}`)).contact;
+  check("una oportunidad en el pipeline Exclusiva no convierte a nadie", await inBoard("clientes", lucia.id) && (await luciaNow()).estado === "prospecto", await luciaNow());
+  must("tipo a Venta", await marta.call(`/api/contacts/${lucia.id}`, "PATCH", { tipo: "prospecto" }));
+  check("editar el tipo mueve de pipeline y no convierte", (await luciaNow()).estado === "prospecto" && await inBoard("prospectos", lucia.id) && !(await inBoard("clientes", lucia.id)));
+  must("tipo a Exclusiva", await marta.call(`/api/contacts/${lucia.id}`, "PATCH", { tipo: "cliente" }));
+  check("ser Exclusiva tampoco la hace cliente", (await luciaNow()).tipo === "cliente" && (await luciaNow()).estado === "prospecto", await luciaNow());
   check("la asesora convierte a su prospecto", (await marta.call(`/api/contacts/${lucia.id}`, "PATCH", { estado: "cliente" })).status === 200);
+  await page.goto(`${BASE}/contacts`);
+  await card("Lucía Landing").waitFor({ timeout: 60_000 });
+  await card("Lucía Landing").getByRole("button", { name: /acciones|opciones|más/i }).click();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/regresar.png` });
+  await page.getByRole("button", { name: "Regresar a Prospectos" }).click();
+  await card("Lucía Landing").waitFor({ state: "detached" });
+  check("«Regresar a Prospectos» deshace la conversión y conserva el tipo", (await luciaNow()).estado === "prospecto" && (await luciaNow()).tipo === "cliente", await luciaNow());
   check("la asesora no convierte a uno ajeno", (await marta.call(`/api/contacts/${wendy.id}`, "PATCH", { estado: "cliente" })).status === 404);
 
   console.log("Alta, importación, exportación y buscador");
@@ -151,7 +168,13 @@ try {
   check("el buscador lleva a Prospectos", found?.href.startsWith("/prospectos?contact="), found);
   await page.goto(`${BASE}/prospectos`);
   await page.getByRole("button", { name: "Nuevo prospecto" }).click();
-  check("el alta nace como prospecto", (await page.locator("#nc-tipo").inputValue()) === "prospecto");
+  await page.getByRole("button", { name: "Crear prospecto", exact: true }).waitFor();
+  const tipoField = page.locator("#nc-tipo");
+  const tipoText = await tipoField.evaluate((el) => el.value || el.textContent);
+  check("el alta es de prospecto y propone el tipo Venta", /Venta|prospecto/.test(tipoText), tipoText);
+  await page.keyboard.press("Escape");
+  must("alta por tipo", await owner.call("/api/contacts", "POST", { name: "Eva Exclusiva", phone: "5216641110009", isCustomer: false, tipo: "cliente" }));
+  check("un prospecto puede nacer como Exclusiva", (await names(owner, "prospecto")).includes("Eva Exclusiva"));
 
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const mobile = await phone.newPage();

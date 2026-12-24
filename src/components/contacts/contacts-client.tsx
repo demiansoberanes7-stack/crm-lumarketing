@@ -369,6 +369,13 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
                         <Link href={`/inbox?contact=${c.id}`} className="block px-3 py-1.5 text-sm hover:bg-accent">
                           Abrir conversación
                         </Link>
+                        {c.estado === "cliente" && <button
+                          type="button"
+                          onClick={() => { setMenuOpen(null); void patch(c.id, { estado: "prospecto" }); }}
+                          className="w-full px-3 py-1.5 text-left text-sm hover:bg-accent"
+                        >
+                          Regresar a Prospectos
+                        </button>}
                         <button
                           type="button"
                           onClick={() => { setMenuOpen(null); void patch(c.id, { archived: !c.archivedAt }); }}
@@ -446,7 +453,7 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
                         onClick={(event) => { event.stopPropagation(); void convertToCustomer(c); }}
                       >
                         <UserCheck className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-                        {converting === c.id ? "Convirtiendo…" : `Convertir en ${contactTypeLabels.cliente.toLowerCase()}`}
+                        {converting === c.id ? "Convirtiendo…" : "Convertir a cliente"}
                       </Button>
                     )}
                   </div>
@@ -456,7 +463,7 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
                     channel={channelLabel}
                     origin={med}
                     content={c.source?.source === "capturada" ? SOURCE_LABELS[c.source.value] : null}
-                    pipeline={c.estado === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}
+                    pipeline={c.tipo === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}
                     estado={c.estado ?? "prospecto"}
                     assignee={c.assignedUserName ?? null}
                   />
@@ -546,7 +553,7 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
       {creando && (
         <NewContactDialog
           role={role}
-          initialTipo={estado}
+          estado={estado}
           contactTypeLabels={contactTypeLabels}
           onClose={() => setCreando(false)}
           onCreated={() => {
@@ -755,7 +762,8 @@ function ContactDetailDialog({
             </>
           )}
           <DetailField label="Prioridad" value={contact.priority ?? null} tone={priorityTone} />
-          <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : contact.estado === "cliente" ? `${contactTypeLabels.cliente} · ${contact.customerStatus ?? "Activo"}` : contactTypeLabels.prospecto} tone={statusTone} />
+          <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : contact.estado === "cliente" ? `Cliente · ${contact.customerStatus ?? "activo"}` : "Prospecto"} tone={statusTone} />
+          <DetailField label="Tipo de contacto" value={contactTypeLabels[contact.tipo ?? "prospecto"]} />
           <DetailField label="Responsable" value={contact.assignedUserName ?? "Sin asignar"} />
         </dl>
         </section>
@@ -847,7 +855,7 @@ function ContactDetailDialog({
           </Button>
           {contact.estado === "prospecto" && (
             <Button disabled={converting} data-convert-contact onClick={() => onConvert(contact)}>
-              <UserCheck className="mr-2 h-4 w-4" />{converting ? "Convirtiendo…" : `Convertir en ${contactTypeLabels.cliente.toLowerCase()}`}
+              <UserCheck className="mr-2 h-4 w-4" />{converting ? "Convirtiendo…" : "Convertir a cliente"}
             </Button>
           )}
         </footer>
@@ -881,7 +889,7 @@ function EditDialog({
   onSave: (patch: Record<string, unknown>) => Promise<void>;
 }) {
   const [name, setName] = useState(contact.name);
-  const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.estado ?? "prospecto");
+  const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.tipo ?? "prospecto");
   const [priority, setPriority] = useState(contact.priority ?? "");
   const [stageId, setStageId] = useState("");
   const [stages, setStages] = useState<{ id: string; name: string; kind: string }[]>([]);
@@ -943,10 +951,10 @@ function EditDialog({
     setSaveError("");
     const patch: Record<string, unknown> = {
       name: borrador ? name.trim() || `Borrador ${new Date().toLocaleDateString("es-MX")}` : name.trim(),
-      estado: tipo,
       priority: priority || null,
       isDraft: borrador,
     };
+    if (tipo !== (contact.tipo ?? "prospecto")) patch.tipo = tipo;
     if (stageId) patch.stageId = stageId;
     const amountCents = amount.trim() ? parseMoneyToCents(amount) : null;
     if (amount.trim() && amountCents === null) {
@@ -955,7 +963,7 @@ function EditDialog({
       return;
     }
     if (amountCents !== contact.amountCents) patch.amountCents = amountCents;
-    if (tipo === "cliente") patch.customerStatus = customerStatus;
+    if (contact.estado === "cliente") patch.customerStatus = customerStatus;
     if (phone !== (contact.phone ?? "")) patch.phone = phone || null;
     patch.rfc = rfc.trim() || null;
     patch.address = address.trim() || null;
@@ -1068,9 +1076,9 @@ function EditDialog({
               Al guardar, su oportunidad se coloca en el pipeline asociado a «{contactTypeLabels[tipo]}».
             </p>
           </div>
-          {tipo === "cliente" && (
+          {contact.estado === "cliente" && (
             <div className="space-y-1.5">
-              <label className="text-sm font-medium" htmlFor="edit-customer-status">Estado de {contactTypeLabels.cliente.toLowerCase()}</label>
+              <label className="text-sm font-medium" htmlFor="edit-customer-status">Estado del cliente</label>
               <ChoiceField
                 id="edit-customer-status"
                 label="Estado del cliente"
