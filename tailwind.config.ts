@@ -69,6 +69,7 @@ const config: Config = {
         "text-2": "var(--text-2)",
         "text-3": "var(--text-3)",
         "text-4": "var(--text-4)",
+        "field-label": "var(--field-label)",
         chat: "var(--chat-bg)",
         "bubble-in": "var(--bubble-in)",
         "bubble-in-border": "var(--bubble-in-border)",

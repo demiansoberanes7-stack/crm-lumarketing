@@ -12,7 +12,7 @@ import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 import { inventoryCodeFromId } from "@/lib/catalog/code";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { DownloadMenu } from "@/components/catalog/download-menu";
-import { propertySpecs as readPropertySpecs } from "@/lib/catalog/property-specs";
+import { isCoordinateKey, propertySpecs as readPropertySpecs } from "@/lib/catalog/property-specs";
 
 export type InventoryProduct = {
   id: string;
@@ -118,6 +118,7 @@ export function InventoryInspector({
   const additionalCharacteristics = Object.entries(product.caracteristicas ?? {}).filter(([key]) =>
     !["código", "codigo", "code", "propietario", "dueño", "dueno", "owner", "ubicación", "ubicacion", "location", "ciudad", "asesor", "asesorid", "advisor", "agente", "operación", "operacion", "operation", "supplierid"].includes(key.trim().toLowerCase())
     && !/^rd[a-z0-9]{10,}$/i.test(key.trim())
+    && !isCoordinateKey(key)
   );
 
   return (
@@ -182,14 +183,14 @@ export function InventoryInspector({
           </div>
 
           <section className="rounded-xl border bg-card p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Precio</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-field-label">Precio</p>
             <p className="mt-1 text-2xl font-bold tabular-nums">{money(product.price, product.currency ?? "MXN")}</p>
             {product.shortDescription && <p className="mt-2 text-sm text-muted-foreground">{product.shortDescription}</p>}
           </section>
 
           {isProperty ? (
             <div className="grid grid-cols-4 divide-x rounded-xl border bg-subtle py-3 text-center">
-              {propertySpecs.map(({ Icon, label, text }) => <div key={label}><Icon className="mx-auto h-4 w-4 text-muted-foreground" /><p className="mt-1 text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-semibold">{text}</p></div>)}
+              {propertySpecs.map(({ Icon, label, text }) => <div key={label}><Icon className="mx-auto h-4 w-4 text-muted-foreground" /><p className="mt-1 text-[11px] font-medium text-field-label">{label}</p><p className="text-sm font-semibold">{text}</p></div>)}
             </div>
           ) : product.costSummary ? (
             <section className="rounded-xl border border-success-soft bg-success-tint p-4 text-sm">
@@ -204,7 +205,7 @@ export function InventoryInspector({
             {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft focus-visible:ring-offset-2">Abrir ubicación en Google Maps</a>}
             {isProperty && isAdmin && (
               <div className="space-y-1">
-                <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" emptyLabel="Todos los asesores" />
+                <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" labelClassName="text-[11px] font-medium text-field-label" emptyLabel="Todos los asesores" />
                 {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
               </div>
             )}
@@ -243,5 +244,5 @@ export function InventoryInspector({
 }
 
 function Detail({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
-  return <div className="flex min-w-0 items-center gap-2"><span className="shrink-0 text-muted-foreground">{icon}</span><div className="min-w-0"><p className="text-[11px] text-muted-foreground">{label}</p><p className="truncate text-sm font-medium">{value || "Sin capturar"}</p></div></div>;
+  return <div className="flex min-w-0 items-center gap-2"><span className="shrink-0 text-muted-foreground">{icon}</span><div className="min-w-0"><p className="text-[11px] font-medium text-field-label">{label}</p><p className="truncate text-sm font-medium">{value || "Sin capturar"}</p></div></div>;
 }
