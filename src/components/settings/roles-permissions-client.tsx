@@ -67,7 +67,7 @@ export function RolesPermissionsClient() {
           <table data-roles-matrix className="w-full text-sm">
             <thead className="kicker text-left">
               <tr>
-                <th className="py-2 pr-3 font-medium">Permiso</th>
+                <th className="sticky left-0 bg-card py-2 pr-3 font-medium">Permiso</th>
                 <th className="py-2 pr-3 font-medium">Propietario</th>
                 <th className="py-2 pr-3 font-medium">Administrador</th>
                 <th className="py-2 font-medium">Miembro</th>
@@ -76,7 +76,7 @@ export function RolesPermissionsClient() {
             <tbody>
               {PERMISOS.map((fila) => (
                 <tr key={fila.permiso} className="border-t align-top">
-                  <td className="py-2 pr-3">{fila.permiso}</td>
+                  <td className="sticky left-0 min-w-32 bg-card py-2 pr-3">{fila.permiso}</td>
                   <td className="py-2 pr-3"><PermisoBadge value={fila.owner} /></td>
                   <td className="py-2 pr-3"><PermisoBadge value={fila.admin} /></td>
                   <td className="py-2"><PermisoBadge value={fila.member} /></td>
@@ -113,7 +113,7 @@ export function RolesPermissionsClient() {
                       <p className="truncate text-xs text-muted-foreground">{miembro.email}</p>
                     </div>
                   </div>
-                  <Badge variant={miembro.role === "owner" ? "success" : miembro.role === "admin" ? "warning" : "secondary"}>
+                  <Badge variant={miembro.role === "owner" ? "default" : miembro.role === "admin" ? "outline" : "secondary"}>
                     {miembro.role === "owner" ? "Propietario" : miembro.role === "admin" ? "Administrador" : "Miembro"}
                   </Badge>
                 </div>

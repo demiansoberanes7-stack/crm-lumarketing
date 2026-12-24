@@ -121,9 +121,10 @@ function TestMessage({ status }: { status: TestStatus }) {
 
 function FieldHint({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mt-1 text-[11px] text-muted-foreground leading-snug flex items-start gap-1">
-      <Info className="h-3 w-3 mt-0.5 shrink-0 text-info-text" />
-      {children}
+    <p className="mt-1 flex items-start gap-1.5 text-xs leading-snug text-text-2">
+      <Info className="mt-0.5 h-3 w-3 shrink-0 text-info-text" aria-hidden />
+      {/* Un solo hijo flexible: suelto, cada enlace o código sería su propia columna. */}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </p>
   );
 }
@@ -299,7 +300,7 @@ export function MarketingClient() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Marketing</h1>
+          <h2 className="text-xl font-bold tracking-tight">Marketing</h2>
           <p className="text-sm text-muted-foreground">
             Conecta tus cuentas de ads y analytics para importar métricas reales.
           </p>
@@ -310,7 +311,7 @@ export function MarketingClient() {
           ) : saving ? (
             <><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Guardando…</>
           ) : (
-            <><Save className="mr-2 h-4 w-4" /> Guardar Cambios</>
+            <><Save className="mr-2 h-4 w-4" /> Guardar cambios</>
           )}
         </Button>
       </div>
@@ -323,8 +324,8 @@ export function MarketingClient() {
       )}
 
       {/* ── Google Ads ── */}
-      <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="rounded-xl border bg-card space-y-4 p-4 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-semibold text-info-text">
             <span className="rounded-md bg-info-tint p-1">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
@@ -419,8 +420,8 @@ export function MarketingClient() {
       </div>
 
       {/* ── Meta Ads ── */}
-      <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="rounded-xl border bg-card space-y-4 p-4 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-semibold text-info-text">
             <span className="rounded-md bg-info-tint p-1">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
@@ -472,10 +473,10 @@ export function MarketingClient() {
       </div>
 
       {/* ── Google Analytics 4 ── */}
-      <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 font-semibold text-warning-text">
-            <span className="rounded-md bg-warning-tint p-1">
+      <div className="rounded-xl border bg-card space-y-4 p-4 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 font-semibold text-info-text">
+            <span className="rounded-md bg-info-tint p-1">
               <BarChart3 className="h-4 w-4" />
             </span>
             Google Analytics 4 (GA4)

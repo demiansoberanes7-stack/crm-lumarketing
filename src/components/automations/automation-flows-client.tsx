@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 import { SYSTEM_PIPELINES } from "@/lib/pipeline";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
@@ -428,6 +429,13 @@ export function AutomationFlowsClient() {
     }));
   }
 
+  async function removeFlow(item: AutomationFlow) {
+    if (!(await confirmAction({ title: `¿Eliminar el flujo «${item.name}»?`, description: "Dejará de ejecutarse. Esta acción no se puede deshacer.", confirmLabel: "Eliminar flujo", tone: "danger" }))) return;
+    const response = await fetch(`/api/automation-flows?id=${item.id}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo eliminar el flujo", "Sigue guardado. Revisa tu conexión e intenta de nuevo.");
+    await loadFlows();
+  }
+
   const selected = flow.nodes.find((node) => node.id === selectedId) ?? null;
   const stageTrigger = flow.nodes.some((node) => node.type === "trigger" && node.subtype === "stage_change");
 
@@ -437,12 +445,12 @@ export function AutomationFlowsClient() {
         <Input value={flow.name} onChange={(event) => setFlow((current) => ({ ...current, name: event.target.value }))} className="max-w-xs" aria-label="Nombre del flujo" />
         <Button size="sm" variant="outline" onClick={newFlow}>Nuevo flujo</Button>
         <Button size="sm" variant="outline" title="Acomodar los bloques en orden de ejecución" onClick={() => { setFlow((current) => acomodar(current)); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}><LayoutGrid className="mr-1 h-4 w-4" /> Acomodar</Button>
-        <Button size="sm" variant="outline" onClick={() => setFlow((current) => ({ ...current, enabled: !current.enabled }))}>
-          {flow.enabled ? "Activo" : "Pausado"}
+        <Button size="sm" variant="outline" aria-pressed={flow.enabled} title={flow.enabled ? "Pausar el flujo (se aplica al guardar)" : "Activar el flujo (se aplica al guardar)"} onClick={() => setFlow((current) => ({ ...current, enabled: !current.enabled }))}>
+          <span aria-hidden className={cn("h-2 w-2 rounded-full", flow.enabled ? "bg-success" : "bg-text-3")} />{flow.enabled ? "Activo" : "Pausado"}
         </Button>
         <Button size="sm" disabled={saving} onClick={() => void save()}><Save className="mr-1 h-4 w-4" /> Guardar</Button>
         <div className="flex w-full flex-wrap items-center gap-2 lg:ml-auto lg:w-auto">
-          <select value={testConversationId} onChange={(event) => setTestConversationId(event.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm lg:flex-none">
+          <select aria-label="Chat de prueba" value={testConversationId} onChange={(event) => setTestConversationId(event.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm lg:flex-none">
             <option value="">Chat de prueba…</option>
             {conversations.map((item) => <option key={item.id} value={item.id}>{item.contact.name}</option>)}
           </select>
@@ -474,8 +482,7 @@ export function AutomationFlowsClient() {
                 return (
                   <button key={item.subtype} type="button" onClick={() => addNode(item)} className="flex w-full items-center gap-2 rounded-lg border bg-card p-2 text-left text-xs hover:border-brand">
                     <span className={cn("rounded p-1.5", item.tone)}><Icon className="h-3.5 w-3.5" /></span>
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    <span className={cn("shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold uppercase", item.tone)}>{categoria.etiqueta}</span>
+                    <span className="min-w-0 flex-1 leading-snug">{item.label}</span>
                   </button>
                 );
               })}
@@ -489,7 +496,7 @@ export function AutomationFlowsClient() {
                  <span>{item.updatedAt ? `Actualizado ${executionDate(item.updatedAt)}` : "Sin fecha de actualización"}</span>
                  <span className={item.enabled ? "text-success-text" : "text-text-3"}>{item.enabled ? "Activo" : "Pausado"}</span>
                </div>
-               <button type="button" className="mt-1 text-danger-text" onClick={() => void fetch(`/api/automation-flows?id=${item.id}`, { method: "DELETE" }).then(loadFlows)}>Eliminar</button>
+               <button type="button" className="mt-1 min-h-7 text-danger-text hover:underline" onClick={() => void removeFlow(item)}>Eliminar</button>
              </div>
           ))}
         </aside>

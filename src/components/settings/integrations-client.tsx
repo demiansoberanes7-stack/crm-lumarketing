@@ -223,7 +223,7 @@ export function IntegrationsClient() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-text-3">Integraciones · WordPress</p>
-          <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold">WordPress Panel CRM <ShieldCheck size={20} className="text-brand-text" /></h1>
+          <h2 className="mt-1 flex items-center gap-2 text-2xl font-semibold">WordPress Panel CRM <ShieldCheck size={20} className="text-brand-text" /></h2>
           <p className="mt-1 max-w-2xl text-sm text-text-2">Un solo plugin para publicar inventario y mostrar el panel individual del CRM. Configura sitios, permisos, inventario, diseño y claves personales desde aquí.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

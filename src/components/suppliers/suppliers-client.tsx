@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
+  Truck,
   Archive,
   ArchiveRestore,
   Pencil,
@@ -10,6 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import type { SupplierDto } from "@/lib/types";
 import { SUPPLIER_CATEGORIES } from "@/lib/types";
 import { dialHref } from "@/lib/utils";
@@ -303,11 +305,12 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
   );
 
   async function patch(id: string, body: Record<string, unknown>) {
-    await fetch(`/api/suppliers/${id}`, {
+    const response = await fetch(`/api/suppliers/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo guardar el cambio", "El proveedor sigue como estaba. Revisa tu conexión e intenta de nuevo.");
     void refetch();
   }
 
@@ -346,15 +349,19 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
             onRetry={() => void refetch()}
           />
         ) : visible.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <p className="text-sm font-medium">Sin proveedores</p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              Agrega tus proveedores para tener su informacion centralizada.
-            </p>
-          </div>
+          query.trim() ? (
+            <EmptyState icon={Truck} title={`Ningún proveedor coincide con «${query.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+          ) : (
+            <EmptyState
+              icon={Truck}
+              title="Sin proveedores"
+              description="Guarda aquí a quién le compras o contratas: datos de contacto, RFC, condiciones de pago y servicios."
+              action={canManageSuppliers ? <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar el primero</Button> : null}
+            />
+          )
         ) : (
           <ul className="space-y-2">
-            {suppliers.map((s) => (
+            {visible.map((s) => (
               <li
                 key={s.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-3 sm:flex-nowrap sm:gap-x-4 sm:px-4"
@@ -403,7 +410,8 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Editar"
+                    aria-label={`Editar ${s.name}`}
+                    title="Editar"
                     onClick={() => { setEditing(s); setDialogOpen(true); }}
                   >
                     <Pencil className="h-4 w-4" />
@@ -411,7 +419,8 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={s.archivedAt ? "Desarchivar" : "Archivar"}
+                    aria-label={`${s.archivedAt ? "Desarchivar" : "Archivar"} ${s.name}`}
+                    title={s.archivedAt ? "Desarchivar" : "Archivar"}
                     onClick={() => void patch(s.id, { archived: !s.archivedAt })}
                   >
                     {s.archivedAt ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
@@ -419,7 +428,8 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Eliminar"
+                    aria-label={`Eliminar ${s.name}`}
+                    title="Eliminar"
                     className="text-destructive hover:text-destructive"
                     onClick={() => void deleteSupplier(s.id, s.name)}
                   >

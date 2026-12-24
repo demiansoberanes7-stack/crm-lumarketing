@@ -115,7 +115,7 @@ export function GlobalChannelClient() {
   return (
     <div className="max-w-5xl space-y-6" data-global-channel>
       <header>
-        <h3 className="text-xl font-semibold">Monitoreo y Conexión Web (Multi-Instancia)</h3>
+        <h2 className="text-xl font-semibold">Monitoreo y Conexión Web (Multi-Instancia)</h2>
         <p className="text-sm text-muted-foreground">
           Conecta sitios externos para que muestren las propiedades publicadas de todas tus instancias.
         </p>

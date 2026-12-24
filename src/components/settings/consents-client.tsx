@@ -67,7 +67,7 @@ export function ConsentsClient() {
     setContactId(""); setSource(""); await refetch();
   }
 
-  if (failed && contacts.length === 0) return <LoadError message="No se pudo cargar el registro de Consentimientos." detail={loadFailure ? `${loadFailure}. Consulta Configuración → Diagnóstico para revisar el evento.` : "Consulta Configuración → Diagnóstico para revisar el error."} onRetry={() => void refetch()} />;
+  if (failed && contacts.length === 0) return <LoadError message="No se pudo cargar el registro de Consentimientos." detail={loadFailure ? `${loadFailure}. Consulta Ajustes → Diagnóstico para revisar el evento.` : "Consulta Ajustes → Diagnóstico para revisar el error."} onRetry={() => void refetch()} />;
 
   return <div className="mx-auto max-w-4xl space-y-6">
     <header>

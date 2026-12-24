@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Plus, Package, Archive, Trash2, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -120,13 +121,13 @@ export function QuotesClient() {
         title="Cotizador"
         actions={
           <>
-            <Button size="sm" onClick={() => setShowNewQuote(true)}>
-              <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nueva Cotización
-            </Button>
             <Button variant="outline" size="sm" onClick={() => setShowCatalog(true)}>
-              <Package className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+              <Package className="h-4 w-4" strokeWidth={1.8} />
               Inventario
+            </Button>
+            <Button size="sm" onClick={() => setShowNewQuote(true)}>
+              <Plus className="h-4 w-4" strokeWidth={1.8} />
+              Nueva cotización
             </Button>
           </>
         }
@@ -137,7 +138,7 @@ export function QuotesClient() {
           onClick={() => setActiveTab("active")}
           className={`px-3 py-2 text-sm font-medium transition-colors ${
             activeTab === "active"
-              ? "border-b-2 border-brand text-brand"
+              ? "border-b-2 border-foreground text-foreground"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -147,7 +148,7 @@ export function QuotesClient() {
           onClick={() => setActiveTab("archived")}
           className={`px-3 py-2 text-sm font-medium transition-colors ${
             activeTab === "archived"
-              ? "border-b-2 border-brand text-brand"
+              ? "border-b-2 border-foreground text-foreground"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -171,13 +172,13 @@ export function QuotesClient() {
             onRetry={() => void refetch()}
           />
         ) : visibleQuotes.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <p className="text-sm font-medium">Sin cotizaciones</p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              Crea una nueva cotización para enviar a tus clientes por WhatsApp,
-              Instagram o Messenger.
-            </p>
-          </div>
+          query.trim() ? (
+            <EmptyState icon={FileText} title={`Ninguna cotización coincide con «${query.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+          ) : activeTab === "archived" ? (
+            <EmptyState icon={Archive} title="Sin cotizaciones archivadas" description="Las que archives aparecerán aquí y podrás recuperarlas." />
+          ) : (
+            <EmptyState icon={FileText} title="Sin cotizaciones" description="Crea una y envíala a tu cliente por WhatsApp, Instagram o Messenger." action={<Button size="sm" onClick={() => setShowNewQuote(true)}>Crear cotización</Button>} />
+          )
         ) : (
           <ul className="space-y-2">
             {visibleQuotes.map((q) => (

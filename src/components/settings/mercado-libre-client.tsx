@@ -92,7 +92,7 @@ export function MercadoLibreClient() {
           <Plug className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">Mercado Libre</h1>
+          <h2 className="text-xl font-semibold tracking-tight">Mercado Libre</h2>
           <p className="mt-1 text-sm text-text-2">
             Mensajes post-venta (chats por orden/compra) de tu cuenta vendedora. La app de
             desarrollador debe tener el scope de mensajería — la guía completa está en{" "}

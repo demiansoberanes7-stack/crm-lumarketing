@@ -1,4 +1,5 @@
 import { SettingsNav } from "@/components/settings/settings-nav";
+import { ConnectionBackLink } from "@/components/settings/connection-back-link";
 import { PageHeader } from "@/components/page-header";
 import { requireSession } from "@/lib/auth/session";
 import { agendaEnabled } from "@/server/agenda/flag";
@@ -23,7 +24,10 @@ export default async function SettingsLayout({
         <div data-guide-hide className="contents">
           <SettingsNav owner={session.role === "owner"} admin={session.role === "admin"} agenda={agendaEnabled()} globalChannel={globalChannel} navPreferences={navPreferences} />
         </div>
-        <div data-guided className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">{children}</div>
+        <div data-guided className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          {session.role === "owner" && <ConnectionBackLink />}
+          {children}
+        </div>
       </div>
     </div>
   );

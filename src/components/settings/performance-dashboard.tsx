@@ -107,7 +107,7 @@ export function PerformanceDashboard() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Operación de instancia · solo desarrollador</p>
-          <h1 className="mt-1 text-2xl font-semibold">Rendimiento y recursos</h1>
+          <h2 className="mt-1 text-2xl font-semibold">Rendimiento y recursos</h2>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Ventana de 15 minutos; peticiones registradas por los handlers API instrumentados en este proceso. No agrega réplicas ni recursos del host. Identificadores de usuario y tenant se muestran como huellas irreversibles.</p>
         </div>
         <Button variant="outline" disabled={loading} onClick={() => { setLoading(true); void refresh(); }}>

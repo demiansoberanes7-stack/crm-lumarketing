@@ -41,7 +41,7 @@ const HELP: Record<Source, { title: string; items: string[] }> = {
     items: [
       "La cuenta de Instagram se vincula en el panel de Zernio, no desde Zorro Tech. Copia de ahí el accountId de la cuenta conectada.",
       "La API key se crea en Zernio → Settings → API Keys y se muestra una sola vez (empieza con sk_).",
-      "El mismo webhook de Zernio entrega WhatsApp, Messenger y X si esas cuentas están conectadas; Zorro Tech filtra por plataforma y solo ingesta lo de Instagram aquí.",
+      "El mismo webhook de Zernio entrega WhatsApp, Messenger y X si esas cuentas están conectadas; el CRM filtra por plataforma y solo ingesta lo de Instagram aquí.",
     ],
   },
   meta: {

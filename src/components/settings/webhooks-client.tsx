@@ -123,7 +123,7 @@ export function WebhooksClient() {
     <div className="max-w-3xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-xl font-semibold">Webhooks de salida</h3>
+          <h2 className="text-xl font-semibold">Webhooks de salida</h2>
           <p className="text-sm text-muted-foreground">
             Avisa a otro sistema (Make, Zapier, n8n o el tuyo) cuando pase algo en el CRM.
             Si el destino falla, se reintenta hasta 3 veces en unos 6 minutos.

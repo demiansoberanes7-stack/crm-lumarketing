@@ -1,9 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
+  Users,
   CalendarClock,
   Download,
   Mail,
@@ -16,6 +14,10 @@ import {
   X,
   DollarSign,
 } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { ContactDto } from "@/lib/types";
 import { CONTACT_TYPE_PIPELINES, contactTypeOptions, type ContactType, type ContactTypeLabels } from "@/lib/contact-type-labels";
 import { cn, formatPhone } from "@/lib/utils";
@@ -306,23 +308,11 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
             onRetry={() => void refetch()}
           />
         ) : contacts.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            {query.trim() ? (
-              <>
-                <p className="text-sm font-medium">Sin resultados</p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  Nadie coincide con «{query.trim()}» entre los {copy.plural}.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-sm font-medium">Aún no hay {copy.plural}</p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  {copy.empty}
-                </p>
-              </>
-            )}
-          </div>
+          query.trim() ? (
+            <EmptyState icon={Users} title="Sin resultados" description={`Nadie coincide con «${query.trim()}» entre los ${copy.plural}.`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+          ) : (
+            <EmptyState icon={Users} title={`Aún no hay ${copy.plural}`} description={copy.empty} />
+          )
         ) : (
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {contacts.map((c) => {

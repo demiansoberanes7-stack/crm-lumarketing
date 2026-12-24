@@ -116,7 +116,7 @@ export function WordPressPanelCrmClient() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold">WordPress Panel CRM</h1>
+        <h2 className="text-xl font-semibold">WordPress Panel CRM</h2>
         <p className="mt-1 text-sm text-text-2">
           Genera una clave de acceso para que el sitio muestre el resumen de tu cuenta del CRM. La clave no es una contraseña: puedes revocarla cuando quieras desde aquí.
         </p>

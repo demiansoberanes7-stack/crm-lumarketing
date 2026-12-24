@@ -3,7 +3,6 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BarChart3,
   Clock,
   GitCompareArrows,
   RefreshCw,
@@ -930,7 +929,7 @@ export function IntelClient() {
         <div className="rounded-xl border bg-card p-5 text-sm text-text-2 shadow-sm">
           <p className="font-medium">Aún no hay nichos con datos.</p>
           <p className="mt-1 text-text-3">
-            Configura SerpApi o Apify en Configuración → Inteligencia y pulsa «Actualizar datos»
+            Configura SerpApi o Apify en Ajustes → Inteligencia y pulsa «Actualizar datos»
             para ingerir el interés de búsqueda de los nichos. Las tendencias actuales y el
             contenido de YouTube funcionan aunque no tengas llaves.
           </p>

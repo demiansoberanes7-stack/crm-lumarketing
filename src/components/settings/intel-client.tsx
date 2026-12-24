@@ -307,7 +307,7 @@ export function IntelSettingsClient() {
   return (
     <div className="max-w-3xl space-y-6">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">Inteligencia de Mercado</h1>
+        <h2 className="text-xl font-semibold tracking-tight">Inteligencia de Mercado</h2>
         <p className="mt-1 max-w-2xl text-sm text-text-2">
           Conecta las fuentes del módulo. Cada proveedor se configura y prueba de forma
           independiente. Los secretos se guardan cifrados y solo se muestra su último fragmento.

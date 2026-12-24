@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Beaker, Copy, Eye, Factory, PackagePlus, Pencil, Plus, Search, X } from "lucide-react";
@@ -478,11 +479,11 @@ export function ModuloInsumosClient() {
               <Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar insumo…" />
             </label>
             {loading ? <p className="text-sm text-muted-foreground">Cargando insumos…</p> : filteredMaterials.length === 0 ? (
-              <div className="rounded-xl border border-dashed p-6 text-center">
-                <Beaker className="mx-auto mb-2 h-6 w-6 text-info-text" />
-                <p className="text-sm font-medium">Aún no hay insumos registrados</p>
-                <p className="mt-1 text-xs text-muted-foreground">Importa una receta del catálogo o crea un insumo para capturar su existencia inicial.</p>
-              </div>
+              search.trim() && materials.length > 0 ? (
+                <EmptyState icon={Beaker} title={`Ningún insumo coincide con «${search.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setSearch("")}>Quitar búsqueda</Button>} />
+              ) : (
+                <EmptyState icon={Beaker} title="Aún no hay insumos registrados" description="Crea uno con su existencia inicial, o elige un producto en Instructivos para traer su receta." action={<Button size="sm" onClick={() => abrirMaterial(null)}>Crear insumo</Button>} />
+              )
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[320px] text-left text-sm">
@@ -495,13 +496,13 @@ export function ModuloInsumosClient() {
                           <button className="text-left font-semibold hover:underline" onClick={() => abrirMaterial(material)}>{material.name}</button>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                             {material.minimumQuantity === null ? <span>Mínimo sin capturar</span> : <span>Mínimo: {numberText(material.minimumQuantity)} {material.unit}</span>}
-                            {low && <Badge variant="destructive">REABASTECER</Badge>}
+                            {low && <Badge variant="destructive">Reabastecer</Badge>}
                             {material.currentQuantity === null && <Badge variant="warning">Sin existencia inicial</Badge>}
                             <span className="w-full text-[10px] text-muted-foreground">{lastUpdated(material.updatedAt)}</span>
                             <button type="button" disabled={saving} className="text-[11px] font-semibold text-danger-text underline" onClick={() => void eliminarInsumo(material)}>Eliminar</button>
                           </div>
                         </td>
-                        <td className={`py-3 text-right font-semibold tabular-nums ${low ? "text-danger-text" : "text-info-text"}`}>
+                        <td className={`py-3 text-right font-semibold tabular-nums ${low ? "text-danger-text" : "text-foreground"}`}>
                           <div className="flex items-center justify-end gap-2">
                             <span>{material.currentQuantity === null ? "Sin capturar" : `${numberText(material.currentQuantity)} ${material.unit}`}</span>
                             <Button

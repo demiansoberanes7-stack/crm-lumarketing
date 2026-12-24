@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -530,7 +531,7 @@ export function BranchesClient() {
       />
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-        <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+        <div className={cn("mx-auto grid max-w-6xl gap-4", branches.length > 0 && "lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]")}>
           <section aria-label="Sucursales" className="space-y-3">
             {loadingBranches ? (
               <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground shadow-sm">
@@ -543,25 +544,12 @@ export function BranchesClient() {
                 onRetry={() => void refetchBranches()}
               />
             ) : branches.length === 0 ? (
-              <div className="rounded-xl border bg-card p-6 text-center shadow-sm">
-                <Building2 className="mx-auto h-8 w-8 text-muted-foreground/50" />
-                <p className="mt-3 text-sm font-semibold">Sin sucursales todavía</p>
-                <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
-                  Da de alta la primera para enlazarle productos y llevar la
-                  cantidad de piezas que hay en cada una.
-                </p>
-                <Button
-                  size="sm"
-                  className="mt-4"
-                  onClick={() => {
-                    setEditing(null);
-                    setDialogOpen(true);
-                  }}
-                >
-                  <Plus className="mr-1.5 h-4 w-4" />
-                  Nueva sucursal
-                </Button>
-              </div>
+              <EmptyState
+                icon={Building2}
+                title="Sin sucursales todavía"
+                description="Da de alta la primera para enlazarle productos y llevar cuántas piezas hay en cada una."
+                action={<Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>Crear sucursal</Button>}
+              />
             ) : (
               branches.map((branch) => {
                 const isSelected = branch.id === selectedId;
@@ -635,22 +623,10 @@ export function BranchesClient() {
 
           <section
             aria-label="Inventario de la sucursal"
-            className="rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+            className={cn("rounded-xl border bg-card p-4 shadow-sm sm:p-5", branches.length === 0 && "hidden")}
           >
             {!selected ? (
-              <div className="flex min-h-[280px] flex-col items-center justify-center gap-2 text-center">
-                <Building2 className="h-8 w-8 text-muted-foreground/50" />
-                <p className="text-sm font-semibold">
-                  {branches.length === 0
-                    ? "Crea tu primera sucursal"
-                    : "Elige una sucursal"}
-                </p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  {branches.length === 0
-                    ? "Cuando la des de alta aquí podrás enlazarle productos del catálogo y poner cuántas piezas hay en ella."
-                    : "Selecciona una sucursal de la lista para ver y editar su inventario."}
-                </p>
-              </div>
+              <EmptyState className="min-h-[280px]" icon={Package} title="Elige una sucursal" description="Selecciona una de la lista para ver y editar cuántas piezas hay en ella." />
             ) : (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3">

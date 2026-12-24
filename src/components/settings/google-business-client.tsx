@@ -134,7 +134,7 @@ export function GoogleBusinessClient() {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">Google Business</h1>
+        <h2 className="text-xl font-semibold tracking-tight">Google Business</h2>
         <p className="mt-1 max-w-2xl text-sm text-text-2">
           Las reseñas de tu Perfil de Empresa en Google llegan como conversaciones en la
           Bandeja. Responder desde el compositor publica tu respuesta como reply público
