@@ -32,6 +32,11 @@ vi.mock("@/server/channels/enabled", () => ({
 vi.mock("@/server/messenger/credentials", () => ({
   getMessengerCredentialsByOrg: mocks.getMessengerCredentialsByOrg,
 }));
+// La clave compartida entre canales se prueba en zernio-signature.test.ts.
+vi.mock("@/server/zernio/signature", () => ({
+  secretForZernioKey: vi.fn(async () => null),
+  shareZernioSecret: vi.fn(async () => {}),
+}));
 
 import { GET, POST } from "@/app/api/settings/messenger/webhook/route";
 import {

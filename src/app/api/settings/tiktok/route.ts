@@ -11,6 +11,7 @@ import {
   channelDisabledResponse,
   isChannelEnabled,
 } from "@/server/channels/enabled";
+import { secretForZernioKey } from "@/server/zernio/signature";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export const GET = withOwner(async (session) => {
       accountRef: creds.accountRef,
       status: creds.status,
       tokenLast4: tokenLast4(creds.token),
+      hasWebhookSecret: Boolean(creds.webhookSecret),
     },
   });
 });
@@ -36,8 +38,10 @@ const putSchema = z.object({
   accountRef: z.string().trim().max(100).min(1),
   tiktokUserId: z.string().trim().max(100).nullish(),
   username: z.string().trim().nullish(),
-  token: z.string().trim().min(1),
-  webhookSecret: z.string().trim().min(1).nullish(),
+  /** Vacío = conservar el guardado, si la cuenta es la misma. */
+  token: z.string().trim().nullish(),
+  /** Vacío = conservar el guardado, si la cuenta es la misma. */
+  webhookSecret: z.string().trim().nullish(),
 });
 
 /**
@@ -50,7 +54,23 @@ export const PUT = withOwner(async (session, req: Request) => {
   if (!body.ok) return body.response;
   const data = body.data;
 
-  const check = await verify(data);
+  // El secreto se perdía en silencio: la pantalla manda el campo vacío cuando
+  // nadie lo tocó, y aquí eso se guardaba como «sin secreto».
+  const previous = await getTikTokCredentialsByOrg(session.organizationId);
+  const sameAccount =
+    previous?.accountRef === data.accountRef;
+  const token = data.token || (sameAccount ? previous?.token : null);
+  if (!token) {
+    return apiError(422, "missing_token", "Falta la API key o el token de la cuenta");
+  }
+  // Zernio firma con un solo secreto por llave: un canal nuevo hereda el que ya
+  // usan los demás, o rechazaría todas sus entregas.
+  const webhookSecret =
+    data.webhookSecret ||
+    (sameAccount ? previous?.webhookSecret : null) ||
+    (await secretForZernioKey(token));
+
+  const check = await verify({ ...data, token });
   if (!check.ok) {
     return apiError(check.status, check.code, check.message);
   }
@@ -61,8 +81,8 @@ export const PUT = withOwner(async (session, req: Request) => {
       tiktokUserId: data.tiktokUserId ?? null,
       username: check.username ?? data.username ?? null,
       accountRef: data.accountRef,
-      token: data.token,
-      webhookSecret: data.webhookSecret ?? null,
+      token,
+      webhookSecret,
     });
   } catch (err) {
     const message = publicMessage(err, "Error desconocido al guardar");
@@ -98,7 +118,7 @@ type Check =
   | { ok: true; username: string | null }
   | { ok: false; status: number; code: string; message: string };
 
-async function verify(data: z.infer<typeof putSchema>): Promise<Check> {
+async function verify(data: Omit<z.infer<typeof putSchema>, "token"> & { token: string }): Promise<Check> {
   const url = `${process.env.ZERNIO_BASE_URL ?? "https://zernio.com/api/v1"}/inbox/conversations?limit=1`;
 
   let res: Response;

@@ -4,14 +4,14 @@ import { parseBody, withOwner, apiError } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { AVAILABLE_EVENTS } from "@/lib/webhook-events";
-import { validateWebhookUrl } from "@/server/webhooks/url";
+import { validateWebhookUrl, webhookUrlMessage } from "@/server/webhooks/url";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
 const patchSchema = z.object({
-  name: z.string().min(1).max(200).optional(),
+  name: z.string().trim().min(1).max(200).optional(),
   url: z.string().url().max(1024).optional(),
   secret: z.string().max(256).optional(),
   events: z
@@ -30,7 +30,7 @@ export const PATCH = withOwner(async (session, req: Request, { params }: Params)
   if (body.data.url !== undefined) {
     const url = await validateWebhookUrl(body.data.url).catch((err: unknown) => err);
     if (url instanceof Error) {
-      return apiError(422, "invalid_url", url.message);
+      return apiError(422, "invalid_url", webhookUrlMessage(url));
     }
   }
 

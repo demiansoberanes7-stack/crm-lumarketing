@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ZernioSignatureCard } from "@/components/settings/zernio-signature-card";
 
 type Connection = {
   tiktokUserId: string | null;
@@ -36,7 +37,6 @@ const HELP = {
     "La cuenta de TikTok se vincula en el panel de Zernio, no desde Zorro Tech. Copia de ahí el accountId de la cuenta conectada.",
     "La API key se crea en Zernio → Settings → API Keys y se muestra una sola vez (empieza con sk_).",
     "El mismo webhook de Zernio entrega Instagram, Messenger y TikTok si esas cuentas están conectadas; Zorro Tech filtra por plataforma. La URL de webhook es compartida con Instagram.",
-    "El secreto del webhook es opcional pero recomendado: con él se verifica la firma de cada entrega.",
     "TikTok DMs solo permiten responder a mensajes recibidos: hasta 10 respuestas dentro de 48 horas, sin etiqueta HUMAN_AGENT. Soporta texto e imágenes (máx 3 MB).",
     "Las cuentas TikTok for Business también pueden recibir comentarios públicos: activa el canal Comentarios y suscribe comment.received.",
   ],
@@ -48,7 +48,6 @@ export function TikTokClient() {
   const [loaded, setLoaded] = useState(false);
   const [accountRef, setAccountRef] = useState("");
   const [token, setToken] = useState("");
-  const [webhookSecret, setWebhookSecret] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -83,7 +82,6 @@ export function TikTokClient() {
       body: JSON.stringify({
         accountRef: accountRef.trim(),
         token: token.trim(),
-        webhookSecret: webhookSecret.trim() || null,
       }),
     }).catch(() => null);
     setSaving(false);
@@ -96,7 +94,6 @@ export function TikTokClient() {
     }
     const data = (await res.json()) as { username?: string | null };
     setToken("");
-    setWebhookSecret("");
     setSaved(data.username ? `TikTok conectado: @${data.username}` : "Conexión guardada");
     void refetch();
   }
@@ -113,8 +110,9 @@ export function TikTokClient() {
 
   if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
 
-  const canSave =
-    token.trim().length > 0 && accountRef.trim().length > 0;
+  // La key guardada sirve mientras no cambie la cuenta.
+  const keepsToken = Boolean(connection) && connection?.accountRef === accountRef.trim();
+  const canSave = (keepsToken || token.trim().length > 0) && accountRef.trim().length > 0;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -184,18 +182,7 @@ export function TikTokClient() {
                 type="password"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder="sk_…"
-                autoComplete="off"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="tt-secret">Secreto del webhook (opcional)</Label>
-              <Input
-                id="tt-secret"
-                type="password"
-                value={webhookSecret}
-                onChange={(e) => setWebhookSecret(e.target.value)}
-                placeholder="el mismo que pusiste en Zernio"
+                placeholder={keepsToken ? `Guardada ····${connection?.tokenLast4}; vacío para conservarla` : "sk_…"}
                 autoComplete="off"
               />
             </div>
@@ -223,14 +210,15 @@ export function TikTokClient() {
         </CardContent>
       </Card>
 
+      {connection && <ZernioSignatureCard key={connection.accountRef} />}
+
       {webhook?.tiktokUrl && (
         <Card>
           <CardHeader>
             <CardTitle>Webhook de TikTok</CardTitle>
             <CardDescription>
               En Zernio, da de alta este endpoint con los eventos{" "}
-              <code>message.received</code> y <code>comment.received</code> (si activas Comentarios), y el mismo secreto que
-              pegaste arriba. Esta URL es compartida con Instagram (Zernio
+              <code>message.received</code> y <code>comment.received</code> (si activas Comentarios). Esta URL es compartida con Instagram (Zernio
               entrega todas las plataformas por un solo webhook).
             </CardDescription>
           </CardHeader>
@@ -251,7 +239,7 @@ export function TikTokClient() {
             </div>
             <p className="flex items-start gap-2 text-xs text-text-2">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              Con secreto configurado, cada entrega se verifica con su firma HMAC; sin él, la protección es el segmento secreto de la URL.
+              No compartas esta URL: lleva una clave de acceso. Activa la firma para que además se compruebe cada mensaje.
             </p>
           </CardContent>
         </Card>

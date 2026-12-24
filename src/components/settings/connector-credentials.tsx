@@ -217,11 +217,16 @@ export function ConnectorCredentials({
   }
 
   async function disconnect() {
+    if (!window.confirm(`¿Desconectar ${meta.label}? Las citas nuevas se agendarán sin enlace.`)) return;
     setBusy(true);
-    await fetch(`/api/settings/${connector}`, { method: "DELETE" }).catch(
+    const res = await fetch(`/api/settings/${connector}`, { method: "DELETE" }).catch(
       () => null
     );
     setBusy(false);
+    if (!res?.ok) {
+      setMessage({ kind: "error", text: `No se pudo desconectar ${meta.label}. La conexión sigue activa.` });
+      return;
+    }
     setConnection(null);
     setValues({});
     setSyncTasks(false);

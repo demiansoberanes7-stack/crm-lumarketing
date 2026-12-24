@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -47,13 +48,27 @@ export function SheetDesignClient() {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/settings/ficha-design")
-      .then((res) => res.ok ? res.json() as Promise<{ design: FichaDesign }> : null)
-      .then((data) => { if (data?.design) setDesign(data.design); })
-      .catch(() => setError("No se pudo cargar la configuración."));
+  const load = useCallback(async () => {
+    setLoadFailed(false);
+    const res = await fetch("/api/settings/ficha-design").catch(() => null);
+    const data = res?.ok ? await res.json().catch(() => null) as { design: FichaDesign } | null : null;
+    if (!data?.design) {
+      setLoadFailed(true);
+      return;
+    }
+    setDesign(data.design);
+    setLoaded(true);
   }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  /** Todo cambio pasa por aquí para retirar el «guardada» de antes. */
+  function edit(next: FichaDesign) {
+    setDesign(next);
+    setSaved(false);
+  }
 
   async function save() {
     setBusy(true); setError(""); setSaved(false);
@@ -63,9 +78,16 @@ export function SheetDesignClient() {
       body: JSON.stringify(design),
     }).catch(() => null);
     setBusy(false);
-    if (!res?.ok) { setError("No se pudo guardar la configuración."); return; }
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
+      setError(data?.error?.message ?? "No se pudo guardar la configuración.");
+      return;
+    }
     setSaved(true);
   }
+
+  if (loadFailed) return <LoadError message="No se pudo cargar el diseño de las fichas." onRetry={() => void load()} />;
+  if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
 
   return (
     <div className="space-y-4">
@@ -75,7 +97,7 @@ export function SheetDesignClient() {
           <p className="text-xs text-muted-foreground">La configuración se aplica a las fichas y a la frase destacada de los volantes generados desde el inventario.</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setDesign(DEFAULT_FICHA_DESIGN)}>Restablecer</Button>
+          <Button variant="outline" onClick={() => edit(DEFAULT_FICHA_DESIGN)}>Restablecer</Button>
           <Button onClick={() => void save()} disabled={busy}>{busy ? "Guardando…" : "Guardar"}</Button>
         </div>
       </header>
@@ -89,7 +111,7 @@ export function SheetDesignClient() {
             <CardContent className="grid gap-3 sm:grid-cols-2">
               {TEXT_FIELDS.map((field) => <div key={field.key} className="space-y-1">
                 <Label htmlFor={`design-${field.key}`}>{field.label}</Label>
-                <Input id={`design-${field.key}`} value={design[field.key]} onChange={(event) => setDesign({ ...design, [field.key]: event.target.value })} />
+                <Input id={`design-${field.key}`} value={design[field.key]} onChange={(event) => edit({ ...design, [field.key]: event.target.value })} />
               </div>)}
             </CardContent>
           </Card>
@@ -99,8 +121,8 @@ export function SheetDesignClient() {
               {COLOR_FIELDS.map((field) => <div key={field.key} className="space-y-1">
                 <Label htmlFor={`design-${field.key}`}>{field.label}</Label>
                 <div className="flex items-center gap-2">
-                  <input id={`design-${field.key}`} type="color" value={design[field.key]} onChange={(event) => setDesign({ ...design, [field.key]: event.target.value })} className="h-10 w-12 cursor-pointer rounded border bg-card" />
-                  <Input aria-label={`${field.label} hexadecimal`} value={design[field.key]} onChange={(event) => setDesign({ ...design, [field.key]: event.target.value })} />
+                  <input id={`design-${field.key}`} type="color" value={design[field.key]} onChange={(event) => edit({ ...design, [field.key]: event.target.value })} className="h-10 w-12 cursor-pointer rounded border bg-card" />
+                  <Input aria-label={`${field.label} hexadecimal`} value={design[field.key]} onChange={(event) => edit({ ...design, [field.key]: event.target.value })} />
                 </div>
               </div>)}
             </CardContent>
@@ -109,7 +131,7 @@ export function SheetDesignClient() {
             <CardHeader><CardTitle className="text-sm">Información visible</CardTitle></CardHeader>
             <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {TOGGLE_FIELDS.map((field) => <label key={field.key} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={design[field.key]} onChange={(event) => setDesign({ ...design, [field.key]: event.target.checked })} />
+                <input type="checkbox" checked={design[field.key]} onChange={(event) => edit({ ...design, [field.key]: event.target.checked })} />
                 {field.label}
               </label>)}
             </CardContent>
@@ -135,7 +157,7 @@ export function SheetDesignClient() {
                 </div>
                 {design.showDescription && <p className="pt-2 text-xs">Descripción comercial de la propiedad.</p>}
                 {design.notice && <p className="pt-2 text-xs" style={{ color: design.labelColor }}>{design.notice}</p>}
-                <button type="button" className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: design.buttonColor, color: "#fff" }}>{design.cta}</button>
+                <span className="mt-3 inline-block rounded-lg px-3 py-2 text-xs font-semibold" style={{ background: design.buttonColor, color: "#fff" }}>{design.cta}</span>
               </div>
               <p className="border-t px-4 py-2 text-[10px]" style={{ color: design.labelColor }}>{design.footer}</p>
             </div>

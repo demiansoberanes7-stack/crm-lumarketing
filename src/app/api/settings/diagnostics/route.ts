@@ -89,3 +89,18 @@ export const PATCH = withOwner(async (session, req: Request) => {
     WHERE organization_id=${session.organizationId} AND id=${parsed.data.id} RETURNING id`);
   return rows.length ? Response.json({ ok: true }) : apiError(404, "not_found", "Evento no encontrado");
 });
+
+/** Marca resueltos de una vez los eventos pendientes que cumplen el filtro. */
+export const POST = withOwner(async (session, req: Request) => {
+  const parsed = await parseBody(req, z.object({
+    source: z.string().regex(/^[a-z_]+$/).max(40).optional(),
+    severity: z.enum(["info", "warning", "error"]).optional(),
+  }));
+  if (!parsed.ok) return parsed.response;
+  const { source, severity } = parsed.data;
+  const rows = await getDb().execute(sql`UPDATE diagnostic_event SET resolved_at = now()
+    WHERE organization_id=${session.organizationId} AND resolved_at IS NULL
+    ${source ? sql`AND source=${source}` : sql``} ${severity ? sql`AND severity=${severity}` : sql``}
+    RETURNING id`);
+  return Response.json({ ok: true, resolved: rows.length });
+});

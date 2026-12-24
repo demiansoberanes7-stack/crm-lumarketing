@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Upload, X } from "lucide-react";
+import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,21 +28,29 @@ export function BusinessSettingsClient() {
     contactTypeLabels: { cliente: "Cliente", prospecto: "Prospecto" },
   });
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    fetch("/api/settings/business")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { settings: BusinessSettings } | null) => {
-        if (d) setSettings(d.settings);
-        setLoaded(true);
-      })
-      .catch(() => setLoaded(true));
+  // Si la lectura falla NO se enseña el formulario: aparecería vacío y al pulsar
+  // «Guardar» borraría el nombre, el RFC y el resto de los datos reales.
+  const load = useCallback(async () => {
+    setLoadFailed(false);
+    const res = await fetch("/api/settings/business").catch(() => null);
+    const data = res?.ok
+      ? ((await res.json().catch(() => null)) as { settings: BusinessSettings } | null)
+      : null;
+    if (!data?.settings) {
+      setLoadFailed(true);
+      return;
+    }
+    setSettings(data.settings);
+    setLoaded(true);
   }, []);
+  useEffect(() => { void load(); }, [load]);
 
   function update<K extends keyof BusinessSettings>(key: K, value: BusinessSettings[K]) {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -67,8 +76,8 @@ export function BusinessSettingsClient() {
       return;
     }
     const data = (await res.json()) as { logoUrl: string };
+    // El logo ya quedó guardado; los demás campos editados todavía no.
     setSettings((prev) => ({ ...prev, logoUrl: data.logoUrl }));
-    setSaved(true);
     // La barra lateral y la cabecera leen el logo del layout de servidor: sin
     // refrescar el árbol, la subida se guardaba pero seguía viéndose el viejo
     // hasta cambiar de página.
@@ -101,6 +110,7 @@ export function BusinessSettingsClient() {
     router.refresh();
   }
 
+  if (loadFailed) return <LoadError message="No se pudieron cargar los datos de la empresa." onRetry={() => void load()} />;
   if (!loaded) return <p className="text-sm text-muted-foreground">Cargando…</p>;
 
   return (
@@ -266,8 +276,8 @@ export function BusinessSettingsClient() {
               type="number"
               min={0}
               max={100}
-              step={0.1}
-              value={(settings.commissionRateBps / 100).toFixed(1).replace(/\.0$/, "")}
+              step={0.01}
+              value={settings.commissionRateBps / 100}
               onChange={(e) => {
                 const percent = Number(e.target.value);
                 update("commissionRateBps", Number.isFinite(percent) ? Math.round(Math.max(0, Math.min(100, percent)) * 100) : 0);
@@ -316,8 +326,8 @@ export function BusinessSettingsClient() {
           />
         </div>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {saved && <p className="text-sm text-emerald-600">Datos guardados correctamente</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {saved && <p role="status" className="text-sm text-success-text">Datos guardados correctamente</p>}
         <Button disabled={saving} onClick={() => void save()}>
           {saving ? "Guardando…" : "Guardar datos de empresa"}
         </Button>

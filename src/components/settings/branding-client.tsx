@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -17,6 +17,7 @@ import { CURRENCIES, DEFAULT_CURRENCY, type Currency } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useResolvedTheme } from "@/components/use-theme";
 import { BrandLogo } from "@/components/brand-mark";
+import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -53,24 +54,28 @@ export function BrandingClient() {
   const [currency, setCurrency] = useState<Currency>(DEFAULT_CURRENCY);
   const [pdfColors, setPdfColors] = useState(DEFAULT_PDF_COLORS);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/settings/branding")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { branding: Branding } | null) => {
-        if (d) {
-          setName(d.branding.name);
-          setAccent(d.branding.accent);
-          if (d.branding.currency) setCurrency(d.branding.currency);
-          if (d.branding.pdfColors) setPdfColors(d.branding.pdfColors);
-        }
-        setLoaded(true);
-      })
-      .catch(() => setLoaded(true));
+  // Sin lectura no hay formulario: guardar los valores por defecto cambiaría el
+  // color, la moneda y los PDF del negocio sin que nadie lo pidiera.
+  const load = useCallback(async () => {
+    setLoadFailed(false);
+    const res = await fetch("/api/settings/branding").catch(() => null);
+    const data = res?.ok ? ((await res.json().catch(() => null)) as { branding: Branding } | null) : null;
+    if (!data?.branding) {
+      setLoadFailed(true);
+      return;
+    }
+    setName(data.branding.name);
+    setAccent(data.branding.accent);
+    if (data.branding.currency) setCurrency(data.branding.currency);
+    if (data.branding.pdfColors) setPdfColors(data.branding.pdfColors);
+    setLoaded(true);
   }, []);
+  useEffect(() => { void load(); }, [load]);
 
   const isPreset = accent.toLowerCase() in ACCENT_PRESETS;
   // La vista previa muestra el acento tal como se verá en el tema activo: los
@@ -102,6 +107,7 @@ export function BrandingClient() {
     router.refresh();
   }
 
+  if (loadFailed) return <LoadError message="No se pudo cargar la marca." onRetry={() => void load()} />;
   if (!loaded) return <p className="text-sm text-text-3">Cargando…</p>;
 
   return (
@@ -225,8 +231,8 @@ export function BrandingClient() {
             </div>
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {saved && <p className="text-sm" style={{ color: previewSet.text }}>Marca guardada ✓</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {saved && <p role="status" className="text-sm text-success-text">Marca guardada ✓</p>}
           <Button disabled={saving} onClick={() => void save()}>
             {saving ? "Guardando…" : "Guardar marca"}
           </Button>
@@ -279,6 +285,8 @@ export function BrandingClient() {
               </div>
             </div>
           ))}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {saved && <p role="status" className="text-sm text-success-text">Colores guardados ✓</p>}
           <Button disabled={saving} onClick={() => void save()}>
             {saving ? "Guardando…" : "Guardar colores"}
           </Button>

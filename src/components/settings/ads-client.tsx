@@ -98,6 +98,8 @@ export function AdsClient() {
         setCapi(data.capi);
         setDatasetId(data.capi?.datasetId ?? "");
         setQualifiedStageId(data.capi?.qualifiedStageId ?? "");
+      } else {
+        setError("No se pudo leer la conexión guardada. Recarga la página antes de guardar.");
       }
       if (stg?.ok) {
         const data = (await stg.json()) as { stages: Stage[] };
@@ -140,8 +142,13 @@ export function AdsClient() {
 
   async function disconnect() {
     setSaving(true);
-    await fetch("/api/settings/capi", { method: "DELETE" }).catch(() => null);
+    setError(null);
+    const res = await fetch("/api/settings/capi", { method: "DELETE" }).catch(() => null);
     setSaving(false);
+    if (!res?.ok) {
+      setError("No se pudo desconectar. El CRM sigue reportando conversiones a Meta.");
+      return;
+    }
     setCapi(null);
     setDatasetId("");
     setToken("");
@@ -190,6 +197,7 @@ export function AdsClient() {
             <Label htmlFor="capi-token">Token (opcional)</Label>
             <Input
               id="capi-token"
+              type="password"
               value={token}
               onChange={(e) => setToken(e.target.value)}
               placeholder="Déjalo vacío para reusar el de WhatsApp"

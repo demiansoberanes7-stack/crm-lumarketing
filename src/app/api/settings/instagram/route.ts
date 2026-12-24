@@ -10,6 +10,7 @@ import {
   channelDisabledResponse,
   isChannelEnabled,
 } from "@/server/channels/enabled";
+import { secretForZernioKey } from "@/server/zernio/signature";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export const GET = withOwner(async (session) => {
       username: creds.username,
       status: creds.status,
       tokenLast4: tokenLast4(creds.token),
+      hasWebhookSecret: Boolean(creds.webhookSecret),
     },
   });
 });
@@ -36,8 +38,10 @@ const putSchema = z.object({
   igUserId: z.string().trim().max(100).nullish(),
   accountRef: z.string().trim().max(100).nullish(),
   username: z.string().trim().nullish(),
-  token: z.string().trim().min(1),
-  webhookSecret: z.string().trim().min(1).nullish(),
+  /** Vacío = conservar el guardado, si la cuenta es la misma. */
+  token: z.string().trim().nullish(),
+  /** Vacío = conservar el guardado, si la cuenta es la misma. */
+  webhookSecret: z.string().trim().nullish(),
 });
 
 /**
@@ -66,20 +70,47 @@ export const PUT = withOwner(async (session, req: Request) => {
     );
   }
 
-  const check = await verify(data);
+  // El secreto se perdía en silencio: la pantalla manda el campo vacío cuando
+  // nadie lo tocó, y aquí eso se guardaba como «sin secreto».
+  const previous = await getInstagramCredentialsByOrg(session.organizationId);
+  const sameAccount =
+    previous?.source === data.source &&
+    (data.source === "zernio"
+      ? previous.accountRef === data.accountRef
+      : previous.igUserId === data.igUserId);
+  const token = data.token || (sameAccount ? previous?.token : null);
+  if (!token) {
+    return apiError(422, "missing_token", "Falta la API key o el token de la cuenta");
+  }
+  // Zernio firma con un solo secreto por llave: un canal nuevo hereda el que ya
+  // usan los demás, o rechazaría todas sus entregas.
+  const webhookSecret =
+    data.webhookSecret ||
+    (sameAccount ? previous?.webhookSecret : null) ||
+    (data.source === "zernio" ? await secretForZernioKey(token) : null);
+
+  const check = await verify({ ...data, token });
   if (!check.ok) {
     return apiError(check.status, check.code, check.message);
   }
 
-  await saveInstagramCredentials({
-    organizationId: session.organizationId,
-    source: data.source,
-    igUserId: data.igUserId ?? data.accountRef ?? "",
-    accountRef: data.accountRef ?? null,
-    username: check.username ?? data.username ?? null,
-    token: data.token,
-    webhookSecret: data.webhookSecret ?? null,
-  });
+  try {
+    await saveInstagramCredentials({
+      organizationId: session.organizationId,
+      source: data.source,
+      igUserId: data.igUserId ?? data.accountRef ?? "",
+      accountRef: data.accountRef ?? null,
+      username: check.username ?? data.username ?? null,
+      token,
+      webhookSecret,
+    });
+  } catch (err) {
+    const code = (err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code;
+    if (code === "23505") {
+      return apiError(409, "account_in_use", "Esa cuenta de Instagram ya está conectada en otro negocio de esta instancia");
+    }
+    throw err;
+  }
 
   await recordDiagnostic({ organizationId: session.organizationId, source: "instagram", code: "connection_saved", severity: "info" });
 
@@ -90,7 +121,7 @@ type Check =
   | { ok: true; username: string | null }
   | { ok: false; status: number; code: string; message: string };
 
-async function verify(data: z.infer<typeof putSchema>): Promise<Check> {
+async function verify(data: Omit<z.infer<typeof putSchema>, "token"> & { token: string }): Promise<Check> {
   const url =
     data.source === "meta"
       ? `${process.env.IG_GRAPH_BASE_URL ?? "https://graph.instagram.com"}/${
