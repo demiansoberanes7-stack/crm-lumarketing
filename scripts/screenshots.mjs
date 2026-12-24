@@ -17,6 +17,7 @@
  * defecto; después captura las cinco pantallas de la portada a 1440×900 en
  * tema claro. No toca ninguna API real: todo sale del mock.
  */
+import { spawnSync } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 
@@ -72,9 +73,9 @@ if (!session.ok()) {
   process.exit(1);
 }
 
-// Demo (409 si ya hay datos: no pasa nada), número de prueba por el mock y la
+// Demo (el script se niega si ya hay datos: no pasa nada), número de prueba por el mock y la
 // marca tal cual sale de la caja.
-await call("/api/seed/demo", { method: "POST" });
+spawnSync("pnpm", ["seed:demo"], { stdio: "inherit" });
 await call("/api/settings/whatsapp", {
   method: "PUT",
   data: { wabaId: "waba-demo", phoneNumberId: "pn-demo-001", token: "token-demo" },

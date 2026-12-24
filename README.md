@@ -233,7 +233,7 @@ Caddy emite el certificado HTTPS solo. Verifica con
 
 1. Entra y **regístrate**: el primer registro crea tu organización y cierra el
    registro público.
-2. Opcional: pulsa **"Cargar datos de demostración"** para explorar con la
+2. Opcional, solo en una instalación de prueba: ejecuta `pnpm seed:demo` para explorar con la
    **Ferretería El Martillo** (contactos, conversaciones, pipeline, un
    knowledge base con huecos a propósito y una corrida de Laboratorio de
    ejemplo — corre el Laboratorio y mira cómo los encuentra).

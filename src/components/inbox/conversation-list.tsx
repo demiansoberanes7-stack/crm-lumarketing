@@ -1,18 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Info, Search, Sparkles, UserRound, X, Mail } from "lucide-react";
+import { Search, UserRound, X, Mail } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { ConversationDto } from "@/lib/types";
 import type { CrmMember } from "@/components/member-picker";
-import { CHANNEL_ACTIVATION, CHANNEL_LABEL, type Channel } from "@/lib/channels";
+import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { ChannelBadge } from "@/components/channel-badge";
 import { matchesQuery } from "@/lib/search";
 import { cn } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
-import { Button } from "@/components/ui/button";
 import { formatTime, previewText } from "./helpers";
 
 /* Puntos de etapa con la paleta de la landing: azul, ámbar, verde WhatsApp. */
@@ -25,20 +24,7 @@ const STAGE_DOT: Record<string, string> = {
 };
 const STAGE_DOT_FALLBACK = "#8391aa";
 
-function EmptyState({ onSeeded }: { onSeeded: () => void }) {
-  const [seeding, setSeeding] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function seed() {
-    setSeeding(true);
-    const res = await fetch("/api/seed/demo", { method: "POST" }).catch(
-      () => null
-    );
-    setSeeding(false);
-    if (res?.ok) onSeeded();
-    else setFailed(true);
-  }
-
+function EmptyState() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
       <p className="font-serif text-[21px] italic leading-tight text-foreground">
@@ -48,17 +34,6 @@ function EmptyState({ onSeeded }: { onSeeded: () => void }) {
         Cuando alguien escriba por cualquiera de tus canales conectados, la
         conversación aparecerá aquí en tiempo real.
       </p>
-      {!failed && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={seeding}
-          onClick={() => void seed()}
-        >
-          <Sparkles className="h-4 w-4" strokeWidth={1.7} />
-          {seeding ? "Cargando demo…" : "Cargar datos de demostración"}
-        </Button>
-      )}
     </div>
   );
 }
@@ -73,7 +48,6 @@ export function ConversationList({
   showEmail,
   selectedId,
   onSelect,
-  onSeeded,
 }: {
   conversations: ConversationDto[] | null;
   /** La última lectura de la lista falló: no es lo mismo que «no hay chats». */
@@ -87,7 +61,6 @@ export function ConversationList({
   showEmail: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
-  onSeeded: () => void;
 }) {
   const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
@@ -99,14 +72,12 @@ export function ConversationList({
   const [advisors, setAdvisors] = useState<CrmMember[]>([]);
   const channelParam = searchParams.get("channel");
   // Un enlace a un canal apagado no debe dejar la lista vacía sin explicación:
-  // se abre en "Todas" y el aviso sale al pulsar el chip.
+  // se abre en "Todas".
   const [inbox, setInbox] = useState<Channel | "all">(
     enabledChannels.includes(channelParam as Channel)
       ? (channelParam as Channel)
       : "all"
   );
-  // Canal apagado cuyo chip se pulsó: explica qué variable lo enciende.
-  const [notice, setNotice] = useState<Channel | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [emailUnread, setEmailUnread] = useState(0);
 
@@ -205,7 +176,7 @@ export function ConversationList({
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[17px] font-bold tracking-tight">Bandeja</h2>
           <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
-          {(showEmail || channels.length > 0) && (
+          {(showEmail || enabledChannels.length > 0) && (
             <div className="ml-auto flex max-w-full items-center gap-1 overflow-x-auto">
               {showEmail && <Link href="/inbox?channel=email" data-channel="email" title={emailUnread > 0 ? `Ver buzón de correo · ${emailUnread} sin leer` : "Ver buzón de correo"} aria-label="Ver buzón de correo" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-text-3 hover:bg-accent">
                 <span className="relative">
@@ -217,79 +188,32 @@ export function ConversationList({
                   )}
                 </span>
               </Link>}
-              {channels.map((ch) => {
-                const enabled = enabledChannels.includes(ch);
-                const on = enabled && inbox === ch;
+              {/* Solo canales encendidos: un filtro de un canal apagado no filtra nada. */}
+              {enabledChannels.map((ch) => {
+                const on = inbox === ch;
                 return (
                   <button
                     key={ch}
                     data-channel={ch}
-                    onClick={() => {
-                      if (!enabled) {
-                        setNotice((current) => (current === ch ? null : ch));
-                        return;
-                      }
-                      setNotice(null);
-                      setInbox(on ? "all" : ch);
-                    }}
-                    aria-pressed={enabled ? on : undefined}
-                    title={
-                      !enabled
-                        ? `${CHANNEL_LABEL[ch]}: apagado en este despliegue`
-                        : on
-                          ? "Ver todas las bandejas"
-                          : `Ver solo ${CHANNEL_LABEL[ch]}`
-                    }
+                    onClick={() => setInbox(on ? "all" : ch)}
+                    aria-pressed={on}
+                    title={on ? "Ver todas las bandejas" : `Ver solo ${CHANNEL_LABEL[ch]}`}
                     className={cn(
                       "flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-2 text-[11.5px] font-medium transition-colors",
                       on
                         ? "border-brand bg-brand-veil text-foreground"
-                        : enabled
-                          ? "text-text-3 hover:bg-accent"
-                          : "border-dashed border-border-strong text-text-3 opacity-50 hover:opacity-90",
-                      inbox !== "all" && !on && enabled && "opacity-45"
+                        : "text-text-3 hover:bg-accent",
+                      inbox !== "all" && !on && "opacity-45"
                     )}
                   >
-                    <ChannelBadge
-                      channel={ch}
-                      className={cn(
-                        "h-[13px] w-[13px] rounded-[4px]",
-                        !enabled && "grayscale"
-                      )}
-                    />
-                    {enabled ? inboxCount(ch) : "—"}
+                    <ChannelBadge channel={ch} className="h-[13px] w-[13px] rounded-[4px]" />
+                    {inboxCount(ch)}
                   </button>
                 );
               })}
             </div>
           )}
         </div>
-        {notice && (
-          <p className="mb-3 flex items-start gap-2 rounded-md border border-border-strong bg-subtle p-2.5 text-[11.5px] leading-relaxed text-text-2">
-            <Info
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning-text"
-              strokeWidth={1.8}
-            />
-            <span className="min-w-0">
-              <strong className="font-semibold text-foreground">
-                {CHANNEL_LABEL[notice]}
-              </strong>{" "}
-              está apagado en este despliegue.
-              {CHANNEL_ACTIVATION[notice] ? (
-                <>
-                  {" "}
-                  Para encenderlo agrega{" "}
-                  <code className="break-all rounded bg-background px-1 py-0.5 font-mono text-[11px] text-foreground">
-                    {CHANNEL_ACTIVATION[notice]}
-                  </code>{" "}
-                  a las variables del servidor y reconstruye.
-                </>
-              ) : (
-                <> Todavía no hay una forma de activarlo en esta instancia.</>
-              )}
-            </span>
-          </p>
-        )}
         <div className="flex items-center gap-2 rounded-full border border-border-strong bg-background px-3.5 py-[7px] shadow-sm transition-[border-color,box-shadow] focus-within:border-brand focus-within:ring-[3px] focus-within:ring-brand-soft">
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.7} />
           <input
@@ -391,8 +315,8 @@ export function ConversationList({
             onRetry={onRetry}
           />
         ) : conversations.length === 0 ? (
-          channels.some((channel) => enabledChannels.includes(channel))
-            ? <EmptyState onSeeded={onSeeded} />
+          enabledChannels.length > 0
+            ? <EmptyState />
             : <p className="p-4 text-sm text-text-2">No hay canales de chat visibles. Puedes mostrarlos en Ajustes → Módulos del panel.</p>
         ) : visible.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
