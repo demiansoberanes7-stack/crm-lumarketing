@@ -16,6 +16,8 @@ export const dynamic = "force-dynamic";
 
 const importSchema = z.object({
   csv: z.string().min(1, "CSV vacío").max(2_000_000, "Archivo demasiado grande (máx 2 MB)"),
+  /** Módulo desde el que se importa; sin él, Clientes como siempre. */
+  estado: z.enum(["cliente", "prospecto"]).default("cliente"),
 });
 
 const VALID_SOURCES = new Set([
@@ -117,7 +119,7 @@ export const POST = withAuth(async (session, req: Request) => {
           waIdentity: phone,
           notes: mapped.notes ?? null,
           source: VALID_SOURCES.has(mapped.source ?? "") ? mapped.source : null,
-          customerSince: new Date(),
+          customerSince: parsed.data.estado === "cliente" ? new Date() : null,
         })
         .onConflictDoNothing({
           target: [schema.contact.organizationId, schema.contact.channel, schema.contact.waIdentity],

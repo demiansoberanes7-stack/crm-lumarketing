@@ -29,12 +29,15 @@ const SOURCES: { value: SourceValue; label: string }[] = [
  */
 export function NewContactDialog({
   role,
+  initialTipo = "cliente",
   onClose,
   onCreated,
   onOpenExisting,
   contactTypeLabels,
 }: {
   role: string;
+  /** El módulo desde el que se abre decide si nace cliente o prospecto. */
+  initialTipo?: "cliente" | "prospecto";
   onClose: () => void;
   onCreated: () => void;
   /** Duplicado: en vez de un error seco, se ofrece ir a quien ya existe. */
@@ -44,7 +47,7 @@ export function NewContactDialog({
   const isAdmin = canManageTeam(role);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [tipo, setTipo] = useState<"cliente" | "prospecto">("cliente");
+  const [tipo, setTipo] = useState<"cliente" | "prospecto">(initialTipo);
   const [source, setSource] = useState<SourceValue>("referido");
   const [medium, setMedium] = useState("");
   const [mediumDetail, setMediumDetail] = useState("");

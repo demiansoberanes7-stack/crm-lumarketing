@@ -12,9 +12,11 @@ interface ImportResult {
 }
 
 export function ImportContactsDialog({
+  estado,
   onClose,
   onImported,
 }: {
+  estado: "cliente" | "prospecto";
   onClose: () => void;
   onImported: () => void;
 }) {
@@ -53,7 +55,7 @@ export function ImportContactsDialog({
       const res = await fetch("/api/contacts/import", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ csv: csvText }),
+        body: JSON.stringify({ csv: csvText, estado }),
       });
       const data = (await res.json()) as ImportResult & { error?: { message: string } };
       if (!res.ok) {
@@ -75,7 +77,7 @@ export function ImportContactsDialog({
         className="sheet w-full max-w-lg rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="sheet-head mb-1 font-semibold">Importar clientes desde CSV</h3>
+        <h3 className="sheet-head mb-1 font-semibold">Importar {estado === "prospecto" ? "prospectos" : "clientes"} desde CSV</h3>
         <p className="mb-4 text-xs text-muted-foreground">
           Columnas requeridas: <strong>nombre</strong>, <strong>telefono</strong>. Opcionales: notas, fuente, etapa.
           Teléfono con código de país (ej. 5214621234567).

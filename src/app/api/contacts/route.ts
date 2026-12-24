@@ -7,6 +7,7 @@ import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 import { digitsOnly, normalizeForSearch } from "@/lib/search";
 import { createContact, serializeContact } from "@/server/contacts";
 import { ensureReadSchema } from "@/server/read-schema";
+import { reconcilePipelineCustomers } from "@/server/leads/customer";
 import { canManageTeam } from "@/lib/auth/team-roles";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,7 @@ function encodeContactCursor(row: { cursorUpdatedAt: string; id: string }): stri
 
 export const GET = withPermission("contacts:access", async (session, req: Request) => {
   await ensureReadSchema();
+  await reconcilePipelineCustomers();
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
   const stage = url.searchParams.get("stage")?.trim();

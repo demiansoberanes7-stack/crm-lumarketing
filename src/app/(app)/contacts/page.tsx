@@ -5,5 +5,5 @@ export const dynamic = "force-dynamic";
 
 export default async function ContactsPage() {
   const session = await requireSession();
-  return <ContactsClient role={session.role} />;
+  return <ContactsClient role={session.role} estado="cliente" />;
 }
