@@ -1,4 +1,4 @@
-import { asc, eq, like } from "drizzle-orm";
+import { asc, eq, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -174,7 +174,9 @@ export async function deleteExpedienteFolder(input: {
   if (!folder) return false;
 
   const parentPath = folder.path.includes("/") ? folder.path.slice(0, folder.path.lastIndexOf("/")) : "";
-  const descendantPrefix = `${folder.path}/%`;
+  // starts_with y no LIKE: los nombres llevan «_», que en LIKE es comodín y
+  // alcanzaría carpetas hermanas.
+  const descendantPrefix = `${folder.path}/`;
   await db.transaction(async (tx) => {
     await tx.update(schema.expedienteDocumento)
       .set({ folder: parentPath })
@@ -183,7 +185,10 @@ export async function deleteExpedienteFolder(input: {
         input.organizationId,
         eq(schema.expedienteDocumento.scope, input.scope),
         eq(schema.expedienteDocumento.ownerId, input.ownerId),
-        like(schema.expedienteDocumento.folder, descendantPrefix),
+        or(
+          eq(schema.expedienteDocumento.folder, folder.path),
+          sql`starts_with(${schema.expedienteDocumento.folder}, ${descendantPrefix})`,
+        ),
       ));
     await tx.delete(schema.expedienteFolder)
       .where(scoped(
@@ -191,7 +196,7 @@ export async function deleteExpedienteFolder(input: {
         input.organizationId,
         eq(schema.expedienteFolder.scope, input.scope),
         eq(schema.expedienteFolder.ownerId, input.ownerId),
-        like(schema.expedienteFolder.path, descendantPrefix),
+        sql`starts_with(${schema.expedienteFolder.path}, ${descendantPrefix})`,
       ));
     await tx.delete(schema.expedienteFolder)
       .where(scoped(

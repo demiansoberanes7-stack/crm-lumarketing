@@ -19,6 +19,8 @@ describe("Expedientes: lectura y alta recuperables", () => {
     expect(client).toContain('setCreateError(data?.error?.message ?? "No se pudo crear el expediente.")');
     expect(client).toContain('setError("No se pudo leer la lista de expedientes.")');
     expect(client).not.toContain("No se pudieron leer: contratos");
-    expect(client).toContain("setDossiers((dossiersData.dossiers ?? []).sort(");
+    expect(client).toContain("setDossiers((data.dossiers ?? []).sort(");
+    // Tras el alta vuelve a leer el listado completo.
+    expect(client.match(/await loadDossiers\(\);/g)).toHaveLength(1);
   });
 });

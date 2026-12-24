@@ -80,10 +80,23 @@ try {
   docs = (await api(`/api/expedientes/documentos?scope=expediente&ownerId=${id}`)).data.documents;
   check("el PDF quedó dentro de la carpeta", docs.some((d) => d.id === dentro.data.documentId && d.folder === path));
 
+  const sub = await api("/api/expedientes/carpetas", "POST", { scope: "expediente", ownerId: id, name: "Vigentes", parentPath: path });
+  const enSub = await subirPdf(id, sub.data.folder.path, "vigente.pdf");
+  // «_» es comodín en LIKE: borrar «A_1» no debe tocar «AB1».
+  const comodin = await api("/api/expedientes/carpetas", "POST", { scope: "expediente", ownerId: id, name: "A_1" });
+  await api("/api/expedientes/carpetas", "POST", { scope: "expediente", ownerId: id, name: "AB1" });
+  await api("/api/expedientes/carpetas", "POST", { scope: "expediente", ownerId: id, name: "Notas", parentPath: "AB1" });
+  const enHermana = await subirPdf(id, "AB1/Notas", "hermana.pdf");
+  await api(`/api/expedientes/carpetas?scope=expediente&ownerId=${id}&folderId=${comodin.data.folder.id}`, "DELETE");
+  const carpetas = (await api(`/api/expedientes/carpetas?scope=expediente&ownerId=${id}`)).data.folders.map((folder) => folder.path);
+  docs = (await api(`/api/expedientes/documentos?scope=expediente&ownerId=${id}`)).data.documents;
+  check("borrar una carpeta no toca otra de nombre parecido", !carpetas.includes("A_1") && carpetas.includes("AB1/Notas") && docs.some((d) => d.id === enHermana.data.documentId && d.folder === "AB1/Notas"));
+
   const borrada = await api(`/api/expedientes/carpetas?scope=expediente&ownerId=${id}&folderId=${carpeta.data.folder.id}`, "DELETE");
   check("eliminar carpeta", borrada.status === 200);
   docs = (await api(`/api/expedientes/documentos?scope=expediente&ownerId=${id}`)).data.documents;
   check("sus documentos vuelven a la raíz", docs.some((d) => d.id === dentro.data.documentId && d.folder === ""));
+  check("los de sus subcarpetas también", docs.some((d) => d.id === enSub.data.documentId && d.folder === ""));
 
   for (const doc of docs) {
     const res = await api(`/api/expedientes/documentos/${doc.id}`, "DELETE");
