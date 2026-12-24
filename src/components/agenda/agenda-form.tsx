@@ -246,7 +246,7 @@ export function AgendaForm({
   }
 
   return (
-    <section className="space-y-3 rounded-md border p-4">
+    <section data-guided className="space-y-3 rounded-md border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold">Nueva actividad</h3>

@@ -6,6 +6,7 @@ import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
 import type { NavPreferences } from "@/config/nav";
 import { AppNav } from "@/components/app-nav";
+import { FormGuide, guideScope } from "@/components/form-guide";
 import { AppHeader } from "@/components/app-header";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
@@ -56,7 +57,7 @@ export function AppShell({
   const [navOpen, setNavOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [viewport, setViewport] = useState<{ height: string; offsetTop: string } | null>(null);
+  const [viewport, setViewport] = useState<{ height?: string; offsetTop: string } | null>(null);
   const unread = useUnreadCount();
   const projectTaskCounts = useProjectTaskCounts();
 
@@ -100,8 +101,10 @@ export function AppShell({
     const update = () => {
       const keyboardOpen = vv && vv.scale <= 1.01 && window.innerHeight - vv.height > KEYBOARD_MIN_HEIGHT;
       if (!keyboardOpen) { setViewport(null); return; }
+      // Un formulario guiado se extiende detrás del teclado: no se encoge.
+      const filling = guideScope(document.activeElement) !== null;
       setViewport({
-        height: `${Math.round(vv.height)}px`,
+        height: filling ? undefined : `${Math.round(vv.height)}px`,
         offsetTop: `${Math.round(vv.offsetTop)}px`,
       });
     };
@@ -115,15 +118,6 @@ export function AppShell({
       window.removeEventListener("resize", update);
     };
   }, []);
-
-  // Al abrirse el teclado la ventana encoge y el campo que se está llenando
-  // quedaba detrás de los botones fijos del formulario.
-  const visibleHeight = viewport?.height;
-  useEffect(() => {
-    if (!visibleHeight) return;
-    const field = document.activeElement;
-    if (field?.closest(".sheet-overlay")) field.scrollIntoView({ block: "center" });
-  }, [visibleHeight]);
 
   useCommandPaletteShortcut(useCallback(() => setSearchOpen((o) => !o), []));
 
@@ -148,7 +142,7 @@ export function AppShell({
   return (
     <div
       className="app-shell group/shell fixed inset-x-0 top-0 flex h-dvh overflow-hidden bg-app"
-      data-keyboard={viewport ? "true" : undefined}
+      data-keyboard={viewport?.height ? "true" : undefined}
       style={viewport ? {
         height: viewport.height,
         transform: `translateY(${viewport.offsetTop})`,
@@ -194,6 +188,7 @@ export function AppShell({
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</main>
       </div>
 
+      <FormGuide />
       <CommandPalette open={searchOpen} agenda={agenda} navPreferences={navPreferences} role={role} onOpenChange={setSearchOpen} />
     </div>
   );

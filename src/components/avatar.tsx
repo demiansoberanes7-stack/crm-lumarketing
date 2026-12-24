@@ -47,12 +47,14 @@ export function ContactAvatar({
   name,
   seed,
   size = "md",
+  className,
   gendered = false,
 }: {
   name: string;
   /** Semilla del color (id o teléfono): estable para el mismo contacto. */
   seed: string;
   size?: "sm" | "md" | "lg";
+  className?: string;
   /** Muestra un icono de género inferido en lugar de las iniciales. */
   gendered?: boolean;
 }) {
@@ -67,7 +69,8 @@ export function ContactAvatar({
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full font-semibold text-white",
         sizes[size],
-        avatarColor(seed)
+        avatarColor(seed),
+        className
       )}
       aria-hidden
     >

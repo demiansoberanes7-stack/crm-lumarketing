@@ -161,7 +161,7 @@ ok("sin historial ni sugerencias", (await page.getByText(/Ver historial|Cuántos
 await shot("asistente");
 
 console.log("== Clientes ==");
-await visit("/contacts");
+await visit("/prospectos");
 await page.locator("[data-contact-tags]").first().waitFor();
 const tags = await page.locator("[data-contact-tags]").evaluateAll((lists) => lists.map((list) => {
   const boxes = [...list.children].map((el) => el.getBoundingClientRect());
@@ -191,7 +191,7 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(400);
 const withKeyboard = await threadHeight();
-ok("la conversación ocupa la mayor parte del espacio libre", withKeyboard.height >= 240, JSON.stringify(withKeyboard));
+ok("la conversación ocupa la mayor parte del espacio libre", withKeyboard.height >= 295, JSON.stringify(withKeyboard));
 ok("el último mensaje queda a la vista", withKeyboard.bottom <= 1, JSON.stringify(withKeyboard));
 await shot("chat-teclado");
 await page.evaluate(() => {
@@ -199,7 +199,11 @@ await page.evaluate(() => {
   window.visualViewport.dispatchEvent(new Event("resize"));
 });
 await page.waitForTimeout(300);
-ok("al cerrar el teclado vuelve la cabecera", await page.getByRole("button", { name: "Abrir menú de navegación" }).isVisible());
+const open = await threadHeight();
+ok("sin teclado, la conversación usa casi toda la pantalla", open.height >= 580, JSON.stringify(open));
+await shot("chat");
+await page.getByRole("button", { name: "Volver a las conversaciones" }).tap();
+ok("al volver a la lista regresa el menú", await page.getByRole("button", { name: "Abrir menú de navegación" }).isVisible());
 
 console.log("== Formularios ==");
 /** La ventana cabe en la pantalla, no se mueve de lado y deja fijos el título y los botones. */
@@ -237,22 +241,60 @@ await visit("/balance");
 await page.getByRole("button", { name: "Registrar Pago" }).click();
 await checkForm("Registrar pago");
 ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
-await page.locator("#payment-notas").focus();
-await page.evaluate(() => {
-  Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => 400 });
+/** Safari encoge el viewport visual; Chromium no abre teclado y se simula. */
+const keyboard = (height) => page.evaluate((next) => {
+  if (next) Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => next });
+  else delete window.visualViewport.height;
   window.visualViewport.dispatchEvent(new Event("resize"));
-});
-await page.locator("[data-keyboard=true]").waitFor();
-const [note, foot] = await Promise.all([page.locator("#payment-notas").boundingBox(), page.locator(".sheet-foot").boundingBox()]);
-ok("con el teclado abierto se ven el campo activo y Guardar", note.y + note.height <= foot.y + 1 && foot.y + foot.height <= 401, JSON.stringify({ note, foot }));
+}, height);
+const guide = page.locator("[data-form-guide]");
+/** Recorre el formulario con «siguiente»: cada campo queda entre la barra y el teclado, sin hueco debajo. */
+const walkForm = async (name, first) => {
+  await first.tap();
+  await guide.waitFor();
+  await keyboard(400);
+  const bad = [];
+  let steps = 0;
+  for (; steps < 60; steps++) {
+    await page.waitForTimeout(60);
+    const state = await page.evaluate(() => {
+      const field = document.activeElement;
+      const box = field.getBoundingClientRect();
+      const typed = field.matches("textarea, input:not([type=date]):not([type=time])");
+      const scope = document.querySelector("[data-filling]");
+      const covering = document.elementFromPoint(box.left + box.width / 2, box.top + 12);
+      return {
+        covered: !field.contains(covering) && !covering?.closest("label"),
+        field: document.querySelector("[data-form-guide] p").innerText.replace("\n", " · "),
+        visible: box.top >= 47 && box.top + Math.min(box.height, 60) <= (typed ? 400 : window.innerHeight),
+        fills: scope?.getBoundingClientRect().bottom >= window.innerHeight - 20,
+        still: document.querySelector("[data-form-guide]").getBoundingClientRect().top === 0 && window.scrollY === 0 && window.scrollX === 0,
+      };
+    });
+    if (state.covered || !state.visible || !state.fills || !state.still) bad.push(state);
+    const next = page.getByRole("button", { name: "Campo siguiente" });
+    if (await next.isDisabled()) break;
+    await next.tap();
+  }
+  ok(`${name}: se llena campo por campo (${steps + 1}) sin hueco ni saltos`, bad.length === 0 && steps > 0, JSON.stringify(bad.slice(0, 3)));
+  await page.getByRole("button", { name: "Listo" }).tap();
+  await guide.waitFor({ state: "detached" });
+  await keyboard(null);
+};
+await page.locator("#payment-monto").tap();
+await guide.waitFor();
+await keyboard(400);
 await shot("form-teclado");
-await page.evaluate(() => {
-  delete window.visualViewport.height;
-  window.visualViewport.dispatchEvent(new Event("resize"));
-});
+await page.keyboard.press("Enter");
+ok("«Siguiente» del teclado pasa al campo de al lado", (await guide.innerText()).includes("Método de pago"), await guide.innerText());
+await page.getByRole("button", { name: "Listo" }).tap();
+await keyboard(null);
+ok("al terminar vuelven el título y Guardar", await page.locator(".sheet-foot").getByRole("button", { name: "Guardar" }).isVisible() && await page.locator(".sheet-head").isVisible());
+await walkForm("Registrar pago", page.locator("#payment-monto"));
 await page.getByRole("button", { name: "Transferencia" }).tap();
 ok("el método de pago se elige de un toque", (await page.getByRole("button", { name: "Transferencia" }).getAttribute("aria-pressed")) === "true");
 await page.locator("#payment-monto").fill("1250.50");
+await page.getByRole("button", { name: "Listo" }).tap();
 const [payment] = await Promise.all([
   page.waitForRequest((request) => request.url().endsWith("/api/charges") && request.method() === "POST"),
   page.locator(".sheet-foot").getByRole("button", { name: "Guardar" }).tap(),
@@ -281,11 +323,19 @@ for (const [name, path, open] of [
   if (await button.isDisabled()) { console.log(`  · ${name}: sin datos para abrirlo`); continue; }
   await button.click();
   await checkForm(name);
+  await walkForm(name, page.locator('.sheet-overlay').locator('input[type="text"], input[type="tel"], input:not([type]), textarea').locator("visible=true").first());
 }
+await visit("/catalog");
+await page.getByRole("button", { name: /agregar a catalogo/i }).click();
+await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
+await visit("/settings/agent");
+await walkForm("Agente IA", page.locator("[data-guided] :is(input[type=text], input:not([type]), textarea)").locator("visible=true").first());
+await visit("/settings/business");
+await walkForm("Configuración del negocio", page.locator("[data-guided] input").locator("visible=true").first());
 
 console.log("== Ninguna pantalla se mueve de lado ==");
 const routes = [
-  "/dashboard", "/inbox", "/pipeline", "/contacts", "/quotes", "/catalog", "/ofertas", "/balance", "/tareas", "/projects",
+  "/dashboard", "/inbox", "/pipeline", "/contacts", "/prospectos", "/quotes", "/catalog", "/volantes", "/balance", "/tareas", "/projects",
   "/expedientes", "/contratos", "/suppliers", "/bookings", "/lab", "/inteligencia", "/inicio", "/segmentos", "/branches",
   "/broadcasts", "/modulo-insumos", "/commercial", "/cuenta", "/settings/business", "/settings/agent", "/settings/roles",
   "/settings/monitoreo-web", "/settings/performance", "/settings/ficha", "/settings/pipelines",
