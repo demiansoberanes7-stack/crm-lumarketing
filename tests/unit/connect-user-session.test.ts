@@ -110,7 +110,7 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     expect(client).toContain("str_starts_with($value, 'lmkp1.')");
     expect(client).toContain("str_starts_with($value, 'lmk1.')");
     expect(client).toContain("'user_token_cipher'");
-    expect(connectAuth).toContain("const readOnlyPermissions");
+    expect(connectAuth).toContain("const siteKeyPermissions");
     expect(connectAuth).toContain("eq(schema.connectUserToken.tokenHash, hashSecret(rawKey))");
     expect(panelClient).toContain("update_user_meta($wpUserId, self::USER_META");
     expect(panelClient).toContain("self::encrypt($parsed['key'])");
@@ -126,7 +126,7 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
   it("publica el shortcode del panel y la pestaña de acceso individual", () => {
     expect(panelShortcode).toContain("add_shortcode('lumark_panel'");
     expect(admin).toContain("'acceso' => 'Panel CRM'");
-    expect(admin).toContain("private function tab_acceso(): void");
+    expect(admin).toContain("Wppc_Shortcodes::instance()->panel()");
     expect(admin).toContain("[wppc_panel]");
   });
 

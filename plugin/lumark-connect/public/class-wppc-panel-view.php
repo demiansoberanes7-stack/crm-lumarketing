@@ -12,6 +12,9 @@ final class Wppc_Panel_View {
     private DateTimeZone $timezone;
     private bool $admin;
     private string $brand;
+    private bool $writes;
+    /** @var array<string,string> Ventanas de alta que usa este panel. */
+    private array $dialogs = [];
 
     /** @param array $body Respuesta de /api/connect/v1/panel. */
     public function __construct(private array $body, private int $wpUserId, private string $notice = '') {
@@ -20,6 +23,7 @@ final class Wppc_Panel_View {
         $this->integration = (array) ($body['integration'] ?? []);
         $this->admin = ($this->user['scope'] ?? 'advisor') === 'admin';
         $this->brand = self::text($this->panel, 'brand', 'CRM');
+        $this->writes = in_array('panel.write', (array) ($this->integration['permissions'] ?? []), true);
         try {
             $this->timezone = new DateTimeZone(self::text($this->panel, 'timezone', wp_timezone_string()));
         } catch (Exception $error) {
@@ -47,7 +51,7 @@ final class Wppc_Panel_View {
         $name = self::text($this->user, 'name', self::text($this->user, 'email'));
         $footer = '<div class="wppc-sidebar-bottom"><div class="wppc-user-row"><span class="wppc-avatar">' . esc_html(self::initials($name)) . '</span><span><strong>'
             . esc_html($name) . '</strong><small>' . esc_html($this->admin ? __('Administrador del CRM', 'wordpress-panel-crm') : __('Asesor del CRM', 'wordpress-panel-crm')) . '</small></span></div></div>';
-        return self::frame($this->brand, self::text($this->integration, 'name'), $nav, $views[$view]['label'], $this->notice . $sections, $footer);
+        return self::frame($this->brand, self::text($this->integration, 'name'), $nav, $views[$view]['label'], $this->notice . $sections, $footer, implode('', $this->dialogs));
     }
 
     /** Pantalla para quien todavía no vincula su clave: el mismo marco, solo con el acceso. */
@@ -67,8 +71,8 @@ final class Wppc_Panel_View {
         return self::frame('CRM', get_bloginfo('name'), $nav, __('Conexión CRM', 'wordpress-panel-crm'), $notice . $content);
     }
 
-    private static function frame(string $brand, string $site, string $nav, string $current, string $content, string $footer = ''): string {
-        return '<div class="wppc-app alignwide" data-wppc-app><div class="wppc-app-frame">'
+    private static function frame(string $brand, string $site, string $nav, string $current, string $content, string $footer = '', string $dialogs = ''): string {
+        return '<div class="wppc-app alignwide" data-wppc-app data-wppc-ajax="' . esc_url(admin_url('admin-ajax.php', 'relative')) . '"><div class="wppc-app-frame">'
             . '<aside class="wppc-sidebar" data-wppc-sidebar><div class="wppc-brand"><span class="wppc-brand-symbol">' . esc_html(self::initials($brand, 1)) . '</span>'
             . '<span class="wppc-brand-text"><strong>' . esc_html($brand) . '</strong><small>CRM · WORDPRESS CONNECT</small></span></div>'
             . '<div class="wppc-workspace"><span class="wppc-workspace-mark">' . esc_html(self::initials($site, 1)) . '</span><span><small>'
@@ -76,7 +80,7 @@ final class Wppc_Panel_View {
             . '<nav class="wppc-main-nav" aria-label="' . esc_attr__('Navegación del panel', 'wordpress-panel-crm') . '">' . $nav . '</nav>' . $footer . '</aside>'
             . '<div class="wppc-main-area"><div class="wppc-topbar"><button class="wppc-mobile-menu" type="button" data-wppc-menu aria-label="'
             . esc_attr__('Abrir menú', 'wordpress-panel-crm') . '">☰</button><div class="wppc-crumb"><span>WordPress Connect</span><b>/</b><strong data-wppc-crumb>'
-            . esc_html($current) . '</strong></div></div><div class="wppc-content-wrap">' . $content . '</div></div></div></div>';
+            . esc_html($current) . '</strong></div></div><div class="wppc-content-wrap">' . $content . '</div></div></div>' . $dialogs . '</div>';
     }
 
     private function views(): array {
@@ -93,7 +97,10 @@ final class Wppc_Panel_View {
             $views[$key] = ['icon' => $icon, 'label' => $label, 'html' => $this->$source($this->panel[$source])];
         }
         if (isset($views['prospectos'])) $views['prospectos']['count'] = (int) ($this->panel['leads']['total'] ?? 0);
-        $views['conexiones'] = ['caption' => __('HERRAMIENTAS', 'wordpress-panel-crm'), 'icon' => '⌁', 'label' => __('Conexión CRM', 'wordpress-panel-crm'), 'html' => $this->connection()];
+        if ($this->admin && current_user_can('manage_options')) {
+            $views['formularios'] = ['caption' => __('HERRAMIENTAS', 'wordpress-panel-crm'), 'icon' => '▤', 'label' => __('Formularios', 'wordpress-panel-crm'), 'html' => $this->forms()];
+        }
+        $views['conexiones'] = (isset($views['formularios']) ? [] : ['caption' => __('HERRAMIENTAS', 'wordpress-panel-crm')]) + ['icon' => '⌁', 'label' => __('Conexión CRM', 'wordpress-panel-crm'), 'html' => $this->connection()];
         return $views;
     }
 
@@ -118,7 +125,7 @@ final class Wppc_Panel_View {
             self::DAYS[(int) $now->format('w')] . ', ' . $now->format('j') . ' de ' . self::MONTHS[(int) $now->format('n') - 1],
             $greeting . ', ' . self::text($this->user, 'name'),
             sprintf(__('%1$s respuestas del agente y %2$s del equipo en las últimas 24 h.', 'wordpress-panel-crm'), self::number($data['agentReplies24h'] ?? 0), self::number($data['teamReplies24h'] ?? 0)),
-            $this->crm_button('/contacts', __('Nuevo prospecto', 'wordpress-panel-crm')),
+            isset($this->panel['leads']) ? $this->create_button('lead') : '',
             $tagHtml
         );
 
@@ -195,7 +202,7 @@ final class Wppc_Panel_View {
         $total = (int) ($data['total'] ?? 0);
         $out = self::heading(__('CRM · CONTACTOS', 'wordpress-panel-crm'), __('Prospectos', 'wordpress-panel-crm'),
             $this->admin ? __('Consulta los prospectos de toda la organización.', 'wordpress-panel-crm') : __('Consulta los prospectos asignados a tu cuenta del CRM.', 'wordpress-panel-crm'),
-            $this->crm_button('/contacts', __('Nuevo prospecto', 'wordpress-panel-crm')));
+            $this->create_button('lead'));
         $rows = '';
         foreach ($items as $row) {
             $name = self::text($row, 'name');
@@ -261,7 +268,7 @@ final class Wppc_Panel_View {
         $tasks = array_map(static fn($row) => (array) $row, (array) ($data['tasks'] ?? []));
         $overdue = (int) ($data['overdue'] ?? 0);
         $out = self::heading(__('CRM · OPERACIÓN', 'wordpress-panel-crm'), __('Proyectos y tareas', 'wordpress-panel-crm'),
-            $this->admin ? __('Seguimiento operativo del equipo.', 'wordpress-panel-crm') : __('Tus tareas y proyectos asignados.', 'wordpress-panel-crm'), $this->crm_button('/tareas', __('Nueva tarea', 'wordpress-panel-crm')));
+            $this->admin ? __('Seguimiento operativo del equipo.', 'wordpress-panel-crm') : __('Tus tareas y proyectos asignados.', 'wordpress-panel-crm'), $this->create_button('task'));
         $out .= self::metrics([
             [__('Tareas abiertas', 'wordpress-panel-crm'), self::number($data['openTasks'] ?? 0), sprintf(__('Para hoy: %1$s · Vencidas: %2$s', 'wordpress-panel-crm'), self::number($data['dueToday'] ?? 0), self::number($overdue))],
             [__('Proyectos activos', 'wordpress-panel-crm'), self::number($data['activeProjects'] ?? 0), ''],
@@ -276,7 +283,7 @@ final class Wppc_Panel_View {
     private function commercial(array $data): string {
         $offers = array_map(static fn($row) => (array) $row, (array) ($data['offers'] ?? []));
         $labels = ['negociacion' => __('En negociación', 'wordpress-panel-crm')];
-        $out = self::heading(__('CRM · NEGOCIACIÓN', 'wordpress-panel-crm'), __('Ofertas y contratos', 'wordpress-panel-crm'), __('Consulta el avance de las negociaciones vinculadas a tu negocio.', 'wordpress-panel-crm'), $this->crm_button('/ofertas', __('Nueva oferta', 'wordpress-panel-crm')));
+        $out = self::heading(__('CRM · NEGOCIACIÓN', 'wordpress-panel-crm'), __('Ofertas y contratos', 'wordpress-panel-crm'), __('Consulta el avance de las negociaciones vinculadas a tu negocio.', 'wordpress-panel-crm'), $this->create_button('offer'));
         $out .= self::metrics([
             [__('Ofertas registradas', 'wordpress-panel-crm'), self::number($data['totalOffers'] ?? 0), ''],
             [__('En negociación', 'wordpress-panel-crm'), self::number($data['negotiating'] ?? 0), ''],
@@ -334,8 +341,9 @@ final class Wppc_Panel_View {
             [in_array('price.read', $granted, true) && in_array('photo.read', $granted, true), __('Publicar precios y fotos', 'wordpress-panel-crm')],
             [true, __('Consultar prospectos y métricas', 'wordpress-panel-crm')],
             [$this->admin, __('Consultar finanzas', 'wordpress-panel-crm')],
-            [false, __('Crear o editar registros (se hace en el CRM)', 'wordpress-panel-crm')],
-            [false, __('Borrar registros (se hace en el CRM)', 'wordpress-panel-crm')],
+            [$this->writes, __('Crear prospectos, tareas y ofertas', 'wordpress-panel-crm')],
+            [in_array('lead.create', $granted, true), __('Recibir el formulario de prospectos', 'wordpress-panel-crm')],
+            [false, __('Editar o borrar registros (se hace en el CRM)', 'wordpress-panel-crm')],
         ];
         $grid = '';
         foreach ($permissions as [$allowed, $label]) $grid .= '<div><span class="' . ($allowed ? 'wppc-permission-check">✓' : 'wppc-permission-lock">▣') . '</span> ' . esc_html($label) . '</div>';
@@ -386,10 +394,131 @@ final class Wppc_Panel_View {
         return sprintf('<a class="wppc-text-link %s" href="%s" target="_blank" rel="noopener"%s>%s</a>', esc_attr($class), esc_url($url), $aria !== '' ? ' aria-label="' . esc_attr($aria) . '"' : '', esc_html($label));
     }
 
-    /** Las altas se hacen en el CRM: la clave del panel es de solo lectura. */
-    private function crm_button(string $path, string $label): string {
-        $url = $this->crm_url($path);
-        return $url === '' ? '' : sprintf('<a class="wppc-button wppc-button-primary" href="%s" target="_blank" rel="noopener"><span aria-hidden="true">＋</span> %s</a>', esc_url($url), esc_html($label));
+    /** Botón de alta. Su ventana se dibuja una sola vez aunque el botón aparezca en varias vistas. */
+    private function create_button(string $kind): string {
+        [$label, $path] = [
+            'lead' => [__('Nuevo prospecto', 'wordpress-panel-crm'), '/contacts'],
+            'task' => [__('Nueva tarea', 'wordpress-panel-crm'), '/tareas'],
+            'offer' => [__('Nueva oferta', 'wordpress-panel-crm'), '/ofertas'],
+        ][$kind];
+        $this->dialogs[$kind] ??= $this->writes ? $this->create_dialog($kind, $label) : $this->locked_dialog($kind, $label, $path);
+        return '<button class="wppc-button wppc-button-primary" type="button" data-wppc-open="' . esc_attr($kind) . '"><span aria-hidden="true">＋</span> ' . esc_html($label) . '</button>';
+    }
+
+    private static function dialog(string $kind, string $title, string $intro, string $content): string {
+        $id = 'wppc-dialog-' . $kind;
+        return '<dialog class="wppc-dialog" data-wppc-dialog="' . esc_attr($kind) . '" aria-labelledby="' . esc_attr($id) . '"><div class="wppc-dialog-heading"><div><p class="wppc-eyebrow">'
+            . esc_html__('CAPTURA EN EL CRM', 'wordpress-panel-crm') . '</p><h2 id="' . esc_attr($id) . '">' . esc_html($title) . '</h2></div><button class="wppc-dialog-close" type="button" data-wppc-close aria-label="'
+            . esc_attr__('Cerrar', 'wordpress-panel-crm') . '">×</button></div><p class="wppc-dialog-intro">' . esc_html($intro) . '</p>' . $content . '</dialog>';
+    }
+
+    /** El CRM todavía no acepta altas de este sitio: se dice cómo activarlas en vez de fallar al enviar. */
+    private function locked_dialog(string $kind, string $title, string $path): string {
+        return self::dialog($kind, $title, $this->admin
+            ? __('Para crear registros desde aquí, abre en el CRM Ajustes → Conexiones → WordPress Panel CRM y activa «Recibir datos desde WordPress» en este sitio. Después recarga esta página.', 'wordpress-panel-crm')
+            : __('Un administrador debe activar «Recibir datos desde WordPress» en el CRM. Mientras tanto puedes capturarlo directamente en el CRM.', 'wordpress-panel-crm'),
+            '<div class="wppc-dialog-actions">' . $this->crm_link($path, __('Capturar en el CRM ↗', 'wordpress-panel-crm'), 'wppc-button wppc-button-outline')
+            . ($this->admin ? $this->crm_link('/settings/integrations', __('Abrir ajustes del CRM ↗', 'wordpress-panel-crm'), 'wppc-button wppc-button-primary') : '') . '</div>');
+    }
+
+    private function create_dialog(string $kind, string $title): string {
+        $optional = __('Opcional', 'wordpress-panel-crm');
+        $properties = array_map(static fn($row) => (array) $row, (array) ($this->panel['inventory']['items'] ?? []));
+        $members = [];
+        foreach ((array) ($this->panel['members'] ?? []) as $member) $members[self::text((array) $member, 'id')] = self::text((array) $member, 'name');
+        $mine = sprintf(__('El registro se asignará a %s', 'wordpress-panel-crm'), self::text($this->user, 'name'));
+
+        if ($kind === 'lead') {
+            $options = [];
+            foreach ($properties as $row) $options[self::text($row, 'id')] = self::text($row, 'name');
+            $intro = $this->admin ? __('Entrará en la primera etapa de Prospectos.', 'wordpress-panel-crm') : $mine . __(' y entrará en la primera etapa de Prospectos.', 'wordpress-panel-crm');
+            $fields = self::field(__('Nombre completo', 'wordpress-panel-crm'), '<input name="name" required minlength="2" maxlength="120" autocomplete="off" placeholder="Ej. Daniela López">')
+                . self::field(__('Teléfono con código de país', 'wordpress-panel-crm'), '<input name="phone" type="tel" required maxlength="40" autocomplete="off" placeholder="+52 664 123 4567">')
+                . self::field(__('Correo electrónico', 'wordpress-panel-crm'), '<input name="email" type="email" maxlength="255" autocomplete="off" placeholder="daniela@correo.com">', $optional)
+                . ($options ? self::field(__('Propiedad de interés', 'wordpress-panel-crm'), self::options('propertyId', $options, __('Sin propiedad seleccionada', 'wordpress-panel-crm')), $optional) : '')
+                . ($members ? self::field(__('Asignar a', 'wordpress-panel-crm'), self::options('assignedUserId', $members, __('Sin asignar', 'wordpress-panel-crm'))) : '')
+                . self::field(__('Notas', 'wordpress-panel-crm'), '<textarea name="notes" rows="2" maxlength="2000"></textarea>', $optional);
+            return self::dialog($kind, $title, $intro, $this->create_form($kind, $fields, __('Crear prospecto', 'wordpress-panel-crm')));
+        }
+        if ($kind === 'task') {
+            $fields = self::field(__('Título', 'wordpress-panel-crm'), '<input name="title" required minlength="2" maxlength="255" autocomplete="off" placeholder="Ej. Llamar para confirmar visita">')
+                . ($members ? self::field(__('Responsable', 'wordpress-panel-crm'), self::options('assigneeId', $members, __('Sin asignar', 'wordpress-panel-crm'))) : '')
+                . '<div class="wppc-field-pair">' . self::field(__('Fecha límite', 'wordpress-panel-crm'), '<input name="dueDate" type="date">', $optional)
+                . self::field(__('Prioridad', 'wordpress-panel-crm'), self::options('priority', ['media' => __('Media', 'wordpress-panel-crm'), 'alta' => __('Alta', 'wordpress-panel-crm'), 'baja' => __('Baja', 'wordpress-panel-crm')])) . '</div>'
+                . self::field(__('Descripción', 'wordpress-panel-crm'), '<textarea name="description" rows="3" maxlength="4000"></textarea>', $optional);
+            return self::dialog($kind, $title, $this->admin ? __('Aparecerá en las tareas pendientes del CRM.', 'wordpress-panel-crm') : $mine . '.', $this->create_form($kind, $fields, __('Crear tarea', 'wordpress-panel-crm')));
+        }
+
+        $contacts = [];
+        foreach ((array) ($this->panel['leads']['items'] ?? []) as $row) {
+            $row = (array) $row;
+            $contacts[self::text($row, 'contactId')] = trim(self::text($row, 'name') . ' · ' . self::text($row, 'phone'), ' ·');
+        }
+        $priced = [];
+        foreach ($properties as $row) {
+            if (($row['kind'] ?? '') !== 'inmueble' || empty($row['priceCents'])) continue;
+            $priced[self::text($row, 'id')] = self::text($row, 'name') . ' · ' . self::money($row['priceCents'], 0) . ' ' . self::text($row, 'currency', 'MXN');
+        }
+        if (!$contacts || !$priced) {
+            return self::dialog($kind, $title, __('Para crear una oferta necesitas al menos un prospecto y una propiedad con precio.', 'wordpress-panel-crm'),
+                '<div class="wppc-dialog-actions">' . $this->crm_link('/ofertas', __('Abrir ofertas en el CRM ↗', 'wordpress-panel-crm'), 'wppc-button wppc-button-outline') . '</div>');
+        }
+        $fields = self::field(__('Prospecto', 'wordpress-panel-crm'), self::options('contactId', $contacts, __('Selecciona un prospecto', 'wordpress-panel-crm'), true))
+            . self::field(__('Propiedad', 'wordpress-panel-crm'), self::options('propertyId', $priced, __('Selecciona una propiedad', 'wordpress-panel-crm'), true))
+            . self::field(__('Mensaje', 'wordpress-panel-crm'), '<textarea name="message" rows="3" maxlength="4000"></textarea>', $optional);
+        return self::dialog($kind, $title, __('La oferta empieza con el precio de la propiedad y queda en negociación.', 'wordpress-panel-crm'), $this->create_form($kind, $fields, __('Crear oferta', 'wordpress-panel-crm')));
+    }
+
+    private function create_form(string $kind, string $fields, string $submit): string {
+        return '<form class="wppc-form" data-wppc-form="wppc_create"><input type="hidden" name="kind" value="' . esc_attr($kind) . '"><input type="hidden" name="wppc_nonce" value="' . esc_attr(wp_create_nonce('wppc_panel_' . $this->wpUserId)) . '">'
+            . $fields . '<p class="wppc-notice wppc-notice--error" role="alert" data-wppc-error hidden></p><div class="wppc-dialog-actions"><button class="wppc-button wppc-button-outline" type="button" data-wppc-close>'
+            . esc_html__('Cancelar', 'wordpress-panel-crm') . '</button><button class="wppc-button wppc-button-primary" type="submit">' . esc_html($submit) . '</button></div></form>';
+    }
+
+    private static function field(string $label, string $control, string $hint = ''): string {
+        return '<label class="wppc-field"><span>' . esc_html($label) . ($hint !== '' ? ' <small>' . esc_html($hint) . '</small>' : '') . '</span>' . $control . '</label>';
+    }
+
+    /** @param array<string,string> $options */
+    private static function options(string $name, array $options, string $empty = '', bool $required = false, string $selected = ''): string {
+        $out = '<select name="' . esc_attr($name) . '"' . ($required ? ' required' : '') . '>' . ($empty !== '' ? '<option value="">' . esc_html($empty) . '</option>' : '');
+        foreach ($options as $value => $label) $out .= '<option value="' . esc_attr((string) $value) . '"' . selected($selected, (string) $value, false) . '>' . esc_html($label) . '</option>';
+        return $out . '</select>';
+    }
+
+    /** Diseña el formulario que los visitantes llenan en el sitio. */
+    private function forms(): string {
+        $config = Lumark_Connect_Form::config();
+        $connectionId = Wppc_Client::connection_id($this->wpUserId);
+        $ready = Lumark_Connect_Form::default_connection() !== '';
+        $out = self::heading(__('WORDPRESS · CAPTACIÓN', 'wordpress-panel-crm'), __('Formulario de prospectos', 'wordpress-panel-crm'), __('Diseña la captura que insertarás en una página de WordPress.', 'wordpress-panel-crm'),
+            $ready ? self::pill(__('Listo para insertar', 'wordpress-panel-crm'), 'available') : self::pill(__('Falta activarlo', 'wordpress-panel-crm'), 'attention'));
+        if ($connectionId === '') {
+            return $out . '<p class="wppc-notice wppc-notice--error">' . esc_html__('Este sitio todavía no publica el inventario de tu CRM. Conéctalo en WordPress Panel CRM → Conexión y vuelve aquí.', 'wordpress-panel-crm') . '</p>';
+        }
+        if (!$ready) {
+            $out .= '<p class="wppc-notice wppc-notice--error">' . esc_html__('El formulario aún no puede enviar datos. En el CRM abre Ajustes → Conexiones → WordPress Panel CRM, activa «Recibir datos desde WordPress» en este sitio y luego pulsa «Sincronizar ahora» en Conexión CRM.', 'wordpress-panel-crm') . '</p>';
+        }
+        $members = [];
+        foreach ((array) ($this->panel['members'] ?? []) as $member) $members[self::text((array) $member, 'id')] = self::text((array) $member, 'name');
+        $check = static fn(string $key, string $label, string $hint) => '<label class="wppc-setting-check"><input type="checkbox" name="' . $key . '" value="1" data-wppc-toggle="' . $key . '"' . checked($config[$key], true, false) . '><span><strong>'
+            . esc_html($label) . '</strong><small>' . esc_html($hint) . '</small></span></label>';
+        $settings = '<form class="wppc-form" data-wppc-form="wppc_form"><input type="hidden" name="wppc_nonce" value="' . esc_attr(wp_create_nonce('wppc_panel_' . $this->wpUserId)) . '">'
+            . self::field(__('Nombre interno', 'wordpress-panel-crm'), '<input name="name" required maxlength="80" value="' . esc_attr((string) $config['name']) . '">')
+            . self::field(__('Título que ve el visitante', 'wordpress-panel-crm'), '<input name="title" required maxlength="120" data-wppc-form-title value="' . esc_attr((string) $config['title']) . '">')
+            . self::field(__('Prospectos asignados a', 'wordpress-panel-crm'), self::options('assignee', $members, __('Sin asignar', 'wordpress-panel-crm'), false, (string) $config['assignee']))
+            . $check('email', __('Solicitar correo', 'wordpress-panel-crm'), __('Campo opcional', 'wordpress-panel-crm'))
+            . $check('interest', __('Solicitar propiedad de interés', 'wordpress-panel-crm'), __('Lista tomada del inventario publicado', 'wordpress-panel-crm'))
+            . $check('privacy', __('Incluir aceptación de privacidad', 'wordpress-panel-crm'), get_privacy_policy_url() !== '' ? __('No equivale a permiso de marketing por WhatsApp', 'wordpress-panel-crm') : __('Elige tu página en WordPress → Ajustes → Privacidad para enlazarla', 'wordpress-panel-crm'))
+            . $check('detail', __('Mostrarlo en cada propiedad', 'wordpress-panel-crm'), __('Aparece en la ficha con la propiedad ya elegida', 'wordpress-panel-crm'))
+            . '<p class="wppc-notice wppc-notice--error" role="alert" data-wppc-error hidden></p><button class="wppc-button wppc-button-primary" type="submit">' . esc_html__('Guardar formulario', 'wordpress-panel-crm') . '</button></form>';
+        $code = '[lumark_lead_form id="' . Lumark_Connect_Form::ID . '"]';
+        return $out . '<div class="wppc-form-layout">'
+            . self::card(__('Configuración', 'wordpress-panel-crm'), __('El sitio enviará los registros al CRM de forma segura.', 'wordpress-panel-crm'), $settings)
+            . self::card(__('Vista previa', 'wordpress-panel-crm'), __('Así lo verá una persona que visite tu sitio', 'wordpress-panel-crm'),
+                '<div class="wppc-form-preview" style="' . esc_attr(Lumark_Connect_Render::css_vars()) . '">' . Lumark_Connect_Form::render(null, true) . '</div>'
+                . '<div class="wppc-shortcode-line"><span>' . esc_html__('Shortcode para WordPress', 'wordpress-panel-crm') . '</span><code>' . esc_html($code) . '</code><button class="wppc-text-link" type="button" data-wppc-copy="' . esc_attr($code) . '">'
+                . esc_html__('Copiar', 'wordpress-panel-crm') . '</button></div>') . '</div>';
     }
 
     /** Fecha y hora del CRM (UTC) en la zona del negocio. */

@@ -8,7 +8,7 @@ final class Wppc_Client {
     /** @return array{ok:bool,base:string,key:string,message:string} */
     public static function parse_key(string $value): array {
         $value = trim($value);
-        if (!str_starts_with($value, self::PREFIX)) return self::error(__('La clave debe comenzar con lmkp1..', 'wordpress-panel-crm'));
+        if (!str_starts_with($value, self::PREFIX)) return self::error(__('La clave debe comenzar con lmkp1.', 'wordpress-panel-crm'));
         $encoded = substr($value, strlen(self::PREFIX));
         $encoded = strtr($encoded, '-_', '+/');
         $encoded .= str_repeat('=', (4 - strlen($encoded) % 4) % 4);
@@ -88,6 +88,27 @@ final class Wppc_Client {
             return ['ok' => false, 'body' => [], 'message' => $result['message']];
         }
         return ['ok' => true, 'body' => $result['body'], 'message' => ''];
+    }
+
+    /** Conexión del sitio que corresponde al CRM de esta persona; vacío si no lo administra. */
+    public static function connection_id(int $wpUserId): string {
+        $saved = get_user_meta($wpUserId, self::USER_META, true);
+        if (!is_array($saved) || ($saved['user']['scope'] ?? '') !== 'admin') return '';
+        $id = substr(hash('sha256', strtolower((string) ($saved['base'] ?? '')) . '|' . (string) ($saved['integration']['publicId'] ?? '')), 0, 24);
+        return Lumark_Connect_Permissions::connection($id) ? $id : '';
+    }
+
+    /**
+     * Alta firmada con la clave personal: el CRM aplica el rol de esa persona.
+     * @return array{ok:bool,status:int,body:array,message:string}
+     */
+    public static function create(int $wpUserId, array $payload): array {
+        $saved = get_user_meta($wpUserId, self::USER_META, true);
+        $token = is_array($saved) ? self::decrypt((string) ($saved['token_cipher'] ?? '')) : '';
+        if ($token === '') return self::error(__('Vincula tu clave personal de acceso al CRM.', 'wordpress-panel-crm'));
+        $result = Lumark_Connect_Client::post('/api/connect/v1/panel', $payload, (string) ($saved['base'] ?? ''), ['X-Lumark-User-Token' => $token]);
+        if (!$result['ok'] && $result['status'] === 0) $result['message'] = __('No hubo respuesta del CRM. Tus datos siguen aquí: inténtalo de nuevo.', 'wordpress-panel-crm');
+        return $result;
     }
 
     /** Desvincula al usuario y revoca su clave, salvo que el inventario del sitio dependa de ella. */

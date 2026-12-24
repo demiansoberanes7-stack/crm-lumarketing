@@ -1,4 +1,4 @@
-import { CONNECT_INVENTORY_TYPES, connectCatalogCategory, type ConnectInventoryType } from "@/lib/connect/catalog";
+import { CONNECT_INVENTORY_TYPES, connectCatalogCategory, connectFeature, type ConnectInventoryType } from "@/lib/connect/catalog";
 
 export type ConnectPublishRules = Record<string, unknown>;
 export type ConnectPublishCandidate = {
@@ -34,7 +34,7 @@ export function matchesConnectPublicationRules(
     if (!rules.categorias.some((value) => typeof value === "string" && value.toLocaleLowerCase() === category)) return false;
   }
   if (Array.isArray(rules.operaciones) && rules.operaciones.length) {
-    const operation = String(product.caracteristicas?.Operacion ?? "").toLocaleLowerCase();
+    const operation = connectFeature(product.caracteristicas, "operacion").toLocaleLowerCase();
     if (!rules.operaciones.some((value) => typeof value === "string" && operation.includes(value.toLocaleLowerCase()))) return false;
   }
   if (Array.isArray(rules.excluidos) && rules.excluidos.includes(product.id)) return false;

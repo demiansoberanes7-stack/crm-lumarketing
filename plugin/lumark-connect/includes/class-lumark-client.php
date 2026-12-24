@@ -41,10 +41,33 @@ final class Lumark_Connect_Client {
             'timeout' => max(5, min(60, (int) ($settings['timeout'] ?? 15))),
             'redirection' => 0,
         ]);
+        return self::parse($response);
+    }
+
+    /**
+     * Alta en el CRM. La clave viaja de servidor a servidor: nunca llega al navegador.
+     * @return array{ok:bool,status:int,body:array,message:string}
+     */
+    public static function post(string $path, array $payload, string $base, array $headers): array {
+        $base = rtrim($base, '/');
+        if ($base === '' || !self::valid_url($base)) return self::error(__('Conecta primero con el CRM.', 'lumark-connect'));
+        return self::parse(wp_remote_post($base . '/' . ltrim($path, '/'), [
+            'headers' => $headers + [
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+                'User-Agent' => 'LumarkConnect/' . LUMARK_CONNECT_VERSION,
+            ],
+            'body' => wp_json_encode($payload),
+            'timeout' => 15,
+            'redirection' => 0,
+        ]));
+    }
+
+    /** @param array|WP_Error $response */
+    private static function parse($response): array {
         if (is_wp_error($response)) return self::error($response->get_error_message());
         $status = (int) wp_remote_retrieve_response_code($response);
-        $raw = wp_remote_retrieve_body($response);
-        $body = json_decode($raw, true);
+        $body = json_decode(wp_remote_retrieve_body($response), true);
         if (!is_array($body)) {
             return ['ok' => false, 'status' => $status, 'body' => [],
                 'message' => sprintf(__('El CRM devolvió una respuesta no válida (HTTP %d).', 'lumark-connect'), $status)];
@@ -136,7 +159,7 @@ final class Lumark_Connect_Client {
         $id = substr(hash('sha256', strtolower($base) . '|' . $publicId), 0, 24);
         $connections = Lumark_Connect_Permissions::connections();
         $existing = $connections[$id] ?? [];
-        $enabled = array_values(array_intersect((array) ($existing['enabled_permissions'] ?? $granted), $granted));
+        $enabled = Lumark_Connect_Permissions::merge_enabled($existing, $granted);
         $visible = Lumark_Connect_Permissions::clean_fields((array) ($existing['visible_fields'] ?? ($fields ?: Lumark_Connect_Permissions::FIELDS)));
         $connection = array_merge($existing, [
             'id' => $id,

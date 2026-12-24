@@ -106,12 +106,70 @@
     render();
   }
 
+  // El aviso de un alta viaja en la dirección: se limpia para que recargar no lo repita.
+  var address = new URL(window.location.href);
+  if (address.searchParams.has("wppc_done")) {
+    address.searchParams.delete("wppc_done");
+    window.history.replaceState(null, "", address);
+  }
+
+  function submitForm(app, form) {
+    var button = form.querySelector("[type=submit]");
+    var error = form.querySelector("[data-wppc-error]");
+    var body = new FormData(form);
+    body.append("action", form.getAttribute("data-wppc-form"));
+    error.hidden = true;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    function fail(message) {
+      error.textContent = message;
+      error.hidden = false;
+      error.scrollIntoView({ block: "nearest" });
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
+    fetch(app.getAttribute("data-wppc-ajax"), { method: "POST", body: body, credentials: "same-origin" })
+      .then(function (response) { return response.json(); })
+      .then(function (result) {
+        if (!result || !result.success) return fail((result && result.data && result.data.message) || "No se pudo guardar. Recarga la página e inténtalo de nuevo.");
+        // El botón sigue bloqueado hasta que la página recarga: un doble clic no crea dos registros.
+        address.searchParams.set("wppc_done", result.data.done);
+        window.location.assign(address);
+      })
+      .catch(function () { fail("No hubo respuesta del sitio. Revisa tu conexión e inténtalo de nuevo."); });
+  }
+
+  function copyText(button) {
+    var label = button.textContent;
+    navigator.clipboard.writeText(button.getAttribute("data-wppc-copy")).then(function () {
+      button.textContent = "Copiado";
+      setTimeout(function () { button.textContent = label; }, 1800);
+    });
+  }
+
   document.querySelectorAll("[data-wppc-app]").forEach(function (app) {
     app.addEventListener("click", function (event) {
       var target = event.target.closest("[data-wppc-view],[data-wppc-go]");
       if (target) showView(app, target.getAttribute("data-wppc-view") || target.getAttribute("data-wppc-go"));
       else if (event.target.closest("[data-wppc-menu]")) app.querySelector("[data-wppc-sidebar]").classList.toggle("wppc-open");
       else if (!event.target.closest("[data-wppc-sidebar]")) app.querySelector("[data-wppc-sidebar]").classList.remove("wppc-open");
+    });
+    app.addEventListener("click", function (event) {
+      var open = event.target.closest("[data-wppc-open]");
+      var copy = event.target.closest("[data-wppc-copy]");
+      if (open) app.querySelector('[data-wppc-dialog="' + open.getAttribute("data-wppc-open") + '"]').showModal();
+      else if (event.target.closest("[data-wppc-close]")) event.target.closest("dialog").close();
+      else if (copy) copyText(copy);
+    });
+    app.addEventListener("submit", function (event) {
+      if (!event.target.matches("[data-wppc-form]")) return;
+      event.preventDefault();
+      submitForm(app, event.target);
+    });
+    app.addEventListener("input", function (event) {
+      var toggle = event.target.getAttribute("data-wppc-toggle");
+      if (toggle) app.querySelectorAll('[data-wppc-preview="' + toggle + '"]').forEach(function (field) { field.hidden = !event.target.checked; });
+      if (event.target.hasAttribute("data-wppc-form-title")) app.querySelector("[data-wppc-preview-title]").textContent = event.target.value;
     });
     app.querySelectorAll("[data-wppc-list]").forEach(setupList);
   });

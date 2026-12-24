@@ -11,6 +11,8 @@ WhatsApp. Sin `WP_BASE_URL` solo corre US1. Para el navegador hace falta un Word
 | `WP_BASE_URL` | URL local de WordPress |
 | `WP_USER` / `WP_PASSWORD` | administrador (por defecto `admin` / `admin`) |
 | `WP_PANEL_PAGE` | ruta de una página con `[wppc_panel]`; sin ella se omite US3 |
+| `WP_CATALOG_PAGE` | ruta de una página con `[lumark_inventory]`; sin ella se omite US5 |
+| `WP_FORM_PAGE` | ruta de una página con `[lumark_lead_form]` |
 | `WP_ADVISOR` / `WP_ADVISOR_PASSWORD` | usuario sin permisos de administración (por defecto `maria` / `maria`) |
 | `SCREENSHOT_DIR` | carpeta opcional para las capturas |
 
@@ -33,3 +35,24 @@ WhatsApp. Sin `WP_BASE_URL` solo corre US1. Para el navegador hace falta un Word
 1. Sin sesión de WordPress la página solo invita a iniciar sesión.
 2. Con su clave ve «Mis datos», sin Finanzas ni registros ajenos.
 3. En teléfono no hay desbordamiento y el menú navega.
+
+## US6 — El menú del plugin guía la puesta en marcha
+
+1. Inicio muestra los pasos listos y pendientes; «Crear página» deja un borrador y «Publicar» lo hace visible.
+2. Propiedades busca sin acentos. Apariencia guarda colores, información visible y WhatsApp juntos.
+3. Un permiso apagado en Conexión bloquea su casilla en Apariencia y no borra lo elegido.
+4. Las direcciones de las pestañas anteriores abren la sección que las sustituye. Todo cabe en teléfono.
+
+## US4 — Los botones y el formulario guardan en el CRM
+
+1. Desde el panel se crean un prospecto, una tarea y una oferta, y aparecen al volver a cargar la sección.
+2. Un teléfono repetido muestra el error dentro del diálogo y conserva lo escrito.
+3. Con «Recibir datos desde WordPress» apagado, el CRM rechaza las altas con 403.
+4. El formulario público crea el prospecto con su propiedad de interés; si el teléfono ya existe, solo agrega una nota y no cambia los datos del cliente.
+
+## US5 — El visitante recorre el catálogo
+
+1. Las tarjetas muestran el precio en pesos y nunca datos internos.
+2. Filtra por operación con acento, limpia los filtros y abre una ficha.
+3. La ficha muestra el formulario con la propiedad ya elegida y no trae avisos de PHP.
+4. En teléfono no hay desbordamiento.

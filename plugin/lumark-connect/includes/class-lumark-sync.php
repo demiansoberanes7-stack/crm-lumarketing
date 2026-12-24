@@ -55,6 +55,7 @@ final class Lumark_Connect_Sync {
         $total = 0;
         $error = '';
         $errorStatus = 0;
+        $remotePermissions = null;
         for ($page = 0; $page < self::MAX_PAGES; $page++) {
             $result = Lumark_Connect_Client::request('api/connect/v1/inventory', [
                 'limit' => $limit,
@@ -68,6 +69,7 @@ final class Lumark_Connect_Sync {
             }
             $pageItems = (array) ($result['body']['data'] ?? []);
             $pagination = (array) ($result['body']['pagination'] ?? []);
+            $remotePermissions = $result['body']['meta']['permissions'] ?? $remotePermissions;
             $total = (int) ($pagination['total'] ?? count($pageItems));
             foreach ($pageItems as $item) {
                 if (!is_array($item)) continue;
@@ -109,6 +111,14 @@ final class Lumark_Connect_Sync {
             'last_error' => '',
             'status_reason' => '',
         ]);
+        // Un aviso del CRM puede perderse: cada sincronización confirma los permisos.
+        if (is_array($remotePermissions)) {
+            $granted = array_values(array_intersect(array_keys(Lumark_Connect_Permissions::CATALOG), $remotePermissions));
+            Lumark_Connect_Permissions::update_connection($connectionId, [
+                'granted_permissions' => $granted,
+                'enabled_permissions' => Lumark_Connect_Permissions::merge_enabled($settings, $granted),
+            ]);
+        }
         delete_transient($lock);
         return [
             'ok' => true,

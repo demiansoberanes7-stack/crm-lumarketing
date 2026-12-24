@@ -3,7 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getEnv } from "@/lib/env";
 import { CONNECT_PRIVATE_FIELDS } from "@/lib/connect/contract";
-import { absoluteConnectAssetUrl } from "@/lib/connect/catalog";
+import { absoluteConnectAssetUrl, connectFeature, publicFeatures } from "@/lib/connect/catalog";
 import { connectInventoryTypesForRules, matchesConnectPublicationRules } from "@/lib/connect/publication-rules";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import type { ConnectAuth } from "./auth";
@@ -74,9 +74,10 @@ async function toPublic(
       tipo: p.tipo,
       estado: p.estado,
       available: p.available,
-      precio: p.price,
+      // La BD guarda centavos y el sitio pinta pesos. 0 = sin precio capturado.
+      precio: p.price > 0 ? p.price / 100 : null,
       moneda: p.currency,
-      caracteristicas: p.caracteristicas ?? {},
+      caracteristicas: publicFeatures(p.caracteristicas),
       disponibilidad: p.estado === "disponible",
       destacada: p.caracteristicas?.Destacada === "true",
       fotoPrincipal: primary[p.id]?.url ? absoluteConnectAssetUrl(primary[p.id]!.url, crmBaseUrl) : null,
@@ -114,7 +115,7 @@ export async function getPublicInventory(
   if (query.id) filtered = filtered.filter((p) => p.id === query.id);
   if (query.operation) {
     filtered = filtered.filter((p) =>
-      String(p.caracteristicas?.Operacion ?? "").toLowerCase().includes(query.operation!.toLowerCase())
+      connectFeature(p.caracteristicas, "operacion").toLowerCase().includes(query.operation!.toLowerCase())
     );
   }
   if (query.tipo) filtered = filtered.filter((p) => p.tipo === query.tipo);
