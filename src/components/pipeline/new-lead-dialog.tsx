@@ -5,7 +5,7 @@ import type { StageDto } from "@/lib/types";
 import { parseMoneyToCents } from "@/lib/money";
 import { ContactPicker } from "@/components/contact-picker";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 
 export function NewLeadDialog({
   stages,
@@ -111,11 +111,10 @@ export function NewLeadDialog({
         <label className="mt-4 block text-sm font-medium" htmlFor="new-lead-amount">
           Monto opcional ({currency})
         </label>
-        <Input
+        <NumberInput
           id="new-lead-amount"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          inputMode="decimal"
+          onValueChange={setAmount}
           placeholder="12,500.00"
           className="mt-1"
         />

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { PriorityPicker } from "./priority-picker";
 import type { PriorityValue } from "@/lib/types";
 
@@ -54,12 +54,11 @@ export function AmountDialog({
         <label className="mt-3 block text-xs font-medium" htmlFor="monto">
           Cuánto vale este trato ({currency})
         </label>
-        <Input
+        <NumberInput
           id="monto"
           value={texto}
-          inputMode="decimal"
           autoFocus
-          onChange={(e) => setTexto(e.target.value)}
+          onValueChange={setTexto}
           placeholder="12,500.00"
           className="mt-1"
         />

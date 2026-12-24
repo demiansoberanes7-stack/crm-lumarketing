@@ -5,6 +5,7 @@ import { Beaker, Copy, Eye, Factory, PackagePlus, Pencil, Plus, Search, X } from
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 
 type Material = {
@@ -564,7 +565,7 @@ export function ModuloInsumosClient() {
                 <div><h2 className="form-dialog-section-title">Elaboración por unidad</h2><p className="mt-1 text-xs text-muted-foreground">Proyección de consumo con merma; no cambia existencias hasta registrar.</p></div>
                 <label className="grid gap-1 text-sm font-medium">
                   <span className="text-warning-text">Piezas elaboradas (x)</span>
-                  <Input className="w-44 border-warning-soft bg-warning-tint text-right tabular-nums" type="number" min="0" step="1" inputMode="numeric" value={piecesText} onChange={(event) => setPiecesText(event.target.value)} placeholder="0" />
+                  <NumberInput className="w-44 border-warning-soft bg-warning-tint text-right tabular-nums" decimals={0} min={0} value={piecesText} onValueChange={setPiecesText} placeholder="0" />
                 </label>
               </div>
               <div className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -721,7 +722,7 @@ function InstructionEditor({
               <div className="grid gap-4 sm:grid-cols-3">
                 <label className="grid gap-1 text-xs font-semibold text-warning-text">
                   Cantidad por pieza (q) {material ? `· ${material.unit}` : ""}
-                  <input className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" type="number" inputMode="decimal" min="0" step="0.0001" value={line.quantity} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, quantity: event.target.value } : row))} placeholder="0.000" />
+                  <NumberInput className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" decimals={4} min={0} value={line.quantity} onValueChange={(quantity) => onLines(lines.map((row, at) => at === index ? { ...row, quantity } : row))} placeholder="0.000" />
                   <span className="text-[10px] font-normal text-muted-foreground">Lo que se usa para fabricar 1 pieza.</span>
                 </label>
                 <label className="grid gap-1 text-xs font-semibold text-warning-text">
@@ -768,9 +769,9 @@ function MaterialEditor({
       <div className="form-dialog-scroll"><section className="form-dialog-section grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-medium">Nombre<input className="h-11 rounded-xl border border-input bg-background px-3" value={name} onChange={(event) => onName(event.target.value)} placeholder="Fragancia" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Unidad<input className="h-11 rounded-xl border border-input bg-background px-3" value={unit} disabled={Boolean(material)} onChange={(event) => onUnit(event.target.value)} placeholder="kg, l, pza" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-info-text">Precio por unidad (MXN)<input className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" type="number" inputMode="decimal" min="0" step="0.01" value={price} onChange={(event) => onPrice(event.target.value)} placeholder="Sin capturar" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-info-text">Existencia mínima<input className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" type="number" inputMode="decimal" min="0" step="0.0001" value={minimum} onChange={(event) => onMinimum(event.target.value)} placeholder="Sin capturar" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-warning-text sm:col-span-2">{material ? "Existencia actual objetivo" : "Existencia inicial"}<input className="h-11 rounded-xl border border-warning-soft bg-warning-tint px-3 text-right tabular-nums text-foreground" type="number" inputMode="decimal" min="0" step="0.0001" value={quantity} onChange={(event) => onQuantity(event.target.value)} placeholder={material ? "Deja vacío para conservar" : "Sin capturar"} />{material && <span className="text-[11px] font-normal text-muted-foreground">Al guardar se registra sólo la diferencia como movimiento; nunca se altera el stock de catálogo.</span>}</label>
+        <label className="grid gap-1.5 text-sm font-medium text-info-text">Precio por unidad (MXN)<NumberInput className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" min={0} value={price} onValueChange={onPrice} placeholder="Sin capturar" /></label>
+        <label className="grid gap-1.5 text-sm font-medium text-info-text">Existencia mínima<NumberInput className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={minimum} onValueChange={onMinimum} placeholder="Sin capturar" /></label>
+        <label className="grid gap-1.5 text-sm font-medium text-warning-text sm:col-span-2">{material ? "Existencia actual objetivo" : "Existencia inicial"}<NumberInput className="h-11 rounded-xl border border-warning-soft bg-warning-tint px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={quantity} onValueChange={onQuantity} placeholder={material ? "Deja vacío para conservar" : "Sin capturar"} />{material && <span className="text-[11px] font-normal text-muted-foreground">Al guardar se registra sólo la diferencia como movimiento; nunca se altera el stock de catálogo.</span>}</label>
       </section></div>
       <footer className="form-dialog-footer"><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={saving || !name.trim() || !unit.trim()} onClick={onSave}>{saving ? "Guardando…" : material ? "Guardar movimiento" : "Crear insumo"}</Button></footer>
     </section>

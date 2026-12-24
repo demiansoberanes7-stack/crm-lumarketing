@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { mediumLabel, normalizeMedium } from "@/lib/contact-medium";
@@ -1119,7 +1120,7 @@ function EditDialog({
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-amount">Monto de oportunidad</label>
-            <Input id="edit-amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Sin monto" />
+            <NumberInput id="edit-amount" value={amount} onValueChange={setAmount} placeholder="Sin monto" />
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-email">
@@ -1239,11 +1240,10 @@ function EditDialog({
                   <label className="text-sm font-medium" htmlFor="edit-purchase-amount">
                     Monto (MXN)
                   </label>
-                  <Input
+                  <NumberInput
                     id="edit-purchase-amount"
-                    inputMode="decimal"
                     value={purchaseAmount}
-                    onChange={(e) => setPurchaseAmount(e.target.value)}
+                    onValueChange={setPurchaseAmount}
                     placeholder="12,500.00"
                   />
                 </div>

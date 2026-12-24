@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { cn } from "@/lib/utils";
 
 /** 16px en celular: con menos, Safari hace zoom al tocar el campo. */
@@ -80,12 +80,12 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-/** Acepta «8500», «8,500» o «$8,500.00», como se escribe en la calle. */
+/** Acepta «8500», «8,500» o «$8,500.00» y lo muestra como «8,500.00». */
 export function MoneyInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <span className="relative block">
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-2" aria-hidden>$</span>
-      <Input aria-label={label} inputMode="decimal" autoComplete="off" placeholder="0.00" className={cn(FIELD_CLASS, "pl-7 tabular-nums")} value={value} onChange={(event) => onChange(event.target.value)} />
+      <NumberInput aria-label={label} placeholder="0.00" className={cn(FIELD_CLASS, "pl-7 tabular-nums")} value={value} onValueChange={onChange} />
     </span>
   );
 }

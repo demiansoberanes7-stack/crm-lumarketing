@@ -200,8 +200,8 @@ try {
   await nav("/quotes");
   await page.getByRole("button", { name: "Nueva Cotización", exact: true }).click();
   await page.getByPlaceholder("Nombre del item").fill(`Partida ${suffix}`);
-  await page.locator('input[type="number"]').nth(0).fill("2");
-  await page.locator('input[type="number"]').nth(1).fill("123.45");
+  await page.locator("label", { hasText: "Cantidad" }).first().locator("xpath=following-sibling::input").fill("2");
+  await page.locator("label", { hasText: "Precio unitario" }).first().locator("xpath=following-sibling::input").fill("123.45");
   const created = await save("/api/quotes", "Crear cotización");
   const { quote } = await json(`/api/quotes/${created.quoteId}`);
   ok("cotización calcula subtotal e IVA en centavos", quote.subtotal === 24690 && quote.taxAmount === 3950 && quote.total === 28640);

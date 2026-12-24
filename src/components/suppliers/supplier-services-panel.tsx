@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { NumberInput } from "@/components/ui/number-input";
 import { Button } from "@/components/ui/button";
 
 type Service = {
@@ -192,7 +193,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
               <input className={inputClass} value={form.description} maxLength={4000} onChange={(event) => setForm({ ...form, description: event.target.value })} />
             </label>
             <label className="space-y-1 text-xs font-medium text-success-text">Costo (MXN)
-              <input className={inputClass} inputMode="decimal" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value })} />
+              <NumberInput className={inputClass} min={0} value={form.cost} onValueChange={(cost) => setForm({ ...form, cost })} />
             </label>
             <label className="space-y-1 text-xs font-medium text-warning-text">Ganancia sobre costo (%)
               <input className={inputClass} inputMode="decimal" value={form.profitPercent} onChange={(event) => setForm({ ...form, profitPercent: event.target.value })} />

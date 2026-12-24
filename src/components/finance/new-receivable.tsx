@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { ContactPicker } from "@/components/contact-picker";
@@ -15,7 +16,7 @@ export function NewReceivable({ onSaved, onClose }: { onSaved: () => void; onClo
     setBusy(false); if (res?.ok) onSaved(); else setError((await res?.json())?.error?.message ?? "No se pudo guardar");
   }}><h3 className="sheet-head font-semibold">Nueva cuenta por cobrar</h3>
     <label className="block">Concepto<LimitedInput required limit={PDF_TEXT_LIMITS.financeConcept} value={concept} onChange={(e) => setConcept(e.target.value)} /></label>
-    <label className="block">Importe (MXN)<Input required type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+    <label className="block">Importe (MXN)<NumberInput required min={0.01} value={amount} onValueChange={setAmount} /></label>
     <ContactPicker value={contactId} onChange={setContactId} />
     <label className="block">Vencimiento<Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
     {error && <p role="alert" className="text-destructive">{error}</p>}

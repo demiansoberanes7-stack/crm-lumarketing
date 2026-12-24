@@ -11,7 +11,7 @@ import { ContactAvatar } from "@/components/avatar";
 import { FichaPanel } from "@/components/ficha-panel";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { PriorityPicker } from "./priority-picker";
 import type { BoardLead, PipelineDefinitionDto } from "./pipeline-client";
 
@@ -235,10 +235,10 @@ export function LeadDrawer({
             </p>
             {editandoMonto ? (
               <>
-                <Input
+                <NumberInput
                   autoFocus
                   value={monto}
-                  onChange={(e) => setMonto(e.target.value)}
+                  onValueChange={setMonto}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !montoInvalido) {
                       setEditandoMonto(false);

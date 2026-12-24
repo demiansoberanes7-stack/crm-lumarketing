@@ -7,6 +7,7 @@ import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
@@ -308,14 +309,13 @@ export function BusinessSettingsClient() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="bs-usd-mxn-rate">Tipo de cambio de referencia (MXN por 1 USD)</Label>
-          <Input
+          <NumberInput
             id="bs-usd-mxn-rate"
-            type="number"
-            min="0.0001"
-            max="100000"
-            step="0.0001"
+            decimals={4}
+            min={0.0001}
+            max={100000}
             value={settings.usdMxnRate ?? ""}
-            onChange={(e) => update("usdMxnRate", e.target.value === "" ? null : Number(e.target.value))}
+            onValueChange={(value) => update("usdMxnRate", value === "" ? null : Number(value))}
             placeholder="Ej. 17.25"
             className="max-w-48"
           />

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { LoadError } from "@/components/load-error";
@@ -357,7 +357,7 @@ function OfferDetailDialog({ offer, contactTypeLabels, onClose, onChanged }: { o
               ]}
               className="h-10 rounded-md border bg-background px-3 text-sm"
             />
-            {kind === "contraoferta" && <Input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={`Monto (${offer.currency})`} />}
+            {kind === "contraoferta" && <NumberInput value={amount} onValueChange={setAmount} placeholder={`Monto (${offer.currency})`} />}
           </div>
           <LimitedTextarea limit={PDF_TEXT_LIMITS.offerMessage} rows={2} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Detalle o condiciones de la respuesta" />
           {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
