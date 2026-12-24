@@ -2573,7 +2573,7 @@ motivo en el log, porque dejar credenciales que nosotros no podemos usar pero Go
 `AbortSignal.timeout(5000)` para que desconectar nunca dependa de Google.
 
 **La pantalla, en dos estados** (`/settings/google`): el dueño ve la tarjeta de credenciales de
-la app del negocio; **cualquier rol** ve la suya (`personal-calendar.tsx`) y puede enlazar su
+la app del negocio; **cualquier rol** ve la suya (`google-calendar-card.tsx`) y puede enlazar su
 calendario, porque lo personal es el consentimiento, no los secretos. El resultado del OAuth se
 pinta en la página —no dentro del componente de credenciales— para que un miembro entienda si su
 conexión funcionó y para los fallos que ocurren antes de saber de qué calendario hablaban. Rutas:

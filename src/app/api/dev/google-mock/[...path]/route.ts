@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * 015 — Google de mentira para el self-test, tras `mockGuard()` (404
  * incondicional en producción).
  *
- * Cubre lo que el conector usa: refrescar el token, crear/leer/mover/borrar un
+ * Cubre lo que el conector usa: refrescar y revocar el token, crear/leer/mover/borrar un
  * evento y leer el calendario. Y reproduce la asincronía de la conferencia:
  * al crear NO hay enlace de Meet, y aparece en una lectura posterior.
  */
@@ -31,6 +31,9 @@ export async function POST(req: Request, ctx: Ctx) {
     const body = await req.text();
     // Solo el canje del código entrega refresh token; renovar no lo repite.
     if (new URLSearchParams(body).get("grant_type") === "authorization_code") {
+      if (new URLSearchParams(body).get("client_secret")?.endsWith("-invalid")) {
+        return Response.json({ error: "invalid_client" }, { status: 401 });
+      }
       return Response.json({
         access_token: TOKEN,
         refresh_token: "google-refresh-de-mentira",
@@ -44,6 +47,11 @@ export async function POST(req: Request, ctx: Ctx) {
       );
     }
     return Response.json({ access_token: TOKEN, expires_in: 3600 });
+  }
+
+  if (route === "revoke") {
+    googleMockState().revoked += 1;
+    return Response.json({});
   }
 
   if (route === "_reset") {
@@ -110,7 +118,7 @@ export async function GET(req: Request, ctx: Ctx) {
 
   // La prueba actual usa events.list con el permiso calendar.events.
   if (path[0] === "calendars" && path[2] === "events" && path.length === 3) {
-    return Response.json({ items: googleMockSnapshot().events });
+    return Response.json({ summary: "cuenta@google.mock", items: googleMockSnapshot().events });
   }
 
   // GET /calendars/{id}/events/{eventId}

@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   getDb: vi.fn(),
   testConnection: vi.fn(),
   saveGoogleCredentials: vi.fn(),
+  resolveGoogleApp: vi.fn(),
+  getBusinessGoogleCredentials: vi.fn(),
   syncPendingTasks: vi.fn(),
   syncPendingBookings: vi.fn(),
 }));
@@ -80,7 +82,9 @@ vi.mock("@/server/agenda/connectors/google", () => ({
 }));
 vi.mock("@/server/agenda/connectors/google-credentials", () => ({
   saveGoogleCredentials: mocks.saveGoogleCredentials,
+  getBusinessGoogleCredentials: mocks.getBusinessGoogleCredentials,
 }));
+vi.mock("@/server/agenda/google-app", () => ({ resolveGoogleApp: mocks.resolveGoogleApp }));
 // El relleno posterior es trabajo de `tasks-sync`/`bookings-sync`, probado en sus
 // propios archivos. Aquí se mide otra cosa: QUÉ se rellena según qué calendario
 // acaba de conectar (el del negocio trae las citas; el personal, solo las tareas
@@ -137,6 +141,11 @@ beforeEach(() => {
     role: "owner",
   });
   mocks.testConnection.mockResolvedValue({ ok: true });
+  mocks.getBusinessGoogleCredentials.mockResolvedValue(null);
+  mocks.resolveGoogleApp.mockResolvedValue({
+    clientId: "c.apps.googleusercontent.com",
+    clientSecret: "s3cr3t",
+  });
   mocks.syncPendingTasks.mockResolvedValue({ synced: 0, failed: 0 });
   mocks.syncPendingBookings.mockResolvedValue({ synced: 0, failed: 0 });
   fetchMock = vi.fn().mockResolvedValue({
@@ -156,9 +165,7 @@ describe("bandera AGENDA", () => {
   it("apagada, ni el inicio ni el callback existen (404)", async () => {
     vi.stubEnv("AGENDA", "off");
 
-    const start = await startRoute(
-      startRequest({ clientId: "c", clientSecret: "s" })
-    );
+    const start = await startRoute(startRequest({}));
     const callback = await callbackRoute(callbackRequest({ code: "a", state: "b" }));
 
     expect(start.status).toBe(404);
@@ -170,9 +177,7 @@ describe("bandera AGENDA", () => {
 
 describe("inicio del flujo", () => {
   it("guarda el estado pendiente y devuelve el consentimiento de Google", async () => {
-    const res = await startRoute(
-      startRequest({ clientId: "c.apps.googleusercontent.com", clientSecret: "s3cr3t" })
-    );
+    const res = await startRoute(startRequest({}));
     expect(res.status).toBe(200);
     const { url } = (await res.json()) as { url: string };
 
@@ -201,10 +206,22 @@ describe("inicio del flujo", () => {
     expect(JSON.stringify(inserted[0])).not.toContain("s3cr3t");
   });
 
-  it("rechaza credenciales vacías sin tocar la base", async () => {
-    const res = await startRoute(startRequest({ clientId: "", clientSecret: "" }));
-    expect(res.status).toBe(422);
+  it("sin app de Google configurada lo explica sin tocar la base", async () => {
+    mocks.resolveGoogleApp.mockResolvedValue(null);
+    const res = await startRoute(startRequest({}));
+    expect(res.status).toBe(409);
     expect(inserted).toHaveLength(0);
+  });
+
+  it("el navegador no puede elegir con qué app se conecta", async () => {
+    await startRoute(startRequest({ clientId: "ajena", clientSecret: "ajeno" }));
+    expect(inserted[0]).toMatchObject({ clientId: "c.apps.googleusercontent.com" });
+  });
+
+  it("volver a conectar conserva el calendario que ya estaba elegido", async () => {
+    mocks.getBusinessGoogleCredentials.mockResolvedValue({ calendarId: "citas@empresa.test" });
+    await startRoute(startRequest({}));
+    expect(inserted[0]).toMatchObject({ calendarId: "citas@empresa.test" });
   });
 });
 

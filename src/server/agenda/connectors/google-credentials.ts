@@ -1,14 +1,15 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { scoped } from "@/lib/db/tenant";
+import { getEnv } from "@/lib/env";
 
 /**
- * 015 — Credenciales de la app de Google Cloud del propio negocio.
+ * 015 — Las conexiones con Google Calendar.
  *
- * DOS secretos cifrados: el client secret y el refresh token que el dueño pega
- * una sola vez. Mismo mecanismo AES-256-GCM que el resto.
+ * DOS secretos cifrados por fila: el client secret de la app con la que se
+ * autorizó y el refresh token que Google entregó. Mismo mecanismo AES-256-GCM que el resto.
  *
  * Desde 0087 hay DOS CLASES de fila en la misma tabla, y la diferencia no es
  * cosmética: `user_id IS NULL` es EL CALENDARIO DEL NEGOCIO —el único que puede
@@ -181,7 +182,7 @@ async function revokeInGoogle(creds: GoogleCreds): Promise<void> {
     client_secret: creds.clientSecret,
   });
   try {
-    const res = await fetch("https://oauth2.googleapis.com/revoke", {
+    const res = await fetch(`${getEnv().GOOGLE_OAUTH_BASE_URL}/revoke`, {
       method: "POST",
       body,
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -195,13 +196,46 @@ async function revokeInGoogle(creds: GoogleCreds): Promise<void> {
   }
 }
 
+/**
+ * ¿Otra conexión usa la MISMA cuenta de Google con la misma app?
+ *
+ * Google revoca por cuenta y app, no por token: con una app común a toda la
+ * instancia, desconectar el calendario personal de quien también conectó el del
+ * negocio dejaría sin citas a la empresa. La cuenta se reconoce por el nombre de
+ * su calendario principal. Si no se puede leer la propia, no hay nada que
+ * comparar: ese permiso ya no sirve y revocarlo no afecta a nadie.
+ */
+async function sharesGoogleAccount(organizationId: string, userId: string | null, creds: GoogleCreds) {
+  const [own] = await selectOwner(organizationId, userId);
+  if (!own) return false;
+  // Sin `scoped()` a propósito: la app es de la instancia y la cuenta puede
+  // estar conectada en otro negocio. De aquí solo sale un sí o un no.
+  const rows = await getDb()
+    .select()
+    .from(schema.googleCredentials)
+    .where(and(eq(schema.googleCredentials.clientId, creds.clientId), ne(schema.googleCredentials.id, own.id)));
+  const others = rows.map(open).filter((c): c is GoogleCreds => c?.status === "connected");
+  if (others.length === 0) return false;
+
+  // Import dinámico: el conector importa este módulo.
+  const { googleConnector } = await import("@/server/agenda/connectors/google");
+  const account = async (c: GoogleCreds) => {
+    const check = await googleConnector.testConnection({ ...c, calendarId: "primary" });
+    return check.ok ? check.detail : undefined;
+  };
+  const mine = await account(creds);
+  if (!mine) return false;
+  // Una que no se pudo leer cuenta como la misma: ante la duda no se tumba.
+  return (await Promise.all(others.map(account))).some((other) => !other || other === mine);
+}
+
 /** Desconecta UNA fila: la del negocio o la de una persona, nunca las dos. */
 export async function deleteGoogleCredentials(
   organizationId: string,
   userId: string | null = null
 ): Promise<void> {
   const creds = await read(organizationId, userId);
-  if (creds) await revokeInGoogle(creds);
+  if (creds && !(await sharesGoogleAccount(organizationId, userId, creds))) await revokeInGoogle(creds);
   const db = getDb();
   await db
     .delete(schema.googleCredentials)
@@ -219,10 +253,6 @@ export async function markGoogleError(
     .update(schema.googleCredentials)
     .set({ status: "error", updatedAt: new Date() })
     .where(and(scoped(schema.googleCredentials.organizationId, organizationId), ownerIs(userId)));
-}
-
-export function secretLast4(secret: string): string {
-  return secret.slice(-4);
 }
 
 /** Enciende o apaga la sincronización de Pendientes y tareas de proyecto. */

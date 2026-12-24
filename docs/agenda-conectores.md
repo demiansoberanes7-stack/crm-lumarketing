@@ -51,21 +51,31 @@ user:read:user            leer tu usuario
 Cada cita crea un evento en tu calendario con su enlace de Meet. Su
 diferencial: la cita aparece donde ya miras tu día.
 
-**Qué necesitas**: un proyecto en Google Cloud **del propio negocio** con la
-API de Calendar activada, y de ahí *Client ID*, *Client Secret* y un *refresh
-token* con el permiso `calendar.events`. El calendario destino es `primary`
-salvo que pongas otro.
+**Cómo se conecta**: en **Ajustes → Google**, un botón, *Conectar con Google*, y
+elegir la cuenta. Nadie pega credenciales ni *refresh tokens*. El calendario es el
+principal de la cuenta, salvo que pongas otro en *Usar otro calendario*.
 
-**Cómo se conecta**:
+**Antes, una sola vez por instancia**, quien opera el sistema (el propietario del
+negocio más antiguo) registra la app de Google. Solo esa persona ve el recuadro
+*Preparar Google* en la misma pantalla:
 
 1. En [Google Cloud](https://console.cloud.google.com/) activa la *Google
-   Calendar API* y crea un cliente OAuth de tipo *Aplicación web*. Si ya creaste
-   uno para los [respaldos](respaldos.md), sirve el mismo.
-2. Agrega como URI de redirección autorizada la que muestra **Ajustes → Google
-   Calendar**: `https://TU-DOMINIO/api/settings/google/oauth/callback`.
-3. Pega el *Client ID* y el *Client Secret* en esa pantalla y pulsa **Autorizar
-   con Google**. El *refresh token* lo obtiene el CRM; no hay que copiarlo.
-4. En **Ajustes → Agenda** elige *Google Calendar + Meet* y guarda.
+   Calendar API*, configura la pantalla de consentimiento como *Externo* y
+   **publica la app**.
+2. Crea un cliente OAuth de tipo *Aplicación web*. Si ya creaste uno para los
+   [respaldos](respaldos.md), sirve el mismo. Como URI de redirección autorizada
+   agrega la que muestra el recuadro:
+   `https://TU-DOMINIO/api/settings/google/oauth/callback`.
+3. Pega el *ID de cliente* y el *Secreto*. El CRM comprueba con Google que sean
+   válidos y los guarda cifrados en `google_app_config`.
+4. Conecta tu cuenta con el botón y, para que las citas lleven Meet, elige
+   *Google Calendar + Meet* en **Ajustes → Agenda**.
+
+Las conexiones hechas antes de existir esta app guardan la suya propia en
+`google_credentials` y siguen funcionando; al reconectar pasan a la de la instancia.
+
+Una app sin verificar admite como máximo 100 usuarios nuevos en total. Si vas a
+abrirla a más negocios, solicita antes la verificación a Google.
 
 Google puede avisar que «no ha verificado esta app»: el permiso de calendario es
 sensible y la app es tuya, así que puedes continuar desde *Configuración
@@ -86,7 +96,7 @@ crea uno duplicado en tu calendario.
 ### Los dos calendarios: el del negocio y el de cada persona
 
 `google_credentials` tiene `user_id`. La fila con `user_id IS NULL` es **la del
-negocio**: la que se pega a mano o se autoriza en **Ajustes → Google Calendar**,
+negocio**: la que el dueño autoriza en **Ajustes → Google**,
 y la única que recibe las **citas**. Una fila con `user_id` es el calendario
 **personal** de un miembro, y solo recibe **sus tareas**.
 
@@ -99,12 +109,12 @@ y la única que recibe las **citas**. Una fila con `user_id` es el calendario
 - **Sin cascada al mostrar** (`peekGoogleCredentials`): la tarjeta de *Mi
   calendario* lee la fila exacta de esa persona. Decirle «conectado» porque el
   del negocio sí lo está sería mentirle sobre sus propias tareas.
-- El `Client ID` y el `Client Secret` **son del negocio** (un proyecto de Google
-  Cloud por instancia). Lo personal es el *consentimiento* —y por tanto el
-  calendario—, no la app: por eso un miembro no tiene nada que pegar y por eso
-  el flujo empieza con la credencial de la empresa y guarda su `user_id` en el
-  estado de un solo uso. Si el negocio no está conectado, la tarjeta personal
-  lo dice en vez de ofrecer un botón que fallaría.
+- El `Client ID` y el `Client Secret` **son de la instancia**. Lo personal es el
+  *consentimiento* —y por tanto el calendario—, no la app: por eso un miembro no
+  tiene nada que pegar, y puede conectar el suyo aunque el negocio no lo haya hecho.
+- **Desconectar revoca el permiso en Google salvo que otra conexión use la misma
+  cuenta**: Google revoca por cuenta y app, así que quitar *Mi calendario* tumbaría
+  también el del negocio si ambos son de la misma persona.
 - El relleno posterior respeta la misma frontera: quien autoriza su calendario
   personal sube **solo sus tareas** (`syncPendingTasks(org, 100, userId)`); el
   histórico de un compañero no acaba en su calendario por culpa de un OAuth ajeno.

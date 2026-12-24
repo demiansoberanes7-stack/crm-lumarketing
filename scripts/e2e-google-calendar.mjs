@@ -2,7 +2,7 @@
  * Google Calendar de punta a punta: autorizar, volver, agendar con Meet y cancelar.
  * Guion: tests/e2e/us-agenda.md (US6).
  *
- * Requiere una BD de pruebas VACÍA, AGENDA=on y GOOGLE_ACCOUNTS_BASE_URL,
+ * Requiere una BD de pruebas VACÍA, AGENDA=on, ALLOW_SIGNUP=true y GOOGLE_ACCOUNTS_BASE_URL,
  * GOOGLE_OAUTH_BASE_URL y GOOGLE_CAL_BASE_URL apuntando a /api/dev/google-mock.
  */
 import { chromium } from "playwright";
@@ -30,6 +30,8 @@ async function call(path, method = "GET", data) {
   const response = await context.request.fetch(`${BASE}${path}`, { method, data, headers: { origin: BASE } });
   return { status: response.status(), json: await response.json().catch(() => null) };
 }
+/** El aviso puede llegar un instante después que la página: se espera, no se mira una vez. */
+const appears = (text) => page.getByText(text).waitFor().then(() => true, () => false);
 
 try {
   await mock("_reset", { method: "POST" });
@@ -40,12 +42,28 @@ try {
   });
   if (signUp.status !== 200) throw new Error(`Sin sesión: ${JSON.stringify(signUp)}`);
 
-  // — El negocio conecta su calendario —
+  // — Quien opera el sistema registra la app una sola vez —
   await page.goto(`${BASE}/settings/google`);
-  await page.locator("#google-clientId").fill("123-abc.apps.googleusercontent.com");
-  await page.locator("#google-clientSecret").fill("secreto-de-mentira");
+  await page.getByText("Preparar Google (una sola vez)").waitFor();
+  check("sin app configurada no se ofrece el botón",
+    (await page.getByRole("button", { name: "Conectar con Google" }).count()) === 0);
+  check("y la dirección de retorno está a la vista",
+    (await page.getByLabel("URI de redireccionamiento").inputValue()) === `${BASE}/api/settings/google/oauth/callback`);
+  await page.getByLabel("ID de cliente").fill("123-abc.apps.googleusercontent.com");
+  await page.getByLabel("Secreto del cliente").fill("secreto-invalid");
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await page.getByText("Google no reconoce esos datos").waitFor();
+  check("unos datos que Google no reconoce no se guardan",
+    (await call("/api/settings/google")).json?.canConnect === false);
+  await page.getByLabel("Secreto del cliente").fill("secreto-de-mentira");
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+
+  // — El negocio conecta su calendario: un botón, sin campos —
+  await page.getByRole("button", { name: "Conectar con Google" }).waitFor();
+  check("con la app guardada no queda ningún campo a la vista",
+    (await page.locator("main input:visible").count()) === 0);
   const consent = page.waitForRequest((request) => request.url().includes("/o/oauth2/v2/auth"));
-  await page.getByRole("button", { name: "Autorizar con Google" }).click();
+  await page.getByRole("button", { name: "Conectar con Google" }).click();
   const asked = new URL((await consent).url()).searchParams;
   check("pide solo el permiso de eventos y acceso duradero",
     asked.get("scope") === "https://www.googleapis.com/auth/calendar.events" && asked.get("access_type") === "offline",
@@ -62,11 +80,16 @@ try {
   const personal = await call("/api/settings/google/personal");
   check("la conexión personal queda guardada aparte", personal.json?.connection?.status === "connected", personal);
 
+  // — Desconectar una no rompe la otra, aunque sean la misma cuenta de Google —
+  await call("/api/settings/google/personal", "DELETE");
+  check("no se retira el permiso que comparte el negocio",
+    (await mock("_state")).revoked === 0 && (await call("/api/settings/google/test", "POST")).status === 200);
+
   // — Caminos infelices —
   await page.goto(`${BASE}/api/settings/google/oauth/callback?error=access_denied`);
-  check("cancelar en Google se explica", await page.getByText("Cancelaste la autorización en Google.").isVisible());
+  check("cancelar en Google se explica", await appears("Cancelaste la autorización en Google."));
   await page.goto(`${BASE}/api/settings/google/oauth/callback?code=x&state=ajeno`);
-  check("un retorno falsificado se rechaza", await page.getByText("caducó o ya se usó").isVisible());
+  check("un retorno falsificado se rechaza", await appears("caducó o ya se usó"));
   const still = await call("/api/settings/google");
   check("y no toca la conexión buena", still.json?.connection?.status === "connected", still);
 
@@ -93,6 +116,26 @@ try {
   const cancelled = await call(`/api/bookings/${made.json?.booking?.id ?? made.json?.bookingId}`, "PATCH", { action: "cancel" });
   google = await mock("_state");
   check("cancelarla retira el evento", cancelled.status === 200 && google.events.length === 0, { cancelled, google });
+
+  await call("/api/settings/google", "DELETE");
+  check("al desconectar la última conexión sí se retira en Google", (await mock("_state")).revoked === 1);
+
+  // — Otro negocio de la instancia: el botón sin preparar nada, y sin poder tocar la app —
+  const other = await browser.newContext();
+  const otherCall = async (path, method, data) =>
+    (await other.request.fetch(`${BASE}${path}`, { method, data, headers: { origin: BASE } })).status();
+  await otherCall("/api/auth/sign-up/email", "POST", { email: "e2e-otro@zorro.test", password: "password-e2e-123", name: "Otro" });
+  await otherCall("/api/auth/organization", "POST", { name: "Otro negocio" });
+  const otherPage = await other.newPage();
+  await otherPage.goto(`${BASE}/settings/google`);
+  await otherPage.getByRole("button", { name: "Conectar con Google" }).waitFor();
+  check("otro negocio no ve la configuración del sistema",
+    (await otherPage.getByText("Configuración de Google del sistema").count()) === 0);
+  check("ni puede cambiarla", (await otherCall("/api/settings/google/app", "PUT",
+    { clientId: "otra.apps.googleusercontent.com", clientSecret: "x" })) === 403);
+  await otherPage.getByRole("button", { name: "Conectar con Google" }).click();
+  await otherPage.getByText("Google Calendar del negocio conectado").waitFor();
+  check("y conecta su cuenta con un clic", true);
 } catch (error) {
   failures++;
   console.error(error, page.url());

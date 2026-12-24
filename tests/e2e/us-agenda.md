@@ -76,8 +76,8 @@ pendiente entrega el evento sin enlace en vez de fallar. Reintentar re-lee ese
 mismo evento: **nunca** crea uno duplicado en el calendario del dueño.
 
 La conexión completa la conduce `pnpm test:e2e:google-calendar`
-(`scripts/e2e-google-calendar.mjs`): autorizar el calendario del negocio y el
-personal, cancelar en Google, un retorno falsificado, y una cita que llega al
+(`scripts/e2e-google-calendar.mjs`): registrar la app de Google una sola vez,
+conectar con un botón el calendario del negocio, el personal y el de otro negocio, cancelar en Google, un retorno falsificado, y una cita que llega al
 calendario con su enlace de Meet y desaparece al cancelarla.
 
 ## Sandbox del Laboratorio

@@ -1143,6 +1143,23 @@ export const googleCredentials = pgTable(
 );
 
 /**
+ * La app de Google Cloud de la INSTANCIA: una sola fila ('default') que quien
+ * opera el CRM registra una vez. Con ella, cada negocio y cada persona conectan
+ * su calendario con un botón. No lleva `organization_id` porque no es de nadie.
+ */
+export const googleAppConfig = pgTable("google_app_config", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  clientId: varchar("client_id", { length: 255 }).notNull(),
+  // `sealSecret`: cifrado AES-256-GCM autocontenido.
+  clientSecret: text("client_secret").notNull(),
+  updatedBy: varchar("updated_by", { length: 255 }).references(() => user.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/**
  * Estado pendiente de un flujo OAuth de Google (un solo uso, ~10 minutos).
  *
  * Vive en su tabla y no dentro de `google_credentials` porque ahí
