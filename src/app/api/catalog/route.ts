@@ -125,7 +125,8 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   const { id } = await createCatalogProduct({
     organizationId: session.organizationId,
     actorUserId: session.userId,
-    assignedUserId: body.data.assignedUserId === undefined ? (canManageTeam(session.role) ? null : session.userId) : body.data.assignedUserId,
+    // Lo que captura un asesor queda a su nombre: sin eso no podría subirle fotos ni editarlo.
+    assignedUserId: canManageTeam(session.role) ? body.data.assignedUserId ?? null : session.userId,
     supplierId: body.data.supplierId ?? null,
     name: body.data.name,
     tipo: body.data.tipo,

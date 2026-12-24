@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useEvents } from "@/components/use-events";
-import { advisorCatalogPublicOrigin, advisorLandingPath, advisorPortalSlug } from "@/lib/advisor-portal";
+import { advisorCatalogPublicOrigin, advisorLandingPath, advisorPortalSlug, isSocialNetworkUrl } from "@/lib/advisor-portal";
 
 type Portal = {
   slug: string;
@@ -75,6 +75,11 @@ const emptyConfig = (member: Member) => ({
 
 function apiMessage(data: { error?: { message?: string } } | null, fallback: string) {
   return data?.error?.message || fallback;
+}
+
+function SocialLinkWarning({ network, name, value }: { network: "facebook" | "instagram" | "tiktok"; name: string; value: string | null | undefined }) {
+  if (!value?.trim() || isSocialNetworkUrl(network, value.trim())) return null;
+  return <p role="alert" className="text-xs text-warning-text">Este enlace no es de {name}, así que no se mostrará en la web.</p>;
 }
 
 export function AdvisorPortalsClient() {
@@ -321,15 +326,15 @@ export function AdvisorPortalsClient() {
       </div>
       <div className="space-y-1 sm:col-span-2"><Label htmlFor="bio">Breve biografía</Label><Textarea id="bio" rows={3} value={portal.bio ?? ""} onChange={(event) => updatePortal({ bio: event.target.value })} /></div>
       <div className="sm:col-span-2"><p className="mb-2 text-sm font-medium">Conecta · redes sociales</p><div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1"><Label htmlFor="social-facebook">Facebook</Label><Input id="social-facebook" type="url" value={portal.socialLinks?.facebook ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, facebook: event.target.value } })} placeholder="https://facebook.com/tu-pagina" /></div>
-        <div className="space-y-1"><Label htmlFor="social-instagram">Instagram</Label><Input id="social-instagram" type="url" value={portal.socialLinks?.instagram ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, instagram: event.target.value } })} placeholder="https://instagram.com/tu-cuenta" /></div>
-        <div className="space-y-1"><Label htmlFor="social-tiktok">TikTok</Label><Input id="social-tiktok" type="url" value={portal.socialLinks?.tiktok ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, tiktok: event.target.value } })} placeholder="https://tiktok.com/@tu-cuenta" /></div>
+        <div className="space-y-1"><Label htmlFor="social-facebook">Facebook</Label><Input id="social-facebook" type="url" value={portal.socialLinks?.facebook ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, facebook: event.target.value } })} placeholder="https://facebook.com/tu-pagina" /><SocialLinkWarning network="facebook" name="Facebook" value={portal.socialLinks?.facebook} /></div>
+        <div className="space-y-1"><Label htmlFor="social-instagram">Instagram</Label><Input id="social-instagram" type="url" value={portal.socialLinks?.instagram ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, instagram: event.target.value } })} placeholder="https://instagram.com/tu-cuenta" /><SocialLinkWarning network="instagram" name="Instagram" value={portal.socialLinks?.instagram} /></div>
+        <div className="space-y-1"><Label htmlFor="social-tiktok">TikTok</Label><Input id="social-tiktok" type="url" value={portal.socialLinks?.tiktok ?? ""} onChange={(event) => updatePortal({ socialLinks: { ...portal.socialLinks, tiktok: event.target.value } })} placeholder="https://tiktok.com/@tu-cuenta" /><SocialLinkWarning network="tiktok" name="TikTok" value={portal.socialLinks?.tiktok} /></div>
       </div></div>
     </CardContent></Card>
 
     <Card><CardHeader><CardTitle className="text-sm">Publicar y compartir</CardTitle></CardHeader><CardContent className="space-y-3">
       <p className="text-sm text-text-2">La plantilla usa los cinco archivos de referencia y muestra automáticamente todas las propiedades activas de la instancia.</p>
-      {!portal.whatsappNumber.trim() && <p className="text-xs text-text-2">Puedes publicar sin WhatsApp; se usará el correo o teléfono del asesor si están configurados.</p>}
+      {!portal.whatsappNumber.trim() && <p className="text-xs text-text-2">Puedes publicar sin WhatsApp; el botón de WhatsApp usará el teléfono del asesor.</p>}
       <Button onClick={() => void publishWebsite()} disabled={busy}>{busy ? "Publicando…" : isPublished ? "Guardar y actualizar web" : "Publicar mi web"}</Button>
       {isPublished && (publicUrl
         ? <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-subtle p-3"><div className="min-w-0 flex-1"><Label htmlFor="published-advisor-web">URL de la web</Label><Input id="published-advisor-web" readOnly value={publicUrl} className="mt-1 font-mono text-xs" /></div><Button variant="outline" onClick={() => void copy(publicUrl)}><Copy className="mr-2 h-4 w-4" />Copiar enlace</Button><a className="inline-flex h-10 items-center rounded-md border px-3 text-sm font-medium" href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Abrir web</a></div>

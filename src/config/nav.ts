@@ -10,6 +10,7 @@ import {
   FlaskConical,
   FolderKanban,
   FolderOpen,
+  Handshake,
   Kanban,
   Layers,
   Mail,
@@ -22,7 +23,6 @@ import {
   Store,
   Workflow,
   ListTodo,
-  Truck,
   UserSearch,
   Users,
   type LucideIcon,
@@ -222,7 +222,7 @@ export const NAV: NavItem[] = [
   { href: "/expedientes", label: "Expedientes", icon: FolderOpen, section: "trabajo" },
   { href: "/contratos", label: "Contratos", icon: FileSignature, section: "trabajo" },
   { href: "/broadcasts", label: "Envíos masivos", icon: Mail, section: "trabajo" },
-  { href: "/suppliers", label: "Proveedores", icon: Truck, section: "trabajo" },
+  { href: "/suppliers", label: "Proveedores", icon: Handshake, section: "trabajo" },
   /**
    * «Citas», no «Calendario»: la pantalla es la lista de compromisos y su
    * alta, no una rejilla de meses. «Calendario» sigue siendo el nombre de la

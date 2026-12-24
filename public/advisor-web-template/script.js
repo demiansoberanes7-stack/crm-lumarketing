@@ -11,7 +11,7 @@ if (slides.length && dots) {
 }
 
 const arrowIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
-const catalogUrl = new URLSearchParams(window.location.search).get('catalog');
+const heroFallback = 'assets/hero-person.png';
 const leadUrl = catalogUrl ? `${catalogUrl}/lead` : null;
 const escapeTemplateHtml = value => String(value ?? '').replace(/[&<>\"]/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[character]));
 const formatCatalogPrice = item => item.priceCents == null ? 'Consultar' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: item.currency || 'MXN', maximumFractionDigits: 0 }).format(item.priceCents / 100);
@@ -38,23 +38,13 @@ if (invGrid && catalogUrl) {
       document.title = `${headline} | ${advisorName}`;
 
       const logo = document.querySelector('[data-business-logo]');
-      if (logo && snapshot.branding?.logoUrl) logo.src = snapshot.branding.logoUrl;
+      setImage(logo, snapshot.branding?.logoUrl, 'assets/arveo-logo.png');
       const footerLogo = document.querySelector('[data-footer-logo]');
-      if (footerLogo && snapshot.branding?.logoUrl) footerLogo.src = snapshot.branding.logoUrl;
+      setImage(footerLogo, snapshot.branding?.logoUrl, 'assets/arveo-logo.png');
       const hero = document.querySelector('[data-business-hero]');
       const advisorPhoto = snapshot.advisor?.photoUrl;
-      if (hero) {
-        hero.alt = advisorPhoto ? `Fotografía de ${advisorName}` : `Imagen de ${advisorName}`;
-        if (advisorPhoto) {
-          hero.onerror = () => {
-            hero.onerror = null;
-            hero.src = 'assets/hero-person.png';
-          };
-          hero.src = advisorPhoto;
-        } else {
-          hero.src = 'assets/hero-person.png';
-        }
-      }
+      if (hero) hero.alt = advisorPhoto ? `Fotografía de ${advisorName}` : `Imagen de ${advisorName}`;
+      setImage(hero, advisorPhoto, heroFallback);
       const advisor = document.querySelector('[data-advisor-name]');
       if (advisor) advisor.textContent = advisorName;
       const advisorFooterName = document.querySelector('[data-advisor-name-footer]');
@@ -64,17 +54,18 @@ if (invGrid && catalogUrl) {
       const count = document.querySelector('[data-property-count]');
       if (count) count.textContent = String(snapshot.properties.length);
       const countLabel = document.querySelector('[data-property-count-label]');
-      if (countLabel) countLabel.textContent = `${snapshot.properties.length} propiedades`;
+      if (countLabel) countLabel.textContent = `${snapshot.properties.length} ${snapshot.properties.length === 1 ? 'propiedad' : 'propiedades'}`;
       const visitAddress = document.querySelector('[data-visit-address]');
       if (visitAddress) visitAddress.textContent = snapshot.advisor?.visitAddress || '';
-      const contactDigits = String(snapshot.whatsapp?.number || '').replace(/\D/g, '');
-      const contactUrl = contactDigits.length >= 10
-        ? `https://wa.me/${contactDigits}?text=${encodeURIComponent('Hola, me interesa conocer las propiedades disponibles.')}`
-        : snapshot.advisor?.email ? `mailto:${snapshot.advisor.email}`
-          : snapshot.advisor?.phone ? `tel:${String(snapshot.advisor.phone).replace(/[^\d+]/g, '')}` : '#contacto';
-      document.querySelectorAll('.nav-cta, .whatsapp-float, .detail-contact').forEach(link => link.setAttribute('href', contactUrl));
+      const whatsapp = whatsappUrl(snapshot);
+      const whatsappButton = document.querySelector('.whatsapp-float');
+      if (whatsappButton && whatsapp) {
+        whatsappButton.href = whatsapp;
+        whatsappButton.hidden = false;
+      }
       const socials = snapshot.advisor?.socialLinks || {};
-      for (const [key, url] of Object.entries({ facebook: socials.facebook, instagram: socials.instagram, tiktok: socials.tiktok })) {
+      for (const key of ['facebook', 'instagram', 'tiktok']) {
+        const url = socialUrl(key, socials[key]);
         const link = document.querySelector(`[data-social-${key}]`);
         if (!link) continue;
         if (url) {
@@ -87,9 +78,9 @@ if (invGrid && catalogUrl) {
         }
       }
       for (const [selector, url] of [
-        ['[data-advisor-phone]', snapshot.advisor?.phone ? `tel:${String(snapshot.advisor.phone).replace(/[^\d+]/g, '')}` : ''],
+        ['[data-advisor-phone]', snapshot.advisor?.phone ? telUrl(snapshot.advisor.phone) : ''],
         ['[data-advisor-email]', snapshot.advisor?.email ? `mailto:${snapshot.advisor.email}` : ''],
-        ['[data-visit-phone]', snapshot.advisor?.phone ? `tel:${String(snapshot.advisor.phone).replace(/[^\d+]/g, '')}` : ''],
+        ['[data-visit-phone]', snapshot.advisor?.phone ? telUrl(snapshot.advisor.phone) : ''],
         ['[data-visit-email]', snapshot.advisor?.email ? `mailto:${snapshot.advisor.email}` : ''],
       ]) {
         const link = document.querySelector(selector);
@@ -103,13 +94,12 @@ if (invGrid && catalogUrl) {
           link.hidden = true;
         }
       }
-      const propertiesUrl = `properties.html?catalog=${encodeURIComponent(catalogUrl)}`;
-      document.querySelectorAll('a[href="properties.html"]').forEach(link => link.setAttribute('href', propertiesUrl));
+      const propertiesUrl = withCatalog('properties.html');
       const contactDetails = document.querySelector('.contact-details');
       if (contactDetails) {
         const details = [snapshot.advisor?.phone, snapshot.advisor?.email].filter(Boolean);
         contactDetails.innerHTML = details.map(value => {
-          const href = String(value).includes('@') ? `mailto:${value}` : `tel:${String(value).replace(/[^\d+]/g, '')}`;
+          const href = String(value).includes('@') ? `mailto:${value}` : telUrl(value);
           return `<a href="${escapeTemplateHtml(href)}">${escapeTemplateHtml(value)}</a>`;
         }).join('');
       }
@@ -123,9 +113,11 @@ if (invGrid && catalogUrl) {
         const detailUrl = `${propertiesUrl}#${encodeURIComponent(item.id)}`;
         return `<article class="watsi-dev-card"><a href="${escapeTemplateHtml(detailUrl)}"><div class="watsi-dev-media"><img src="${escapeTemplateHtml(item.imageUrl || 'assets/hero.png')}" alt="${escapeTemplateHtml(title)}" loading="lazy" decoding="async"></div><h3>${escapeTemplateHtml(title)}</h3><p>${escapeTemplateHtml(subtitle || item.type || '')} · ${escapeTemplateHtml(formatCatalogPrice(item))}</p><span class="watsi-dev-link">Ver detalle ${arrowIcon}</span></a></article>`;
       }).join('');
+      invGrid.querySelectorAll('img').forEach(image => setImage(image, image.getAttribute('src'), 'assets/hero.png'));
     })
-    .catch(() => { invGrid.innerHTML = '<p class="watsi-inventory-loading">No se pudo cargar el inventario de la instancia. Recarga la página para intentar de nuevo.</p>'; });
+    .catch(() => { setImage(document.querySelector('[data-business-hero]'), '', heroFallback); invGrid.innerHTML = '<p class="watsi-inventory-loading">No se pudo cargar el inventario de la instancia. Recarga la página para intentar de nuevo.</p>'; });
 } else if (invGrid) {
+  setImage(document.querySelector('[data-business-hero]'), '', heroFallback);
   invGrid.innerHTML = '<p class="watsi-inventory-loading">Abre la web desde el enlace publicado en el CRM para cargar el inventario.</p>';
 }
 
