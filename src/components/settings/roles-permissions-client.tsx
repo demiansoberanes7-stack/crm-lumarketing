@@ -68,8 +68,8 @@ export function RolesPermissionsClient() {
             <thead className="kicker text-left">
               <tr>
                 <th className="sticky left-0 bg-card py-2 pr-3 font-medium">Permiso</th>
-                <th className="py-2 pr-3 font-medium">Propietario</th>
-                <th className="py-2 pr-3 font-medium">Administrador</th>
+                <th className="py-2 pr-3 font-medium"><span className="sm:hidden">Dueño</span><span className="max-sm:hidden">Propietario</span></th>
+                <th className="py-2 pr-3 font-medium"><span className="sm:hidden">Admin</span><span className="max-sm:hidden">Administrador</span></th>
                 <th className="py-2 font-medium">Miembro</th>
               </tr>
             </thead>

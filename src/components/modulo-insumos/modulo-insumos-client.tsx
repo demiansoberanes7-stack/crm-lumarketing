@@ -568,7 +568,7 @@ export function ModuloInsumosClient() {
               </div>
               <div className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <label className="grid gap-1 text-sm font-medium"><span>Instructivo</span>
-                  <select className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-sm" value={selectedInstructionId} onChange={(event) => setSelectedInstructionId(event.target.value)}>
+                  <select className="h-11 rounded-xl border border-input bg-background px-3 text-sm" value={selectedInstructionId} onChange={(event) => setSelectedInstructionId(event.target.value)}>
                     <option value="">Selecciona un instructivo…</option>
                     {activeInstructions.map((instruction) => <option key={instruction.id} value={instruction.id}>{instruction.name}</option>)}
                   </select>
@@ -618,9 +618,9 @@ export function ModuloInsumosClient() {
                 </div>
                 <Badge variant="outline">{productions.length}{productionsHaveMore ? "+" : ""} registros</Badge>
               </div>
-              <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(220px,1.3fr)_auto]">
-                <label className="grid gap-1 text-xs font-medium text-muted-foreground">Desde<Input aria-label="Filtrar elaboraciones desde" type="date" value={productionFrom} onChange={(event) => setProductionFrom(event.target.value)} /></label>
-                <label className="grid gap-1 text-xs font-medium text-muted-foreground">Hasta<Input aria-label="Filtrar elaboraciones hasta" type="date" value={productionTo} onChange={(event) => setProductionTo(event.target.value)} /></label>
+              <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground">Desde<Input aria-label="Filtrar elaboraciones desde" type="date" value={productionFrom} onChange={(event) => setProductionFrom(event.target.value)} /></label>
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground">Hasta<Input aria-label="Filtrar elaboraciones hasta" type="date" value={productionTo} onChange={(event) => setProductionTo(event.target.value)} /></label>
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">Producto<select aria-label="Filtrar elaboraciones por producto" className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground" value={productionProductId} onChange={(event) => setProductionProductId(event.target.value)}><option value="">Todos los productos</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
                 <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={includeArchivedProductions} onChange={(event) => setIncludeArchivedProductions(event.target.checked)} className="h-4 w-4 accent-primary" />Incluir archivadas</label>
               </div>
@@ -708,9 +708,9 @@ function InstructionEditor({
             const material = materials.find((item) => item.id === line.materialId);
             return <div key={line.id ?? `new-${index}`} className="space-y-3 rounded-xl border bg-subtle/40 p-4">
               <div className="flex items-start justify-between gap-3">
-                <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-info-text">
+                <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold">
                   Insumo
-                  <select className="h-11 w-full rounded-lg border border-info-soft bg-info-tint px-3 text-sm text-foreground" value={line.materialId} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, materialId: event.target.value } : row))}>
+                  <select className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground" value={line.materialId} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, materialId: event.target.value } : row))}>
                     <option value="">Selecciona un insumo…</option>
                     {materials.map((option) => <option key={option.id} value={option.id}>{option.name} · {option.unit}</option>)}
                   </select>
@@ -718,14 +718,14 @@ function InstructionEditor({
                 <Button type="button" size="icon" variant="ghost" aria-label={`Quitar ${material?.name ?? "insumo"}`} className="mt-5 shrink-0 text-danger-text" onClick={() => onLines(lines.filter((_, at) => at !== index))}><X className="h-4 w-4" /></Button>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
-                <label className="grid gap-1 text-xs font-semibold text-warning-text">
+                <label className="grid gap-1 text-xs font-semibold">
                   Cantidad por pieza (q) {material ? `· ${material.unit}` : ""}
-                  <NumberInput className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" decimals={4} min={0} value={line.quantity} onValueChange={(quantity) => onLines(lines.map((row, at) => at === index ? { ...row, quantity } : row))} placeholder="0.000" />
+                  <NumberInput className="h-11 w-full rounded-lg border border-input bg-background px-3 text-right text-sm tabular-nums text-foreground" decimals={4} min={0} value={line.quantity} onValueChange={(quantity) => onLines(lines.map((row, at) => at === index ? { ...row, quantity } : row))} placeholder="0.000" />
                   <span className="text-[10px] font-normal text-muted-foreground">Lo que se usa para fabricar 1 pieza.</span>
                 </label>
-                <label className="grid gap-1 text-xs font-semibold text-warning-text">
+                <label className="grid gap-1 text-xs font-semibold">
                   Merma (%)
-                  <input className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" type="number" inputMode="decimal" min="0" max="100" step="0.01" value={line.wastePercent} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, wastePercent: event.target.value } : row))} placeholder="Ej. 4" />
+                  <input className="h-11 w-full rounded-lg border border-input bg-background px-3 text-right text-sm tabular-nums text-foreground" type="number" inputMode="decimal" min="0" max="100" step="0.01" value={line.wastePercent} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, wastePercent: event.target.value } : row))} placeholder="Ej. 4" />
                   <span className="text-[10px] font-normal text-muted-foreground">Escribe 4 para 4 %; vacío = incompleto.</span>
                 </label>
                 <div className="grid content-start gap-1 text-xs font-semibold text-info-text">
@@ -767,9 +767,9 @@ function MaterialEditor({
       <div className="form-dialog-scroll"><section className="form-dialog-section grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-medium">Nombre<input className="h-11 rounded-xl border border-input bg-background px-3" value={name} onChange={(event) => onName(event.target.value)} placeholder="Fragancia" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Unidad<input className="h-11 rounded-xl border border-input bg-background px-3" value={unit} disabled={Boolean(material)} onChange={(event) => onUnit(event.target.value)} placeholder="kg, l, pza" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-info-text">Precio por unidad (MXN)<NumberInput className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" min={0} value={price} onValueChange={onPrice} placeholder="Sin capturar" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-info-text">Existencia mínima<NumberInput className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={minimum} onValueChange={onMinimum} placeholder="Sin capturar" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-warning-text sm:col-span-2">{material ? "Existencia actual objetivo" : "Existencia inicial"}<NumberInput className="h-11 rounded-xl border border-warning-soft bg-warning-tint px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={quantity} onValueChange={onQuantity} placeholder={material ? "Deja vacío para conservar" : "Sin capturar"} />{material && <span className="text-[11px] font-normal text-muted-foreground">Al guardar se registra sólo la diferencia como movimiento; nunca se altera el stock de catálogo.</span>}</label>
+        <label className="grid gap-1.5 text-sm font-medium">Precio por unidad (MXN)<NumberInput className="h-11 rounded-xl border border-input bg-background px-3 text-right tabular-nums text-foreground" min={0} value={price} onValueChange={onPrice} placeholder="Sin capturar" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Existencia mínima<NumberInput className="h-11 rounded-xl border border-input bg-background px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={minimum} onValueChange={onMinimum} placeholder="Sin capturar" /></label>
+        <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">{material ? "Existencia actual objetivo" : "Existencia inicial"}<NumberInput className="h-11 rounded-xl border border-input bg-background px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={quantity} onValueChange={onQuantity} placeholder={material ? "Deja vacío para conservar" : "Sin capturar"} />{material && <span className="text-[11px] font-normal text-muted-foreground">Al guardar se registra sólo la diferencia como movimiento; nunca se altera el stock de catálogo.</span>}</label>
       </section></div>
       <footer className="form-dialog-footer"><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={saving || !name.trim() || !unit.trim()} onClick={onSave}>{saving ? "Guardando…" : material ? "Guardar movimiento" : "Crear insumo"}</Button></footer>
     </section>

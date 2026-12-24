@@ -148,7 +148,7 @@ export function SegmentosClient() {
   return (
     <div className="flex h-full flex-col overflow-y-auto">
       <PageHeader
-        module="Comercial · Segmentos"
+        module="Operación · Segmentos"
         title="Segmentos"
         description="Encuentra grupos de contactos u oportunidades con reglas y guárdalos para volver a consultarlos."
       />

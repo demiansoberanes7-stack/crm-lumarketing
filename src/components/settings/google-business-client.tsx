@@ -186,16 +186,16 @@ export function GoogleBusinessClient() {
           <form onSubmit={(e) => void handleConnect(e)} className="mt-4 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label>Client ID (OAuth)</Label>
-                <Input value={clientId} onChange={(e) => setClientId(e.target.value)} required placeholder="…apps.googleusercontent.com" />
+                <Label htmlFor="google-business-client-id-oauth">Client ID (OAuth)</Label>
+                <Input id="google-business-client-id-oauth" value={clientId} onChange={(e) => setClientId(e.target.value)} required placeholder="…apps.googleusercontent.com" />
               </div>
               <div>
-                <Label>Client Secret</Label>
-                <Input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} required placeholder="GOCSPX-…" />
+                <Label htmlFor="google-business-client-secret">Client Secret</Label>
+                <Input id="google-business-client-secret" type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} required placeholder="GOCSPX-…" />
               </div>
               <div className="sm:col-span-2">
-                <Label>Refresh Token (scope business.manage)</Label>
-                <Input type="password" value={refreshToken} onChange={(e) => setRefreshToken(e.target.value)} required placeholder="1//0g…" />
+                <Label htmlFor="google-business-refresh-token-scope-business">Refresh Token (scope business.manage)</Label>
+                <Input id="google-business-refresh-token-scope-business" type="password" value={refreshToken} onChange={(e) => setRefreshToken(e.target.value)} required placeholder="1//0g…" />
                 <p className="mt-1 text-[11px] leading-snug text-text-3">
                   Autoriza una vez en <code>developers.google.com/oauthplayground</code> con el
                   alcance <code>https://www.googleapis.com/auth/business.manage</code> y pega el

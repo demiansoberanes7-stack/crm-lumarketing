@@ -567,7 +567,7 @@ export function AutomationFlowsClient() {
                 >
                   <div className="flex items-center gap-2">
                     <span className={cn("rounded p-1.5", item?.tone ?? "bg-secondary")}><Icon className="h-3.5 w-3.5" /></span>
-                    <span className="truncate text-xs font-semibold">{node.label}</span>
+                    <span title={node.label} className="truncate text-xs font-semibold">{node.label}</span>
                     {ejecutando && <span className="ml-auto shrink-0 text-[9px] font-semibold text-success-text">Ejecutando…</span>}
                     {completado && <span className="ml-auto shrink-0 text-[9px] font-semibold text-success-text">Listo</span>}
                   </div>

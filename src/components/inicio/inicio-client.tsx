@@ -29,7 +29,7 @@ type Source = { key: string; label: string; status: "available" | "empty" | "una
 type Message = { id: string; role: "user" | "assistant"; content: string; sources?: Source[] };
 
 /** Solo llenan el campo: nada se consulta ni se crea hasta pulsar Enviar. */
-const SUGERENCIAS = ["¿Qué tareas vencen esta semana?", "¿Qué clientes llevan más tiempo sin respuesta?", "Crear tarea: "];
+const SUGERENCIAS = ["¿Qué tareas vencen esta semana?", "¿Qué clientes llevan más tiempo sin respuesta?", "Crear una tarea nueva"];
 
 export function InicioClient({ displayName }: { displayName: string }) {
   const [greeting, setGreeting] = useState("Hola");

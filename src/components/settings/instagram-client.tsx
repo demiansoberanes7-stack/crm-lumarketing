@@ -326,9 +326,9 @@ export function InstagramClient() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1.5">
-              <Label>URL de callback</Label>
+              <Label htmlFor="instagram-url-de-callback">URL de callback</Label>
               <div className="flex gap-2">
-                <Input readOnly value={webhook.instagramUrl} className="font-mono text-xs" />
+                <Input id="instagram-url-de-callback" readOnly value={webhook.instagramUrl} className="font-mono text-xs" />
                 <Button
                   variant="outline"
                   size="icon"
@@ -341,9 +341,9 @@ export function InstagramClient() {
             </div>
             {source === "meta" && (
               <div className="space-y-1.5">
-                <Label>Token de verificación</Label>
+                <Label htmlFor="instagram-token-de-verificacion">Token de verificación</Label>
                 <div className="flex gap-2">
-                  <Input readOnly value={webhook.verifyToken} className="font-mono text-xs" />
+                  <Input id="instagram-token-de-verificacion" readOnly value={webhook.verifyToken} className="font-mono text-xs" />
                   <Button
                     variant="outline"
                     size="icon"

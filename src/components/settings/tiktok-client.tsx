@@ -224,9 +224,9 @@ export function TikTokClient() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1.5">
-              <Label>URL de callback</Label>
+              <Label htmlFor="tiktok-url-de-callback">URL de callback</Label>
               <div className="flex gap-2">
-                <Input readOnly value={webhook.tiktokUrl} className="font-mono text-xs" />
+                <Input id="tiktok-url-de-callback" readOnly value={webhook.tiktokUrl} className="font-mono text-xs" />
                 <Button
                   variant="outline"
                   size="icon"

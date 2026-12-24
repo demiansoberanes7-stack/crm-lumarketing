@@ -110,9 +110,10 @@ function TestButton({
 function TestMessage({ status }: { status: TestStatus }) {
   if (!status.message || status.state === "testing" || status.state === "idle") return null;
   const bad = status.state === "error";
+  const good = status.state === "connected";
   return (
-    <p className={`flex items-center gap-1.5 text-sm ${bad ? "text-danger-text" : "text-success-text"}`}>
-      {bad ? <XCircle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+    <p className={`flex items-center gap-1.5 text-sm ${bad ? "text-danger-text" : good ? "text-success-text" : "text-text-2"}`}>
+      {bad ? <XCircle className="h-4 w-4 shrink-0" /> : good ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Info className="h-4 w-4 shrink-0" />}
       <span>{status.message}</span>
     </p>
   );
@@ -339,8 +340,8 @@ export function MarketingClient() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label>Customer ID</Label>
-            <Input
+            <Label htmlFor="marketing-customer-id">Customer ID</Label>
+            <Input id="marketing-customer-id"
               placeholder="123-456-7890"
               value={googleAds.customerId}
               onChange={e => setGoogleAds(c => ({ ...c, customerId: e.target.value }))}
@@ -350,8 +351,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div>
-            <Label>Developer Token</Label>
-            <Input
+            <Label htmlFor="marketing-developer-token">Developer Token</Label>
+            <Input id="marketing-developer-token"
               type="password"
               placeholder="Token de Google Ads API"
               value={googleAds.developerToken}
@@ -365,8 +366,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div>
-            <Label>Client ID (OAuth)</Label>
-            <Input
+            <Label htmlFor="marketing-client-id-oauth">Client ID (OAuth)</Label>
+            <Input id="marketing-client-id-oauth"
               placeholder="OAuth Client ID"
               value={googleAds.clientId}
               onChange={e => setGoogleAds(c => ({ ...c, clientId: e.target.value }))}
@@ -376,8 +377,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div>
-            <Label>Client Secret (OAuth)</Label>
-            <Input
+            <Label htmlFor="marketing-client-secret-oauth">Client Secret (OAuth)</Label>
+            <Input id="marketing-client-secret-oauth"
               type="password"
               placeholder="OAuth Client Secret"
               value={googleAds.clientSecret}
@@ -391,8 +392,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div className="sm:col-span-2">
-            <Label>Refresh Token (opcional, scope adwords)</Label>
-            <Input
+            <Label htmlFor="marketing-refresh-token-opcional-scope">Refresh Token (opcional, scope adwords)</Label>
+            <Input id="marketing-refresh-token-opcional-scope"
               type="password"
               placeholder="1//0g… (opcional)"
               value={googleAds.refreshToken ?? ""}
@@ -435,8 +436,8 @@ export function MarketingClient() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label>Ad Account ID</Label>
-            <Input
+            <Label htmlFor="marketing-ad-account-id">Ad Account ID</Label>
+            <Input id="marketing-ad-account-id"
               placeholder="act_123456789"
               value={metaAds.adAccountId}
               onChange={e => setMetaAds(c => ({ ...c, adAccountId: e.target.value }))}
@@ -446,8 +447,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div>
-            <Label>System User Access Token</Label>
-            <Input
+            <Label htmlFor="marketing-system-user-access-token">System User Access Token</Label>
+            <Input id="marketing-system-user-access-token"
               type="password"
               placeholder="EAAB…"
               value={metaAds.accessToken}
@@ -485,8 +486,8 @@ export function MarketingClient() {
         </div>
 
         <div className="max-w-sm">
-          <Label>Property ID</Label>
-          <Input
+          <Label htmlFor="marketing-property-id">Property ID</Label>
+          <Input id="marketing-property-id"
             placeholder="123456789"
             value={ga4.propertyId}
             onChange={e => setGa4(c => ({ ...c, propertyId: e.target.value }))}
@@ -497,8 +498,8 @@ export function MarketingClient() {
         </div>
 
         <div>
-          <Label>Service Account (JSON)</Label>
-          <Textarea
+          <Label htmlFor="marketing-service-account-json">Service Account (JSON)</Label>
+          <Textarea id="marketing-service-account-json"
             rows={6}
             placeholder={
               ga4.serviceAccountConfigured
