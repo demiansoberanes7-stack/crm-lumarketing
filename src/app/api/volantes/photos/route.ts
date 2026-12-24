@@ -11,6 +11,6 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
   const file = (await req.formData().catch(() => null))?.get("file");
   if (!(file instanceof File)) return apiError(422, "missing_file", "Falta la foto.");
   if (file.size > MAX_MB * 1024 * 1024) return tooLarge();
-  const photo = await saveFreeFlyerPhoto(session.organizationId, new Uint8Array(await file.arrayBuffer()));
-  return photo ? Response.json(photo, { status: 201 }) : apiError(422, "invalid_image", "No se pudo leer la foto. Usa JPG, PNG o WebP.");
+  const id = await saveFreeFlyerPhoto(session.organizationId, new Uint8Array(await file.arrayBuffer()));
+  return id ? Response.json({ id }, { status: 201 }) : apiError(422, "invalid_image", "No se pudo leer la foto. Usa JPG, PNG o WebP.");
 });

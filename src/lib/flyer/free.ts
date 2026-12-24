@@ -23,15 +23,8 @@ export const freeFlyerSchema = z.object({
   c1: hex, c2: hex, background: hex, ink: hex,
   specs: z.array(z.object({ label: text("spec"), value: text("spec") })).length(FREE_FLYER_SPECS),
   photo: z.string().regex(/^fph_[\w-]{1,60}$/, "Foto inválida").nullable(),
-  // Los volantes guardados antes de esta opción no la traen.
-  photoShape: z.enum(["wide", "square"]).default("wide"),
 });
 export type FreeFlyer = z.infer<typeof freeFlyerSchema>;
-
-/** Una foto casi cuadrada (1080 × 1080) se muestra completa; las demás, en horizontal. */
-export function photoShapeFor(width: number, height: number): FreeFlyer["photoShape"] {
-  return Math.abs(width / height - 1) <= 0.1 ? "square" : "wide";
-}
 
 /** Una hoja: cuatro volantes, iguales o distintos. */
 export const freeFlyerSheetSchema = z.array(freeFlyerSchema).length(FLYERS_PER_SHEET);
@@ -44,5 +37,4 @@ export const FREE_FLYER_DEFAULT: FreeFlyer = {
   c1: "#243a8f", c2: "#f59e0b", background: "#ffffff", ink: "#141824",
   specs: Array.from({ length: FREE_FLYER_SPECS }, () => ({ label: "", value: "" })),
   photo: null,
-  photoShape: "wide",
 };
