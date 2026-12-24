@@ -422,7 +422,7 @@ try {
 
     console.log("Flujo completo: selector de tipo → wizard → finalizar…");
     await page.goto(`${base}/projects`, { waitUntil: "domcontentloaded" });
-    const nuevoBtn = page.getByRole("button", { name: "Nuevo Proyecto" });
+    const nuevoBtn = page.getByRole("button", { name: "Nuevo proyecto" });
     await nuevoBtn.waitFor({ timeout: defaultTimeout });
     let pickerAbierto = false;
     for (let intento = 0; intento < 6 && !pickerAbierto; intento++) {

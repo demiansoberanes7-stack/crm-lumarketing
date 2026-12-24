@@ -562,8 +562,8 @@ export function ModuloInsumosClient() {
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div><h2 className="form-dialog-section-title">Elaboración por unidad</h2><p className="mt-1 text-xs text-muted-foreground">Proyección de consumo con merma; no cambia existencias hasta registrar.</p></div>
                 <label className="grid gap-1 text-sm font-medium">
-                  <span className="text-warning-text">Piezas elaboradas (x)</span>
-                  <NumberInput className="w-44 border-warning-soft bg-warning-tint text-right tabular-nums" decimals={0} min={0} value={piecesText} onValueChange={setPiecesText} placeholder="0" />
+                  <span>Piezas elaboradas (x)</span>
+                  <NumberInput className="w-44 text-right tabular-nums" decimals={0} min={0} value={piecesText} onValueChange={setPiecesText} placeholder="0" />
                 </label>
               </div>
               <div className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">

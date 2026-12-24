@@ -240,7 +240,7 @@ const checkForm = async (name, own = page) => {
 };
 
 await visit("/balance");
-await page.getByRole("button", { name: "Registrar Pago" }).click();
+await page.getByRole("button", { name: "Registrar pago" }).click();
 await checkForm("Registrar pago");
 ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
 /** Safari encoge el viewport visual; Chromium no abre teclado y se simula. */
@@ -304,7 +304,7 @@ const [payment] = await Promise.all([
 ok("el pago se guarda con lo elegido", payment.postDataJSON().metodo === "Transferencia" && payment.postDataJSON().monto === 125050);
 ok("el servidor acepta el pago", (await payment.response())?.ok() === true);
 await page.locator(".sheet-overlay").waitFor({ state: "detached" });
-await page.getByRole("button", { name: "Registrar Gasto" }).click();
+await page.getByRole("button", { name: "Registrar gasto" }).click();
 await checkForm("Registrar gasto");
 await page.getByRole("button", { name: "Cancelar" }).click();
 await page.getByRole("button", { name: "Nueva cuenta por cobrar" }).click();
@@ -313,10 +313,10 @@ await checkForm("Cuenta por cobrar");
 for (const [name, path, open] of [
   ["Nuevo cliente", "/contacts", /^Nuevo cliente/],
   ["Nueva tarea", "/tareas", /^Nueva tarea/],
-  ["Nueva cotización", "/quotes", /^Nueva Cotización/],
+  ["Nueva cotización", "/quotes", /^Nueva cotización/],
   ["Nuevo proveedor", "/suppliers", /^Nuevo proveedor/],
   ["Nueva sucursal", "/branches", /^Nueva sucursal/],
-  ["Nuevo proyecto", "/projects", /^Nuevo Proyecto/],
+  ["Nuevo proyecto", "/projects", /^Nuevo proyecto/],
   ["Nueva oferta", "/ofertas", /^Nueva oferta/],
 ]) {
   await visit(path);

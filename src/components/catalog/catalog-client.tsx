@@ -1059,7 +1059,7 @@ export function CatalogClient({
               description={mode === "propiedades"
                 ? "Registra propiedades para comenzar a filtrar y gestionar tu cartera inmobiliaria."
                 : "Agrega productos o servicios a tu inventario. El bot los usará para armar cotizaciones y responder disponibilidad."}
-              action={<Button size="sm" onClick={startNew}>Agregar al inventario</Button>}
+              action={<Button size="sm" onClick={startNew}>Registrar el primero</Button>}
             />
           )
         ) : view === "tabla" ? (

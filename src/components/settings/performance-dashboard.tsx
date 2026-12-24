@@ -103,7 +103,7 @@ export function PerformanceDashboard() {
       : []),
   ] : [];
   return (
-    <div className="space-y-5 p-4 sm:p-6">
+    <div className="min-w-0 space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Operación de instancia · solo desarrollador</p>
@@ -127,7 +127,7 @@ export function PerformanceDashboard() {
             <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Timer className="h-4 w-4" />Event loop / uptime</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{(process.eventLoopUtilization * 100).toFixed(1)}%<p className="mt-1 text-xs font-normal text-muted-foreground">Uptime {uptime(process.uptimeSeconds)}</p></CardContent></Card>
             <Card><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm"><Database className="h-4 w-4" />Memoria externa</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{bytes(process.externalBytes)}<p className="mt-1 text-xs font-normal text-muted-foreground">Métrica del proceso Node</p></CardContent></Card>
           </div>
-          <section className="grid gap-4 lg:grid-cols-2" aria-label="Estado de servicios y alertas">
+          <section className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0" aria-label="Estado de servicios y alertas">
             <Card>
               <CardHeader><CardTitle>Base de datos</CardTitle></CardHeader>
               <CardContent className="space-y-2 text-sm">
@@ -150,7 +150,7 @@ export function PerformanceDashboard() {
               </CardContent>
             </Card>
           </section>
-          <section className="grid gap-4 xl:grid-cols-2">
+          <section className="grid grid-cols-1 gap-4 xl:grid-cols-2 [&>*]:min-w-0">
             <Card><CardHeader><CardTitle>Rutas lentas (p95)</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Ruta</th><th className="p-2">Requests</th><th className="p-2">p50</th><th className="p-2">p95</th><th className="p-2">5xx</th></tr></thead><tbody>{snapshot.routes.map((row) => <tr key={row.route} className="border-b last:border-0"><td className="p-2 font-mono text-xs">{row.route}</td><td className="p-2">{row.requests}</td><td className="p-2">{duration(row.p50Ms)}</td><td className="p-2">{duration(row.p95Ms)}</td><td className="p-2">{row.errors} ({(row.errorRate * 100).toFixed(1)}%)</td></tr>)}</tbody></table>{snapshot.routes.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aún no hay suficientes solicitudes en esta instancia.</p>}</CardContent></Card>
             <Card><CardHeader><CardTitle>Latencia por usuario (huella anónima)</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Huella</th><th className="p-2">Requests</th><th className="p-2">p95</th><th className="p-2">5xx</th></tr></thead><tbody>{snapshot.users.map((row) => <tr key={row.userKey} className="border-b last:border-0"><td className="p-2 font-mono text-xs">{row.userKey}</td><td className="p-2">{row.requests}</td><td className="p-2">{duration(row.p95Ms)}</td><td className="p-2">{row.errors}</td></tr>)}</tbody></table>{snapshot.users.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aún no hay solicitudes autenticadas en la ventana.</p>}</CardContent></Card>
             <Card><CardHeader><CardTitle>Latencia y errores por instancia</CardTitle></CardHeader><CardContent className="overflow-x-auto"><table className="w-full min-w-[500px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Instancia</th><th className="p-2">Requests</th><th className="p-2">p95</th><th className="p-2">5xx</th></tr></thead><tbody>{snapshot.tenants.map((row) => <tr key={row.tenantKey} className="border-b last:border-0"><td className="p-2"><span className="block truncate">{row.organizationName}</span><span className="font-mono text-[10px] text-muted-foreground">{row.tenantKey}</span></td><td className="p-2">{row.requests}</td><td className="p-2">{duration(row.p95Ms)}</td><td className="p-2">{row.errors} ({(row.errorRate * 100).toFixed(1)}%)</td></tr>)}</tbody></table>{snapshot.tenants.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aún no hay solicitudes de tenants en la ventana.</p>}</CardContent></Card>

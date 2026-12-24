@@ -339,7 +339,8 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
                   <div className="absolute right-2 top-2" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      aria-label="Acciones"
+                      aria-label={`Acciones de ${c.name}`}
+                      aria-expanded={menuOpen === c.id}
                       onClick={() => setMenuOpen(menuOpen === c.id ? null : c.id)}
                       className="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
                     >

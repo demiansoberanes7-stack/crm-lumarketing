@@ -684,7 +684,7 @@ export function AutomationFlowsClient() {
                     {flow.edges.filter((edge) => edge.from === selected.id || edge.to === selected.id).map((edge) => (
                       <div key={edge.id} className="flex items-center justify-between rounded-md border p-2 text-[11px]">
                         <span className="flex items-center gap-1"><Link2 className="h-3 w-3" /> {flow.nodes.find((n) => n.id === edge.from)?.label} → {flow.nodes.find((n) => n.id === edge.to)?.label}</span>
-                        <button type="button" onClick={() => setFlow((current) => ({ ...current, edges: current.edges.filter((item) => item.id !== edge.id) }))} className="text-danger-text"><Trash2 className="h-3 w-3" /></button>
+                        <button type="button" onClick={() => setFlow((current) => ({ ...current, edges: current.edges.filter((item) => item.id !== edge.id) }))} aria-label="Quitar esta conexión" title="Quitar esta conexión" className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-danger-text hover:bg-danger-tint"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     ))}
                   </div>
