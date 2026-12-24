@@ -1654,7 +1654,8 @@ body {
   animation: glass-panel-in 0.46s var(--glass-spring);
 }
 
-/* El contenido aparece un instante después que el vidrio, en cascada. */
+/* El contenido aparece un instante después que el vidrio, en cascada. Solo
+   opacidad: desplazarlo crearía una barra de scroll pasajera. */
 .sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) > * {
   animation: glass-content-in 0.3s ease-out 0.08s backwards;
 }
@@ -1689,10 +1690,7 @@ body {
   }
 }
 @keyframes glass-content-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
+  from { opacity: 0; }
 }
 
 @media (max-width: 767px) {
