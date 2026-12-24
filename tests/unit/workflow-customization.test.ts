@@ -45,7 +45,7 @@ describe("Ajustes de operación", () => {
     const source = read("src/components/bookings/bookings-client.tsx");
     expect(source).toContain('response.headers.get("x-correlation-id")');
     expect(source).toContain("${endpoint} respondió ${response.status}");
-    expect(source).toContain("Configuración → Diagnósticos");
+    expect(source).toContain("Ajustes → Diagnóstico");
   });
 
   it("expone detalles de respuesta para las tres listas reportadas", () => {
@@ -153,7 +153,7 @@ describe("Ajustes de operación", () => {
     const route = read("src/app/api/settings/consents/route.ts");
     const schemaGuard = read("src/server/consents/schema.ts");
     expect(navigation).toContain('label: "Consentimientos"');
-    expect(navigation).toContain("sm:whitespace-normal");
+    expect(navigation).toContain("break-words");
     expect(route).toContain(".where(scoped(schema.contact.organizationId, session.organizationId))");
     expect(route).toContain("await ensureConsentSchema()");
     expect(schemaGuard).toContain("CREATE TABLE IF NOT EXISTS contact_consent_event");

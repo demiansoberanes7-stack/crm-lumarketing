@@ -135,7 +135,7 @@ export function ConfirmHost() {
               {pending.cancelLabel ?? "Cancelar"}
             </Button>
           )}
-          <Button ref={confirmRef} type="button" variant={danger ? "destructive" : "default"} onClick={() => answer(true)}>
+          <Button ref={confirmRef} data-confirm-accept type="button" variant={danger ? "destructive" : "default"} onClick={() => answer(true)}>
             {pending.confirmLabel}
           </Button>
         </div>
