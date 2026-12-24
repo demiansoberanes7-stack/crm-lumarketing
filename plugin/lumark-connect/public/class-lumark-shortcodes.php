@@ -36,23 +36,6 @@ final class Lumark_Connect_Shortcodes {
         wp_enqueue_script('lumark-connect-frontend');
     }
 
-    public static function build_shortcode(array $atts): string {
-        $attrs = [
-            'operation' => sanitize_text_field($atts['operation'] ?? ''),
-            'tipo' => sanitize_text_field($atts['tipo'] ?? ''),
-            'categoria' => sanitize_text_field($atts['categoria'] ?? ''),
-            'featured' => !empty($atts['featured']) ? 'true' : '',
-            'limit' => (int) ($atts['limit'] ?? 24),
-            'columns' => (int) ($atts['columns'] ?? 3),
-            'filters' => !empty($atts['filters']) ? 'true' : '',
-            'order' => sanitize_text_field($atts['order'] ?? 'recientes'),
-        ];
-        $attrs = array_filter($attrs, fn($v) => $v !== '' && $v !== 0);
-        $parts = [];
-        foreach ($attrs as $key => $value) $parts[] = $key . '="' . esc_attr((string) $value) . '"';
-        return '[lumark_inventory ' . implode(' ', $parts) . ']';
-    }
-
     /** El frontend nunca llama al CRM: renderiza solo datos sincronizados. */
     public function inventory($atts): string {
         $atts = shortcode_atts([

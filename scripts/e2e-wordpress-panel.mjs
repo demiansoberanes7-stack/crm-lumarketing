@@ -201,7 +201,7 @@ async function wordpress({ ownerKey, advisorKey, owner, allowWrites }) {
   const page = await open(process.env.WP_USER ?? "admin", process.env.WP_PASSWORD ?? "admin");
   await page.goto(`${WP}/wp-admin/admin.php?page=lumark-connect`);
   await page.locator('input[name="connection_key"]').first().fill(ownerKey);
-  await page.getByRole("button", { name: "Conectar WordPress Panel CRM" }).click();
+  await page.getByRole("button", { name: "Conectar" }).click();
   await page.waitForLoadState();
   await page.goto(tab);
   const app = page.locator("[data-wppc-app]");
@@ -297,9 +297,7 @@ async function wordpress({ ownerKey, advisorKey, owner, allowWrites }) {
   await page.locator(".wppc-notice", { hasText: "quedó guardado" }).waitFor();
   check("guarda la configuración", (await forms.locator('[name="title"]').inputValue()) === "Encuentra tu casa ideal" && (await forms.locator('[name="assignee"] option:checked').innerText()) === "Efraín Hipólito");
   await shot(page, "formularios");
-  await page.goto(`${WP}/wp-admin/admin.php?page=lumark-connect&tab=whatsapp`);
-  await page.locator('[name="whatsapp"]').fill("526640000000");
-  await page.getByRole("button", { name: "Guardar WhatsApp" }).click();
+  await settings({ page, shot: (name) => shot(page, name, page.locator(".lumark-admin")) });
 
   if (process.env.WP_CATALOG_PAGE) await site({ owner, allowWrites, errors, sync: async () => {
     await page.goto(tab);
@@ -331,6 +329,76 @@ async function wordpress({ ownerKey, advisorKey, owner, allowWrites }) {
 }
 
 /** Lo que ve una persona que visita el sitio: catálogo, ficha y formulario. */
+/** El menú del plugin en WordPress: guía de inicio, propiedades, apariencia y conexión. */
+async function settings({ page, shot }) {
+  console.log("Menú del plugin");
+  const admin = page.locator(".lumark-admin");
+  const visit = (tab) => page.goto(`${WP}/wp-admin/admin.php?page=lumark-connect&tab=${tab}`);
+  const press = async (scope, name, text) => {
+    await scope.getByRole("button", { name, exact: true }).click();
+    await admin.locator(".notice", { hasText: text }).waitFor();
+  };
+
+  await visit("inicio");
+  check("solo hay cinco secciones", (await admin.locator(".lumark-tabs a").allInnerTexts()).join() === "Inicio,Panel CRM,Propiedades,Apariencia,Conexión");
+  const step = admin.locator(".lumark-steps li", { hasText: "Panel para tu equipo" });
+  if (await step.getByRole("button", { name: "Crear página" }).count()) {
+    await press(step, "Crear página", "borrador");
+    check("la página nace sin publicarse", (await step.innerText()).includes("sin publicar"), await step.innerText());
+    await press(step, "Publicar", "Página publicada");
+  }
+  check("un paso publicado enlaza a su página", (await step.getByRole("link", { name: "Ver página" }).count()) === 1);
+  await shot("menu-inicio");
+
+  await visit("shortcodes");
+  check("una dirección anterior abre la sección que la sustituye", (await admin.locator(".lumark-tabs .active").innerText()) === "Inicio");
+  await visit("inventario");
+  await admin.locator("[data-lumark-search]").fill("rio");
+  check("busca propiedades sin acentos", (await admin.locator("[data-lumark-item]:visible").count()) === 1);
+  await admin.locator("[data-lumark-search]").fill("");
+  await shot("menu-propiedades");
+
+  await visit("diseno");
+  await admin.getByRole("button", { name: "Océano" }).click();
+  await admin.locator('[name="whatsapp"]').fill("+52 664 000 0000");
+  await admin.locator('[name="card_fields[]"][value="precio"]').uncheck();
+  await press(admin, "Guardar apariencia", "Apariencia guardada");
+  check("guarda colores, teléfono y lo que se muestra",
+    (await admin.locator('[name="primary_color"]').inputValue()) === "#174a7e"
+    && (await admin.locator('[name="whatsapp"]').inputValue()) === "526640000000"
+    && !(await admin.locator('[name="card_fields[]"][value="precio"]').isChecked())
+    && (await admin.locator('[name="detail_fields[]"][value="precio"]').isChecked()));
+  await admin.getByRole("button", { name: "Arveo" }).click();
+  await admin.locator('[name="card_fields[]"][value="precio"]').check();
+  await press(admin, "Guardar apariencia", "Apariencia guardada");
+  await shot("menu-apariencia");
+
+  await visit("conexion");
+  await admin.getByText("Permisos", { exact: true }).click();
+  await admin.locator('[value="price.read"]').uncheck();
+  await press(admin.locator("form.lumark-card"), "Guardar", "Cambios guardados");
+  await visit("diseno");
+  check("un permiso apagado bloquea su casilla", await admin.locator('[name="card_fields[]"][value="precio"]').isDisabled());
+  await press(admin, "Guardar apariencia", "Apariencia guardada");
+  await visit("conexion");
+  await admin.getByText("Permisos", { exact: true }).click();
+  await admin.locator('[value="price.read"]').check();
+  await press(admin.locator("form.lumark-card"), "Guardar", "Cambios guardados");
+  await visit("diseno");
+  check("al encenderlo vuelve lo que estaba elegido", await admin.locator('[name="card_fields[]"][value="precio"]').isChecked());
+  await visit("conexion");
+  await shot("menu-conexion");
+  await press(admin.locator(".lumark-header"), "Sincronizar ahora", "Sincronización completada");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const tab of ["inicio", "inventario", "diseno", "conexion"]) {
+    await visit(tab);
+    check(`${tab} cabe en el teléfono`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await shot(`menu-telefono-${tab}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+}
+
 async function site({ owner, allowWrites, errors, sync }) {
   console.log("Catálogo público");
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });

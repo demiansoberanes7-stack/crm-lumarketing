@@ -12,11 +12,11 @@ Un solo plugin de WordPress para publicar inventario autorizado y mostrar el pan
 
 1. En el CRM: Ajustes → Conexiones → WordPress Panel CRM → conecta el sitio y genera una clave.
 2. Descargar el ZIP e instalarlo en WordPress.
-3. En WordPress: WordPress Panel CRM → Conexión → pega la clave → Conectar.
+3. En WordPress: Panel CRM → pega la clave → Conectar.
 4. Repite con cada instancia cuyo dueño te haya autorizado.
-5. Marca en el panel qué catálogos quieres mostrar en tu sitio.
+5. En Inicio pulsa «Crear página» en el catálogo, el formulario o el panel para tu equipo, revísala y publícala.
 6. El plugin descubre permisos y campos de cada instancia, registra sus webhooks y sincroniza cada catálogo por separado.
-7. Usa `[lumark_inventory]` para mostrar inventario, `[lumark_lead_form]` para recibir solicitudes y `[wppc_panel]` (o `[lumark_panel]`) para mostrar el panel de la cuenta WordPress vinculada.
+7. Si prefieres ponerlos en una página que ya tienes, usa `[lumark_inventory]` para mostrar inventario, `[lumark_lead_form]` para recibir solicitudes y `[wppc_panel]` (o `[lumark_panel]`) para mostrar el panel de la cuenta WordPress vinculada.
 
 Las claves `lmk1.…` anteriores siguen habilitando el inventario. Una clave personal `lmkp1.…` puede conectar en un solo paso el inventario autorizado y el panel del usuario que la generó.
 
@@ -82,6 +82,8 @@ configurar endpoints, headers ni secretos de firma.
 - Añade el formulario público `[lumark_lead_form]` y su configuración en la sección Formularios.
 - Rediseña el catálogo y la ficha: buscador, filtros, orden, paginación, propiedades relacionadas y diseño para teléfono.
 - Nueva paleta «Arveo · negro y dorado», usada por defecto. Los colores personalizados se conservan.
+- Simplifica el menú de WordPress: de diez pestañas a cinco (Inicio, Panel CRM, Propiedades, Apariencia y Conexión).
+- Inicio guía la puesta en marcha y crea las páginas con un clic; sustituye al generador de shortcodes. Los shortcodes y configuraciones guardadas siguen funcionando.
 - Corrige el precio del catálogo, que salía multiplicado por cien, y el filtro por operación.
 - Requiere la versión del CRM publicada junto con este plugin.
 

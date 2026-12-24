@@ -126,7 +126,7 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
   it("publica el shortcode del panel y la pestaña de acceso individual", () => {
     expect(panelShortcode).toContain("add_shortcode('lumark_panel'");
     expect(admin).toContain("'acceso' => 'Panel CRM'");
-    expect(admin).toContain("private function tab_acceso(): void");
+    expect(admin).toContain("Wppc_Shortcodes::instance()->panel()");
     expect(admin).toContain("[wppc_panel]");
   });
 

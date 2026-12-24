@@ -36,6 +36,13 @@ WhatsApp. Sin `WP_BASE_URL` solo corre US1. Para el navegador hace falta un Word
 2. Con su clave ve «Mis datos», sin Finanzas ni registros ajenos.
 3. En teléfono no hay desbordamiento y el menú navega.
 
+## US6 — El menú del plugin guía la puesta en marcha
+
+1. Inicio muestra los pasos listos y pendientes; «Crear página» deja un borrador y «Publicar» lo hace visible.
+2. Propiedades busca sin acentos. Apariencia guarda colores, información visible y WhatsApp juntos.
+3. Un permiso apagado en Conexión bloquea su casilla en Apariencia y no borra lo elegido.
+4. Las direcciones de las pestañas anteriores abren la sección que las sustituye. Todo cabe en teléfono.
+
 ## US4 — Los botones y el formulario guardan en el CRM
 
 1. Desde el panel se crean un prospecto, una tarea y una oferta, y aparecen al volver a cargar la sección.

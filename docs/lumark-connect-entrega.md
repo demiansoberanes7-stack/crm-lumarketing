@@ -8,7 +8,7 @@ Nombre visible actual del plugin: **WordPress Connect**. Se conservan el slug `l
 
 ## 1. Resumen ejecutivo
 
-Se implementó la integración completa entre Lumark CRM y WordPress: modelo de datos con migración, API REST (lectura de inventario y, con permiso, altas), módulo de administración en el CRM con dashboard multisesión, asistente de vinculación de 9 pasos, administración de credenciales, permisos coordinados, control de publicación, webhooks firmados con idempotencia, documentación y auditoría; y un plugin de WordPress instalable con 12 pestañas, mapeo de campos, diseño, shortcodes y receptor de webhooks.
+Se implementó la integración completa entre Lumark CRM y WordPress: modelo de datos con migración, API REST (lectura de inventario y, con permiso, altas), módulo de administración en el CRM con dashboard multisesión, asistente de vinculación de 9 pasos, administración de credenciales, permisos coordinados, control de publicación, webhooks firmados con idempotencia, documentación y auditoría; y un plugin de WordPress instalable con 5 secciones, mapeo de campos, diseño, shortcodes y receptor de webhooks.
 
 **Resultado de pruebas en vivo:** 12/12 comprobaciones E2E aprobadas contra PostgreSQL local y el CRM corriendo en `http://localhost:3100`, incluyendo inventario real (1 propiedad `inmueble`), firma HMAC, deduplicación y revocación.
 
@@ -18,8 +18,8 @@ Se implementó la integración completa entre Lumark CRM y WordPress: modelo de 
 
 ```
 WordPress (plugin lumark-connect)
-  ├─ Admin 12 pestañas (dashboard, API, endpoints, permisos, webhooks,
-  │   inventario, mapeo, diseño, shortcodes, sincronización, docs, logs)
+  ├─ Admin 5 secciones (inicio, Panel CRM, propiedades,
+  │   apariencia, conexión)
   ├─ Cliente HTTP nativo (wp_remote_get) — solo GET
   ├─ Permisos: intersección local de lo concedido por el CRM
   ├─ Shortcodes [lumark_inventory], [lumark_property]
@@ -50,9 +50,9 @@ PostgreSQL (migración 0101_lumark_connect)
 - Documentación API y centro de actividad en la misma pantalla.
 
 ### Plugin WordPress
-- Menu lateral "Lumark Connect" y 12 pestañas funcionales.
+- Menú lateral «Panel CRM» con 5 secciones: Inicio, Panel CRM, Propiedades, Apariencia y Conexión.
 - Configuración multi-entorno sin tocar código: URL base, ID, credenciales, headers, timeout, frecuencia, secreto y estado.
-- Botones reales: guardar, probar conexión (actualiza permisos concedidos), verificar endpoints, sincronizar, desconectar, rotar, copiar URL y generar shortcode.
+- Botones reales: guardar, probar conexión (actualiza permisos concedidos), verificar endpoints, sincronizar, desconectar, y crear y publicar las páginas del catálogo, el formulario y el panel.
 - Permisos: jamás activa edición/borrado; las altas dependen del interruptor del CRM; respeta lo concedido por el CRM.
 - Mapeo: campos públicos, etiquetas, orden, formatos, alternativas, tarjetas vs fichas. Obstruye campos privados (costos, comisiones, propietarios, documentos).
 - Diseño: colores, fuentes, tamaños, botones, bordes, sombras, columnas, proporción, CSS propio y vista previa; CSS con prefijo `lumark-` para evitar conflictos.
@@ -147,9 +147,8 @@ Eventos: `propiedad.creada|actualizada|eliminada`, `precio.cambiado`, `disponibi
 2. En CRM: Configuración → Integraciones → Lumark Connect → Crear integración.
 3. Descargar el ZIP desde el CRM o copiar `public/plugin/lumark-connect.zip`.
 4. WordPress: Plugins → Añadir nuevo → Subir plugin → Instalar y activar.
-5. Lumark Connect → Conexión API: pegar URL base del CRM, ID, API Key y API Secret → Probar conexión.
-6. Permisos: activar solo los concedidos. Webhooks: copiar URL de recepción y registrarla en el CRM.
-7. Generar shortcode y pegarlo en una página.
+5. Panel CRM: pegar la clave de conexión → Conectar. Los permisos y los avisos se configuran solos.
+6. Inicio: «Crear página» en el catálogo y el formulario, revisar y publicar.
 
 ## 13. Estado del repositorio y rollback
 
