@@ -1,6 +1,7 @@
 import { apiError, withPermission } from "@/lib/api";
 import { deleteProductImage } from "@/server/catalog/images";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { canEditProduct } from "@/server/catalog/service";
 import { getDb, schema } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
 import { scoped } from "@/lib/db/tenant";
@@ -19,7 +20,7 @@ type _Params = { params: Promise<{ imageId: string }> };
 export const DELETE = withPermission("catalog:access", async (session, _req: Request, { params }: _Params) => {
   const { imageId } = await params;
   if (!canManageTeam(session.role)) {
-    const [image] = await getDb().select({ assignedUserId: schema.catalogProduct.assignedUserId })
+    const [image] = await getDb().select({ assignedUserId: schema.catalogProduct.assignedUserId, createdBy: schema.catalogProduct.createdBy })
       .from(schema.productImage)
       .innerJoin(schema.catalogProduct, and(
         eq(schema.catalogProduct.id, schema.productImage.productId),
@@ -27,7 +28,7 @@ export const DELETE = withPermission("catalog:access", async (session, _req: Req
       ))
       .where(scoped(schema.productImage.organizationId, session.organizationId, eq(schema.productImage.id, imageId)))
       .limit(1);
-    if (!image || image.assignedUserId !== session.userId) {
+    if (!image || !canEditProduct(session, image)) {
       return apiError(404, "not_found", "Imagen no encontrada.");
     }
   }

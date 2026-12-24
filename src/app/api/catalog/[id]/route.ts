@@ -18,7 +18,7 @@ import {
   primaryImagesByProducts,
   removeProductImageFilesByPath,
 } from "@/server/catalog/images";
-import { getCatalogProduct, getSupplierName, updateCatalogProduct } from "@/server/catalog/service";
+import { canEditProduct, getCatalogProduct, getSupplierName, updateCatalogProduct } from "@/server/catalog/service";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { validateProjectMember } from "@/server/projects/members";
 
@@ -76,7 +76,7 @@ export const PATCH = withPermission("catalog:access", async (session, req: Reque
   if (!current || (!canManageTeam(session.role) && current.assignedUserId !== null && current.assignedUserId !== session.userId)) {
     return apiError(404, "not_found", "Producto no encontrado");
   }
-  if (!canManageTeam(session.role) && current.assignedUserId !== session.userId) {
+  if (!canEditProduct(session, current)) {
     return apiError(403, "forbidden", "Este producto no está asignado a ti; solo administración puede cambiarlo.");
   }
   if (!canManageTeam(session.role) && body.data.assignedUserId !== undefined && body.data.assignedUserId !== session.userId) {

@@ -715,6 +715,22 @@ export function CatalogClient({
     setShowNew(true);
   }
 
+  /** null = subida; si no, el motivo (vacío cuando el servidor no lo dio). */
+  async function uploadPendingImage(productId: string, file: File): Promise<string | null> {
+    try {
+      const imageForm = new FormData();
+      const uploadFile = await optimizeProductImage(file);
+      imageForm.set("file", uploadFile);
+      imageForm.set("ficha", await createFichaVariant(uploadFile));
+      const response = await fetch(`/api/catalog/${productId}/images`, { method: "POST", body: imageForm });
+      if (response.ok) return null;
+      const data = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+      return data?.error?.message ?? "";
+    } catch {
+      return "Revisa tu conexión y el formato de la foto.";
+    }
+  }
+
   async function saveProduct(draft = false) {
     const precio = parseAmountInput(form.precio);
     if (!draft && !form.name.trim()) {
@@ -747,7 +763,8 @@ export function CatalogClient({
           shortDescription: form.shortDescription || null,
           stock: stockPayload(form.stock),
           supplierId: form.supplierId || null,
-          assignedUserId: form.asesorId || null,
+          // Un asesor no elige responsable: el servidor deja la ficha a su nombre.
+          ...(isAdmin ? { assignedUserId: form.asesorId || null } : {}),
           ...(isAdmin ? { commissionRateBps: form.tipo === "inmueble" ? commissionRateBpsOf(form.comision) : 0 } : {}),
         }),
       });
@@ -763,22 +780,15 @@ export function CatalogClient({
         return;
       }
       if (pendingImages.length > 0) {
-        for (const file of pendingImages) {
-          const imageForm = new FormData();
-          const uploadFile = await optimizeProductImage(file);
-          imageForm.set("file", uploadFile);
-          imageForm.set("ficha", await createFichaVariant(uploadFile));
-          const imageResponse = await fetch(`/api/catalog/${productId}/images`, {
-            method: "POST",
-            body: imageForm,
-          }).catch(() => null);
-          if (!imageResponse?.ok) {
-            const imageData = await imageResponse?.json().catch(() => null) as { error?: { message?: string } } | null;
+        for (const [index, file] of pendingImages.entries()) {
+          const failure = await uploadPendingImage(productId, file);
+          if (failure !== null) {
             setEditingId(productId);
-            setPendingImages([]);
+            // Las que faltan se conservan: al volver a guardar se reintentan.
+            setPendingImages(pendingImages.slice(index));
             setFormStep("multimedia");
             await refetch();
-            setFormError(imageData?.error?.message ?? `La ficha se guardó, pero no se pudo subir «${file.name}».`);
+            setFormError(`La ficha se guardó, pero «${file.name}» no se pudo subir. ${failure}`.trim());
             return;
           }
         }
@@ -1473,7 +1483,7 @@ export function CatalogClient({
                       </section>
                     )}
                     <section className="form-dialog-section space-y-2">
-                      <h4 className="form-dialog-section-title">Descripción comercial</h4>
+                      <h4 className="form-dialog-section-title">Información adicional</h4>
                       <Label htmlFor="prod-description">Descripción del anuncio</Label>
                       <LimitedTextarea id="prod-description" limit={PDF_TEXT_LIMITS.productDescription} rows={5} placeholder="Describe la propiedad y lo que la hace destacar." value={form.descripcion} onChange={(e) => setForm((f) => ({ ...f, descripcion: e.target.value }))} />
                     </section>
@@ -1531,20 +1541,21 @@ export function CatalogClient({
                               event.target.value = "";
                             }}
                           />
-                          {pendingImages.length > 0 && (
-                            <ul className="grid gap-2 rounded-xl border bg-card p-3 text-xs sm:grid-cols-2">
-                              {pendingImages.map((file, index) => (
-                                <li key={`${file.name}-${file.size}-${index}`} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-subtle px-3 py-2">
-                                  <span className="min-w-0 truncate">{file.name}</span>
-                                  <button type="button" className="shrink-0 rounded-full px-2 py-1 text-muted-foreground hover:bg-danger-tint hover:text-danger-text" aria-label={`Quitar ${file.name}`} onClick={() => setPendingImages((current) => current.filter((_, i) => i !== index))}>
-                                    ×
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
                         </div>
                       )}
+                      {pendingImages.length > 0 && (<>
+                        {editingId && <p role="status" className="text-xs text-warning-text">Estas fotos aún no se suben. Al guardar se vuelven a intentar.</p>}
+                        <ul className="grid gap-2 rounded-xl border bg-card p-3 text-xs sm:grid-cols-2">
+                          {pendingImages.map((file, index) => (
+                            <li key={`${file.name}-${file.size}-${index}`} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-subtle px-3 py-2">
+                              <span className="min-w-0 truncate">{file.name}</span>
+                              <button type="button" className="shrink-0 rounded-full px-2 py-1 text-muted-foreground hover:bg-danger-tint hover:text-danger-text" aria-label={`Quitar ${file.name}`} onClick={() => setPendingImages((current) => current.filter((_, i) => i !== index))}>
+                                ×
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </>)}
                     </section>
                   </>
                 )}

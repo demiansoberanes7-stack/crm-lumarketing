@@ -1,0 +1,122 @@
+/**
+ * E2E de la captura de propiedades con una cuenta de miembro: la ficha queda a
+ * su nombre, las fotos suben con ella y, si una falla, no se pierde.
+ *
+ * La app debe correr en localhost con ALLOW_SIGNUP=true.
+ * SHOTS=<carpeta> guarda capturas.
+ */
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+
+const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
+if (!["localhost", "127.0.0.1", "::1"].includes(new URL(BASE).hostname)) throw new Error("e2e-captura-propiedad solo puede ejecutarse contra localhost");
+const SHOTS = process.env.SHOTS;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  console.log(`${ok ? "OK  " : "FAIL"} ${name}${ok ? "" : ` → ${JSON.stringify(detail)?.slice(0, 400)}`}`);
+  if (!ok) failures += 1;
+};
+const run = Date.now().toString(36);
+const PASSWORD = "password-e2e-123";
+const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
+async function session(viewport) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 });
+  context.setDefaultTimeout(20_000);
+  await context.route("**/api/events*", (route) => route.abort());
+  const api = async (path, method = "GET", data) => {
+    const res = await context.request.fetch(BASE + path, { method, headers: { origin: BASE }, ...(data ? { data } : {}) });
+    return { status: res.status(), json: await res.json().catch(() => null) };
+  };
+  return { context, api };
+}
+const must = (label, res) => {
+  if (res.status >= 400) throw new Error(`${label}: ${res.status} ${JSON.stringify(res.json)}`);
+  return res.json;
+};
+
+const owner = await session({ width: 1440, height: 1000 });
+must("alta", await owner.api("/api/auth/sign-up/email", "POST", { email: `duena-${run}@e2e.test`, password: PASSWORD, name: "Dueña" }));
+must("negocio", await owner.api("/api/auth/organization", "POST", { name: `Captura ${run}` }));
+for (const name of ["maria", "pedro"]) {
+  must(name, await owner.api("/api/settings/team", "POST", { name, email: `${name}-${run}@e2e.test`, password: PASSWORD, role: "member" }));
+}
+const members = must("miembros", await owner.api("/api/members")).members;
+const idOf = (name) => members.find((member) => member.email === `${name}-${run}@e2e.test`).userId;
+const phone = { width: 390, height: 844 };
+const maria = await session(phone);
+const pedro = await session(phone);
+must("maria", await maria.api("/api/auth/sign-in/email", "POST", { email: `maria-${run}@e2e.test`, password: PASSWORD }));
+must("pedro", await pedro.api("/api/auth/sign-in/email", "POST", { email: `pedro-${run}@e2e.test`, password: PASSWORD }));
+const listed = async (who, name) => must("lista", await who.api("/api/catalog")).products.find((product) => product.name === name);
+
+const page = await maria.context.newPage();
+const pageErrors = [];
+page.on("pageerror", (error) => pageErrors.push(error.message));
+const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+const photo = async (color) => Buffer.from(await page.evaluate((fill) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 800; canvas.height = 600;
+  const context = canvas.getContext("2d");
+  context.fillStyle = fill; context.fillRect(0, 0, 800, 600);
+  return canvas.toDataURL("image/jpeg").split(",")[1];
+}, color), "base64");
+
+await page.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
+const dialog = page.getByRole("dialog", { name: /^(Agregar|Editar) propiedad$/ });
+const next = () => dialog.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+// ── Alta con fotos desde una cuenta de miembro, con una foto que falla ──
+const titulo = "CASA EN VENTA | CAMINO VERDE, TIJUANA";
+await page.getByRole("button", { name: "AGREGAR A CATALOGO" }).click();
+await dialog.getByLabel("Ciudad").fill("Tijuana");
+await dialog.getByLabel("Colonia / fraccionamiento").fill("Camino Verde");
+await dialog.getByLabel("Tipo de propiedad", { exact: true }).selectOption("Casa");
+await dialog.getByLabel("Precio *").fill("1500000");
+await next();
+await dialog.getByRole("heading", { name: "Información adicional" }).waitFor();
+check("ya no dice «Descripción comercial»", await dialog.getByText("Descripción comercial").count() === 0);
+await next();
+await dialog.locator('input[type="file"]').setInputFiles([
+  { name: "fachada.jpg", mimeType: "image/jpeg", buffer: await photo("#a33") },
+  { name: "sala.jpg", mimeType: "image/jpeg", buffer: await photo("#3a3") },
+  { name: "patio.jpg", mimeType: "image/jpeg", buffer: await photo("#33a") },
+]);
+await dialog.getByText("patio.jpg").waitFor();
+await next();
+let uploads = 0;
+await page.route("**/api/catalog/*/images", (route) =>
+  route.request().method() === "POST" && ++uploads === 2 ? route.abort() : route.fallback());
+await dialog.getByRole("button", { name: "Guardar propiedad" }).click();
+await dialog.getByRole("alert").filter({ hasText: "sala.jpg" }).waitFor();
+check("la foto que falló y la que faltaba siguen en el formulario",
+  await dialog.getByText("sala.jpg", { exact: true }).isVisible() && await dialog.getByText("patio.jpg", { exact: true }).isVisible() && await dialog.getByText("fachada.jpg", { exact: true }).count() === 0);
+await dialog.getByText("Estas fotos aún no se suben").scrollIntoViewIfNeeded();
+await shot("foto-por-reintentar");
+await page.unroute("**/api/catalog/*/images");
+await next();
+await dialog.getByRole("button", { name: "Guardar cambios" }).click();
+await dialog.waitFor({ state: "hidden" });
+const casa = await listed(maria, titulo);
+check("la propiedad queda a nombre de quien la captura", casa?.assignedUserId === idOf("maria"), casa);
+check("suben las tres fotos sin duplicar la ficha", casa?.images.length === 3 && must("lista", await maria.api("/api/catalog")).products.length === 1, casa?.images);
+check("otro miembro no la ve", !(await listed(pedro, titulo)));
+
+// ── Las que ya se habían guardado sin asesor ──
+must("quitar asesor", await owner.api(`/api/catalog/${casa.id}`, "PATCH", { assignedUserId: null }));
+const images = await maria.api(`/api/catalog/${casa.id}/images`);
+check("quien la capturó sigue viendo sus fotos sin asesor", images.json?.images?.length === 3, images);
+const form = { file: { name: "extra.jpg", mimeType: "image/jpeg", buffer: await photo("#aa3") } };
+const post = (who) => who.context.request.post(`${BASE}/api/catalog/${casa.id}/images`, { headers: { origin: BASE }, multipart: form });
+check("quien la capturó puede añadirle fotos", (await post(maria)).status() === 201);
+check("quien la capturó puede editarla", (await maria.api(`/api/catalog/${casa.id}`, "PATCH", { description: "Lista" })).status === 200);
+check("otro miembro ve las fotos pero no las cambia", (await pedro.api(`/api/catalog/${casa.id}/images`)).status === 200 && (await post(pedro)).status() === 403);
+check("otro miembro no cambia el precio", (await pedro.api(`/api/catalog/${casa.id}`, "PATCH", { price: 1 })).status === 403);
+const ajena = must("alta a nombre ajeno", await maria.api("/api/catalog", "POST", { name: "Otra", tipo: "inmueble", price: 1, assignedUserId: idOf("pedro") })).product.id;
+check("un miembro solo captura a su nombre", (await listed(maria, "Otra"))?.id === ajena);
+
+check("sin errores de JavaScript", pageErrors.length === 0, pageErrors);
+await browser.close();
+console.log(failures ? `\n${failures} fallas` : "\nTodo en verde");
+process.exit(failures ? 1 : 0);
