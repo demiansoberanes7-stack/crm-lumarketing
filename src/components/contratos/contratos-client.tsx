@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileSignature, Save, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
+import { contractFieldsFromContact, type ContractContact } from "@/lib/contract-client-data";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { camposPendientes, camposPendientesColaboracion, renderContratoColaboracion, renderContratoCorretaje, SECCIONES_CONTRATO, type CampoContrato } from "@/server/contratos/plantilla-corretaje";
 
@@ -13,17 +14,11 @@ type Contacto = {
   id: string;
   name: string;
   phone: string | null;
-  notes: string | null;
-  rfc?: string | null;
-  address?: string | null;
-  birthDate?: string | null;
-  birthPlace?: string | null;
-  occupation?: string | null;
-  maritalStatus?: string | null;
 };
 
 type ContratoGuardado = {
   id: string;
+  contactId: string | null;
   title: string;
   template: string;
   campos: Record<string, string>;
@@ -41,7 +36,7 @@ type Empresa = {
 
 type PaperSize = "letter" | "oficio" | "a4";
 type ExportFormat = "pdf" | "docx";
-type PendingExport = { campos: Record<string, string>; nombre: string; tipo: "corretaje" | "colaboracion" };
+type PendingExport = { contactId: string | null; campos: Record<string, string>; nombre: string; tipo: "corretaje" | "colaboracion" };
 
 const PAPER_CHOICES: { id: PaperSize; label: string; dimensions: string }[] = [
   { id: "letter", label: "Carta", dimensions: "21.59 × 27.94 cm" },
@@ -210,6 +205,9 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
   const [descargando, setDescargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [contactoId, setContactoId] = useState<string | null>(null);
+  const [contratoCargado, setContratoCargado] = useState(false);
+  const [errorCliente, setErrorCliente] = useState<string | null>(null);
+  const seleccion = useRef(0);
   const [guardados, setGuardados] = useState<ContratoGuardado[]>([]);
   const [plantilla, setPlantilla] = useState<"corretaje" | "colaboracion">("corretaje");
   const [formato, setFormato] = useState<ExportFormat>("pdf");
@@ -249,22 +247,34 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
     setForm((actual) => ({ ...actual, [campo]: valor }));
   }
 
-  function elegirContacto(contacto: Contacto) {
-    const notas = contacto.notes ?? "";
-    const rfc = contacto.rfc || notas.match(/\bRFC[:\s]*([A-ZÑ&0-9]{12,13})\b/i)?.[1] || "";
-    const direccion = contacto.address || notas.split(/\n/).find((linea) => /direcci[oó]n|domicilio/i.test(linea))?.replace(/^[^:：-]*[：:-]\s*/, "") || "";
-    setContactoId(contacto.id);
-    setForm((actual) => ({
-      ...actual,
-      contratante: contacto.name,
-      telefono: contacto.phone ?? "",
-      rfcContratante: rfc,
-      direccion,
-      nacimiento: contacto.birthDate ?? "",
-      lugarNacimiento: contacto.birthPlace ?? "",
-      ocupacion: contacto.occupation ?? "",
-      estadoCivil: contacto.maritalStatus ?? "",
-    }));
+  /** Pide la ficha al momento: la lista pudo cargarse antes de editar al cliente. */
+  async function elegirContacto(id: string) {
+    const turno = ++seleccion.current;
+    setMensaje(null);
+    setErrorCliente(null);
+    const contacto = await fetch(`/api/contacts/${id}`)
+      .then((r) => r.ok ? r.json() as Promise<{ contact: ContractContact }> : null)
+      .then((d) => d?.contact ?? null)
+      .catch(() => null);
+    if (turno !== seleccion.current) return;
+    if (!contacto) {
+      setErrorCliente("No se pudieron cargar los datos del cliente. El contrato no cambió; inténtalo de nuevo.");
+      return;
+    }
+    const datos = contractFieldsFromContact(contacto);
+    // Al cambiar de cliente no queda nada del anterior. Lo ya escrito solo se
+    // conserva si es el mismo cliente o si el contrato estaba en blanco.
+    const conservar = contactoId === id || (contactoId === null && !contratoCargado);
+    setForm((actual) => {
+      const siguiente = { ...actual };
+      for (const [clave, valor] of Object.entries(datos)) {
+        const campo = CLAVE_FORMULARIO[clave];
+        if (campo && (valor || !conservar)) siguiente[campo] = valor;
+      }
+      return siguiente;
+    });
+    setContactoId(id);
+    setContratoCargado(false);
     setMensaje(`Datos de ${contacto.name} cargados en el contrato.`);
   }
 
@@ -286,6 +296,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
     valores: Record<string, string>,
     nombre: string,
     tipo: "corretaje" | "colaboracion",
+    contactId: string | null,
     paper: PaperSize = "letter"
   ) {
     setDescargando(true);
@@ -294,7 +305,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
       const res = await fetch(output === "pdf" ? "/api/contratos/pdf" : "/api/contratos/docx", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ campos: valores, nombre, template: tipo, contactId: contactoId, ...(output === "pdf" ? { paperSize: paper } : {}) }),
+        body: JSON.stringify({ campos: valores, nombre, template: tipo, contactId, ...(output === "pdf" ? { paperSize: paper } : {}) }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null) as { error?: { message?: string } } | null;
@@ -315,14 +326,14 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
     }
   }
 
-  function solicitarDescarga(valores: Record<string, string>, nombre: string, tipo: "corretaje" | "colaboracion" = plantilla, output: ExportFormat = formato) {
-    const pending = { campos: valores, nombre, tipo };
+  function solicitarDescarga(valores: Record<string, string>, nombre: string, tipo: "corretaje" | "colaboracion" = plantilla, output: ExportFormat = formato, contactId: string | null = contactoId) {
+    const pending = { contactId, campos: valores, nombre, tipo };
     if (output === "pdf") {
       setPendingExport(pending);
       setPaperModalOpen(true);
       return;
     }
-    void descargarArchivo("docx", valores, nombre, tipo, "letter");
+    void descargarArchivo("docx", valores, nombre, tipo, contactId, "letter");
   }
 
   function generarPdf() {
@@ -331,7 +342,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
     const pending = pendingExport;
     setPaperModalOpen(false);
     setPendingExport(null);
-    void descargarArchivo("pdf", pending.campos, pending.nombre, pending.tipo, paperSize);
+    void descargarArchivo("pdf", pending.campos, pending.nombre, pending.tipo, pending.contactId, paperSize);
   }
 
   function descargar() {
@@ -363,9 +374,21 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
   }
 
   function cargar(contrato: ContratoGuardado) {
+    seleccion.current += 1;
+    setErrorCliente(null);
+    setContactoId(contrato.contactId);
+    setContratoCargado(true);
     setPlantilla(contrato.template === "colaboracion" ? "colaboracion" : "corretaje");
     setForm((actual) => {
-      const siguiente = { ...actual };
+      // Solo se conservan los datos del negocio: lo demás es del contrato que se abre.
+      const siguiente: Formulario = {
+        ...VACIO,
+        contratista: actual.contratista,
+        rfcContratista: actual.rfcContratista,
+        representanteCorredora: actual.representanteCorredora,
+        domicilioCorredora: actual.domicilioCorredora,
+        telefonosCorredora: actual.telefonosCorredora,
+      };
       for (const [clave, campo] of Object.entries(CLAVE_FORMULARIO)) {
         if (contrato.campos[clave] !== undefined) {
           let stored = contrato.campos[clave] ?? "";
@@ -406,7 +429,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
             ? <Input type="date" value={valor} onChange={(event) => cambiar(event.target.value)} />
             : <LimitedInput limit={limiteDe(clave)} value={valor} onChange={(event) => cambiar(event.target.value)} />}
         <span className="block text-[10px] text-text-3">
-          {campo.origen === "cliente" ? "Se llena con los datos del cliente" : campo.origen === "negocio" ? "Datos del negocio" : "Dato del contrato"}
+          {campo.origen === "negocio" ? "Datos del negocio" : "Se llena con los datos del cliente"}
         </span>
       </label>
     );
@@ -437,6 +460,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
         </div>
       </header>
 
+      {errorCliente && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{errorCliente}</p>}
       {mensaje && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-2 text-sm text-success-text">{mensaje}</p>}
 
       <div role="status" className={`rounded-md border p-3 text-sm ${pendientes.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
@@ -462,8 +486,8 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
                     <p className="text-xs text-muted-foreground">{new Date(contrato.createdAt).toLocaleString()} · {contrato.template}</p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => cargar(contrato)}>Cargar</Button>
-                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "pdf")}><Download className="h-4 w-4" /> PDF</Button>
-                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "docx")}><Download className="h-4 w-4" /> Word</Button>
+                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "pdf", contrato.contactId)}><Download className="h-4 w-4" /> PDF</Button>
+                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "docx", contrato.contactId)}><Download className="h-4 w-4" /> Word</Button>
                   <Button size="sm" variant="destructive" onClick={() => void eliminar(contrato.id)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
@@ -483,7 +507,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
               <Input aria-label="Buscar cliente" placeholder="Buscar cliente…" value={busqueda} onChange={(event) => setBusqueda(event.target.value)} />
               <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-1">
                 {filtrados.slice(0, 30).map((contacto) => (
-                  <button key={contacto.id} type="button" onClick={() => elegirContacto(contacto)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent">
+                  <button key={contacto.id} type="button" onClick={() => void elegirContacto(contacto.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent">
                     <UserRound className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <span className="truncate">{contacto.name}</span>
                     <span className="ml-auto truncate text-xs text-muted-foreground">{contacto.phone ?? ""}</span>

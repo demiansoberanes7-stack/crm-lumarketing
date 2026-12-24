@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contractDataSchema } from "@/lib/contract-client-data";
 import { apiError, parseBody, withPermission } from "@/lib/api";
 import {
   deleteContact,
@@ -66,6 +67,7 @@ const patchSchema = z.object({
   birthPlace: z.string().trim().max(120).nullable().optional(),
   occupation: z.string().trim().max(120).nullable().optional(),
   maritalStatus: z.string().trim().max(30).nullable().optional(),
+  contractData: contractDataSchema.optional(),
   archived: z.boolean().optional(),
   ficha: z.record(z.string(), z.unknown()).optional(),
   medium: z.unknown().optional(),

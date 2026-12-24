@@ -13,6 +13,7 @@ import { effectiveSource } from "@/server/contact-source";
 import { validateProjectMember } from "@/server/projects/members";
 import { ensureReadSchema } from "@/server/read-schema";
 import { firstPipelineStage } from "@/server/leads/pipeline";
+import type { ContractData } from "@/lib/contract-client-data";
 import type { ContactType } from "@/lib/contact-type-labels";
 import { pipelineForContactType } from "@/server/leads/contact-type";
 import type { FichaDto, PriorityValue } from "@/lib/types";
@@ -37,6 +38,7 @@ export function serializeContact(
     birthPlace: c.birthPlace,
     occupation: c.occupation,
     maritalStatus: c.maritalStatus,
+    contractData: c.contractData ?? {},
     channel: c.channel,
     estado: c.customerSince ? ("cliente" as const) : ("prospecto" as const),
     tipo: c.contactType === "cliente" ? ("cliente" as const) : ("prospecto" as const),
@@ -353,6 +355,8 @@ export type UpdateContactInput = {
   birthPlace?: string | null;
   occupation?: string | null;
   maritalStatus?: string | null;
+  /** Reemplaza todos los datos de operación y firma del contrato. */
+  contractData?: ContractData;
   archived?: boolean;
   ficha?: Record<string, unknown>;
   medium?: unknown;
@@ -477,6 +481,7 @@ export async function updateContact(
   if (input.birthPlace !== undefined) set.birthPlace = input.birthPlace || null;
   if (input.occupation !== undefined) set.occupation = input.occupation || null;
   if (input.maritalStatus !== undefined) set.maritalStatus = input.maritalStatus || null;
+  if (input.contractData !== undefined) set.contractData = input.contractData;
   if (input.archived !== undefined) {
     set.archivedAt = input.archived ? new Date() : null;
   }
