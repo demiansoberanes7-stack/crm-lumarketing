@@ -10,7 +10,7 @@ describe("detalle de citas desde el calendario", () => {
     const client = read("src", "components", "bookings", "bookings-client.tsx");
     const detail = read("src", "components", "agenda", "booking-detail.tsx");
     expect(client).toContain('role="dialog"');
-    expect(client).toContain("onDelete={deleteSelectedBooking}");
+    expect(client).toContain("onDelete={() => deleteBookingById(selected.id)}");
     // Cada dato se edita en su renglón y viaja solo: sin formulario repetido.
     expect(detail).not.toContain("Guardar cambios");
     expect(detail).toContain("<EditableField");
