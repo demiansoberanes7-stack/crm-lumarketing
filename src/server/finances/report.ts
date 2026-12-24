@@ -32,8 +32,10 @@ export async function financialReport(organizationId: string, period: { from: Da
       .leftJoin(schema.contact, and(eq(schema.contact.id, schema.charge.contactId), eq(schema.contact.organizationId, organizationId)))
       .leftJoin(schema.supplier, and(eq(schema.supplier.id, schema.charge.supplierId), eq(schema.supplier.organizationId, organizationId)))
       .where(scoped(schema.charge.organizationId, organizationId));
+    // El abono a una cuenta no repite quién paga: lo dice la cuenta.
+    const chargeParty = new Map(charges.map((c) => [c.id, c.contactName]));
     const ingresos = payments.reduce((total, p) => total + p.monto, 0);
     const egresos = expenses.reduce((total, p) => total + p.monto, 0);
-    return { balance: { ingresos, egresos, balance: ingresos - egresos, periodo: period }, pagosRecientes: payments, gastosRecientes: expenses, cuentasPorCobrar: charges.filter((c) => c.status !== "cancelado" && c.totalAmount > c.paidAmount) };
+    return { balance: { ingresos, egresos, balance: ingresos - egresos, periodo: period }, pagosRecientes: payments.map((p) => ({ ...p, contactName: p.contactName ?? chargeParty.get(p.chargeId ?? "") ?? null })), gastosRecientes: expenses, cuentasPorCobrar: charges.filter((c) => c.status !== "cancelado" && c.totalAmount > c.paidAmount) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }

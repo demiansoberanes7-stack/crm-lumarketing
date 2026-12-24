@@ -106,6 +106,19 @@ for (const path of ["/api/commercial", "/api/commercial/campaigns", "/api/commer
 res = await maria("/api/email/stats");
 check("el contador de correo no falla ni cuenta para el asesor", res.status === 200 && res.json.unread === 0, res);
 
+res = await maria("/api/contacts", "POST", { name: "Repetido", phone: "6641230002" });
+check("un teléfono de otro asesor se rechaza sin decir de quién es", res.status === 409 && !res.text.includes("Rogelio") && !res.text.includes(ajeno), res.text);
+res = await owner("/api/contacts", "POST", { name: "Repetido", phone: "6641230002" });
+check("la dueña sí ve de quién es el teléfono repetido", res.status === 409 && res.json.contact?.id === ajeno, res.text);
+
+// ── Borradores y abonos ──
+res = await owner("/api/catalog", "POST", { name: "Casa a medias", tipo: "inmueble", price: 0, estado: "borrador" });
+check("una propiedad se guarda como borrador", res.status === 201, res.text);
+const cuenta = must("cuenta por cobrar", await owner("/api/finances/receivables", "POST", { concept: "Apartado", contactId: ajeno, totalAmount: 90_000 })).id;
+must("abono", await owner("/api/charges", "POST", { chargeId: cuenta, monto: 10_000, metodo: "efectivo" }));
+res = await owner("/api/finances/balance");
+check("el abono a una cuenta dice quién pagó", res.json?.pagosRecientes?.[0]?.contactName === "AJENO Rogelio", res.text);
+
 // ── Lo que cambia ──
 const flujo = { id: `flow_${run}`, name: "Pirata", enabled: true, nodes: [{ id: "n1", type: "trigger", subtype: "message", label: "Inicio", x: 0, y: 0 }], edges: [] };
 for (const [label, path, method, data] of [
