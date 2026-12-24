@@ -29,7 +29,7 @@ describe("cabeceras del panel embebido", () => {
     // fijen la misma clave dejan el resultado a merced del orden interno del
     // servidor, que es exactamente el tipo de fallo que no se ve en local.
     const cacheRules = rules.filter((rule) => rule.source.startsWith("/advisor-web-template/"));
-    expect(cacheRules).toHaveLength(5);
+    expect(cacheRules).toHaveLength(6);
     for (const rule of cacheRules) {
       expect(rule.headers).toContainEqual({
         key: "Cache-Control",

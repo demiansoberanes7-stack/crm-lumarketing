@@ -9,7 +9,7 @@ consulta: un permiso nunca permite cruzar tenants.
 | Área | owner | admin | member |
 | --- | --- | --- | --- |
 | Expedientes, contactos, conversaciones | leer y escribir | leer y escribir | solo registros asignados |
-| Catálogo | leer y escribir | leer y escribir | leer; edita solo lo asignado a esa persona |
+| Catálogo | leer y escribir | leer y escribir | leer; edita lo asignado a esa persona y lo que capturó sin asesor |
 | Cotizaciones | leer y escribir | leer y escribir | solo las propias o de sus clientes |
 | Contratos, finanzas, gastos, cargos, broadcasts | leer y escribir | leer y escribir | sin acceso |
 | Balance y utilidad de cada expediente | leer y escribir | leer y escribir | sin acceso, tampoco en los expedientes propios |

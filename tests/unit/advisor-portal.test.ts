@@ -72,8 +72,8 @@ describe("advisor portal public links", () => {
     expect(template).toContain("catalogUrl");
     expect(template).toContain("snapshot.properties");
     expect(template).toContain("const advisorPhoto = snapshot.advisor?.photoUrl");
-    expect(template).toContain("hero.src = advisorPhoto");
-    expect(template).toContain("hero.src = 'assets/hero-person.png'");
+    expect(template).toContain("setImage(hero, advisorPhoto, heroFallback)");
+    expect(templateHtml).not.toContain("wa.link");
     expect(template).not.toContain("watsi-tab");
     expect(templateHtml).not.toContain("Propiedades</button>");
     expect(templateHtml).not.toContain("data-social-email");

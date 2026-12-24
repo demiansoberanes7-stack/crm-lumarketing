@@ -1,4 +1,5 @@
 import { asc, eq, ilike, isNull, or } from "drizzle-orm";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -10,6 +11,19 @@ type CatalogEstado = (typeof INVENTARIO_ESTADOS)[number];
 /** Vender, rentar, retirar o dejar en borrador archiva la ficha del inventario público. */
 export function availableForEstado(estado: CatalogEstado): boolean {
   return !(["vendido", "rentado", "retirado", "borrador"] as readonly string[]).includes(estado);
+}
+
+/**
+ * ¿Puede esta persona editar la ficha y sus fotos? Un asesor, las que tiene
+ * asignadas y las que él capturó y siguen sin asesor.
+ */
+export function canEditProduct(
+  session: { role: string; userId: string },
+  product: { assignedUserId: string | null; createdBy: string | null }
+): boolean {
+  return canManageTeam(session.role)
+    || product.assignedUserId === session.userId
+    || (product.assignedUserId === null && product.createdBy === session.userId);
 }
 
 /**
