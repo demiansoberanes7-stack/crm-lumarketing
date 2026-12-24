@@ -10,6 +10,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { sanitizeHeaderValue } from "@/lib/email-format";
+import { createImapClient, createSmtpTransport } from "@/server/email/mail-host";
 
 
 export type EmailAccountInput = {
@@ -151,19 +152,9 @@ export async function syncInbox(organizationId: string, accountId: string): Prom
   const creds = await getEmailAccountCredentials(organizationId, accountId);
   if (!creds) throw new EmailAccountUnavailableError(CUENTA_MUDA);
 
-  const { ImapFlow } = await import("imapflow");
   const { simpleParser } = await import("mailparser");
 
-  const client = new ImapFlow({
-    host: creds.imapHost,
-    port: creds.imapPort,
-    secure: creds.imapSecure,
-    auth: { user: creds.imapUser, pass: creds.imapPassword },
-    logger: false,
-    connectionTimeout: 15000,
-    greetingTimeout: 15000,
-    socketTimeout: 20000,
-  });
+  const client = await createImapClient(creds);
 
   let synced = 0;
 
@@ -284,18 +275,7 @@ export async function sendEmail(
   const creds = await getEmailAccountCredentials(organizationId, accountId);
   if (!creds) throw new EmailAccountUnavailableError(CUENTA_MUDA);
 
-  const nodemailer = await import("nodemailer");
-
-  const transporter = nodemailer.createTransport({
-    host: creds.smtpHost,
-    port: creds.smtpPort,
-    secure: creds.smtpSecure,
-    requireTLS: !creds.smtpSecure,
-    connectionTimeout: 15000,
-    greetingTimeout: 15000,
-    socketTimeout: 20000,
-    auth: { user: creds.smtpUser, pass: creds.smtpPassword },
-  });
+  const transporter = await createSmtpTransport(creds);
 
   // Asunto y nombre visible viajan como cabeceras: un CRLF permite añadir un
   // `Bcc:` y desviar el correo. Se limpian aquí, en el único punto por el que

@@ -17,11 +17,13 @@ hacer si no.
 
 ## Después de unir
 
-`https://<tu-crm>/api/health` debe mostrar:
+Abre `https://<tu-crm>/api/health` en el navegador donde entraste al CRM como
+propietario de la instancia. Debe mostrar:
 
 - `ok: true` y `workers.ok: true`.
 - `builtAt` con la hora de esta publicación. `commit` aparece si el servidor
-  donde se construye conoce git; si falta, usa `builtAt`.
+  donde se construye conoce git; si falta, usa `builtAt`. Sin esa sesión la
+  dirección solo dice `ok` y `workers`: la versión instalada no es pública.
 
 `workers.stopped` nombra las tareas internas que no arrancaron o llevan
 demasiado tiempo calladas (10 minutos los mensajes entrantes, 15 las demás de

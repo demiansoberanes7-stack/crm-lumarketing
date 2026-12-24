@@ -1572,7 +1572,7 @@ APP_BASE_URL=http://localhost:3147 META_WEBHOOK_VERIFY_TOKEN=TOKEN_DE_PRUEBAS \
 
 | Ruta | Metodo | Descripcion |
 |------|--------|-------------|
-| `/api/health` | GET | Healthcheck (version + commit) |
+| `/api/health` | GET | Healthcheck (version + commit solo para el propietario de la instancia) |
 | `/api/auth/[...all]` | * | Better Auth handlers |
 | `/api/events` | GET | SSE realtime channel |
 | `/api/dashboard` | GET | KPIs y metricas |
@@ -1998,10 +1998,11 @@ Respuesta esperada:
 ```json
 {
   "ok": true,
-  "version": "1.3.0",
-  "commit": "abc1234"
+  "workers": { "ok": true, "stopped": [] }
 }
 ```
+
+Con la sesion del propietario de la instancia incluye ademas `version` y `commit`.
 
 ## Paso 5: Configurar WhatsApp
 

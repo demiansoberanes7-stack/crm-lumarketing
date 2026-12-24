@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
+import { apiError, parseBody, withPermission, requireAdvisorSettingsModule } from "@/lib/api";
+import { assertMailServers, MailHostError } from "@/server/email/mail-host";
 import { listEmailAccounts, createEmailAccount } from "@/server/email/service";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,12 @@ export const POST = withPermission("settings:access", async (session, req: Reque
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
 
+  try {
+    assertMailServers(body.data);
+  } catch (error) {
+    if (error instanceof MailHostError) return apiError(422, "mail_host_refused", error.message);
+    throw error;
+  }
   const id = await createEmailAccount(session.organizationId, body.data);
   return Response.json({ ok: true, accountId: id }, { status: 201 });
 });

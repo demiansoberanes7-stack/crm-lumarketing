@@ -48,7 +48,7 @@ try {
     return json;
   };
   await call("/api/auth/sign-up/email", "POST", { email: "formularios@zorro.test", password: PASSWORD, name: "Dueña" });
-  const org = (await call("/api/auth/organization/list"))[0].id;
+  const org = (await call("/api/settings/organizations")).organizations[0].id;
   const me = (await call("/api/members")).members[0].userId;
 
   const arrives = async (title, name, noteText) => {

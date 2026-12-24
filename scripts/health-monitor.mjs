@@ -31,7 +31,8 @@ async function problem() {
   }
   // Una versión anterior a este aviso no manda `workers`: no es un fallo.
   if (body.workers && !body.workers.ok) return `tareas detenidas: ${body.workers.stopped.join(", ")}`;
-  console.log(`OK  versión ${body.version}${body.commit ? ` · ${body.commit}` : ""}${body.builtAt ? ` · construida ${body.builtAt}` : ""}`);
+  // La versión solo se enseña con la sesión del propietario; aquí no la hay.
+  console.log("OK  el CRM responde y sus tareas internas están vivas");
   return null;
 }
 

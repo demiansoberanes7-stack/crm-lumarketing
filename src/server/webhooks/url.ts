@@ -1,12 +1,9 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { privateAddress } from "@/server/waha/url";
+import { hostListed, privateAddress } from "@/server/net/address";
 
-function trustedHosts(): string[] {
-  return (process.env.WEBHOOK_TRUSTED_HOSTS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+export function webhookHostTrusted(url: URL): boolean {
+  return hostListed(process.env.WEBHOOK_TRUSTED_HOSTS, url.hostname.replace(/^\[|\]$/g, ""));
 }
 
 /**
@@ -41,7 +38,7 @@ export async function validateWebhookUrl(value: string): Promise<URL> {
   }
 
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
-  if (trustedHosts().includes(hostname)) return url;
+  if (webhookHostTrusted(url)) return url;
 
   if (url.protocol !== "https:") {
     throw new Error(
@@ -57,20 +54,6 @@ export async function validateWebhookUrl(value: string): Promise<URL> {
   }
 
   return url;
-}
-
-/** Resuelve una vez y usa la IP observada para evitar DNS rebinding en el POST. */
-export async function resolveWebhookAddress(url: URL): Promise<{ address: string; family: number }> {
-  const hostname = url.hostname.replace(/^\[|\]$/g, "");
-  if (isIP(hostname)) {
-    if (privateAddress(hostname)) throw new Error("El webhook apunta a una IP privada, de loopback o de metadatos");
-    return { address: hostname, family: isIP(hostname) };
-  }
-  const resolved = await lookup(hostname, { all: false });
-  if (!resolved || (!trustedHosts().includes(hostname) && privateAddress(resolved.address))) {
-    throw new Error("El webhook apunta a una IP privada, de loopback o de metadatos");
-  }
-  return resolved;
 }
 
 /** Mensaje para la pantalla: un fallo de DNS llega como `getaddrinfo ENOTFOUND`. */
