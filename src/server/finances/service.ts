@@ -150,6 +150,8 @@ export async function createPayment(
   input: {
     chargeId?: string;
     contactId?: string;
+    /** Ya validado por la ruta. */
+    supplierId?: string;
     monto: number;
     metodo: string;
     referencia?: string;
@@ -171,6 +173,7 @@ export async function createPayment(
     organizationId,
     chargeId: input.chargeId ?? null,
     contactId: input.contactId ?? null,
+    supplierId: input.supplierId ?? null,
     fecha: input.fecha ?? new Date(),
     monto: input.monto,
     metodo: input.metodo,
@@ -289,7 +292,7 @@ export async function deletePayment(organizationId: string, paymentId: string): 
           eq(schema.payment.id, paymentId)
         ));
         const [totals] = await tx.select({
-          paid: sql<number>`coalesce(sum(${schema.payment.monto}), 0)::int`,
+          paid: sql<number>`coalesce(sum(${schema.payment.monto}), 0)`.mapWith(Number),
         }).from(schema.payment).where(scoped(
           schema.payment.organizationId,
           organizationId,
@@ -349,7 +352,7 @@ export async function deleteExpense(organizationId: string, expenseId: string): 
           eq(schema.companyDebtPayment.id, debtPayment.id)
         ));
         const [totals] = await tx.select({
-          paid: sql<number>`coalesce(sum(${schema.companyDebtPayment.amount}), 0)::int`,
+          paid: sql<number>`coalesce(sum(${schema.companyDebtPayment.amount}), 0)`.mapWith(Number),
           count: sql<number>`count(*)::int`,
         }).from(schema.companyDebtPayment).where(scoped(
           schema.companyDebtPayment.organizationId,
@@ -376,7 +379,8 @@ export async function deleteExpense(organizationId: string, expenseId: string): 
                   debt.frequency as Parameters<typeof nextPaymentDate>[0],
                   latestPayment.nextPaymentDateBefore,
                   debt.customInterval,
-                  debt.customIntervalUnit as "days" | "weeks" | "months" | null
+                  debt.customIntervalUnit as "days" | "weeks" | "months" | null,
+                  debt.paymentDay
                 )
                 : debt.nextPaymentDate
                   ? previousPaymentDate(

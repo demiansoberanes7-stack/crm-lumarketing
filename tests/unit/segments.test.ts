@@ -36,8 +36,13 @@ describe("segmentación dinámica", () => {
 
   it("normaliza acentos en contains y compara montos", () => {
     expect(matchesSegment(row, { ...definition, rules: [{ id: "x", field: "name", operator: "contains", value: "juan perez" }] })).toBe(true);
-    expect(matchesSegment(row, { ...definition, rules: [{ id: "x", field: "amountCents", operator: "gt", value: 100000 }] })).toBe(true);
-    expect(matchesSegment(row, { ...definition, rules: [{ id: "x", field: "amountCents", operator: "lt", value: 100000 }] })).toBe(false);
+    expect(matchesSegment(row, { ...definition, rules: [{ id: "x", field: "amountCents", operator: "gt", value: "1,000" }] })).toBe(true);
+    expect(matchesSegment(row, { ...definition, rules: [{ id: "x", field: "amountCents", operator: "lt", value: 1000 }] })).toBe(false);
+    expect(matchesSegment(row, { ...definition, rules: [{ id: "x", field: "amountCents", operator: "gt", value: 1500 }] })).toBe(false);
+    expect(matchesSegment(row, { ...definition, rules: [{ id: "x", field: "amountCents", operator: "equals", value: "1500" }] })).toBe(true);
+    expect(matchesSegment(row, { ...definition, rules: [{ id: "x", field: "amountCents", operator: "not_equals", value: "1500" }] })).toBe(false);
+    expect(matchesSegment({ ...row, archived: false }, { ...definition, rules: [{ id: "x", field: "archived", operator: "equals", value: "false" }] })).toBe(true);
+    expect(matchesSegment({ ...row, archived: true }, { ...definition, rules: [{ id: "x", field: "archived", operator: "equals", value: "false" }] })).toBe(false);
   });
 
   it("maneja vacíos y booleanos", () => {

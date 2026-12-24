@@ -3,10 +3,10 @@ import { apiError, parseBody, withAuth } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import {
   deleteGoogleCredentials,
-  getBusinessGoogleCredentials,
   peekGoogleCredentials,
   setGoogleTasksSync,
 } from "@/server/agenda/connectors/google-credentials";
+import { resolveGoogleApp } from "@/server/agenda/google-app";
 import { syncPendingTasks } from "@/server/agenda/tasks-sync";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +19,8 @@ export const dynamic = "force-dynamic";
  * exclusivamente la fila `user_id = sesión`: el `userId` NUNCA viene del body,
  * así que un miembro no puede tocar el calendario de otro ni el del negocio.
  *
- * Las credenciales de la app OAuth (Client ID y Client Secret) son del negocio:
- * un proyecto de Google Cloud por instancia, no por persona. Lo personal es el
+ * La app OAuth (Client ID y Client Secret) es de la instancia: un proyecto de
+ * Google Cloud para todos, no uno por persona. Lo personal es el
  * consentimiento —y por tanto el calendario—, no la app.
  *
  * Salida sin secretos: solo el estado y el `calendarId` de esa persona.
@@ -28,30 +28,30 @@ export const dynamic = "force-dynamic";
 
 function shape(
   creds: Awaited<ReturnType<typeof peekGoogleCredentials>>,
-  businessConnected: boolean
+  canConnect: boolean
 ) {
   return {
     // `calendarId` se muestra entero: no es un secreto, es el nombre del
     // calendario de esa persona, y es lo único que le sirve para reconocerlo.
-    // Del secreto de la app NO se dice nada: es del negocio y a un miembro no le
+    // Del secreto de la app NO se dice nada: es de la instancia y a un miembro no le
     // compete ni su último dígito.
     connection: creds
       ? { status: creds.status, calendarId: creds.calendarId }
       : null,
     syncTasks: Boolean(creds?.syncTasks),
-    businessConnected,
+    canConnect,
   };
 }
 
 export const GET = withAuth(async (session) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
-  const [own, business] = await Promise.all([
+  const [own, app] = await Promise.all([
     // Sin cascada: esta tarjeta enseña el calendario PERSONAL, y decir «conectado
     // porque el del negocio sí lo está» sería mentirle a quien no conectó el suyo.
     peekGoogleCredentials(session.organizationId, session.userId),
-    getBusinessGoogleCredentials(session.organizationId),
+    resolveGoogleApp(session.organizationId),
   ]);
-  return Response.json(shape(own, Boolean(business)));
+  return Response.json(shape(own, Boolean(app)));
 });
 
 const syncSchema = z.object({ syncTasks: z.boolean() });

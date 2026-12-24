@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { activityTypeColor, type ActivityTypeId } from "@/lib/agenda/activity-types";
 import {
   clipToDay,
+  dayLabelFullISO,
   groupByDay,
   hoursRange,
   hhmm,
@@ -66,8 +67,10 @@ type GridProps = {
   free: GridFreeSlot[];
   /** Seleccionar una cita existente. */
   onSelect: (id: string) => void;
-  /** Empezar una cita en el hueco (o el día) que se pinchó. */
-  onPick: (dayIso: string, startMinutes: number | null) => void;
+  /** Empezar una cita en el hueco que se pinchó. */
+  onPick: (dayIso: string, startMinutes: number) => void;
+  /** Ver todo lo de un día. */
+  onOpenDay: (dayIso: string) => void;
   selectedId?: string | null;
   className?: string;
 };
@@ -90,7 +93,7 @@ function MonthGrid({
   blocks,
   free,
   onSelect,
-  onPick,
+  onOpenDay,
   selectedId,
   className,
 }: GridProps) {
@@ -118,18 +121,19 @@ function MonthGrid({
             <div
               key={day}
               className={cn(
-                "min-h-[72px] min-w-0 border-b border-r p-0.5 align-top sm:min-h-[112px] sm:p-1",
+                "relative min-h-[72px] min-w-0 border-b border-r p-0.5 align-top sm:min-h-[112px] sm:p-1",
                 outside ? "bg-subtle text-text-3" : "bg-card",
                 day === today && "ring-1 ring-inset ring-brand-soft"
               )}
             >
               <div className="mb-1 flex items-center justify-between gap-1">
+                {/* El `after` cubre la casilla: tocar cualquier espacio vacío abre el día. */}
                 <button
                   type="button"
-                  onClick={() => onPick(day, null)}
-                  aria-label={`Agendar algo el ${day}`}
+                  onClick={() => onOpenDay(day)}
+                  aria-label={`Ver el ${dayLabelFullISO(day)}: ${items.length === 1 ? "1 actividad" : `${items.length} actividades`}`}
                   className={cn(
-                    "min-h-7 min-w-7 rounded-sm px-1 text-xs font-semibold hover:bg-accent sm:min-h-0 sm:min-w-0",
+                    "min-h-7 min-w-7 rounded-sm px-1 text-xs font-semibold after:absolute after:inset-0 after:content-[''] hover:after:bg-foreground/[0.03] sm:min-h-0 sm:min-w-0",
                     day === today ? "text-brand" : "text-text-2"
                   )}
                 >
@@ -148,7 +152,7 @@ function MonthGrid({
                     type="button"
                     onClick={() => onSelect(b.id)}
                     className={cn(
-                      "block w-full truncate rounded-sm border px-0.5 py-1 text-center text-[11px] sm:px-1 sm:py-0.5 sm:text-left",
+                      "relative block w-full truncate rounded-sm border px-0.5 py-1 text-center text-[11px] sm:px-1 sm:py-0.5 sm:text-left",
                       TONE_CLASS[b.tone],
                       selectedId === b.id && "ring-1 ring-brand"
                     )}
@@ -185,6 +189,7 @@ function TimeGrid({
   free,
   onSelect,
   onPick,
+  onOpenDay,
   selectedId,
   className,
   days,
@@ -236,22 +241,25 @@ function TimeGrid({
           const weekday = WEEKDAY_LABELS[weekdayIndexOf(day)] ?? "";
           return (
             <div key={day} className="border-l">
-              <div
+              <button
+                type="button"
+                onClick={() => onOpenDay(day)}
+                aria-label={`Ver el ${dayLabelFullISO(day)}`}
                 className={cn(
-                  "flex h-14 flex-col items-center justify-center border-b text-center",
+                  "flex h-14 w-full flex-col items-center justify-center border-b text-center hover:bg-accent",
                   day === today ? "bg-brand-tint" : "bg-subtle"
                 )}
               >
-                <div className="text-xs text-text-3">{weekday}</div>
-                <div
+                <span className="text-xs text-text-3">{weekday}</span>
+                <span
                   className={cn(
                     "text-sm font-medium",
                     day === today ? "text-brand" : ""
                   )}
                 >
                   {Number(day.slice(8, 10))}
-                </div>
-              </div>
+                </span>
+              </button>
 
               <div className="relative" style={{ height: heightPx }}>
                 {/* Un botón por hora: agendar en el hueco que se ve vacío. */}

@@ -20,6 +20,7 @@ import {
   type AgendaPreset,
   type NewBookingDraft,
 } from "@/components/agenda/agenda-form";
+import { DayList, type DayListItem } from "@/components/agenda/day-list";
 import { BookingDetail } from "@/components/agenda/booking-detail";
 import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
@@ -106,6 +107,7 @@ export function BookingsClient() {
   const [availFailureDetail, setAvailFailureDetail] = useState("");
   const [upcomingFailureDetail, setUpcomingFailureDetail] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const [preset, setPreset] = useState<AgendaPreset>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -115,6 +117,7 @@ export function BookingsClient() {
   // true solo cuando el operador movió el rango a mano: es lo que impide que el
   // `today` del servidor le devuelva la vista a agosto mientras mira octubre.
   const touched = useRef(false);
+  const formAnchor = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
     const { from, to } = rangeForView(anchor, view);
@@ -184,6 +187,12 @@ export function BookingsClient() {
     void refresh();
   }, [refresh]);
 
+  // El alta vive arriba de la rejilla: al elegir un día más abajo, sobre todo en
+  // el teléfono, se abriría fuera de la vista.
+  useEffect(() => {
+    if (preset) formAnchor.current?.scrollIntoView({ block: "start" });
+  }, [preset]);
+
   // La agenda también la mueve la IA: SSE mantiene la vista viva.
   useEvents({ onBookingUpdated: () => void refresh() });
 
@@ -237,7 +246,25 @@ export function BookingsClient() {
     activityType: b.activityType,
     tone: toneFor(b),
   }));
-  const gridBlocks: GridBlock[] = [...bookingBlocks, ...taskBlocks];
+  // Por hora: así las tres que caben en la casilla son las primeras del día.
+  const gridBlocks: GridBlock[] = [...bookingBlocks, ...taskBlocks].sort((a, b) => a.startMinutes - b.startMinutes);
+
+  const dayItems: DayListItem[] = gridBlocks
+    .filter((block) => block.dayIso === openDay)
+    .map((block) => {
+      const booking = visibleBookings.find((item) => item.id === block.id);
+      if (!booking) {
+        const task = calendarTasks.find((item) => `task:${item.id}` === block.id);
+        return { ...block, canOpen: Boolean(task?.projectId), canDelete: false };
+      }
+      return {
+        ...block,
+        sub: [booking.title ? booking.contact?.name : null, booking.assigneeName].filter(Boolean).join(" · ") || undefined,
+        statusLabel: STATUS_LABEL[booking.status],
+        canOpen: true,
+        canDelete: true,
+      };
+    });
 
   const gridFree: GridFreeSlot[] = slots.map((s) => ({
     id: s.startUtc,
@@ -267,11 +294,10 @@ export function BookingsClient() {
     return true;
   }
 
-  async function deleteSelectedBooking(): Promise<boolean> {
-    if (!selected) return false;
+  async function deleteBookingById(id: string): Promise<boolean> {
     setBusy(true);
     setError(null);
-    const response = await fetch(`/api/bookings/${selected.id}`, { method: "DELETE" }).catch(() => null);
+    const response = await fetch(`/api/bookings/${id}`, { method: "DELETE" }).catch(() => null);
     setBusy(false);
     if (!response?.ok) {
       setError(await readFailure(response, "/api/bookings/[id] DELETE"));
@@ -330,6 +356,7 @@ export function BookingsClient() {
   }
 
   function pick(dayIso: string, startMinutes: number | null) {
+    setOpenDay(null);
     setPreset({ dayIso, startMinutes });
     setFormOpen(true);
     setSelectedId(null);
@@ -427,21 +454,23 @@ export function BookingsClient() {
       )}
 
       {formOpen && (
-        <AgendaForm
-          timezone={timezone}
-          weeklyHours={weeklyHours}
-          maxDate={today ? addDaysISO(today, maxDaysAhead) : undefined}
-          preset={preset}
-          slots={slots}
-          busy={busy}
-          error={error}
-          onCancel={() => {
-            setFormOpen(false);
-            setPreset(null);
-            setError(null);
-          }}
-          onSubmit={create}
-        />
+        <div ref={formAnchor} className="scroll-mt-4">
+          <AgendaForm
+            timezone={timezone}
+            weeklyHours={weeklyHours}
+            maxDate={today ? addDaysISO(today, maxDaysAhead) : undefined}
+            preset={preset}
+            slots={slots}
+            busy={busy}
+            error={error}
+            onCancel={() => {
+              setFormOpen(false);
+              setPreset(null);
+              setError(null);
+            }}
+            onSubmit={create}
+          />
+        </div>
       )}
 
       <ModuleSearch
@@ -471,13 +500,17 @@ export function BookingsClient() {
                 selectedId={selectedId}
                 onSelect={selectBlock}
                 onPick={pick}
+                onOpenDay={(dayIso) => {
+                  setOpenDay(dayIso);
+                  setError(null);
+                }}
               />
             )
           )}
 
           {bookings && bookings.length === 0 && !listFailed && (
             <p className="text-sm text-text-3">
-              Este rango está vacío. Pincha un día o un hueco para agendar ahí, o
+              Este rango está vacío. Toca un día para agendar ahí, o
               configura tu horario en Ajustes → Calendario para que la IA empiece
               a cerrar huecos sola.
             </p>
@@ -509,6 +542,24 @@ export function BookingsClient() {
         </div>
       </div>
 
+      {/* Abrir una cita tapa la lista; al cerrarla se vuelve al mismo día. */}
+      {openDay && !selected && (
+        <DayList
+          dayIso={openDay}
+          items={dayItems}
+          filtered={activityFilter !== "all" || query.trim() !== ""}
+          busy={busy}
+          error={error}
+          onOpen={selectBlock}
+          onDelete={deleteBookingById}
+          onAdd={() => pick(openDay, null)}
+          onClose={() => {
+            setOpenDay(null);
+            setError(null);
+          }}
+        />
+      )}
+
       {selected && (
         <div
           className="sheet-overlay fixed inset-0 z-[70] flex items-end justify-center bg-overlay p-3 sm:items-center sm:p-5"
@@ -530,7 +581,7 @@ export function BookingsClient() {
               busy={busy}
               error={error}
               onAct={act}
-              onDelete={deleteSelectedBooking}
+              onDelete={() => deleteBookingById(selected.id)}
               onClose={() => setSelectedId(null)}
             />
           </div>

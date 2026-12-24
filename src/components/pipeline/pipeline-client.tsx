@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   DndContext,
@@ -48,6 +48,7 @@ import { PipelineMobile } from "./pipeline-mobile";
 import { useIsPhone } from "@/components/use-is-phone";
 import { PageHeader } from "@/components/page-header";
 import type { CrmMember } from "@/components/member-picker";
+import { contactTypeForPipeline, type ContactTypeLabels } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
 /** Catálogo que devuelve `/api/pipelines` (ya filtrado por visibilidad). */
@@ -168,7 +169,11 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const selectedDefinition = definitions.find((def) => def.key === pipeline) ?? null;
   // El catálogo heredado solo cubre las claves del sistema; el nombre de un
   // pipeline propio siempre viene de la API.
-  const systemContactLabel = pipeline === "clientes" ? contactTypeLabels.cliente : contactTypeLabels.prospecto;
+  const namedDefinitions = useMemo(
+    () => definitions.map((def) => ({ ...def, name: displayPipelineDefinitionLabel(def, contactTypeLabels) })),
+    [definitions, contactTypeLabels]
+  );
+  const systemContactLabel = contactTypeLabels[contactTypeForPipeline(pipeline) ?? "prospecto"];
   const pipelineLabel = selectedDefinition?.isSystem
     ? systemContactLabel
     : selectedDefinition?.name ?? PIPELINE_LABELS[pipeline] ?? pipeline;
@@ -627,7 +632,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
         }
       >
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Badge variant="success">Venta de Inmuebles</Badge>
+          {pipeline !== "renta" && <Badge variant="success">Venta de Inmuebles</Badge>}
           <Badge variant="outline">{formatMoneyCents(pipelineTotal, currency)} en juego</Badge>
         </div>
         <div className={cn("mt-3 grid gap-2", canManageTeam(role) ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
@@ -847,7 +852,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
         <LeadDrawer
           lead={abierto}
           stages={stages}
-          pipelines={definitions}
+          pipelines={namedDefinitions}
           members={advisors}
           currency={currency}
           onClose={() => setAbiertoId(null)}
@@ -1119,10 +1124,10 @@ const CHANNEL_COLORS: Record<string, string> = {
 
 function displayPipelineDefinitionLabel(
   definition: PipelineDefinitionDto,
-  labels: { cliente: string; prospecto: string }
+  labels: ContactTypeLabels
 ): string {
   if (!definition.isSystem) return definition.name;
-  return definition.key === "clientes" ? labels.cliente : labels.prospecto;
+  return labels[contactTypeForPipeline(definition.key) ?? "prospecto"];
 }
 
 function channelColor(channel: string): string {

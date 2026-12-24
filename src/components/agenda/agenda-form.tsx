@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ContactPicker } from "@/components/contact-picker";
+import { partyFields } from "@/lib/party";
 import { MemberPicker } from "@/components/member-picker";
 import { zonedInputToUtc } from "@/lib/caltodo";
 import { isValidTimeZone, weekdayKeyOf, type Interval, type WeekdayKey } from "@/lib/time/slots";
@@ -37,6 +38,7 @@ export type NewBookingDraft = {
   kind: "session" | "block";
   activityType: ActivityTypeId;
   contactId: string | null;
+  supplierId?: string | null;
   startUtc: string;
   durationMinutes: number;
   title: string | null;
@@ -126,11 +128,8 @@ export function buildDraft(
     draft: {
       kind: input.kind,
       activityType,
-      // Las actividades internas no exigen cliente; el bloqueo nunca lo lleva.
-      contactId:
-        input.kind === "session" && activityNeedsContact(activityType)
-          ? input.contactId
-          : null,
+      // Cualquier actividad puede llevar contacto o proveedor; el bloqueo nunca.
+      ...partyFields(input.kind === "session" ? input.contactId : null),
       startUtc: when.toISOString(),
       durationMinutes: input.durationMinutes,
       title: input.kind === "session" ? text(input.title) : null,
@@ -246,7 +245,7 @@ export function AgendaForm({
   }
 
   return (
-    <section className="space-y-3 rounded-md border p-4">
+    <section data-guided className="space-y-3 rounded-md border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold">Nueva actividad</h3>
@@ -274,28 +273,19 @@ export function AgendaForm({
         </select>
       </div>
 
-      {kind === "session" && activityNeedsContact(activityType) && (
+      {kind === "session" && (
         <>
-          <ContactPicker value={contactId} onChange={(id, contact) => {
+          <ContactPicker label={activityNeedsContact(activityType) ? "Contacto asociado" : "Contacto (opcional)"} value={contactId} onChange={(id, contact) => {
             setContactId(id);
             setAssignedUserId(contact?.assignedUserId ?? null);
           }} />
           <MemberPicker
             value={assignedUserId}
             onChange={setAssignedUserId}
-            label="Responsable de la cita"
-            emptyLabel="Heredar del cliente"
+            label={activityNeedsContact(activityType) ? "Responsable de la cita" : "Responsable de la actividad"}
+            emptyLabel={activityNeedsContact(activityType) ? "Heredar del cliente" : "Sin responsable"}
           />
         </>
-      )}
-
-      {kind === "session" && !activityNeedsContact(activityType) && (
-        <MemberPicker
-          value={assignedUserId}
-          onChange={setAssignedUserId}
-          label="Responsable de la actividad"
-          emptyLabel="Sin responsable"
-        />
       )}
 
       {kind === "session" && (

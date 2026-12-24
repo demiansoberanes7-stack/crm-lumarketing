@@ -36,6 +36,7 @@ describe("buildDraft", () => {
         kind: "session",
         activityType: "cita",
         contactId: "ct_1",
+        supplierId: null,
         startUtc: "2026-08-05T15:00:00.000Z",
         durationMinutes: 30,
         title: "Revisión de propuesta",
@@ -55,6 +56,11 @@ describe("buildDraft", () => {
   it("conserva el responsable elegido para la cita", () => {
     const draft = buildDraft({ ...base, assignedUserId: "user_1" });
     expect(draft.ok && draft.draft.assignedUserId).toBe("user_1");
+  });
+
+  it("una actividad interna puede llevar contacto o proveedor", () => {
+    const draft = buildDraft({ ...base, activityType: "alianza", contactId: "sup_1" });
+    expect(draft.ok && [draft.draft.contactId, draft.draft.supplierId]).toEqual([null, "sup_1"]);
   });
 
   it("rechaza localmente fechas posteriores a la ventana permitida", () => {

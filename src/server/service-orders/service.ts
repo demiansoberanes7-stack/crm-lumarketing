@@ -10,7 +10,7 @@
  *  - Cada cambio de estado deja un registro en `service_order_event` (no se
  *    borra historial).
  */
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -117,11 +117,18 @@ export async function ensureServiceOrderTx(
 /** Órdenes de servicio de un proyecto (o de toda la organización). */
 export async function listServiceOrders(
   organizationId: string,
-  opts?: { projectId?: string; status?: string }
+  opts?: { projectId?: string; status?: string; advisorId?: string | null }
 ) {
   const conditions = [scoped(schema.serviceOrder.organizationId, organizationId)];
   if (opts?.projectId) conditions.push(eq(schema.serviceOrder.projectId, opts.projectId));
   if (opts?.status) conditions.push(eq(schema.serviceOrder.status, opts.status));
+  if (opts?.advisorId) {
+    conditions.push(inArray(
+      schema.serviceOrder.projectId,
+      getDb().select({ id: schema.project.id }).from(schema.project)
+        .where(scoped(schema.project.organizationId, organizationId, eq(schema.project.assignedUserId, opts.advisorId)))
+    ));
+  }
   return getDb()
     .select()
     .from(schema.serviceOrder)

@@ -1,7 +1,7 @@
-import { contactExists } from "@/server/auth/advisor-scope";
+import { partyError } from "@/server/party";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { addDaysISO, dayIsoInTz, zonedWallClockToUtc } from "@/lib/time/slots";
@@ -82,6 +82,7 @@ const postSchema = z.discriminatedUnion("kind", [
     // Opcional: hay citas que no corresponden a nadie del CRM (una visita, un
     // show-up). El camino del bot sigue exigiendo contacto.
     contactId: z.string().min(1).nullish(),
+    supplierId: z.string().min(1).nullish(),
     conversationId: z.string().min(1).nullish(),
     startUtc: z.string().min(1),
     title: z.string().max(255).nullish(),
@@ -128,9 +129,8 @@ export const POST = withAuth(async (session, req: Request) => {
       return Response.json({ booking: { id: block.id } }, { status: 201 });
     }
 
-    if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
-      return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
-    }
+    const invalid = await partyError(session, body.data);
+    if (invalid) return invalid;
     const [contact] = body.data.contactId
       ? await getDb()
           .select({ assignedUserId: schema.contact.assignedUserId })
@@ -152,6 +152,7 @@ export const POST = withAuth(async (session, req: Request) => {
       // los del responsable asignado rechazaría huecos que la pantalla ofrece.
       settingsUserId: session.userId,
       contactId: body.data.contactId ?? null,
+      supplierId: body.data.supplierId ?? null,
       conversationId: body.data.conversationId ?? null,
       startUtc: body.data.startUtc,
       title: body.data.title ?? null,

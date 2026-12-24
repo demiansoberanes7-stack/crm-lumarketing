@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Label } from "@/components/ui/label";
-import { ContactPicker } from "@/components/contact-picker";
+import { ContactPicker, PEOPLE_KINDS } from "@/components/contact-picker";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 import { ItemPhoto } from "./item-photo";
 import { QuoteItem, formatMXNDisplay } from "./shared";
@@ -184,7 +185,7 @@ export function NewQuoteDialog({
         <h4 className="form-dialog-section-title">Cliente y conceptos</h4>
         <div className="space-y-4">
           {error && <p role="alert" className="form-status--danger rounded-xl border px-4 py-3">{error}</p>}
-          <ContactPicker value={contactId} onChange={setContactId} />
+          <ContactPicker value={contactId} onChange={setContactId} kinds={PEOPLE_KINDS} />
           <div className="space-y-1.5">
             <Label htmlFor="quote-client-phone">Teléfono del cliente</Label>
             <Input
@@ -240,12 +241,12 @@ export function NewQuoteDialog({
                       <div className="flex gap-2">
                         <div className="min-w-0 flex-1">
                           <Label className="text-xs text-muted-foreground">Cantidad</Label>
-                          <Input
-                            type="number"
-                            min="1"
+                          <NumberInput
+                            decimals={0}
+                            min={1}
                             max={itemStock(item) ?? undefined}
                             value={item.quantity}
-                            onChange={(e) => updateItem(i, "quantity", Math.max(Number(e.target.value) || 1, 1))}
+                            onValueChange={(value) => updateItem(i, "quantity", Math.max(Number(value) || 1, 1))}
                           />
                           {itemStock(item) !== null && (
                             <p className={`mt-1 inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${itemStock(item)! <= 0 ? "form-status--danger" : "form-status--success"}`}>
@@ -257,18 +258,10 @@ export function NewQuoteDialog({
                         </div>
                         <div className="min-w-0 flex-1">
                           <Label className="text-xs text-muted-foreground">Precio unitario</Label>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="0.01"
+                          <NumberInput
+                            min={0}
                             value={item.unitPrice || ""}
-                            onChange={(e) => updateItem(i, "unitPrice", Number(e.target.value))}
-                            onBlur={(e) => {
-                              const val = parseFloat(e.target.value);
-                              if (!isNaN(val)) {
-                                updateItem(i, "unitPrice", Number(val.toFixed(2)));
-                              }
-                            }}
+                            onValueChange={(value) => updateItem(i, "unitPrice", Number(value))}
                           />
                         </div>
                       </div>
@@ -308,12 +301,11 @@ export function NewQuoteDialog({
             {discountType !== "none" && (
               <div className="space-y-1.5">
                 <Label>Valor descuento</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
+                <NumberInput
+                  min={0}
+                  pad={discountType === "fixed"}
                   value={discountValue}
-                  onChange={(e) => setDiscountValue(e.target.value)}
+                  onValueChange={setDiscountValue}
                 />
               </div>
             )}

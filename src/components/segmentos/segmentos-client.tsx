@@ -5,6 +5,7 @@ import { Play, Plus, Save, Sparkles, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   SEGMENT_ENTITIES,
   SEGMENT_FIELDS,
@@ -16,6 +17,7 @@ import {
   type SegmentRule,
 } from "@/lib/segments";
 import { cn } from "@/lib/utils";
+import { contactTypeOptions } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
 
 const FIELD_LABELS: Record<SegmentField, string> = {
@@ -28,7 +30,6 @@ const OPERATOR_LABELS: Record<SegmentOperator, string> = {
   gt: "mayor que", lt: "menor que", is_empty: "está vacío", is_not_empty: "no está vacío",
 };
 const FIELD_OPTIONS: Partial<Record<SegmentField, { value: string; label: string }[]>> = {
-  estado: [{ value: "cliente", label: "Cliente" }, { value: "prospecto", label: "Prospecto" }],
   customerStatus: [
     { value: "activo", label: "Activo" }, { value: "pausado", label: "Pausado" },
     { value: "cerrado", label: "Cerrado" }, { value: "perdido", label: "Perdido" },
@@ -79,10 +80,7 @@ export function SegmentosClient() {
   const optionsFor = (field: SegmentField): { value: string; label: string }[] => {
     if (field === "stageName") return stages.map((stage) => ({ value: stage.name, label: stage.name }));
     if (field === "assignedUserId") return members.map((member) => ({ value: member.id, label: member.name }));
-    if (field === "estado") return [
-      { value: "cliente", label: contactTypeLabels.cliente },
-      { value: "prospecto", label: contactTypeLabels.prospecto },
-    ];
+    if (field === "estado") return contactTypeOptions(contactTypeLabels);
     return FIELD_OPTIONS[field] ?? [];
   };
 
@@ -217,12 +215,13 @@ export function SegmentosClient() {
                         <option value="">Elige valor…</option>
                         {optionsFor(rule.field).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </select>
+                    ) : rule.field === "amountCents" ? (
+                      <NumberInput value={String(rule.value ?? "")} onValueChange={(value) => updateRule(rule.id, { value })} placeholder="MXN" />
                     ) : (
                       <Input
                         value={String(rule.value ?? "")}
-                        inputMode={rule.field === "amountCents" ? "decimal" : undefined}
                         onChange={(event) => updateRule(rule.id, { value: event.target.value })}
-                        placeholder={rule.field === "amountCents" ? "MXN" : "Valor"}
+                        placeholder="Valor"
                       />
                     )}
                     <button type="button" aria-label="Quitar regla" onClick={() => setRules((current) => current.filter((item) => item.id !== rule.id))} className="p-2 text-text-3 hover:text-destructive">

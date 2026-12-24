@@ -1,3 +1,6 @@
+import { toContactType } from "@/lib/contact-type-labels";
+import { scoped } from "@/lib/db/tenant";
+import { mine } from "@/server/auth/advisor-scope";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -45,7 +48,7 @@ export async function deleteSegment(organizationId: string, id: string): Promise
   });
 }
 
-export async function listSegmentRows(organizationId: string, entity: SegmentDefinition["entity"]): Promise<SegmentRow[]> {
+export async function listSegmentRows(organizationId: string, entity: SegmentDefinition["entity"], advisorId: string | null = null): Promise<SegmentRow[]> {
   const db = getDb();
   const leads = await db
     .select({
@@ -62,8 +65,7 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
   const contacts = await db
     .select()
     .from(schema.contact)
-    .where(eq(schema.contact.organizationId, organizationId))
-    .limit(1000);
+    .where(scoped(schema.contact.organizationId, organizationId, advisorId ? mine.contact(advisorId) : undefined));
 
   if (entity === "contacts") {
     return contacts.map((contact) => {
@@ -72,7 +74,7 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
         id: contact.id,
         name: contact.name,
         phone: contact.phone,
-        estado: contact.contactType === "cliente" ? "cliente" : "prospecto",
+        estado: toContactType(contact.contactType),
         customerStatus: contact.customerStatus,
         source: contact.source,
         medium: contact.medium,
@@ -93,7 +95,7 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
       id: lead.contactId,
       name: contact.name,
       phone: contact.phone,
-      estado: contact.contactType === "cliente" ? "cliente" : "prospecto",
+      estado: toContactType(contact.contactType),
       customerStatus: contact.customerStatus,
       source: contact.source,
       medium: contact.medium,
@@ -107,8 +109,8 @@ export async function listSegmentRows(organizationId: string, entity: SegmentDef
   });
 }
 
-export async function previewSegment(organizationId: string, definition: SegmentDefinition) {
-  const rows = await listSegmentRows(organizationId, definition.entity);
+export async function previewSegment(organizationId: string, definition: SegmentDefinition, advisorId: string | null = null) {
+  const rows = await listSegmentRows(organizationId, definition.entity, advisorId);
   const matched = rows.filter((row) => matchesSegment(row, definition));
   return {
     count: matched.length,

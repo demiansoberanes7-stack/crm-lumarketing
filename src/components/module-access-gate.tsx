@@ -29,7 +29,7 @@ export function ModuleAccessGate({
     return (
       <section className="mx-auto flex h-full max-w-lg flex-col items-center justify-center gap-3 px-6 text-center">
         <h1 className="text-lg font-semibold">Pantalla no disponible para tu rol</h1>
-        <p className="text-sm text-text-2">Esta configuración la administra el propietario del negocio.</p>
+        <p className="text-sm text-text-2">Esta pantalla la administra el propietario o un administrador del negocio.</p>
         <Link href="/inicio" className="rounded-md border border-border px-4 py-2 text-sm font-semibold hover:bg-accent">
           Ir al inicio
         </Link>

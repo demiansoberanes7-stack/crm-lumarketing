@@ -21,6 +21,8 @@ export type MockEvent = {
 type MockState = {
   events: Map<string, MockEvent>;
   deleted: string[];
+  /** Permisos retirados al desconectar. */
+  revoked: number;
   nextId: number;
   /** Lecturas que tarda la conferencia en estar lista. */
   conferenceDelayReads: number;
@@ -33,6 +35,7 @@ export function googleMockState(): MockState {
     globalForMock.__googleMock = {
       events: new Map(),
       deleted: [],
+      revoked: 0,
       nextId: 1,
       conferenceDelayReads: 1,
     };
@@ -44,6 +47,7 @@ export function resetGoogleMock(): void {
   const s = googleMockState();
   s.events.clear();
   s.deleted.length = 0;
+  s.revoked = 0;
   s.nextId = 1;
   s.conferenceDelayReads = 1;
 }
@@ -53,6 +57,7 @@ export function googleMockSnapshot() {
   return {
     events: [...s.events.values()],
     deleted: [...s.deleted],
+    revoked: s.revoked,
   };
 }
 

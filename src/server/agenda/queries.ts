@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { BookingDto } from "@/lib/agenda/dto";
 import { dayIsoInTz, minutesInTz, partsInTz } from "@/lib/time/slots";
+import { partyName } from "@/server/party";
 import { getSettings } from "@/server/agenda/settings";
 
 /**
@@ -72,12 +73,13 @@ export async function listBookings(
   const rows = await db
     .select({
       booking: schema.booking,
-      contactId: schema.contact.id,
-      contactName: schema.contact.name,
+      partyId: sql<string | null>`coalesce(${schema.contact.id}, ${schema.supplier.id})`,
+      partyName: partyName(),
       assigneeName: schema.user.name,
     })
     .from(schema.booking)
     .leftJoin(schema.contact, eq(schema.booking.contactId, schema.contact.id))
+    .leftJoin(schema.supplier, eq(schema.booking.supplierId, schema.supplier.id))
     .leftJoin(schema.user, eq(schema.booking.userId, schema.user.id))
     .where(
       scoped(schema.booking.organizationId, organizationId, ...filters)
@@ -110,8 +112,8 @@ export async function listBookings(
       dayIso: dayIsoInTz(r.booking.scheduledAt, timezone),
       startMinutes,
       endMinutes: startMinutes + r.booking.durationMinutes,
-      contact: r.contactId
-        ? { id: r.contactId, name: r.contactName ?? "" }
+      contact: r.partyId
+        ? { id: r.partyId, name: r.partyName ?? "" }
         : null,
       conversationId: r.booking.conversationId,
       title: r.booking.title,

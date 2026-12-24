@@ -88,7 +88,7 @@ export async function listDebts(organizationId: string, filters: {
     .limit(500);
   const payments = await getDb().select({
     debtId: schema.companyDebtPayment.debtId,
-    total: sql<number>`coalesce(sum(${schema.companyDebtPayment.amount}), 0)::int`,
+    total: sql<number>`coalesce(sum(${schema.companyDebtPayment.amount}), 0)`.mapWith(Number),
   }).from(schema.companyDebtPayment)
     .where(scoped(schema.companyDebtPayment.organizationId, organizationId))
     .groupBy(schema.companyDebtPayment.debtId);
@@ -204,7 +204,7 @@ export async function payDebt(input: {
     const paymentsMade = debt.paymentsMade + 1;
     const status: DebtStatus = remaining === 0 ? "pagada" : "pagada_parcial";
     const nextDate = debt.nextPaymentDate && debt.frequency !== "once"
-      ? nextPaymentDate(debt.frequency as DebtFrequency, debt.nextPaymentDate, debt.customInterval, (debt.customIntervalUnit as "days" | "weeks" | "months" | null) ?? null)
+      ? nextPaymentDate(debt.frequency as DebtFrequency, debt.nextPaymentDate, debt.customInterval, (debt.customIntervalUnit as "days" | "weeks" | "months" | null) ?? null, debt.paymentDay)
       : null;
     await tx.update(schema.companyDebt).set({
       remainingAmount: remaining,

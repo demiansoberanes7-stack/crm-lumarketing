@@ -277,6 +277,7 @@ export function ProjectWizard({
 
   return (
     <div
+      data-guided
       className="fixed inset-0 z-50 flex flex-col bg-background"
       role="dialog"
       aria-modal="true"

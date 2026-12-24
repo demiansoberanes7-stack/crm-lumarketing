@@ -6,6 +6,9 @@ export const taskFields = {
   title: z.string().trim().min(1).max(255),
   description: z.string().max(10000).nullable().optional(),
   assigneeId: z.string().min(1).max(255).nullable().optional(),
+  /** Con quién es la tarea: un contacto o un proveedor, no los dos. */
+  contactId: z.string().min(1).max(255).nullable().optional(),
+  supplierId: z.string().min(1).max(255).nullable().optional(),
   prioridad: z.enum(["alta", "media", "baja"]).nullable().optional(),
   dueDate: z.string().datetime().nullable().optional(),
   startAt: z.string().datetime().nullable().optional(),

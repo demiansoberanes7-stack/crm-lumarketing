@@ -1,45 +1,16 @@
-import { z } from "zod";
-import { apiError, parseBody, withOwner } from "@/lib/api";
+import { apiError, withOwner } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import { googleConnector } from "@/server/agenda/connectors/google";
 import { getBusinessGoogleCredentials } from "@/server/agenda/connectors/google-credentials";
 
 export const dynamic = "force-dynamic";
 
-const schema = z.object({
-  clientId: z.string().trim().optional(),
-  clientSecret: z.string().trim().optional(),
-  refreshToken: z.string().trim().optional(),
-  calendarId: z.string().trim().optional(),
-});
-
-/** Probar sin guardar; con los campos vacíos prueba lo ya guardado. */
-export const POST = withOwner(async (session, req: Request) => {
+/** Prueba la conexión guardada del NEGOCIO; la personal muestra su estado en su tarjeta. */
+export const POST = withOwner(async (session) => {
   if (!agendaEnabled()) return agendaDisabledResponse();
-  const body = await parseBody(req, schema);
-  if (!body.ok) return body.response;
-
-  // Se prueba la fila del NEGOCIO: esta pantalla es la del calendario de la
-  // empresa. Lo personal no se prueba a mano —se conecta por OAuth y su tarjeta
-  // muestra el estado—, así que este botón no tiene versión personal.
   const stored = await getBusinessGoogleCredentials(session.organizationId);
-  const clientId = body.data.clientId || stored?.clientId;
-  const clientSecret = body.data.clientSecret || stored?.clientSecret;
-  const refreshToken = body.data.refreshToken || stored?.refreshToken;
-  const calendarId =
-    body.data.calendarId || stored?.calendarId || "primary";
-
-  if (!clientId || !clientSecret || !refreshToken) {
-    return apiError(422, "invalid_body", "Faltan credenciales que probar");
-  }
-
-  const check = await googleConnector.testConnection({
-    clientId,
-    clientSecret,
-    refreshToken,
-    calendarId,
-    status: "connected",
-  });
+  if (!stored) return apiError(409, "google_not_connected", "Conecta Google antes de probar la conexión");
+  const check = await googleConnector.testConnection(stored);
   if (!check.ok) return apiError(422, "google_invalid", check.error);
   return Response.json({ ok: true, detail: check.detail ?? null });
 });

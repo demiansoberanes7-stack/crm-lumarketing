@@ -16,8 +16,8 @@ export const POST = withOwner(async (session) => {
     return apiError(409, "not_connected", "No hay ningún canal conectado por Zernio en este negocio");
   }
   try {
-    const { channels } = await activateZernioSignature(session.organizationId);
-    return Response.json({ ok: true, channels });
+    const { channels, rejected } = await activateZernioSignature(session.organizationId);
+    return Response.json({ ok: rejected.length === 0, channels, rejected });
   } catch (err) {
     return apiError(502, "zernio_failed", publicMessage(err, "Zernio no aceptó la nueva clave. Tus mensajes siguen entrando como antes."));
   }

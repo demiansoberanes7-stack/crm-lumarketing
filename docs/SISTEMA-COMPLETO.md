@@ -808,7 +808,7 @@ contact: {
   ficha: json | null      // Ficha técnica (JSON)
   source: string | null   // Fuente del contacto
   customerSince: Date | null // Ingresó a la cartera de clientes; sticky
-  contactType: "cliente" | "prospecto" // Etiqueta editable de tipo; no indica si es cliente
+  contactType: "cliente" | "prospecto" | "renta" // Etiqueta editable de tipo; no indica si es cliente
   archivedAt: Date | null // Fecha de archivado
 }
 ```
@@ -819,9 +819,9 @@ mensajes de la Bandeja crean contactos sin esa marca, así que caen en Prospecto
 cliente» (`PATCH /api/contacts/[id]` con `estado: "cliente"`) la fija sin tocar su oportunidad;
 «Regresar a Prospectos» la quita. Quien ya es cliente y vuelve a llenar un formulario sigue en Clientes.
 
-El **tipo de contacto** es otra cosa: `contact.contact_type` (`cliente`/`prospecto` son claves internas)
-se muestra con las dos etiquetas que el negocio renombra en Ajustes → Empresa, por ejemplo «Exclusiva»
-y «Venta». Cada tipo tiene su pipeline y siguen juntos (`src/server/leads/contact-type.ts`), pero ni la
+El **tipo de contacto** es otra cosa: `contact.contact_type` (`cliente`/`prospecto`/`renta` son claves
+internas) se muestra con las etiquetas que el negocio renombra en Ajustes → Empresa, por ejemplo
+«Exclusiva», «Venta» y «Renta» (`src/lib/contact-type-labels.ts`). Cada tipo tiene su pipeline y siguen juntos (`src/server/leads/contact-type.ts`), pero ni la
 etiqueta ni el pipeline deciden si alguien es prospecto o cliente.
 
 La cartera de **Clientes** se basa en `contact.customer_since`, no en la existencia de una
@@ -2573,7 +2573,7 @@ motivo en el log, porque dejar credenciales que nosotros no podemos usar pero Go
 `AbortSignal.timeout(5000)` para que desconectar nunca dependa de Google.
 
 **La pantalla, en dos estados** (`/settings/google`): el dueño ve la tarjeta de credenciales de
-la app del negocio; **cualquier rol** ve la suya (`personal-calendar.tsx`) y puede enlazar su
+la app del negocio; **cualquier rol** ve la suya (`google-calendar-card.tsx`) y puede enlazar su
 calendario, porque lo personal es el consentimiento, no los secretos. El resultado del OAuth se
 pinta en la página —no dentro del componente de credenciales— para que un miembro entienda si su
 conexión funcionó y para los fallos que ocurren antes de saber de qué calendario hablaban. Rutas:

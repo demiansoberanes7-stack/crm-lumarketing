@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getProject, archiveProject, unarchiveProject, deleteProject } from "@/server/projects/service";
+import { getSupplierById } from "@/server/suppliers";
 import { validateProjectMember } from "@/server/projects/members";
 import { projectErrorResponse } from "@/server/projects/errors";
 import { canManageTeam } from "@/lib/auth/team-roles";
@@ -48,6 +49,7 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
   const body = await parseBody(req, z.object({
     name: z.string().trim().min(1).max(255).optional(),
     contactId: z.string().min(1).nullable().optional(),
+    supplierId: z.string().min(1).nullable().optional(),
     service: z.string().max(100).nullable().optional(),
     estado: z.enum(["activo", "reunion", "cerrado"]).optional(),
     prioridad: z.enum(["alta", "media", "baja"]).nullable().optional(),
@@ -72,7 +74,12 @@ export const PATCH = withAuth(async (session, req: Request, { params }) => {
     const [contact] = await db.select({ id: schema.contact.id }).from(schema.contact).where(scoped(schema.contact.organizationId, session.organizationId, eq(schema.contact.id, body.data.contactId)));
     if (!contact) return apiError(422, "invalid_contact", "El contacto no pertenece a tu organización");
   }
-  const [project] = await db.update(schema.project).set({ ...body.data, updatedAt: new Date() }).where(scoped(schema.project.organizationId, session.organizationId, eq(schema.project.id, id))).returning();
+  if (body.data.supplierId && !(await getSupplierById(session.organizationId, body.data.supplierId))) {
+    return apiError(422, "invalid_supplier", "El proveedor ya no existe.");
+  }
+  // Contacto y proveedor se excluyen: elegir uno suelta al otro.
+  const party = body.data.contactId ? { supplierId: null } : body.data.supplierId ? { contactId: null } : {};
+  const [project] = await db.update(schema.project).set({ ...body.data, ...party, updatedAt: new Date() }).where(scoped(schema.project.organizationId, session.organizationId, eq(schema.project.id, id))).returning();
   if (!project) return apiError(404, "not_found", "Proyecto no encontrado");
   return Response.json({ project });
 });

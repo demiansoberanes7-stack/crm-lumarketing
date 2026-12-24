@@ -18,6 +18,7 @@ import {
   type ConnectorId,
 } from "@/lib/agenda-connectors";
 import { ConnectorCredentials } from "@/components/settings/connector-credentials";
+import { GoogleCalendarCard } from "@/components/settings/google-calendar-card";
 
 /**
  * 015 — Ajustes → Agenda: cuándo atiende el negocio y cómo se entrega la
@@ -404,9 +405,8 @@ export function AgendaClient() {
 
       {/* Las credenciales se guardan por su cuenta, no con el botón de arriba:
           se validan contra el proveedor antes de tocar la base. */}
-      {settings.connector !== "enlace-fijo" && (
-        <ConnectorCredentials connector={settings.connector} />
-      )}
+      {settings.connector === "zoom" && <ConnectorCredentials connector="zoom" />}
+      {settings.connector === "google" && <GoogleCalendarCard scope="business" />}
 
       <Card>
         <CardHeader>

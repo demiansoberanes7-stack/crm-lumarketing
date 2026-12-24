@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ContactNameField } from "@/components/contact-picker";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { nextPaymentDate, type DebtFrequency, type IntervalUnit } from "@/lib/debt-dates";
@@ -40,7 +41,7 @@ function plan(balance: number, payment: number, first: string, frequency: DebtFr
   const count = Math.ceil(balance / payment);
   if (count > 1200) return { count, last: null };
   let last = first;
-  if (first) for (let i = 1; i < count; i++) last = nextPaymentDate(frequency, last, interval, unit);
+  if (first) for (let i = 1; i < count; i++) last = nextPaymentDate(frequency, last, interval, unit, Number(first.slice(8, 10)));
   return { count, last: last || null };
 }
 
@@ -114,7 +115,10 @@ export function DebtFormDialog({ debt, onClose, onSaved }: { debt: Debt | null; 
       onSubmit={() => void submit()}
       onClose={onClose}
     >
-      <Field label="¿A quién le debes?"><Input className={FIELD_CLASS} maxLength={255} placeholder="Ej. Banco, proveedor, persona" value={creditor} onChange={(e) => setCreditor(e.target.value)} /></Field>
+      <div className="space-y-1.5 text-sm">
+        <label className="font-medium" htmlFor="debt-creditor">¿A quién le debes?</label>
+        <ContactNameField id="debt-creditor" label="¿A quién le debes?" inputClassName={FIELD_CLASS} placeholder="Ej. Banco, proveedor, persona" value={creditor} onChange={(name) => setCreditor(name.slice(0, 255))} />
+      </div>
       <Field label="¿De qué es?"><Input className={FIELD_CLASS} maxLength={255} placeholder="Ej. Préstamo, publicidad, equipo" value={concept} onChange={(e) => setConcept(e.target.value)} /></Field>
       {!debt && <Field label="¿Cuánto debes?"><MoneyInput label="Cuánto debes" value={amount} onChange={setAmount} /></Field>}
       <Choice label="¿Cómo la vas a pagar?" value={mode} onChange={setMode} options={[{ value: "once", label: "Un solo pago" }, { value: "installments", label: "En varios pagos" }]} />

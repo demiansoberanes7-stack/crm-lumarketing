@@ -1,6 +1,7 @@
+import { withManager } from "@/server/auth/advisor-scope";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { serializeMarketplaceOrder } from "@/server/commercial/serialize";
@@ -31,7 +32,7 @@ const patchSchema = z.object({
   notes: z.string().max(4000).nullable().optional(),
 });
 
-export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
+export const PATCH = withManager(async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
@@ -62,7 +63,7 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   return Response.json({ order: serializeMarketplaceOrder(updated) });
 });
 
-export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
+export const DELETE = withManager(async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
   const order = await getOrder(session.organizationId, id);
   if (!order) return apiError(404, "not_found", "Orden no encontrada");

@@ -10,13 +10,13 @@ describe("detalle de citas desde el calendario", () => {
     const client = read("src", "components", "bookings", "bookings-client.tsx");
     const detail = read("src", "components", "agenda", "booking-detail.tsx");
     expect(client).toContain('role="dialog"');
-    expect(client).toContain("onDelete={deleteSelectedBooking}");
+    expect(client).toContain("onDelete={() => deleteBookingById(selected.id)}");
     // Cada dato se edita en su renglón y viaja solo: sin formulario repetido.
     expect(detail).not.toContain("Guardar cambios");
     expect(detail).toContain("<EditableField");
     expect(detail).toContain("<ContactPicker");
     expect(detail).toContain("<MemberPicker");
-    expect(detail).toContain("update({ contactId })");
+    expect(detail).toContain("update(partyFields(id))");
     expect(detail).toContain("update({ userId })");
     expect(detail).toContain("Reagendar");
     expect(detail).toContain("Eliminar cita");
@@ -34,10 +34,9 @@ describe("detalle de citas desde el calendario", () => {
 
   it("carga contactos al abrir el selector y mantiene la búsqueda por nombre o teléfono", () => {
     const picker = read("src", "components", "contact-picker.tsx");
-    expect(picker).toContain('limit: q.length >= 2 ? "20" : "200"');
-    expect(picker).toContain('if (q.length >= 2) params.set("q", q)');
-    expect(picker).toContain("Cargando contactos…");
-    expect(picker).toContain("Sin resultados");
+    expect(picker).toContain('by: "name"');
+    expect(picker).toContain("onChange={(event) => { onText(event.target.value); setOpen(true); }}");
+    expect(picker).toContain("Buscando…");
   });
 
   it("expone eliminación autenticada y aislada por organización", () => {

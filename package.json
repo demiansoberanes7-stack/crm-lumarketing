@@ -29,6 +29,7 @@
     "test:e2e:global-channel": "node --env-file=.env scripts/e2e-global-channel.mjs",
     "test:e2e:settings": "node --env-file=.env scripts/e2e-settings-robustas.mjs",
     "test:e2e:web-asesor": "node scripts/e2e-web-asesor.mjs",
+    "test:e2e:calendario-dia": "node scripts/e2e-calendario-dia.mjs",
     "test:e2e:movil": "node scripts/e2e-movil.mjs",
     "test:e2e:projects": "node scripts/e2e-projects-tasks.mjs",
     "plugin:build:wordpress-connect": "node scripts/build-wordpress-connect-plugin.mjs",
@@ -41,6 +42,7 @@
     "test:e2e:backups": "node --env-file=.env scripts/e2e-backups.mjs",
     "test:e2e:data-leftovers": "node --env-file=.env scripts/e2e-data-leftovers.mjs",
     "test:e2e:google-calendar": "node --env-file=.env scripts/e2e-google-calendar.mjs",
+    "test:e2e:contratos": "node --env-file=.env scripts/e2e-contratos.mjs",
     "test:e2e:pdf-limites": "node --env-file=.env scripts/e2e-pdf-limites.mjs",
     "test:e2e:correcciones": "node --env-file=.env scripts/e2e-correcciones.mjs",
     "test:e2e:expediente-balance": "node --env-file=.env scripts/e2e-expediente-balance.mjs",
@@ -49,6 +51,9 @@
     "test:e2e:dashboard": "node --env-file=.env scripts/e2e-dashboard-asesor.mjs",
     "test:e2e:inicio": "node --env-file=.env scripts/e2e-inicio-asistente.mjs",
     "test:e2e:prospectos": "node --env-file=.env scripts/e2e-prospectos.mjs",
+    "test:e2e:formularios-web": "node --env-file=.env scripts/e2e-formularios-web.mjs",
+    "test:e2e:buscador": "node --env-file=.env scripts/e2e-buscador-contactos.mjs",
+    "test:e2e:permisos": "node --env-file=.env scripts/e2e-permisos-asesor.mjs",
     "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs"
   },
   "dependencies": {

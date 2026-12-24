@@ -9,13 +9,16 @@ consulta: un permiso nunca permite cruzar tenants.
 | Área | owner | admin | member |
 | --- | --- | --- | --- |
 | Expedientes, contactos, conversaciones | leer y escribir | leer y escribir | solo registros asignados |
-| Catálogo | leer y escribir | leer y escribir | leer; edita lo asignado a esa persona y lo que capturó sin asesor |
+| Catálogo | leer y escribir | leer y escribir | leer; edita lo asignado a esa persona y lo que capturó sin asesor; en propiedades también cambia el estatus de las que no tienen asesor |
 | Cotizaciones | leer y escribir | leer y escribir | solo las propias o de sus clientes |
 | Contratos, finanzas, gastos, cargos, broadcasts | leer y escribir | leer y escribir | sin acceso |
 | Balance y utilidad de cada expediente | leer y escribir | leer y escribir | sin acceso, tampoco en los expedientes propios |
 | Settings: equipo, empresa, marca | leer y escribir | leer y escribir | sin acceso |
 | Settings: credenciales, IA, webhooks, diagnóstico, módulos, tipo de inventario | leer y escribir | sin acceso | sin acceso |
 | Ofertas, créditos, citas, tareas | leer y escribir | leer y escribir | solo registros propios o de sus clientes |
+| Automatizaciones, Laboratorio, campañas de correo, cifras comerciales | leer y escribir | leer y escribir | sin acceso, tampoco a la pantalla |
+| Buzón de correo del negocio | leer y escribir | leer y escribir | solo si el propietario habilita «Correo» para asesores |
+| Deudas del negocio (también en el calendario) | leer y escribir | leer y escribir | sin acceso |
 | Volantes de diseño libre | leer y escribir | leer y escribir | solo los que creó |
 | Sucursales | leer y escribir | leer y escribir | leer |
 
@@ -31,6 +34,9 @@ salvo las excepciones explícitas de OAuth que no leen datos del tenant.
 `src/server/auth/advisor-scope.ts` define qué es «propio» para un asesor y lo
 usan listas, detalles, PDF y buscador. Una ruta nueva por id debe usar
 `withOwnRecord` o `canAccess`.
+
+Los mensajes en vivo (`/api/events`) siguen la misma regla: un asesor solo
+recibe los de sus clientes. Lo verifica `pnpm test:e2e:permisos`.
 
 ## Asistente de Inicio y Copiloto
 

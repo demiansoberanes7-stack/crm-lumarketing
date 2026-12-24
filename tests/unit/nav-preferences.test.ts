@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advisorSettingsModulesFor, breadcrumbsFor, navSectionsFor, type NavPreferences } from "@/config/nav";
+import { advisorSettingsModulesFor, ADMIN_ONLY_PATHS, breadcrumbsFor, EMPTY_NAV_PREFERENCES, NAV, navItemsFor, navSectionsFor, roleCanOpen, type NavPreferences } from "@/config/nav";
 import { normalizeNavPreferences } from "@/server/nav-preferences";
 
 describe("preferencias de módulos", () => {
@@ -14,6 +14,17 @@ describe("preferencias de módulos", () => {
     const items = navSectionsFor({ agenda: true }, prefs).flatMap((section) => section.items);
     expect(items.some((item) => item.href === "/catalog")).toBe(false);
     expect(items.find((item) => item.href === "/pipeline")?.label).toBe("Seguimiento");
+  });
+
+  it("no ofrece ni abre a un asesor los módulos cuya API lo rechaza", () => {
+    const hrefs = (role: string) => navItemsFor({ agenda: true }, EMPTY_NAV_PREFERENCES, role).map((item) => item.href);
+    for (const { href } of NAV.filter((item) => item.adminOnly)) {
+      expect(ADMIN_ONLY_PATHS).toContain(href);
+      expect(hrefs("member")).not.toContain(href);
+      expect(hrefs("admin")).toContain(href);
+      expect(roleCanOpen("member", href, EMPTY_NAV_PREFERENCES, true)).toBe(false);
+      expect(roleCanOpen("admin", href, EMPTY_NAV_PREFERENCES, true)).toBe(true);
+    }
   });
 
   it("puede ocultar encabezados de grupo sin quitar sus módulos", () => {

@@ -1,10 +1,12 @@
-import { and, desc, eq, getTableColumns, inArray, isNull, isNotNull, lt, or, sql, type AnyColumn } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, isNull, isNotNull, lt, or, sql } from "drizzle-orm";
+import { CONTACT_TYPES } from "@/lib/contact-type-labels";
 import { z } from "zod";
 import { parseBody, withPermission } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { normalizeContactPhone } from "@/lib/contact-creation-validation";
 import { digitsOnly, normalizeForSearch } from "@/lib/search";
+import { nameOrPhoneSearch, unaccented } from "@/server/name-search";
 import { createContact, serializeContact } from "@/server/contacts";
 import { ensureReadSchema } from "@/server/read-schema";
 import { canManageTeam } from "@/lib/auth/team-roles";
@@ -17,8 +19,6 @@ export const dynamic = "force-dynamic";
  *   extensión `unaccent`, que exigiría privilegios en la BD);
  * - teléfono por DÍGITOS, para poder teclearlo como se ve ("+52 462 134…").
  */
-const UNACCENT_FROM = "áàäâãéèëêíìïîóòöôõúùüûñçÁÀÄÂÃÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇ";
-const UNACCENT_TO = "aaaaaeeeeiiiiooooouuuuncAAAAAEEEEIIIIOOOOOUUUUNC";
 const DEFAULT_PAGE_SIZE = 200;
 const MAX_PAGE_SIZE = 200;
 
@@ -86,8 +86,9 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
   // LIKE escapados para que un "%" tecleado no liste todo.
   const qNormalized = q ? normalizeForSearch(q) : "";
   const qLike = qNormalized.replace(/[\\%_]/g, "\\$&");
-  const normalized = (column: AnyColumn) =>
-    sql`lower(translate(${column}, ${UNACCENT_FROM}, ${UNACCENT_TO}))`;
+  const normalized = unaccented;
+  // El buscador de los formularios pide solo nombres y teléfonos.
+  const byName = url.searchParams.get("by") === "name";
   const stageRows = stage
     ? await db.select({ id: schema.pipelineStage.id })
       .from(schema.pipelineStage)
@@ -96,7 +97,7 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
         session.organizationId,
         eq(schema.pipelineStage.name, stage)
       ))
-    : qNormalized
+    : qNormalized && !byName
       ? await db.select({ id: schema.pipelineStage.id })
         .from(schema.pipelineStage)
         .where(scoped(
@@ -128,7 +129,9 @@ export const GET = withPermission("contacts:access", async (session, req: Reques
     })),
   ];
   const search =
-    q && q.length > 0
+    byName
+      ? q ? nameOrPhoneSearch([schema.contact.name], schema.contact.phone, q) : undefined
+      : q && q.length > 0
       ? or(
           sql`${normalized(schema.contact.name)} like ${`%${qLike}%`}`,
           sql`${normalized(schema.contact.notes)} like ${`%${qLike}%`}`,
@@ -250,9 +253,11 @@ const createSchema = z.object({
   /** Alta desde la cartera Clientes: se conserva aunque su lead se archive. */
   isCustomer: z.boolean().optional(),
   /** Tipo de contacto (etiqueta editable): define el pipeline de su oportunidad. */
-  tipo: z.enum(["cliente", "prospecto"]).optional(),
+  tipo: z.enum(CONTACT_TYPES).optional(),
   /** Guarda una ficha incompleta sin teléfono ni lead; se completa desde Clientes. */
   draft: z.boolean().optional(),
+  /** El formulario que lo pide abrirá su propia oportunidad («Agregar venta»). */
+  skipLead: z.boolean().optional(),
   /** Cómo se contactó; el detalle (la red) lo resuelve `normalizeMedium`. */
   medium: z.unknown().optional(),
   mediumDetail: z.unknown().optional(),

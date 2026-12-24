@@ -1399,7 +1399,8 @@ Configuracion semanal (weeklyHours)
   guardando las citas de todos.
 - **Desconectar si revoca** (`deleteGoogleCredentials`): `POST /oauth2/revoke` con el token de
   ESA fila antes de borrarla, con `AbortSignal.timeout(5000)`. Best-effort: un 4xx ya es el
-  estado buscado; si Google no responde se borra igual y se loguea.
+  estado buscado; si Google no responde se borra igual y se loguea. No revoca si otra conexion
+  usa la misma cuenta de Google con la misma app: el permiso es comun a las dos.
 - **Tareas → Google Calendar** (`tasks-sync.ts`): **opt-in** (`google_credentials.sync_tasks`,
   apagado por defecto) y **nunca bloquea**: corre despues de guardar la tarea, en un `try/catch`
   que solo deja un diagnostico.
@@ -1419,9 +1420,10 @@ Configuracion semanal (weeklyHours)
   los eventos con hora creados o cambiados en Google. Usa `syncToken` y `pageToken` por calendario
   en `sync_state`, y notifica la vista por SSE. No importa eventos de día completo, transparentes o
   de tipos especiales; un choque exacto con otra cita se anota en Diagnóstico y no duplica el hueco.
-- **Pantalla en dos estados** (`/settings/google`): el dueño ve la credencial de la app del
-  negocio; cualquier miembro enlaza el suyo (`personal-calendar.tsx`, rutas
-  `/api/settings/google/personal`).
+- **Pantalla en dos estados** (`/settings/google`): un botón por calendario
+  (`google-calendar-card.tsx`): el del negocio, solo para el dueño, y el de cada persona
+  (rutas `/api/settings/google/personal`). La app de Google es de la instancia
+  (`google_app_config`, migración 0162) y la registra una vez quien la opera.
 - **Estado (05-11-2026 al cierre)**: 0087 y 0089 **aplicadas**. Ya existen
   `calendar_settings.user_id`, `google_credentials.user_id`, `booking.title`, `booking.location`,
   `booking.user_id` y `booking.google_event_id`, y `google_oauth_state` tiene `user_id`; las

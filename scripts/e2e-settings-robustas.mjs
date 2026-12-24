@@ -19,7 +19,7 @@ const FAKE_PORT = 3399;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- Zernio y destino falsos ---------- */
-const zernio = { webhooks: [], secrets: {}, failUpdate: false };
+const zernio = { webhooks: [], secrets: {}, failUpdate: false, accounts: [] };
 const hits = [];
 let destinoStatus = 200;
 const fake = createServer(async (req, res) => {
@@ -34,6 +34,10 @@ const fake = createServer(async (req, res) => {
     return json(destinoStatus, {});
   }
   const path = req.url.replace("/api/v1", "").split("?")[0];
+  if (req.headers.authorization === "Bearer sk_muerta_9999" && path !== "/inbox/conversations") {
+    return json(401, { error: "Invalid, revoked or expired API key or OAuth access token." });
+  }
+  if (path === "/accounts") return json(200, { accounts: zernio.accounts });
   if (path === "/webhooks/settings" && req.method === "GET") return json(200, { webhooks: zernio.webhooks });
   if (path === "/webhooks/settings") {
     if (zernio.failUpdate) return json(500, { error: "caído" });
@@ -175,6 +179,22 @@ try {
   await page.getByText("Conexión guardada ✓").waitFor();
   assert.equal((await okJson(await api("GET", "/api/settings/messenger"))).connection.hasWebhookSecret, true);
   assert.equal(await deliver("facebook", "acc_fb"), 401, "guardar de nuevo quitó la firma");
+  // La llave de Instagram muere: se dice cuál es y Messenger no se toca.
+  await okJson(await api("DELETE", "/api/settings/instagram"));
+  await okJson(await api("PUT", "/api/settings/instagram", { source: "zernio", accountRef: "acc_ig", token: "sk_muerta_9999" }));
+  await page.reload();
+  await page.getByRole("button", { name: "Activar firma" }).click();
+  await page.getByText(/ya no acepta la API key guardada en Instagram \(termina en 9999\)/).waitFor();
+  await shot("firma-llave-revocada");
+  assert.equal(zernio.secrets.wh_1, secret, "no debe cambiar la clave de Messenger");
+  assert.equal(await deliver("facebook", "acc_fb", secret), 200, "Messenger debe seguir entrando");
+  // Si la llave de Messenger maneja esa cuenta, se arregla solo.
+  zernio.accounts = [{ _id: "acc_ig", platform: "instagram" }];
+  await page.getByRole("button", { name: "Activar firma" }).click();
+  await page.getByText("Firma activada en Zernio y en el CRM.").waitFor();
+  assert.equal((await okJson(await api("GET", "/api/settings/instagram"))).connection.status, "connected");
+  assert.equal(await deliver("instagram", "acc_ig", secret), 200);
+  assert.equal(await deliver("instagram", "acc_ig"), 401);
   // Otra cuenta exige su propia key.
   assert.equal((await api("PUT", "/api/settings/messenger", { source: "zernio", accountRef: "otra" })).status(), 422);
   problems.length = 0;

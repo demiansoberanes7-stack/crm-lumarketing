@@ -1,3 +1,4 @@
+import { advisorId } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { apiError, withAuth } from "@/lib/api";
 import { SEGMENT_ENTITIES, SEGMENT_FIELDS, SEGMENT_OPERATORS } from "@/lib/segments";
@@ -27,5 +28,5 @@ export const GET = withAuth(async (session) => {
 export const POST = withAuth(async (session, req: Request) => {
   const body = await definitionSchema.safeParseAsync(await req.json().catch(() => null));
   if (!body.success) return apiError(422, "invalid_body", "Definición de segmento inválida");
-  return Response.json(await previewSegment(session.organizationId, body.data));
+  return Response.json(await previewSegment(session.organizationId, body.data, advisorId(session)));
 });

@@ -1,7 +1,6 @@
+import { advisorId } from "@/server/auth/advisor-scope";
 import { parseBody, withAuth } from "@/lib/api";
-import { getDb, schema } from "@/lib/db";
-import { eq } from "drizzle-orm";
-import { scoped } from "@/lib/db/tenant";
+import { getConversation } from "@/server/inbox/queries";
 import { getIntegration } from "@/server/integrations";
 import { findAutomationRule } from "@/server/automation-rules";
 import { enqueueFollowUp } from "@/server/automation-queue";
@@ -20,14 +19,11 @@ export const POST = withAuth(async (session, req: Request) => {
   }));
   if (!body.ok) return body.response;
 
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(schema.conversation)
-    .where(scoped(schema.conversation.organizationId, session.organizationId, eq(schema.conversation.id, body.data.conversationId)))
-    .limit(1);
-
-  const conv = rows[0];
+  // `getConversation` ya limita al asesor a los clientes que tiene asignados.
+  const conv = await getConversation(session.organizationId, body.data.conversationId, {
+    userId: session.userId,
+    admin: !advisorId(session),
+  });
   if (!conv) {
     return Response.json({ error: "Conversación no encontrada" }, { status: 404 });
   }

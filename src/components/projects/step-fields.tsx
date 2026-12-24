@@ -1,9 +1,10 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { Label } from "@/components/ui/label";
-import { ContactPicker } from "@/components/contact-picker";
+import { ContactPicker, PEOPLE_KINDS } from "@/components/contact-picker";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { fieldTextLimit, type ProjectFieldDef, type ProjectStepDef } from "@/lib/project-types";
 
@@ -103,17 +104,16 @@ function FieldControl({
               $
             </span>
           )}
-          <Input
+          <NumberInput
             id={id}
-            type="number"
-            inputMode="decimal"
+            decimals={field.type === "currency" ? 2 : 4}
             className={field.type === "currency" ? "pl-6" : undefined}
             value={text}
             disabled={disabled}
             placeholder={field.placeholder}
             min={field.min}
             max={field.max}
-            onChange={(e) => onChange(e.target.value === "" ? "" : e.target.value)}
+            onValueChange={onChange}
           />
         </div>
       );
@@ -190,6 +190,9 @@ function FieldControl({
         <ContactPicker
           value={typeof value === "string" ? value : null}
           onChange={(v) => onChange(v)}
+          label={field.label}
+          kinds={PEOPLE_KINDS}
+          disabled={disabled}
         />
       );
     case "member":

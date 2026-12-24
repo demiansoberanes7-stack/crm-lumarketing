@@ -5,9 +5,11 @@ import { Download, Printer, RotateCcw, Save } from "lucide-react";
 import { FlyerPreview } from "@/components/catalog/flyer-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { layoutFlyer, type FlyerArt } from "@/lib/flyer/layout";
+import { formatNumberText, isNumericText } from "@/lib/number-input";
 
 const OFFLINE = "No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.";
 
@@ -46,7 +48,7 @@ export function useFlyerActions() {
   return { busy, error, notice, run, setError, setNotice };
 }
 
-export function FlyerField({ id, label, value, max, onChange, onReset, rows, hint, ...input }: {
+export function FlyerField({ id, label, value, max, onChange, onReset, rows, hint, inputMode, ...input }: {
   id: string;
   label: string;
   value: string;
@@ -69,8 +71,10 @@ export function FlyerField({ id, label, value, max, onChange, onReset, rows, hin
       </span>
     </div>
     {rows
-      ? <Textarea {...input} id={id} value={value} maxLength={max} rows={rows} onChange={(event) => onChange(event.target.value)} />
-      : <Input {...input} id={id} value={value} maxLength={max} onChange={(event) => onChange(event.target.value)} />}
+      ? <Textarea {...input} inputMode={inputMode} id={id} value={value} maxLength={max} rows={rows} onChange={(event) => onChange(event.target.value)} />
+      : inputMode === "decimal"
+        ? <NumberInput {...input} allowText id={id} value={value} maxLength={max} onValueChange={(next) => onChange(isNumericText(next) ? formatNumberText(next, { pad: true }) : next)} />
+        : <Input {...input} inputMode={inputMode} id={id} value={value} maxLength={max} onChange={(event) => onChange(event.target.value)} />}
     {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
   </div>;
 }

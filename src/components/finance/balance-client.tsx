@@ -18,6 +18,7 @@ import { NewExpenseDialog } from "./new-expense-dialog";
 import { NewReceivable } from "./new-receivable";
 import { PdfActions } from "@/components/pdf-actions";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { PageHeader } from "@/components/page-header";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 
@@ -31,6 +32,7 @@ interface Balance {
 interface CuentaPorCobrar {
   id: string;
   concept: string;
+  contactName: string | null;
   totalAmount: number;
   paidAmount: number;
   status: string;
@@ -41,6 +43,7 @@ interface Pago {
   monto: number;
   metodo: string;
   referencia: string | null;
+  contactName: string | null;
   fecha: string;
 }
 
@@ -48,6 +51,7 @@ interface Gasto {
   id: string;
   descripcion: string;
   categoria: string;
+  proveedor: string | null;
   expedienteTitle: string | null;
   monto: number;
   metodo: string;
@@ -288,7 +292,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
                     <span className="text-sm font-medium">{cuenta.concept}</span>
                     <p className="text-xs text-muted-foreground">
-                      Total: {formatCurrency(cuenta.totalAmount)} · Pagado: {formatCurrency(cuenta.paidAmount)} · Pendiente: {formatCurrency(cuenta.totalAmount - cuenta.paidAmount)}
+                      {cuenta.contactName ? `${cuenta.contactName} · ` : ""}Total: {formatCurrency(cuenta.totalAmount)} · Pagado: {formatCurrency(cuenta.paidAmount)} · Pendiente: {formatCurrency(cuenta.totalAmount - cuenta.paidAmount)}
                     </p>
                   </div>
                   <Badge variant={cuenta.status === "pagado" ? "success" : "warning"}>
@@ -323,6 +327,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
                 >
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
+                    {pago.contactName && <span className="text-sm font-medium">{pago.contactName}</span>}
                     <p className="text-xs text-muted-foreground">
                       {formatDate(pago.fecha, data?.timezone ?? "America/Tijuana")}
                     </p>
@@ -366,7 +371,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   <div className="min-w-[60%] flex-1 sm:min-w-0">
                     <span className="text-sm font-medium">{gasto.descripcion}</span>
                     <p className="text-xs text-muted-foreground">
-                      {formatDate(gasto.fecha, data?.timezone ?? "America/Tijuana")} · {gasto.categoria}{gasto.expedienteTitle ? ` · Expediente ${gasto.expedienteTitle}` : ""}
+                      {formatDate(gasto.fecha, data?.timezone ?? "America/Tijuana")} · {gasto.categoria}{gasto.proveedor ? ` · ${gasto.proveedor}` : ""}{gasto.expedienteTitle ? ` · Expediente ${gasto.expedienteTitle}` : ""}
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-danger-text">
@@ -399,7 +404,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           <Card>
             <CardContent className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
               <Input aria-label="Nombre de la meta" placeholder="Ej. Meta mensual" value={goalForm.name} onChange={(event) => setGoalForm((value) => ({ ...value, name: event.target.value }))} />
-              <Input aria-label="Monto objetivo" type="number" min="0.01" step="0.01" placeholder="Monto objetivo" value={goalForm.targetAmount} onChange={(event) => setGoalForm((value) => ({ ...value, targetAmount: event.target.value }))} />
+              <NumberInput aria-label="Monto objetivo" min={0.01} placeholder="Monto objetivo" value={goalForm.targetAmount} onValueChange={(targetAmount) => setGoalForm((value) => ({ ...value, targetAmount }))} />
               <Input aria-label="Mes y año de la meta" type="month" value={goalForm.targetDate} onChange={(event) => setGoalForm((value) => ({ ...value, targetDate: event.target.value }))} />
               <Button disabled={savingGoal || !goalForm.name.trim() || !goalForm.targetDate || Number(goalForm.targetAmount) <= 0} onClick={() => void createGoal()}>{savingGoal ? "Guardando…" : editingGoalId ? "Guardar meta" : "Crear meta"}</Button>
             </CardContent>

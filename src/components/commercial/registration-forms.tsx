@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { NumberInput } from "@/components/ui/number-input";
 import { Button } from "@/components/ui/button";
 
 type Props = { onSaved: () => void };
@@ -59,7 +60,7 @@ export function CampaignForm({ onSaved }: Props) {
           </select>
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">Inversión planeada (MXN)
-          <input className={inputCls} value={f.budget} onChange={(e) => setF({ ...f, budget: e.target.value })} placeholder="5000" inputMode="decimal" />
+          <NumberInput className={inputCls} value={f.budget} onValueChange={(budget) => setF({ ...f, budget })} placeholder="5000" min={0} />
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">Objetivo
           <input className={inputCls} value={f.objective} onChange={(e) => setF({ ...f, objective: e.target.value })} placeholder="Ventas / Leads" />
@@ -113,7 +114,7 @@ export function ServiceCostForm({ onSaved }: Props) {
           <input className={inputCls} value={f.service} onChange={(e) => setF({ ...f, service: e.target.value })} placeholder="Diseño" />
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">Costo (MXN)
-          <input className={inputCls} value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} placeholder="1200" inputMode="decimal" />
+          <NumberInput className={inputCls} value={f.cost} onValueChange={(cost) => setF({ ...f, cost })} placeholder="1200" min={0} />
         </label>
       </div>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
@@ -165,10 +166,10 @@ export function MarketplaceOrderForm({ onSaved }: Props) {
           <input className={inputCls} value={f.itemName} onChange={(e) => setF({ ...f, itemName: e.target.value })} placeholder="Playera X" />
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">Monto (MXN)
-          <input className={inputCls} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} placeholder="899" inputMode="decimal" />
+          <NumberInput className={inputCls} value={f.amount} onValueChange={(amount) => setF({ ...f, amount })} placeholder="899" min={0} />
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">Cant.
-          <input className={inputCls} value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} inputMode="numeric" />
+          <NumberInput className={inputCls} value={f.quantity} onValueChange={(quantity) => setF({ ...f, quantity })} decimals={0} min={0} />
         </label>
       </div>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}

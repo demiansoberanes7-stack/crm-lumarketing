@@ -36,6 +36,12 @@ const api = async (path, method = "GET", data) => {
 };
 const shot = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
 const dialog = page.getByRole("dialog");
+/** En el teléfono los botones del formulario vuelven al tocar «Listo». */
+const press = async (name) => {
+  const done = page.getByRole("button", { name: "Listo", exact: true });
+  if (await done.isVisible()) await done.click();
+  await dialog.getByRole("button", { name, exact: true }).click();
+};
 const tab = (name) => page.getByRole("tab", { name, exact: true }).click();
 const summary = (part) => page.locator(`[data-cartera-${part}]`).innerText();
 const status = (text) => page.getByRole("status").filter({ hasText: text }).waitFor();
@@ -53,7 +59,7 @@ try {
   const add = page.getByRole("button", { name: "Agregar deuda" });
   check("«Agregar deuda» se ve sin bajar la pantalla", ((await add.boundingBox())?.y ?? 9999) < 700, await add.boundingBox());
   await add.click();
-  await dialog.getByRole("button", { name: "Guardar deuda" }).click();
+  await press("Guardar deuda");
   check("avisa qué falta", (await dialog.getByRole("alert").innerText()).includes("a quién le debes"));
   await dialog.getByLabel("¿A quién le debes?").fill("Banco Norte");
   await dialog.getByLabel("¿De qué es?").fill("Préstamo de equipo");
@@ -64,11 +70,11 @@ try {
   check("explica el plan de pagos", (await page.locator("[data-deuda-plan]").innerText()).includes("10 pagos"));
   await shot("deuda-nueva");
   await page.route("**/api/debts", (route) => route.request().method() === "POST" ? route.abort() : route.continue());
-  await dialog.getByRole("button", { name: "Guardar deuda" }).click();
+  await press("Guardar deuda");
   await dialog.getByRole("alert").filter({ hasText: "No hay conexión" }).waitFor();
-  check("sin red no se pierde lo capturado", (await dialog.getByLabel("Cuánto debes").inputValue()) === "8,500");
+  check("sin red no se pierde lo capturado", (await dialog.getByLabel("Cuánto debes").inputValue()) === "8,500.00");
   await page.unroute("**/api/debts");
-  await dialog.getByRole("button", { name: "Guardar deuda" }).click();
+  await press("Guardar deuda");
   await status("Deuda guardada");
 
   await add.click();
@@ -76,7 +82,7 @@ try {
   await dialog.getByLabel("¿De qué es?").fill("Lonas");
   await dialog.getByLabel("Cuánto debes").fill("1200.50");
   await dialog.getByLabel("¿Cuándo tienes que pagar?").fill(iso(10));
-  await dialog.getByRole("button", { name: "Guardar deuda" }).click();
+  await press("Guardar deuda");
   await page.getByText("Imprenta Sol").waitFor();
 
   let text = await summary("resumen");
@@ -90,17 +96,17 @@ try {
   check("el pago llega con el abono escrito", (await dialog.getByLabel("Monto del pago").inputValue()) === "850.00");
   await shot("deuda-pago");
   await dialog.getByLabel("Monto del pago").fill("99999");
-  await dialog.getByRole("button", { name: "Registrar pago" }).click();
+  await press("Registrar pago");
   check("no deja pagar de más", (await dialog.getByRole("alert").innerText()).includes("$8,500.00"));
   await dialog.getByLabel("Monto del pago").fill("850");
-  await dialog.getByRole("button", { name: "Registrar pago" }).click();
+  await press("Registrar pago");
   await status("Pago registrado");
   await bank.getByText("Faltan $7,650.00").waitFor();
   check("al pagar deja de estar vencida", (await summary("vencido")).includes("0 deudas"), await summary("vencido"));
 
   await bank.getByRole("button", { name: "Editar" }).click();
   await dialog.getByLabel("¿De qué es?").fill("Préstamo de cómputo");
-  await dialog.getByRole("button", { name: "Guardar cambios" }).click();
+  await press("Guardar cambios");
   await bank.getByText("Préstamo de cómputo").waitFor();
   const debts = (await api("/api/debts")).debts;
   const edited = debts.find((debt) => debt.creditor === "Banco Norte");
@@ -108,7 +114,7 @@ try {
 
   const print = page.locator("[data-deuda-id]").filter({ hasText: "Imprenta Sol" });
   await print.getByRole("button", { name: "Registrar pago" }).click();
-  await dialog.getByRole("button", { name: "Registrar pago" }).click();
+  await press("Registrar pago");
   await page.getByText("Ya pagadas o canceladas (1)").waitFor();
   check("la deuda liquidada sale de las pendientes", !(await print.isVisible()));
 
@@ -120,28 +126,27 @@ try {
   await tab("Crédito");
   await page.getByText("Nadie te debe por ahora.").waitFor();
   await page.getByRole("button", { name: "Agregar cobro" }).click();
-  await dialog.locator("select").first().selectOption({ label: "Ana López · 6641230001" }).catch(async () => {
-    const value = await dialog.locator("select").first().locator("option", { hasText: "Ana López" }).getAttribute("value");
-    await dialog.locator("select").first().selectOption(value);
-  });
+  await dialog.getByLabel("¿Quién te debe?").fill("ana");
+  await dialog.getByRole("option", { name: /Ana López/ }).click();
   await dialog.getByLabel("Pago mensual").fill("5000");
   await dialog.getByLabel("¿Cuántos meses?").fill("3");
   await dialog.getByLabel("¿Cuándo es el primer pago?").fill("2027-01-31");
   check("explica el crédito", (await page.locator("[data-credito-plan]").innerText()).includes("$15,000.00"));
   await shot("credito-nuevo");
-  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await press("Guardar");
   await status("Cobro guardado");
   let credit = await api("/api/rentas/contratos");
   const dates = credit.charges.map((charge) => charge.dueDate.slice(0, 10)).sort();
   check("el día 31 respeta los meses cortos", dates.join() === "2027-01-31,2027-02-28,2027-03-31", dates);
 
   await page.getByRole("button", { name: "Agregar cobro" }).click();
-  await dialog.locator("select").first().selectOption(credit.contracts[0].contactId);
+  await dialog.getByLabel("¿Quién te debe?").fill("ana");
+  await dialog.getByRole("option", { name: /Ana López/ }).click();
   await dialog.getByRole("button", { name: "Un solo pago" }).click();
   await dialog.getByLabel("¿De qué es?").fill("Comisión de venta");
   await dialog.getByLabel("Cuánto te debe").fill("2000");
   await dialog.getByLabel("¿Cuándo te tiene que pagar?").fill(iso(-2));
-  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await press("Guardar");
   const loose = page.locator("[data-credito-id]").filter({ hasText: "Comisión de venta" });
   await loose.waitFor();
   check("un cobro sin crédito aparece en la lista", await loose.isVisible());
@@ -152,7 +157,7 @@ try {
   const monthly = page.locator("[data-credito-id]").filter({ hasText: "Pagos mensuales" });
   await monthly.getByRole("button", { name: "Registrar cobro" }).click();
   await dialog.getByLabel("Monto del pago").fill("1500");
-  await dialog.getByRole("button", { name: "Registrar cobro" }).click();
+  await press("Registrar cobro");
   await status("Cobro registrado");
   credit = await api("/api/rentas/contratos");
   const paid = credit.charges.filter((charge) => charge.paidAmount > 0);

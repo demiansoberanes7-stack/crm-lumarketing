@@ -1,6 +1,7 @@
 /**
  * E2E de la captura de propiedades con una cuenta de miembro: la ficha queda a
- * su nombre, las fotos suben con ella y, si una falla, no se pierde.
+ * su nombre, las fotos suben con ella y, si una falla, no se pierde. También
+ * el campo único de Google Maps, varios créditos, baños 1.5, el estatus y la ruta.
  *
  * La app debe correr en localhost con ALLOW_SIGNUP=true.
  * SHOTS=<carpeta> guarda capturas.
@@ -65,16 +66,43 @@ const photo = async (color) => Buffer.from(await page.evaluate((fill) => {
 
 await page.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
 const dialog = page.getByRole("dialog", { name: /^(Agregar|Editar) propiedad$/ });
-const next = () => dialog.getByRole("button", { name: "Siguiente", exact: true }).click();
+/** En el teléfono los botones del formulario vuelven al tocar «Listo». */
+const press = async (name) => {
+  const done = page.getByRole("button", { name: "Listo", exact: true });
+  if (await done.isVisible()) await done.click();
+  await dialog.getByRole("button", { name, exact: true }).click();
+};
+const next = () => press("Siguiente");
 
 // ── Alta con fotos desde una cuenta de miembro, con una foto que falla ──
 const titulo = "CASA EN VENTA | CAMINO VERDE, TIJUANA";
 await page.getByRole("button", { name: "AGREGAR A CATALOGO" }).click();
-await dialog.getByLabel("Ciudad").fill("Tijuana");
+const enlace = "https://maps.app.goo.gl/jFAf4Ya7kqfA3ReH6";
+await page.route("**/api/catalog/location-from-map-url", (route) =>
+  route.fulfill({ json: { location: { canonicalUrl: enlace, query: null, latitude: "32.5014766", longitude: "-116.8568329" } } }));
+await page.route("https://nominatim.openstreetmap.org/**", (route) =>
+  route.fulfill({ json: { place_id: 1, display_name: "Calle Uno, Tijuana", lat: "32.6", lon: "-116.9", address: { city: "Tijuana", state: "Baja California", road: "Calle Uno" } } }));
+const mapa = dialog.getByLabel("Pega una URL de Google Maps o busca una dirección");
+check("solo queda un campo de Google Maps", await dialog.getByText("Enlace original de Google Maps").count() === 0);
+await mapa.fill(enlace);
+await dialog.getByRole("button", { name: "Buscar en mapa" }).click();
+await dialog.getByText("Ubicación cargada").waitFor();
+check("el enlace se queda en el mismo campo", (await mapa.inputValue()) === enlace, await mapa.inputValue());
+check("llena la dirección", (await dialog.getByLabel("Ciudad").inputValue()) === "Tijuana");
+await shot("mapa-un-campo");
 await dialog.getByLabel("Colonia / fraccionamiento").fill("Camino Verde");
 await dialog.getByLabel("Tipo de propiedad", { exact: true }).selectOption("Casa");
 await dialog.getByLabel("Precio *").fill("1500000");
+const creditos = dialog.getByRole("group", { name: "Tipo de financiamiento" });
+for (const name of ["Infonavit", "Bancario", "Contado"]) await creditos.getByLabel(name).check();
+check("palomea varios créditos a la vez", await creditos.getByRole("checkbox", { checked: true }).count() === 3);
+await creditos.scrollIntoViewIfNeeded();
+await shot("varios-creditos");
 await next();
+await dialog.getByLabel("Baños").fill("1,5");
+check("acepta un baño y medio", (await dialog.getByLabel("Baños").inputValue()) === "1.5" && await dialog.getByLabel("Medios baños").count() === 0);
+await dialog.getByLabel("Baños").scrollIntoViewIfNeeded();
+await shot("banos-en-un-campo");
 await dialog.getByRole("heading", { name: "Información adicional" }).waitFor();
 check("ya no dice «Descripción comercial»", await dialog.getByText("Descripción comercial").count() === 0);
 await next();
@@ -88,7 +116,7 @@ await next();
 let uploads = 0;
 await page.route("**/api/catalog/*/images", (route) =>
   route.request().method() === "POST" && ++uploads === 2 ? route.abort() : route.fallback());
-await dialog.getByRole("button", { name: "Guardar propiedad" }).click();
+await press("Guardar propiedad");
 await dialog.getByRole("alert").filter({ hasText: "sala.jpg" }).waitFor();
 check("la foto que falló y la que faltaba siguen en el formulario",
   await dialog.getByText("sala.jpg", { exact: true }).isVisible() && await dialog.getByText("patio.jpg", { exact: true }).isVisible() && await dialog.getByText("fachada.jpg", { exact: true }).count() === 0);
@@ -96,11 +124,14 @@ await dialog.getByText("Estas fotos aún no se suben").scrollIntoViewIfNeeded();
 await shot("foto-por-reintentar");
 await page.unroute("**/api/catalog/*/images");
 await next();
-await dialog.getByRole("button", { name: "Guardar cambios" }).click();
+await press("Guardar cambios");
 await dialog.waitFor({ state: "hidden" });
 const casa = await listed(maria, titulo);
 check("la propiedad queda a nombre de quien la captura", casa?.assignedUserId === idOf("maria"), casa);
 check("suben las tres fotos sin duplicar la ficha", casa?.images.length === 3 && must("lista", await maria.api("/api/catalog")).products.length === 1, casa?.images);
+const datos = casa.caracteristicas;
+check("guarda enlace, punto exacto, créditos y baños",
+  datos._enlaceGoogleMaps === enlace && datos.Latitud === "32.5014766" && datos.Financiamiento === "Infonavit, Bancario, Contado" && datos.Baños === "1.5", datos);
 check("otro miembro no la ve", !(await listed(pedro, titulo)));
 
 // ── Las que ya se habían guardado sin asesor ──
@@ -115,6 +146,35 @@ check("otro miembro ve las fotos pero no las cambia", (await pedro.api(`/api/cat
 check("otro miembro no cambia el precio", (await pedro.api(`/api/catalog/${casa.id}`, "PATCH", { price: 1 })).status === 403);
 const ajena = must("alta a nombre ajeno", await maria.api("/api/catalog", "POST", { name: "Otra", tipo: "inmueble", price: 1, assignedUserId: idOf("pedro") })).product.id;
 check("un miembro solo captura a su nombre", (await listed(maria, "Otra"))?.id === ajena);
+
+// ── Estatus ──
+const cambia = async (who, estado) => (await who.api(`/api/catalog/${casa.id}`, "PATCH", { estado })).status;
+check("otro miembro cambia el estatus de una propiedad de todos", await cambia(pedro, "reservado") === 200);
+check("vendida deja de publicarse", await cambia(pedro, "vendido") === 200 && (await listed(maria, titulo)).available === false);
+check("un miembro la regresa a venta", await cambia(pedro, "disponible") === 200 && (await listed(maria, titulo)).available === true);
+must("retirar", await owner.api(`/api/catalog/${casa.id}`, "PATCH", { estado: "retirado" }));
+check("lo que retiró administración no lo reactiva un miembro", await cambia(maria, "disponible") === 403);
+must("reactivar y ocultar", await owner.api(`/api/catalog/${casa.id}`, "PATCH", { estado: "disponible", available: false }));
+check("lo oculto a mano sigue oculto", await cambia(maria, "reservado") === 200 && (await listed(maria, titulo)).available === false);
+must("asignar", await owner.api(`/api/catalog/${casa.id}`, "PATCH", { assignedUserId: idOf("maria"), estado: "disponible", available: true }));
+check("nadie cambia el estatus de la propiedad de otro", await cambia(pedro, "vendido") === 404);
+
+await page.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
+await page.getByRole("button", { name: `Ver ficha de ${titulo}` }).click();
+const ficha = page.getByRole("dialog", { name: "Ficha de propiedad" });
+const guardado = page.waitForResponse((res) => res.url().endsWith(`/api/catalog/${casa.id}`) && res.request().method() === "PATCH");
+await ficha.getByLabel("Cambiar estatus").selectOption("reservado");
+check("el miembro cambia el estatus desde la ficha", (await guardado).status() === 200 && (await listed(maria, titulo)).estado === "reservado");
+const ruta = ficha.getByRole("link", { name: "Abrir ruta en Google Maps" });
+check("la ruta sale de donde está el asesor y llega al punto exacto",
+  (await ruta.getAttribute("href")) === `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("32.5014766,-116.8568329")}&travelmode=driving`, await ruta.getAttribute("href"));
+check("la ficha no enseña el enlace crudo", !(await ficha.textContent()).includes("_enlace"));
+await ruta.scrollIntoViewIfNeeded();
+await shot("ruta");
+
+// ── Fichas anteriores con «Medios baños» aparte ──
+must("anterior", await maria.api("/api/catalog", "POST", { name: "Anterior", tipo: "inmueble", price: 1, caracteristicas: { Baños: "2", "Medios baños": "1" } }));
+check("las fichas anteriores se leen con el total", (await listed(maria, "Anterior")).caracteristicas.Baños === "2.5");
 
 check("sin errores de JavaScript", pageErrors.length === 0, pageErrors);
 await browser.close();

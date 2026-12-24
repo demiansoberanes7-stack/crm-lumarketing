@@ -14,6 +14,7 @@ import { hhmm } from "@/lib/agenda/view-model";
 import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
 import { ContactPicker } from "@/components/contact-picker";
+import { partyFields } from "@/lib/party";
 import { MemberPicker } from "@/components/member-picker";
 
 /**
@@ -245,7 +246,7 @@ export function BookingDetail({
             display={booking.contact?.name || "Sin contacto"}
             disabled={busy}
             error={error}
-            onSave={(contactId) => update({ contactId })}
+            onSave={(id) => update(partyFields(id))}
           >
             {(draft, setDraft) => (
               <ContactPicker

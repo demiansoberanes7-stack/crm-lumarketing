@@ -1,3 +1,4 @@
+import { toContactType } from "@/lib/contact-type-labels";
 import { mine } from "@/server/auth/advisor-scope";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -64,7 +65,7 @@ export async function listPropertyOffers(organizationId: string, advisorUserId: 
   return rows.map(({ offer, contactName, contactTypeKey, propertyName, propertyCharacteristics, advisorName }) => ({
     ...offer,
     contactName,
-    contactType: contactTypeKey === "cliente" ? "cliente" as const : "prospecto" as const,
+    contactType: toContactType(contactTypeKey),
     propertyName,
     propertyCode: Object.entries(propertyCharacteristics ?? {}).find(([key]) => ["código", "codigo", "code"].includes(key.trim().toLowerCase()))?.[1] ?? null,
     advisorName,
@@ -165,7 +166,7 @@ export async function getPropertyOffer(organizationId: string, offerId: string) 
     ...row.offer,
     contactName: row.contactName,
     contactPhone: row.contactPhone,
-    contactType: row.contactTypeKey === "cliente" ? "cliente" as const : "prospecto" as const,
+    contactType: toContactType(row.contactTypeKey),
     propertyName: row.propertyName,
     propertyCode,
     propertyDescription: row.propertyDescription,

@@ -133,7 +133,7 @@ export const GET = withOwnRecord("offer", "Oferta no encontrada.", async (sessio
   y = ruleY - 20;
 
   section("Partes y propiedad");
-  line("Cliente / prospecto", `${offer.contactName} (${offer.contactType})`);
+  line("Contacto", `${offer.contactName} (${business.contactTypeLabels[offer.contactType]})`);
   line("Asesor", offer.advisorName ?? "Sin asesor asignado");
   line("Propiedad", offer.propertyName);
   section("Descripción de la propiedad");

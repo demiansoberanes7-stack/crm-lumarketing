@@ -443,6 +443,7 @@ export function InboxClient({
       </section>
 
       <section
+        data-chat-open={selected ? "" : undefined}
         className={cn(
           "flex min-w-0 flex-1 flex-col",
           !selected && "max-md:hidden"
@@ -450,7 +451,7 @@ export function InboxClient({
       >
         {selected ? (
           <>
-            <header className="flex items-center justify-between gap-1 border-b bg-background px-2 py-2.5 group-data-[keyboard=true]/shell:py-0 md:px-4">
+            <header className="flex items-center justify-between gap-1 border-b bg-background px-1 max-md:pt-[env(safe-area-inset-top)] md:px-4 md:py-2.5">
               {/* Volver a la lista: en móvil el hilo ocupa toda la pantalla. */}
               <button
                 onClick={() => setSelectedId(null)}
@@ -459,20 +460,21 @@ export function InboxClient({
               >
                 <ChevronLeft className="h-5 w-5" strokeWidth={1.8} />
               </button>
-              <div className="flex min-w-0 flex-1 items-center gap-3 p-1">
+              <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3 md:p-1">
                 <ContactAvatar
                   name={selected.contact.name}
                   seed={selected.contact.id}
                   size="md"
+                  className="max-md:h-7 max-md:w-7 max-md:text-[10px]"
                 />
                 <div className="min-w-0">
-                  <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold leading-tight tracking-tight">
+                  <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold leading-tight md:text-[15px] tracking-tight">
                     {multiChannel && <ChannelBadge channel={selected.channel} />}
                     <span className="truncate">{selected.contact.name}</span>
                   </p>
                   <p
                     className={cn(
-                      "mt-0.5 font-mono text-[10.5px] tracking-[0.04em]",
+                      "font-mono text-[10px] leading-tight tracking-[0.04em] md:mt-0.5 md:text-[10.5px]",
                       selected.windowOpen
                         ? "font-medium text-success-text"
                         : "text-text-3"
@@ -494,7 +496,7 @@ export function InboxClient({
                 <button
                   onClick={() => togglePanel(true)}
                   aria-label="Mostrar detalles"
-                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-border-strong text-text-3 transition-colors hover:border-text-3 hover:text-foreground"
+                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border-border-strong text-text-3 transition-colors hover:border-text-3 md:border hover:text-foreground"
                 >
                   <PanelRight className="h-4 w-4" strokeWidth={1.7} />
                 </button>

@@ -1,6 +1,8 @@
+import type { ContactType } from "@/lib/contact-type-labels";
 /** DTOs que viajan por la API interna (lado cliente). */
 
 import type { Channel } from "@/lib/channels";
+import type { ContractData } from "@/lib/contract-client-data";
 import type { MediumValue } from "@/lib/contact-medium";
 
 export type ConversationDto = {
@@ -98,7 +100,8 @@ export type StageDto = {
   name: string;
   position: number;
   kind: StageKind;
-  pipeline: "prospectos" | "clientes";
+  /** Clave del pipeline: de sistema o creado por el negocio. */
+  pipeline: string;
 };
 
 /** Un dato de la ficha. Escalar a propósito: ver `server/bot/ficha`. */
@@ -126,12 +129,14 @@ export type ContactDto = {
   birthPlace?: string | null;
   occupation?: string | null;
   maritalStatus?: string | null;
+  /** Operación y firma que el contrato toma del cliente. */
+  contractData?: ContractData;
   /** Canal de transporte: whatsapp, instagram, messenger, tiktok, etc. */
   channel: string;
   /** Módulo donde vive: Prospectos o Clientes. No depende de las etiquetas. */
   estado?: "prospecto" | "cliente";
   /** Tipo de contacto; se muestra con la etiqueta editable del negocio. */
-  tipo?: "prospecto" | "cliente";
+  tipo?: ContactType;
   /** Estado operativo del cliente, independiente de su oportunidad en pipeline. */
   customerStatus?: "activo" | "pausado" | "cerrado" | "perdido" | null;
   isDraft?: boolean;

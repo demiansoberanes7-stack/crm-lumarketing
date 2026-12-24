@@ -1,4 +1,5 @@
-import { advisorId, canAccess, contactExists } from "@/server/auth/advisor-scope";
+import { partyError } from "@/server/party";
+import { advisorId, canAccess } from "@/server/auth/advisor-scope";
 import { z } from "zod";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { apiError, intParam, parseBody, withAuth } from "@/lib/api";
@@ -30,6 +31,7 @@ export const GET = withAuth(async (session, req: Request) => {
 const postSchema = z.object({
   name: z.string().trim().min(1).max(255),
   contactId: z.string().nullable().optional(),
+  supplierId: z.string().nullable().optional(),
   service: z.string().max(100).nullable().optional(),
   projectType: z.string().trim().min(1).max(50).optional(),
   // Cotización que originó el proyecto: queda vinculada en project_quote
@@ -49,9 +51,8 @@ export const POST = withAuth(async (session, req: Request) => {
   const body = await parseBody(req, postSchema);
   if (!body.ok) return body.response;
 
-  if (body.data.contactId && !(await contactExists(session, body.data.contactId))) {
-    return apiError(422, "invalid_contact", "El cliente no existe o no está asignado a ti.");
-  }
+  const invalid = await partyError(session, body.data);
+  if (invalid) return invalid;
   if (body.data.quoteId && !(await canAccess(session, "quote", body.data.quoteId))) {
     return apiError(422, "invalid_quote", "La cotización no existe o no está asignada a ti.");
   }
@@ -64,6 +65,7 @@ export const POST = withAuth(async (session, req: Request) => {
   const id = await createProject(session.organizationId, {
     name: body.data.name,
     contactId: body.data.contactId ?? undefined,
+    supplierId: body.data.supplierId ?? undefined,
     quoteId: body.data.quoteId,
     service: body.data.service ?? undefined,
     projectType: body.data.projectType,

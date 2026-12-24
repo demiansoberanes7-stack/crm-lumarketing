@@ -3,9 +3,9 @@
 import { useState, type FormEvent } from "react";
 import type { StageDto } from "@/lib/types";
 import { parseMoneyToCents } from "@/lib/money";
-import { ContactPicker } from "@/components/contact-picker";
+import { ContactPicker, PEOPLE_KINDS } from "@/components/contact-picker";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 
 export function NewLeadDialog({
   stages,
@@ -26,12 +26,11 @@ export function NewLeadDialog({
     (stage) => stage.kind === "open" || stage.kind === "qualified"
   );
   const [contactId, setContactId] = useState<string | null>(null);
-  const [stageId, setStageId] = useState(
-    () =>
-      availableStages.find((stage) => stage.kind === "open")?.id ??
-      availableStages[0]?.id ??
-      ""
-  );
+  const [chosenStageId, setStageId] = useState("");
+  // Las etapas pueden llegar con la ventana ya abierta: el valor inicial se calcula, no se guarda.
+  const stageId =
+    chosenStageId ||
+    (availableStages.find((stage) => stage.kind === "open")?.id ?? availableStages[0]?.id ?? "");
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -85,7 +84,7 @@ export function NewLeadDialog({
         <h3 className="sheet-head font-semibold">Agregar {lowerNoun}</h3>
 
         <div className="mt-4">
-          <ContactPicker value={contactId} onChange={setContactId} />
+          <ContactPicker value={contactId} onChange={setContactId} kinds={PEOPLE_KINDS} pipeline={pipeline} />
         </div>
 
         <label className="mt-4 block text-sm font-medium" htmlFor="new-lead-stage">
@@ -111,11 +110,10 @@ export function NewLeadDialog({
         <label className="mt-4 block text-sm font-medium" htmlFor="new-lead-amount">
           Monto opcional ({currency})
         </label>
-        <Input
+        <NumberInput
           id="new-lead-amount"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          inputMode="decimal"
+          onValueChange={setAmount}
           placeholder="12,500.00"
           className="mt-1"
         />

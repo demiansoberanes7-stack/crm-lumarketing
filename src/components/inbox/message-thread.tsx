@@ -230,7 +230,7 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
     <div
       ref={scrollRef}
       data-message-thread
-      className="thread-bg flex flex-1 flex-col gap-[3px] overflow-y-auto overscroll-contain px-3 py-5 group-data-[keyboard=true]/shell:py-2 sm:px-[6%]"
+      className="thread-bg flex flex-1 flex-col gap-[3px] overflow-y-auto overscroll-contain px-2 py-2 sm:px-[6%] sm:py-5"
     >
       {messages.map((m, i) => {
         const prev = messages[i - 1];
@@ -245,8 +245,8 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
         return (
           <div key={m.id}>
             {newDay && (
-              <div className="my-3 flex justify-center">
-                <span className="kicker rounded-full border border-border-strong bg-background px-3 py-1 text-text-2 shadow-sm">
+              <div className="my-1.5 flex justify-center sm:my-3">
+                <span className="kicker rounded-full border border-border-strong bg-background px-2.5 py-0.5 text-text-2 shadow-sm max-sm:text-[9.5px] sm:px-3 sm:py-1">
                   {dayLabel(m.createdAt)}
                 </span>
               </div>
@@ -255,7 +255,7 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
               className={cn(
                 "flex",
                 out ? "justify-end" : "justify-start",
-                grouped ? "mt-[3px]" : "mt-2.5"
+                grouped ? "mt-0.5 sm:mt-[3px]" : "mt-1.5 sm:mt-2.5"
               )}
             >
               <div
@@ -264,7 +264,7 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
                   // con 64% cada mensaje se parte en tres líneas.
                   // Burbujas del mockup de la landing: el cliente entra en
                   // verde WhatsApp, el CRM contesta con el lavado del acento.
-                  "max-w-[85%] rounded-[14px] border px-3 pb-1.5 pt-2 text-[13.5px] leading-[1.45] shadow-sm sm:max-w-[64%]",
+                  "max-w-[88%] rounded-[14px] border px-2.5 py-1 text-[13px] leading-[1.35] shadow-sm sm:max-w-[64%] sm:px-3 sm:pb-1.5 sm:pt-2 sm:text-[13.5px] sm:leading-[1.45]",
                   out
                     ? "border-bubble-out-border bg-bubble-out text-bubble-out-text"
                     : "border-bubble-in-border bg-bubble-in",
@@ -291,7 +291,7 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
                     {m.text ? ` — ${m.text}` : ""}
                   </span>
                 )}
-                <span className="float-right ml-2 mt-1 flex items-center gap-1">
+                <span className="float-right ml-2 mt-0.5 flex sm:mt-1 items-center gap-1">
                   {m.aiGenerated && (
                     <span
                       className="inline-flex items-center gap-0.5 text-[10px] font-medium text-brand"

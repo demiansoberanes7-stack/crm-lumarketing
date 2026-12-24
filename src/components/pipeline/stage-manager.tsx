@@ -253,7 +253,9 @@ export function StageManager({
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") void add();
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              void add();
             }}
           />
           <Button onClick={() => void add()} disabled={!newName.trim()}>

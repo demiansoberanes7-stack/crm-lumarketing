@@ -12,6 +12,7 @@ import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 import { inventoryCodeFromId } from "@/lib/catalog/code";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { DownloadMenu } from "@/components/catalog/download-menu";
+import { googleMapsRouteUrl } from "@/lib/google-maps-location";
 import { isCoordinateKey, propertySpecs as readPropertySpecs } from "@/lib/catalog/property-specs";
 
 export type InventoryProduct = {
@@ -104,11 +105,15 @@ export function InventoryInspector({
     : value(product, ["ubicación", "ubicacion", "location", "ciudad"]);
   const owner = value(product, ["propietario", "dueño", "dueno", "owner"]);
   const storedMapsUrl = value(product, ["_enlacegooglemaps", "enlace google maps", "google maps", "url maps"]);
-  const mapUrl = isProperty && storedMapsUrl !== "—" && /^https?:\/\//i.test(storedMapsUrl)
-    ? storedMapsUrl
-    : isProperty && location !== "—"
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
-      : null;
+  const known = (keys: string[]) => value(product, keys).replace(/^—$/, "");
+  const routeUrl = isProperty
+    ? googleMapsRouteUrl({
+        latitude: known(["latitud", "latitude", "lat"]),
+        longitude: known(["longitud", "longitude", "lon", "lng"]),
+        mapsUrl: storedMapsUrl === "—" ? "" : storedMapsUrl,
+        address: location === "—" ? "" : [location, known(["estado", "state"])].filter(Boolean).join(", "),
+      })
+    : null;
   const commissionAmount = product.commissionAmountCents ?? Math.round(product.price * (product.commissionRateBps ?? 0) / 10_000);
   const operation = value(product, ["operación", "operacion", "operation"]);
   const specIcons: Record<string, LucideIcon> = { surface: Ruler, rooms: BedDouble, bathrooms: Bath, parking: Car };
@@ -174,13 +179,15 @@ export function InventoryInspector({
             {!product.available && <Badge variant="secondary">Archivado</Badge>}
             <label className="ml-auto inline-flex items-center gap-2 text-xs text-muted-foreground">
               Estatus
-              <select aria-label="Cambiar estatus" value={(["disponible", "reservado", "vendido"] as string[]).includes(product.estado) ? product.estado : "disponible"} onChange={(event) => onStatusChange(event.target.value as (typeof INVENTARIO_ESTADOS)[number])} className="rounded-md border bg-card px-2 py-1 text-xs text-foreground">
+              <select aria-label="Cambiar estatus" value={product.estado} onChange={(event) => onStatusChange(event.target.value as (typeof INVENTARIO_ESTADOS)[number])} className="rounded-md border bg-card px-2 py-1 text-xs text-foreground">
+                {!["disponible", "reservado", "vendido"].includes(product.estado) && <option value={product.estado} disabled>{product.estado.charAt(0).toUpperCase() + product.estado.slice(1)}</option>}
                 <option value="disponible">Venta</option>
                 <option value="reservado">Apartado</option>
                 <option value="vendido">Vendido</option>
               </select>
             </label>
           </div>
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
           <section className="rounded-xl border bg-card p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-field-label">Precio</p>
@@ -202,11 +209,10 @@ export function InventoryInspector({
           <section className="space-y-3 rounded-xl border p-4">
             <h3 className="text-sm font-semibold">Información</h3>
             {isProperty && <Detail label="Ubicación" value={location} icon={<MapPin className="h-4 w-4" />} />}
-            {mapUrl && <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft focus-visible:ring-offset-2">Abrir ubicación en Google Maps</a>}
+            {routeUrl && <a href={routeUrl} title="Traza la ruta desde donde estás hasta la propiedad" target="_blank" rel="noopener noreferrer" className="inline-flex rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft focus-visible:ring-offset-2">Abrir ruta en Google Maps</a>}
             {isProperty && isAdmin && (
               <div className="space-y-1">
                 <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" labelClassName="text-[11px] font-medium text-field-label" emptyLabel="Todos los asesores" />
-                {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
               </div>
             )}
             {isAdmin && product.linkedContactName && <Detail label="Contacto relacionado" value={product.linkedContactName} />}

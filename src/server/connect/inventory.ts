@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getEnv } from "@/lib/env";
 import { CONNECT_PRIVATE_FIELDS } from "@/lib/connect/contract";
+import { withCombinedBathrooms } from "@/lib/catalog/bathrooms";
 import { absoluteConnectAssetUrl, connectFeature, publicFeatures } from "@/lib/connect/catalog";
 import { connectInventoryTypesForRules, matchesConnectPublicationRules } from "@/lib/connect/publication-rules";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
@@ -77,7 +78,7 @@ async function toPublic(
       // La BD guarda centavos y el sitio pinta pesos. 0 = sin precio capturado.
       precio: p.price > 0 ? p.price / 100 : null,
       moneda: p.currency,
-      caracteristicas: publicFeatures(p.caracteristicas),
+      caracteristicas: publicFeatures(withCombinedBathrooms(p.caracteristicas)),
       disponibilidad: p.estado === "disponible",
       destacada: p.caracteristicas?.Destacada === "true",
       fotoPrincipal: primary[p.id]?.url ? absoluteConnectAssetUrl(primary[p.id]!.url, crmBaseUrl) : null,

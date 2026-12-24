@@ -30,6 +30,7 @@ const putSchema = z.object({
   contactTypeLabels: z.object({
     cliente: z.string().trim().min(1).max(50),
     prospecto: z.string().trim().min(1).max(50),
+    renta: z.string().trim().min(1).max(50).optional(),
   }).optional(),
 });
 
@@ -46,6 +47,13 @@ export const PUT = withAuth(async (session, req: Request) => {
     { label: "El sitio web", value: body.data.website, max: PDF_TEXT_LIMITS.companyWebsite, previous: current.website },
   ]);
   if (tooLong) return apiError(422, "text_too_long", tooLong);
-  await saveBusinessSettings(session.organizationId, body.data);
+  const { contactTypeLabels, ...rest } = body.data;
+  await saveBusinessSettings(session.organizationId, {
+    ...rest,
+    // Una pantalla abierta antes de que existiera «Renta» no manda su etiqueta.
+    ...(contactTypeLabels
+      ? { contactTypeLabels: { ...contactTypeLabels, renta: contactTypeLabels.renta ?? current.contactTypeLabels.renta } }
+      : {}),
+  });
   return Response.json({ ok: true });
 });

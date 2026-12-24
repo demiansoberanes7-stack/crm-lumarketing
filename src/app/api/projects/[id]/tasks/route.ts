@@ -1,6 +1,7 @@
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { createTask, getProject } from "@/server/projects/service";
 import { listAllTasks } from "@/server/projects/tasks";
+import { partyError } from "@/server/party";
 import { ProjectError, projectErrorResponse } from "@/server/projects/errors";
 import { createTaskSchema } from "@/lib/project-contract";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
@@ -23,6 +24,8 @@ export const POST = withAuth(async (session, req: Request, { params }) => {
   }
   const body = await parseBody(req, createTaskSchema);
   if (!body.ok) return body.response;
+  const invalid = await partyError(session, body.data);
+  if (invalid) return invalid;
   const tooLong = textOverLimit([
     { label: "El título", value: body.data.title, max: PDF_TEXT_LIMITS.taskTitle },
     { label: "La descripción", value: body.data.description, max: PDF_TEXT_LIMITS.taskDescription },

@@ -17,7 +17,7 @@ import {
   DollarSign,
 } from "lucide-react";
 import type { ContactDto } from "@/lib/types";
-import type { ContactTypeLabels } from "@/lib/contact-type-labels";
+import { CONTACT_TYPE_PIPELINES, contactTypeOptions, type ContactType, type ContactTypeLabels } from "@/lib/contact-type-labels";
 import { cn, formatPhone } from "@/lib/utils";
 import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
@@ -29,11 +29,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { mediumLabel, normalizeMedium } from "@/lib/contact-medium";
 import { SOURCE_LABELS, SOURCE_VALUES } from "@/server/contact-source";
+import { cleanContractData, contractFieldsFromContact, type ContractData } from "@/lib/contract-client-data";
+import { camposPendientes, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
 import { ContactTags } from "./contact-tags";
+import { ContractDataFields } from "./contract-data-fields";
 import { MediumPicker } from "./medium-picker";
 import { priorityRank } from "@/server/leads/priority";
 import { PriorityBadge } from "@/components/pipeline/priority-picker";
@@ -463,7 +467,7 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
                     channel={channelLabel}
                     origin={med}
                     content={c.source?.source === "capturada" ? SOURCE_LABELS[c.source.value] : null}
-                    pipeline={c.tipo === "cliente" ? contactTypeLabels.cliente : contactTypeLabels.prospecto}
+                    pipeline={contactTypeLabels[c.tipo ?? "prospecto"]}
                     estado={c.estado ?? "prospecto"}
                     assignee={c.assignedUserName ?? null}
                   />
@@ -875,6 +879,10 @@ function DetailField({ label, value, tone }: { label: string; value: string | nu
   );
 }
 
+const BUSINESS_CONTRACT_FIELDS = new Set(
+  SECCIONES_CONTRATO.flatMap((section) => section.campos).filter((field) => field.origen === "negocio").map((field) => field.clave)
+);
+
 function EditDialog({
   contact,
   isAdmin,
@@ -889,7 +897,7 @@ function EditDialog({
   onSave: (patch: Record<string, unknown>) => Promise<void>;
 }) {
   const [name, setName] = useState(contact.name);
-  const [tipo, setTipo] = useState<"cliente" | "prospecto">(contact.tipo ?? "prospecto");
+  const [tipo, setTipo] = useState<ContactType>(contact.tipo ?? "prospecto");
   const [priority, setPriority] = useState(contact.priority ?? "");
   const [stageId, setStageId] = useState("");
   const [stages, setStages] = useState<{ id: string; name: string; kind: string }[]>([]);
@@ -910,6 +918,11 @@ function EditDialog({
   const [birthPlace, setBirthPlace] = useState(contact.birthPlace ?? "");
   const [occupation, setOccupation] = useState(contact.occupation ?? "");
   const [maritalStatus, setMaritalStatus] = useState(contact.maritalStatus ?? "");
+  const [contractData, setContractData] = useState<ContractData>(contact.contractData ?? {});
+  // El mismo criterio que usa Contratos; lo del negocio se captura en Ajustes.
+  const contractMissing = camposPendientes(contractFieldsFromContact({
+    name, phone, notes: contact.notes, rfc, address, birthDate, birthPlace, occupation, maritalStatus, contractData,
+  })).filter(({ clave }) => !BUSINESS_CONTRACT_FIELDS.has(clave)).map(({ etiqueta }) => etiqueta);
   const [interests, setInterests] = useState(((contact.ficha as Record<string, unknown>)?.interests as string) ?? "");
   const originalEmail = ((contact.ficha as Record<string, unknown>)?.email as string) ?? "";
   const originalInterests = ((contact.ficha as Record<string, unknown>)?.interests as string) ?? "";
@@ -933,7 +946,7 @@ function EditDialog({
 
   useEffect(() => {
     let active = true;
-    const pipeline = tipo === "cliente" ? "clientes" : "prospectos";
+    const pipeline = CONTACT_TYPE_PIPELINES[tipo];
     fetch(`/api/pipeline/stages?pipeline=${pipeline}`)
       .then((response) => response.ok ? response.json() as Promise<{ stages?: { id: string; name: string; kind: string }[] }> : null)
       .then((data) => {
@@ -971,6 +984,7 @@ function EditDialog({
     patch.birthPlace = birthPlace.trim() || null;
     patch.occupation = occupation.trim() || null;
     patch.maritalStatus = maritalStatus.trim() || null;
+    patch.contractData = cleanContractData(contractData);
     if (assignedUserId !== (contact.assignedUserId ?? null)) patch.assignedUserId = assignedUserId;
     patch.medium = medium || null;
     patch.mediumDetail = medium === "red_social" ? mediumDetail || null : null;
@@ -1065,11 +1079,8 @@ function EditDialog({
               data-contact-tipo
               label="Tipo de contacto"
               value={tipo}
-              onChange={(next) => setTipo(next as "cliente" | "prospecto")}
-              options={[
-                { value: "prospecto", label: contactTypeLabels.prospecto },
-                { value: "cliente", label: contactTypeLabels.cliente },
-              ]}
+              onChange={(next) => setTipo(next as ContactType)}
+              options={contactTypeOptions(contactTypeLabels)}
               className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
             />
             <p className="text-xs text-muted-foreground">
@@ -1119,7 +1130,7 @@ function EditDialog({
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-amount">Monto de oportunidad</label>
-            <Input id="edit-amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Sin monto" />
+            <NumberInput id="edit-amount" value={amount} onValueChange={setAmount} placeholder="Sin monto" />
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-email">
@@ -1135,7 +1146,7 @@ function EditDialog({
           </div>
         </div>
         <div className={tab === "contrato" ? "space-y-3" : "hidden"}>
-          <p className="text-xs text-muted-foreground">Estos datos se colocan solos en las plantillas de contratos.</p>
+          <p className="text-xs text-muted-foreground">Al seleccionar a este contacto en Contratos, el documento se llena con estos datos.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className="text-sm font-medium" htmlFor="edit-rfc">RFC</label>
@@ -1172,6 +1183,7 @@ function EditDialog({
               </select>
             </div>
           </div>
+          <ContractDataFields value={contractData} onChange={setContractData} missing={contractMissing} />
         </div>
         <div className={tab === "seguimiento" ? "space-y-3" : "hidden"}>
           {isAdmin && <MemberPicker
@@ -1239,11 +1251,10 @@ function EditDialog({
                   <label className="text-sm font-medium" htmlFor="edit-purchase-amount">
                     Monto (MXN)
                   </label>
-                  <Input
+                  <NumberInput
                     id="edit-purchase-amount"
-                    inputMode="decimal"
                     value={purchaseAmount}
-                    onChange={(e) => setPurchaseAmount(e.target.value)}
+                    onValueChange={setPurchaseAmount}
                     placeholder="12,500.00"
                   />
                 </div>

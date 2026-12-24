@@ -28,7 +28,17 @@ const CLIENT_STAGES: StageTemplate[] = [
   { name: "Cierre perdido", kind: "lost" },
 ];
 
+const RENTAL_STAGES: StageTemplate[] = [
+  { name: "Nuevo interesado", kind: "open" },
+  { name: "Calificado", kind: "qualified" },
+  { name: "Visita agendada", kind: "open" },
+  { name: "Revisión de documentos", kind: "open" },
+  { name: "Renta cerrada", kind: "won" },
+  { name: "Cierre perdido", kind: "lost" },
+];
+
 function templatesFor(pipeline: PipelineKey): StageTemplate[] {
+  if (pipeline === "renta") return RENTAL_STAGES;
   return pipeline === "clientes" ? CLIENT_STAGES : PROSPECT_STAGES;
 }
 
