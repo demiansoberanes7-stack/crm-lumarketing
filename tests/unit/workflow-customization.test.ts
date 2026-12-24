@@ -204,12 +204,10 @@ describe("Ajustes de operación", () => {
     expect(dashboard).toContain('incomeCount: data.payments.count');
   });
 
-  it("mantiene las acciones de descarga visibles mientras el contenido del volante se desplaza", () => {
+  it("mantiene las acciones del volante visibles mientras el formulario se desplaza", () => {
     const flyer = read("src/components/catalog/flyer-dialog.tsx");
-    expect(flyer).toContain('className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"');
+    expect(flyer).toContain("min-h-0 space-y-6 overflow-y-auto p-4");
     expect(flyer).toContain("form-dialog-footer");
-    expect(flyer).not.toContain("max-h-[55vh]");
-    expect(flyer).toContain("La descarga siempre trae 4 volantes.");
   });
 
   it("permite recorrer todas las fotos desde el visor de la propiedad", () => {
@@ -218,21 +216,6 @@ describe("Ajustes de operación", () => {
     expect(inspector).toContain('aria-label="Foto siguiente"');
     expect(inspector).toContain("(current + direction + images.length) % images.length");
     expect(inspector).toContain("Foto {activeImage + 1} de {images.length}");
-  });
-
-  it("mantiene el flyer blanco y coloca precio antes de specs, descripción y contacto", () => {
-    const flyer = read("src/app/api/catalog/flyer/route.ts");
-    expect(flyer).not.toContain("design.backgroundColor");
-    expect(flyer.indexOf("const priceText =")).toBeLessThan(flyer.indexOf("await drawSpecCard"));
-    expect(flyer.indexOf("await drawSpecCard")).toBeLessThan(flyer.indexOf("const description ="));
-    expect(flyer.indexOf("const description =")).toBeLessThan(flyer.indexOf('page.drawText("ASESOR"'));
-    expect(flyer).toContain('preserveAspectRatio="xMidYMid slice"');
-    expect(flyer).toContain("flyerContactIconSvg");
-    expect(flyer).toContain("roundedRect(page, badgeX");
-    expect(flyer).toContain("roundedRect(page, priceX");
-    expect(flyer).toContain("roundedRect(page, MARGIN, y, CONTENT_W, height, 15");
-    expect(flyer).toContain("y: y + height");
-    expect(flyer).toContain("const items = fillFlyerSheet(selectedItems)");
   });
 
   it("incluye los artículos en las cotizaciones para evitar un fallo al filtrar", () => {

@@ -85,6 +85,8 @@ const prefixes = {
   contactNoteAttachment: "cna",
   catalogAssignmentHistory: "cahp",
   advisorPortal: "ap",
+  flyerTemplate: "flt",
+  productFlyer: "pfl",
   advisorCatalogConfig: "accfg",
   catalogEmbedBinding: "ceb",
   landingTheme: "lth",
