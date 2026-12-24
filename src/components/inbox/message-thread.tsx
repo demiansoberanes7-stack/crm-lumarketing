@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import {
   AlertTriangle,
   Check,
@@ -16,6 +15,7 @@ import {
 import type { MessageDto, MessageMediaDto } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatBytes, mediaLabel } from "./helpers";
+import { useLatestInView } from "./use-latest-in-view";
 
 function StatusTicks({ status }: { status: MessageDto["status"] }) {
   const cls = "h-[13px] w-[13px]";
@@ -127,14 +127,13 @@ function MediaBlock({ media }: { media: MessageMediaDto }) {
           alt={media.caption ?? mediaLabel(media.kind)}
           className="max-h-72 max-w-full rounded-md object-contain"
           loading="lazy"
-          onLoad={(event) => keepThreadAtBottomWhenMediaLoads(event.currentTarget)}
         />
       </a>
     );
   }
   if (media.kind === "video") {
     return (
-      <video controls preload="metadata" className="max-h-72 max-w-full rounded-md" onLoadedMetadata={(event) => keepThreadAtBottomWhenMediaLoads(event.currentTarget)}>
+      <video controls preload="metadata" className="max-h-72 max-w-full rounded-md">
         <source src={src} type={media.mimeType ?? undefined} />
       </video>
     );
@@ -192,46 +191,17 @@ function bubbleTime(iso: string): string {
   });
 }
 
-function keepThreadAtBottomWhenMediaLoads(target: HTMLElement) {
-  const container = target.closest<HTMLElement>("[data-message-thread]");
-  if (!container) return;
-  const distanceFromBottom =
-    container.scrollHeight - container.scrollTop - container.clientHeight;
-  if (distanceFromBottom <= 160) {
-    requestAnimationFrame(() => {
-      container.scrollTop = container.scrollHeight;
-    });
-  }
-}
-
 export function MessageThread({ messages }: { messages: MessageDto[] }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
-
-  useEffect(() => {
-    // Se mide la caja y no el viewport: al abrir el teclado el hilo encoge un
-    // render DESPUÉS del aviso del navegador, y el último mensaje quedaba tapado.
-    const el = scrollRef.current;
-    if (!el) return;
-    let height = el.clientHeight;
-    const observer = new ResizeObserver(() => {
-      if (el.clientHeight < height) el.scrollTop = el.scrollHeight;
-      height = el.clientHeight;
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const { box, content } = useLatestInView(messages[0]?.conversationId, messages.length);
 
   return (
     <div
-      ref={scrollRef}
+      ref={box}
       data-message-thread
-      className="thread-bg flex flex-1 flex-col gap-[3px] overflow-y-auto overscroll-contain px-2 py-2 sm:px-[6%] sm:py-5"
+      className="thread-bg flex flex-1 flex-col overflow-y-auto overscroll-contain px-2 py-2 sm:px-[6%] sm:py-5"
     >
+      {/* `mt-auto`: una plática corta se apoya en el campo de escribir. */}
+      <div ref={content} className="mt-auto flex flex-col gap-[3px]">
       {messages.map((m, i) => {
         const prev = messages[i - 1];
         const newDay =
@@ -332,6 +302,7 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
           </div>
         );
       })}
+      </div>
     </div>
   );
 }

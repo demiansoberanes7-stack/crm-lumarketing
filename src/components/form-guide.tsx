@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { keyboardViewport } from "@/lib/keyboard-viewport";
 
 /**
  * Llenar formularios en el teléfono, campo por campo.
@@ -180,8 +181,8 @@ export function FormGuide() {
       go(1);
     };
     const onViewport = () => {
-      const view = window.visualViewport;
-      if (!view || view.scale > 1.01 || window.innerHeight - view.height <= 120) return;
+      const view = keyboardViewport();
+      if (!view) return;
       freeHeight.current = view.height;
       reveal();
     };
