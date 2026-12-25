@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FREE_FLYER_DEFAULT, FREE_FLYER_LIMITS, FREE_FLYER_NAME_MAX, type FreeFlyer, type SavedFreeFlyer } from "@/lib/flyer/free";
 import { freeArt } from "@/lib/flyer/layout";
-import { FLYER_MAX_FEATURES, FLYERS_PER_SHEET, whatsappLink } from "@/lib/flyer/model";
+import { FLYER_MAX_FEATURES, FLYERS_PER_SHEET } from "@/lib/flyer/model";
+import { whatsappLink } from "@/lib/whatsapp-link";
 
 type TextKey = Exclude<keyof typeof FREE_FLYER_LIMITS, "spec">;
 type ColorKey = "c1" | "c2" | "background" | "ink";

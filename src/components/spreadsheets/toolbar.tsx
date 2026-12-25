@@ -18,12 +18,12 @@ const FILL_COLORS = ["#fef3c7", "#fed7aa", "#fecaca", "#fbcfe8", "#e9d5ff", "#bf
 const SIZES = [10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32];
 const QUICK = [["SUMA", "Suma"], ["PROMEDIO", "Promedio"], ["CONTAR", "Contar números"], ["MAX", "Máximo"], ["MIN", "Mínimo"]] as const;
 
-export function Toolbar({ workbook, info, freeze, filters, onColumn, onComment }: {
-  workbook: Workbook; info: SelectionInfo | null; freeze: number; filters: boolean; onColumn: () => void; onComment: () => void;
+export function Toolbar({ workbook, info, freeze, filters, phone, onColumn, onComment }: {
+  phone: boolean; workbook: Workbook; info: SelectionInfo | null; freeze: number; filters: boolean; onColumn: () => void; onComment: () => void;
 }) {
   const style = info?.style ?? {};
   /** El foco vuelve a la rejilla para seguir con el teclado. */
-  const run = (action: () => void) => () => { action(); workbook.focus(); };
+  const run = (action: () => void) => () => { action(); if (!phone) workbook.focus(); };
   const icon = (Icon: LucideIcon, label: string, action: () => void, pressed?: boolean) =>
     <button type="button" title={label} aria-label={label} aria-pressed={pressed} onClick={run(action)}
       className={cn("inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-accent", pressed && "bg-brand-soft text-brand-text")}><Icon className="h-4 w-4" /></button>;
@@ -34,10 +34,12 @@ export function Toolbar({ workbook, info, freeze, filters, onColumn, onComment }
   </>;
   const select = "h-8 shrink-0 rounded-md border bg-background px-1.5 text-xs";
 
-  return <div role="toolbar" aria-label="Formato de la hoja" className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b bg-background px-2 py-1.5 sm:px-4">
-    {icon(Undo2, "Deshacer (Ctrl + Z)", () => workbook.undo())}
-    {icon(Redo2, "Rehacer (Ctrl + Y)", () => workbook.redo())}
-    <Divider />
+  return <div role="toolbar" aria-label="Formato de la hoja" className="no-scrollbar flex shrink-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain border-b max-sm:flex-wrap bg-background px-2 py-1.5 sm:px-4">
+    {!phone && <>
+      {icon(Undo2, "Deshacer (Ctrl + Z)", () => workbook.undo())}
+      {icon(Redo2, "Rehacer (Ctrl + Y)", () => workbook.redo())}
+      <Divider />
+    </>}
     <select aria-label="Formato de número" className={cn(select, "w-32")} value={styleFormat(style[FORMAT_PROPERTY])}
       onChange={(event) => run(() => workbook.setStyle({ [FORMAT_PROPERTY]: event.target.value === "auto" ? "" : event.target.value }))()}>
       {NUMBER_FORMATS.map((format) => <option key={format} value={format}>{NUMBER_FORMAT_LABELS[format]}</option>)}
@@ -94,4 +96,4 @@ export function Toolbar({ workbook, info, freeze, filters, onColumn, onComment }
   </div>;
 }
 
-const Divider = () => <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-border" />;
+const Divider = () => <span aria-hidden className="mx-0.5 h-5 w-px max-sm:hidden shrink-0 bg-border" />;

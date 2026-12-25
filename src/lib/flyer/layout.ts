@@ -2,7 +2,8 @@ import QRCode from "qrcode";
 import { safeFichaText } from "@/lib/catalog/ficha-text";
 import { FREE_FLYER_SPECS, type FreeFlyer } from "./free";
 import { textWidth } from "./helvetica";
-import { FLYER_MAX_FEATURES, priceLabel, qrTarget, whatsappLink, type FlyerDoc } from "./model";
+import { FLYER_MAX_FEATURES, priceLabel, qrTarget, type FlyerDoc } from "./model";
+import { whatsappLink } from "@/lib/whatsapp-link";
 
 /**
  * Dibujo del volante como lista de trazos, en píxeles CSS (96 por pulgada) y

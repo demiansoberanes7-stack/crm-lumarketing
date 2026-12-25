@@ -75,6 +75,7 @@ export async function listBookings(
       booking: schema.booking,
       partyId: sql<string | null>`coalesce(${schema.contact.id}, ${schema.supplier.id})`,
       partyName: partyName(),
+      partyPhone: sql<string | null>`coalesce(${schema.contact.phone}, ${schema.supplier.phone})`,
       assigneeName: schema.user.name,
     })
     .from(schema.booking)
@@ -113,7 +114,7 @@ export async function listBookings(
       startMinutes,
       endMinutes: startMinutes + r.booking.durationMinutes,
       contact: r.partyId
-        ? { id: r.partyId, name: r.partyName ?? "" }
+        ? { id: r.partyId, name: r.partyName ?? "", phone: r.partyPhone }
         : null,
       conversationId: r.booking.conversationId,
       title: r.booking.title,
