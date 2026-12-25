@@ -153,11 +153,15 @@ try {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/bandeja.png` });
 
   // Bandeja por páginas: más chats de los que caben en la primera lectura.
-  const many = 60;
-  for (let i = 0; i < many; i += 10) {
-    await Promise.all(Array.from({ length: 10 }, (_, k) => {
+  const many = 45;
+  for (let i = 0; i < many; i += 5) {
+    await Promise.all(Array.from({ length: 5 }, async (_, k) => {
       const n = String(i + k).padStart(2, "0");
-      return deliver(`${wamid}.p${n}`, `Hola ${n}`, `Pagina ${n} ${run}`, `521463${digits.slice(0, 5)}${n}`);
+      const send = () => deliver(`${wamid}.p${n}`, `Hola ${n}`, `Pagina ${n} ${run}`, `521463${digits.slice(0, 5)}${n}`);
+      // Con demasiados avisos por minuto responde 429 y Meta reintenta.
+      for (let attempt = 0; (await send()).status === 429 && attempt < 7; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10_000));
+      }
     }));
   }
   const total = async () => (await api("/api/conversations?channels=whatsapp&limit=1&counts=1")).json?.counts?.total;
@@ -176,11 +180,22 @@ try {
   await page.reload();
   await rows.first().waitFor();
   const search = page.getByLabel("Buscar conversación");
-  await search.fill(CONTACT.toUpperCase());
-  check("buscar encuentra un chat que no se había cargado", await until(async () => (await rows.count()) === 1), await rows.count());
-  await search.fill("nadie se llama así");
+  // La lista se pinta al instante con lo ya cargado y la lectura sale un poco
+  // después: cada paso espera la suya para no confundirla con la siguiente.
+  const type = async (text) => {
+    const answered = page.waitForResponse((res) => {
+      const url = new URL(res.url());
+      return url.pathname === "/api/conversations" && url.searchParams.has("counts") && (url.searchParams.get("q") ?? "") === text;
+    });
+    await search.fill(text);
+    await answered;
+  };
+  const oldest = (await api("/api/conversations")).json.conversations.at(-1).contact.name;
+  await type(oldest.toUpperCase());
+  check("buscar encuentra el chat más viejo", await until(async () => (await rows.count()) === 1 && (await rows.first().innerText()).includes(oldest)), await rows.count());
+  await type("nadie se llama así");
   await page.getByText("Sin resultados para este filtro.").waitFor();
-  await search.fill("");
+  await type("");
   check("al limpiar la búsqueda vuelve la lista", await until(async () => (await rows.count()) >= 40), await rows.count());
   lists.length = 0;
   await deliver(`${wamid}.sube`, `Volví ${run}`);
