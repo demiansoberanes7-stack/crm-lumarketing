@@ -12,7 +12,7 @@ const email = process.env.E2E_EMAIL ?? (local ? "e2e@zorro.test" : "");
 const password = process.env.E2E_PASSWORD ?? (local ? "password-e2e-123" : "");
 assert(email && password, "Provide an audit account for production");
 const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ viewport: { width: 1440, height: 1050 } });
+const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1050 } });
 const page = await context.newPage();
 page.setDefaultTimeout(30000);
 const pageErrors = [];

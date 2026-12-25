@@ -19,7 +19,7 @@ function check(name, ok, detail) {
 }
 const run = Date.now().toString(36);
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, baseURL: BASE, locale: "es-MX" });
+const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, baseURL: BASE, locale: "es-MX" });
 context.setDefaultTimeout(20_000);
 const page = await context.newPage();
 const pageErrors = [];

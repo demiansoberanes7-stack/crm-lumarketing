@@ -36,7 +36,7 @@ const until = async (fn, ms = 20000) => {
 };
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 } });
+const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1500, height: 950 } });
 const req = ctx.request;
 
 console.log("== Setup: registro + conexión + una conversación ==");

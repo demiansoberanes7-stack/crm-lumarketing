@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 const base = process.env.APP_BASE_URL ?? "http://localhost:3310";
 assert(["localhost", "127.0.0.1"].includes(new URL(base).hostname));
 const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ baseURL: base });
+const context = await browser.newContext({ serviceWorkers: "block", baseURL: base });
 const page = await context.newPage();
 page.setDefaultTimeout(30000);
 page.setDefaultNavigationTimeout(90000);

@@ -23,7 +23,7 @@ const ok = (name, cond, extra = "") => {
 const browser = await chromium.launch(
   process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}
 );
-const context = await browser.newContext({
+const context = await browser.newContext({ serviceWorkers: "block",
   viewport: { width: 390, height: 700 },
   deviceScaleFactor: 2,
   isMobile: true,

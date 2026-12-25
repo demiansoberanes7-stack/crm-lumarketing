@@ -163,7 +163,7 @@ try {
   const later = await context.newPage();
   await later.clock.install({ time: Date.now() + 16 * 60_000 });
   await later.goto(`${BASE}/prospectos`);
-  await later.getByText("El CRM no responde desde las").waitFor();
+  await later.getByText("el CRM no responde. Ves lo que").waitFor();
   check("a los 16 minutos siguen los datos y se dice desde cuándo", await until(() => later.getByText(known).first().isVisible()));
   if (SHOTS) await later.screenshot({ path: `${SHOTS}/mas-de-15-minutos.png` });
   await later.close();

@@ -169,7 +169,7 @@ export function DeviceCache({ enabled, owner }: { enabled: boolean; owner: strin
   }
 
   const banner = long && downSince !== null
-    ? `El CRM no responde desde las ${clock(downSince)}. Ves lo que ya estaba guardado en este dispositivo.`
+    ? `Desde las ${clock(downSince)} el CRM no responde. Ves lo que ya estaba guardado en este dispositivo.`
     : null;
   if (!banner && !notice && pending.length === 0 && !outdated) return null;
 
