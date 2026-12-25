@@ -35,6 +35,8 @@ import {
  * aquí la hace aparecer en los tres lugares a la vez.
  */
 export type NavItem = {
+  /** Preferencia del negocio: módulo que solo sale en una clase de pantalla. */
+  device?: NavDevice;
   href: string;
   label: string;
   icon: LucideIcon;
@@ -90,6 +92,15 @@ export const ROLE_VISIBILITY_OPTIONS: { value: NavRoleVisibility; label: string 
   { value: "all", label: "Todos" },
   { value: "admin", label: "Solo administradores" },
   { value: "member", label: "Solo miembros" },
+];
+
+/** Dónde se ve un módulo. Sin valor guardado se ve en los dos. */
+export type NavDevice = "mobile" | "desktop";
+
+export const DEVICE_OPTIONS: { value: NavDevice | "both"; label: string }[] = [
+  { value: "both", label: "Celular y escritorio" },
+  { value: "mobile", label: "Solo celular" },
+  { value: "desktop", label: "Solo escritorio" },
 ];
 
 export function roleCanSee(role: string | undefined, visibility: NavRoleVisibility | undefined): boolean {
@@ -162,6 +173,8 @@ export type NavPreferences = {
   hideSectionLabels: boolean;
   hiddenInboxChannels: InboxTab[];
   roleVisibility: Record<string, NavRoleVisibility>;
+  /** Solo acomoda el menú de cada pantalla; no es un permiso. */
+  devices: Record<string, NavDevice>;
 };
 
 export const EMPTY_NAV_PREFERENCES: NavPreferences = {
@@ -170,6 +183,7 @@ export const EMPTY_NAV_PREFERENCES: NavPreferences = {
   hideSectionLabels: false,
   hiddenInboxChannels: [],
   roleVisibility: {},
+  devices: {},
 };
 
 function applyPreferences(
@@ -181,7 +195,7 @@ function applyPreferences(
   return items
     .filter((item) => item.href === "/settings" || !prefs.hidden.includes(item.href))
     .filter((item) => item.href === "/settings" || roleCanSee(role, prefs.roleVisibility[item.href]))
-    .map((item) => ({ ...item, label: prefs.labels[item.href]?.trim() || item.label }));
+    .map((item) => ({ ...item, label: prefs.labels[item.href]?.trim() || item.label, device: prefs.devices[item.href] }));
 }
 
 const SECTION_LABELS: Record<NavSectionId, string | null> = {

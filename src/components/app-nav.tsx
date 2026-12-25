@@ -25,6 +25,12 @@ import { confirmAction } from "@/components/ui/confirm";
  * `collapsed` solo aplica a escritorio: en el cajón móvil la etiqueta siempre
  * se ve, porque ahí no hay tooltip que la sustituya.
  */
+/** Si todo el grupo es de una sola clase de pantalla, su rótulo también. */
+function sharedDevice(items: NavItem[]) {
+  const device = items[0]?.device;
+  return items.every((item) => item.device === device) ? device : undefined;
+}
+
 function navItemClass(active: boolean, collapsed: boolean, pillReady: boolean) {
   return cn(
     "group relative flex items-center rounded-lg text-[14.5px] lg:text-[13.5px] font-semibold transition-colors duration-200",
@@ -361,7 +367,7 @@ export function AppNav({
           <span ref={hoverPillRef} aria-hidden data-nav-pill="hover" className="nav-pill nav-pill--hover" />
           <span ref={activePillRef} aria-hidden data-nav-pill="active" className="nav-pill nav-pill--active" />
           {sections.map((section) => (
-            <div key={section.id} className="flex flex-col gap-0.5">
+            <div key={section.id} data-device={sharedDevice(section.items)} className="flex flex-col gap-0.5">
               {section.label ? (
                 <p
                   className={cn(
@@ -373,7 +379,7 @@ export function AppNav({
                 </p>
               ) : null}
               {section.items.map((item) => (
-                <div key={item.href}>
+                <div key={item.href} data-device={item.device}>
                   <NavRow
                     item={item}
                     pathname={pathname}

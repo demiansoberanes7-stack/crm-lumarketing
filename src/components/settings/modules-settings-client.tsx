@@ -6,7 +6,7 @@ import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ADVISOR_SETTINGS_MODULES, EMPTY_NAV_PREFERENCES, ROLE_VISIBILITY_OPTIONS, navSectionsFor, type NavPreferences, type NavRoleVisibility } from "@/config/nav";
+import { ADVISOR_SETTINGS_MODULES, DEVICE_OPTIONS, EMPTY_NAV_PREFERENCES, ROLE_VISIBILITY_OPTIONS, navSectionsFor, type NavDevice, type NavPreferences, type NavRoleVisibility } from "@/config/nav";
 import { CHANNEL_LABEL, INBOX_TABS, type Channel, type InboxTab } from "@/lib/channels";
 import { confirmAction } from "@/components/ui/confirm";
 
@@ -78,6 +78,16 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
     setSaved(false);
   }
 
+  function setDevice(href: string, device: NavDevice | "both") {
+    setPreferences((current) => {
+      const devices = { ...current.devices };
+      if (device === "both") delete devices[href];
+      else devices[href] = device;
+      return { ...current, devices };
+    });
+    setSaved(false);
+  }
+
   function setAdvisorModuleEnabled(href: string, enabled: boolean) {
     setPreferences((current) => ({
       ...current,
@@ -107,7 +117,7 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
   }
 
   async function reset() {
-    if (!(await confirmAction({ title: "¿Restablecer el menú?", description: "Se perderán los nombres, los módulos ocultos y los permisos por rol que configuraste.", confirmLabel: "Restablecer", tone: "danger" }))) return;
+    if (!(await confirmAction({ title: "¿Restablecer el menú?", description: "Se perderán los nombres, los módulos ocultos, los dispositivos y los permisos por rol que configuraste.", confirmLabel: "Restablecer", tone: "danger" }))) return;
     setPreferences(EMPTY_NAV_PREFERENCES);
     setSaved(false);
     void save(EMPTY_NAV_PREFERENCES);
@@ -121,6 +131,9 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
         <h2 className="text-lg font-semibold">Módulos del panel</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Elige qué módulos aparecen en el menú, personaliza sus nombres y decide si los ven todos, solo administradores o solo miembros. Los módulos restringidos tampoco se pueden abrir escribiendo la URL.
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          También puedes elegir si cada módulo sale en el celular, en el escritorio o en los dos. Las tabletas cuentan como escritorio. Esto solo acomoda el menú: el módulo sigue disponible en ambos.
         </p>
       </div>
 
@@ -189,7 +202,7 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
                 const adminOnly = item.adminOnly || item.ownerOnly;
                 const visibility = locked ? "all" : adminOnly ? "admin" : preferences.roleVisibility[item.href] ?? "all";
                 return (
-                  <div key={item.href} className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(150px,220px)_minmax(150px,190px)] sm:items-center">
+                  <div key={item.href} className="grid gap-3 py-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(140px,190px)_minmax(150px,180px)_minmax(150px,180px)] sm:items-center">
                     <label className="flex min-w-0 items-start gap-3">
                       <input
                         type="checkbox"
@@ -222,6 +235,15 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
                     >
                       {ROLE_VISIBILITY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                    <select
+                      aria-label={`Dispositivo de ${item.label}`}
+                      value={preferences.devices[item.href] ?? "both"}
+                      disabled={locked || !visible || unavailable || !loaded}
+                      onChange={(event) => setDevice(item.href, event.target.value as NavDevice | "both")}
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60"
+                    >
+                      {DEVICE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
                   </div>
                 );

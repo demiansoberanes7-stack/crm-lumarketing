@@ -179,6 +179,7 @@ export function ProjectsClient() {
       <PageHeader
         module="Trabajo · Proyectos"
         title="Proyectos"
+        phoneActive={showArchived}
         actions={
           <>
             <Button size="sm" onClick={() => setShowNewProject(true)}>
@@ -198,7 +199,7 @@ export function ProjectsClient() {
       </PageHeader>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b px-4 sm:px-6">
+      <div data-phone-extra className="flex gap-1 border-b px-4 sm:px-6">
         <button
           onClick={() => setShowArchived(false)}
           className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${

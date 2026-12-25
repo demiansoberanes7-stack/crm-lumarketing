@@ -266,6 +266,7 @@ try {
   const mobile = await phone.newPage();
   mobile.on("pageerror", (error) => errors.push(error.message));
   await mobile.goto(`${BASE}/tareas`);
+  await mobile.getByRole("button", { name: "Opciones" }).tap();
   await mobile.getByRole("button", { name: "Nueva tarea" }).tap();
   field = picker(mobile, "Contacto (opcional)");
   await field.input.fill("ana");

@@ -1,0 +1,96 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ExternalLink, Share2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { InventoryLanding } from "@/lib/inventory-landing";
+
+/**
+ * «Compartir inventario»: enciende la landing pública y da su enlace. Solo
+ * administración la enciende o apaga; un asesor la comparte si ya está encendida.
+ */
+export function ShareInventory({ landing: initial, canManage }: { landing: InventoryLanding; canManage: boolean }) {
+  const [landing, setLanding] = useState(initial);
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
+
+  if (!canManage && !landing.enabled) return null;
+  const url = open ? new URL(landing.path, window.location.origin).href : "";
+
+  async function toggle(enabled: boolean) {
+    setSaving(true);
+    setError("");
+    setCopied(false);
+    const response = await fetch("/api/catalog/landing", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    }).catch(() => null);
+    const data = response?.ok ? await response.json().catch(() => null) as InventoryLanding | null : null;
+    setSaving(false);
+    if (data) setLanding(data);
+    else setError(enabled ? "No se pudo activar la página. Inténtalo de nuevo." : "No se pudo apagar la página. Inténtalo de nuevo.");
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      // Sin permiso de portapapeles queda seleccionado para copiarlo a mano.
+      input.current?.select();
+      setError("Tu navegador no dejó copiar. El enlace quedó seleccionado para que lo copies.");
+    }
+  }
+
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => { setError(""); setCopied(false); setOpen(true); }}>
+        <Share2 className="mr-1.5 h-4 w-4" strokeWidth={1.8} aria-hidden />
+        Compartir inventario
+      </Button>
+      {open && (
+        <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={() => setOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="share-inventory-title" className="sheet w-full max-w-md rounded-lg border bg-card p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
+            <h3 id="share-inventory-title" className="sheet-head mb-1 font-semibold">Compartir inventario</h3>
+            <p className="mb-4 text-sm text-muted-foreground">
+              {landing.enabled
+                ? "Cualquiera con este enlace ve tu logo y tu inventario disponible. Se actualiza solo cuando cambias una ficha."
+                : "Crea una página web con tu logo y tu inventario disponible. No muestra propietarios, comisiones, asesores ni la calle."}
+            </p>
+            {landing.enabled && (
+              <div className="space-y-2">
+                <Input ref={input} readOnly value={url} aria-label="Enlace del inventario" onFocus={(event) => event.target.select()} />
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => void copy()}>{copied ? "Enlace copiado" : "Copiar enlace"}</Button>
+                  <a href={url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong px-4 text-sm font-semibold hover:border-foreground">
+                    Abrir página <ExternalLink className="h-4 w-4" aria-hidden />
+                  </a>
+                </div>
+              </div>
+            )}
+            {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
+            <div className="sheet-foot mt-5 flex flex-wrap justify-end gap-2">
+              {canManage && landing.enabled && (
+                <Button variant="ghost" disabled={saving} onClick={() => void toggle(false)}>{saving ? "Apagando…" : "Apagar página"}</Button>
+              )}
+              <Button variant={landing.enabled ? "outline" : "ghost"} onClick={() => setOpen(false)}>Cerrar</Button>
+              {!landing.enabled && <Button disabled={saving} onClick={() => void toggle(true)}>{saving ? "Activando…" : "Activar página"}</Button>}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

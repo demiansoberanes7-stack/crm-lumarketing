@@ -526,6 +526,26 @@
   chips angostos). Va con `!important` a propósito — compite contra utilidades
   de Tailwind (`text-sm`, `text-xs`) que ganan por especificidad de clase.
 */
+/* Teléfono, también acostado: la misma medida que `useIsPhone`. */
+[data-phone-toggle] {
+  display: none;
+}
+@media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (not (pointer: coarse)) {
+  [data-device="mobile"] {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  [data-phone-toggle] {
+    display: inline-flex;
+  }
+  html:not([data-phone-options="open"]) [data-phone-extra],
+  [data-device="desktop"] {
+    display: none !important;
+  }
+}
+
 @media (max-width: 767px) {
   input:not([type="checkbox"]):not([type="radio"]),
   textarea {

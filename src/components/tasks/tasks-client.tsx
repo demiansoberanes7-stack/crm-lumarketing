@@ -92,7 +92,7 @@ export function TasksClient() {
       />
     </PageHeader>
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-xl border bg-card p-3"><p className="text-xl font-semibold tabular-nums">{tasks.filter((t) => t.estado === state).length}</p><p className="text-xs text-text-2">{label}</p></div>)}</div>
+    <div data-phone-extra className="grid grid-cols-3 gap-2 sm:gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-xl border bg-card p-3"><p className="text-xl font-semibold tabular-nums">{tasks.filter((t) => t.estado === state).length}</p><p className="text-xs text-text-2">{label}</p></div>)}</div>
     {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
     {loading ? <p role="status">Cargando tareas…</p> : visible.length ? <ul className="space-y-3">{visible.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul> : query.trim() ? (
       <EmptyState icon={ListTodo} title={`No hay tareas que coincidan con «${query.trim()}».`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
