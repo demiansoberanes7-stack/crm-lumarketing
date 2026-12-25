@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   zernioWhatsappEnabled: vi.fn(),
   zernioWhatsappWebhookUrl: vi.fn(),
   getWhatsappZernioByAccount: vi.fn(),
+  getWahaOrganizationByWebhookToken: vi.fn(),
   validWhatsappZernioSignature: vi.fn(),
   persistMetaWhatsAppPayload: vi.fn(),
   persistWahaPayload: vi.fn(),
@@ -58,6 +59,9 @@ vi.mock("@/server/whatsapp/zernio-ingest", () => ({
   whatsappZernioEvent: { safeParse: (payload: unknown) => ({ success: true, data: payload }) },
   validWhatsappZernioSignature: mocks.validWhatsappZernioSignature,
 }));
+vi.mock("@/server/waha/webhook", () => ({
+  getWahaOrganizationByWebhookToken: mocks.getWahaOrganizationByWebhookToken,
+}));
 vi.mock("@/server/webhooks/inbound-ingress", () => ({
   persistMetaWhatsAppPayload: mocks.persistMetaWhatsAppPayload,
   persistWahaPayload: mocks.persistWahaPayload,
@@ -93,6 +97,7 @@ beforeEach(() => {
   mocks.zernioWhatsappWebhookUrl.mockReturnValue("https://crm.local/api/webhooks/zernio-whatsapp/token");
   mocks.getWhatsappZernioByAccount.mockResolvedValue({ organizationId: "org_1", webhookSecret: "secret" });
   mocks.validWhatsappZernioSignature.mockReturnValue(true);
+  mocks.getWahaOrganizationByWebhookToken.mockResolvedValue("org_1");
   for (const persist of [
     mocks.persistMetaWhatsAppPayload,
     mocks.persistWahaPayload,
@@ -226,5 +231,33 @@ describe("webhook routes persist before ACK", () => {
 
     expect(response.status).toBe(401);
     expect(mocks.persistZernioWhatsAppPayload).not.toHaveBeenCalled();
+  });
+});
+
+describe("contadores de límite por negocio", () => {
+  const keys = () => mocks.checkDistributedRateLimit.mock.calls.map(([key]) => key);
+  const waha = (token: string) =>
+    postWaha(request(`https://crm.local/api/webhooks/waha/${token}`, { event: "message.any", payload: {} }) as never, { params: Promise.resolve({ token }) });
+  const zernio = (token: string) =>
+    postZernioWhatsApp(request(`https://crm.local/api/webhooks/zernio-whatsapp/${token}`, {
+      event: "message.received", account: { accountId: "acc_1", platform: "whatsapp" }, message: { platformMessageId: "p" },
+    }), { params: Promise.resolve({ token }) });
+
+  it("WAHA: los tokens inventados comparten un solo contador", async () => {
+    mocks.getWahaOrganizationByWebhookToken.mockResolvedValue(null);
+    await waha("inventado-1");
+    await waha("inventado-2");
+    expect(new Set(keys())).toEqual(new Set(["webhook:waha:unknown:127.0.0.1"]));
+    mocks.getWahaOrganizationByWebhookToken.mockResolvedValue("org_1");
+    await waha("bueno");
+    expect(keys().at(-1)).toBe("webhook:waha:org_1:127.0.0.1");
+  });
+
+  it("Zernio: lo no autenticado no gasta el contador del negocio", async () => {
+    expect((await zernio("inventado")).status).toBe(401);
+    mocks.checkDistributedRateLimit.mockResolvedValueOnce({ allowed: false, remaining: 0 });
+    expect((await zernio("inventado")).status).toBe(429);
+    expect((await zernio("token")).status).toBe(200);
+    expect(keys()).toEqual(["webhook:zernio-wa:unknown:127.0.0.1", "webhook:zernio-wa:unknown:127.0.0.1", "webhook:zernio-wa:org_1:127.0.0.1"]);
   });
 });

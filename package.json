@@ -58,6 +58,7 @@
     "test:e2e:bandeja": "node --env-file=.env scripts/e2e-bandeja.mjs",
     "test:e2e:roles": "node --env-file=.env scripts/e2e-roles-equipo.mjs",
     "test:e2e:permisos": "node --env-file=.env scripts/e2e-permisos-asesor.mjs",
+    "test:e2e:seguridad": "node --env-file=.env scripts/e2e-seguridad.mjs",
     "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs"
   },
   "dependencies": {

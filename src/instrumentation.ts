@@ -76,6 +76,8 @@ export async function register(): Promise<void> {
     await start("visita propia", startKeepAwake);
     const { startCleanupBackupPruner } = await import("./server/data-cleanup");
     await start("purga de respaldos de limpieza", startCleanupBackupPruner);
+    const { startRateLimitPurge } = await import("./lib/rate-limit");
+    await start("limpieza de contadores de límite", startRateLimitPurge);
     const { startMcpMaintenance } = await import("./server/mcp/maintenance");
     await start("mantenimiento MCP", startMcpMaintenance);
     // La cola durable se procesa solo en Node; su poller no bloquea el arranque

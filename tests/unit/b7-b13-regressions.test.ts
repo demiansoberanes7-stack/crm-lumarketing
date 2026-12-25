@@ -59,9 +59,9 @@ describe("B11: uploads", () => {
 });
 
 describe("B12-B13: Connect", () => {
-  it("mantiene redirects manuales y limita también credenciales inválidas", () => {
+  it("sale por la conexión vigilada (sin redirecciones) y limita también credenciales inválidas", () => {
     const webhooks = source("src/server/connect/webhooks.ts");
-    expect(webhooks).toContain('redirect: "manual"');
+    expect(webhooks).toContain("outboundRequest(url, {");
     const route = source("src/app/api/connect/v1/integrations/route.ts");
     expect(route).toContain("checkConnectRateLimit");
     expect(source("src/server/connect/auth.ts")).toContain("checkDistributedRateLimit");

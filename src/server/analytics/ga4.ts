@@ -1,4 +1,4 @@
-import { createSign } from "node:crypto";
+import { createHash, createSign } from "node:crypto";
 import { dashboardRange } from "@/server/dashboard/metrics";
 
 /**
@@ -126,12 +126,17 @@ function signJwt(account: ServiceAccount): string {
   return `${header}.${payload}.${signature}`;
 }
 
-/** Caché mínima de tokens: la clave incluye el email y un hash de la clave. */
+/** Huella de la credencial completa: sin poseerla no se llega a lo que otro dejó en caché. */
+function credentialKey(...secret: string[]): string {
+  return createHash("sha256").update(JSON.stringify(secret)).digest("hex");
+}
+
+/** Caché mínima de tokens por credencial. */
 type TokenEntry = { token: string; expiresAt: number };
 const tokenCache = new Map<string, TokenEntry>();
 
 /**
- * Caché de métricas por propiedad+período (TTL corto). El dashboard se abre
+ * Caché de métricas por credencial+propiedad+período (TTL corto). El dashboard se abre
  * y se recarga constantemente; sin esto cada visita dispara 4 reports a la
  * Data API y se agota la cuota gratis. TTL de 5 min: suficiente para que un
  * refresco no reconsulte, corto para no mostrar datos muy viejos.
@@ -178,7 +183,7 @@ async function boundedFetch(url: string, init: RequestInit, timeoutMs: number): 
 }
 
 async function getAccessToken(account: ServiceAccount): Promise<string> {
-  const cacheKey = `${account.client_email}:${account.private_key.length}`;
+  const cacheKey = credentialKey(account.client_email, account.private_key);
   const cached = tokenCache.get(cacheKey);
   if (cached && cached.expiresAt - Date.now() > TOKEN_EXPIRY_MARGIN_MS) return cached.token;
 
@@ -278,7 +283,7 @@ function isoDate(date: Date): string {
  * acotadas al período del tablero (7d/30d/90d/1y).
  */
 export async function readGa4Metrics(creds: Ga4Credentials, period = "30d"): Promise<Ga4Metrics> {
-  const cacheKey = `${creds.propertyId}:${period}`;
+  const cacheKey = `${credentialKey(creds.serviceAccountJson)}:${creds.propertyId}:${period}`;
   const cached = metricsCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
