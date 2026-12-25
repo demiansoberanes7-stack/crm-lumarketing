@@ -50,12 +50,13 @@ export async function saveInventoryLanding(organizationId: string, enabled: bool
 export const resolveLandingBusiness = cache(async (slug: string) => {
   if (!/^[\w-]{1,255}$/.test(slug)) return null;
   const rows = await getDb()
-    .select({ id: schema.organization.id, slug: schema.organization.slug })
+    .select({ id: schema.organization.id, slug: schema.organization.slug, name: schema.organization.name })
     .from(schema.organization)
     .where(or(eq(schema.organization.slug, slug), eq(schema.organization.id, slug)))
     .limit(2);
   const organization = rows.find((row) => row.slug === slug) ?? rows[0];
-  if (!organization || !isEnabled(await readOrganizationMetadata(organization.id))) return null;
+  const metadata = organization ? await readOrganizationMetadata(organization.id) : null;
+  if (!organization || !isEnabled(metadata)) return null;
   const [{ branding }, business, mode] = await Promise.all([
     getBrandingContext(organization.id),
     getBusinessSettings(organization.id),
@@ -64,7 +65,8 @@ export const resolveLandingBusiness = cache(async (slug: string) => {
   return {
     organizationId: organization.id,
     path: inventoryLandingPath(slug),
-    name: branding.name,
+    // Sin nombre configurado, `branding.name` trae el de fábrica: ese no es el suyo.
+    name: business.companyName || (metadata?.branding as { name?: string } | undefined)?.name?.trim() || organization.name,
     branding,
     logoUrl: landingLogo(business.logoUrl),
     mode,

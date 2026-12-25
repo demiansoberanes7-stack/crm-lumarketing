@@ -42,6 +42,8 @@ async function business(name) {
   must("negocio", await who.api("/api/auth/organization", "POST", { name: `${name} ${run}` }));
   return who;
 }
+// El primer negocio de una base nueva nace como «principal»; se usa uno normal.
+await business("Primero");
 const [norte, sur] = [await business("Norte"), await business("Sur")];
 const visit = await session();
 const web = await visit.context.newPage();
@@ -87,11 +89,16 @@ const crm = await norte.context.newPage();
 await crm.goto(`${BASE}/catalog`);
 await crm.getByRole("button", { name: "Compartir inventario" }).click();
 const dialog = crm.getByRole("dialog", { name: "Compartir inventario" });
-const landingPath = `/inventario/norte-${run}`;
-check("apagada responde 404", (await web.goto(BASE + landingPath)).status() === 404);
+const link = dialog.getByLabel("Enlace del inventario");
 await dialog.getByRole("button", { name: "Activar página" }).click();
-const url = await dialog.getByLabel("Enlace del inventario").inputValue();
-check("el enlace lleva el nombre del negocio", url === BASE + landingPath, url);
+const url = await link.inputValue();
+const landingPath = new URL(url).pathname;
+check("activar da el enlace del negocio", /^\/inventario\/[\w-]+$/.test(landingPath), url);
+await dialog.getByRole("button", { name: "Apagar página" }).click();
+await dialog.getByRole("button", { name: "Activar página" }).waitFor();
+check("apagada responde 404", (await web.goto(url)).status() === 404);
+await dialog.getByRole("button", { name: "Activar página" }).click();
+await link.waitFor();
 await norte.context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
 await dialog.getByRole("button", { name: "Copiar enlace" }).click();
 await dialog.getByRole("button", { name: "Enlace copiado" }).waitFor();

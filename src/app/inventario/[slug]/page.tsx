@@ -44,7 +44,7 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
     <LandingShell business={business}>
       <h1 className={styles.srOnly}>Inventario de {business.name}</h1>
       <form action={business.path} className={styles.search} role="search">
-        <input type="search" name="q" defaultValue={query} placeholder="Buscar por nombre, ciudad o precio" aria-label="Buscar en el inventario" maxLength={120} />
+        <input type="search" name="q" defaultValue={query} placeholder="Nombre, ciudad o precio" aria-label="Buscar en el inventario" maxLength={120} />
         <button type="submit">Buscar</button>
       </form>
       {(total > 0 || query) && (
