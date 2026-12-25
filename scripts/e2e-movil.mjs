@@ -56,7 +56,11 @@ const visit = async (path) => {
 const options = async (own = page) => {
   const toggle = own.locator("[data-phone-toggle]").first();
   await toggle.waitFor();
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.tap();
+  // Recién cargada, la pantalla puede ignorar el primer toque: se repite hasta que abre.
+  for (let tries = 0; tries < 20 && (await toggle.getAttribute("aria-expanded")) === "false"; tries++) {
+    await toggle.tap();
+    await own.waitForTimeout(250);
+  }
 };
 
 console.log("== Datos ==");

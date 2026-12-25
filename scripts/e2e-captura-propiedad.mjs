@@ -76,6 +76,7 @@ const next = () => press("Siguiente");
 
 // ── Alta con fotos desde una cuenta de miembro, con una foto que falla ──
 const titulo = "CASA EN VENTA | CAMINO VERDE, TIJUANA";
+await page.getByRole("button", { name: "Opciones" }).click();
 await page.getByRole("button", { name: "AGREGAR A CATALOGO" }).click();
 const enlace = "https://maps.app.goo.gl/jFAf4Ya7kqfA3ReH6";
 await page.route("**/api/catalog/location-from-map-url", (route) =>
