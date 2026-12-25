@@ -366,17 +366,108 @@ const copy = must("lista", await owner("/api/hojas")).files.find((file) => file.
 equal("salir por el menú guarda lo último", (await content(owner, copy.id)).content.sheets[0].data[7]?.[9], "al salir");
 
 // ── Teléfono y tema oscuro ──
+const wideId = await create(owner, "IDEAS", [sheet("EFRAIN", [["Tema", "Idea"], ["Reel", "Recorrido por la terraza con la vista al mar y el precio al final para que pregunten por mensaje directo"], ["Historia", "Encuesta: ¿jardín o alberca?"]], { columns: [{ width: 90 }, { width: 900 }, { width: 200 }], freeze: 2, styles: { A1: "font-weight: bold", B1: "font-weight: bold" } })]);
 const phone = await openAs(owner, { ...devices["iPhone 13"], deviceScaleFactor: undefined, defaultBrowserType: undefined });
 await phone.open(planId);
-await phone.cell(0, 1).tap();
-await phone.cell(0, 1).tap();
-await phone.page.keyboard.type("Desde el teléfono");
-await phone.page.keyboard.press("Enter");
-await phone.page.waitForTimeout(300);
-equal("en el teléfono, tocar dos veces edita", await phone.read(0, 1), "Desde el teléfono");
-check("la pantalla no se desborda de lado", await phone.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-await phone.saved();
-await phone.shot("telefono");
+{
+  const tel = phone.page;
+  const bar = tel.getByLabel("Contenido de la celda");
+  const picked = () => tel.locator("[data-sheet-cell]").textContent();
+  const keyboard = (height) => tel.evaluate((next) => {
+    if (next) Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => next });
+    else delete window.visualViewport.height;
+    window.visualViewport.dispatchEvent(new Event("resize"));
+  }, height);
+  const focused = () => bar.evaluate((field) => field === document.activeElement);
+  const grid = () => tel.evaluate(() => {
+    const sheet = document.querySelector(".sheet-grid:not([hidden]) .jss_content");
+    return { left: Math.round(sheet.scrollLeft), top: Math.round(sheet.scrollTop) };
+  });
+  /** Todo lo que no es la hoja: si algo de esto cambia, la pantalla se movió. */
+  const frame = () => tel.evaluate(() => JSON.stringify([
+    window.scrollX, window.scrollY, document.querySelector("main").scrollTop,
+    ...["header input", ".sheet-host", "[data-sheet-cell]", "[role=tablist]"].map((name) => { const box = document.querySelector(`main ${name}`).getBoundingClientRect(); return [box.left, box.top].map(Math.round); }),
+  ]));
+  const touch = await tel.context().newCDPSession(tel);
+  /** Deslizar de verdad: con el gesto del navegador, no cambiando el scroll a mano. */
+  const swipe = async (x, y, dx, dy, wait = 0) => {
+    const at = (step) => [{ x: x + (dx * step) / 8, y: y + (dy * step) / 8 }];
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+    if (wait) await tel.waitForTimeout(wait);
+    for (let step = 1; step <= 8; step++) { await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(step) }); await tel.waitForTimeout(16); }
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await tel.waitForTimeout(400);
+  };
+
+  await phone.cell(0, 1).tap();
+  const start = await frame();
+  const cell = await picked();
+  await phone.shot("telefono");
+  await swipe(200, 450, 0, -250, 600);
+  check("deslizar hacia arriba recorre la hoja", (await grid()).top > 100, JSON.stringify(await grid()));
+  equal("deslizar no mueve la pantalla, no cambia de celda ni abre el teclado", [await frame(), await picked(), await focused(), await tel.locator(".jss_worksheet td.editor").count()], [start, cell, false, 0]);
+  await swipe(200, 350, 0, 250);
+  await swipe(200, 350, 0, 250);
+  await swipe(200, 350, 150, 0);
+  equal("al llegar al borde, seguir jalando no mueve la pantalla", [await frame(), await grid()], [start, { left: 0, top: 0 }]);
+  await swipe(300, 350, -200, 0);
+  equal("los números de fila siguen a la vista al ir de lado", [(await grid()).left > 50, await tel.evaluate(() => Math.round(document.querySelector(".sheet-grid:not([hidden]) tbody td.jss_row").getBoundingClientRect().left))], [true, 0]);
+  await swipe(100, 350, 250, 0);
+
+  await phone.cell(0, 1).tap();
+  await phone.cell(0, 1).tap();
+  check("tocar otra vez la celda deja escribir en la barra de abajo", await focused());
+  await keyboard(420);
+  await tel.waitForTimeout(700);
+  const typing = await tel.evaluate(() => { const box = (name) => document.querySelector(`main ${name}`).getBoundingClientRect(); return { bar: box("textarea").bottom, cell: box("td.highlight-selected"), host: box(".sheet-host") }; });
+  check("con el teclado abierto se ven la barra y la celda", typing.bar <= 420 && typing.cell.bottom <= typing.host.bottom + 1 && typing.cell.top >= typing.host.top && typing.host.height > 150, JSON.stringify(typing));
+  await tel.keyboard.type("Desde el teléfono");
+  await phone.shot("telefono-escribir");
+  await tel.keyboard.press("Enter");
+  equal("«siguiente» guarda y baja una celda sin cerrar el teclado", [await phone.read(0, 1), await picked(), await focused()], ["Desde el teléfono", "A3", true]);
+  await tel.keyboard.type("Otra meta");
+  await phone.cell(1, 1).tap();
+  equal("tocar otra celda guarda lo escrito en la suya y deja seguir", [await phone.read(0, 2), await picked(), await focused()], ["Otra meta", "B2", true]);
+  await tel.keyboard.type("Sigue");
+  await tel.getByRole("button", { name: "Listo" }).tap();
+  await keyboard(0);
+  await tel.waitForTimeout(700);
+  equal("Listo guarda, cierra el teclado y todo vuelve a su lugar", [await phone.read(1, 1), await focused(), await frame()], ["Sigue", false, start]);
+  await tel.getByRole("button", { name: "Deshacer", exact: true }).tap();
+  equal("Deshacer está a la mano", await phone.read(1, 1), "");
+
+  await tel.getByRole("button", { name: "Formato", exact: true }).tap();
+  await tel.getByRole("toolbar").getByRole("button", { name: /Negrita/ }).tap();
+  check("el formato se abre con un botón y se aplica", Number(await phone.cell(1, 1).evaluate((td) => getComputedStyle(td).fontWeight)) >= 600);
+  check("todo el formato se ve sin deslizar la barra", await tel.getByRole("toolbar").evaluate((tools) => tools.scrollWidth <= tools.clientWidth && document.querySelector(".sheet-host").clientHeight > 180));
+  await phone.shot("telefono-formato");
+  await tel.getByRole("button", { name: "Formato", exact: true }).tap();
+  equal("al cerrarlo la hoja recupera su espacio", await frame(), start);
+  await tel.getByRole("button", { name: "Más opciones" }).tap();
+  equal("buscar, descargar y compartir están en un solo menú", await tel.locator("[role=menu] button").count(), 6);
+  await phone.shot("telefono-menu");
+  await tel.keyboard.press("Escape");
+  check("la pantalla no se desborda de lado", await tel.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await phone.saved();
+
+  // Columnas más anchas que el teléfono, dos de ellas fijas.
+  await phone.open(wideId);
+  const widths = await tel.evaluate(() => [...document.querySelectorAll(".sheet-grid:not([hidden]) thead td[data-x]")].slice(0, 2).map((td) => Math.round(td.getBoundingClientRect().width)));
+  check("una columna muy ancha cabe en el teléfono", widths.every((width) => width < 260), JSON.stringify(widths));
+  check("y su texto se lee completo, en varios renglones", await phone.cell(1, 1).evaluate((td) => td.scrollWidth <= td.clientWidth && td.clientHeight > 60));
+  await phone.cell(1, 1).tap();
+  await phone.shot("telefono-ideas");
+  await swipe(300, 350, -200, 0);
+  equal("la primera columna se queda fija y la hoja todavía se recorre", [(await grid()).left > 50, await phone.cell(0, 0).evaluate((td) => Math.round(td.getBoundingClientRect().left))], [true, 36]);
+  await phone.shot("telefono-ancha");
+  await ui.open(wideId);
+  check("en la computadora la columna conserva su ancho", (await ui.cell(1, 0).boundingBox()).width >= 890);
+
+  await tel.setViewportSize({ width: 844, height: 340 });
+  await phone.open(planId);
+  check("acostado también queda espacio para la hoja", (await tel.locator(".sheet-host").boundingBox()).height > 100, String((await tel.locator(".sheet-host").boundingBox()).height));
+  await tel.setViewportSize({ width: 390, height: 664 });
+}
 await phone.page.goto(`${BASE}/hojas`);
 await phone.page.locator("[data-hoja-id]").first().waitFor();
 await phone.shot("telefono-lista");

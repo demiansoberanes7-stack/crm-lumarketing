@@ -20,7 +20,8 @@ const SEND_ERROR_STATUS: Record<SendError["code"], number> = {
 
 /**
  * 008 — Envía un adjunto de archivo por la conversación (multipart):
- * `file` (binario, requerido) + `caption` (opcional). La validación de tipo y
+ * `file` (binario, requerido) + `caption` (opcional) + `voice=1` si es una nota
+ * de voz grabada en la bandeja. La validación de tipo y
  * tamaño ocurre ANTES de tocar Graph (413/415 con el límite en el mensaje).
  */
 export const POST = withAuth(async (session, req: Request, ctx: Params) => {
@@ -59,6 +60,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
         fileName: file.name || undefined,
       },
       caption,
+      voiceNote: form.get("voice") === "1",
       // Adjunto enviado por el operador desde la bandeja.
       humanAgentTagAllowed: true,
     });

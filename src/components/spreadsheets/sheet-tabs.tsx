@@ -14,8 +14,8 @@ export function SheetTabs({ workbook, tabs, active, info, editable }: { workbook
   const [deleting, setDeleting] = useState<string | null>(null);
   const finish = (id: string, name: string | null) => { setRenaming(null); if (name !== null) workbook.renameSheet(id, name); };
 
-  return <div className="flex shrink-0 items-center gap-2 border-t bg-background pb-[env(safe-area-inset-bottom)] pl-2 pr-3">
-    <div role="tablist" aria-label="Hojas del archivo" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-1">
+  return <div className="flex shrink-0 items-center gap-2 border-t group-data-[keyboard=true]/shell:hidden bg-background pb-[env(safe-area-inset-bottom)] pl-2 pr-3">
+    <div role="tablist" aria-label="Hojas del archivo" className="flex min-w-0 flex-1 items-center no-scrollbar gap-0.5 overflow-x-auto overscroll-x-contain py-1">
       {tabs.map((tab, index) => renaming === tab.id
         ? <input key={tab.id} autoFocus aria-label="Nombre de la hoja" defaultValue={tab.name} maxLength={SHEET_LIMITS.sheetName} onFocus={(event) => event.target.select()} onBlur={(event) => finish(tab.id, event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") finish(tab.id, null); }} className="h-8 w-36 shrink-0 rounded-md border bg-background px-2 text-[13px] [@media(pointer:coarse)]:text-base" />

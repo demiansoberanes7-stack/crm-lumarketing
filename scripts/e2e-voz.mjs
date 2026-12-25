@@ -1,7 +1,7 @@
 /**
  * E2E de notas de voz: un cliente manda audios por Instagram, Messenger y
  * WhatsApp (Zernio), el CRM los descarga, los transcribe y el agente contesta
- * en texto. Incluye el camino infeliz: audio dudoso, silencio, proveedor caído
+ * en texto; y el equipo graba y manda notas de voz desde la Bandeja. Incluye el camino infeliz: audio dudoso, silencio, proveedor caído
  * o al límite, archivo que no es audio, entrega repetida y acceso ajeno.
  *
  * Trae sus propios Zernio, Whisper y LLM de mentira, así que corre contra el
@@ -17,6 +17,7 @@
  * a transcribir.
  */
 import { createHmac } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { chromium } from "playwright";
 
@@ -65,6 +66,8 @@ function wav(scenario) {
 }
 
 const sent = [];
+const uploads = [];
+let rejectSends = false;
 const heard = [];
 const prompts = [];
 const downloads = [];
@@ -125,6 +128,13 @@ const fake = createServer((req, res) => {
     const media = /\/whatsapp\/media\/([^/]+)$/.exec(path);
     if (media) return res.writeHead(200, { "content-type": "audio/wav" }).end(wav(media[1].split("-")[0]));
     if (path.endsWith("/whatsapp/number-info")) return reply(200, { phone: { display_phone_number: "+52 55 0000 0000", status: "CONNECTED" } });
+    if (path.endsWith("/media/upload-direct")) {
+      const start = raw.indexOf("\r\n\r\n", raw.indexOf('name="file"')) + 4;
+      const type = /Content-Type: (\S+)/i.exec(raw.subarray(0, start).toString())?.[1];
+      uploads.push({ type, data: raw.subarray(start, raw.indexOf("\r\n--", start)) });
+      return reply(200, { url: `https://media.zernio.test/${uploads.length}`, filename: "nota", contentType: type, size: 1 });
+    }
+    if (rejectSends && req.method === "POST") return reply(400, { error: "La red rechazó el audio" });
     if (req.method === "POST" && /\/inbox\/conversations\/[^/]+\/messages$/.test(path)) {
       const body = raw.toString();
       sent.push({ conversation: decodeURIComponent(path.split("/").at(-2)), body });
@@ -165,11 +175,11 @@ async function deliver(platform, person, { scenario = null, text = null, id = `$
 
 function browserSession() {
   let cookie = "";
-  return async (path, method = "GET", data, headers = {}) => {
+  return async (path, method = "GET", data, headers = {}, rawBody) => {
     const res = await fetch(BASE + path, {
       method,
       headers: { origin: BASE, ...(cookie ? { cookie } : {}), ...(data ? { "content-type": "application/json" } : {}), ...headers },
-      ...(data ? { body: JSON.stringify(data) } : {}),
+      ...(data ? { body: JSON.stringify(data) } : rawBody ? { body: rawBody } : {}),
     });
     const set = res.headers.getSetCookie?.() ?? [];
     if (set.length) cookie = set.map((value) => value.split(";")[0]).join("; ");
@@ -310,7 +320,13 @@ try {
   check("una nota ya transcrita no se vuelve a pagar", (await owner(`${src}/transcription`, "POST")).status === 409);
 
   console.log("\n== Bandeja ==");
-  browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
+  browser = await chromium.launch({
+    // Micrófono simulado: Chrome emite un pitido por segundo. El permiso sí es real.
+    args: ["--use-fake-device-for-media-stream"],
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE }
+      // El Chromium recortado que Playwright usa por defecto no tiene micrófono.
+      : { channel: "chromium" }),
+  });
   const context = await browser.newContext({ baseURL: BASE, locale: "es-MX", viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, permissions: ["clipboard-read", "clipboard-write"] });
   context.setDefaultTimeout(15_000);
   const page = await context.newPage();
@@ -368,6 +384,82 @@ try {
   await open(ana);
   check("en el teléfono no se desborda", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/voz-movil.png` });
+
+  console.log("\n== El equipo manda notas de voz ==");
+  const mic = page.getByRole("button", { name: "Grabar nota de voz" });
+  const sendNote = page.getByRole("button", { name: "Enviar nota de voz" });
+  const group = page.getByRole("group", { name: "Nota de voz" });
+  const outgoing = async (chat) => (await messages(chat.id)).filter((m) => m.direction === "out" && m.type === "audio");
+  await mic.click();
+  await group.getByRole("alert").or(page.getByText("no tiene permiso para usar el micrófono")).first().waitFor();
+  check("sin permiso explica qué hacer", await sendNote.isDisabled());
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/nota-sin-permiso.png` });
+  await page.getByRole("button", { name: "Descartar nota de voz" }).click();
+  check("y se puede volver a escribir", await page.getByPlaceholder("Escribe una respuesta…").isVisible());
+
+  await context.grantPermissions(["microphone"], { origin: BASE });
+  await mic.click();
+  await group.getByText("Grabando").waitFor();
+  await wait(1800);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/nota-grabando.png` });
+  await page.getByRole("button", { name: "Detener y escuchar" }).click();
+  await group.locator("audio").waitFor();
+  check("se escucha antes de mandarla", await until(() => group.locator("audio").evaluate((el) => el.duration > 1 && el.duration < 10), 8000));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/nota-lista.png` });
+  check("nada sale hasta pulsar enviar", uploads.length === 0 && (await outgoing(ana)).length === 0);
+
+  rejectSends = true;
+  await sendNote.click();
+  await page.getByText("La red rechazó el audio").first().waitFor();
+  check("si la red la rechaza, lo dice y conserva la grabación", (await group.locator("audio").isVisible()) && (await outgoing(ana))[0]?.status === "failed", await outgoing(ana));
+  rejectSends = false;
+  await sendNote.click();
+  await group.waitFor({ state: "detached" });
+  const lastSend = () => JSON.parse(sent.at(-1).body);
+  check("Instagram la recibe como audio WAV", uploads.at(-1)?.type === "audio/wav" && uploads.at(-1).data.subarray(0, 4).toString() === "RIFF" && lastSend().attachmentType === "audio" && lastSend().attachmentUrl.startsWith("https://"), [uploads.at(-1)?.type, sent.at(-1)]);
+  const [, delivered] = await outgoing(ana);
+  check("queda en el hilo y se puede volver a escuchar", delivered?.status === "sent" && !delivered.aiGenerated && (await owner(`/api/media/${delivered.media.assetId}`)).headers.get("content-type") === "audio/wav", delivered);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/nota-enviada-movil.png` });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/inbox?contact=${beto.contact.id}`);
+  await mic.click();
+  await group.getByText("Grabando").waitFor();
+  await wait(1200);
+  await sendNote.click();
+  await group.waitFor({ state: "detached" });
+  check("Messenger: se manda de un solo toque mientras graba", sent.at(-1).conversation === "hilo-facebook-beto" && lastSend().attachmentType === "audio" && uploads.at(-1).type === "audio/wav" && (await outgoing(beto)).length === 1, sent.at(-1));
+
+  await page.goto(`/inbox?contact=${wa.contact.id}`);
+  await mic.click();
+  await group.getByText("Grabando").waitFor();
+  await wait(1200);
+  await sendNote.click();
+  await group.waitFor({ state: "detached" });
+  const oggNote = uploads.at(-1);
+  check("WhatsApp la recibe como nota de voz OGG mono", oggNote.type === "audio/ogg" && oggNote.data.subarray(0, 4).toString() === "OggS" && oggNote.data[28 + 9] === 1 && lastSend().voiceNote === true, [oggNote.type, sent.at(-1)]);
+  if (SHOTS) writeFileSync(`${SHOTS}/nota.ogg`, oggNote.data);
+  check("el OGG se reproduce", await until(() => page.evaluate(() => [...document.querySelectorAll("[data-message-thread] audio")].at(-1)?.duration > 0.9), 8000));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/nota-whatsapp.png` });
+
+  const total = sent.length;
+  await mic.click();
+  await group.getByText("Grabando").waitFor();
+  await page.getByText(`Cliente ana ${run}`).first().click();
+  await page.getByPlaceholder("Escribe una respuesta…").waitFor();
+  await wait(800);
+  check("cambiar de chat descarta la grabación y no la manda a nadie", sent.length === total && !(await group.isVisible()));
+  await page.getByPlaceholder("Escribe una respuesta…").fill("Hola");
+  check("al escribir vuelve el botón de enviar", (await page.getByRole("button", { name: "Enviar", exact: true }).isVisible()) && !(await mic.isVisible()));
+
+  const post = async (session, chat, bytes) => {
+    const boundary = `b${run}`;
+    const body = Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="voice"\r\n\r\n1\r\n--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\nContent-Type: audio/wav\r\n\r\n`), bytes, Buffer.from(`\r\n--${boundary}--\r\n`)]);
+    return (await session(`/api/conversations/${chat.id}/messages/media`, "POST", undefined, { "content-type": `multipart/form-data; boundary=${boundary}` }, body)).status;
+  };
+  check("un archivo que no es audio se rechaza", (await post(owner, ana, Buffer.from("<html>no</html>"))) === 415);
+  check("una asesora sin ese contacto no puede mandar", (await post(advisor, ana, wav("x"))) === 404);
+  check("otro negocio tampoco", (await post(stranger, ana, wav("x"))) === 404);
   check("sin errores en la pantalla", pageErrors.length === 0, pageErrors);
 } catch (error) {
   if (error) check("el recorrido termina", false, error instanceof Error ? error.stack : error);

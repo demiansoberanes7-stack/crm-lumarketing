@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { KeyRound, UserPlus, Trash2 } from "lucide-react";
+import { KeyRound, ShieldCheck, UserPlus, Trash2 } from "lucide-react";
 import { ContactAvatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ type Member = {
   createdAt: string;
   canDelete: boolean;
   canResetPassword: boolean;
+  canChangeRole: boolean;
 };
 
 export function TeamClient() {
@@ -26,6 +27,7 @@ export function TeamClient() {
   const [role, setRole] = useState<"member" | "admin">("member");
   const [tempPassword, setTempPassword] = useState("");
   const [created, setCreated] = useState<{ email: string; password: string; reset?: boolean } | null>(null);
+  const [changingRole, setChangingRole] = useState<string | null>(null);
   const [resetting, setResetting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -74,6 +76,28 @@ export function TeamClient() {
       return;
     }
     setCreated({ email: member.email, password, reset: true });
+  }
+
+  async function changeRole(member: Member) {
+    const promote = member.role !== "admin";
+    const question = promote
+      ? `¿Hacer administrador a ${member.name}? Verá toda la información del negocio y podrá gestionar el equipo. Solo el propietario puede quitarle el cargo.`
+      : `¿Quitar el cargo de administrador a ${member.name}? Volverá a ser miembro y solo verá lo que tiene asignado.`;
+    if (!confirm(question)) return;
+    setChangingRole(member.id);
+    setError(null);
+    const res = await fetch("/api/settings/team", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ memberId: member.id, role: promote ? "admin" : "member" }),
+    }).catch(() => null);
+    setChangingRole(null);
+    if (!res?.ok) {
+      const data = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
+      setError(data?.error?.message ?? "No se pudo cambiar el rol");
+      return;
+    }
+    await refetch();
   }
 
   async function create() {
@@ -230,50 +254,66 @@ export function TeamClient() {
             <Badge variant={m.role === "owner" ? "default" : m.role === "admin" ? "warning" : "secondary"}>
               {m.role === "owner" ? "Propietario" : m.role === "admin" ? "Administrador" : "Miembro"}
             </Badge>
-            {m.canResetPassword && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={resetting === m.id}
-                onClick={() => void resetPassword(m)}
-                aria-label={`Contraseña nueva para ${m.name}`}
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                {resetting === m.id ? "Guardando…" : "Contraseña nueva"}
-              </Button>
-            )}
-            {m.canDelete && (
-              confirming === m.id ? (
-                <span className="flex items-center gap-1.5">
+            {(m.canChangeRole || m.canResetPassword || m.canDelete) && (
+              <div className="flex w-full flex-wrap justify-end gap-2">
+                {m.canChangeRole && (
                   <Button
-                    variant="destructive"
+                    variant="outline"
                     size="sm"
-                    disabled={deleting === m.id}
-                    onClick={() => void remove(m)}
+                    disabled={changingRole === m.id}
+                    onClick={() => void changeRole(m)}
+                    aria-label={m.role === "admin" ? `Quitar administrador a ${m.name}` : `Hacer administrador a ${m.name}`}
                   >
-                    {deleting === m.id ? "Eliminando…" : "Confirmar baja"}
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {changingRole === m.id ? "Guardando…" : m.role === "admin" ? "Quitar administrador" : "Hacer administrador"}
                   </Button>
+                )}
+                {m.canResetPassword && (
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
-                    disabled={deleting === m.id}
-                    onClick={() => setConfirming(null)}
+                    disabled={resetting === m.id}
+                    onClick={() => void resetPassword(m)}
+                    aria-label={`Contraseña nueva para ${m.name}`}
                   >
-                    Cancelar
+                    <KeyRound className="h-3.5 w-3.5" />
+                    {resetting === m.id ? "Guardando…" : "Contraseña nueva"}
                   </Button>
-                </span>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-danger-text"
-                  onClick={() => setConfirming(m.id)}
-                  aria-label={`Eliminar a ${m.name}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Eliminar
-                </Button>
-              )
+                )}
+                {m.canDelete && (
+                  confirming === m.id ? (
+                    <span className="flex items-center gap-1.5">
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        disabled={deleting === m.id}
+                        onClick={() => void remove(m)}
+                      >
+                        {deleting === m.id ? "Eliminando…" : "Confirmar baja"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={deleting === m.id}
+                        onClick={() => setConfirming(null)}
+                      >
+                        Cancelar
+                      </Button>
+                    </span>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-danger-text"
+                      onClick={() => setConfirming(m.id)}
+                      aria-label={`Eliminar a ${m.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Eliminar
+                    </Button>
+                  )
+                )}
+              </div>
             )}
           </div>
         ))}
