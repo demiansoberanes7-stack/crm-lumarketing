@@ -359,10 +359,14 @@ export function InboxClient({
   const searchParams = useSearchParams();
   const contactParam = searchParams.get("contact");
   const askedContact = useRef<string | null>(null);
+  const openedContact = useRef<string | null>(null);
   useEffect(() => {
-    if (!contactParam || selectedIdRef.current) return;
+    // El enlace abre su chat una sola vez: al volver a la lista, un mensaje o
+    // una página nueva no deben abrirlo de nuevo.
+    if (!contactParam || selectedIdRef.current || openedContact.current === contactParam) return;
     const match = conversations?.find((c) => c.contact.id === contactParam);
     if (match) {
+      openedContact.current = contactParam;
       select(match.id);
       return;
     }
