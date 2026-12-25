@@ -1,0 +1,123 @@
+# Bugs y estado
+
+Actualizado el 25 de diciembre de 2026 sobre la versión 1.8.0, commit `4f9a63d`.
+
+«Corregido» quiere decir publicado en `main` y probado contra servicios simulados, salvo que
+se diga otra cosa. El repositorio es público: aquí no se describen fallos de seguridad
+abiertos. Esos se siguen en el manual privado del proyecto.
+
+## Abiertos
+
+### En el código
+
+| Bug o límite | Qué provoca | Gravedad |
+| --- | --- | --- |
+| La base de producción no coincide con las migraciones: sobran tablas y columnas y faltan relaciones | Una migración que funciona en pruebas podría fallar en producción | Alta |
+| El aviso en vivo solo existe dentro de cada proceso | Con dos procesos a la vez, un mensaje puede no aparecer en un chat abierto hasta recargar. Deducido del código; no se ha visto en pantalla | Media |
+| El seguimiento por inactividad revisa 50 contactos por vuelta | Con muchos pendientes, algunos salen tarde o no salen | Media |
+| Crear un contacto se hace en varios pasos sueltos | Si uno falla, queda incompleto | Media |
+| `pnpm db:generate` falla | Las migraciones se escriben a mano. Ver el [manual](MANUAL.md#crear-una-migración) | Media |
+| Una propiedad oculta a mano vuelve a aparecer disponible si pasa de vendida a disponible | Solo ocurre por API, no desde la pantalla | Baja |
+| `e2e-selftest` marca que `/settings/ads` no existe, y `e2e-responsive-layout` que el menú móvil no abre | Dos recorridos fallan en `main` sin relación con cambios nuevos | Baja |
+| Código sin uso: paquetes de Temporal y carpeta `postiz-audit` | Peso y mantenimiento de más | Baja |
+
+### Esperan una cuenta o decisión del dueño
+
+| Pendiente | Qué provoca mientras tanto |
+| --- | --- |
+| Conectar Google para los respaldos | La copia automática está lista, pero apagada |
+| Crear la conexión de la web de propiedades y publicar su propuesta | Sus formularios no llegan al CRM |
+| Encender `HEALTH_URL` en GitHub | Nadie recibe aviso si el CRM se cae |
+| Pulsar «Reprocesar» en Ajustes → Rendimiento | 9 mensajes del 12 y 13 de diciembre siguen fuera de la Bandeja |
+| Volver a guardar las automatizaciones que no se pueden leer | No se ejecutan |
+
+### Hechos y sin publicar
+
+| Propuesta | Qué trae |
+| --- | --- |
+| [71](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/71) | Refuerzo de seguridad |
+| [73](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/73) | Centro de notificaciones |
+| [74](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/74) | Rediseño de pantallas. Incluye la 69 y corrige el buscador de Proveedores, que no filtra la lista |
+| [69](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/69) | Formularios de vidrio y menú lateral |
+
+## Sin prueba real
+
+Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
+
+- Notas de voz en WhatsApp e Instagram, y grabarlas en Safari de iPhone.
+- Teclado real de iPhone en Bandeja, formularios y Hojas.
+- Conexión desde ChatGPT u otro asistente.
+- Envíos de WhatsApp y correo, Mercado Libre y Zoom.
+- Recuperación completa de un respaldo.
+- Archivos de Hojas abiertos en Microsoft Excel. Se probaron en LibreOffice.
+
+## Corregidos del 23 al 24 de diciembre de 2026
+
+### Permisos
+
+| Bug | Propuesta |
+| --- | --- |
+| El asesor recibía en vivo mensajes de clientes ajenos | 61 |
+| El calendario del asesor incluía deudas del negocio y tareas de todos | 61 |
+| Un asesor llegaba a datos de administración sin pasar por el menú | 61 |
+| La exportación del inventario incluía propiedades de otros asesores | 61 |
+| Al repetir un teléfono se mostraba el nombre de un cliente ajeno | 63 |
+| Un asistente de IA conectado por un asesor leía todo el negocio | 65 |
+| Importar un CSV cambiaba precios y comisiones ajenas | 65 |
+| El asesor abría la ficha de una propiedad ajena y borraba segmentos de otros | 65 |
+| Cambiar el servidor de correo no pedía la contraseña | 65 |
+| Una persona eliminada seguía viendo la pantalla hasta recargar | 75 |
+| El menú quedaba con el rol anterior si cambiaba dos veces seguidas | 79 |
+
+### Dinero
+
+| Bug | Propuesta |
+| --- | --- |
+| Montos mayores a 21.4 millones fallaban | 29 y 61 |
+| Una deuda con pago el día 31 se quedaba en el 28 después de febrero | 61 |
+| El abono no decía quién pagó | 63 |
+| Las deudas vencían con la hora UTC y no con la del negocio | 65 |
+| Los montos se escribían sin comas ni decimales | 54 |
+
+### Bandeja y mensajes
+
+| Bug | Propuesta |
+| --- | --- |
+| Solo cabían 10 conexiones en vivo para todo el negocio | 61 |
+| La Bandeja no se reconectaba después de una publicación | 61 |
+| En iPhone el chat se veía vacío al tocar el campo de escribir | 68 |
+| La lista de chats no respondía con miles de conversaciones | 70 |
+| Una consulta lenta detenía otras pantallas | 70 |
+| Las notas de voz de Instagram entraban vacías y las de Messenger sin archivo | 72 |
+
+### Propiedades, contactos y trabajo diario
+
+| Bug | Propuesta |
+| --- | --- |
+| Un asesor recibía «Producto no encontrado» al guardar y perdía las fotos | 58 |
+| «Guardar borrador» fallaba en una instalación nueva | 63 |
+| La foto y los botones de la web del asesor estaban rotos | 49 |
+| La tarea que creaba un asesor sin responsable desaparecía | 61 |
+| Los PDF perdían los acentos en su nombre y seguían guardados al borrar el expediente | 61 |
+| «Monto» comparaba centavos en lugar de pesos en Segmentos | 61 |
+| «Distinto de» y «Archivado = No» hacían lo contrario en Segmentos | 61 |
+| Un flujo interrumpido mandaba un texto que nadie configuró | 65 |
+| La hoja de cálculo se movía sola en el teléfono | 76 |
+| «Agrega nota a Juan» daba de alta a una persona en vez de guardar la nota | 79 |
+| Conectar Google Calendar abría una página inexistente | 26 y 60 |
+
+### Publicación
+
+| Bug | Propuesta |
+| --- | --- |
+| Dos arranques a la vez podían aplicar la misma migración | 66 |
+| Regresar a una versión anterior borraba el registro de migraciones nuevas | 66 |
+| Nada ensayaba las migraciones en PostgreSQL antes de publicar | 66 |
+
+El historial anterior está en [deuda-tecnica.md](deuda-tecnica.md).
+
+## Cómo reportar un bug
+
+Escribe la pantalla, la hora, qué hiciste, qué esperabas y qué pasó, con una captura. Si salió
+un error 500, agrega el valor de `x-correlation-id`. No pongas claves ni datos de clientes en
+GitHub.

@@ -25,6 +25,9 @@ nunca sale del CRM.
 > 🎬 **Video-instalador oficial**: próximamente en
 > [el canal de Zorro Tech](https://www.youtube.com/@KevinBelier)
 
+> 📘 **Documentación**: [manual del sistema](docs/MANUAL.md) ·
+> [referencia técnica](docs/REFERENCIA.md) · [bugs y estado](docs/BUGS.md)
+
 ## ¿Para quién es?
 
 - **Agencias de IA/automatización** que implementan CRM + agente para sus

@@ -1,5 +1,8 @@
 # Zorro Tech — Documentación Completa del Sistema
 
+> **Documento histórico.** Lo vigente está en el [manual del sistema](MANUAL.md), la
+> [referencia técnica](REFERENCIA.md) y [bugs y estado](BUGS.md).
+
 **Versión**: 1.7.0  
 **Fecha de actualización**: 20 de octubre de 2026  
 **Propietario**: Zorro Tech / Demian Soberanes  
