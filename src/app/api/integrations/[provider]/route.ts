@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withOwner, apiError } from "@/lib/api";
+import { syncMetaAdsInsights } from "@/server/ads/sync";
 import { getIntegration, saveIntegration, deleteIntegration, type IntegrationProvider } from "@/server/integrations";
 
 export const dynamic = "force-dynamic";
@@ -120,6 +121,12 @@ export const POST = withOwner(
       }
     }
     await saveIntegration(session.organizationId, provider, credentials);
+    // Leer de una vez: esperar al barrido de 15 minutos parece una falla.
+    if (provider === "meta_ads") {
+      void syncMetaAdsInsights(session.organizationId).catch((err) => {
+        console.error("[ads] la lectura al guardar falló:", err);
+      });
+    }
     return NextResponse.json({ ok: true });
   }
 );

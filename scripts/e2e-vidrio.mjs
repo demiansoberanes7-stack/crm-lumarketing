@@ -60,7 +60,14 @@ async function openContact(page) {
   await page.goto(`${BASE}/contacts`, { waitUntil: "domcontentloaded" });
   await page.getByText("Mariana Ríos").first().waitFor();
   const panel = page.locator(".sheet-overlay > .form-dialog-shell");
-  const button = page.getByRole("button", { name: /nuevo|agregar/i }).first();
+  const button = page.locator("main").getByRole("button", { name: "Nuevo cliente", exact: true });
+  // En el teléfono los botones del módulo viven detrás de «Opciones». Recién
+  // cargada, la pantalla puede ignorar el primer toque: se repite hasta que abre.
+  const options = page.locator("[data-phone-toggle]").first();
+  for (let tries = 0; tries < 20 && !(await button.isVisible()); tries++) {
+    if (await options.isVisible()) await options.click();
+    await page.waitForTimeout(250);
+  }
   await button.click();
   await panel.waitFor();
   await settle(page);

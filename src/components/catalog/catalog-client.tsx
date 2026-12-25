@@ -54,6 +54,8 @@ import { cn } from "@/lib/utils";
 import { InventoryInspector } from "@/components/catalog/inventory-inspector";
 import { DownloadMenu } from "@/components/catalog/download-menu";
 import { FlyerDialog } from "@/components/catalog/flyer-dialog";
+import { ShareInventory } from "@/components/catalog/share-inventory";
+import type { InventoryLanding } from "@/lib/inventory-landing";
 import { LocationPicker, type PropertyLocation } from "@/components/catalog/location-picker";
 
 interface Product {
@@ -80,8 +82,6 @@ interface Product {
   images: ProductImageDto[];
   /** null = sin receta de costos; NO es «cuesta 0». */
   costSummary: { totalCostCents: number; lineCount: number } | null;
-  linkedContactId?: string | null;
-  linkedContactName?: string | null;
 }
 
 function ProductGallery({ product }: { product: Product }) {
@@ -99,7 +99,7 @@ function ProductGallery({ product }: { product: Product }) {
         <span className="absolute bottom-2 left-2 font-semibold text-foreground">
           {formatMXN(product.price)}
         </span>
-        <span className="absolute bottom-2 right-2 rounded bg-background/80 px-1.5 py-0.5 text-[10px]">
+        <span className="absolute bottom-2 right-2 rounded bg-background px-1.5 py-0.5 text-[10px]">
           {productCode(product)}
         </span>
       </div>
@@ -127,7 +127,7 @@ function ProductGallery({ product }: { product: Product }) {
           <p className="text-[11px] uppercase tracking-wide">{productOperation(product)}</p>
           <p className="text-lg font-bold tabular-nums">{formatMXN(product.price)}</p>
         </div>
-        <span className="absolute bottom-2 right-2 rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-medium">
+        <span className="absolute bottom-2 right-2 rounded bg-background px-1.5 py-0.5 text-[10px] font-medium">
           {productCode(product)}
         </span>
       </div>
@@ -567,11 +567,14 @@ export function CatalogClient({
   onClose,
   inventoryMode = "ambos",
   role = "member",
+  landing,
 }: {
   compact?: boolean;
   onClose?: () => void;
   inventoryMode?: InventoryMode;
   role?: string;
+  /** Página pública del inventario; sin ella no hay botón de compartir. */
+  landing?: InventoryLanding;
 }) {
   const isAdmin = role === "owner" || role === "admin";
   const mode = compact ? "productos" : inventoryMode;
@@ -694,6 +697,14 @@ export function CatalogClient({
     setPendingImages([]);
     setFormStep("esencial");
     setFormError("");
+  }
+
+  /**
+   * Cerrar a medio guardar dejaba abrir otra ficha: si después fallaba una foto,
+   * el formulario quedaba apuntando a la primera con los textos de la segunda.
+   */
+  function dismissNew() {
+    if (!saving) closeNew();
   }
 
   function editProduct(product: Product) {
@@ -934,6 +945,7 @@ export function CatalogClient({
     <div className={`flex h-full flex-col ${compact ? "min-h-[70dvh]" : ""}`}>
       <PageHeader
         module="Comercial · Inventario"
+        phoneExtras={!compact}
         title={compact ? "Inventario" : mode === "productos" ? "Inventario de Productos" : mode === "propiedades" ? "Inventario de Propiedades" : "Inventario"}
         description={
           compact
@@ -961,6 +973,7 @@ export function CatalogClient({
                 </Button>
               </div>
             )}
+            {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} />}
             <Button size="sm" variant="outline" onClick={() => { window.location.href = "/api/catalog/export"; }}>
               <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               {compact ? "Exportar" : "Ficha Resumen"}
@@ -980,7 +993,7 @@ export function CatalogClient({
         }
       >
         {!compact && showProperties && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div data-phone-extra className="mt-3 flex flex-wrap gap-2">
             <Badge variant="success">{activas} Activas</Badge>
             <Badge variant="secondary">{enCierre} En cierre</Badge>
           </div>
@@ -990,6 +1003,7 @@ export function CatalogClient({
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
         {!compact && (
           <>
+            <div data-phone-extra>
             {mode === "productos" ? (
               <CollapsibleSection title="Resumen del inventario de productos" storageKey="lumark.catalog.summary.products" className="mb-4">
                 <div data-inventario-kpis className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1009,6 +1023,7 @@ export function CatalogClient({
                 </div>
               </CollapsibleSection>
             )}
+            </div>
 
             <ModuleSearch
               className="mb-4"
@@ -1270,7 +1285,7 @@ export function CatalogClient({
       {showNew && (
         <div
           className="sheet-overlay fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-overlay p-3 sm:p-6"
-          onClick={closeNew}
+          onClick={dismissNew}
         >
           <div
             role="dialog"
@@ -1284,7 +1299,7 @@ export function CatalogClient({
                 <h3 className="form-dialog-title">{editingId ? `Editar ${form.tipo === "producto" ? "producto" : "propiedad"}` : `Agregar ${form.tipo === "producto" ? "producto" : "propiedad"}`}</h3>
                 <p className="text-xs text-muted-foreground">{form.tipo === "producto" ? "Registra el precio, las existencias y los costos para calcular el margen." : "Completa la ficha inmobiliaria por pasos."}</p>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={closeNew}>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Cerrar" disabled={saving} onClick={dismissNew}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -1642,7 +1657,7 @@ export function CatalogClient({
             {formError && <p role="alert" className="mx-6 mt-2 rounded-xl border border-danger-soft bg-danger-tint px-4 py-2 text-sm text-danger-text">{formError}</p>}
             <div className="form-dialog-footer items-center justify-between">
               <div className="flex gap-2">
-                <Button variant="ghost" onClick={closeNew}>Cancelar</Button>
+                <Button variant="ghost" disabled={saving} onClick={dismissNew}>Cancelar</Button>
                 {formStep !== "esencial" && (
                   <Button variant="outline" onClick={() => {
                     const index = FORM_STEPS.findIndex((s) => s.id === formStep);

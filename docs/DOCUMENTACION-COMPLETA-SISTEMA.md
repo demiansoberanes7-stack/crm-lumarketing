@@ -1179,6 +1179,18 @@ Fotos reales por producto, en disco y no en la BD. Detalle completo en
   `lumark_app` y las tres columnas `quote_item.image_*` tambien estan. `863cbd0` en `main` ya
   despliego el codigo que las lee. Queda pendiente la pasada en navegador con sesion (#183).
 
+## Landing publica del inventario (`/inventario/{negocio}`)
+
+- Pagina sin sesion con el logo de Datos de Empresa y el inventario de **un** negocio; cada
+  ficha tiene su propio enlace (`/inventario/{negocio}/{id}`). `{negocio}` es `organization.slug`.
+- Apagada por defecto. Se enciende en Inventario > Compartir inventario (propietario o
+  administrador); apagada responde 404, igual que un negocio que no existe. El estado vive en
+  `organization.metadata.inventoryLanding`, sin migracion.
+- Salen articulos `available` que no esten vendidos, rentados, retirados ni en borrador, segun el
+  tipo de inventario de Ajustes. `toLandingItem` (`src/lib/inventory-landing.ts`) es una lista
+  cerrada: un dato nuevo de la ficha no se publica hasta agregarlo ahi.
+- `PATCH /api/catalog/landing` `{enabled}`. Prueba: `pnpm test:e2e:inventario-landing`.
+
 ## Costos de produccion (receta por producto; migracion 0090)
 
 Cada producto puede declarar los insumos que lleva y cuanto vale cada uno. El
@@ -1572,7 +1584,7 @@ APP_BASE_URL=http://localhost:3147 META_WEBHOOK_VERIFY_TOKEN=TOKEN_DE_PRUEBAS \
 
 | Ruta | Metodo | Descripcion |
 |------|--------|-------------|
-| `/api/health` | GET | Healthcheck (version + commit) |
+| `/api/health` | GET | Healthcheck (version + commit solo para el propietario de la instancia) |
 | `/api/auth/[...all]` | * | Better Auth handlers |
 | `/api/events` | GET | SSE realtime channel |
 | `/api/dashboard` | GET | KPIs y metricas |
@@ -1998,10 +2010,11 @@ Respuesta esperada:
 ```json
 {
   "ok": true,
-  "version": "1.3.0",
-  "commit": "abc1234"
+  "workers": { "ok": true, "stopped": [] }
 }
 ```
+
+Con la sesion del propietario de la instancia incluye ademas `version` y `commit`.
 
 ## Paso 5: Configurar WhatsApp
 

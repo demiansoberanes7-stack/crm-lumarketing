@@ -190,6 +190,7 @@ try {
       }
     }
     const filter = page.getByLabel("Ver métricas por asesor");
+    if (name === "celular") await page.locator("[data-phone-toggle]").tap();
     await filter.selectOption({ label: "María Núñez" });
     await page.getByText("Asesor: María Núñez").waitFor({ timeout: 30_000 });
     check(`${name}: al filtrar se oculta lo que es del negocio`, await page.getByText("Meta Business · Ads").count() === 0 && await page.getByText("Comparativo por asesor").count() === 0);
@@ -214,6 +215,8 @@ try {
   await legend.click();
   check("tocar una etapa la deja sola", await panel(page, "Etapas del pipeline").locator("path.recharts-area-area").count() === 1);
   await page.route("**/api/dashboard?*", (route) => route.fulfill({ status: 500, body: "{}" }));
+  // En el celular los filtros viven detrás de «Opciones».
+  await page.getByRole("button", { name: "Opciones" }).click();
   await page.getByRole("button", { name: "7 días" }).click();
   check("si la consulta falla se puede reintentar", await page.getByRole("button", { name: "Reintentar" }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false));
 } finally {

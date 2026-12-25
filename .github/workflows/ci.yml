@@ -184,6 +184,9 @@ jobs:
       - name: crédito y deudas
         if: ${{ !cancelled() }}
         run: node scripts/e2e-credito-deudas.mjs
+      - name: puertas cerradas entre negocios
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-seguridad.mjs
 
       - name: notas de voz
         if: ${{ !cancelled() }}

@@ -193,9 +193,16 @@ function browserSession() {
 const EMAIL = `voz-${run}@e2e.test`;
 const owner = browserSession();
 let browser;
+const alta = () => owner("/api/auth/sign-up/email", "POST", { email: EMAIL, password: PASSWORD, name: "Dueña Voz" });
 try {
+  let cuenta = await alta();
+  // Tres altas por cada 10 s entre todos: los recorridos anteriores pudieron gastarlas.
+  if (cuenta.status === 429) {
+    await new Promise((resolve) => setTimeout(resolve, 11_000));
+    cuenta = await alta();
+  }
   for (const [label, res] of [
-    ["cuenta", await owner("/api/auth/sign-up/email", "POST", { email: EMAIL, password: PASSWORD, name: "Dueña Voz" })],
+    ["cuenta", cuenta],
     ["negocio", await owner("/api/auth/organization", "POST", { name: `Voz ${run}` })],
     ["clave de IA", await owner("/api/settings/ai", "PUT", { token: `sk-${run}` })],
     ["agente", await owner("/api/agent/profile", "PUT", { enabled: true, maxResponseWaitSeconds: 0 })],

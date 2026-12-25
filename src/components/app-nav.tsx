@@ -18,6 +18,12 @@ import { APP_VERSION, BUILD_COMMIT, versionLabel } from "@/lib/version";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
 
+/** Si todo el grupo es de una sola clase de pantalla, su rótulo también. */
+function sharedDevice(items: NavItem[]) {
+  const device = items[0]?.device;
+  return items.every((item) => item.device === device) ? device : undefined;
+}
+
 /**
  * Un renglón del menú.
  *
@@ -174,12 +180,14 @@ export function AppNav({
   const hoverPillRef = useRef<HTMLSpanElement>(null);
   const [pillReady, setPillReady] = useState(false);
 
-  /** `null` = la sección actual no está en el menú. */
+  /** Sin renglón visible para la sección actual, la píldora se oculta. */
   const syncActivePill = useCallback((animate: boolean) => {
     const content = contentRef.current;
     const pill = activePillRef.current;
     if (!content || !pill) return;
-    const row = content.querySelector<HTMLElement>('[aria-current="page"]');
+    // Hay renglones que solo existen en teléfono o solo en computadora.
+    const row = [...content.querySelectorAll<HTMLElement>('[aria-current="page"]')]
+      .find((candidate) => candidate.getClientRects().length > 0);
     if (!row) {
       pill.style.opacity = "0";
       return;
@@ -360,7 +368,7 @@ export function AppNav({
           <span ref={hoverPillRef} aria-hidden data-nav-pill="hover" className="nav-pill nav-pill--hover" />
           <span ref={activePillRef} aria-hidden data-nav-pill="active" className="nav-pill nav-pill--active" />
           {sections.map((section) => (
-            <div key={section.id} className="flex flex-col gap-0.5">
+            <div key={section.id} data-device={sharedDevice(section.items)} className="flex flex-col gap-0.5">
               {section.label ? (
                 <p
                   className={cn(
@@ -372,7 +380,7 @@ export function AppNav({
                 </p>
               ) : null}
               {section.items.map((item) => (
-                <div key={item.href}>
+                <div key={item.href} data-device={item.device}>
                   <NavRow
                     item={item}
                     pathname={pathname}

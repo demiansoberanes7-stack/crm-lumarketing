@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneOptions } from "@/components/phone-options";
 import { useEffect, useRef, useState } from "react";
 import { Search, UserRound, X, Mail } from "lucide-react";
 import Link from "next/link";
@@ -176,8 +177,9 @@ export function ConversationList({
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[17px] font-bold tracking-tight">Bandeja</h2>
           <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
+          <PhoneOptions className="ml-auto" active={filter !== "all" || inbox !== "all" || stage !== "all" || advisor !== "all"} />
           {(showEmail || enabledChannels.length > 0) && (
-            <div className="ml-auto flex max-w-full items-center gap-1 overflow-x-auto">
+            <div data-phone-extra className="flex max-w-full items-center gap-1 overflow-x-auto md:ml-auto">
               {showEmail && <Link href="/inbox?channel=email" data-channel="email" title={emailUnread > 0 ? `Ver buzón de correo · ${emailUnread} sin leer` : "Ver buzón de correo"} aria-label="Ver buzón de correo" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-text-3 hover:bg-accent">
                 <span className="relative">
                   <Mail size={14} />
@@ -236,7 +238,7 @@ export function ConversationList({
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-b px-4 py-2.5">
+      <div data-phone-extra className="flex flex-wrap items-center gap-1.5 border-b px-4 py-2.5">
         {(
           [
             { id: "all", label: "Todas", count: inInbox.length },

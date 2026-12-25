@@ -30,6 +30,7 @@
     "test:e2e:settings": "node --env-file=.env scripts/e2e-settings-robustas.mjs",
     "test:e2e:web-asesor": "node scripts/e2e-web-asesor.mjs",
     "test:e2e:calendario-dia": "node scripts/e2e-calendario-dia.mjs",
+    "test:e2e:meta-ads": "node scripts/e2e-meta-ads.mjs",
     "test:e2e:movil": "node scripts/e2e-movil.mjs",
     "test:e2e:projects": "node scripts/e2e-projects-tasks.mjs",
     "plugin:build:wordpress-connect": "node scripts/build-wordpress-connect-plugin.mjs",
@@ -47,6 +48,7 @@
     "test:e2e:correcciones": "node --env-file=.env scripts/e2e-correcciones.mjs",
     "test:e2e:expediente-balance": "node --env-file=.env scripts/e2e-expediente-balance.mjs",
     "test:e2e:hojas": "node --env-file=.env scripts/e2e-hojas.mjs",
+    "test:e2e:inventario-landing": "node scripts/e2e-inventario-landing.mjs",
     "test:e2e:volantes": "node --env-file=.env scripts/e2e-volantes.mjs",
     "test:e2e:agent-config": "node --env-file=.env scripts/e2e-agent-config.mjs",
     "test:e2e:dashboard": "node --env-file=.env scripts/e2e-dashboard-asesor.mjs",
@@ -58,6 +60,7 @@
     "test:e2e:bandeja": "node --env-file=.env scripts/e2e-bandeja.mjs",
     "test:e2e:roles": "node --env-file=.env scripts/e2e-roles-equipo.mjs",
     "test:e2e:permisos": "node --env-file=.env scripts/e2e-permisos-asesor.mjs",
+    "test:e2e:seguridad": "node --env-file=.env scripts/e2e-seguridad.mjs",
     "seed:demo": "esbuild scripts/seed/demo.ts --bundle --platform=node --format=esm --outfile=.tmp-seed-demo.mjs --alias:@=./src --packages=external && node .tmp-seed-demo.mjs"
   },
   "dependencies": {

@@ -4,6 +4,7 @@ import {
   ADVISOR_SETTINGS_MODULES,
   NAV,
   NAV_FOOTER,
+  type NavDevice,
   type NavPreferences,
   type NavRoleVisibility,
 } from "@/config/nav";
@@ -44,12 +45,19 @@ export function normalizeNavPreferences(value: unknown): NavPreferences {
       ) roleVisibility[href] = visibility;
     }
   }
+  const devices: Record<string, NavDevice> = {};
+  if (typeof raw.devices === "object" && raw.devices !== null) {
+    for (const [href, device] of Object.entries(raw.devices)) {
+      if (VALID_HREFS.has(href) && href !== "/settings" && (device === "mobile" || device === "desktop")) devices[href] = device;
+    }
+  }
   return {
     hidden: [...new Set(hidden)],
     labels,
     hideSectionLabels: raw.hideSectionLabels === true,
     hiddenInboxChannels: [...new Set(hiddenInboxChannels)],
     roleVisibility,
+    devices,
   };
 }
 
