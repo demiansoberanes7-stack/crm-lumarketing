@@ -116,6 +116,7 @@ export function QuotesClient() {
       <PageHeader
         module="Comercial · Cotizador"
         title="Cotizador"
+        phoneActive={activeTab === "archived"}
         actions={
           <>
             <Button size="sm" onClick={() => setShowNewQuote(true)}>
@@ -130,7 +131,7 @@ export function QuotesClient() {
         }
       />
 
-      <div className="flex gap-1 border-b px-4 sm:px-6">
+      <div data-phone-extra className="flex gap-1 border-b px-4 sm:px-6">
         <button
           onClick={() => setActiveTab("active")}
           className={`px-3 py-2 text-sm font-medium transition-colors ${

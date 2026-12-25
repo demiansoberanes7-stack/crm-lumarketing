@@ -110,14 +110,9 @@ try {
     contactId: customerId, propertyId: linkedProperty.data.product.id,
   });
   check("vincular cliente y propiedad mediante oferta", linkedOffer.status === 201);
-  const catalogWithLinkedContact = await api("/api/catalog");
-  const linkedCatalogProperty = catalogWithLinkedContact.data.products.find((product) => product.id === linkedProperty.data.product.id);
-  check("catálogo expone el cliente vinculado a la propiedad", linkedCatalogProperty?.linkedContactId === customerId);
-  const unlinkedProperty = await api("/api/catalog", "POST", {
-    name: `Propiedad sin cliente ${suffix}`, tipo: "inmueble", price: 10_000_000,
-  });
-  const catalogWithoutOffer = await api("/api/catalog");
-  check("propiedad sin oferta no inventa cliente vinculado", catalogWithoutOffer.data.products.find((product) => product.id === unlinkedProperty.data.product.id)?.linkedContactId == null);
+  const catalogAfterOffer = await api("/api/catalog");
+  const offeredProperty = catalogAfterOffer.data.products.find((product) => product.id === linkedProperty.data.product.id);
+  check("el catálogo no expone al cliente de la oferta", Boolean(offeredProperty) && !JSON.stringify(offeredProperty).includes(customerId));
   const moduleProduct = await api("/api/catalog", "POST", { name: `Producto Insumos ${suffix}`, price: 100 });
   check("crear producto para historial de elaboraciones", moduleProduct.status === 201);
   const moduleMaterial = await api("/api/modulo-insumos", "POST", {

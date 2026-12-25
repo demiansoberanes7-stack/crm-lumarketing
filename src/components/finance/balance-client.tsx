@@ -232,7 +232,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
       </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <div data-phone-extra className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
           <label className="w-full sm:w-auto">Desde<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label className="w-full sm:w-auto">Hasta<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
           <Button disabled={!from || !to || from > to} onClick={() => setPeriod(new URLSearchParams({ from, to }).toString())}>Aplicar periodo</Button>

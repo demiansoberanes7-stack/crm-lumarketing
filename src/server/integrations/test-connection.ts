@@ -56,7 +56,7 @@ export function normalizeAdAccountId(raw: string): string {
 }
 
 /** Traduce el code de Graph a lo que hay que hacer, no al protocolo. */
-function graphHint(code: number | undefined): string | null {
+export function graphHint(code: number | undefined): string | null {
   switch (code) {
     case 190:
       return "El access token no es válido o ya expiró.";

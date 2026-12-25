@@ -1,0 +1,178 @@
+/**
+ * E2E de la landing pública del inventario: apagada responde 404, se activa y
+ * se copia desde Inventario, solo enseña lo de su negocio y ningún dato interno.
+ * Guion: tests/e2e/us-inventario-landing.md.
+ *
+ * La app debe correr en localhost con ALLOW_SIGNUP=true.
+ * SHOTS=<carpeta> guarda capturas.
+ */
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+
+const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
+if (!["localhost", "127.0.0.1", "::1"].includes(new URL(BASE).hostname)) throw new Error("e2e-inventario-landing solo puede ejecutarse contra localhost");
+const SHOTS = process.env.SHOTS;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  console.log(`${ok ? "OK  " : "FAIL"} ${name}${ok ? "" : ` → ${JSON.stringify(detail)?.slice(0, 400)}`}`);
+  if (!ok) failures += 1;
+};
+const run = Date.now().toString(36);
+const PASSWORD = "password-e2e-123";
+const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
+async function session(viewport = { width: 1440, height: 900 }) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 });
+  context.setDefaultTimeout(20_000);
+  await context.route("**/api/events*", (route) => route.abort());
+  const api = async (path, method = "GET", data, multipart) => {
+    const res = await context.request.fetch(BASE + path, { method, headers: { origin: BASE }, ...(data ? { data } : {}), ...(multipart ? { multipart } : {}) });
+    return { status: res.status(), json: await res.json().catch(() => null) };
+  };
+  return { context, api };
+}
+const must = (label, res) => {
+  if (res.status >= 400) throw new Error(`${label}: ${res.status} ${JSON.stringify(res.json)}`);
+  return res.json;
+};
+async function business(name) {
+  const who = await session();
+  must("alta", await who.api("/api/auth/sign-up/email", "POST", { email: `${name}-${run}@e2e.test`, password: PASSWORD, name }));
+  must("negocio", await who.api("/api/auth/organization", "POST", { name: `${name} ${run}` }));
+  return who;
+}
+// El primer negocio de una base nueva nace como «principal»; se usa uno normal.
+await business("Primero");
+const [norte, sur] = [await business("Norte"), await business("Sur")];
+const visit = await session();
+const web = await visit.context.newPage();
+const errors = [];
+web.on("pageerror", (error) => errors.push(error.message));
+const shot = async (page, name, fullPage = false) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage }); };
+
+const draw = async (color, width, height, label) => Buffer.from(await web.evaluate(([fill, w, h, text]) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const context = canvas.getContext("2d");
+  context.fillStyle = fill; context.fillRect(0, 0, w, h);
+  context.fillStyle = "#fff"; context.font = `bold ${h / 5}px sans-serif`; context.fillText(text, w * 0.08, h * 0.6);
+  return canvas.toDataURL("image/jpeg").split(",")[1];
+}, [color, width, height, label]), "base64");
+
+must("logo", await norte.api("/api/settings/business/logo", "POST", null, { file: { name: "logo.jpg", mimeType: "image/jpeg", buffer: await draw("#0f4c5c", 600, 200, "NORTE") } }));
+const SECRETS = ["Propietaria Secreta", "Asesora Interna", "acepta menos dinero", "Calle Reservada", "4521", "maps.app.goo.gl", "32.501476"];
+const casa = (extra = {}) => ({
+  name: "Casa en Camino Verde", tipo: "inmueble", estado: "disponible", description: "Casa de dos plantas.\nCerca de escuelas.",
+  price: 170_000_000, currency: "MXN", commissionRateBps: 400,
+  caracteristicas: {
+    Operación: "Venta", Subtipo: "Casa", Recámaras: "3", Baños: "1.5", Autos: "2", "Superficie de construcción": "140",
+    Colonia: "Camino Verde", Ciudad: "Tijuana", Calle: "Calle Reservada", "Número exterior": "4521", Financiamiento: "Infonavit, Contado",
+    Propietario: "Propietaria Secreta", Asesor: "Asesora Interna", "Observaciones internas": "acepta menos dinero",
+    _enlaceGoogleMaps: "https://maps.app.goo.gl/x", Latitud: "32.501476",
+  },
+  ...extra,
+});
+const add = async (who, data) => must(data.name, await who.api("/api/catalog", "POST", data)).product.id;
+const casaId = await add(norte, casa());
+for (const [color, label] of [["#b5651d", "Fachada"], ["#4a6fa5", "Sala"]]) {
+  must("foto", await norte.api(`/api/catalog/${casaId}/images`, "POST", null, { file: { name: `${label}.jpg`, mimeType: "image/jpeg", buffer: await draw(color, 1200, 800, label) } }));
+}
+await add(norte, casa({ name: "Departamento reservado", estado: "reservado", price: 0 }));
+const vendidaId = await add(norte, casa({ name: "Casa ya vendida", estado: "vendido" }));
+await add(norte, casa({ name: "Borrador sin terminar", estado: "borrador" }));
+for (let i = 1; i <= 24; i += 1) await add(norte, casa({ name: `Terreno ${i}`, caracteristicas: { Operación: "Venta", Subtipo: "Terreno", Ciudad: "Ensenada" } }));
+const surId = await add(sur, casa({ name: "Propiedad del Sur" }));
+
+// ── Apagada hasta que administración la activa ──
+const crm = await norte.context.newPage();
+await crm.goto(`${BASE}/catalog`);
+await crm.getByRole("button", { name: "Compartir inventario" }).click();
+const dialog = crm.getByRole("dialog", { name: "Compartir inventario" });
+const link = dialog.getByLabel("Enlace del inventario");
+await dialog.getByRole("button", { name: "Activar página" }).click();
+const url = await link.inputValue();
+const landingPath = new URL(url).pathname;
+check("activar da el enlace del negocio", /^\/inventario\/[\w-]+$/.test(landingPath), url);
+await dialog.getByRole("button", { name: "Apagar página" }).click();
+await dialog.getByRole("button", { name: "Activar página" }).waitFor();
+check("apagada responde 404", (await web.goto(url)).status() === 404);
+await dialog.getByRole("button", { name: "Activar página" }).click();
+await link.waitFor();
+await norte.context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+await dialog.getByRole("button", { name: "Copiar enlace" }).click();
+await dialog.getByRole("button", { name: "Enlace copiado" }).waitFor();
+check("copia el enlace", (await crm.evaluate(() => navigator.clipboard.readText())) === url);
+await shot(crm, "compartir");
+
+// ── Lo que ve una visita sin cuenta ──
+const res = await web.goto(url);
+check("la visita abre la página sin iniciar sesión", res.status() === 200);
+const logo = web.getByRole("img", { name: `Norte ${run}` });
+check("se ve el logo cargado", await logo.evaluate((img) => img.complete && img.naturalWidth > 0));
+check("título propio, sin el nombre del CRM", (await web.title()) === `Norte ${run} | Inventario`, await web.title());
+check("cuenta solo lo disponible", await web.getByText("26 resultados").isVisible());
+check("24 por página", (await web.locator("main li").count()) === 24);
+await web.getByRole("link", { name: "Siguiente" }).click();
+await web.getByText("Página 2 de 2").waitFor();
+check("la segunda página trae el resto", (await web.locator("main li").count()) === 2);
+const card = web.getByRole("link", { name: /Casa en Camino Verde/ });
+check("precio con formato", (await card.innerText()).includes("$1,700,000.00"), await card.innerText());
+check("sin precio no dice cero", (await web.getByRole("link", { name: /Departamento reservado/ }).innerText()).includes("Precio a consultar"));
+await web.getByRole("searchbox").fill("camino tijuana");
+await web.getByRole("button", { name: "Buscar" }).click();
+await web.getByText("2 resultados").waitFor();
+check("busca por zona", await card.isVisible());
+await shot(web, "landing-escritorio");
+await web.goto(`${url}?q=vendida`);
+check("lo vendido no aparece ni buscándolo", await web.getByText("No hay resultados para «vendida».").isVisible());
+
+await web.goto(`${url}?q=camino`);
+await card.click();
+await web.getByRole("heading", { level: 1, name: "Casa en Camino Verde" }).waitFor();
+check("la ficha trae todas las fotos", (await web.getByRole("group", { name: "Fotos (2)" }).getByRole("img").count()) === 2);
+check("la ficha trae sus datos", await web.getByText("Infonavit, Contado").isVisible() && await web.getByText("140 m²").isVisible());
+await shot(web, "ficha-escritorio");
+
+// ── Nada interno, ni en el HTML ni en los datos de la página ──
+const htmls = [];
+for (const path of ["", "?p=2", "?q=camino", `/${casaId}`]) {
+  for (const headers of [{}, { rsc: "1" }]) htmls.push(await (await visit.context.request.get(url + path, { headers })).text());
+}
+const leaked = SECRETS.filter((secret) => htmls.some((html) => html.includes(secret)));
+check("no se filtra ningún dato interno", leaked.length === 0, leaked);
+check("no aparece inventario de otro negocio", !htmls.some((html) => html.includes("Propiedad del Sur")));
+for (const [name, path] of [["lo vendido", `${landingPath}/${vendidaId}`], ["una ficha de otro negocio", `${landingPath}/${surId}`], ["otro negocio sin activar", `/inventario/sur-${run}`], ["un negocio que no existe", "/inventario/no-existe"]]) {
+  check(`${name} responde 404`, (await web.goto(BASE + path)).status() === 404);
+}
+
+// ── Permisos ──
+check("sin sesión no se puede activar", (await visit.api("/api/catalog/landing", "PATCH", { enabled: true })).status === 401);
+must("asesor", await norte.api("/api/settings/team", "POST", { name: "Maria", email: `maria-${run}@e2e.test`, password: PASSWORD, role: "member" }));
+const maria = await session();
+must("entra", await maria.api("/api/auth/sign-in/email", "POST", { email: `maria-${run}@e2e.test`, password: PASSWORD }));
+check("un asesor no la puede apagar", (await maria.api("/api/catalog/landing", "PATCH", { enabled: false })).status === 403);
+const mariaPage = await maria.context.newPage();
+await mariaPage.goto(`${BASE}/catalog`);
+await mariaPage.getByRole("button", { name: "Compartir inventario" }).click();
+check("un asesor sí puede compartir el enlace", await mariaPage.getByRole("button", { name: "Copiar enlace" }).isVisible() && await mariaPage.getByRole("button", { name: "Apagar página" }).count() === 0);
+
+// ── Celular ──
+const phone = await session({ width: 390, height: 844 });
+const mobile = await phone.context.newPage();
+for (const [name, path] of [["landing-celular", "?p=2"], ["ficha-celular", `/${casaId}`]]) {
+  await mobile.goto(url + path);
+  const extra = await mobile.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check(`${name} no se sale de la pantalla`, extra <= 0, extra);
+  await shot(mobile, name);
+}
+
+// ── Se apaga ──
+await dialog.getByRole("button", { name: "Apagar página" }).click();
+await dialog.getByRole("button", { name: "Activar página" }).waitFor();
+check("al apagarla deja de verse", (await web.goto(url)).status() === 404);
+check("sin errores en la página", errors.length === 0, errors);
+
+await browser.close();
+console.log(failures ? `\n${failures} fallos` : "\nTodo en orden");
+process.exit(failures ? 1 : 0);

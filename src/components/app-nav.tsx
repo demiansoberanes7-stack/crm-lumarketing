@@ -24,6 +24,12 @@ import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
  * `collapsed` solo aplica a escritorio: en el cajón móvil la etiqueta siempre
  * se ve, porque ahí no hay tooltip que la sustituya.
  */
+/** Si todo el grupo es de una sola clase de pantalla, su rótulo también. */
+function sharedDevice(items: NavItem[]) {
+  const device = items[0]?.device;
+  return items.every((item) => item.device === device) ? device : undefined;
+}
+
 function navItemClass(active: boolean, collapsed: boolean) {
   return cn(
     "group relative flex items-center rounded-lg text-[14.5px] lg:text-[13.5px] font-semibold transition-colors duration-200",
@@ -249,7 +255,7 @@ export function AppNav({
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain py-3 [mask-image:linear-gradient(to_bottom,transparent,#000_14px,#000_calc(100%-14px),transparent)] [scrollbar-width:none] lg:py-0 lg:[mask-image:none] [&::-webkit-scrollbar]:hidden"
       >
         {sections.map((section) => (
-          <div key={section.id} className="flex flex-col gap-0.5">
+          <div key={section.id} data-device={sharedDevice(section.items)} className="flex flex-col gap-0.5">
             {section.label ? (
               <p
                 className={cn(
@@ -261,7 +267,7 @@ export function AppNav({
               </p>
             ) : null}
             {section.items.map((item) => (
-              <div key={item.href}>
+              <div key={item.href} data-device={item.device}>
                 <NavRow
                   item={item}
                   pathname={pathname}

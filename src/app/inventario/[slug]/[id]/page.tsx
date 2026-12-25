@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getEnv } from "@/lib/env";
+import { findLandingItem, resolveLandingBusiness } from "@/server/catalog/inventory-landing";
+import { LandingShell } from "../landing-shell";
+import styles from "../inventory.module.css";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ slug: string; id: string }> };
+
+async function load({ params }: Props) {
+  const { slug, id } = await params;
+  const business = await resolveLandingBusiness(slug);
+  const item = business ? await findLandingItem(business, id) : null;
+  return business && item ? { business, item } : null;
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const data = await load(props);
+  if (!data) return { title: { absolute: "Inventario no disponible" }, robots: "noindex" };
+  const { business, item } = data;
+  const title = `${item.title} | ${business.name}`;
+  const description = [item.price, item.kind, item.location].filter(Boolean).join(" · ");
+  const image = item.photos[0]?.url ?? business.logoUrl;
+  return {
+    metadataBase: new URL(getEnv().APP_BASE_URL),
+    title: { absolute: title },
+    description,
+    ...(business.logoUrl ? { icons: { icon: business.logoUrl } } : {}),
+    openGraph: { title, description, url: `${business.path}/${encodeURIComponent(item.id)}`, images: image ? [image] : [] },
+  };
+}
+
+export default async function InventoryItemPage(props: Props) {
+  const data = await load(props);
+  if (!data) notFound();
+  const { business, item } = data;
+  return (
+    <LandingShell business={business}>
+      <Link href={business.path} className={styles.back}>← Ver todo el inventario</Link>
+      <article className={styles.detail}>
+        {item.photos.length > 0 ? (
+          <div className={styles.gallery} tabIndex={item.photos.length > 1 ? 0 : undefined} role="group" aria-label={`Fotos (${item.photos.length})`}>
+            {item.photos.map((photo, index) => (
+              // eslint-disable-next-line @next/next/no-img-element -- la foto ya se sirve en WebP desde MEDIA_DIR
+              <img key={photo.url} src={photo.url} alt={photo.alt} loading={index ? "lazy" : "eager"} />
+            ))}
+          </div>
+        ) : <div className={styles.noPhoto}>Sin fotografía</div>}
+        <div className={styles.info}>
+          <p className={styles.meta}>{[item.kind, item.code].filter(Boolean).join(" · ")}</p>
+          <h1>{item.title}</h1>
+          {item.location && <p>{item.location}</p>}
+          <strong className={styles.detailPrice}>{item.price ?? "Precio a consultar"}</strong>
+          {item.reserved && <p><b className={styles.reserved}>Reservado</b></p>}
+          {item.specs.length > 0 && (
+            <dl className={styles.specs}>
+              {item.specs.map((spec) => <div key={spec.label}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}
+            </dl>
+          )}
+          {item.financing && <section><h2>Formas de pago</h2><p>{item.financing}</p></section>}
+          {item.amenities && <section><h2>Amenidades</h2><p>{item.amenities}</p></section>}
+          {item.description && <section><h2>Descripción</h2><p className={styles.prose}>{item.description}</p></section>}
+        </div>
+      </article>
+    </LandingShell>
+  );
+}

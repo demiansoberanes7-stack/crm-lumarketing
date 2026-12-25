@@ -299,12 +299,13 @@ export function ExpedientesClient() {
       <PageHeader
         module="Trabajo · Documentos"
         title="Expedientes"
+        phoneExtras
         description="Organiza documentos por cliente, contrato y proyecto."
         className="px-3 py-3 sm:px-5 lg:px-6"
       />
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:flex-row lg:p-6">
       <aside className={cn("flex min-h-0 w-full flex-col gap-3 lg:w-64 lg:shrink-0 lg:border-r lg:pr-4", selected ? "hidden lg:flex" : "flex")}>
-        <Button size="sm" className="w-full" onClick={() => setShowNew((value) => !value)}>
+        <Button size="sm" data-phone-extra={showNew ? undefined : "close"} className="w-full" onClick={() => setShowNew((value) => !value)}>
           <Plus className="mr-2 h-4 w-4" /> {showNew ? "Cancelar" : "Nuevo expediente"}
         </Button>
 
@@ -357,7 +358,7 @@ export function ExpedientesClient() {
           ))}
           {dossiersVisibles.length === 0 && (
             <p className="px-2 text-xs text-muted-foreground">
-              {dossiers.length === 0 ? "Todavía no hay expedientes. Crea el primero arriba." : "Ningún expediente coincide con la búsqueda."}
+              {dossiers.length === 0 ? "Todavía no hay expedientes. Crea el primero con «Nuevo expediente»." : "Ningún expediente coincide con la búsqueda."}
             </p>
           )}
         </div>
