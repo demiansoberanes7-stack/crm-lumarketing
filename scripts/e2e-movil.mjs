@@ -56,7 +56,11 @@ const visit = async (path) => {
 const options = async (own = page) => {
   const toggle = own.locator("[data-phone-toggle]").first();
   await toggle.waitFor();
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.tap();
+  // El botón llega dibujado del servidor: un toque antes de que cargue la página no cuenta.
+  for (let tries = 0; tries < 20 && (await toggle.getAttribute("aria-expanded")) === "false"; tries++) {
+    await toggle.tap();
+    await own.waitForTimeout(150);
+  }
 };
 
 /** Safari encoge el viewport visual; Chromium no abre teclado y se simula. */

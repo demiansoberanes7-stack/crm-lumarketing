@@ -89,16 +89,17 @@ export function FormGuide() {
     const view = window.visualViewport;
     const shift = view?.offsetTop ?? 0;
     const typed = active.field.matches(TYPED);
-    const bottom = shift + (typed ? (freeHeight.current ?? window.innerHeight / 2) : window.innerHeight) - 12;
+    const foot = active.scope.querySelector(".sheet-foot, .form-dialog-footer")?.getBoundingClientRect().top ?? window.innerHeight;
+    const bottom = Math.min(foot, shift + (typed ? (freeHeight.current ?? window.innerHeight / 2) : window.innerHeight)) - 12;
     const block = blockOf(active.field);
-    const head = active.scroller.querySelector<HTMLElement>(".sheet-head, [data-guide-head]");
+    const head = active.scroller.querySelector<HTMLElement>(".sheet-head");
     const top = () => Math.max(shift + TOP, (head?.getBoundingClientRect().bottom ?? active.scroller!.getBoundingClientRect().top) + 8);
     let box = block.getBoundingClientRect();
     if (box.top >= top() && box.bottom <= bottom) return;
     // Espacio para subir también el último campo por encima del teclado. En una
     // ventana corta la hace crecer, así que solo se agrega cuando hace falta.
-    if (box.bottom > bottom && !active.scroller.style.paddingBottom) {
-      active.scroller.style.paddingBottom = `${Math.round(window.innerHeight * 0.6)}px`;
+    if (box.bottom > bottom && active.scroller.dataset.guideRoom === undefined) {
+      active.scroller.dataset.guideRoom = active.scroller.querySelector(".sheet-foot") ? "foot" : "end";
       box = block.getBoundingClientRect();
     }
     active.scroller.scrollTop += box.top - top();
@@ -113,7 +114,7 @@ export function FormGuide() {
     const before = active.field.getBoundingClientRect().top;
     delete active.scope.dataset.filling;
     if (active.scroller) {
-      active.scroller.style.paddingBottom = "";
+      delete active.scroller.dataset.guideRoom;
       active.scroller.scrollTop += active.field.getBoundingClientRect().top - before;
     }
     setGuide(null);

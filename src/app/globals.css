@@ -632,6 +632,18 @@
     border-top: 1px solid var(--border);
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   }
+  /* Espacio extra mientras se escribe (form-guide.tsx). Con botones fijos va
+     encima de ellos: como relleno del final, los botones subirían con él. */
+  [data-guide-room="end"] {
+    padding-bottom: 60vh !important;
+  }
+  .sheet[data-guide-room="foot"] .sheet-foot {
+    margin-top: 60vh !important;
+  }
+  /* En una ventana corta, el título pegado no dejaría sitio para el campo. */
+  [data-filling] [data-guide-head] {
+    position: static;
+  }
   .sheet-flush :is(.sheet-head, .sheet-foot) {
     margin: 0 !important;
   }
