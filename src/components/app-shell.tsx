@@ -181,8 +181,8 @@ export function AppShell({
 
   return (
     <div
-      ref={shellRef}
       className="app-shell group/shell fixed inset-x-0 top-0 flex h-dvh overflow-hidden bg-app"
+      ref={shellRef}
       data-keyboard={viewport?.height ? "true" : undefined}
       style={viewport ? {
         height: viewport.height,
