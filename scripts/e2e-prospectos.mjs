@@ -57,7 +57,7 @@ try {
   must("renombrar tipos", await owner.call("/api/settings/business", "PUT", {
     ...(business.settings ?? business), contactTypeLabels: { cliente: "Exclusiva", prospecto: "Venta" },
   }));
-  const org = must("organización", await owner.call("/api/auth/organization/list"))[0].id;
+  const org = must("organización", await owner.call("/api/settings/organizations")).organizations[0].id;
 
   console.log("Los tres orígenes caen en Prospectos");
   const webForm = (requestId) => fetch(`${BASE}/api/lumark-connect/v1/clients`, {

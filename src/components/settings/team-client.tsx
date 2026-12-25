@@ -60,7 +60,7 @@ export function TeamClient() {
   }
 
   async function resetPassword(member: Member) {
-    if (!(await confirmAction({ title: `¿Poner una contraseña nueva a ${member.name}?`, description: "Se cerrarán sus sesiones abiertas.", confirmLabel: "Poner contraseña nueva" }))) return;
+    if (!(await confirmAction({ title: `¿Poner una contraseña nueva a ${member.name}?`, description: "Se cerrarán sus sesiones abiertas y dejarán de servir su clave personal de WordPress y sus asistentes de IA conectados.", confirmLabel: "Poner contraseña nueva" }))) return;
     const password = randomPassword();
     setResetting(member.id);
     setError(null);
