@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { confirmAction } from "@/components/ui/confirm";
 
 type AiSummary = {
   configured: boolean;
@@ -91,7 +92,7 @@ export function AiProviderCard() {
   }
 
   async function handleRemove() {
-    if (!window.confirm("¿Quitar la clave guardada? El agente volverá a la variable de entorno si existe.")) return;
+    if (!(await confirmAction({ title: "¿Quitar la clave guardada?", description: "El agente usará la clave del servidor, si hay una; si no, dejará de responder.", confirmLabel: "Quitar clave", tone: "danger" }))) return;
     setBusy(true);
     setMessage(null);
     try {

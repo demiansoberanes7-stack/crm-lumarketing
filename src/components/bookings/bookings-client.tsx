@@ -487,7 +487,7 @@ export function BookingsClient() {
           {listFailed && bookings?.length === 0 ? (
             <LoadError
               message="No se pudo leer la agenda."
-              detail={`${listFailureDetail} El detalle completo queda en Configuración → Diagnósticos.`}
+              detail={`${listFailureDetail} El detalle completo queda en Ajustes → Diagnóstico.`}
               onRetry={() => void refresh()}
             />
           ) : (
@@ -536,7 +536,7 @@ export function BookingsClient() {
           {availFailed && (
             <LoadError
               message="No se pudo leer la disponibilidad."
-              detail={`${availFailureDetail} El detalle completo queda en Configuración → Diagnósticos.`}
+              detail={`${availFailureDetail} El detalle completo queda en Ajustes → Diagnóstico.`}
               onRetry={() => void refresh()}
             />
           )}
@@ -622,7 +622,7 @@ function UpcomingBookings({
       {failed ? (
         <LoadError
           message="No se pudieron cargar las próximas citas."
-          detail={`${failureDetail} El detalle completo queda en Configuración → Diagnósticos.`}
+          detail={`${failureDetail} El detalle completo queda en Ajustes → Diagnóstico.`}
           onRetry={onRetry}
         />
       ) : loading ? (

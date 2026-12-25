@@ -58,14 +58,14 @@ function StatusBadge({ status }: { status: TestStatus }) {
   }
   if (status.state === "connected") {
     return (
-      <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+      <span className="flex items-center gap-1.5 text-xs font-medium text-success-text">
         <CheckCircle2 className="h-4 w-4" /> Conectado
       </span>
     );
   }
   if (status.state === "error") {
     return (
-      <span className="flex items-center gap-1.5 text-xs font-medium text-red-600" title={status.message}>
+      <span className="flex items-center gap-1.5 text-xs font-medium text-danger-text" title={status.message}>
         <XCircle className="h-4 w-4" /> Sin conectar
       </span>
     );
@@ -110,9 +110,10 @@ function TestButton({
 function TestMessage({ status }: { status: TestStatus }) {
   if (!status.message || status.state === "testing" || status.state === "idle") return null;
   const bad = status.state === "error";
+  const good = status.state === "connected";
   return (
-    <p className={`flex items-center gap-1.5 text-sm ${bad ? "text-red-600" : "text-emerald-600"}`}>
-      {bad ? <XCircle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+    <p className={`flex items-center gap-1.5 text-sm ${bad ? "text-danger-text" : good ? "text-success-text" : "text-text-2"}`}>
+      {bad ? <XCircle className="h-4 w-4 shrink-0" /> : good ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Info className="h-4 w-4 shrink-0" />}
       <span>{status.message}</span>
     </p>
   );
@@ -121,9 +122,10 @@ function TestMessage({ status }: { status: TestStatus }) {
 
 function FieldHint({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mt-1 text-[11px] text-muted-foreground leading-snug flex items-start gap-1">
-      <Info className="h-3 w-3 mt-0.5 shrink-0 text-blue-400" />
-      {children}
+    <p className="mt-1 flex items-start gap-1.5 text-xs leading-snug text-text-2">
+      <Info className="mt-0.5 h-3 w-3 shrink-0 text-info-text" aria-hidden />
+      {/* Un solo hijo flexible: suelto, cada enlace o código sería su propia columna. */}
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </p>
   );
 }
@@ -299,34 +301,34 @@ export function MarketingClient() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Marketing</h1>
+          <h2 className="text-xl font-bold tracking-tight">Marketing</h2>
           <p className="text-sm text-muted-foreground">
             Conecta tus cuentas de ads y analytics para importar métricas reales.
           </p>
         </div>
         <Button onClick={() => void handleSave()} disabled={saving}>
           {saved ? (
-            <><CheckCircle2 className="mr-2 h-4 w-4 text-emerald-500" /> Guardado</>
+            <><CheckCircle2 className="mr-2 h-4 w-4 text-success-text" /> Guardado</>
           ) : saving ? (
             <><RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Guardando…</>
           ) : (
-            <><Save className="mr-2 h-4 w-4" /> Guardar Cambios</>
+            <><Save className="mr-2 h-4 w-4" /> Guardar cambios</>
           )}
         </Button>
       </div>
 
       {saveError && (
-        <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
-          <AlertCircle className="h-5 w-5 mt-0.5 shrink-0 text-red-500" />
-          <p className="text-sm text-red-700">{saveError}</p>
+        <div className="flex items-start gap-3 rounded-xl border border-danger-soft bg-danger-tint p-4">
+          <AlertCircle className="h-5 w-5 mt-0.5 shrink-0 text-danger-text" />
+          <p className="text-sm text-danger-text">{saveError}</p>
         </div>
       )}
 
       {/* ── Google Ads ── */}
-      <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 font-semibold text-blue-600">
-            <span className="rounded-md bg-blue-100 p-1">
+      <div className="rounded-xl border bg-card space-y-4 p-4 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 font-semibold text-info-text">
+            <span className="rounded-md bg-info-tint p-1">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M21.35,11.1H12.18V13.83H18.69C18.36,17.64 15.19,19.27 12.19,19.27C8.36,19.27 5,16.25 5,12C5,7.9 8.2,4.73 12.2,4.73C15.29,4.73 17.1,6.7 17.1,6.7L19,4.72C19,4.72 16.56,2 12.1,2C6.42,2 2.03,6.8 2.03,12C2.03,17.05 6.16,22 12.25,22C17.6,22 21.5,18.33 21.5,12.91C21.5,11.76 21.35,11.1 21.35,11.1Z" />
               </svg>
@@ -338,8 +340,8 @@ export function MarketingClient() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label>Customer ID</Label>
-            <Input
+            <Label htmlFor="marketing-customer-id">Customer ID</Label>
+            <Input id="marketing-customer-id"
               placeholder="123-456-7890"
               value={googleAds.customerId}
               onChange={e => setGoogleAds(c => ({ ...c, customerId: e.target.value }))}
@@ -349,8 +351,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div>
-            <Label>Developer Token</Label>
-            <Input
+            <Label htmlFor="marketing-developer-token">Developer Token</Label>
+            <Input id="marketing-developer-token"
               type="password"
               placeholder="Token de Google Ads API"
               value={googleAds.developerToken}
@@ -364,8 +366,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div>
-            <Label>Client ID (OAuth)</Label>
-            <Input
+            <Label htmlFor="marketing-client-id-oauth">Client ID (OAuth)</Label>
+            <Input id="marketing-client-id-oauth"
               placeholder="OAuth Client ID"
               value={googleAds.clientId}
               onChange={e => setGoogleAds(c => ({ ...c, clientId: e.target.value }))}
@@ -375,8 +377,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div>
-            <Label>Client Secret (OAuth)</Label>
-            <Input
+            <Label htmlFor="marketing-client-secret-oauth">Client Secret (OAuth)</Label>
+            <Input id="marketing-client-secret-oauth"
               type="password"
               placeholder="OAuth Client Secret"
               value={googleAds.clientSecret}
@@ -390,8 +392,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div className="sm:col-span-2">
-            <Label>Refresh Token (opcional, scope adwords)</Label>
-            <Input
+            <Label htmlFor="marketing-refresh-token-opcional-scope">Refresh Token (opcional, scope adwords)</Label>
+            <Input id="marketing-refresh-token-opcional-scope"
               type="password"
               placeholder="1//0g… (opcional)"
               value={googleAds.refreshToken ?? ""}
@@ -419,10 +421,10 @@ export function MarketingClient() {
       </div>
 
       {/* ── Meta Ads ── */}
-      <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 font-semibold text-indigo-700">
-            <span className="rounded-md bg-indigo-100 p-1">
+      <div className="rounded-xl border bg-card space-y-4 p-4 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 font-semibold text-info-text">
+            <span className="rounded-md bg-info-tint p-1">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 2.04c-5.5 0-10 4.49-10 10.02 0 5 3.66 9.15 8.44 9.9v-7H7.9v-2.9h2.54V9.85c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.23.19 2.23.19v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.78l-.45 2.9h-2.33v7a10 10 0 0 0 8.44-9.9c0-5.53-4.5-10.02-10-10.02Z" />
               </svg>
@@ -434,8 +436,8 @@ export function MarketingClient() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label>Ad Account ID</Label>
-            <Input
+            <Label htmlFor="marketing-ad-account-id">Ad Account ID</Label>
+            <Input id="marketing-ad-account-id"
               placeholder="act_123456789"
               value={metaAds.adAccountId}
               onChange={e => setMetaAds(c => ({ ...c, adAccountId: e.target.value }))}
@@ -445,8 +447,8 @@ export function MarketingClient() {
             </FieldHint>
           </div>
           <div>
-            <Label>System User Access Token</Label>
-            <Input
+            <Label htmlFor="marketing-system-user-access-token">System User Access Token</Label>
+            <Input id="marketing-system-user-access-token"
               type="password"
               placeholder="EAAB…"
               value={metaAds.accessToken}
@@ -472,10 +474,10 @@ export function MarketingClient() {
       </div>
 
       {/* ── Google Analytics 4 ── */}
-      <div className="rounded-xl border bg-card p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 font-semibold text-orange-600">
-            <span className="rounded-md bg-orange-100 p-1">
+      <div className="rounded-xl border bg-card space-y-4 p-4 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 font-semibold text-info-text">
+            <span className="rounded-md bg-info-tint p-1">
               <BarChart3 className="h-4 w-4" />
             </span>
             Google Analytics 4 (GA4)
@@ -484,8 +486,8 @@ export function MarketingClient() {
         </div>
 
         <div className="max-w-sm">
-          <Label>Property ID</Label>
-          <Input
+          <Label htmlFor="marketing-property-id">Property ID</Label>
+          <Input id="marketing-property-id"
             placeholder="123456789"
             value={ga4.propertyId}
             onChange={e => setGa4(c => ({ ...c, propertyId: e.target.value }))}
@@ -496,8 +498,8 @@ export function MarketingClient() {
         </div>
 
         <div>
-          <Label>Service Account (JSON)</Label>
-          <Textarea
+          <Label htmlFor="marketing-service-account-json">Service Account (JSON)</Label>
+          <Textarea id="marketing-service-account-json"
             rows={6}
             placeholder={
               ga4.serviceAccountConfigured
@@ -512,7 +514,7 @@ export function MarketingClient() {
             En Google Cloud → IAM & Admin → <strong>Service Accounts</strong> → Create (o usa una existente) → Keys → Add key → Create new key JSON. Dale el rol <em>Viewer</em> (o <em>Analytics Data Viewer</em>) en la propiedad GA4.
           </FieldHint>
           {ga4.serviceAccountConfigured && (
-            <p className="mt-1 flex items-center gap-1 text-[11px] text-emerald-600">
+            <p className="mt-1 flex items-center gap-1 text-[11px] text-success-text">
               <CheckCircle2 className="h-3 w-3" /> Service account guardada. El JSON no se vuelve a mostrar.
             </p>
           )}

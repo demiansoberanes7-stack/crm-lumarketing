@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { confirmAction } from "@/components/ui/confirm";
 
 /* ── Tipos ───────────────────────────────────────────────────────────────── */
 
@@ -292,7 +293,7 @@ export function IntelSettingsClient() {
   /* ── Borrar todo ────────────────────────────────────────────────────────── */
 
   async function handleDisconnect() {
-    if (!window.confirm("¿Eliminar las credenciales de SerpApi, Apify, DENUE y YouTube? Tendrás que volver a pegarlas.")) return;
+    if (!(await confirmAction({ title: "¿Eliminar las credenciales de SerpApi, Apify, DENUE y YouTube?", description: "Tendrás que volver a pegarlas.", confirmLabel: "Eliminar credenciales", tone: "danger" }))) return;
     const res = await fetch("/api/settings/intel", { method: "DELETE" }).catch(() => null);
     if (!res?.ok) {
       setMessage({ ok: false, text: "No se pudieron eliminar las credenciales. Siguen guardadas." });
@@ -306,7 +307,7 @@ export function IntelSettingsClient() {
   return (
     <div className="max-w-3xl space-y-6">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">Inteligencia de Mercado</h1>
+        <h2 className="text-xl font-semibold tracking-tight">Inteligencia de Mercado</h2>
         <p className="mt-1 max-w-2xl text-sm text-text-2">
           Conecta las fuentes del módulo. Cada proveedor se configura y prueba de forma
           independiente. Los secretos se guardan cifrados y solo se muestra su último fragmento.

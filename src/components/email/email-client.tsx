@@ -68,19 +68,19 @@ export function EmailClient() {
       <div className="min-w-0 flex-1 space-y-3 overflow-y-auto p-4">
         <p className="text-sm text-muted-foreground">
           Configura tus cuentas IMAP/SMTP. Consulta y responde en{" "}
-          <Link className="text-blue-600 underline" href="/inbox?channel=email">Bandeja → Buzón</Link>.
+          <Link className="text-info-text underline" href="/inbox?channel=email">Bandeja → Buzón</Link>.
         </p>
 
         {error && (
-          <div className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+          <div className="rounded-lg bg-danger-tint px-4 py-2 text-sm text-danger-text">
             {error}
-            <button aria-label="Cerrar aviso" onClick={() => setError("")} className="ml-2 text-red-500 hover:text-red-700"><X className="inline h-3 w-3" /></button>
+            <button aria-label="Cerrar aviso" onClick={() => setError("")} className="ml-2 text-danger-text hover:text-danger-text"><X className="inline h-3 w-3" /></button>
           </div>
         )}
         {success && (
-          <div className="rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+          <div className="rounded-lg bg-success-tint px-4 py-2 text-sm text-success-text">
             {success}
-            <button aria-label="Cerrar aviso" onClick={() => setSuccess("")} className="ml-2 text-emerald-700 hover:text-emerald-900"><X className="inline h-3 w-3" /></button>
+            <button aria-label="Cerrar aviso" onClick={() => setSuccess("")} className="ml-2 text-success-text hover:text-success-text"><X className="inline h-3 w-3" /></button>
           </div>
         )}
 
@@ -104,7 +104,7 @@ export function EmailClient() {
             {accounts.map((acc) => (
               <li key={acc.id} className="rounded-xl border p-3">
                 <div className="mb-2 flex items-center gap-2.5 text-sm">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-[11px] font-bold text-blue-700 dark:bg-blue-900 dark:text-blue-300">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-info-tint text-[11px] font-bold text-info-text">
                     {getInitials(acc.email)}
                   </div>
                   <div className="min-w-0">

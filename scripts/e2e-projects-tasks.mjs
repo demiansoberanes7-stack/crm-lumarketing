@@ -1,6 +1,7 @@
 /** Regresión de proyectos/tareas contra la app real y una BD aislada.
  * DATABASE_URL debe apuntar a zorro_test. E2E_BROWSER=1 incluye flujo visual.
  */
+import { aceptarConfirmaciones } from "./lib/confirmaciones.mjs";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import postgres from "postgres";
@@ -365,8 +366,8 @@ try {
     const page = await context.newPage();
     const defaultTimeout = 120000;
     page.setDefaultTimeout(defaultTimeout);
-    // confirm() nativo (cambios sin guardar): se acepta como lo haría un usuario.
-    page.on("dialog", (dialog) => { void dialog.accept().catch(() => {}); });
+    // confirmación del CRM (cambios sin guardar): se acepta como lo haría un usuario.
+    await aceptarConfirmaciones(page);
     console.log("Navegando a Proyectos…");
     await page.goto(`${base}/projects?projectId=${projectId}`, { waitUntil: "domcontentloaded" });
     console.log("Página cargada, esperando contenido del proyecto…");
@@ -416,7 +417,7 @@ try {
 
     console.log("Flujo completo: selector de tipo → wizard → finalizar…");
     await page.goto(`${base}/projects`, { waitUntil: "domcontentloaded" });
-    const nuevoBtn = page.getByRole("button", { name: "Nuevo Proyecto" });
+    const nuevoBtn = page.getByRole("button", { name: "Nuevo proyecto" });
     await nuevoBtn.waitFor({ timeout: defaultTimeout });
     let pickerAbierto = false;
     for (let intento = 0; intento < 6 && !pickerAbierto; intento++) {

@@ -328,7 +328,7 @@
   }
   .form-dialog-tab[aria-selected="true"] {
     border-bottom-color: var(--accent);
-    color: var(--info-text);
+    color: var(--accent-text);
   }
   .form-dialog-scroll {
     min-height: 0;
@@ -345,7 +345,7 @@
   }
   .form-dialog-section-title {
     margin: 0;
-    color: var(--info-text);
+    color: var(--accent-text);
     font-size: 1.08rem;
     font-weight: 700;
     letter-spacing: -.015em;
@@ -1430,7 +1430,8 @@ body {
   --bg-hover: var(--color-surface-container-high);
   --text: var(--color-on-surface);
   --text-2: var(--color-on-surface-variant);
-  --text-3: var(--color-outline);
+  /* Más oscuro que el borde: ayudas y fechas van en este tono (4.5:1). */
+  --text-3: #636b78;
   --text-4: var(--color-outline-variant);
   --border: var(--color-outline-variant);
   --border-strong: var(--color-outline);
@@ -1444,22 +1445,25 @@ body {
   --accent-fg: var(--color-on-primary);
   --accent-veil: rgba(255, 255, 255, 0.22);
 
-  --success: var(--color-secondary);
-  --success-tint: var(--color-secondary-container);
-  --success-soft: var(--color-secondary-container);
-  --success-text: var(--color-secondary-text);
-  --warning: var(--color-tertiary);
-  --warning-tint: var(--color-tertiary-fixed);
-  --warning-soft: var(--color-tertiary-container);
-  --warning-text: var(--color-tertiary);
-  --danger: var(--color-error);
-  --danger-tint: var(--color-error-container);
-  --danger-soft: var(--color-error-container);
-  --danger-text: var(--color-error);
-  --info: var(--color-primary-accent);
-  --info-tint: var(--color-primary-fixed);
-  --info-soft: var(--color-surface-container-high);
-  --info-text: var(--color-primary-accent);
+  /* Estados: el color significa siempre lo mismo y no depende de la marca.
+     Verde = logrado, ámbar = atención, rojo = error o borrar, azul = aviso.
+     Cada `*-text` pasa 4.5:1 sobre su `*-tint` y sobre la tarjeta. */
+  --success: #16a34a;
+  --success-tint: #ecfdf3;
+  --success-soft: #bbf7d0;
+  --success-text: #166534;
+  --warning: #d97706;
+  --warning-tint: #fffbeb;
+  --warning-soft: #fde68a;
+  --warning-text: #92400e;
+  --danger: #b91c1c;
+  --danger-tint: #fef2f2;
+  --danger-soft: #fecaca;
+  --danger-text: #b91c1c;
+  --info: #2563eb;
+  --info-tint: #eff6ff;
+  --info-soft: #bfdbfe;
+  --info-text: #1d4ed8;
 }
 
 :root[data-theme="dark"],
@@ -1504,7 +1508,7 @@ body {
   --bg-hover: var(--color-surface-container-high);
   --text: var(--color-on-surface);
   --text-2: var(--color-on-surface-variant);
-  --text-3: var(--color-outline);
+  --text-3: #8f97a5;
   --text-4: var(--color-outline-variant);
   --border: var(--color-outline-variant);
   --border-strong: var(--color-outline);
@@ -1517,6 +1521,23 @@ body {
   --accent-text: var(--color-brand-text);
   --accent-fg: var(--color-on-primary);
 
+  --success: #4ade80;
+  --success-tint: #0c2416;
+  --success-soft: #14532d;
+  --success-text: #86efac;
+  --warning: #fbbf24;
+  --warning-tint: #2a1d06;
+  --warning-soft: #5c3d0a;
+  --warning-text: #fcd34d;
+  --danger: #f87171;
+  --danger-tint: #2d1010;
+  --danger-soft: #5b1a1a;
+  --danger-text: #fca5a5;
+  --info: #60a5fa;
+  --info-tint: #0f1d35;
+  --info-soft: #1e3a6e;
+  --info-text: #93c5fd;
+
   /* Sobre fondo oscuro el brillo es tenue y la sombra más profunda para que
      el relieve siga leyéndose sin aclarar toda la superficie. */
   --relief-glint: rgba(255, 255, 255, 0.1);
@@ -1524,6 +1545,13 @@ body {
 }
 
 @layer base {
+  /* Foco visible para quien usa el teclado. Peso cero: un control con su
+     propio anillo (`focus-visible:ring-*`) sigue mandando. */
+  :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   select {
     appearance: none;
     -webkit-appearance: none;
@@ -1589,4 +1617,172 @@ body {
   --series-6: #0aac23;
   --series-7: #9887ef;
   --series-8: #eb6263;
+}
+
+/* ==========================================================================
+   VIDRIO — ventanas de formulario y píldora del menú lateral
+   El vidrio es denso a propósito: deja intuir la pantalla de atrás sin
+   competir con el texto. Se regula con `--glass-panel` y `--glass-field`.
+   ========================================================================== */
+:root {
+  --glass-panel: color-mix(in srgb, var(--bg) 68%, transparent);
+  --glass-bar: color-mix(in srgb, var(--bg) 40%, transparent);
+  --glass-solid: color-mix(in srgb, var(--bg) 93%, transparent);
+  --glass-field: color-mix(in srgb, var(--bg) 72%, transparent);
+  --glass-rim: rgba(255, 255, 255, 0.9);
+  --glass-glow: rgba(255, 255, 255, 0.55);
+  --glass-edge: rgba(17, 24, 39, 0.1);
+  --glass-line: rgba(17, 24, 39, 0.1);
+  --glass-veil: rgba(17, 24, 39, 0.22);
+  --glass-blur: blur(20px) saturate(1.7);
+  --glass-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+:root[data-theme="dark"],
+.dark {
+  --glass-panel: color-mix(in srgb, var(--color-surface-container) 68%, transparent);
+  --glass-bar: color-mix(in srgb, var(--bg) 38%, transparent);
+  --glass-solid: color-mix(in srgb, var(--color-surface-container) 94%, transparent);
+  --glass-field: color-mix(in srgb, var(--bg) 66%, transparent);
+  --glass-rim: rgba(255, 255, 255, 0.2);
+  --glass-glow: rgba(255, 255, 255, 0.06);
+  --glass-edge: rgba(0, 0, 0, 0.5);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-veil: rgba(0, 0, 0, 0.42);
+}
+
+.sheet-overlay.fixed {
+  background: var(--glass-veil);
+  animation: glass-veil-in 0.22s ease-out;
+}
+/* Un velo que es botón de cerrar no se suma al del contenedor. */
+.sheet-overlay > button.bg-overlay {
+  background: transparent;
+}
+
+.sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) {
+  border-color: var(--glass-rim);
+  background: var(--glass-panel);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    0 0 0 1px var(--glass-edge),
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 26px var(--glass-glow),
+    var(--shadow-pop);
+  /* Sin `forwards`: al terminar no queda ningún `transform` puesto. */
+  animation: glass-panel-in 0.46s var(--glass-spring);
+}
+
+/* El contenido aparece un instante después que el vidrio, en cascada. Solo
+   opacidad: desplazarlo crearía una barra de scroll pasajera. */
+.sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) > * {
+  animation: glass-content-in 0.3s ease-out 0.08s backwards;
+}
+.sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) > :nth-child(2) { animation-delay: 0.12s; }
+.sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) > :nth-child(3) { animation-delay: 0.16s; }
+.sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) > :nth-child(n + 4) { animation-delay: 0.2s; }
+
+.sheet-overlay :is(.form-dialog-header, .form-dialog-tabs, .form-dialog-footer) {
+  border-color: var(--glass-line);
+  background: var(--glass-bar);
+}
+.sheet-overlay .form-dialog-section {
+  border-color: var(--glass-line);
+  background: var(--glass-bar);
+}
+.sheet-overlay :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea):not(:disabled) {
+  background-color: var(--glass-field);
+  transition: background-color 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+.sheet-overlay :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea):focus {
+  background-color: var(--bg);
+}
+
+@keyframes glass-veil-in {
+  from { opacity: 0; }
+}
+@keyframes glass-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.93);
+    border-radius: 56px;
+  }
+}
+@keyframes glass-content-in {
+  from { opacity: 0; }
+}
+
+@media (max-width: 767px) {
+  .sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) {
+    animation-name: glass-sheet-in;
+    animation-duration: 0.3s;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* Los campos pasan por debajo de estas barras: casi sólidas para que el
+     título y los botones se lean siempre. */
+  .sheet-overlay .sheet :is(.sheet-head, .sheet-foot) {
+    border-color: var(--glass-line);
+    background: var(--glass-solid);
+  }
+  /* Escribiendo a pantalla completa no hay nada detrás que dejar ver. */
+  .sheet-overlay[data-filling] > :is(.sheet, .sheet-frame, .form-dialog-shell) {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  @keyframes glass-sheet-in {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+  }
+}
+
+/* Píldoras del menú: una marca la sección actual y otra sigue al cursor. */
+.nav-pill {
+  position: absolute;
+  border-radius: var(--radius-lg);
+  opacity: 0;
+  pointer-events: none;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-pill--hover {
+  background: color-mix(in srgb, var(--bg-hover) 80%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-glow);
+}
+.nav-pill--active {
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--glass-rim));
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--accent-tint) 70%, var(--bg)),
+    var(--accent-tint)
+  );
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 2px 8px -3px var(--relief-shade);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* La regla general acorta las animaciones, pero no su retraso. */
+  .sheet-overlay,
+  .sheet-overlay > *,
+  .sheet-overlay > * > * {
+    animation: none !important;
+  }
+}
+
+/* Quien pide menos transparencia, o un navegador sin desenfoque: panel sólido. */
+@media (prefers-reduced-transparency: reduce) {
+  .sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) {
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sheet-overlay > :is(.sheet, .sheet-frame, .form-dialog-shell) {
+    background: var(--bg);
+  }
 }

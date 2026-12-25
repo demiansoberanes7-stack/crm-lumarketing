@@ -45,9 +45,9 @@ export function CopilotClient() {
     <div className="mx-auto max-w-4xl space-y-5">
       <header>
         <p className="kicker">Asistente de consulta</p>
-        <h1 className="mt-1 flex items-center gap-2 text-xl font-semibold tracking-tight">
+        <h2 className="mt-1 flex items-center gap-2 text-xl font-semibold tracking-tight">
           <Sparkles className="h-5 w-5 text-brand" /> Alcance de datos del Copiloto
-        </h1>
+        </h2>
         <p className="mt-1 max-w-2xl text-sm text-text-2">
           El Copiloto puede consultar la información de negocio de esta organización. Los tokens, contraseñas, claves API y credenciales privadas quedan excluidos.
         </p>

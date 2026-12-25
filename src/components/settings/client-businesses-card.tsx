@@ -408,7 +408,7 @@ function BusinessRow({
             </div>
 
             {isSelf && (
-              <p className="text-xs text-amber-600">
+              <p className="text-xs text-warning-text">
                 Es tu propia cuenta: al guardar se cerrará también esta sesión.
               </p>
             )}

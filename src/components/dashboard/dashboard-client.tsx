@@ -4,7 +4,6 @@ import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { zonedDateInput } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
@@ -198,6 +197,11 @@ const PERIODS = [
   { value: "1y", label: "1 año" },
 ];
 
+/** «1 dic 2026» en la zona del negocio. */
+function shortDate(iso: string, timeZone: string): string {
+  return new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone });
+}
+
 export function DashboardClient({ userName }: { userName: string }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [period, setPeriod] = useState("30d");
@@ -271,9 +275,9 @@ export function DashboardClient({ userName }: { userName: string }) {
           dentro del contenido, no aquí. */}
       <header className="header-surface z-10 flex shrink-0 sm:sticky sm:top-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5 backdrop-blur sm:px-6">
         <div className="min-w-0 max-sm:flex-1">
-          <p className="kicker">{scopeLabel}</p>
+          <h1 className="text-sm font-semibold">Dashboard <span className="font-medium text-text-2">· {scopeLabel}</span></h1>
           <p className="text-[12.5px] text-text-2">
-            {data.period} · {zonedDateInput(new Date(data.range.from), data.range.timezone)} a {zonedDateInput(new Date(data.range.to), data.range.timezone)} · {currency}
+            {data.period} · {shortDate(data.range.from, data.range.timezone)} al {shortDate(data.range.to, data.range.timezone)} · {currency}
           </p>
         </div>
         <PhoneOptions active={advisor !== ""} />
