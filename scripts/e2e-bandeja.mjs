@@ -67,7 +67,7 @@ const graph = createServer((req, res) => {
 });
 await new Promise((resolve, reject) => graph.once("error", reject).listen(GRAPH_PORT, "127.0.0.1", resolve));
 
-function deliver(waMessageId, text) {
+function deliver(waMessageId, text, name = CONTACT, from = `521462${digits}`) {
   const raw = JSON.stringify({
     object: "whatsapp_business_account",
     entry: [{
@@ -77,8 +77,8 @@ function deliver(waMessageId, text) {
         value: {
           messaging_product: "whatsapp",
           metadata: { display_phone_number: "5550000000", phone_number_id: PHONE_ID },
-          contacts: [{ profile: { name: CONTACT }, wa_id: `521462${digits}` }],
-          messages: [{ from: `521462${digits}`, id: waMessageId, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }],
+          contacts: [{ profile: { name }, wa_id: from }],
+          messages: [{ from, id: waMessageId, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text } }],
         },
       }],
     }],
@@ -151,6 +151,44 @@ try {
   check("se manda una sola vez", sent.filter((body) => body.text?.body === ANSWER).length === 1, sent);
   check("la respuesta queda en la conversación", await until(async () => (await texts()).includes(ANSWER)), await texts());
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/bandeja.png` });
+
+  // Bandeja por páginas: más chats de los que caben en la primera lectura.
+  const many = 60;
+  for (let i = 0; i < many; i += 10) {
+    await Promise.all(Array.from({ length: 10 }, (_, k) => {
+      const n = String(i + k).padStart(2, "0");
+      return deliver(`${wamid}.p${n}`, `Hola ${n}`, `Pagina ${n} ${run}`, `521463${digits.slice(0, 5)}${n}`);
+    }));
+  }
+  const total = async () => (await api("/api/conversations?channels=whatsapp&limit=1&counts=1")).json?.counts?.total;
+  check("los chats nuevos entran", await until(async () => (await total()) === many + 1, 60_000), await total());
+  const lists = [];
+  page.on("request", (req) => { if (req.url().includes("/api/conversations?")) lists.push(req.url()); });
+  await page.goto("/inbox");
+  const rows = page.locator("ul > li:has(button)").filter({ hasText: run });
+  await rows.first().waitFor();
+  check("abre solo la primera página", (await rows.count()) < many, await rows.count());
+  check("el contador dice el total", await page.getByRole("button", { name: `Todas ${many + 1}` }).isVisible());
+  check("al bajar llegan todos, sin repetir", await until(async () => {
+    await rows.last().scrollIntoViewIfNeeded();
+    return (await rows.count()) === many + 1;
+  }), await rows.count());
+  await page.reload();
+  await rows.first().waitFor();
+  const search = page.getByLabel("Buscar conversación");
+  await search.fill(CONTACT.toUpperCase());
+  check("buscar encuentra un chat que no se había cargado", await until(async () => (await rows.count()) === 1), await rows.count());
+  await search.fill("nadie se llama así");
+  await page.getByText("Sin resultados para este filtro.").waitFor();
+  await search.fill("");
+  check("al limpiar la búsqueda vuelve la lista", await until(async () => (await rows.count()) >= 40), await rows.count());
+  lists.length = 0;
+  await deliver(`${wamid}.sube`, `Volví ${run}`);
+  check("quien escribe sube al primer lugar", await until(async () => (await rows.first().innerText()).includes(`Volví ${run}`)), await rows.first().innerText());
+  check("un mensaje nuevo trae solo ese chat", lists.length > 0 && lists.every((url) => url.includes("ids=")), lists);
+  const badCursor = await api("/api/conversations?channels=whatsapp&limit=5&cursor=roto");
+  check("un cursor roto se rechaza", badCursor.status === 400, badCursor);
+  await page.getByText(CONTACT).first().click();
 
   graphDown = true;
   const failed = await api(`/api/conversations/${id}/messages`, "POST", { text: `No sale ${run}` });
