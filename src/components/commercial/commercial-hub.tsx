@@ -1,6 +1,5 @@
 "use client";
 
-import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, TrendingUp, Inbox, DollarSign, Target, Megaphone, MousePointerClick, Compass, Percent, FlaskConical, Headphones, ShieldCheck, Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -97,8 +96,7 @@ export function CommercialHub() {
           <h1 className="text-xl font-bold tracking-tight">Control comercial</h1>
           <p className="text-sm text-muted-foreground">Métricas reales del CRM · {data?.period ?? "…"}</p>
         </div>
-        <PhoneOptions />
-        <div data-phone-extra="close" className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <div className="flex rounded-lg border p-0.5">
             {PERIODS.map((p) => (
               <button

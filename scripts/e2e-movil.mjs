@@ -183,14 +183,15 @@ await shot("clientes");
 
 console.log("== Bandeja con teclado ==");
 await visit("/inbox");
-await page.locator("main button", { hasText: /\d/ }).first().waitFor();
+await page.locator("main ul button", { hasText: /\d/ }).first().waitFor();
 const conversations = (await api("/api/conversations")).conversations;
 await visit(`/inbox?contact=${conversations[0].contact.id}`);
 await page.locator("[data-message-thread]").waitFor();
 // Chromium no abre teclado: se simula lo que Safari informa (la ventana mide lo
 // mismo y el viewport visual encoge).
+// El aviso de «ventana cerrada» depende de la edad del último mensaje, no del diseño.
 const threadHeight = () => page.locator("[data-message-thread]").evaluate((el) => ({
-  height: el.clientHeight, bottom: Math.round(el.scrollHeight - el.scrollTop - el.clientHeight),
+  height: el.clientHeight + ([...document.querySelectorAll("main p")].find((p) => p.textContent.startsWith("Ventana de WhatsApp cerrada"))?.offsetHeight ?? 0), bottom: Math.round(el.scrollHeight - el.scrollTop - el.clientHeight),
 }));
 await page.evaluate(() => {
   Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => 400 });
@@ -351,7 +352,7 @@ await api(`/api/contacts`, "POST", { name: `Cliente móvil ${run}`, phone: `5266
 for (const [path, search] of [
   ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
   ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
-  ["/volantes", false], ["/hojas", false], ["/dashboard", false], ["/balance", false], ["/branches", false], ["/commercial", false], ["/broadcasts", false],
+  ["/volantes", false], ["/hojas", false], ["/dashboard", false], ["/balance", false], ["/branches", false], ["/broadcasts", false],
 ]) {
   await visit(path);
   const toggle = page.locator("main [data-phone-toggle]");

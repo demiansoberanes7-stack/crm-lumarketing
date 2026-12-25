@@ -358,7 +358,7 @@ export function ExpedientesClient() {
           ))}
           {dossiersVisibles.length === 0 && (
             <p className="px-2 text-xs text-muted-foreground">
-              {dossiers.length === 0 ? "Todavía no hay expedientes. Crea el primero arriba." : "Ningún expediente coincide con la búsqueda."}
+              {dossiers.length === 0 ? "Todavía no hay expedientes. Crea el primero con «Nuevo expediente»." : "Ningún expediente coincide con la búsqueda."}
             </p>
           )}
         </div>
