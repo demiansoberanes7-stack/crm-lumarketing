@@ -196,7 +196,7 @@ function isDown() {
     const timer = setTimeout(() => abort.abort(), PROBE_TIMEOUT);
     let down = true;
     try {
-      const res = await fetch("/api/health", { cache: "no-store", signal: abort.signal });
+      const res = await fetch("/api/health", { cache: "no-store", credentials: "omit", signal: abort.signal });
       down = !(res.ok && (await res.json()).ok === true);
     } catch {
       // Sin respuesta a tiempo, o algo que no es el CRM contestó por él.
