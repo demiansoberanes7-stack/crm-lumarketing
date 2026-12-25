@@ -658,23 +658,6 @@
     flex: 1 1 40%;
     min-height: 44px;
   }
-  /* Mientras se escribe (form-guide.tsx): los campos ocupan toda la pantalla y
-     arriba queda la barra que lleva de uno a otro. */
-  .sheet-overlay[data-filling] > :is(.sheet, .sheet-frame, .form-dialog-shell) {
-    height: 100%;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-    padding-top: 48px;
-  }
-  .sheet-overlay[data-filling] :is(.sheet-head, .sheet-foot, .form-dialog-header, .form-dialog-tabs, .form-dialog-footer) {
-    display: none;
-  }
-
-  .app-shell:has([data-filling]) [data-guide-hide] {
-    display: none;
-  }
-
   /* Lo que Safari deja a la vista entre el chat y el teclado se ve como parte
      del chat, no como un hueco de otro color. */
   body:has([data-chat-open]) {

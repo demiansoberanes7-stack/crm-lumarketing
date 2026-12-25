@@ -59,6 +59,13 @@ const options = async (own = page) => {
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.tap();
 };
 
+/** Safari encoge el viewport visual; Chromium no abre teclado y se simula. */
+const keyboard = (height) => page.evaluate((next) => {
+  if (next) Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => next });
+  else delete window.visualViewport.height;
+  window.visualViewport.dispatchEvent(new Event("resize"));
+}, height);
+
 console.log("== Datos ==");
 const run = Date.now().toString(36);
 const longName = `RENACER-SUMA + HOGAR capacitación comercial ${run}`;
@@ -193,25 +200,42 @@ await page.locator("[data-message-thread]").waitFor();
 const threadHeight = () => page.locator("[data-message-thread]").evaluate((el) => ({
   height: el.clientHeight + ([...document.querySelectorAll("main p")].find((p) => p.textContent.startsWith("Ventana de WhatsApp cerrada"))?.offsetHeight ?? 0), bottom: Math.round(el.scrollHeight - el.scrollTop - el.clientHeight),
 }));
-await page.evaluate(() => {
-  Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => 400 });
-  window.visualViewport.dispatchEvent(new Event("resize"));
-});
+await page.getByPlaceholder("Escribe una respuesta").tap();
+await keyboard(400);
 await page.waitForTimeout(400);
 const withKeyboard = await threadHeight();
 ok("la conversación ocupa la mayor parte del espacio libre", withKeyboard.height >= 295, JSON.stringify(withKeyboard));
 ok("el último mensaje queda a la vista", withKeyboard.bottom <= 1, JSON.stringify(withKeyboard));
 await shot("chat-teclado");
-await page.evaluate(() => {
-  delete window.visualViewport.height;
-  window.visualViewport.dispatchEvent(new Event("resize"));
-});
+await page.evaluate(() => document.activeElement.blur());
+await keyboard(null);
 await page.waitForTimeout(300);
 const open = await threadHeight();
 ok("sin teclado, la conversación usa casi toda la pantalla", open.height >= 580, JSON.stringify(open));
 await shot("chat");
 await page.getByRole("button", { name: "Volver a las conversaciones" }).tap();
 ok("al volver a la lista regresa el menú", await page.getByRole("button", { name: "Abrir menú de navegación" }).isVisible());
+
+console.log("== El teclado se abre encima, sin mover la pantalla ==");
+const boxes = (own) => page.evaluate((selectors) => selectors.map((selector) => {
+  const box = document.querySelector(selector)?.getBoundingClientRect();
+  return box ? [box.top, box.left, box.width, box.height].map(Math.round) : null;
+}), own);
+for (const path of ["/inbox", "/contacts", "/catalog", "/pipeline", "/tareas"]) {
+  await visit(path);
+  const field = page.locator('main input[placeholder^="Buscar"]').first();
+  await field.waitFor();
+  await page.waitForTimeout(700);
+  const watched = [".app-shell", ".app-shell header", "main", 'main input[placeholder^="Buscar"]'];
+  const before = await boxes(watched);
+  await field.tap();
+  await keyboard(400);
+  await page.waitForTimeout(300);
+  const after = await boxes(watched);
+  ok(`${path}: al buscar nada cambia de lugar ni de tamaño`, JSON.stringify(before) === JSON.stringify(after), JSON.stringify({ before, after }));
+  await shot(`teclado${path.replaceAll("/", "-")}`);
+  await keyboard(null);
+}
 
 console.log("== Formularios ==");
 /** La ventana cabe en la pantalla, no se mueve de lado y deja fijos el título y los botones. */
@@ -251,12 +275,6 @@ await page.getByRole("button", { name: "Registrar Pago" }).click();
 ok("al abrir un formulario las opciones se guardan solas", (await page.locator("[data-phone-toggle]").getAttribute("aria-expanded")) === "false");
 await checkForm("Registrar pago");
 ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
-/** Safari encoge el viewport visual; Chromium no abre teclado y se simula. */
-const keyboard = (height) => page.evaluate((next) => {
-  if (next) Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => next });
-  else delete window.visualViewport.height;
-  window.visualViewport.dispatchEvent(new Event("resize"));
-}, height);
 const guide = page.locator("[data-form-guide]");
 /** Recorre el formulario con «siguiente»: cada campo queda entre la barra y el teclado, sin hueco debajo. */
 const walkForm = async (name, first) => {
@@ -291,9 +309,14 @@ const walkForm = async (name, first) => {
   await guide.waitFor({ state: "detached" });
   await keyboard(null);
 };
+const sheetParts = [".sheet-overlay > *", ".sheet-head", ".sheet-foot", "#payment-monto"];
+const still = await boxes(sheetParts);
 await page.locator("#payment-monto").tap();
 await guide.waitFor();
 await keyboard(400);
+await page.waitForTimeout(300);
+const typing = await boxes(sheetParts);
+ok("el formulario no cambia de lugar ni de tamaño al abrirse el teclado", JSON.stringify(still) === JSON.stringify(typing), JSON.stringify({ still, typing }));
 await shot("form-teclado");
 await page.keyboard.press("Enter");
 ok("«Siguiente» del teclado pasa al campo de al lado", (await guide.innerText()).includes("Método de pago"), await guide.innerText());

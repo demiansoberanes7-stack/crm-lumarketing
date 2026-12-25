@@ -7,12 +7,11 @@ import { keyboardViewport } from "@/lib/keyboard-viewport";
 /**
  * Llenar formularios en el teléfono, campo por campo.
  *
- * Al tocar un campo, el formulario ocupa toda la pantalla y sus botones se
- * retiran hasta terminar de escribir. NO se encoge al abrirse el teclado: se
- * extiende por detrás, porque Safari en iOS 26 descuenta del espacio útil su
- * barra flotante de dirección y ajustarse a esa medida dejaba un hueco vacío.
- * Como el campo ya está arriba cuando sube el teclado, Safari tampoco arrastra
- * la pantalla para enseñarlo.
+ * Al tocar un campo, el formulario se queda como está y el teclado se abre por
+ * encima; solo se desplaza si el teclado va a tapar ese campo. NO se encoge:
+ * Safari en iOS 26 descuenta del espacio útil su barra flotante de dirección y
+ * ajustarse a esa medida dejaba un hueco vacío. Como el campo ya está a la vista
+ * cuando sube el teclado, Safari tampoco arrastra la pantalla para enseñarlo.
  */
 
 const PHONE = "(max-width: 767px)";
@@ -91,9 +90,18 @@ export function FormGuide() {
     const shift = view?.offsetTop ?? 0;
     const typed = active.field.matches(TYPED);
     const bottom = shift + (typed ? (freeHeight.current ?? window.innerHeight / 2) : window.innerHeight) - 12;
-    const box = blockOf(active.field).getBoundingClientRect();
-    const top = Math.max(shift + TOP, active.scroller.getBoundingClientRect().top + 8);
-    if (box.top < top || box.bottom > bottom) active.scroller.scrollTop += box.top - top;
+    const block = blockOf(active.field);
+    const head = active.scroller.querySelector<HTMLElement>(".sheet-head, [data-guide-head]");
+    const top = () => Math.max(shift + TOP, (head?.getBoundingClientRect().bottom ?? active.scroller!.getBoundingClientRect().top) + 8);
+    let box = block.getBoundingClientRect();
+    if (box.top >= top() && box.bottom <= bottom) return;
+    // Espacio para subir también el último campo por encima del teclado. En una
+    // ventana corta la hace crecer, así que solo se agrega cuando hace falta.
+    if (box.bottom > bottom && !active.scroller.style.paddingBottom) {
+      active.scroller.style.paddingBottom = `${Math.round(window.innerHeight * 0.6)}px`;
+      box = block.getBoundingClientRect();
+    }
+    active.scroller.scrollTop += box.top - top();
   }, []);
 
   const exit = useCallback(() => {
@@ -101,7 +109,7 @@ export function FormGuide() {
     const active = session.current;
     if (!active) return;
     session.current = null;
-    // Al volver el título y los botones, el campo se queda donde estaba.
+    // Al quitar el espacio extra, el campo se queda donde estaba.
     const before = active.field.getBoundingClientRect().top;
     delete active.scope.dataset.filling;
     if (active.scroller) {
@@ -151,15 +159,8 @@ export function FormGuide() {
       const scope = guideScope(target);
       if (!scope) return;
       exit();
-      const before = target.getBoundingClientRect().top;
-      const scroller = scrollerOf(target);
       scope.dataset.filling = "true";
-      if (scroller) {
-        // Espacio para subir también el último campo por encima del teclado.
-        scroller.style.paddingBottom = `${Math.round(window.innerHeight * 0.6)}px`;
-        scroller.scrollTop += target.getBoundingClientRect().top - before;
-      }
-      session.current = { scope, scroller, field: target };
+      session.current = { scope, scroller: scrollerOf(target), field: target };
       show(target);
     };
     const onFocusOut = () => {

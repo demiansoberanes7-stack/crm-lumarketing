@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isKeyboardOpen } from "@/lib/keyboard-viewport";
+import { isKeyboardOpen, keyboardCovers } from "@/lib/keyboard-viewport";
 
 describe("isKeyboardOpen", () => {
   it("detecta el teclado cuando la ventana conserva su alto", () => {
@@ -16,5 +16,12 @@ describe("isKeyboardOpen", () => {
 
   it("ignora el zoom con los dedos", () => {
     expect(isKeyboardOpen({ height: 350, scale: 2 }, { inner: 700, layout: 700 })).toBe(false);
+  });
+});
+
+describe("keyboardCovers", () => {
+  it("deja quieto un buscador de arriba y sube el chat, que está abajo", () => {
+    expect(keyboardCovers(160, 400)).toBe(false);
+    expect(keyboardCovers(660, 400)).toBe(true);
   });
 });
