@@ -15,6 +15,8 @@ import {
 /** Antes de esto la caída no se anuncia: la persona sigue con lo que ya tenía. */
 export const QUIET_MS = 15 * 60_000;
 const CHECK_MS = 15_000;
+/** Margen para que terminen las listas que la primera visita pidió antes de tener copia. */
+const FIRST_READS_MS = 5_000;
 
 const clock = (time: number) => new Date(time).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
 
@@ -59,7 +61,11 @@ export function DeviceCache({ enabled, owner }: { enabled: boolean; owner: strin
     router.refresh();
   }, [router]);
 
-  const loadPending = useCallback(async () => setPending(await pendingWrites()), []);
+  const loadPending = useCallback(async () => {
+    const items = await pendingWrites();
+    setPending(items);
+    if (items.length === 0) setOpen(false);
+  }, []);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -91,6 +97,8 @@ export function DeviceCache({ enabled, owner }: { enabled: boolean; owner: strin
       }
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
+    const firstVisit = navigator.serviceWorker.controller === null;
+    let late: ReturnType<typeof setTimeout> | undefined;
     void navigator.serviceWorker
       .register("/sw.js", { updateViaCache: "none" })
       .then(() => navigator.serviceWorker.ready)
@@ -103,16 +111,23 @@ export function DeviceCache({ enabled, owner }: { enabled: boolean; owner: strin
         if (state.downSince !== null) sawCopyRef.current = true;
         applyState(state.downSince);
         void loadPending();
+        if (firstVisit) late = setTimeout(() => void askDevice({ type: "reads", reads: readsSoFar() }, 1), FIRST_READS_MS);
       })
       .catch(() => undefined); // Navegación privada o sin espacio: el CRM funciona igual, sin copia.
-    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+    return () => {
+      clearTimeout(late);
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+    };
   }, [enabled, owner, applyState, loadPending]);
 
   // Al cambiar de pantalla sin recargar, se guarda también su versión completa.
   useEffect(() => {
     if (!enabled) return;
+    // La dirección de llegada, que es la del menú: algunas pantallas le agregan
+    // filtros enseguida y así no se encontraría la copia al volver a entrar.
+    const url = window.location.pathname + window.location.search;
     const timer = setTimeout(() => {
-      void askDevice({ type: "page", url: window.location.pathname + window.location.search }, 1);
+      void askDevice({ type: "page", url }, 1);
     }, 2_000);
     return () => clearTimeout(timer);
   }, [enabled, pathname]);

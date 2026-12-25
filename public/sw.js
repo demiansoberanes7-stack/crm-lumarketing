@@ -222,6 +222,24 @@ function settledWithin(promise, ms) {
   ]).finally(() => clearTimeout(timer));
 }
 
+/**
+ * Pide a la red sin quedarse colgado: si tarda, pregunta al latido y, si el
+ * servidor está caído, cancela. Cancelar importa: el navegador abre pocas
+ * conexiones, y las que se quedan esperando impiden notar que ya volvió.
+ */
+async function ask(input, init, patience, signal) {
+  const abort = new AbortController();
+  signal?.addEventListener("abort", () => abort.abort());
+  const live = fetch(input, { ...init, signal: abort.signal });
+  for (;;) {
+    const result = await settledWithin(live, patience);
+    if (result !== SLOW) return result;
+    if (!(await isDown())) continue;
+    abort.abort();
+    return { down: true };
+  }
+}
+
 // ---------------------------------------------------------------- Copias
 
 /** Cambia al borrar: lo que iba en camino de otra sesión ya no se guarda. */
@@ -303,6 +321,8 @@ function serverDown(message) {
   return Response.json({ error: { code: "server_down", message } }, { status: 503 });
 }
 
+const notKeptHere = () => serverDown("El CRM no responde y esto todavía no estaba guardado en este dispositivo.");
+
 // ---------------------------------------------------------------- Lecturas
 
 async function handleRead(event, url) {
@@ -314,19 +334,14 @@ async function handleRead(event, url) {
     event.waitUntil(isDown());
     return serve(copy, event.clientId);
   }
+  if (state.downSince && (await isDown())) return notKeptHere();
 
-  const live = fetch(request);
-  event.waitUntil(live.then((res) => keepRead(url, res.clone(), startedEpoch)).catch(() => undefined));
-  let result = await (copy ? settledWithin(live, SLOW_READ) : settled(live));
-  if (result === SLOW) {
-    if (await isDown()) return serve(copy, event.clientId);
-    result = await settled(live);
-  }
-
+  const result = await ask(request, {}, SLOW_READ, request.signal);
+  if (result.down) return copy ? serve(copy, event.clientId) : notKeptHere();
   if (result.error) {
     if (request.signal.aborted || result.error.name === "AbortError") throw result.error;
     if (await isDown()) {
-      return copy ? serve(copy, event.clientId) : serverDown("El CRM no responde y esto todavía no estaba guardado en este dispositivo.");
+      return copy ? serve(copy, event.clientId) : notKeptHere();
     }
     return fetch(request).catch((error) => { if (copy) return serve(copy, event.clientId); throw error; });
   }
@@ -339,6 +354,7 @@ async function handleRead(event, url) {
     event.waitUntil(isDown());
     return serve(copy, event.clientId);
   }
+  event.waitUntil(keepRead(url, response.clone(), startedEpoch).catch(() => undefined));
   return response;
 }
 
@@ -350,14 +366,15 @@ async function handlePage(event, url) {
     event.waitUntil(isDown());
     return copy;
   }
+  if (state.downSince && (await isDown())) return pageFallback(url);
 
-  const live = fetch(event.request);
-  event.waitUntil(live.then((res) => keepPage(url, res.clone(), startedEpoch)).catch(() => undefined));
-  let result = await settledWithin(live, SLOW_READ);
-  if (result === SLOW) {
-    if (await isDown()) return copy ?? pageFallback(url);
-    result = await settled(live);
-  }
+  const { request } = event;
+  // Una navegación no admite cancelarse; se pide lo mismo como petición normal.
+  const result = await ask(url.href, {
+    headers: { accept: request.headers.get("accept") ?? "text/html" },
+    cache: request.cache, credentials: "same-origin", redirect: "manual", referrer: request.referrer || "about:client",
+  }, SLOW_READ);
+  if (result.down) return copy ?? pageFallback(url);
   if (result.error) {
     await isDown();
     return copy ?? pageFallback(url);
@@ -370,6 +387,7 @@ async function handlePage(event, url) {
     return response;
   }
   if (response.status >= 500 && (await isDown())) return copy ?? pageFallback(url);
+  event.waitUntil(keepPage(url, response.clone(), startedEpoch).catch(() => undefined));
   return response;
 }
 
@@ -405,15 +423,14 @@ setInterval(function(){fetch("/api/health",{cache:"no-store"}).then(function(r){
  * Cambio de pantalla sin recargar. Si falla, Next vuelve a pedirla como página
  * completa y ahí `handlePage` entrega la copia.
  */
-async function handleTransition(event) {
+async function handleTransition(event, url) {
   await ready();
-  if (state.downSince && (await isDown())) return Response.error();
-  const live = fetch(event.request);
-  let result = await settledWithin(live, SLOW_READ);
-  if (result === SLOW) {
-    if (await isDown()) return Response.error();
-    result = await settled(live);
+  if (state.downSince) {
+    const down = isDown();
+    if ((await getCopy(url.pathname)) || (await down)) return Response.error();
   }
+  const result = await ask(event.request, {}, SLOW_READ, event.request.signal);
+  if (result.down) return Response.error();
   if (result.error) throw result.error;
   const { response } = result;
   if (response.redirected && new URL(response.url).pathname === "/login") {
@@ -506,18 +523,8 @@ async function handleWrite(event, url) {
   // Ya se sabe caído: ni se envía, así que es seguro que no se guardó.
   if (state.downSince && (await isDown())) return refuseWrite(event, spare, url, label, false);
 
-  const abort = new AbortController();
-  request.signal.addEventListener("abort", () => abort.abort());
-  const live = fetch(request, { signal: abort.signal });
-  let result;
-  do {
-    result = await settledWithin(live, SLOW_WRITE);
-    if (result === SLOW && (await isDown())) {
-      abort.abort();
-      return refuseWrite(event, spare, url, label, true);
-    }
-  } while (result === SLOW);
-
+  const result = await ask(request, {}, SLOW_WRITE, request.signal);
+  if (result.down) return refuseWrite(event, spare, url, label, true);
   if (result.error) {
     if (request.signal.aborted) throw result.error;
     await isDown();
@@ -588,15 +595,19 @@ async function hello({ owner, url, reads }) {
     await setMeta("owner", owner);
   }
   await purgeOld();
+  await warmReads(reads);
+  await warmPage(new URL(url, self.location.origin));
+}
+
+/** La primera visita carga sus datos antes de que exista este proceso. */
+async function warmReads(reads) {
   if (state.downSince) return;
-  // La primera visita cargó sus datos antes de que existiera este proceso.
   for (const read of reads) {
     const target = new URL(read, self.location.origin);
     if (!isCopyableRead(target.pathname) || (await getCopy(keyOf(target)))) continue;
     const startedEpoch = epoch;
     await keepRead(target, await fetch(target), startedEpoch);
   }
-  await warmPage(new URL(url, self.location.origin));
 }
 
 const pendingFor = async () => (await allPending())
@@ -612,6 +623,7 @@ async function onMessage(event) {
     case "hello":
       reply({ downSince: state.downSince });
       return hello(message);
+    case "reads": return warmReads(message.reads);
     case "page": return warmPage(new URL(message.url, self.location.origin));
     case "check": await isDown(); return reply({ downSince: state.downSince });
     case "has-copy": return reply(Boolean(state.downSince && (await getCopy(message.url))));
@@ -658,7 +670,7 @@ self.addEventListener("fetch", (event) => {
   }
   if (!comesFromApp(request)) return;
   if (request.method === "GET" && url.pathname.startsWith("/_next/static/")) return event.respondWith(handleAsset(event));
-  if (request.method === "GET" && request.headers.get("rsc") && isAppPage(url.pathname)) return event.respondWith(handleTransition(event));
+  if (request.method === "GET" && request.headers.get("rsc") && isAppPage(url.pathname)) return event.respondWith(handleTransition(event, url));
   if (!url.pathname.startsWith("/api/") || PASS_THROUGH.test(url.pathname)) return;
   if (request.method === "GET") {
     // Fotos y documentos ya los guarda el navegador por su cuenta.

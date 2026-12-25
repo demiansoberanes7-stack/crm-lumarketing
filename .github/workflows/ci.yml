@@ -189,6 +189,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/e2e-voz.mjs
 
+      - name: caída del servidor
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-caida.mjs
+
       - name: registro de la app
         if: ${{ failure() }}
         run: tail -n 200 /tmp/crm.log
