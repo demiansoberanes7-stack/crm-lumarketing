@@ -71,7 +71,9 @@ function fakeDb() {
       set: (values: unknown) => ({
         where: () => {
           updates.push({ table, values });
-          return Promise.resolve([]);
+          return Object.assign(Promise.resolve([]), {
+            returning: () => Promise.resolve([{ id: "tok_wp" }]),
+          });
         },
       }),
     }),
@@ -181,7 +183,7 @@ describe("resetMemberPassword", () => {
     );
   }
 
-  it("actualiza el hash y revoca sesiones y tokens MCP", async () => {
+  it("actualiza el hash y revoca sesiones, claves de WordPress y tokens MCP", async () => {
     queueHappyPath();
 
     const result = await resetMemberPassword(actor, input);
@@ -189,8 +191,9 @@ describe("resetMemberPassword", () => {
     expect(result).toEqual({
       email: "luna@x.mx",
       sessionsRevoked: 2,
-      tokensRevoked: 1,
+      tokensRevoked: 2,
     });
+    expect(updates.find((u) => u.table === schema.connectUserToken)?.values).toEqual({ revokedAt: expect.any(Date) });
     expect(JSON.stringify(result)).not.toContain("hash:");
 
     const accountUpdate = updates.find((u) => u.table === schema.account);
@@ -215,7 +218,7 @@ describe("resetMemberPassword", () => {
       targetUserId: "u_luna",
       targetUserEmail: "luna@x.mx",
     });
-    expect(audit.metadata).toEqual({ sessionsRevoked: 2, tokensRevoked: 1 });
+    expect(audit.metadata).toEqual({ sessionsRevoked: 2, tokensRevoked: 2 });
   });
 
   it("si no había credencial local, la crea", async () => {

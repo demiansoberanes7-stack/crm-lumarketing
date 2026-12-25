@@ -117,13 +117,14 @@ vi.mock("node:dns/promises", () => ({
   lookup: vi.fn(async () => [{ address: "93.184.216.34" }]),
 }));
 
-const fetchMock = vi.fn(
-  async (input: RequestInfo | URL, init?: RequestInit) => {
-    h.calls.fetch.push({ url: String(input), init: init ?? {} });
-    const status = h.state.statusQueue.shift() ?? 200;
-    return new Response("ok", { status });
-  }
-);
+// La conexión de verdad (IP comprobada, sin redirecciones) se prueba en
+// outbound-request.test.ts; aquí solo importa qué se le pide.
+vi.mock("@/server/net/outbound-request", () => ({
+  outboundRequest: async (url: URL, init: RequestInit & { trusted: boolean }) => {
+    h.calls.fetch.push({ url: String(url), init });
+    return { status: h.state.statusQueue.shift() ?? 200, contentType: "text/plain", body: Buffer.from("ok") };
+  },
+}));
 
 beforeAll(() => {
   // getEnv() se memoiza: hay que llenar lo mínimo antes del primer uso.
@@ -147,7 +148,6 @@ beforeEach(() => {
   h.state.statusQueue = [];
   h.state.db = h.db;
   h.state.session = { userId: "usr_owner", organizationId: "org_1", role: "owner" };
-  vi.stubGlobal("fetch", fetchMock);
   vi.stubEnv("ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
 });
 
@@ -346,9 +346,9 @@ describe("deliverWebhook", () => {
     expect(h.calls.diagnostics[0]).toMatchObject({ code: "webhook_failed" });
   });
 
-  it("nunca sigue una redirección (redirect: manual)", async () => {
+  it("un destino que no está en la lista propia sale con la IP vigilada", async () => {
     await deliverWebhook(webhookRow() as never, "contact.created", {}, { maxRetries: 0 });
-    expect(h.calls.fetch[0]?.init.redirect).toBe("manual");
+    expect(h.calls.fetch[0]?.init).toMatchObject({ trusted: false });
   });
 
   it("firma el payload con HMAC-SHA256 verificable por el receptor", async () => {
