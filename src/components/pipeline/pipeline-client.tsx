@@ -566,6 +566,9 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     <div className="flex h-full flex-col">
       {isPhone ? (
         <PipelineMobile
+          title={`Pipeline · ${pipelineLabel}`}
+          query={query}
+          onQueryChange={setQuery}
           selector={pipelineSelector}
           stages={stages}
           leads={filteredLeads}
@@ -580,13 +583,11 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
           })}
           empty={emptyBoard}
           filterNotice={
-            !hayFiltros
-              ? null
-              : query
-                ? `Buscando «${query}»`
-                : onlyUntouched
-                  ? "Solo sin actividad en 7 días o más"
-                  : "Hay filtros activos"
+            onlyUntouched
+              ? "Solo sin actividad en 7 días o más"
+              : hayFiltros && !query
+                ? "Hay filtros activos"
+                : null
           }
           onClearFilters={limpiarFiltros}
           canManage={canManageTeam(role)}

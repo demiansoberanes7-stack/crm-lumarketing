@@ -23,6 +23,10 @@ const preferencesSchema = z.object({
     (values) => Object.keys(values).every((href) => VALID_HREFS.has(href) && href !== "/settings"),
     "Módulo desconocido"
   ).optional(),
+  devices: z.record(z.string(), z.enum(["mobile", "desktop"])).refine(
+    (values) => Object.keys(values).every((href) => VALID_HREFS.has(href) && href !== "/settings"),
+    "Módulo desconocido"
+  ).optional(),
 });
 
 export const GET = withOwner(async (session) => {
@@ -44,6 +48,7 @@ export const PATCH = withOwner(async (session, req: Request) => {
     hideSectionLabels: body.data.hideSectionLabels,
     hiddenInboxChannels: body.data.hiddenInboxChannels ?? current.hiddenInboxChannels,
     roleVisibility: body.data.roleVisibility ?? current.roleVisibility,
+    devices: body.data.devices ?? current.devices,
   });
   return Response.json({ ok: true });
 });

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
 import { NAV_FOOTER, navItemsFor, type NavItem, type NavPreferences } from "@/config/nav";
+import { useIsPhone } from "@/components/use-is-phone";
 import { cn } from "@/lib/utils";
 
 type DataResult = { id: string; kind: string; module?: string; title: string; detail: string; href: string };
@@ -30,13 +31,14 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
   const [dataResults, setDataResults] = useState<DataResult[]>([]);
   const [searching, setSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const device = useIsPhone() ? "mobile" : "desktop";
   const listRef = useRef<HTMLDivElement>(null);
 
   const items = useMemo(
-    () => [...navItemsFor({ agenda }, navPreferences, role), ...NAV_FOOTER
+    () => [...navItemsFor({ agenda }, navPreferences, role).filter((item) => !item.device || item.device === device), ...NAV_FOOTER
       .filter((item) => item.href === "/settings" || !navPreferences.hidden.includes(item.href))
       .map((item) => ({ ...item, label: navPreferences.labels[item.href]?.trim() || item.label }))],
-    [agenda, navPreferences, role]
+    [agenda, device, navPreferences, role]
   );
   const moduleResults = useMemo(
     () => items.filter((item) => matchesLetters(query, `${item.label} ${item.href}`)),
