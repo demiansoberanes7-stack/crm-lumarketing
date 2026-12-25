@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { withAuth, apiError, parseBody } from "@/lib/api";
+import { withAdmin, apiError, parseBody } from "@/lib/api";
 import { getIntegration } from "@/server/integrations";
 import { testGa4Connection, parseGa4Credentials } from "@/server/analytics/ga4";
 
@@ -17,7 +17,7 @@ const TestBody = z.object({
  * (últimos 7 días) contra la Data API y devuelve el mensaje tal cual.
  * El fallo de aquí jamás bloquea nada: es una lectura.
  */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withAdmin(async (session, req: Request) => {
   const parsed = await parseBody(req, TestBody);
   if (!parsed.ok) return parsed.response;
 

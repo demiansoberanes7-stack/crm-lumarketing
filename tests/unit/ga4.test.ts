@@ -309,3 +309,22 @@ describe("ga4ConnectionState", () => {
       .toEqual({ status: "configured" });
   });
 });
+
+describe("caché por credencial", () => {
+  it("otra clave con el mismo correo y longitud no aprovecha el token guardado", async () => {
+    const victim = JSON.parse(serviceAccount()) as { client_email: string; private_key: string };
+    stubFetch(() => json({ access_token: "tok" }));
+    expect((await testGa4Connection({ propertyId: "1", serviceAccountJson: JSON.stringify(victim) })).ok).toBe(true);
+    const fake = JSON.stringify({ ...victim, private_key: "x".repeat(victim.private_key.length) });
+    expect((await testGa4Connection({ propertyId: "1", serviceAccountJson: fake })).ok).toBe(false);
+  });
+
+  it("las métricas guardadas tampoco se comparten entre credenciales", async () => {
+    const fetchMock = stubFetch(() => json({ access_token: "tok" }), () => json({ rows: [] }));
+    const propertyId = `p-${Date.now()}`;
+    await readGa4Metrics({ propertyId, serviceAccountJson: serviceAccount() });
+    const before = fetchMock.mock.calls.length;
+    await readGa4Metrics({ propertyId, serviceAccountJson: serviceAccount() });
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(before);
+  });
+});

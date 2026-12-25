@@ -5,7 +5,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { eq, lt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 
 type Bucket = number[]; // timestamps (ms) de los intentos
@@ -117,6 +117,21 @@ export async function checkDistributedRateLimit(
     console.error("[rate-limit] bucket distribuido no disponible:", error);
     return { allowed: true, remaining: opts.max };
   }
+}
+
+/** Borra los contadores cuya ventana ya terminó: solo ocupan espacio. */
+export async function purgeExpiredRateLimits(now = new Date()): Promise<void> {
+  await getDb().delete(schema.rateLimitBucket).where(lt(schema.rateLimitBucket.expiresAt, now));
+}
+
+const globalForPurge = globalThis as unknown as { __rateLimitPurge?: ReturnType<typeof setInterval> };
+
+export async function startRateLimitPurge(): Promise<void> {
+  if (globalForPurge.__rateLimitPurge) return;
+  const run = () => purgeExpiredRateLimits().catch((error) => console.error("[rate-limit] limpieza:", error));
+  globalForPurge.__rateLimitPurge = setInterval(run, 60 * 60_000);
+  globalForPurge.__rateLimitPurge.unref?.();
+  await run();
 }
 
 export const WEBHOOK_RATE_LIMIT = { windowMs: 60_000, max: 120 };

@@ -56,8 +56,9 @@ con un `curl`. Responde "¿ya se desplegó mi cambio?" sin entrar al servidor.
     rebautizada no debe decir un nombre fijo justo ahí.
     ✅ Contraste ≥ 4.5:1 en claro y en oscuro — discreta, no ilegible.
 14. **También en `/api/health`**, para confirmar un despliegue desde un script o
-    desde la plataforma de hosting, sin abrir la app ni iniciar sesión.
-    ✅ `{"ok":true,"version":"1.2.0","commit":"8e62d0b"}`.
+    desde la plataforma de hosting.
+    ✅ Con la sesión del propietario de la instancia incluye `version` y `commit`;
+    sin ella solo `ok` y `workers`: la versión instalada no es pública.
 15. **El commit se resuelve por dos caminos.** El del build manda; si quien
     construyó no lo pasó, vale el que la plataforma anuncia en ejecución.
     ✅ Construir SIN `SOURCE_COMMIT` y arrancar CON él en el entorno enseña el

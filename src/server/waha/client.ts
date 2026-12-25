@@ -4,7 +4,8 @@
  * WAHA corre en un servidor propio con HTTPS. El CRM le habla por REST.
  * Documentación: https://waha.devlike.pro/docs/
  */
-import { validateWahaUrl } from "./url";
+import { outboundRequest } from "@/server/net/outbound-request";
+import { validateWahaUrl, wahaHostTrusted } from "./url";
 
 export type WahaSessionStatus =
   | "STARTING"
@@ -41,10 +42,11 @@ export async function wahaRequest(
   const url = new URL(path, baseUrl);
   if (url.origin !== new URL(baseUrl).origin) throw new WahaError("Origen WAHA inválido");
   try {
-    const res = await fetch(url, {
+    const res = await outboundRequest(url, {
       method: opts?.method ?? "GET",
-      signal: AbortSignal.timeout(20000),
-      redirect: "error",
+      trusted: wahaHostTrusted(url),
+      timeoutMs: 20_000,
+      read: "all",
       headers: {
         "Content-Type": "application/json",
         "X-API-Key": apiKey,
@@ -52,18 +54,15 @@ export async function wahaRequest(
       },
       body: opts?.body ? JSON.stringify(opts.body) : undefined,
     });
-    if (!res.ok) {
+    if (res.status < 200 || res.status >= 300) {
       throw new WahaError(
         res.status === 401 || res.status === 403 ? "WAHA rechazó la API key o sus permisos" : `WAHA respondió HTTP ${res.status}`,
         res.status
       );
     }
-    const contentType = res.headers.get("content-type") ?? "";
-    if (opts?.binary && contentType.includes("image/png")) return Buffer.from(await res.arrayBuffer());
-    if (contentType.includes("application/json")) {
-      return res.json();
-    }
-    return res.text();
+    if (opts?.binary && res.contentType.includes("image/png")) return res.body;
+    const text = res.body.toString("utf8");
+    return res.contentType.includes("application/json") ? JSON.parse(text) : text;
   } catch (err) {
     if (err instanceof WahaError) throw err;
     throw new WahaError("No se pudo conectar a WAHA o la solicitud excedió 20 segundos");

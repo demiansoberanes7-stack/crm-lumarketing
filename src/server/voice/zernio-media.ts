@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { z } from "zod";
 import { getInstagramCredentialsByOrg } from "@/server/instagram/credentials";
 import { getMessengerCredentialsByOrg } from "@/server/messenger/credentials";
-import { privateAddress } from "@/server/waha/url";
+import { privateAddress } from "@/server/net/address";
 import { ZERNIO_BASE, zernioFetch, type ZernioEvent } from "@/server/zernio";
 
 /** Tope de audio de Instagram y Messenger, el mayor de los tres canales. */
