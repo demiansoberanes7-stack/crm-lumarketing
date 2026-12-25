@@ -20,7 +20,9 @@ function check(name, ok, detail) {
 }
 
 const run = Date.now().toString(36);
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}),
+});
 try {
   const context = await browser.newContext({ locale: "es-MX", viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: { origin: BASE } });
   const call = async (path, method = "GET", data) => {
