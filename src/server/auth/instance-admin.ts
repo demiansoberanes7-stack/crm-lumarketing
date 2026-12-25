@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { getDb, schema } from "@/lib/db";
 import { clearLoginAttempts } from "@/lib/rate-limit";
+import { revokeExternalAccess } from "@/server/auth/revoke-access";
 import { newId } from "@/lib/db/ids";
 import { removeOrganizationMedia } from "@/server/media-path";
 
@@ -209,8 +210,8 @@ export type ResetPasswordResult = {
  * El hash sale de `better-auth/crypto` —la misma función con la que el login
  * verifica— y se comprueba contra sí mismo antes de escribir: si la librería
  * cambia de formato, es mejor un 500 aquí que dejar al cliente sin poder entrar.
- * Se revocan sesiones y tokens MCP para que la contraseña vieja no siga viva en
- * una pestaña o en ChatGPT.
+ * Se revocan sesiones, claves de WordPress y tokens MCP para que el acceso viejo
+ * no siga vivo en una pestaña, un sitio o ChatGPT.
  */
 export async function resetMemberPassword(
   actor: InstanceAdminActor,
@@ -322,14 +323,7 @@ export async function resetMemberPassword(
       .delete(schema.session)
       .where(eq(schema.session.userId, input.userId))
       .returning({ id: schema.session.id });
-    const tokens = await tx
-      .delete(schema.mcpAccessToken)
-      .where(eq(schema.mcpAccessToken.userId, input.userId))
-      .returning({ id: schema.mcpAccessToken.id });
-    const codes = await tx
-      .delete(schema.mcpAuthorizationCode)
-      .where(eq(schema.mcpAuthorizationCode.userId, input.userId))
-      .returning({ id: schema.mcpAuthorizationCode.id });
+    const tokensRevoked = await revokeExternalAccess(input.userId, tx);
 
     await tx.insert(schema.instanceAdminAudit).values({
       id: newId("instanceAdminAudit"),
@@ -342,13 +336,13 @@ export async function resetMemberPassword(
       targetUserEmail: target.email,
       metadata: {
         sessionsRevoked: sessions.length,
-        tokensRevoked: tokens.length + codes.length,
+        tokensRevoked,
       },
     });
 
     return {
       sessionsRevoked: sessions.length,
-      tokensRevoked: tokens.length + codes.length,
+      tokensRevoked,
     };
   });
 

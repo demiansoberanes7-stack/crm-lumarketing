@@ -32,12 +32,12 @@ async function resolveIntegration(publicId: string | null, organizationId: strin
 }
 
 /**
- * GET /api/connect/user-token?integration=int_...&redirect=1
+ * GET /api/connect/user-token?integration=int_...
  *
  * El usuario ya inició sesión en el CRM (Better Auth). El CRM emite un token
  * opaco ligado a su cuenta, a la organización y a la integración; nunca se
- * solicita ni se reenvía una contraseña a WordPress. Con `redirect=1` vuelve
- * a la URL registrada de la integración, sin aceptar destinos arbitrarios.
+ * solicita ni se reenvía una contraseña a WordPress. El token viaja solo en el
+ * cuerpo: en una dirección quedaría en historiales y registros de servidores.
  */
 export async function GET(req: Request): Promise<Response> {
   if (!(await checkConnectRateLimit(req))) {
@@ -62,11 +62,6 @@ export async function GET(req: Request): Promise<Response> {
   if (!issued) return apiError(403, "forbidden", "Tu cuenta no pertenece a esta organización");
 
   const scope = session.role === "owner" || session.role === "admin" ? "admin" : "advisor";
-  if (url.searchParams.get("redirect") === "1") {
-    const returnUrl = new URL(integration.siteUrl);
-    returnUrl.searchParams.set("lumark_connect_token", issued.token);
-    return Response.redirect(returnUrl.toString(), 302);
-  }
   return Response.json({
     token: issued.token,
     expiresAt: issued.expiresAt.toISOString(),

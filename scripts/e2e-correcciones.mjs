@@ -148,7 +148,7 @@ must("catálogo", await owner("/api/settings/advisor-catalog/configs", "PUT", {
   userId: userId("maria"), advisorSlug: `maria-${run}`, visibilityMode: "public", selectionMode: "all",
   status: "published", headline: "María",
 }));
-const org = must("organizaciones", await owner("/api/auth/organization/list"))[0].id;
+const org = must("organizaciones", await owner("/api/settings/organizations")).organizations[0].id;
 const solicitud = (telefono, headers = {}) => fetch(`${BASE}/api/catalog/public/${org}/maria-${run}/lead`, {
   method: "POST",
   headers: { "content-type": "application/json", ...headers },

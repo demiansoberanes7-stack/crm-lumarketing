@@ -72,7 +72,8 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     expect(userTokenApi).toContain("createConnectUserToken(");
     expect(userTokenApi).toContain("revokeConnectUserToken(");
     expect(userTokenApi).toContain("checkConnectRateLimit(req)");
-    expect(userTokenApi).toContain("Response.redirect(returnUrl.toString(), 302)");
+    // El token nunca viaja en una dirección.
+    expect(userTokenApi).not.toContain("redirect");
     expect(userTokenApi).not.toContain("password");
     expect(panelSettingsApi).toContain("/api/connect/v1/panel");
     expect(integrationsUi).toContain("<WordPressPanelCrmClient />");

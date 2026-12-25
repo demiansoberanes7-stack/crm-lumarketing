@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { encryptSecret } from "@/lib/crypto";
+import { assertMailServers, MailHostError } from "@/server/email/mail-host";
 import { deleteEmailAccount } from "@/server/email/service";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +55,14 @@ export const PATCH = withPermission("settings:access", async (session, req: Requ
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
   const input = body.data;
+  if (input.email) {
+    try {
+      assertMailServers({ imapHost: input.imapHost!, imapPort: input.imapPort!, smtpHost: input.smtpHost!, smtpPort: input.smtpPort! });
+    } catch (error) {
+      if (error instanceof MailHostError) return apiError(422, "mail_host_refused", error.message);
+      throw error;
+    }
+  }
   // Sin esto bastaba con apuntar la cuenta a otro servidor y pulsar «Probar»
   // para que el CRM le entregara la contraseña guardada.
   if (input.email && !input.password) {

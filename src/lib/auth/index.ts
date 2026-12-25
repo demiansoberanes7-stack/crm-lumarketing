@@ -12,6 +12,7 @@ import {
   onUserCreated,
   resolveActiveOrganizationId,
 } from "@/server/auth/on-signup";
+import { revokeExternalAccess } from "@/server/auth/revoke-access";
 import { isPublicSignupAllowed } from "@/server/auth/registration";
 import { requestClientKeyFromHeaders } from "@/lib/http/body";
 
@@ -97,6 +98,9 @@ function createAuth() {
       requireEmailVerification: smtpConfigured,
       minPasswordLength: 8,
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: async ({ user }) => {
+        await revokeExternalAccess(user.id);
+      },
       ...(smtpConfigured
         ? {
             sendResetPassword: async ({ user, url }: { user: { email: string }; url: string }) => {
@@ -136,8 +140,8 @@ function createAuth() {
     plugins: [
       organization({
         creatorRole: "owner",
-        // El plugin expone POST /api/auth/organization/create a CUALQUIER sesión
-        // válida. Sin este guard, un miembro de un negocio crea un tenant propio
+        // Sus rutas no se atienden desde fuera (server/auth/public-routes.ts);
+        // este guard es la segunda barrera. Sin él, un miembro de un negocio crea un tenant propio
         // y sin sembrar (embudo, canales y perfil de agente ausentes), saltando
         // el control de quien opera la instancia. El alta legítima sigue por
         // Ajustes → Equipo, que escribe la organización sembrada directamente.
