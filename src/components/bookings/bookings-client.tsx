@@ -26,7 +26,6 @@ import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
 import { addDaysISO } from "@/lib/time/slots";
 import { ModuleSearch } from "@/components/module-search";
-import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { matchesAllTerms } from "@/lib/search";
 import {
   CALENDAR_FILTER_TYPES,
@@ -374,7 +373,7 @@ export function BookingsClient() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1">
           <Button
@@ -414,7 +413,7 @@ export function BookingsClient() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Vista">
+        <div data-phone-extra="close" className="flex flex-wrap items-center gap-1" role="group" aria-label="Vista">
           {VIEWS.map((v) => (
             <Button
               key={v.id}
@@ -431,14 +430,15 @@ export function BookingsClient() {
         </div>
       </div>
 
-      <div className="hidden sm:block">{activityFilters}</div>
-      <div className="sm:hidden">
-        <CollapsibleSection title="Filtros de agenda" summary={activityFilter === "all" ? "Todas las actividades" : CALENDAR_FILTER_TYPES.find((item) => item.id === activityFilter)?.label ?? activityTypeLabel(activityFilter)} storageKey="lumark.agenda.filters">
-          {activityFilters}
-        </CollapsibleSection>
-      </div>
+      <div data-phone-extra>{activityFilters}</div>
+      {activityFilter !== "all" && (
+        <p className="flex items-center justify-between gap-3 rounded-lg bg-subtle px-3 text-xs text-text-2 md:hidden">
+          Solo {CALENDAR_FILTER_TYPES.find((item) => item.id === activityFilter)?.label ?? activityTypeLabel(activityFilter)}
+          <button type="button" className="min-h-10 font-semibold underline" onClick={() => setActivityFilter("all")}>Ver todo</button>
+        </p>
+      )}
 
-      <p className="text-xs text-text-3">
+      <p data-phone-extra className="text-xs text-text-3">
         Zona del calendario: {timezone.replace(/_/g, " ")} ·{" "}
         {slots.length > 0
           ? `${slots.length} huecos libres en el rango`
@@ -474,6 +474,7 @@ export function BookingsClient() {
       )}
 
       <ModuleSearch
+        className="max-md:order-first"
         value={query}
         onChange={setQuery}
         placeholder="Buscar cita, contacto, responsable, estado o fecha…"

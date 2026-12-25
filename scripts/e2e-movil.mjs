@@ -52,6 +52,13 @@ const visit = async (path) => {
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
 };
 
+/** En el teléfono los botones y filtros de cada módulo viven detrás de «Opciones». */
+const options = async (own = page) => {
+  const toggle = own.locator("[data-phone-toggle]").first();
+  await toggle.waitFor();
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.tap();
+};
+
 console.log("== Datos ==");
 const run = Date.now().toString(36);
 const longName = `RENACER-SUMA + HOGAR capacitación comercial ${run}`;
@@ -73,15 +80,15 @@ await api("/api/bookings", "POST", { kind: "session", startUtc: slots[0].startUt
 console.log("== Pipeline ==");
 await visit("/pipeline");
 await page.locator("[data-pipeline-mobile] li").first().waitFor();
-ok("no hay filtros", (await page.locator("#pipe-asesor, #pipe-origen, #pipe-ticket, main input").count()) === 0);
+ok("solo queda el buscador", (await page.locator("main input").count()) === 1 && !(await page.getByRole("group", { name: "Etapas del pipeline" }).isVisible()));
 const firstCard = await page.locator("[data-pipeline-mobile] li").first().boundingBox();
 ok("la primera oportunidad se ve sin desplazar", firstCard !== null && firstCard.y + 80 < 700, JSON.stringify(firstCard));
 await shot("pipeline");
 const stageSelect = page.locator("[data-pipeline-mobile] li select").first();
 const leadLabel = await stageSelect.evaluate((el) => el.closest("label").textContent.split("Etapa de ")[1]?.slice(0, 12) ?? "");
-const options = await stageSelect.locator("option").evaluateAll((els) => els.map((el) => el.value));
+const stageIds = await stageSelect.locator("option").evaluateAll((els) => els.map((el) => el.value));
 const current = await stageSelect.inputValue();
-const target = options.find((value) => value !== current);
+const target = stageIds.find((value) => value !== current);
 await Promise.all([
   page.waitForResponse((res) => res.url().includes("/api/pipeline/leads/") && res.request().method() === "PATCH" && res.ok()),
   stageSelect.selectOption(target),
@@ -89,8 +96,8 @@ await Promise.all([
 const board = await api("/api/pipeline/board?pipeline=prospectos");
 ok("mover de etapa desde la tarjeta se guarda", board.leads.some((lead) => lead.stageId === target && lead.contact.name.startsWith(leadLabel.slice(0, 6))));
 await visit("/pipeline?search=zzz-nadie");
-await page.getByText("Buscando «zzz-nadie»").waitFor();
-await page.getByRole("button", { name: "Ver todo" }).click();
+await page.getByText("Ninguna oportunidad coincide con «zzz-nadie».").waitFor();
+await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
 ok("un filtro que llega por enlace se puede quitar", await page.locator("[data-pipeline-mobile] li").first().waitFor().then(() => true, () => false));
 
 console.log("== Menú lateral ==");
@@ -238,7 +245,9 @@ const checkForm = async (name, own = page) => {
 };
 
 await visit("/balance");
+await options();
 await page.getByRole("button", { name: "Registrar Pago" }).click();
+ok("al abrir un formulario las opciones se guardan solas", (await page.locator("[data-phone-toggle]").getAttribute("aria-expanded")) === "false");
 await checkForm("Registrar pago");
 ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
 /** Safari encoge el viewport visual; Chromium no abre teclado y se simula. */
@@ -302,9 +311,11 @@ const [payment] = await Promise.all([
 ok("el pago se guarda con lo elegido", payment.postDataJSON().metodo === "Transferencia" && payment.postDataJSON().monto === 125050);
 ok("el servidor acepta el pago", (await payment.response())?.ok() === true);
 await page.locator(".sheet-overlay").waitFor({ state: "detached" });
+await options();
 await page.getByRole("button", { name: "Registrar Gasto" }).click();
 await checkForm("Registrar gasto");
 await page.getByRole("button", { name: "Cancelar" }).click();
+await options();
 await page.getByRole("button", { name: "Nueva cuenta por cobrar" }).click();
 await checkForm("Cuenta por cobrar");
 
@@ -318,6 +329,7 @@ for (const [name, path, open] of [
   ["Nueva oferta", "/ofertas", /^Nueva oferta/],
 ]) {
   await visit(path);
+  await options();
   const button = page.locator("main").getByRole("button", { name: open }).first();
   await button.waitFor();
   if (await button.isDisabled()) { console.log(`  · ${name}: sin datos para abrirlo`); continue; }
@@ -326,12 +338,64 @@ for (const [name, path, open] of [
   await walkForm(name, page.locator('.sheet-overlay').locator('input[type="text"], input[type="tel"], input:not([type]), textarea').locator("visible=true").first());
 }
 await visit("/catalog");
+await options();
 await page.getByRole("button", { name: /agregar a catalogo/i }).click();
 await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
 await visit("/settings/agent");
 await walkForm("Agente IA", page.locator("[data-guided] :is(input[type=text], input:not([type]), textarea)").locator("visible=true").first());
 await visit("/settings/business");
 await walkForm("Configuración del negocio", page.locator("[data-guided] input").locator("visible=true").first());
+
+console.log("== Solo el buscador a la vista ==");
+await api(`/api/contacts`, "POST", { name: `Cliente móvil ${run}`, phone: `5266${String(Date.now()).slice(-8)}` }).catch(() => null);
+for (const [path, search] of [
+  ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
+  ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
+  ["/volantes", false], ["/hojas", false], ["/dashboard", false], ["/balance", false], ["/branches", false], ["/commercial", false], ["/broadcasts", false],
+]) {
+  await visit(path);
+  const toggle = page.locator("main [data-phone-toggle]");
+  await toggle.first().waitFor();
+  const field = page.locator('main input[placeholder^="Buscar"]').first();
+  if (search) await field.waitFor();
+  await page.waitForTimeout(300);
+  const extras = page.locator("[data-phone-extra]").locator("visible=true");
+  const stowed = await extras.count();
+  await shot(`limpio${path.replaceAll("/", "-")}`);
+  const top = search ? (await field.boundingBox())?.y ?? 9999 : 0;
+  await toggle.first().tap();
+  await page.waitForTimeout(100);
+  const shown = await extras.count();
+  await shot(`opciones${path.replaceAll("/", "-")}`);
+  await toggle.first().tap();
+  ok(`${path}: todo guardado y todo alcanzable`, stowed === 0 && shown > 0 && (await extras.count()) === 0 && top < 260, JSON.stringify({ stowed, shown, top }));
+}
+
+console.log("== Módulos por dispositivo ==");
+const { preferences } = await api("/api/settings/modules");
+await api("/api/settings/modules", "PATCH", { ...preferences, devices: { "/quotes": "mobile", "/suppliers": "desktop" } });
+const menuShows = async (own, href) => own.locator(`aside nav a[href="${href}"]`).isVisible();
+await visit("/tareas");
+await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
+await page.locator('aside nav a[href="/tareas"]').waitFor();
+ok("el celular enseña lo suyo y esconde lo de escritorio", (await menuShows(page, "/quotes")) && !(await menuShows(page, "/suppliers")));
+await page.keyboard.press("Escape");
+const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: await context.storageState() });
+const wide = await desktop.newPage();
+await wide.goto(`${BASE}/tareas`, { waitUntil: "domcontentloaded" });
+await wide.locator('aside nav a[href="/tareas"]').waitFor();
+ok("el escritorio, al revés", !(await menuShows(wide, "/quotes")) && (await menuShows(wide, "/suppliers")));
+ok("en escritorio no hay botón de opciones y todo sigue a la vista", !(await wide.locator("[data-phone-toggle]").isVisible()) && (await wide.getByRole("button", { name: "Nueva tarea" }).isVisible()));
+await wide.goto(`${BASE}/settings/modules`, { waitUntil: "domcontentloaded" });
+const device = wide.getByLabel("Dispositivo de Proveedores");
+await wide.waitForFunction(() => document.querySelector('[aria-label="Dispositivo de Proveedores"]')?.value === "desktop");
+await device.selectOption("mobile");
+if (SHOTS) await device.evaluate((el) => el.scrollIntoView({ block: "center" })).then(() => wide.screenshot({ path: `${SHOTS}/modulos.png` }));
+await wide.getByRole("button", { name: "Guardar cambios" }).click();
+await wide.getByText("Configuración guardada.").waitFor();
+ok("se guarda desde Ajustes", (await api("/api/settings/modules")).preferences.devices["/suppliers"] === "mobile");
+await api("/api/settings/modules", "PATCH", { ...preferences, devices: {} });
+await desktop.close();
 
 console.log("== Ninguna pantalla se mueve de lado ==");
 const routes = [

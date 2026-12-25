@@ -934,6 +934,7 @@ export function CatalogClient({
     <div className={`flex h-full flex-col ${compact ? "min-h-[70dvh]" : ""}`}>
       <PageHeader
         module="Comercial · Inventario"
+        phoneExtras={!compact}
         title={compact ? "Inventario" : mode === "productos" ? "Inventario de Productos" : mode === "propiedades" ? "Inventario de Propiedades" : "Inventario"}
         description={
           compact
@@ -980,7 +981,7 @@ export function CatalogClient({
         }
       >
         {!compact && showProperties && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div data-phone-extra className="mt-3 flex flex-wrap gap-2">
             <Badge variant="success">{activas} Activas</Badge>
             <Badge variant="secondary">{enCierre} En cierre</Badge>
           </div>
@@ -990,6 +991,7 @@ export function CatalogClient({
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
         {!compact && (
           <>
+            <div data-phone-extra>
             {mode === "productos" ? (
               <CollapsibleSection title="Resumen del inventario de productos" storageKey="lumark.catalog.summary.products" className="mb-4">
                 <div data-inventario-kpis className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1009,6 +1011,7 @@ export function CatalogClient({
                 </div>
               </CollapsibleSection>
             )}
+            </div>
 
             <ModuleSearch
               className="mb-4"

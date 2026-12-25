@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Beaker, Copy, Eye, Factory, PackagePlus, Pencil, Plus, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -462,7 +463,8 @@ export function ModuloInsumosClient() {
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-info-tint text-info-text"><Beaker className="h-5 w-5" /></span>
           <div><p className="text-[11px] font-semibold uppercase tracking-[.14em] text-info-text">Producción · Control de insumos</p><h1 className="text-xl font-semibold">Insumos</h1></div>
         </div>
-        <Button onClick={() => abrirMaterial(null)}><PackagePlus className="mr-2 h-4 w-4" />Nuevo insumo</Button>
+        <PhoneOptions />
+        <Button data-phone-extra="close" onClick={() => abrirMaterial(null)}><PackagePlus className="mr-2 h-4 w-4" />Nuevo insumo</Button>
       </header>
 
       <div className="flex-1 overflow-auto p-4 sm:p-6">
@@ -473,7 +475,7 @@ export function ModuloInsumosClient() {
           <section className="form-dialog-section min-w-0">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div><h2 className="form-dialog-section-title">Catálogo de insumos</h2><p className="mt-1 text-xs text-muted-foreground">Existencias del módulo; no son el stock de productos terminados.</p></div>
-              <span className="rounded-full bg-info-tint px-3 py-1 text-xs font-semibold text-info-text">{materials.length} insumos</span>
+              <span data-phone-extra className="rounded-full bg-info-tint px-3 py-1 text-xs font-semibold text-info-text">{materials.length} insumos</span>
             </div>
             <label className="relative mb-4 block">
               <span className="sr-only">Buscar insumo por nombre</span>

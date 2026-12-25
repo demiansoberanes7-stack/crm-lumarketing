@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -269,13 +270,14 @@ export function DashboardClient({ userName }: { userName: string }) {
       {/* Cabecera discreta: contexto del módulo y el período. El saludo vive
           dentro del contenido, no aquí. */}
       <header className="header-surface z-10 flex shrink-0 sm:sticky sm:top-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5 backdrop-blur sm:px-6">
-        <div className="min-w-0">
+        <div className="min-w-0 max-sm:flex-1">
           <p className="kicker">{scopeLabel}</p>
           <p className="text-[12.5px] text-text-2">
             {data.period} · {zonedDateInput(new Date(data.range.from), data.range.timezone)} a {zonedDateInput(new Date(data.range.to), data.range.timezone)} · {currency}
           </p>
         </div>
-        <div className="flex max-w-full flex-wrap items-center gap-2">
+        <PhoneOptions active={advisor !== ""} />
+        <div data-phone-extra className="flex max-w-full flex-wrap items-center gap-2">
           {data.scope.canFilter && (
             <select
               aria-label="Ver métricas por asesor"
