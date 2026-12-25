@@ -87,6 +87,15 @@ try {
   check("el propietario le quita el cargo a Ana", await appears(page.getByRole("button", { name: `Hacer administrador a ana ${run}` })));
   check("Ana pierde el menú de administración sin recargar", await adminLink.waitFor({ state: "detached", timeout: 20_000 }).then(() => true, () => false));
 
+  // Dos cambios seguidos: el segundo cae mientras la app de Ana se reconecta.
+  // Espera a que la conexión en vivo haya vuelto tras el cambio anterior.
+  await anaPage.waitForTimeout(6_000);
+  const anaId = await idOf("ana");
+  await owner.call("/api/settings/team", "PATCH", { memberId: anaId, role: "admin" });
+  const promoted = await adminLink.waitFor({ state: "attached", timeout: 10_000 }).then(() => true, () => false);
+  await owner.call("/api/settings/team", "PATCH", { memberId: anaId, role: "member" });
+  check("con dos cambios seguidos, el menú de Ana queda con el último rol", promoted && (await adminLink.waitFor({ state: "detached", timeout: 20_000 }).then(() => true, () => false)), { promoted });
+
   // Baja: Ana sigue con la pantalla abierta y no hace nada.
   const card = page.locator("div").filter({ has: page.getByRole("button", { name: `Eliminar a ana ${run}` }) }).last();
   await page.getByRole("button", { name: `Eliminar a ana ${run}` }).click();

@@ -16,8 +16,12 @@ export function greetingFor(hour: number): string {
   return hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
 }
 
-function detectMode(text: string): Mode {
+/** Una nota se escribe sobre un cliente que ya existe: es un cambio, no un alta. */
+const NOTE_ORDER = /^(?:agr[eé]ga(?:r|le)?|añad(?:e|ir)|añádele|crea|crear|pon|poner|nueva)\s+(?:(?:una|la|esta)\s+)?(?:nueva\s+)?nota\b/;
+
+export function detectMode(text: string): Mode {
   const value = text.trim().toLowerCase();
+  if (NOTE_ORDER.test(value)) return "actuar";
   if (/\b(mueve|mover|muevelo|cambia|cambiar|actualiza|actualizar|ponle|marca|anota|agregar nota|manda|mandale|envia|envía|enviale|envíale|dile|escribe|responde|contesta|cotiza|cótiza|cotizar|cotizaci[oó]n)\b/.test(value)) return "actuar";
   if (/^(crea|crear|agrega|agregar|nuevo|nueva)\b/.test(value) || /\b(crear|crea)\s+(contacto|cliente|lead|tarea|recordatorio)\b/.test(value)) return "crear";
   if (/^(analiza|analizar|resume|resumir|comparar)\b/.test(value) || /\b(análisis|analizar|analiza)\b/.test(value)) return "analizar";

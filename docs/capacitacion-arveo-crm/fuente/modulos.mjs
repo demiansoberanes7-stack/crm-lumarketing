@@ -22,7 +22,7 @@ export const MODULOS = [
     despues: ["El cambio queda guardado en el módulo que corresponde: la nota en la ficha, la tarjeta en su nueva etapa, la tarea en Tareas.", "Los mensajes y cotizaciones se envían de verdad al cliente."],
     errores: [
       ["Escribir solo el primer nombre.", "Si hay varias personas parecidas, Markitos no hace nada y te pide el nombre completo. Escríbelo con apellido o usa el teléfono."],
-      ["Empezar con «agrega nota a…».", "Hoy esa frase no la entiende bien. Usa «Agregar nota a [nombre]: [texto]»."],
+      ["Pedir una nota sin separar el texto.", "Usa dos puntos: «Agrega nota a [nombre]: [texto]»."],
       ["Pensar que pedirá confirmación.", "Hace lo que le pides en ese momento. Revisa el texto antes de pulsar Enter, sobre todo si es un mensaje para un cliente."],
     ],
     practicas: ["Una orden por mensaje.", "Nombre completo siempre.", "Revisa en el módulo lo que dice que hizo."],
@@ -36,7 +36,7 @@ export const MODULOS = [
     informacion: "Contactos, tareas, proyectos, conversaciones, propiedades y cifras que tu perfil puede ver.",
     relacion: ["prospectos", "tareas", "pipeline", "bandeja", "cotizador"],
     saber: "Saber en qué módulo se comprueba cada dato.",
-    limite: "Actúa sin pedir confirmación. La frase «agrega nota a…» falla; funciona «Agregar nota a…». Si el servicio de inteligencia artificial no responde, avisa que no pudo contestar.",
+    limite: "Actúa sin pedir confirmación. Si el servicio de inteligencia artificial no responde, avisa que no pudo contestar.",
   },
   {
     id: "dashboard", nombre: "Dashboard", grupo: "Inicio", icono: "ChartPie", estado: 1, acceso: "todos",

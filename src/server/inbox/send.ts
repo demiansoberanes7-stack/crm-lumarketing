@@ -29,7 +29,7 @@ import {
   markInstagramReconnectRequired,
   type InstagramCredentials,
 } from "@/server/instagram/credentials";
-import { sendInstagramImage, sendInstagramText } from "@/server/instagram/send";
+import { sendInstagramAudio, sendInstagramImage, sendInstagramText } from "@/server/instagram/send";
 import { FB_PREFIX } from "@/server/inbox/identity";
 import {
   getMessengerCredentialsByOrg,
@@ -61,12 +61,14 @@ import {
   windowClosedMessage,
 } from "@/server/channels/capabilities";
 import { isChannelEnabled } from "@/server/channels/enabled";
+import { supportsVoiceNotes } from "@/lib/voice-note/encode";
 import { parseCommentIdentity } from "@/lib/comment-thread";
 import { serializeMessage } from "@/server/inbox/ingest";
 import {
   saveMediaFile,
   uploadGraphMedia,
   validateOutgoing,
+  validateVoiceNote,
 } from "@/server/whatsapp/media";
 import {
   buildTemplateComponents,
@@ -925,18 +927,31 @@ export async function sendMediaMessage(input: {
   /** URL pública de una imagen del catálogo, necesaria para Instagram. */
   publicUrl?: string;
   caption?: string;
+  /** Nota de voz grabada en la bandeja: se valida por contenido y por canal. */
+  voiceNote?: boolean;
   /** Mismo criterio que sendText: HUMAN_AGENT solo en envíos manuales. */
   humanAgentTagAllowed?: boolean;
 }): Promise<SendResult> {
   // Validación previa (FR-007): tipo y tamaño antes de tocar disco o red.
-  const kind = validateOutgoing(input.file.mimeType, input.file.data.byteLength);
+  const kind = input.voiceNote ? "audio" : validateOutgoing(input.file.mimeType, input.file.data.byteLength);
 
   const target = await prepareSend(input.conversationId, input.organizationId);
+  if (input.voiceNote) {
+    if (!supportsVoiceNotes(target.conversation.channel)) {
+      throw new SendError("meta_error", `${channelLabel(target.conversation.channel)} no permite enviar notas de voz; manda el texto`);
+    }
+    if (target.instagram && target.instagram.source !== "zernio") {
+      throw new SendError("meta_error", "Instagram conectado directo a Meta no permite enviar notas de voz desde el CRM; conéctalo por Zernio");
+    }
+    input = { ...input, file: { ...input.file, mimeType: validateVoiceNote(input.file.data, target.conversation.channel) } };
+  }
+  /** WhatsApp solo dibuja la nota de voz si es OGG con Opus; lo demás llega como audio. */
+  const whatsappVoice = input.voiceNote === true && input.file.mimeType === "audio/ogg";
   const { credentials } = target;
   const instagramImageUrl = target.instagram && kind === "image"
     ? validatedInstagramCatalogImageUrl(input.publicUrl, input.organizationId)
     : null;
-  if (!supportsOutboundMedia(target.conversation.channel) && !instagramImageUrl) {
+  if (!supportsOutboundMedia(target.conversation.channel) && !instagramImageUrl && !input.voiceNote) {
     throw new SendError(
       "meta_error",
       target.instagram
@@ -975,9 +990,9 @@ export async function sendMediaMessage(input: {
   if (target.instagram) {
     const preGeneratedId = target.instagram.source === "zernio" ? newId("message") : undefined;
     try {
-      const platformMessageId = await callInstagramSendImage(
+      const platformMessageId = await callInstagramAttachment(
         target,
-        instagramImageUrl!,
+        instagramImageUrl ? { imageUrl: instagramImageUrl } : { audio: input.file },
         preGeneratedId,
         input.humanAgentTagAllowed === true
       );
@@ -986,7 +1001,7 @@ export async function sendMediaMessage(input: {
           organizationId: input.organizationId,
           conversationId: input.conversationId,
           waMessageId: platformMessageId,
-          type: "image",
+          type: kind,
           text: null,
           status: "sent",
           origin: "operator",
@@ -998,12 +1013,12 @@ export async function sendMediaMessage(input: {
     } catch (err) {
       const sendErr = err instanceof SendError
         ? err
-        : new SendError("meta_unavailable", "No se pudo enviar la foto por Instagram");
+        : new SendError("meta_unavailable", "No se pudo enviar el adjunto por Instagram");
       sendErr.messageId = await persistOutbound({
         organizationId: input.organizationId,
         conversationId: input.conversationId,
         waMessageId: null,
-        type: "image",
+        type: kind,
         text: null,
         status: "failed",
         error: sendErr.message,
@@ -1096,7 +1111,7 @@ export async function sendMediaMessage(input: {
   try {
     if (target.zernio) {
       const preGenId = newId("message");
-      const id = await callWhatsappZernio(target, { message: input.caption ?? "", attachmentType: kind === "document" ? "file" : kind }, preGenId, input.file);
+      const id = await callWhatsappZernio(target, { message: input.caption ?? "", attachmentType: kind === "document" ? "file" : kind, ...(whatsappVoice ? { voiceNote: true } : {}) }, preGenId, input.file);
       return { messageId: await persistOutbound({ organizationId: input.organizationId, conversationId: input.conversationId, waMessageId: id, type: kind, text: null, status: "pending", origin: "operator", mediaAssetId: assetId, media: asset!, preGeneratedId: preGenId }) };
     }
     if (target.waha) {
@@ -1110,6 +1125,7 @@ export async function sendMediaMessage(input: {
       .where(eq(schema.mediaAsset.id, assetId));
 
     const mediaPayload: Record<string, unknown> = { id: waMediaId };
+    if (whatsappVoice) mediaPayload.voice = true;
     if (input.caption && kind !== "audio") mediaPayload.caption = input.caption;
     if (kind === "document" && input.file.fileName) {
       mediaPayload.filename = input.file.fileName;
@@ -1408,9 +1424,9 @@ async function callInstagramSend(
   }
 }
 
-async function callInstagramSendImage(
+async function callInstagramAttachment(
   target: SendTarget,
-  imageUrl: string,
+  attachment: { imageUrl: string } | { audio: { data: Buffer; mimeType: string; fileName?: string } },
   idempotencyKey?: string,
   humanAgentTagAllowed = false
 ): Promise<string> {
@@ -1421,14 +1437,20 @@ async function callInstagramSendImage(
     humanAgentTagAllowed
   );
   try {
-    const res = await sendInstagramImage({
+    const common = {
       credentials: creds,
-      recipient: target.recipient,
       threadRef: target.conversation.channelThreadRef,
-      imageUrl,
       humanAgentTag,
       idempotencyKey,
-    });
+    };
+    const res = "imageUrl" in attachment
+      ? await sendInstagramImage({ ...common, recipient: target.recipient, imageUrl: attachment.imageUrl })
+      : await sendInstagramAudio({
+          ...common,
+          data: attachment.audio.data,
+          mimeType: attachment.audio.mimeType,
+          fileName: attachment.audio.fileName ?? "nota-de-voz",
+        });
     return res.platformMessageId;
   } catch (err) {
     if (err instanceof MetaApiError) {

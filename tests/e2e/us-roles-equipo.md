@@ -7,6 +7,7 @@ Automatizado en `scripts/e2e-roles-equipo.mjs` (`pnpm test:e2e:roles`).
 2. Un administrador nombra a otro, pero no le quita el cargo, no toca al
    propietario ni cambia su propio rol. Un miembro no cambia ningún rol.
 3. El propietario pulsa «Quitar administrador» y la persona vuelve a miembro.
+   Si el rol cambia dos veces en segundos, el menú queda con el último.
 4. Se elimina a alguien que tiene la app abierta: pasa a la pantalla de entrada
    sin tocar nada, su sesión deja de servir y ya no puede entrar.
 5. Si el aviso en vivo no le llega, sale al volver a la pestaña o en un minuto.

@@ -6,6 +6,7 @@ import {
   type CellRaw, type ColumnType, type SpreadsheetContent, type Worksheet,
 } from "@/lib/spreadsheet/model";
 import { cellName, columnName, isFormula, offsetFormula, renameSheetInFormula, reorderFormula, shiftFormula, type Axis } from "@/lib/spreadsheet/refs";
+import { PHONE } from "./use-phone";
 import { DICTIONARY, type Jss, type JssHistory, type JssMenuItem, type JssWorksheet } from "./jss";
 
 /**
@@ -16,7 +17,10 @@ import { DICTIONARY, type Jss, type JssHistory, type JssMenuItem, type JssWorksh
  * entre hojas y con `$`, copiar y rellenar fórmulas, y qué se guarda.
  */
 export type Range = { x1: number; y1: number; x2: number; y2: number };
+export type Cell = { x: number; y: number };
 export type SelectionInfo = {
+  /** La celda que se edita; en una selección de varias, la primera que se tocó. */
+  cell: Cell;
   range: Range; name: string; raw: string; style: Record<string, string>; comment: string; merged: boolean;
   column: { title: string; type: ColumnType; options: string[] };
   summary: { count: number; sum: number; average: number } | null;
@@ -30,6 +34,8 @@ export type WorkbookEvents = {
   save: () => void;
   editComment: () => void;
   editColumn: () => void;
+  /** En el teléfono: escribir en la barra de abajo, no dentro de la celda. */
+  editCell: () => void;
 };
 
 type Grid = { host: HTMLDivElement; element: HTMLDivElement; freezeCss: HTMLStyleElement; ws: JssWorksheet };
@@ -38,6 +44,11 @@ type Patch = { sheet: string; before: FormulaCell; after: FormulaCell };
 type Clip = { text: string; x: number; y: number; matrix: CellRaw[][]; styles: string[][]; cut: boolean };
 
 const DEFAULT_WIDTH = 120;
+const INDEX_WIDTH = 50;
+const PHONE_INDEX_WIDTH = 36;
+/** Parte de la pantalla del teléfono que puede ocupar una columna, y todas las fijas juntas. */
+const PHONE_COLUMN = 0.6;
+const PHONE_FROZEN = 0.65;
 const DEFAULT_ALIGN = "start";
 const REPAINT = new Set([
   "onafterchanges", "onundo", "onredo", "oninsertrow", "ondeleterow", "oninsertcolumn", "ondeletecolumn", "onmoverow", "onmovecolumn",
@@ -54,6 +65,8 @@ export class Workbook {
   private clip: Clip | null = null;
   private painting = false;
   private disposed = false;
+  private readonly phone = window.matchMedia(PHONE);
+  private readonly resized: ResizeObserver;
   private editingSince = 0;
   private tapped: Element | null = null;
 
@@ -71,11 +84,17 @@ export class Workbook {
     document.addEventListener("focusin", this.followFocus);
     document.addEventListener("pointerdown", this.followPointer, true);
     window.addEventListener("mouseup", this.releaseOutside, true);
+    this.phone.addEventListener("change", this.fitColumns);
+    // Al abrirse el teclado la hoja encoge: la celda que se escribe debe seguir a la vista.
+    this.resized = new ResizeObserver(() => { this.fitColumns(); if (this.phone.matches) this.reveal(); });
+    this.resized.observe(container);
     this.open(this.activeId);
   }
 
   destroy(): void {
     this.disposed = true;
+    this.phone.removeEventListener("change", this.fitColumns);
+    this.resized.disconnect();
     document.removeEventListener("focusin", this.followFocus);
     document.removeEventListener("pointerdown", this.followPointer, true);
     window.removeEventListener("mouseup", this.releaseOutside, true);
@@ -226,6 +245,7 @@ export class Workbook {
     element.addEventListener("dblclick", this.fillDown, true);
     element.addEventListener("paste", this.pasteEvent, true);
     element.addEventListener("keydown", this.shortcut, true);
+    element.addEventListener("mousedown", this.keepKeyboard, true);
     element.addEventListener("click", this.clickCell, true);
     element.addEventListener("touchstart", this.touchCell, { capture: true, passive: true });
   }
@@ -401,24 +421,62 @@ export class Workbook {
       const kind = value instanceof Error ? "error" : typeof value === "number" || value instanceof Date ? "number" : "text";
       if (element.dataset.kind !== kind) element.dataset.kind = kind;
     }));
+    this.fitColumns();
+  }
+
+  /** Ancho con que se ve una columna: el guardado, sin pasarse de la pantalla del teléfono. */
+  private shownWidth(x: number): number {
+    const width = Number(this.grid!.ws.cols[x]!.colElement.getAttribute("width")) || DEFAULT_WIDTH;
+    return this.phone.matches ? Math.min(width, Math.round(this.container.clientWidth * PHONE_COLUMN)) : width;
+  }
+
+  /** Con columnas más anchas que el teléfono, leer una fila obligaba a arrastrar la hoja entera. */
+  private fitColumns = () => {
+    if (!this.grid || !this.container.clientWidth) return;
+    const { cols } = this.grid.ws;
+    cols.forEach(({ colElement }, x) => { colElement.style.width = this.phone.matches ? `${this.shownWidth(x)}px` : ""; });
+    const index = cols[0]?.colElement.previousElementSibling;
+    if (index instanceof HTMLElement) index.style.width = this.phone.matches ? `${PHONE_INDEX_WIDTH}px` : "";
     this.applyFreeze();
+  };
+
+  /** Mueve la hoja lo mínimo para que la celda elegida se vea. */
+  private reveal(): void {
+    const cell = this.activeCell;
+    const { ws } = this.grid ?? {};
+    const box = cell && ws?.records[cell.y]?.[cell.x]?.element.getBoundingClientRect();
+    if (!box?.height || !ws) return;
+    const view = ws.content.getBoundingClientRect();
+    const top = view.top + (ws.headers[0]?.offsetHeight ?? 0);
+    if (box.top < top) ws.content.scrollTop -= top - box.top;
+    else if (box.bottom > view.bottom) ws.content.scrollTop += box.bottom - view.bottom + 4;
+    if (box.right < view.left + PHONE_INDEX_WIDTH + 24) ws.content.scrollLeft -= view.left + PHONE_INDEX_WIDTH - box.left;
+    else if (box.left > view.right - 24) ws.content.scrollLeft += box.right - view.right;
   }
 
   /** Columnas fijas con `sticky`: la versión de jspreadsheet las recoloca a saltos al desplazarse. */
   private applyFreeze(): void {
     const { freeze } = this.sheet(this.activeId);
     const { ws, freezeCss, host } = this.grid!;
-    let left = 50;
+    const phone = this.phone.matches;
+    let left = phone ? PHONE_INDEX_WIDTH : INDEX_WIDTH;
     let css = "";
+    let fixed = 0;
     for (let x = 0; x < Math.min(freeze, ws.headers.length); x++) {
+      const width = this.shownWidth(x);
+      // En el teléfono se fijan las que quepan dejando ver el resto de la hoja.
+      if (phone && left + width > this.container.clientWidth * PHONE_FROZEN + PHONE_INDEX_WIDTH) break;
+      fixed++;
       css += `[data-freeze="${this.activeId}"] .jss_worksheet > * > tr > td:nth-child(${x + 2}):not(.editor){position:sticky;left:${left}px}`;
-      left += Number(ws.cols[x]!.colElement.getAttribute("width")) || DEFAULT_WIDTH;
+      left += width;
     }
-    if (css) css += `[data-freeze="${this.activeId}"] .jss_worksheet > tbody > tr > td:nth-child(-n+${freeze + 1}):not(.editor){z-index:1}`
-      + `[data-freeze="${this.activeId}"] .jss_worksheet > thead > tr > td:nth-child(-n+${freeze + 1}){z-index:4}`
-      + `[data-freeze="${this.activeId}"] .jss_worksheet > * > tr > td:nth-child(${freeze + 1}){box-shadow:2px 0 0 var(--border-strong)}`;
-    // En el teléfono una columna fija ocuparía casi toda la pantalla.
-    if (css) css = `@media (min-width:640px){${css}}`;
+    if (css) css += `[data-freeze="${this.activeId}"] .jss_worksheet > tbody > tr > td:nth-child(-n+${fixed + 1}):not(.editor){z-index:1}`
+      + `[data-freeze="${this.activeId}"] .jss_worksheet > thead > tr > td:nth-child(-n+${fixed + 1}){z-index:4}`
+      + `[data-freeze="${this.activeId}"] .jss_worksheet > * > tr > td:nth-child(${fixed + 1}){box-shadow:2px 0 0 var(--border-strong)}`;
+    // El texto de una columna encogida baja de renglón: se lee completo sin arrastrar la hoja.
+    ws.cols.forEach(({ colElement }, x) => {
+      if (this.shownWidth(x) < Number(colElement.getAttribute("width"))) css += `[data-freeze="${this.activeId}"] .jss_worksheet > tbody > tr > td:nth-child(${x + 2}){white-space:pre-wrap;overflow-wrap:anywhere}`;
+    });
     host.dataset.freeze = this.activeId;
     if (freezeCss.textContent !== css) freezeCss.textContent = css;
   }
@@ -429,6 +487,20 @@ export class Workbook {
     if (!box) return null;
     const [x1, y1, x2, y2] = box.map(Number) as [number, number, number, number];
     return { x1: Math.min(x1, x2), y1: Math.min(y1, y2), x2: Math.max(x1, x2), y2: Math.max(y1, y2) };
+  }
+
+  private get activeCell(): Cell | null {
+    const cell = this.grid?.ws.selectedCell;
+    return cell ? { x: Number(cell[0]), y: Number(cell[1]) } : null;
+  }
+
+  /** «Siguiente» en el teclado del teléfono: baja una celda, como Enter en la computadora. */
+  selectNext(): void {
+    const cell = this.activeCell;
+    const ws = this.grid?.ws;
+    if (!cell || !ws || !ws.records[cell.y + 1]) return;
+    ws.updateSelectionFromCoords(cell.x, cell.y + 1, cell.x, cell.y + 1);
+    this.reveal();
   }
 
   private reportSelection(): void {
@@ -454,7 +526,7 @@ export class Workbook {
     }
     const column = ws.options.columns[x] ?? {};
     this.events.select({
-      range, name: several ? `${cellName(range.x1, range.y1)}:${cellName(range.x2, range.y2)}` : cellName(x, y),
+      cell: { x, y }, range, name: several ? `${cellName(range.x1, range.y1)}:${cellName(range.x2, range.y2)}` : cellName(x, y),
       raw: String(ws.options.data[y]?.[x] ?? ""), style: this.styleOf(element), comment: element.classList.contains("jss_comments") ? element.title : "",
       merged: element.dataset.merged === "true",
       column: { title: ws.headers[x]?.title ?? "", type: (column.type ?? "text") as ColumnType, options: column.source ?? [] }, summary,
@@ -490,9 +562,20 @@ export class Workbook {
     if (ws?.edition) ws.closeEditor(ws.edition[0], true);
   }
 
+  /**
+   * jspreadsheet elige la celda en cuanto el dedo la roza y la abre a medio
+   * segundo: deslizar cambiaba la selección y sacaba el teclado. Se le oculta el
+   * gesto y elige con el clic, que el navegador solo manda si el dedo no se movió.
+   */
   private touchCell = (event: TouchEvent) => {
+    event.stopPropagation();
     const cell = event.target instanceof Element ? event.target.closest("td[data-x][data-y]") : null;
     this.tapped = cell?.classList.contains("highlight-selected") ? cell : null;
+  };
+  /** Tocar otra celda mientras se escribe en la barra no cierra el teclado. */
+  private keepKeyboard = (event: MouseEvent) => {
+    const typing = document.activeElement instanceof HTMLTextAreaElement && !this.grid?.host.contains(document.activeElement);
+    if (this.phone.matches && typing) event.preventDefault();
   };
   /** En el teléfono, tocar la celda ya elegida la edita. Un clic en el filtro lo abre. */
   private clickCell = (event: MouseEvent) => {
@@ -508,9 +591,13 @@ export class Workbook {
         item.textContent = words[text] ?? text;
       }
     } else if (this.tapped && this.tapped === target.closest("td") && !ws.edition && this.editable) {
-      ws.openEditor(this.tapped as HTMLElement, false);
+      const type = ws.options.columns[Number((this.tapped as HTMLElement).dataset.x)]?.type ?? "text";
+      if (type === "text" && this.phone.matches) this.events.editCell();
+      else ws.openEditor(this.tapped as HTMLElement, false);
     }
     this.tapped = null;
+    // Con el foco en la barra, el teclado es de la barra.
+    if (!this.grid!.host.contains(document.activeElement) && document.activeElement instanceof HTMLTextAreaElement) this.jss.current = null;
   };
 
   private shortcut = (event: KeyboardEvent) => {
@@ -545,9 +632,8 @@ export class Workbook {
     }
   }
 
-  setActiveValue(value: string): void {
-    const cell = this.grid?.ws.selectedCell;
-    if (cell && this.editable) this.apply([{ x: Number(cell[0]), y: Number(cell[1]), value }]);
+  setValue(cell: Cell, value: string): void {
+    if (this.editable && String(this.rawAt(cell.x, cell.y) ?? "") !== value) this.apply([{ ...cell, value }]);
   }
 
   /** Pone la función debajo de lo seleccionado o, con una sola celda, sobre los números de arriba. */

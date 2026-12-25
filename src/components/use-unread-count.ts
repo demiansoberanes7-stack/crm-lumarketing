@@ -21,6 +21,7 @@ export function useUnreadCount(onAccessChange?: (change: "removed" | "role") => 
 
   const accessRef = useRef(onAccessChange);
   accessRef.current = onAccessChange;
+  const roleChangedRef = useRef(false);
 
   const refetch = useCallback(async () => {
     const [conversaciones, correo] = await Promise.all([
@@ -60,10 +61,20 @@ export function useUnreadCount(onAccessChange?: (change: "removed" | "role") => 
     onMessageNew: () => void refetch(),
     onConversationUpdated: () => void refetch(),
     onConversationDeleted: () => void refetch(),
-    onMemberAccess: ({ change }) => accessRef.current?.(change),
+    onMemberAccess: ({ change }) => {
+      roleChangedRef.current = change === "role";
+      accessRef.current?.(change);
+    },
     // Quizá ya no hay sesión: la lectura lo confirma con su 401.
     onRejected: () => void refetch(),
-    onReconnect: () => void refetch(),
+    onReconnect: () => {
+      void refetch();
+      // Tras avisar del rol, el servidor corta la conexión. Un segundo cambio en
+      // esos segundos no llega, así que al volver se lee el rol vigente.
+      if (!roleChangedRef.current) return;
+      roleChangedRef.current = false;
+      accessRef.current?.("role");
+    },
   });
 
   return unread;
