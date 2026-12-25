@@ -215,6 +215,7 @@ try {
   await legend.click();
   check("tocar una etapa la deja sola", await panel(page, "Etapas del pipeline").locator("path.recharts-area-area").count() === 1);
   await page.route("**/api/dashboard?*", (route) => route.fulfill({ status: 500, body: "{}" }));
+  await page.locator("[data-phone-toggle]").tap();
   await page.getByRole("button", { name: "7 días" }).click();
   check("si la consulta falla se puede reintentar", await page.getByRole("button", { name: "Reintentar" }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false));
 } finally {
