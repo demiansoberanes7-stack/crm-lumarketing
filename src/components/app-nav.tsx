@@ -8,6 +8,7 @@ import { Cat, Crown, Dog, PawPrint, X } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import { cn, initials } from "@/lib/utils";
 import { signOut } from "@/lib/auth/client";
+import { pendingWrites, wipeDevice } from "@/lib/device-cache";
 import {
   isNavActive,
   navSectionsFor,
@@ -169,8 +170,18 @@ export function AppNav({
   }
 
   async function logout() {
-    if (!confirm("¿Cerrar sesión?")) return;
-    await signOut();
+    const unsaved = (await pendingWrites()).length;
+    const warning = unsaved > 0
+      ? `Tienes ${unsaved === 1 ? "1 cambio" : `${unsaved} cambios`} sin guardar en este dispositivo y se ${unsaved === 1 ? "borrará" : "borrarán"}. `
+      : "";
+    if (!confirm(`${warning}¿Cerrar sesión?`)) return;
+    const result = await signOut().catch(() => null);
+    // Las copias se borran aunque el servidor no conteste.
+    await wipeDevice();
+    if (!result || result.error) {
+      alert("El CRM no responde y la sesión sigue abierta. Lo guardado en este dispositivo ya se borró; vuelve a cerrar sesión en unos minutos.");
+      return;
+    }
     router.push("/login");
     router.refresh();
   }

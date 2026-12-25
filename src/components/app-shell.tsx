@@ -8,6 +8,7 @@ import type { NavPreferences } from "@/config/nav";
 import { AppNav } from "@/components/app-nav";
 import { FormGuide, guideScope } from "@/components/form-guide";
 import { AppHeader } from "@/components/app-header";
+import { DeviceCache } from "@/components/device-cache";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
@@ -38,6 +39,8 @@ export function AppShell({
   commit,
   agenda,
   navPreferences,
+  deviceCache,
+  deviceOwner,
   children,
 }: {
   branding: Branding;
@@ -52,6 +55,10 @@ export function AppShell({
   /** Decidido en el servidor con `agendaEnabled()`: gobierna el menú. */
   agenda: boolean;
   navPreferences: NavPreferences;
+  /** Copia en el dispositivo para seguir trabajando si el servidor se cae. */
+  deviceCache: boolean;
+  /** Negocio y persona: la copia de una cuenta nunca se enseña a otra. */
+  deviceOwner: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -214,6 +221,8 @@ export function AppShell({
           onOpenSearch={() => setSearchOpen(true)}
           navPreferences={navPreferences}
         />
+
+        <DeviceCache enabled={deviceCache} owner={deviceOwner} />
 
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</main>
       </div>

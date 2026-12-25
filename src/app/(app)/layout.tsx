@@ -7,6 +7,7 @@ import { getBusinessSettings } from "@/server/business-settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { getNavPreferences } from "@/server/nav-preferences";
 import { EMPTY_NAV_PREFERENCES } from "@/config/nav";
+import { deviceCacheEnabled } from "@/server/device-cache";
 import { AppShell } from "@/components/app-shell";
 import { ModuleAccessGate } from "@/components/module-access-gate";
 import { resolveBuildCommit } from "@/lib/version";
@@ -42,6 +43,8 @@ export default async function AppLayout({
       commit={resolveBuildCommit()}
       agenda={agendaEnabled()}
       navPreferences={navPreferences}
+      deviceCache={deviceCacheEnabled()}
+      deviceOwner={`${session.organizationId}:${session.userId}`}
     >
       <ModuleAccessGate role={session.role} navPreferences={navPreferences} agenda={agendaEnabled()}>
         {children}
