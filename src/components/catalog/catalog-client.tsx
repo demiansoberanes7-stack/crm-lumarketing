@@ -54,6 +54,8 @@ import { cn } from "@/lib/utils";
 import { InventoryInspector } from "@/components/catalog/inventory-inspector";
 import { DownloadMenu } from "@/components/catalog/download-menu";
 import { FlyerDialog } from "@/components/catalog/flyer-dialog";
+import { ShareInventory } from "@/components/catalog/share-inventory";
+import type { InventoryLanding } from "@/lib/inventory-landing";
 import { LocationPicker, type PropertyLocation } from "@/components/catalog/location-picker";
 
 interface Product {
@@ -565,11 +567,14 @@ export function CatalogClient({
   onClose,
   inventoryMode = "ambos",
   role = "member",
+  landing,
 }: {
   compact?: boolean;
   onClose?: () => void;
   inventoryMode?: InventoryMode;
   role?: string;
+  /** Página pública del inventario; sin ella no hay botón de compartir. */
+  landing?: InventoryLanding;
 }) {
   const isAdmin = role === "owner" || role === "admin";
   const mode = compact ? "productos" : inventoryMode;
@@ -967,6 +972,7 @@ export function CatalogClient({
                 </Button>
               </div>
             )}
+            {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} />}
             <Button size="sm" variant="outline" onClick={() => { window.location.href = "/api/catalog/export"; }}>
               <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               {compact ? "Exportar" : "Ficha Resumen"}

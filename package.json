@@ -48,6 +48,7 @@
     "test:e2e:correcciones": "node --env-file=.env scripts/e2e-correcciones.mjs",
     "test:e2e:expediente-balance": "node --env-file=.env scripts/e2e-expediente-balance.mjs",
     "test:e2e:hojas": "node --env-file=.env scripts/e2e-hojas.mjs",
+    "test:e2e:inventario-landing": "node scripts/e2e-inventario-landing.mjs",
     "test:e2e:volantes": "node --env-file=.env scripts/e2e-volantes.mjs",
     "test:e2e:agent-config": "node --env-file=.env scripts/e2e-agent-config.mjs",
     "test:e2e:dashboard": "node --env-file=.env scripts/e2e-dashboard-asesor.mjs",
