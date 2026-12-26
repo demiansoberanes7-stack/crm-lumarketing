@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import {
   BarChart,
   Bar,
@@ -21,6 +21,7 @@ import {
   PolarAngleAxis,
 } from "recharts";
 import { cn } from "@/lib/utils";
+import { useTapAway } from "@/lib/use-tap-away";
 
 /*
  * Los colores van directos en cada marca, sin degradados `url(#…)`: Recharts 2
@@ -224,13 +225,16 @@ export type MountainSeries = { key: string; label?: string; color?: string };
  */
 export function MountainChart({ data, xKey, series, height = 264, format }: ChartProps & { xKey: string; series: MountainSeries[] }) {
   const [focus, setFocus] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // La gráfica y sus nombres se siguen usando; tocar fuera de ellos muestra todas otra vez.
+  useTapAway(focus !== null, () => setFocus(null), (target) => !(target instanceof Element && root.current?.contains(target) && target.closest("button, .recharts-wrapper")));
   const styled = series.map((item, index) => ({ key: item.key, label: item.label ?? item.key, color: item.color ?? seriesColor(index) }));
   const peak = (key: string) => Math.max(0, ...data.map((row) => Number(row[key]) || 0));
   const visible = focus && styled.some((item) => item.key === focus) ? styled.filter((item) => item.key === focus) : styled;
   const drawn = [...visible].sort((a, b) => peak(b.key) - peak(a.key));
   const last = data[data.length - 1];
   return (
-    <div>
+    <div ref={root}>
       <div role="img" aria-label={styled.map((item) => `${item.label}: ${full.format(Number(last?.[item.key]) || 0)}`).join(", ")}>
         <ResponsiveContainer width="100%" height={height}>
           <AreaChart data={data} margin={MARGIN}>

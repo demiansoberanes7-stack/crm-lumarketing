@@ -199,6 +199,11 @@ try {
   await page.getByText("Sin resultados para este filtro.").waitFor();
   await type("");
   check("al limpiar la búsqueda vuelve la lista", await until(async () => (await rows.count()) >= 40), await rows.count());
+  const waiting = page.getByRole("button", { name: /^No leídas/ });
+  await waiting.click();
+  await rows.first().waitFor();
+  await page.getByRole("heading", { name: "Bandeja" }).click();
+  check("tocar un lugar vacío quita el filtro", await until(async () => /bg-brand /.test(`${await page.getByRole("button", { name: /^Todas/ }).getAttribute("class")} `)));
   lists.length = 0;
   await deliver(`${wamid}.sube`, `Volví ${run}`);
   check("quien escribe sube al primer lugar", await until(async () => (await rows.first().innerText()).includes(`Volví ${run}`)), await rows.first().innerText());

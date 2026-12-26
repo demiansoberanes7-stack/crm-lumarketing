@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useTapAway } from "@/lib/use-tap-away";
 import { matchesQuery } from "@/lib/search";
 import { ContactAvatar } from "@/components/avatar";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -176,6 +177,7 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "unread">("all");
+  useTapAway(filter !== "all", () => setFilter("all"));
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -603,7 +605,7 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
       </section>
 
       {/* ═══ HILO EN CHAT ═══ */}
-      <section
+      <section data-keep-filters
         className={cn(
           "flex min-w-0 flex-1 flex-col",
           !selected && "max-md:hidden"

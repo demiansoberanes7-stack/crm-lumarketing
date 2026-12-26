@@ -6,6 +6,7 @@ import { ChevronDown, MessageSquareText, MoreHorizontal, Phone } from "lucide-re
 import type { StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { useTapAway } from "@/lib/use-tap-away";
 import { ContactAvatar } from "@/components/avatar";
 import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,7 @@ export function PipelineMobile({
   onMoveStage: (leadId: string, stageId: string) => void;
 }) {
   const [stageId, setStageId] = useState<string | null>(null);
+  useTapAway(stageId !== null, () => setStageId(null));
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Cambiar de pipeline cambia las etapas: la elegida puede ya no existir.

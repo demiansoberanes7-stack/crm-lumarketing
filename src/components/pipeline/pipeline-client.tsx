@@ -1,5 +1,6 @@
 "use client";
 
+import { useTapAway } from "@/lib/use-tap-away";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -479,6 +480,11 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     query || channelFilter !== "all" || dateFrom || dateTo || advisorFilter !== "todos" ||
     sourceFilter !== "todos" || ticketFilter !== "todos" || onlyUntouched
   );
+
+  // Los datos que se escriben (búsqueda y fechas) se quedan; lo elegido se quita.
+  useTapAway(channelFilter !== "all" || advisorFilter !== "todos" || sourceFilter !== "todos" || ticketFilter !== "todos", () => {
+    setChannelFilter("all"); setAdvisorFilter("todos"); setSourceFilter("todos"); setTicketFilter("todos");
+  });
 
   const pipelineSelector = (
     <div className="relative z-20" data-pipeline-selector>

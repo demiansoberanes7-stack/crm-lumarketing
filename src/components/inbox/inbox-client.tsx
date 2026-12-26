@@ -616,6 +616,7 @@ export function InboxClient({
       </section>
 
       <section
+        data-keep-filters
         data-chat-open={selected ? "" : undefined}
         className={cn(
           "flex min-w-0 flex-1 flex-col",
@@ -741,6 +742,7 @@ export function InboxClient({
       )}
 
       <section
+        data-keep-filters
         className={cn(
           "shrink-0 overflow-hidden border-l transition-[width] duration-200",
           // Debajo de xl no hay ancho para una tercera columna: el panel se

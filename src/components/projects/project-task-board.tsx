@@ -12,6 +12,7 @@ import { type CrmMember } from "@/components/member-picker";
 import { taskRequest } from "@/components/tasks/api";
 import { TASK_STATES } from "@/lib/project-contract";
 import { cn } from "@/lib/utils";
+import { useTapAway } from "@/lib/use-tap-away";
 
 const SIN_ETAPA = "__sin_etapa__";
 const MOVIL = "movil:";
@@ -179,6 +180,7 @@ export function ProjectTaskBoard({ projectId, steps, tasks, members, focusTaskId
   const [error, setError] = useState("");
   const [activa, setActiva] = useState<string>(steps[0]?.key ?? SIN_ETAPA);
   const [filtro, setFiltro] = useState<Filtro>("todas");
+  useTapAway(filtro !== "todas", () => setFiltro("todas"));
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const etapas = [...steps, { key: SIN_ETAPA, label: "Sin etapa" }];
   const enEtapa = (task: Task, key: string) => (task.stepKey ?? null) === (key === SIN_ETAPA ? null : key);

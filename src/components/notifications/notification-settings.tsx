@@ -1,5 +1,6 @@
 "use client";
 
+import { useTapAway } from "@/lib/use-tap-away";
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { LoadError } from "@/components/load-error";
@@ -193,6 +194,7 @@ const STATUS_TONE: Record<DeliveryStatus, "success" | "warning" | "destructive" 
 function History() {
   const [data, setData] = useState<{ deliveries: Delivery[]; failedEvents: FailedEvent[] } | null>(null);
   const [status, setStatus] = useState("");
+  useTapAway(status !== "", () => setStatus(""));
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {

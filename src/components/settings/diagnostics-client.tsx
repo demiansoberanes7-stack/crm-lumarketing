@@ -1,4 +1,5 @@
 "use client";
+import { useTapAway } from "@/lib/use-tap-away";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,7 @@ export function DiagnosticsClient() {
   const [data, setData] = useState<Data | null>(null);
   const [source, setSource] = useState("");
   const [severity, setSeverity] = useState("");
+  useTapAway(source !== "" || severity !== "", () => { setSource(""); setSeverity(""); });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async (before?: string) => {

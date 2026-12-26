@@ -307,6 +307,36 @@ try {
     const box = await panel(phonePage).boundingBox();
     check(`a ${width} px el panel cabe`, box.x >= 0 && box.x + box.width <= width && box.y + box.height <= 780, box);
     await shot(phonePage, `campana-${width}`);
+    if (width === 390) {
+      const actions = await phonePage.locator("header").first().evaluate((node) => [...node.querySelectorAll("a, button")].filter((item) => item.offsetParent).map((item) => item.getAttribute("aria-label") ?? item.textContent));
+      check("arriba solo quedan menú, lupa, campana y tema", !actions.some((label) => /^(bandeja|agente)/i.test(label)), actions);
+      const touch = await phonePage.context().newCDPSession(phonePage);
+      await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+      const list = panel(phonePage).locator("[data-swipe-row]");
+      const before = await list.count();
+      const swipe = async (dx, dy = 0) => {
+        const row = await list.first().boundingBox();
+        const [x, y] = [row.x + row.width / 2, row.y + 24];
+        await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 8; i += 1) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }] });
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await phonePage.waitForTimeout(400);
+      };
+      await swipe(-50);
+      check("un deslizamiento corto no borra ni abre", (await list.count()) === before && phonePage.url().endsWith("/notificaciones"), await list.count());
+      await swipe(-170);
+      await panel(phonePage).getByText("Notificación borrada").waitFor();
+      check("deslizar la borra", (await list.count()) === before - 1, { before, after: await list.count() });
+      await shot(phonePage, "campana-borrada");
+      await panel(phonePage).getByRole("button", { name: "Deshacer" }).click();
+      await list.nth(before - 1).waitFor();
+      check("deshacer la devuelve", (await list.count()) === before);
+      await swipe(170);
+      await panel(phonePage).getByText("Notificación borrada").waitFor();
+      await phonePage.reload();
+      await bell(phonePage).click();
+      check("al recargar sigue borrada", before === 1 || (await list.nth(before - 2).waitFor().then(() => true)) && (await list.count()) === before - 1, await list.count());
+    }
     await phonePage.keyboard.press("Escape");
     await phonePage.getByRole("button", { name: "Mis preferencias" }).click();
     await phonePage.getByText("Módulos de los que quiero avisos").waitFor();

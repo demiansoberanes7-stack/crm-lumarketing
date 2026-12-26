@@ -16,6 +16,7 @@ export function NotificationCenter() {
   const [unread, setUnread] = useState<number | null>(null);
   const [items, setItems] = useState<NotificationItem[] | null>(null);
   const [error, setError] = useState("");
+  const [removed, setRemoved] = useState<NotificationItem | null>(null);
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -40,7 +41,7 @@ export function NotificationCenter() {
   useEffect(() => { setOpen(false); }, [pathname]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) { setRemoved(null); return; }
     panel.current?.focus();
     const onPointer = (event: PointerEvent) => {
       if (!container.current?.contains(event.target as Node)) setOpen(false);
@@ -60,6 +61,16 @@ export function NotificationCenter() {
     if (!result.ok) { setError(result.message); return; }
     setUnread(result.data.unread);
     void load();
+  }
+
+  async function remove(item: NotificationItem, dismissed: boolean) {
+    if (dismissed) setItems((current) => current?.filter((other) => other.id !== item.id) ?? null);
+    const result = await request<{ unread: number }>("/api/notifications/dismiss", "POST", { ids: [item.id], dismissed });
+    if (result.ok) setUnread(result.data.unread);
+    setRemoved(result.ok && dismissed ? item : null);
+    // La lectura limpia el error: se muestra después de recargar la lista.
+    await load();
+    if (!result.ok) setError(result.message);
   }
 
   const label = unread ? `Notificaciones: ${unread} sin leer` : "Notificaciones";
@@ -102,10 +113,11 @@ export function NotificationCenter() {
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {error && <p role="alert" className="p-3 text-sm text-destructive">{error}</p>}
+            {removed && <p role="status" className="flex items-center justify-between gap-2 border-b bg-subtle px-3 text-sm">Notificación borrada<button type="button" className="min-h-11 rounded-md px-2 font-semibold underline underline-offset-4" onClick={() => void remove(removed, false)}>Deshacer</button></p>}
             {items === null ? !error && <p className="p-4 text-sm text-text-2">Cargando…</p>
               : items.length === 0 ? <p className="p-6 text-center text-sm text-text-2">Sin notificaciones. Aquí verás lo que necesite tu atención.</p>
               : <ul>{items.map((item) => (
-                  <NotificationRow key={item.id} item={item} onRead={(target, read) => void mark({ ids: [target.id], read })} onOpen={() => setOpen(false)} />
+                  <NotificationRow key={item.id} item={item} onRead={(target, read) => void mark({ ids: [target.id], read })} onDelete={(target) => void remove(target, true)} onOpen={() => setOpen(false)} />
                 ))}</ul>}
           </div>
           <Link href="/notificaciones" onClick={() => setOpen(false)} className="flex min-h-11 items-center justify-center rounded-b-lg border-t text-sm font-semibold hover:bg-accent">
