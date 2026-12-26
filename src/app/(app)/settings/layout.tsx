@@ -2,6 +2,7 @@ import { SettingsNav } from "@/components/settings/settings-nav";
 import { ConnectionBackLink } from "@/components/settings/connection-back-link";
 import { PageHeader } from "@/components/page-header";
 import { requireSession } from "@/lib/auth/session";
+import { isInstanceOwner } from "@/server/auth/on-signup";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { isPrimaryInstanceAdmin } from "@/server/global-channel/access";
 import { globalChannelEnabled } from "@/server/global-channel/flag";
@@ -15,11 +16,12 @@ export default async function SettingsLayout({
   const session = await requireSession();
   const navPreferences = await getNavPreferences(session.organizationId);
   const globalChannel = globalChannelEnabled() && (await isPrimaryInstanceAdmin(session));
+  const operator = session.role === "owner" && (await isInstanceOwner(session.userId));
   return (
     <div className="flex h-full flex-col">
       <PageHeader module="Sistema · Ajustes" title="Ajustes" />
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        <SettingsNav owner={session.role === "owner"} admin={session.role === "admin"} agenda={agendaEnabled()} globalChannel={globalChannel} navPreferences={navPreferences} />
+        <SettingsNav owner={session.role === "owner"} admin={session.role === "admin"} agenda={agendaEnabled()} globalChannel={globalChannel} operator={operator} navPreferences={navPreferences} />
         <div data-guided className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
           {session.role === "owner" && <ConnectionBackLink />}
           {children}
