@@ -104,7 +104,7 @@ export const POST = withAuth(async (session, req: Request) => {
   const result = await chatJson(
     z.object({ response: z.string() }),
     messages,
-    { timeoutMs: 30_000, organizationId: session.organizationId }
+    { timeoutMs: 30_000, organizationId: session.organizationId, source: "copiloto" }
   );
 
   const reply = result.ok

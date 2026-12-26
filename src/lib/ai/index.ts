@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { getEnv, isAiConfigured, resolveAiToken } from "@/lib/env";
+import { recordAiUsage, type AiSource } from "@/server/ai/usage";
 import { getAiDbToken } from "@/server/ai/credentials";
 
 /**
@@ -103,6 +104,10 @@ export async function chatJson<T>(
     organizationId?: string;
     apiKey?: string;
     baseUrl?: string;
+    /** Quién la pidió, para la cuenta de consumo. */
+    source?: AiSource;
+    /** Un solo intento y sin respaldo: la respuesta puede seguir sin este paso. */
+    quick?: boolean;
   }
 ): Promise<ChatJsonResult<T>> {
   // Resolve env-var config
@@ -138,7 +143,7 @@ export async function chatJson<T>(
   let rateLimited = false;
   let attempt = 1;
   while (attempt <= MAX_RATE_LIMIT_ATTEMPTS) {
-    const limit = rateLimited ? MAX_RATE_LIMIT_ATTEMPTS : MAX_ATTEMPTS;
+    const limit = opts?.quick ? 1 : rateLimited ? MAX_RATE_LIMIT_ATTEMPTS : MAX_ATTEMPTS;
     if (attempt > limit) break;
 
     const attemptMessages: ChatMessage[] =
@@ -154,7 +159,7 @@ export async function chatJson<T>(
           ];
     attempt += 1;
     try {
-      const raw = await callProvider(model, attemptMessages, opts?.timeoutMs, token ?? dbToken, opts?.baseUrl);
+      const raw = await callProvider(model, attemptMessages, opts?.timeoutMs, token ?? dbToken, opts?.baseUrl, opts);
       const extracted = extractJson(raw);
       if (extracted === null) {
         lastDetail = `sin JSON extraíble (raw=${truncate(raw)})`;
@@ -172,11 +177,18 @@ export async function chatJson<T>(
       lastDetail = err instanceof Error ? err.message : String(err);
       rateLimited = isRateLimit(err);
       const failures = attempt - 1;
-      const nextLimit = rateLimited ? MAX_RATE_LIMIT_ATTEMPTS : MAX_ATTEMPTS;
+      const nextLimit = opts?.quick ? 1 : rateLimited ? MAX_RATE_LIMIT_ATTEMPTS : MAX_ATTEMPTS;
       if (failures < nextLimit) {
         await sleep(retryDelayMs(failures, err, rateLimited));
       }
     }
+  }
+
+  const fallback = env.OPENROUTER_FALLBACK_MODEL?.trim();
+  if (fallback && fallback !== model && !opts?.model && !opts?.judge && !opts?.quick) {
+    const parsed = await callProvider(fallback, messages, opts?.timeoutMs, token ?? dbToken, opts?.baseUrl, opts)
+      .then((raw) => ({ raw, result: schema.safeParse(extractJson(raw)) }), () => null);
+    if (parsed?.result.success) return { ok: true, data: parsed.result.data, raw: parsed.raw };
   }
 
   return {
@@ -295,8 +307,12 @@ async function callProvider(
   messages: ChatMessage[],
   timeoutMs = 60_000,
   explicitToken?: string,
-  customBaseUrl?: string
+  customBaseUrl?: string,
+  usage?: { organizationId?: string; source?: AiSource }
 ): Promise<string> {
+  const startedAt = Date.now();
+  let tokens: { prompt_tokens?: number; completion_tokens?: number } | undefined;
+  let ok = false;
   const env = getEnv();
   // Explicit per-call token takes priority; env var is fallback only
   const token = explicitToken?.trim() || resolveAiToken();
@@ -326,14 +342,18 @@ async function callProvider(
     }
     const json = (await res.json()) as {
       choices?: { message?: { content?: string } }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
+    tokens = json.usage;
     const content = json.choices?.[0]?.message?.content;
     if (typeof content !== "string" || content.length === 0) {
       throw new Error("respuesta del proveedor sin contenido");
     }
+    ok = true;
     return content;
   } finally {
     clearTimeout(timer);
+    void recordAiUsage({ organizationId: usage?.organizationId, source: usage?.source, model, ok, input: tokens?.prompt_tokens, output: tokens?.completion_tokens, ms: Date.now() - startedAt });
   }
 }
 

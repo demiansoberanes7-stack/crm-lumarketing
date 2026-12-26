@@ -366,7 +366,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
    */
   const MAX_INVENTORY_SEARCHES = 2;
   let result = await chatJson(agentActionSchema(agenda), messages, {
-    organizationId,
+    organizationId, source: "bandeja",
   });
   let action: AgentActionType | null = null;
   for (
@@ -391,7 +391,7 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
       ].join("\n"),
     });
     result = await chatJson(agentActionSchema(agenda), messages, {
-      organizationId,
+      organizationId, source: "bandeja",
     });
   }
   if (!action) {

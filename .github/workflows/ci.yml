@@ -202,6 +202,9 @@ jobs:
       - name: control de proyectos
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-proyectos-control.mjs
+      - name: Copiloto con cifras exactas
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-copiloto.mjs
       - name: entrar y contestar en la Bandeja
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-bandeja.mjs

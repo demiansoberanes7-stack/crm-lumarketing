@@ -5066,3 +5066,16 @@ export const projectSurvey = pgTable("project_survey", {
   comment: text("comment"),
   answeredAt: timestamp("answered_at").notNull().defaultNow(),
 }, (t) => [index("project_survey_org_contact_idx").on(t.organizationId, t.contactId)]);
+
+/** Consumo de IA por día (migración 0171). */
+export const aiUsage = pgTable("ai_usage", {
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  day: date("day").notNull(),
+  source: varchar("source", { length: 20 }).notNull(),
+  model: varchar("model", { length: 120 }).notNull(),
+  calls: integer("calls").notNull().default(0),
+  failures: integer("failures").notNull().default(0),
+  inputTokens: bigint("input_tokens", { mode: "number" }).notNull().default(0),
+  outputTokens: bigint("output_tokens", { mode: "number" }).notNull().default(0),
+  elapsedMs: bigint("elapsed_ms", { mode: "number" }).notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.organizationId, t.day, t.source, t.model] })]);
