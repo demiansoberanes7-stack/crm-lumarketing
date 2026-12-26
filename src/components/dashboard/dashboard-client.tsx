@@ -203,7 +203,7 @@ function shortDate(iso: string, timeZone: string): string {
   return new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone });
 }
 
-export function DashboardClient({ userName }: { userName: string }) {
+export function DashboardClient({ userName, reports = false }: { userName: string; reports?: boolean }) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [period, setPeriod] = useState("30d");
   /** Persona elegida por un administrador; vacío = todo el equipo. */
@@ -286,6 +286,7 @@ export function DashboardClient({ userName }: { userName: string }) {
         </div>
         <PhoneOptions active={advisor !== ""} />
         <div data-phone-extra className="flex max-w-full flex-wrap items-center gap-2">
+          {reports && <Link href="/dashboard/reporte" className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-[12px] font-semibold hover:border-foreground max-md:min-h-11">Reporte</Link>}
           {data.scope.canFilter && (
             <select
               aria-label="Ver métricas por asesor"
