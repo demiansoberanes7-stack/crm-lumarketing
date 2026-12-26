@@ -67,7 +67,7 @@ export function ReportClient({ initial }: { initial: Period }) {
               <li key={`${item.name}-${index}`} className="flex justify-between gap-3 p-3 text-sm"><span className="min-w-0"><strong className="block break-words font-semibold">{item.name}</strong><span className="text-text-2">{item.prospects} {item.prospects === 1 ? "prospecto" : "prospectos"} · {item.won} {item.won === 1 ? "venta" : "ventas"}</span></span><span className="shrink-0 font-semibold tabular-nums">{money(item.incomeCents)}</span></li>
             ))}</ul>
           </section>}
-          <Schedule key={JSON.stringify(data.config)} config={data.config} accounts={data.accounts} period={period} onSaved={(config) => setData({ ...data, config })} />
+          <Schedule config={data.config} accounts={data.accounts} period={period} onSaved={(config) => setData({ ...data, config })} />
         </>}
       </div></div>
     </div>
