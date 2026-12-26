@@ -134,7 +134,7 @@ try {
   await form.getByRole("button", { name: "Guardar" }).click();
   await form.getByRole("alert").waitFor();
   check("pide cuenta y destinatario", true);
-  await form.getByLabel("Desde", { exact: true }).selectOption({ index: 1 });
+  await form.locator("select").nth(2).selectOption({ index: 1 });
   await form.getByLabel("Quién lo recibe").fill("uno@e2e.test");
   await form.getByRole("button", { name: "Agregar" }).click();
   await form.getByLabel("Quién lo recibe").fill("dos@e2e.test");
