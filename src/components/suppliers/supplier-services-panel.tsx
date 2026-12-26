@@ -1,7 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
+import { SUPPLY_UNITS, unitName, type SupplierOfferKind } from "@/lib/supplier-offer";
+import { cn } from "@/lib/utils";
 import { AddButton } from "@/components/ui/add-button";
 import { InlineField, patchRecord } from "@/components/ui/inline-field";
 import { Button } from "@/components/ui/button";
@@ -9,6 +12,8 @@ import { confirmAction } from "@/components/ui/confirm";
 
 type Service = {
   id: string;
+  kind: SupplierOfferKind;
+  unit: string | null;
   title: string;
   description: string | null;
   costCents: number | null;
@@ -20,13 +25,15 @@ type Service = {
 };
 
 type ServiceForm = {
+  kind: SupplierOfferKind;
+  unit: string;
   title: string;
   description: string;
   cost: string;
   profitPercent: string;
 };
 
-const EMPTY_FORM: ServiceForm = { title: "", description: "", cost: "", profitPercent: "" };
+const EMPTY_FORM: ServiceForm = { kind: "servicio", unit: "pz", title: "", description: "", cost: "", profitPercent: "" };
 const inputClass = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
 
 function pesosToCents(value: string): number | null {
@@ -50,7 +57,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
     setLoading(true);
     const response = await fetch(`/api/suppliers/${encodeURIComponent(supplierId)}/services`).catch(() => null);
     if (!response?.ok) {
-      setError("No se pudieron cargar los servicios del proveedor.");
+      setError("No se pudo cargar lo que vende el proveedor.");
       setLoading(false);
       return;
     }
@@ -77,9 +84,10 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
   async function save() {
     const costCents = pesosToCents(form.cost);
     const percent = Number(form.profitPercent);
-    if (!form.title.trim()) return setError("Escribe el título del servicio.");
+    const supply = form.kind === "insumo";
+    if (!form.title.trim()) return setError(supply ? "Escribe el nombre del insumo." : "Escribe el título del servicio.");
     if (costCents == null) return setError("Escribe un costo válido.");
-    if (!Number.isFinite(percent) || percent < 0 || percent > 1000) return setError("El porcentaje debe estar entre 0 y 1000.");
+    if (!supply && (!Number.isFinite(percent) || percent < 0 || percent > 1000)) return setError("El porcentaje debe estar entre 0 y 1000.");
 
     setSaving(true);
     setError(null);
@@ -92,7 +100,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
           title: form.title.trim(),
           description: form.description.trim() || null,
           costCents,
-          profitPercentBps: Math.round(percent * 100),
+          ...(supply ? { kind: "insumo", unit: form.unit } : { profitPercentBps: Math.round(percent * 100) }),
         }),
       }
     ).catch(() => null);
@@ -123,7 +131,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
   }
 
   async function remove(service: Service) {
-    if (!(await confirmAction({ title: `¿Eliminar el servicio «${service.title}»?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar servicio", tone: "danger" }))) return;
+    if (!(await confirmAction({ title: `¿Eliminar «${service.title}»?`, description: service.kind === "insumo" ? "Se quita de este proveedor. El insumo sigue en el módulo Insumos." : "Esta acción no se puede deshacer.", confirmLabel: "Eliminar", tone: "danger" }))) return;
     const response = await fetch(
       `/api/suppliers/${encodeURIComponent(supplierId)}/services/${encodeURIComponent(service.id)}`,
       { method: "DELETE" }
@@ -136,25 +144,37 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
   }
 
   return (
-    <section aria-label="Servicios del proveedor" data-supplier-services>
+    <section aria-label="Qué nos vende" data-supplier-services>
       <header className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold">Servicios que nos ofrece</h3>
+        <h3 className="text-sm font-bold">Qué nos vende</h3>
         {loading ? <span className="text-xs text-muted-foreground">Cargando…</span>
-          : canManage && !formOpen && <AddButton variant="outline" className="min-h-11 md:min-h-8" onClick={() => { resetForm(); setFormOpen(true); }}>Agregar servicio</AddButton>}
+          : canManage && !formOpen && <AddButton variant="outline" className="min-h-11 md:min-h-8" onClick={() => { resetForm(); setFormOpen(true); }}>Servicio o insumo</AddButton>}
       </header>
 
       {!loading && services.length === 0 ? (
-        !formOpen && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Aún no hay servicios. Agrega el primero con su costo para saber cuánto ganas.</p>
+        !formOpen && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Aún no hay nada. Agrega un servicio que revendes o un insumo que le compras.</p>
       ) : (
         <ul className="space-y-2">
           {services.map((service) => (
             <li key={service.id} className={`rounded-xl border bg-card p-3 ${service.active ? "" : "opacity-60"}`}>
-              {!service.active && <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-text-2">Inactivo</span>}
-              <InlineField label={`Servicio ${service.title}`} hideLabel value={service.title} required limit={255} valueClassName="font-bold" onSave={canManage ? (title) => saveField(service, { title }) : undefined} />
+              <div className="flex gap-1.5">
+                <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", service.kind === "insumo" ? "bg-warning-tint text-warning-text" : "bg-info-tint text-info-text")}>{service.kind === "insumo" ? "Insumo" : "Servicio"}</span>
+                {!service.active && <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-text-2">Inactivo</span>}
+              </div>
+              <InlineField label={`${service.kind === "insumo" ? "Insumo" : "Servicio"} ${service.title}`} hideLabel value={service.title} required limit={255} valueClassName="font-bold" onSave={canManage ? (title) => saveField(service, { title }) : undefined} />
               {(canManage || service.description) && (
                 <InlineField label={`Descripción de ${service.title}`} hideLabel kind="area" value={service.description ?? ""} display={service.description || "Agregar descripción"} limit={4000} valueClassName="text-text-2" onSave={canManage ? (description) => saveField(service, { description: description || null }) : undefined} />
               )}
-              {canManage && service.costCents != null && service.profitCents != null && service.profitPercentBps != null ? (
+              {service.kind === "insumo" && service.costCents != null ? (
+                <div className="mt-2 border-t pt-2">
+                  <InlineField label={`Costo por ${unitName(service.unit)}`} kind="money" value={(service.costCents / 100).toFixed(2)} display={`${money(service.costCents, service.currency)} por ${unitName(service.unit)}`} required valueClassName="font-bold" onSave={canManage ? async (value) => {
+                    const costCents = pesosToCents(value);
+                    if (costCents == null) throw new Error("Escribe un costo válido.");
+                    await saveField(service, { costCents });
+                  } : undefined} />
+                  <Link href="/modulo-insumos" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:min-h-8">Ver en Insumos</Link>
+                </div>
+              ) : canManage && service.costCents != null && service.profitCents != null && service.profitPercentBps != null ? (
                 <>
                   <div className="mt-2 grid grid-cols-2 gap-3 border-t pt-2">
                     <InlineField label="Nos cuesta" kind="money" value={(service.costCents / 100).toFixed(2)} display={money(service.costCents, service.currency)} required onSave={async (value) => {
@@ -187,26 +207,42 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
         </ul>
       )}
       {canManage && formOpen && (
-        <div className="mt-4 rounded-lg border border-info-soft bg-info-tint p-3">
-          <h4 className="mb-2 text-xs font-semibold text-info">Agregar servicio</h4>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="space-y-1 text-xs font-medium text-brand-text">Título
-              <input className={inputClass} value={form.title} maxLength={255} onChange={(event) => setForm({ ...form, title: event.target.value })} />
+        <div className="mt-4 rounded-lg border bg-card p-3">
+          <div role="group" aria-label="Qué vende" data-choice-field className="mb-3 grid grid-cols-2 gap-2">
+            {([["servicio", "Servicio", "Lo revendemos"], ["insumo", "Insumo", "Se lo compramos"]] as const).map(([kind, label, hint]) => (
+              <button key={kind} type="button" aria-pressed={form.kind === kind} onClick={() => setForm({ ...form, kind })}
+                className={cn("min-h-12 rounded-lg border px-3 py-1.5 text-left text-sm font-semibold", form.kind === kind ? "border-foreground bg-foreground text-background" : "border-border-strong bg-card")}>
+                {label}<span className="block text-xs font-normal opacity-80">{hint}</span>
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-sm font-semibold">{form.kind === "insumo" ? "Nombre del insumo" : "Nombre del servicio"}
+              <input className={inputClass} value={form.title} maxLength={255} placeholder={form.kind === "insumo" ? "Ej. Cera de soya" : "Ej. Edición de video"} onChange={(event) => setForm({ ...form, title: event.target.value })} />
             </label>
-            <label className="space-y-1 text-xs font-medium text-info">Descripción
+            <label className="space-y-1 text-sm font-semibold">Descripción (opcional)
               <input className={inputClass} value={form.description} maxLength={4000} onChange={(event) => setForm({ ...form, description: event.target.value })} />
             </label>
-            <label className="space-y-1 text-xs font-medium text-success-text">Costo (MXN)
+            {form.kind === "insumo" && (
+              <label className="space-y-1 text-sm font-semibold">Se vende por
+                <select className={inputClass} value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })}>
+                  {SUPPLY_UNITS.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="space-y-1 text-sm font-semibold">{form.kind === "insumo" ? `Costo por ${unitName(form.unit)} (MXN)` : "Costo (MXN)"}
               <NumberInput className={inputClass} min={0} value={form.cost} onValueChange={(cost) => setForm({ ...form, cost })} />
             </label>
-            <label className="space-y-1 text-xs font-medium text-warning-text">Ganancia sobre costo (%)
-              <input className={inputClass} inputMode="decimal" value={form.profitPercent} onChange={(event) => setForm({ ...form, profitPercent: event.target.value })} />
-            </label>
+            {form.kind === "servicio" && (
+              <label className="space-y-1 text-sm font-semibold">Ganancia sobre costo (%)
+                <input className={inputClass} inputMode="decimal" value={form.profitPercent} onChange={(event) => setForm({ ...form, profitPercent: event.target.value })} />
+              </label>
+            )}
           </div>
-          <p className="mt-2 text-xs text-text-2">La ganancia se calcula sobre el costo; el asesor solo verá el precio sugerido.</p>
+          <p className="mt-2 text-sm text-text-2">{form.kind === "insumo" ? "También aparecerá en el módulo Insumos, con este costo. Los asesores no lo ven." : "La ganancia se calcula sobre el costo; el asesor solo verá el precio sugerido."}</p>
           <div className="mt-3 flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={resetForm}>Cancelar</Button>
-            <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? "Guardando…" : "Guardar servicio"}</Button>
+            <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? "Guardando…" : form.kind === "insumo" ? "Guardar insumo" : "Guardar servicio"}</Button>
           </div>
         </div>
       )}

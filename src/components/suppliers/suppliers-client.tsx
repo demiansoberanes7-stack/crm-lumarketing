@@ -9,9 +9,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { SupplierDto } from "@/lib/types";
-import { SUPPLIER_CATEGORIES } from "@/lib/types";
+import { categoryLabel, categoryTone, DEFAULT_SUPPLIER_CATEGORIES, type SupplierCategory } from "@/lib/supplier-categories";
 import { dialHref } from "@/lib/utils";
 import { mailtoHref, webHref } from "@/lib/safe-url";
 import { AddButton } from "@/components/ui/add-button";
@@ -25,21 +26,6 @@ import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
 import { SupplierServicesPanel } from "@/components/suppliers/supplier-services-panel";
 import { confirmAction, showProblem } from "@/components/ui/confirm";
-
-const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
-  SUPPLIER_CATEGORIES.map((c) => [c.value, c.label])
-);
-
-function categoryColor(category: string | null): string {
-  switch (category) {
-    case "servicios": return "bg-info-tint text-info";
-    case "materiales": return "bg-warning-tint text-warning-text";
-    case "tecnologia": return "bg-brand-tint text-brand-text";
-    case "logistica": return "bg-success-tint text-success-text";
-    case "profesionales": return "bg-danger-tint text-danger-text";
-    default: return "bg-subtle text-text-2";
-  }
-}
 
 function Stars({ rating, onChange }: { rating: number; onChange?: (r: number) => void }) {
   const [hover, setHover] = useState(0);
@@ -68,10 +54,12 @@ const EMPTY_SUPPLIER = {
 /** Solo da de alta: lo ya guardado se corrige tocándolo en la ficha. */
 function SupplierDialog({
   open,
+  categories,
   onClose,
   onSaved,
 }: {
   open: boolean;
+  categories: SupplierCategory[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -177,14 +165,14 @@ function SupplierDialog({
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Categoria</label>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Categoría</label>
               <select
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
               >
-                <option value="">Sin categoria</option>
-                {SUPPLIER_CATEGORIES.map((c) => (
+                <option value="">Sin categoría</option>
+                {categories.filter((c) => !c.hidden).map((c) => (
                   <option key={c.value} value={c.value}>{c.label}</option>
                 ))}
               </select>
@@ -222,6 +210,7 @@ function SupplierDialog({
 
 export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: boolean }) {
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([]);
+  const [categories, setCategories] = useState<SupplierCategory[]>(DEFAULT_SUPPLIER_CATEGORIES);
   const [listFailed, setListFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -240,6 +229,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
 
   useEffect(() => {
     void refetch();
+    void fetch("/api/suppliers/categories").then((r) => (r.ok ? r.json() : null)).then((d: { categories?: SupplierCategory[] } | null) => { if (d?.categories) setCategories(d.categories); }).catch(() => {});
   }, [refetch]);
 
   useEffect(() => {
@@ -256,7 +246,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
         supplier.rfc,
         supplier.email,
         supplier.category,
-        supplier.category ? CATEGORY_LABELS[supplier.category] ?? supplier.category : null,
+        categoryLabel(categories, supplier.category),
         supplier.address,
         supplier.archivedAt ? "Archivado" : "Activo",
       ],
@@ -336,15 +326,15 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                   }}
                   className="flex min-w-[60%] flex-1 cursor-pointer items-center gap-x-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-w-0"
                 >
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${categoryColor(s.category)}`}>
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${categoryTone(s.category)}`}>
                     {s.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-sm font-medium">{s.name}</span>
                     {s.category && (
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${categoryColor(s.category)}`}>
-                        {CATEGORY_LABELS[s.category] ?? s.category}
+                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${categoryTone(s.category)}`}>
+                        {categoryLabel(categories, s.category)}
                       </span>
                     )}
                     {s.archivedAt && (
@@ -392,6 +382,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
 
       <SupplierDialog
         open={dialogOpen}
+        categories={categories}
         onClose={() => { setDialogOpen(false); }}
         onSaved={refetch}
       />
@@ -399,6 +390,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
       {viewing && (
         <SupplierDetailDialog
           supplier={viewing}
+          categories={categories}
           canManageServices={canManageSuppliers}
           canManageSupplier={canManageSuppliers}
           onClose={() => setViewing(null)}
@@ -411,12 +403,14 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
 
 function SupplierDetailDialog({
   supplier,
+  categories,
   canManageServices,
   canManageSupplier,
   onClose,
   onSaved,
 }: {
   supplier: SupplierDto;
+  categories: SupplierCategory[];
   canManageServices: boolean;
   canManageSupplier: boolean;
   onClose: () => void;
@@ -433,7 +427,12 @@ function SupplierDetailDialog({
   const text = (key: keyof SupplierDto) => canManageSupplier ? (value: string) => save({ [key]: value || null }) : undefined;
   const link = (href: string | null | undefined, label: string) =>
     href ? <a className="shrink-0 text-xs text-primary underline" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">{label}</a> : null;
-  const categories = [{ value: "", label: "Sin capturar" }, ...SUPPLIER_CATEGORIES];
+  // La que ya tiene aparece aunque se haya quitado de la lista.
+  const choices = [
+    { value: "", label: "Sin capturar" },
+    ...categories.filter((item) => !item.hidden || item.value === supplier.category),
+    ...(supplier.category && !categories.some((item) => item.value === supplier.category) ? [{ value: supplier.category, label: supplier.category }] : []),
+  ];
 
   return (
     <div className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center" onClick={onClose}>
@@ -464,8 +463,9 @@ function SupplierDetailDialog({
           <InlineField label="RFC" value={supplier.rfc ?? ""} limit={20} tone="text-warning-text" onSave={text("rfc")} />
           <InlineField
             label="Categoría" kind="select" value={supplier.category ?? ""} tone="text-brand-text"
-            display={supplier.category ? CATEGORY_LABELS[supplier.category] ?? supplier.category : null}
-            options={supplier.category && !CATEGORY_LABELS[supplier.category] ? [...categories, { value: supplier.category, label: supplier.category }] : categories}
+            display={categoryLabel(categories, supplier.category)}
+            options={choices}
+            action={canManageSupplier ? <Link className="shrink-0 text-xs text-primary underline" href="/settings/suppliers">Editar categorías</Link> : undefined}
             onSave={text("category")}
           />
           <InlineField label="Dirección" value={supplier.address ?? ""} limit={500} onSave={text("address")} />

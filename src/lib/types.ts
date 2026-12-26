@@ -268,17 +268,6 @@ export type SourceDto = {
  * Proveedores
  * ============================================================ */
 
-export const SUPPLIER_CATEGORIES = [
-  { value: "servicios", label: "Servicios" },
-  { value: "materiales", label: "Materiales" },
-  { value: "tecnologia", label: "Tecnologia" },
-  { value: "logistica", label: "Logistica" },
-  { value: "profesionales", label: "Profesionales" },
-  { value: "otro", label: "Otro" },
-] as const;
-
-export type SupplierCategory = (typeof SUPPLIER_CATEGORIES)[number]["value"];
-
 export type SupplierDto = {
   id: string;
   name: string;

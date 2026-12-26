@@ -3,7 +3,8 @@ import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { serializeSupplierService } from "@/server/supplier-services";
+import { SUPPLY_MAX_CENTS } from "@/lib/supplier-offer";
+import { followSupplyCost, serializeSupplierService } from "@/server/supplier-services";
 import { getSupplierById } from "@/server/suppliers";
 
 export const dynamic = "force-dynamic";
@@ -38,13 +39,20 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   )).limit(1);
   if (!existing) return apiError(404, "service_not_found", "Servicio no encontrado");
 
-  await db.update(schema.supplierService)
-    .set({ ...body.data, updatedAt: new Date() })
-    .where(scoped(
-      schema.supplierService.organizationId,
-      session.organizationId,
-      and(eq(schema.supplierService.id, serviceId), eq(schema.supplierService.supplierId, supplierId))
-    ));
+  const supply = existing.kind === "insumo";
+  const cost = body.data.costCents;
+  if (supply && body.data.profitPercentBps) return apiError(422, "supply_without_profit", "Un insumo no lleva ganancia: se consume, no se revende.");
+  if (supply && cost !== undefined && cost > SUPPLY_MAX_CENTS) return apiError(422, "cost_too_high", "El costo por unidad es demasiado alto.");
+  await db.transaction(async (tx) => {
+    if (supply && existing.materialId && cost !== undefined) await followSupplyCost(tx, session.organizationId, existing.materialId, existing.costCents, cost);
+    await tx.update(schema.supplierService)
+      .set({ ...body.data, updatedAt: new Date() })
+      .where(scoped(
+        schema.supplierService.organizationId,
+        session.organizationId,
+        and(eq(schema.supplierService.id, serviceId), eq(schema.supplierService.supplierId, supplierId))
+      ));
+  });
   const [updated] = await db.select().from(schema.supplierService).where(scoped(
     schema.supplierService.organizationId,
     session.organizationId,

@@ -2958,6 +2958,11 @@ export const supplierService = pgTable(
     description: text("description"),
     costCents: money("cost_cents").notNull().default(0),
     profitPercentBps: integer("profit_percent_bps").notNull().default(0),
+    /** `servicio` se revende con ganancia; `insumo` se compra por unidad y se consume. */
+    kind: varchar("kind", { length: 16 }).$type<"servicio" | "insumo">().notNull().default("servicio"),
+    unit: varchar("unit", { length: 16 }),
+    /** Insumo del módulo Insumos que surte; sin llave foránea (ver la migración 0167). */
+    materialId: varchar("material_id", { length: 255 }),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at").notNull().defaultNow(),

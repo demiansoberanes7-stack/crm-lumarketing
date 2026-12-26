@@ -48,6 +48,7 @@ export function settingsSections({ role, agenda, notifications, globalChannel, o
       ...when(owner, "/settings/modules", "Módulos"),
       ...when(owner, "/settings/inventory", "Inventario"),
       { href: "/settings/pipelines", label: "Pipelines" },
+      { href: "/settings/suppliers", label: "Proveedores" },
       // El horario de atención es una decisión del negocio, no una credencial.
       ...when(agenda, "/settings/calendar", "Calendario"),
       ...when(agenda && !owner, "/settings/google", "Mi calendario"),

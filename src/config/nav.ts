@@ -326,6 +326,7 @@ export const SETTINGS_LABELS: Record<string, string> = {
   consents: "Consentimientos",
   "data-cleanup": "Limpieza de Datos",
   security: "Seguridad",
+  suppliers: "Categorías de proveedores",
   diagnostics: "Diagnóstico",
   email: "Correo",
   ficha: "Diseño de fichas comerciales",

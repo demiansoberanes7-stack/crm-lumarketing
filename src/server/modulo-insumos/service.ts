@@ -12,6 +12,7 @@ import {
 import { proyectarInsumos, type LineaProyeccionInsumo, type ProyeccionInsumos } from "@/lib/modulo-insumos/calculo";
 
 const id = (kind: string) => `${kind}_${randomUUID().replaceAll("-", "")}`;
+export const newMaterialId = () => id("moi");
 const amount = (value: string | number | null | undefined): number | null => {
   if (value === null || value === undefined) return null;
   const parsed = Number(value);
