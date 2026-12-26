@@ -12,6 +12,7 @@ import { CarteraSummaryCard, DueLine, EmptyState, PaidProgress, pesos, StateBadg
 import { CreditFormDialog } from "./credit-form-dialog";
 import { sendJson } from "./form-dialog";
 import { RegisterPaymentDialog } from "./register-payment-dialog";
+import { confirmAction } from "@/components/ui/confirm";
 
 type CreditData = { contracts: ContractLike[]; charges: ChargeLike[]; today: string };
 
@@ -51,8 +52,8 @@ export function RentasClient() {
   }
 
   async function remove(item: CreditItem) {
-    const lost = item.paid > 0 ? ` También se borrarán los ${pesos(item.paid, item.currency)} que ya cobraste y saldrán de tu Balance.` : "";
-    if (!confirm(`¿Eliminar el crédito de ${item.client} y todos sus cobros?${lost} Esta acción no se puede deshacer.`)) return;
+    const lost = item.paid > 0 ? `También se borrarán los ${pesos(item.paid, item.currency)} que ya cobraste y saldrán de tu Balance. ` : "";
+    if (!(await confirmAction({ title: `¿Eliminar el crédito de ${item.client} y todos sus cobros?`, description: `${lost}Esta acción no se puede deshacer.`, confirmLabel: "Eliminar crédito", tone: "danger" }))) return;
     setDeletingId(item.id);
     const failure = await sendJson(`/api/rentas/contratos/${item.id}`, "DELETE");
     setDeletingId(null);

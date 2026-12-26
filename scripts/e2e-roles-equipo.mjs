@@ -7,6 +7,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { aceptarConfirmaciones } from "./lib/confirmaciones.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 if (!["localhost", "127.0.0.1", "::1"].includes(new URL(BASE).hostname)) throw new Error("e2e-roles-equipo solo puede ejecutarse contra localhost");
@@ -59,11 +60,11 @@ try {
   check("un miembro no puede nombrar administradores", res.status === 403, res);
 
   const page = await owner.context.newPage();
-  const questions = [];
-  page.on("dialog", (dialog) => { questions.push(dialog.message()); void dialog.accept(); });
+  await aceptarConfirmaciones(page);
   await page.goto(`${BASE}/settings/roles`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: `Hacer administrador a ana ${run}` }).click();
   check("el propietario nombra administradora a Ana", await appears(page.getByRole("button", { name: `Quitar administrador a ana ${run}` })));
+  const questions = await page.evaluate(() => window.__confirmaciones);
   check("antes pregunta y explica qué cambia", /administrador a ana/.test(questions[0] ?? ""), questions);
   check("el menú de Ana se actualiza solo", await adminLink.waitFor({ state: "attached", timeout: 20_000 }).then(() => true, () => false));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/roles.png`, fullPage: true });

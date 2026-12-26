@@ -313,7 +313,7 @@ export function ConversationList({
         ) : loadFailed && conversations.length === 0 ? (
           <LoadError
             message="No se pudo leer la bandeja."
-            detail={`${loadFailureDetail || "La lista no llegó."} El detalle interno está en Configuración → Diagnóstico.`}
+            detail={`${loadFailureDetail || "La lista no llegó."} El detalle interno está en Ajustes → Diagnóstico.`}
             onRetry={onRetry}
           />
         ) : conversations.length === 0 ? (

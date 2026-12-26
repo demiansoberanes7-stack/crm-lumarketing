@@ -6,11 +6,14 @@ import { cn } from "@/lib/utils";
  * sutil. El principal lleva el acento white-label; el `outline` es el fantasma
  * (borde fino que se oscurece).
  *
+ * La separación con el icono la pone `gap`: un `mr-1` suelto en el icono se
+ * sumaba y cada botón quedaba con un hueco distinto.
+ *
  * Sin modificadores de opacidad (`bg-primary/90`): Tailwind 3 no sabe
  * aplicarlos a un color `var(--x)` y descarta la regla en silencio.
  */
 const buttonVariants = cva(
-  "relief-sm inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold tracking-[-0.01em] transition-[color,background-color,border-color,box-shadow,transform] duration-150 active:translate-y-px active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
+  "relief-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-sm font-semibold tracking-[-0.01em] transition-[color,background-color,border-color,box-shadow,transform] duration-150 active:translate-y-px active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&>svg]:!m-0 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -37,7 +40,7 @@ const buttonVariants = cva(
   }
 );
 
-export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
+export type ButtonProps = React.ComponentPropsWithRef<"button"> &
   VariantProps<typeof buttonVariants>;
 
 export function Button({ className, variant, size, ...props }: ButtonProps) {

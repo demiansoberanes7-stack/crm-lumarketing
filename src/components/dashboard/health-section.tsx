@@ -78,8 +78,8 @@ export function HealthSection({ health }: { health: Health }) {
       <div className={cn(
         "mb-3 rounded-md border p-3",
         errors.total > 0
-          ? "border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/30"
-          : "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"
+          ? "border-danger-soft bg-danger-tint"
+          : "border-success-soft bg-success-tint"
       )}>
         <p className="text-2xl font-bold tabular-nums">{errors.total}</p>
         <p className="text-xs text-muted-foreground">eventos con error</p>
@@ -107,7 +107,7 @@ export function HealthSection({ health }: { health: Health }) {
                 </span>
                 <span className={cn(
                   "shrink-0 tabular-nums font-medium",
-                  r.value > 0 ? "text-red-600" : "text-muted-foreground"
+                  r.value > 0 ? "text-danger-text" : "text-muted-foreground"
                 )}>
                   {r.value}
                 </span>
@@ -136,7 +136,7 @@ export function HealthSection({ health }: { health: Health }) {
                           <p className="truncate font-mono text-[10.5px] tracking-[0.02em] text-text-3" title={d.context}>
                             {d.context} · {new Date(d.at).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                           </p>
-                          <p className="break-words text-[11.5px] leading-snug text-red-600 dark:text-red-400">
+                          <p className="break-words text-[11.5px] leading-snug text-danger-text">
                             {d.error}
                           </p>
                         </li>

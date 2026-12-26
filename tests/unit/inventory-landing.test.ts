@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { landingLogo, landingPage, landingTypes, toLandingItem } from "@/lib/inventory-landing";
+
+const product = {
+  id: "prod_12345678",
+  tipo: "inmueble",
+  name: "Casa en Altozano",
+  price: 170_000_000,
+  currency: "MXN",
+  estado: "reservado",
+  description: "Vista al parque",
+  shortDescription: null,
+  longDescription: null,
+  caracteristicas: {
+    Código: "LMK-001",
+    Operación: "Venta",
+    Subtipo: "Casa",
+    Recámaras: "3",
+    Baños: "1.5",
+    Financiamiento: "Infonavit, Contado",
+    Colonia: "Altozano",
+    Ciudad: "Morelia",
+    Calle: "Calle Secreta",
+    "Número exterior": "4521",
+    Ubicación: "Altozano, Morelia",
+    Propietario: "Nombre Privado",
+    Asesor: "Asesora Interna",
+    "Observaciones internas": "acepta menos",
+    _enlaceGoogleMaps: "https://maps.app.goo.gl/privado",
+    Latitud: "19.123456",
+  },
+};
+
+describe("landing pública del inventario", () => {
+  it("lee la ficha con el precio en el formato del negocio", () => {
+    expect(toLandingItem(product)).toMatchObject({
+      code: "LMK-001",
+      price: "$1,700,000.00",
+      kind: "Casa · Venta",
+      location: "Altozano, Morelia",
+      reserved: true,
+      financing: "Infonavit, Contado",
+      specs: [{ label: "Recámaras", value: "3" }, { label: "Baños", value: "1.5" }],
+    });
+  });
+
+  it("no publica ningún dato interno de la ficha", () => {
+    const interno = { ...product, commissionRateBps: 400, supplierId: "sup_interno", assignedUserId: "user_interno" };
+    const json = JSON.stringify(toLandingItem(interno));
+    for (const secret of ["Nombre Privado", "Asesora Interna", "acepta menos", "Calle Secreta", "4521", "maps.app", "19.123456", "400", "interno"]) {
+      expect(json).not.toContain(secret);
+    }
+  });
+
+  it("no publica la calle aunque el formulario la haya puesto en «Ubicación»", () => {
+    const { Colonia: _c, Ciudad: _d, ...rest } = product.caracteristicas;
+    const item = toLandingItem({ ...product, caracteristicas: { ...rest, Ubicación: "Calle Secreta, 4521" } });
+    expect(item.location).toBe("");
+    expect(toLandingItem({ ...product, caracteristicas: { Ubicación: "Morelia" } }).location).toBe("Morelia");
+  });
+
+  it("sin precio ni código no inventa un cero", () => {
+    expect(toLandingItem({ ...product, price: 0, caracteristicas: null })).toMatchObject({ price: null, code: "LMK-12345678", specs: [] });
+  });
+
+  it("acota la página pedida y respeta el tipo de inventario", () => {
+    expect([landingPage("2", 30), landingPage("99", 30), landingPage("-1", 30), landingPage(["2"], 30), landingPage("1", 0)]).toEqual([2, 2, 1, 1, 1]);
+    expect(landingTypes("propiedades")).toEqual(["inmueble"]);
+    expect(landingTypes("ambos")).toEqual(["inmueble", "producto"]);
+  });
+
+  it("solo acepta un logo que se pueda pintar", () => {
+    expect(landingLogo("/api/media/public/org/logo-1.png")).toBe("/api/media/public/org/logo-1.png");
+    expect(landingLogo("javascript:alert(1)")).toBeNull();
+    expect(landingLogo("//otro.example/x.png")).toBeNull();
+    expect(landingLogo("")).toBeNull();
+  });
+});

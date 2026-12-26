@@ -214,7 +214,7 @@ export function ScheduleMessageDialog({
           )}
 
           {needsOptIn && (
-            <label className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-snug text-amber-800">
+            <label className="flex items-start gap-2 rounded-md border border-warning-soft bg-warning-tint px-3 py-2 text-xs leading-snug text-warning-text">
               <input
                 type="checkbox"
                 className="mt-0.5"
@@ -228,7 +228,7 @@ export function ScheduleMessageDialog({
             </label>
           )}
           {useTemplate && marketing && alreadyOptedIn && (
-            <p className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700">
+            <p className="rounded-md border border-success-soft bg-success-tint px-3 py-2 text-xs text-success-text">
               Este contacto ya tiene opt-in de marketing registrado
               {contact.waMarketingOptInAt
                 ? ` el ${new Date(contact.waMarketingOptInAt).toLocaleDateString("es-MX")}`

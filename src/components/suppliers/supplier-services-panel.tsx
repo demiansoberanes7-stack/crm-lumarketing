@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Service = {
   id: string;
@@ -127,7 +128,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
   }
 
   async function remove(service: Service) {
-    if (!confirm(`¿Eliminar el servicio “${service.title}”?`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar el servicio «${service.title}»?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar servicio", tone: "danger" }))) return;
     const response = await fetch(
       `/api/suppliers/${encodeURIComponent(supplierId)}/services/${encodeURIComponent(service.id)}`,
       { method: "DELETE" }

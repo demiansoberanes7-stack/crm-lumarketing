@@ -18,6 +18,7 @@ import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
 import { ContactPicker } from "@/components/contact-picker";
 import { partyFields } from "@/lib/party";
 import { MemberPicker } from "@/components/member-picker";
+import { confirmAction } from "@/components/ui/confirm";
 
 /**
  * El panel de una cita: cada dato se lee y se corrige en el mismo renglón.
@@ -376,9 +377,9 @@ export function BookingDetail({
             variant="ghost"
             className="text-danger-text"
             disabled={busy}
-            onClick={() => {
+            onClick={async () => {
               const item = isBlock ? "bloqueo" : "cita";
-              if (window.confirm(`¿Eliminar definitivamente esta ${item}? Esta acción no se puede deshacer.`)) {
+              if (await confirmAction({ title: `¿Eliminar definitivamente ${isBlock ? "este" : "esta"} ${item}?`, description: "Esta acción no se puede deshacer.", confirmLabel: `Eliminar ${item}`, tone: "danger" })) {
                 void onDelete();
               }
             }}

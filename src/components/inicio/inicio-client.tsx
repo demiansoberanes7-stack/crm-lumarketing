@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/load-error";
 import { cn } from "@/lib/utils";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Mode = "preguntar" | "crear" | "analizar" | "actuar";
 
@@ -31,6 +32,9 @@ type Conversation = { id: string; title: string; updatedAt: string };
 type Source = { key: string; label: string; status: "available" | "empty" | "unavailable" };
 type Message = { id: string; role: "user" | "assistant"; content: string; sources?: Source[] };
 
+/** Solo llenan el campo: nada se consulta ni se crea hasta pulsar Enviar. */
+const SUGERENCIAS = ["¿Qué tareas vencen esta semana?", "¿Qué clientes llevan más tiempo sin respuesta?", "Crear una tarea nueva"];
+
 export function InicioClient({ displayName }: { displayName: string }) {
   const [greeting, setGreeting] = useState("Hola");
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -41,6 +45,7 @@ export function InicioClient({ displayName }: { displayName: string }) {
   const [listFailed, setListFailed] = useState(false);
   const [messagesFailed, setMessagesFailed] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const loadConversations = useCallback(async () => {
     const res = await fetch("/api/copilot/conversations").catch(() => null);
@@ -79,7 +84,7 @@ export function InicioClient({ displayName }: { displayName: string }) {
   }
 
   async function removeConversation(id: string) {
-    if (!confirm("¿Eliminar esta conversación?")) return;
+    if (!(await confirmAction({ title: "¿Eliminar esta conversación?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar", tone: "danger" }))) return;
     await fetch(`/api/copilot/conversations/${id}`, { method: "DELETE" }).catch(() => null);
     if (activeId === id) newConversation();
     void loadConversations();
@@ -169,7 +174,7 @@ export function InicioClient({ displayName }: { displayName: string }) {
                         <MessageCircle className="h-4 w-4 shrink-0 text-text-3" />
                         <span className="truncate">{item.title}</span>
                       </button>
-                      <button type="button" aria-label="Eliminar" className="text-text-3 md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100 hover:text-destructive" onClick={() => void removeConversation(item.id)}>
+                      <button type="button" aria-label={`Eliminar ${item.title}`} className="text-text-3 md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100 hover:text-destructive" onClick={() => void removeConversation(item.id)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </li>
@@ -190,6 +195,13 @@ export function InicioClient({ displayName }: { displayName: string }) {
             ) : messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center">
                 <p className="text-lg font-semibold">¿En qué estás pensando hoy?</p>
+                <div className="mt-4 flex max-w-xl flex-wrap justify-center gap-2">
+                  {SUGERENCIAS.map((texto) => (
+                    <button key={texto} type="button" onClick={() => { setInput(texto); inputRef.current?.focus(); }} className="min-h-9 rounded-full border bg-card px-3 text-[13px] text-text-2 transition-colors hover:border-border-strong hover:text-foreground">
+                      {texto}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="mx-auto max-w-3xl space-y-4">
@@ -207,7 +219,7 @@ export function InicioClient({ displayName }: { displayName: string }) {
 
           <div className="border-t p-3">
             <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="mx-auto flex max-w-3xl items-center gap-2">
-              <Input value={input} onChange={(event) => setInput(event.target.value)} disabled={sending} placeholder="Pregunta, crea o analiza…" className="flex-1" />
+              <Input ref={inputRef} aria-label="Mensaje para el agente" value={input} onChange={(event) => setInput(event.target.value)} disabled={sending} placeholder="Pregunta, crea o analiza…" className="flex-1" />
               <Button type="submit" size="icon" disabled={sending || !input.trim()} aria-label="Enviar"><Send className="h-4 w-4" /></Button>
             </form>
           </div>

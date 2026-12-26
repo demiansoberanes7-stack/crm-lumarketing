@@ -119,6 +119,7 @@ await page.getByRole("button", { name: "Semana", exact: true }).click();
 if ((await cellOf(page).count()) === 0) await page.getByRole("button", { name: "Periodo siguiente" }).click();
 await cellOf(page).click();
 await list.waitFor();
+await rowsOf(list).nth(4).waitFor();
 check("en Semana, el encabezado del día abre la misma lista", (await rowsOf(list).count()) === 5);
 
 const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1, storageState: await context.storageState() });

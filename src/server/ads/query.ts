@@ -2,7 +2,8 @@ import { desc, gte } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getIntegration } from "@/server/integrations";
-import type { MetaCredentials } from "@/server/ads/meta-insights";
+import { countConversations, type MetaCredentials } from "@/server/ads/meta-insights";
+import { getSyncError } from "@/server/ads/sync-status";
 
 /**
  * Lectura y agregación de las insights de campañas persistidas en
@@ -26,6 +27,8 @@ export interface CampaignRow {
   reach: number;
   clicks: number;
   uniqueClicks: number;
+  /** Conversaciones iniciadas desde el anuncio (WhatsApp, Messenger, Instagram). */
+  conversations: number;
   conversions: number;
   conversionValueCents: number;
   videoViews: number;
@@ -46,6 +49,8 @@ export interface AggregatedMetrics {
   reach: number;
   clicks: number;
   uniqueClicks: number;
+  /** Conversaciones iniciadas desde el anuncio (WhatsApp, Messenger, Instagram). */
+  conversations: number;
   conversions: number;
   conversionValueCents: number;
   videoViews: number;
@@ -61,6 +66,7 @@ export interface AggregatedMetrics {
   frequency: number | null; // impressions / reach
   roas: number | null; // conversion_value / spend
   cacCents: number | null; // spend / conversions
+  costPerConversationCents: number | null; // spend / conversations
   // retención de reels
   videoP25Rate: number | null; // p25 / video_views
   videoP50Rate: number | null;
@@ -95,7 +101,7 @@ function round2(n: number): number {
 /** Componentes atómicos (sin razones) que entran a la agregación. */
 type Components = {
   spendCents: number; impressions: number; reach: number; clicks: number;
-  uniqueClicks: number; conversions: number; conversionValueCents: number;
+  uniqueClicks: number; conversations: number; conversions: number; conversionValueCents: number;
   videoViews: number; thruplay: number; videoPlays: number;
   uniqueVideoViews: number; videoPlays2s: number; avgWatchTimeMs: number;
   videoP25: number; videoP50: number; videoP75: number; videoP100: number;
@@ -109,6 +115,7 @@ export function metricsFromComponents(c: Components): AggregatedMetrics {
   const frequency = c.reach > 0 ? c.impressions / c.reach : null;
   const roas = c.spendCents > 0 ? c.conversionValueCents / c.spendCents : null;
   const cacCents = c.conversions > 0 ? c.spendCents / c.conversions : null;
+  const costPerConversationCents = c.conversations > 0 ? Math.round(c.spendCents / c.conversations) : null;
   const videoP25Rate = c.videoViews > 0 ? c.videoP25 / c.videoViews : null;
   const videoP50Rate = c.videoViews > 0 ? c.videoP50 / c.videoViews : null;
   const videoP75Rate = c.videoViews > 0 ? c.videoP75 / c.videoViews : null;
@@ -121,6 +128,7 @@ export function metricsFromComponents(c: Components): AggregatedMetrics {
     frequency: frequency != null ? round2(frequency) : null,
     roas: roas != null ? round2(roas) : null,
     cacCents: cacCents != null ? Math.round(cacCents) : null,
+    costPerConversationCents,
     videoP25Rate: videoP25Rate != null ? round2(videoP25Rate * 100) : null,
     videoP50Rate: videoP50Rate != null ? round2(videoP50Rate * 100) : null,
     videoP75Rate: videoP75Rate != null ? round2(videoP75Rate * 100) : null,
@@ -130,7 +138,7 @@ export function metricsFromComponents(c: Components): AggregatedMetrics {
 
 const EMPTY_COMPONENTS: Components = {
   spendCents: 0, impressions: 0, reach: 0, clicks: 0, uniqueClicks: 0,
-  conversions: 0, conversionValueCents: 0, videoViews: 0, thruplay: 0,
+  conversations: 0, conversions: 0, conversionValueCents: 0, videoViews: 0, thruplay: 0,
   videoPlays: 0, uniqueVideoViews: 0, videoPlays2s: 0, avgWatchTimeMs: 0,
   videoP25: 0, videoP50: 0, videoP75: 0, videoP100: 0,
 };
@@ -145,6 +153,7 @@ function aggregateComponents(rows: CampaignRow[]): AggregatedMetrics {
     sum.reach += r.reach;
     sum.clicks += r.clicks;
     sum.uniqueClicks += r.uniqueClicks;
+    sum.conversations += r.conversations;
     sum.conversions += r.conversions;
     sum.conversionValueCents += r.conversionValueCents;
     sum.videoViews += r.videoViews;
@@ -210,6 +219,7 @@ export async function getMetaCampaigns(
         reach: row.reach,
         clicks: row.clicks,
         uniqueClicks: row.uniqueClicks,
+        conversations: countConversations(row.actions),
         conversions: row.conversions,
         conversionValueCents: row.conversionValueCents,
         videoViews: row.videoViews,
@@ -229,6 +239,7 @@ export async function getMetaCampaigns(
       existing.reach += row.reach;
       existing.clicks += row.clicks;
       existing.uniqueClicks += row.uniqueClicks;
+      existing.conversations += countConversations(row.actions);
       existing.conversions += row.conversions;
       existing.conversionValueCents += row.conversionValueCents;
       existing.videoViews += row.videoViews;
@@ -272,13 +283,18 @@ export async function getMetaCampaigns(
   const totals = aggregateComponents(campaigns);
   const currency = campaigns[0]?.currency ?? "MXN";
 
-  // Estado de la conexión: solo chequeo de credenciales (no un extra call).
+  // Estado de la conexión: credenciales y cómo terminó la última lectura (no
+  // un extra call).
   const integration = await getIntegration(organizationId, "meta_ads");
   const credentials = (integration?.credentials ?? {}) as MetaCredentials;
   const configured = Boolean(credentials.accessToken && credentials.adAccountId);
-  const connection = configured
-    ? { status: "configured" as const }
-    : { status: "disconnected" as const, message: "Conecta Meta Ads en Conexiones para ver tus campañas." };
+  const syncError = configured ? getSyncError(organizationId) : null;
+  let connection: CampaignsResult["connection"] = { status: "configured" };
+  if (!configured) {
+    connection = { status: "disconnected", message: "Conecta Meta Ads en Conexiones para ver tus campañas." };
+  } else if (syncError) {
+    connection = { status: "error", message: syncError };
+  }
 
   return { campaigns, totals, daily, connection, currency };
 }

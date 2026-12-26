@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart3, DollarSign, Eye, MousePointerClick, Users } from "lucide-react";
+import { BarChart3, DollarSign, Eye, MessagesSquare, MousePointerClick, Users } from "lucide-react";
+import { CampaignTable, type CampaignRow } from "./campaign-explorer";
 import { AreaChartCard, HorizontalBarChart, MountainChart } from "./charts";
 import { bucketLabel } from "./series";
 import { Metric, Panel } from "./overview-ui";
@@ -28,11 +29,10 @@ type AnalyticsResponse = {
   googleAds: { status: string; message?: string; metrics: GoogleAdsMetrics | null };
 };
 
-type MetaCampaign = { name: string; spendCents: number; impressions: number; clicks: number; conversions: number };
 type MetaResponse = {
   daily: { date: string; spendCents: number; impressions: number; clicks: number; conversions: number }[];
-  campaigns: MetaCampaign[];
-  totals: { spendCents: number; impressions: number; clicks: number; conversions: number; ctr: number | null; roas: number | null; cpcCents: number | null };
+  campaigns: CampaignRow[];
+  totals: { spendCents: number; impressions: number; clicks: number; conversations: number; costPerConversationCents: number | null; conversions: number; ctr: number | null; roas: number | null; cpcCents: number | null };
   connection: { status: string; message?: string };
   currency: string;
 };
@@ -102,6 +102,8 @@ export function MarketingIntegrationsSection({
   const ga4 = analytics?.ga4 ?? null;
   const googleAds = analytics?.googleAds;
   const metaTotals = meta?.totals;
+  const metaCurrency = meta?.currency ?? "MXN";
+  const metaError = meta?.connection.status === "error" ? meta.connection.message ?? "Meta rechazó la lectura." : null;
 
   return (
     <div className="space-y-4">
@@ -149,10 +151,17 @@ export function MarketingIntegrationsSection({
             <ConnectionNote title="No se pudieron leer Meta Ads" detail="Revisa la conexión y el permiso ads_read." />
           ) : metaTotals && (meta?.campaigns.length ?? 0) > 0 ? (
             <div className="space-y-4">
+              {metaError && (
+                <p role="alert" className="rounded-lg border border-border bg-subtle p-3 text-[12px] text-danger-text">
+                  La última lectura falló; estas cifras pueden estar atrasadas. {metaError}
+                </p>
+              )}
               <div className="grid gap-2 sm:grid-cols-2">
                 <Metric label="Inversión" value={money(metaTotals.spendCents, meta?.currency ?? "MXN")} hint="Meta Ads · período" icon={<DollarSign className="h-4 w-4" />} />
-                <Metric label="Alcance" value={metaTotals.impressions.toLocaleString("es-MX")} hint="impresiones registradas" icon={<Eye className="h-4 w-4" />} />
+                <Metric label="Impresiones" value={metaTotals.impressions.toLocaleString("es-MX")} hint="veces que se mostró un anuncio" icon={<Eye className="h-4 w-4" />} />
                 <Metric label="Clics" value={metaTotals.clicks.toLocaleString("es-MX")} hint={metaTotals.ctr != null ? `CTR ${metaTotals.ctr.toFixed(2)}%` : "CTR no disponible"} icon={<MousePointerClick className="h-4 w-4" />} />
+                <Metric label="Conversaciones iniciadas" value={metaTotals.conversations.toLocaleString("es-MX")} hint="WhatsApp, Messenger e Instagram" icon={<MessagesSquare className="h-4 w-4" />} />
+                <Metric label="Costo por conversación" value={metaTotals.costPerConversationCents != null ? new Intl.NumberFormat("es-MX", { style: "currency", currency: metaCurrency }).format(metaTotals.costPerConversationCents / 100) : "Sin datos"} hint="inversión entre conversaciones" icon={<DollarSign className="h-4 w-4" />} />
                 <Metric label="Resultados" value={metaTotals.conversions.toLocaleString("es-MX")} hint={metaTotals.roas != null ? `ROAS ${metaTotals.roas.toFixed(2)}x` : "ROAS no disponible"} />
               </div>
               <ChartBlock title="Inversión por día">
@@ -181,6 +190,8 @@ export function MarketingIntegrationsSection({
                 />
               </ChartBlock>
             </div>
+          ) : metaError ? (
+            <ConnectionNote title="No se pudieron leer tus campañas" detail={metaError} />
           ) : meta?.connection.status === "configured" ? (
             <ConnectionNote title="Meta Ads configurado, sin campañas con gasto" detail="Los datos aparecerán cuando el sincronizador registre actividad en el período seleccionado." />
           ) : (
@@ -188,6 +199,12 @@ export function MarketingIntegrationsSection({
           )}
         </Panel>
       </div>
+
+      {meta && meta.campaigns.length > 0 && (
+        <Panel title="Campañas de Meta Ads" subtitle="Período seleccionado. El alcance suma las personas de cada día, así que puede repetir a quien lo vio varios días.">
+          <CampaignTable campaigns={meta.campaigns} currency={metaCurrency} />
+        </Panel>
+      )}
 
       <Panel
         title="Google Ads"
