@@ -2,8 +2,7 @@
  * E2E de las fichas que se corrigen tocando el texto, de entrar a otro negocio
  * de la instancia y de borrar registros que ya no sirven.
  *
- * Necesita una base local VACÍA (la primera cuenta opera la instancia),
- * DATABASE_URL y ALLOW_SIGNUP=true. SHOTS=<carpeta> guarda capturas.
+ * Necesita una base local, DATABASE_URL y ALLOW_SIGNUP=true. SHOTS=<carpeta> guarda capturas.
  */
 import { mkdirSync } from "node:fs";
 import postgres from "postgres";
@@ -46,7 +45,9 @@ try {
   const owner = await person(`dueno-${run}@e2e.test`, iphone);
   await owner.must("/api/auth/sign-up/email", "POST", { email: owner.email, password: PASSWORD, name: "Dueño" });
   await owner.call("/api/auth/organization", "POST", { name: `Principal ${run}` });
-  const [{ id: home }] = await sql`select id from organization order by created_at limit 1`;
+  const [{ id: home }] = await sql`select m.organization_id as id from member m join "user" u on u.id = m.user_id where u.email = ${owner.email}`;
+  // El negocio más antiguo opera la instancia: otro recorrido pudo crear cuentas antes.
+  await sql`update organization set created_at = '2001-01-01' where id = ${home}`;
   const page = await owner.context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
