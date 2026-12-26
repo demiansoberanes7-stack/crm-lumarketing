@@ -83,7 +83,7 @@ prospecto o cliente: esa es una regla aparte.
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |
 | Contratos | `/contratos` | Se llenan con la ficha del cliente y salen en PDF o Word. Administración puede cargar hasta 10 contratos propios en Word: los datos van como `{{COMPRADOR}}` y las claves nuevas se piden al hacerlo |
 | Envíos masivos | `/broadcasts` | Campañas por chat y correo. Solo administración |
-| Proveedores | `/suppliers` | Servicios de cada proveedor con costo, ganancia y precio, y su directorio |
+| Proveedores | `/suppliers` | Servicios que se revenden, insumos que se compran por unidad (se enlazan con Insumos) y el directorio. Sus categorías se deciden en Ajustes → Mi panel → Proveedores |
 
 ### Inteligencia y Ajustes
 

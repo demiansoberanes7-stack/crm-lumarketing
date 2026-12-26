@@ -4,6 +4,7 @@ import { newId } from "@/lib/db/ids";
 import type { SessionContext } from "@/lib/auth/session";
 import { requestClientKeyFromHeaders } from "@/lib/http/body";
 import { AUDIT_ACCESS, auditModule, deviceName, type AuditAction, type AuditChange } from "@/lib/audit/catalog";
+import { SETTINGS_LABELS } from "@/config/nav";
 import { diffRows } from "./diff";
 import { auditEnabled } from "./flag";
 import { auditTarget, rowLabel } from "./targets";
@@ -32,7 +33,7 @@ export type AuditEntry = {
 };
 
 /** Consultas con POST, pruebas y avisos de lectura: no son actividad de nadie. */
-const SKIP = /^(events|search|dashboard|notifications(\/|$)|prospects|intel|dev|copilot|lab\/chat|inicio\/command|calendar\/availability|catalog\/(location-from-map-url|public)|admin\/(performance|data-cleanup\/preview)|settings\/notifications\/rules\/preview)|\/(preview|test|parse|audience|proyeccion|typing|read)$/;
+const SKIP = /^(events|search|dashboard|notifications(\/|$)|prospects|intel|dev|copilot|lab\/chat|inicio\/command|calendar\/availability|catalog\/(location-from-map-url|public)|admin\/(performance|data-cleanup\/preview)|settings\/(sessions|notifications\/rules\/preview))|\/(preview|test|parse|audience|proyeccion|typing|read)$/;
 /** Descargas que sacan información del CRM. */
 const EXPORT = /(^|\/)(export|pdf|docx)$/;
 
@@ -125,7 +126,7 @@ export async function beginAudit(session: SessionContext, request: Request | und
           module: team ? "Equipo" : auditModule(first),
           action,
           recordId: team ? null : target?.id ?? (row?.id as string | undefined),
-          recordLabel: team ? "Equipo" : rowLabel(after) ?? rowLabel(before) ?? rowLabel(row) ?? (["settings", "admin", "integrations"].includes(first) ? second : null),
+          recordLabel: team ? "Equipo" : rowLabel(after) ?? rowLabel(before) ?? rowLabel(row) ?? (["settings", "admin", "integrations"].includes(first) ? SETTINGS_LABELS[second] ?? second : null),
           changes,
           detail: keys ? `Campos: ${keys}` : null,
           headers,

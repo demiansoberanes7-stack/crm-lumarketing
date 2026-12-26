@@ -10,8 +10,7 @@ import { ADVISOR_SETTINGS_MODULES, roleCanSee } from "@/config/nav";
 import { getNavPreferences } from "@/server/nav-preferences";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { agendaEnabled } from "@/server/agenda/flag";
-import { touchSession } from "@/server/audit/last-seen";
-import { beginAudit } from "@/server/audit/record";
+import { auditEnabled } from "@/server/audit/flag";
 
 /** Respuesta de error estándar de la API interna (contrato api.md). */
 export function apiError(
@@ -40,6 +39,13 @@ function requestOperation(args: unknown[]): string | undefined {
   }
 }
 
+/** Se carga solo con el registro de actividad encendido. */
+async function startAudit(session: SessionContext, request: Request | undefined) {
+  const [{ beginAudit }, { touchSession }] = await Promise.all([import("@/server/audit/record"), import("@/server/audit/last-seen")]);
+  touchSession();
+  return beginAudit(session, request);
+}
+
 /**
  * Envuelve un route handler autenticado: resuelve la sesión (401 si no hay),
  * captura errores no controlados (500 sin stack) y deja pasar Response.
@@ -64,8 +70,7 @@ export function withAuth<Args extends unknown[]>(
     return withDiagnosticCorrelation(async (correlationId) => {
       let status = 500;
       try {
-        touchSession();
-        const audit = await beginAudit(session, requestOf(args));
+        const audit = auditEnabled() ? await startAudit(session, requestOf(args)) : null;
         const response = await handler(session, ...args);
         audit?.(response);
         status = response.status;
