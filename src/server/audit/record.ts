@@ -86,6 +86,7 @@ async function createdRow(response: Response): Promise<Row | null> {
 const actionOf = (method: string, path: string, after: Row | null, before: Row | null): AuditAction => {
   if (EXPORT.test(path)) return "descargar";
   if (/\/(send|start)$/.test(path) || /^conversations\/[^/]+\/messages/.test(path)) return "enviar";
+  if (/^projects\/[^/]+\/control$/.test(path)) return "cambiar";
   if (method === "DELETE") return after ? "archivar" : "eliminar";
   if (before && after && "archivedAt" in after && Boolean(before.archivedAt) !== Boolean(after.archivedAt)) return after.archivedAt ? "archivar" : "recuperar";
   return method === "POST" && !before ? "crear" : "cambiar";

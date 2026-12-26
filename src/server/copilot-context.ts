@@ -5,6 +5,8 @@ import { and, asc, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 import { enabledCopilotDataSources, COPILOT_DATA_SOURCES, type CopilotDataSource } from "@/lib/copilot-config";
 import { selectKnowledge } from "@/lib/copilot-knowledge";
 import { readKnowledge } from "@/server/copilot-knowledge";
+import { exactAnswers } from "@/server/copilot-queries";
+import { featureOn } from "@/server/features";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { queryDashboard } from "@/server/dashboard/query";
@@ -92,6 +94,11 @@ export async function buildCopilotContext(
       sources.push({ key, label: definition.label, status: "unavailable", asOf: now.toISOString() });
       parts.push(`FUENTE: ${definition.label}\nESTADO: no disponible; no uses ni infieras datos de esta fuente.`);
     }
+  }
+
+  if (featureOn("copiloto")) {
+    const exact = await exactAnswers(organizationId, advisorId, question).catch(() => "");
+    if (exact) parts.push(`CIFRAS EXACTAS (calculadas ahora para esta pregunta; valen más que los listados de abajo, que solo traen lo más reciente):\n${exact}`);
   }
 
   await collect("metrics", async () => {

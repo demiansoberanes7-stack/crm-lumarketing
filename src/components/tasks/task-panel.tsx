@@ -12,6 +12,7 @@ import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { TASK_STATES } from "@/lib/project-contract";
+import { TaskControl } from "@/components/projects/project-control";
 import { taskRequest } from "./api";
 
 function localDateTimeValue(value: string | null | undefined): string {
@@ -237,6 +238,7 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
           </>}
         </EditableField>
       </div>
+      <TaskControl task={task} />
       <p className="text-xs tabular-nums text-text-2">Creada: {date(task.createdAt)}<br />Última actualización: {date(task.updatedAt)}</p>
       <div className="flex flex-wrap items-center gap-2 border-t pt-3">
         <Button size="sm" variant="outline" disabled={busy} onClick={() => void finish()}>

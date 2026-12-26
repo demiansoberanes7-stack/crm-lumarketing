@@ -24,7 +24,11 @@ const taskScheduleCheck = (value: { startAt?: string | null; endAt?: string | nu
   }
 };
 export const createTaskSchema = z.object(taskFields).strict().superRefine(taskScheduleCheck);
-export const updateTaskSchema = z.object(taskFields).partial().extend({ archived: z.boolean().optional() }).superRefine(taskScheduleCheck).refine((v) => Object.keys(v).length > 0, "Indica al menos un cambio");
+export const updateTaskSchema = z.object(taskFields).partial().extend({
+  archived: z.boolean().optional(),
+  /** Terminar aunque falten tareas previas: solo administración. */
+  ignoreBlocked: z.boolean().optional(),
+}).superRefine(taskScheduleCheck).refine((v) => Object.keys(v).length > 0, "Indica al menos un cambio");
 
 /** Productos / servicios del expediente (los que imprime el PDF). */
 export const itemFields = {

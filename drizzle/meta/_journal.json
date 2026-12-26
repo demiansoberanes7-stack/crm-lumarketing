@@ -1121,6 +1121,20 @@
       "when": 1798700000026,
       "tag": "0169_notification_dismissed",
       "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1798700000027,
+      "tag": "0170_project_control",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1798700000028,
+      "tag": "0171_ai_usage",
+      "breakpoints": true
     }
   ]
 }

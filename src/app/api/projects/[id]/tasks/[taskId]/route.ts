@@ -1,5 +1,6 @@
 import { withOwnRecord } from "@/server/auth/advisor-scope";
-import { parseBody } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import { updateTaskSchema } from "@/lib/project-contract";
 import { updateTask, deleteTask } from "@/server/projects/tasks";
 import { partyError } from "@/server/party";
@@ -9,6 +10,7 @@ export const PATCH = withOwnRecord("project", "Proyecto no encontrado", async (s
   const { id, taskId } = await params;
   const body = await parseBody(req, updateTaskSchema);
   if (!body.ok) return body.response;
+  if (body.data.ignoreBlocked && !canManageTeam(session.role)) return apiError(403, "forbidden", "Solo administración puede terminar una tarea que espera a otra.");
   const invalid = await partyError(session, body.data);
   if (invalid) return invalid;
   try {

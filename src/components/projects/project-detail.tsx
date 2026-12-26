@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProjectRecordFields } from "./project-record-fields";
 import { TaskForm, TaskRow, type Task, type TaskStep } from "@/components/tasks/task-panel";
 import { ProjectTaskBoard } from "./project-task-board";
+import { ProjectControlCards, ProjectControlProvider } from "./project-control";
 import { ProjectQuotesCard } from "./project-quotes-card";
 import { type CrmMember } from "@/components/member-picker";
 import { taskRequest } from "@/components/tasks/api";
@@ -139,7 +140,7 @@ export function ProjectDetail({
   const dateFmt = (v: string | null) => (v ? new Date(v).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "—");
   const taskSteps: TaskStep[] = steps.map((step) => ({ key: step.key, label: step.label }));
 
-  return <div className="flex h-full flex-col overflow-y-auto">
+  return <ProjectControlProvider projectId={projectId} tasks={tasks} onChanged={() => void refetch()}><div className="flex h-full flex-col overflow-y-auto">
     <header className="space-y-3 border-b px-4 py-3 sm:px-6">
       {/* Las etiquetas van en el renglón del código, no junto al título: a su
           lado le dejaban una columna de una palabra por línea en el teléfono. */}
@@ -202,6 +203,8 @@ export function ProjectDetail({
         {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
       </CardContent></Card>
 
+      <ProjectControlCards />
+
       {/* 3. Creador de etapas del proyecto */}
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
@@ -261,5 +264,5 @@ export function ProjectDetail({
       {/* 8. Cotizaciones anidadas */}
       <ProjectQuotesCard projectId={projectId} canLink={tasks.length > 0} />
     </div>
-  </div>;
+  </div></ProjectControlProvider>;
 }

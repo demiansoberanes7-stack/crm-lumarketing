@@ -304,7 +304,7 @@ async function act(organizationId: string, viewer: CopilotViewer, message: strin
   const result = await chatJson(
     actSchema,
     [{ role: "system", content: system }, { role: "user", content: message }],
-    { timeoutMs: 20_000, organizationId }
+    { timeoutMs: 20_000, organizationId, source: "inicio" }
   );
   const intent = result.ok ? result.data : fallbackActIntent(message);
   if (!intent) return { response: "No entendí qué cambio quieres hacer. Ejemplo: «mueve a Juan a Interesado»." };
@@ -440,7 +440,7 @@ async function ask(organizationId: string, viewer: CopilotViewer, message: strin
     `DATOS: ${context.text || "(sin datos)"}`,
   ].join("\n");
   const messages: ChatMessage[] = [{ role: "system", content: system }, { role: "user", content: message }];
-  const result = await chatJson(askSchema, messages, { timeoutMs: 30_000, organizationId });
+  const result = await chatJson(askSchema, messages, { timeoutMs: 30_000, organizationId, source: "inicio" });
   if (result.ok) return { response: result.data.response };
   if (result.error === "not_configured") {
     return { response: "Configura la clave de IA en Ajustes → Agente para poder responder." };
@@ -461,7 +461,7 @@ async function create(organizationId: string, viewer: CopilotViewer, message: st
   const result = await chatJson(
     createSchema,
     [{ role: "system", content: system }, { role: "user", content: message }],
-    { timeoutMs: 20_000, organizationId }
+    { timeoutMs: 20_000, organizationId, source: "inicio" }
   );
   const extraido = result.ok ? result.data : fallbackCreateIntent(message);
   if (!extraido) return { response: "No entendí qué quieres crear. Escribe, por ejemplo, «crear contacto Juan Pérez»." };

@@ -46,7 +46,7 @@ export async function judgeCase(input: {
       { role: "system", content: system },
       { role: "user", content: user },
     ],
-    { judge: true, organizationId: input.organizationId }
+    { judge: true, organizationId: input.organizationId, source: "laboratorio" }
   );
   if (!result.ok) {
     // Diagnóstico operativo: el caso queda visible como judge_failed y aquí
