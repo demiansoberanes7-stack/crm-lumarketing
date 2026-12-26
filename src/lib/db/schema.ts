@@ -4994,7 +4994,7 @@ export const notificationGroupMember = pgTable(
   (t) => [primaryKey({ name: "notification_group_member_pk", columns: [t.groupId, t.userId] })]
 );
 
-/** Control de proyectos (migración 0169). */
+/** Control de proyectos (migración 0170). */
 export const projectSubtask = pgTable("project_subtask", {
   id: varchar("id", { length: 255 }).primaryKey(),
   organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
