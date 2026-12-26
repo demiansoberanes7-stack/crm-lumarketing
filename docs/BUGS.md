@@ -35,8 +35,7 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 
 | Propuesta | Qué trae |
 | --- | --- |
-| [73](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/73) | Centro de notificaciones. Trae la migración 0166 y espera la decisión del dueño |
-| [69](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/69) | Formularios de vidrio y menú lateral. Ya llegó a `main` con la 74; se puede cerrar tras confirmarlo |
+| [73](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/73) | Centro de notificaciones. Trae la migración 0166 y espera a que haya un respaldo externo verificado |
 
 ## Sin prueba real
 
