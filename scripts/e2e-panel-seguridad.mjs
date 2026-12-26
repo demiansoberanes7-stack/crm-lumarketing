@@ -86,7 +86,7 @@ try {
 
   mode = "limpia";
   await panel.getByRole("button", { name: "Revisar ahora" }).tap();
-  await panel.getByText("Sin vulnerabilidades conocidas").waitFor();
+  await panel.getByText("Sin avisos en osv.dev").waitFor();
   const { findings, scans } = await (await operator.context.request.get("/api/admin/security")).json();
   check("lo arreglado queda en el historial como resuelto", findings.length === 1 && Boolean(findings[0].resolvedAt) && scans.length === 2 && scans[0].resolved === 1, { findings, scans });
 
