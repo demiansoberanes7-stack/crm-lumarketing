@@ -84,6 +84,10 @@ export async function register(): Promise<void> {
     const { startRateLimitPurge } = await import("./lib/rate-limit");
     await start("limpieza de contadores de límite", startRateLimitPurge);
     const { featureOn } = await import("./server/features");
+    if (featureOn("reportes")) {
+      const { startReportsWorker } = await import("./server/reports");
+      await start("reportes por correo", startReportsWorker);
+    }
     if (featureOn("salud")) {
       const { startHealthWorker } = await import("./server/client-health");
       await start("salud de clientes", startHealthWorker);
