@@ -137,6 +137,8 @@ jobs:
       ALLOW_SIGNUP: "true"
       AGENDA: "on"
       MEDIA_DIR: /tmp/crm-media
+      # Apagada por defecto; aquí se enciende para el recorrido de caídas.
+      DEVICE_CACHE: "on"
       # Deja en cero el tope de altas de esta base entre un recorrido y otro.
       RECORRIDO: bash scripts/ci-recorrido.sh
       # Notas de voz encendidas contra los simuladores de scripts/e2e-voz.mjs.
