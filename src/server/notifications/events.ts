@@ -92,6 +92,7 @@ export function eventFromWebhook(event: string, payload: Payload): Pick<EventInp
     case "lead.amount_changed":
     case "lead.priority_changed":
       return { type: event, subject: subjectOf("contact", payload.contactId), data: payload };
+    case "quote.sent":
     case "quote.accepted":
     case "quote.rejected":
       return { type: event, subject: subjectOf("quote", payload.quoteId) };
