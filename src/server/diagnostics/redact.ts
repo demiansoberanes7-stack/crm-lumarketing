@@ -1,8 +1,12 @@
 /** Diagnostics accept only operational metadata, never provider bodies or user content. */
 const allowed = new Set([
   "httpStatus", "status", "operation", "provider", "requestId", "durationMs", "state",
+  "agentTurnId", "sourceMessageId", "inboundWebhookId", "eventType",
   "taskId", "webhookId", "deliveryId", "accountId", "conversationId", "event", "attempts",
 ]);
+
+/** «GET /api/contacts/ct_123»: método y ruta, sin parámetros. */
+const operationPath = /^[A-Z]{3,7} \/[a-zA-Z0-9_.:@/[\]%~-]{0,200}$/;
 
 const sensitiveValue = /((?:access[_-]?token|refresh[_-]?token|client[_-]?secret|api[_-]?key|token|password|authorization)(\s*[:=]\s*))(?:"[^"]*"|'[^']*'|[^\s,;&]+)/gi;
 const metaToken = /\b(?:EAAB|EAAG|EAAI|EAAA)[A-Za-z0-9]{20,}\b/g;
@@ -32,6 +36,11 @@ export function diagnosticMetadata(input: Record<string, unknown> = {}) {
       continue;
     }
     if (!allowed.has(key)) continue;
+    // Con espacio, la regla general la descartaba y ningún error decía dónde ocurrió.
+    if (key === "operation" && typeof value === "string" && operationPath.test(value)) {
+      result[key] = value;
+      continue;
+    }
     if (typeof value === "number" && Number.isFinite(value)) result[key] = value;
     if (typeof value === "boolean") result[key] = value;
     if (typeof value === "string" && /^[a-zA-Z0-9_.:@/-]{1,160}$/.test(value)) result[key] = value;

@@ -3,8 +3,9 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Download, Handshake, Plus, X } from "lucide-react";
+import { Download, Handshake, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -142,7 +143,7 @@ export function OffersClient() {
         module="Comercial · Negociación"
         title="Ofertas"
         description="Vincula propiedades, clientes y asesores; registra cada propuesta y contraoferta."
-        actions={<Button onClick={() => setShowCreate(true)} disabled={!properties.length}><Plus className="mr-1 h-4 w-4" />Nueva oferta</Button>}
+        actions={<AddButton onClick={() => setShowCreate(true)} disabled={!properties.length}>Agregar oferta</AddButton>}
       />
       <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
         <ModuleSearch
@@ -187,7 +188,7 @@ export function OffersClient() {
           query.trim() ? (
             <EmptyState icon={Handshake} title={`Ninguna oferta coincide con «${query.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
           ) : properties.length ? (
-            <EmptyState icon={Handshake} title="Sin ofertas" description="Selecciona un cliente y una propiedad para iniciar una negociación." action={<Button size="sm" onClick={() => setShowCreate(true)}>Crear oferta</Button>} />
+            <EmptyState icon={Handshake} title="Sin ofertas" description="Selecciona un cliente y una propiedad para iniciar una negociación." action={<AddButton onClick={() => setShowCreate(true)}>Agregar oferta</AddButton>} />
           ) : (
             <EmptyState icon={Handshake} title="Sin ofertas" description="Una oferta se hace sobre una propiedad. Registra la primera en Inventario para empezar." action={<Link href="/catalog" className="inline-flex h-9 items-center rounded-lg border border-border-strong px-3 text-[13px] font-semibold hover:border-foreground">Ir a Inventario</Link>} />
           )
@@ -235,9 +236,9 @@ function CreateOfferDialog({ properties, members, onClose, onCreated }: {
 
   return (
     <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
-      <form onSubmit={(event) => void submit(event)} onClick={(event) => event.stopPropagation()} className="sheet my-auto max-h-[88dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-pop" role="dialog" aria-modal="true" aria-label="Nueva oferta">
+      <form onSubmit={(event) => void submit(event)} onClick={(event) => event.stopPropagation()} className="sheet my-auto max-h-[88dvh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl border bg-card p-5 shadow-pop" role="dialog" aria-modal="true" aria-label="Agregar oferta">
         <div className="sheet-head flex items-start justify-between gap-3">
-          <div><h2 className="text-lg font-semibold">Nueva oferta</h2><p className="text-sm text-muted-foreground">El precio publicado se registra automáticamente como oferta inicial.</p></div>
+          <div><h2 className="text-lg font-semibold">Agregar oferta</h2><p className="text-sm text-muted-foreground">El precio publicado se registra automáticamente como oferta inicial.</p></div>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Cerrar"><X className="h-4 w-4" /></Button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -268,7 +269,7 @@ function CreateOfferDialog({ properties, members, onClose, onCreated }: {
         {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
         <div className="sheet-foot flex justify-end gap-2 border-t pt-4">
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
-          <Button type="submit" disabled={!contactId || !propertyId || busy}>{busy ? "Guardando…" : "Crear oferta"}</Button>
+          <Button type="submit" disabled={!contactId || !propertyId || busy}>{busy ? "Guardando…" : "Guardar oferta"}</Button>
         </div>
       </form>
     </div>

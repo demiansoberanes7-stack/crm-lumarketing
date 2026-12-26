@@ -82,7 +82,6 @@ describe("Riqueza de fichas y consistencia visual", () => {
 
   it("Alta de citas tiene una acción explícita", () => {
     const form = leer("src/components/agenda/agenda-form.tsx");
-    expect(form).toContain('"Crear cita"');
-    expect(form).toContain('"Crear bloqueo"');
+    expect(form).toContain("`Guardar ${");
   });
 });

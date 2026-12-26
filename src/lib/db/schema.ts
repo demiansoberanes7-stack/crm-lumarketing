@@ -1,6 +1,7 @@
 import type { ContractData } from "@/lib/contract-client-data";
 import type { FreeFlyer } from "@/lib/flyer/free";
 import type { SpreadsheetContent, SpreadsheetVisibility } from "@/lib/spreadsheet/model";
+import type { NotificationSchedule, Priority, RuleCondition, RuleRecipients, Scope } from "@/lib/notifications/catalog";
 import type { FlyerEdits, FlyerStyle } from "@/lib/flyer/model";
 import { eq, sql } from "drizzle-orm";
 import type { SiteSettings } from "@/lib/global-channel/settings";
@@ -2957,6 +2958,11 @@ export const supplierService = pgTable(
     description: text("description"),
     costCents: money("cost_cents").notNull().default(0),
     profitPercentBps: integer("profit_percent_bps").notNull().default(0),
+    /** `servicio` se revende con ganancia; `insumo` se compra por unidad y se consume. */
+    kind: varchar("kind", { length: 16 }).$type<"servicio" | "insumo">().notNull().default("servicio"),
+    unit: varchar("unit", { length: 16 }),
+    /** Insumo del módulo Insumos que surte; sin llave foránea (ver la migración 0167). */
+    materialId: varchar("material_id", { length: 255 }),
     currency: varchar("currency", { length: 10 }).notNull().default("MXN"),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -4751,4 +4757,208 @@ export const saasBackupJob = pgTable(
     uniqueIndex("saas_backup_job_active_uq").on(t.activeKey).where(sql`${t.activeKey} IS NOT NULL`),
     index("saas_backup_job_queue_idx").on(t.status, t.createdAt),
   ]
+);
+
+/* ============================================================
+ * Centro de notificaciones (0166, specs/025)
+ *
+ * `scope = 'plataforma'` son los avisos de toda la instancia: viven en el
+ * negocio principal y solo los ve el dueño de la instancia, nunca sus
+ * administradores. Toda lectura debe filtrar por `scope`.
+ * ============================================================ */
+
+const orgRef = () => varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" });
+const scopeColumn = () => varchar("scope", { length: 12 }).$type<Scope>().notNull().default("empresa");
+
+export const alertRule = pgTable(
+  "alert_rule",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: orgRef(),
+    scope: scopeColumn(),
+    /** Regla que trae el CRM. Se puede apagar y ajustar, no borrar. */
+    systemKey: varchar("system_key", { length: 60 }),
+    name: varchar("name", { length: 120 }).notNull(),
+    description: varchar("description", { length: 500 }),
+    eventType: varchar("event_type", { length: 60 }).notNull(),
+    match: varchar("match", { length: 3 }).$type<"all" | "any">().notNull().default("all"),
+    conditions: jsonb("conditions").$type<RuleCondition[]>().notNull().default([]),
+    /** Solo eventos que se revisan por tiempo («sin respuesta 15 minutos»). */
+    thresholdMinutes: integer("threshold_minutes"),
+    minCount: integer("min_count").notNull().default(1),
+    windowMinutes: integer("window_minutes"),
+    priority: varchar("priority", { length: 12 }).$type<Priority>().notNull(),
+    recipients: jsonb("recipients").$type<RuleRecipients>().notNull(),
+    schedule: jsonb("schedule").$type<NotificationSchedule>(),
+    cooldownMinutes: integer("cooldown_minutes").notNull().default(30),
+    maxPerDay: integer("max_per_day").notNull().default(20),
+    active: boolean("active").notNull().default(true),
+    createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    updatedBy: varchar("updated_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("alert_rule_org_system_uq").on(t.organizationId, t.systemKey),
+    index("alert_rule_org_event_idx").on(t.organizationId, t.eventType),
+    check("alert_rule_scope_check", sql`${t.scope} in ('empresa', 'plataforma')`),
+    check("alert_rule_match_check", sql`${t.match} in ('all', 'any')`),
+    check("alert_rule_priority_check", sql`${t.priority} in ('informativa', 'baja', 'media', 'alta', 'critica')`),
+  ]
+);
+
+/** Último aviso de una regla sobre un mismo registro: sostiene la espera entre avisos. */
+export const alertRuleState = pgTable(
+  "alert_rule_state",
+  {
+    ruleId: varchar("rule_id", { length: 255 }).notNull().references(() => alertRule.id, { onDelete: "cascade" }),
+    subjectKey: varchar("subject_key", { length: 255 }).notNull(),
+    organizationId: orgRef(),
+    lastNotifiedAt: timestamp("last_notified_at"),
+    suppressed: integer("suppressed").notNull().default(0),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ name: "alert_rule_state_pk", columns: [t.ruleId, t.subjectKey] })]
+);
+
+/** Registro durable de eventos y cola del motor de reglas. */
+export const appEvent = pgTable(
+  "app_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: orgRef(),
+    scope: scopeColumn(),
+    type: varchar("type", { length: 60 }).notNull(),
+    category: varchar("category", { length: 20 }).notNull(),
+    severity: varchar("severity", { length: 12 }).$type<Priority>().notNull().default("informativa"),
+    sensitivity: varchar("sensitivity", { length: 12 }).$type<"normal" | "restringida">().notNull().default("normal"),
+    subjectType: varchar("subject_type", { length: 30 }),
+    subjectId: varchar("subject_id", { length: 255 }),
+    actorUserId: varchar("actor_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    /** Eventos por tiempo: la única regla a la que pertenecen. */
+    ruleId: varchar("rule_id", { length: 255 }).references(() => alertRule.id, { onDelete: "cascade" }),
+    /** Lista cerrada de datos: nunca textos de mensajes, contraseñas ni claves. */
+    data: jsonb("data").$type<Record<string, string | number | boolean | null>>().notNull().default({}),
+    correlationId: varchar("correlation_id", { length: 255 }),
+    dedupeKey: varchar("dedupe_key", { length: 255 }),
+    status: varchar("status", { length: 12 }).$type<"pending" | "processed" | "failed">().notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    runAt: timestamp("run_at").notNull().defaultNow(),
+    lastError: varchar("last_error", { length: 500 }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    processedAt: timestamp("processed_at"),
+  },
+  (t) => [
+    uniqueIndex("app_event_dedupe_uq").on(t.organizationId, t.dedupeKey),
+    index("app_event_pending_idx").on(t.runAt).where(sql`${t.status} = 'pending'`),
+    index("app_event_org_type_idx").on(t.organizationId, t.type, t.createdAt),
+    index("app_event_created_idx").on(t.createdAt),
+    check("app_event_scope_check", sql`${t.scope} in ('empresa', 'plataforma')`),
+    check("app_event_status_check", sql`${t.status} in ('pending', 'processed', 'failed')`),
+  ]
+);
+
+/** Aviso de una persona. No se muestra hasta que su entrega pone `delivered_at`. */
+export const notification = pgTable(
+  "notification",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: orgRef(),
+    scope: scopeColumn(),
+    userId: varchar("user_id", { length: 255 }).notNull().references(() => user.id, { onDelete: "cascade" }),
+    ruleId: varchar("rule_id", { length: 255 }).references(() => alertRule.id, { onDelete: "set null" }),
+    /** Sin FK: el aviso vive más que el evento que lo produjo. */
+    eventId: varchar("event_id", { length: 255 }).notNull(),
+    eventType: varchar("event_type", { length: 60 }).notNull(),
+    module: varchar("module", { length: 30 }).notNull(),
+    priority: varchar("priority", { length: 12 }).$type<Priority>().notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    body: varchar("body", { length: 500 }),
+    href: varchar("href", { length: 300 }),
+    subjectType: varchar("subject_type", { length: 30 }),
+    subjectId: varchar("subject_id", { length: 255 }),
+    /** El título lleva el nombre del cliente: si se borra el contacto, se va el aviso. */
+    contactId: varchar("contact_id", { length: 255 }).references(() => contact.id, { onDelete: "cascade" }),
+    occurrences: integer("occurrences").notNull().default(1),
+    deliveredAt: timestamp("delivered_at"),
+    readAt: timestamp("read_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("notification_event_rule_user_uq").on(t.eventId, t.ruleId, t.userId),
+    index("notification_user_idx").on(t.userId, t.organizationId, t.deliveredAt),
+    index("notification_org_idx").on(t.organizationId, t.createdAt),
+    index("notification_contact_idx").on(t.contactId),
+    check("notification_scope_check", sql`${t.scope} in ('empresa', 'plataforma')`),
+    check("notification_priority_check", sql`${t.priority} in ('informativa', 'baja', 'media', 'alta', 'critica')`),
+  ]
+);
+
+/** Cola e historial de envíos, uno por canal. */
+export const notificationDelivery = pgTable(
+  "notification_delivery",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: orgRef(),
+    notificationId: varchar("notification_id", { length: 255 }).notNull().references(() => notification.id, { onDelete: "cascade" }),
+    channel: varchar("channel", { length: 20 }).notNull(),
+    status: varchar("status", { length: 12 })
+      .$type<"PENDING" | "PROCESSING" | "SENT" | "FAILED" | "RETRYING" | "CANCELLED">()
+      .notNull()
+      .default("PENDING"),
+    attempts: integer("attempts").notNull().default(0),
+    /** También es el vencimiento del turno mientras está en PROCESSING. */
+    nextAttemptAt: timestamp("next_attempt_at").notNull().defaultNow(),
+    lastError: varchar("last_error", { length: 500 }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    sentAt: timestamp("sent_at"),
+  },
+  (t) => [
+    uniqueIndex("notification_delivery_channel_uq").on(t.notificationId, t.channel),
+    index("notification_delivery_due_idx").on(t.nextAttemptAt).where(sql`${t.status} in ('PENDING', 'PROCESSING', 'RETRYING')`),
+    index("notification_delivery_org_idx").on(t.organizationId, t.createdAt),
+    check("notification_delivery_status_check", sql`${t.status} in ('PENDING', 'PROCESSING', 'SENT', 'FAILED', 'RETRYING', 'CANCELLED')`),
+  ]
+);
+
+export const notificationPreference = pgTable(
+  "notification_preference",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: orgRef(),
+    userId: varchar("user_id", { length: 255 }).notNull().references(() => user.id, { onDelete: "cascade" }),
+    minPriority: varchar("min_priority", { length: 12 }).$type<Priority>().notNull().default("informativa"),
+    mutedModules: jsonb("muted_modules").$type<string[]>().notNull().default([]),
+    /** Horario en que quiere recibir avisos; null = a cualquier hora. */
+    schedule: jsonb("schedule").$type<NotificationSchedule>(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("notification_preference_user_uq").on(t.organizationId, t.userId)]
+);
+
+export const notificationGroup = pgTable(
+  "notification_group",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: orgRef(),
+    systemKey: varchar("system_key", { length: 40 }),
+    name: varchar("name", { length: 80 }).notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("notification_group_org_name_uq").on(t.organizationId, t.name),
+    uniqueIndex("notification_group_org_system_uq").on(t.organizationId, t.systemKey),
+  ]
+);
+
+export const notificationGroupMember = pgTable(
+  "notification_group_member",
+  {
+    groupId: varchar("group_id", { length: 255 }).notNull().references(() => notificationGroup.id, { onDelete: "cascade" }),
+    userId: varchar("user_id", { length: 255 }).notNull().references(() => user.id, { onDelete: "cascade" }),
+    organizationId: orgRef(),
+  },
+  (t) => [primaryKey({ name: "notification_group_member_pk", columns: [t.groupId, t.userId] })]
 );

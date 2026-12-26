@@ -10,7 +10,6 @@ import {
   Phone,
   Upload,
   UserCheck,
-  UserPlus,
   X,
   DollarSign,
 } from "lucide-react";
@@ -28,6 +27,7 @@ import { ContactAvatar } from "@/components/avatar";
 import { MemberPicker } from "@/components/member-picker";
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
 import { patchRecord } from "@/components/ui/inline-field";
@@ -235,10 +235,7 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
         title={copy.title}
         actions={
           <>
-            <Button size="sm" onClick={() => setCreando(true)}>
-              <UserPlus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nuevo {copy.singular}
-            </Button>
+            <AddButton onClick={() => setCreando(true)}>Agregar {copy.singular}</AddButton>
             {isAdmin && (
               <>
                 <Button size="sm" variant="outline" title="Importar" onClick={() => setImportando(true)}>
@@ -313,7 +310,7 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
           query.trim() ? (
             <EmptyState icon={Users} title="Sin resultados" description={`Nadie coincide con «${query.trim()}» entre los ${copy.plural}.`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
           ) : (
-            <EmptyState icon={Users} title={`Aún no hay ${copy.plural}`} description={copy.empty} />
+            <EmptyState icon={Users} title={`Aún no hay ${copy.plural}`} description={copy.empty} action={<AddButton onClick={() => setCreando(true)}>Agregar {copy.singular}</AddButton>} />
           )
         ) : (
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

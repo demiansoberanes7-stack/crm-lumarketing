@@ -1,3 +1,4 @@
+import { recordEvent } from "@/server/notifications/events";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
@@ -67,6 +68,13 @@ export async function POST(req: Request) {
     publish(organizationId, {
       type: "conversation.updated",
       data: { conversation: { id: conv.id } },
+    });
+    void recordEvent({
+      organizationId,
+      type: "conversation.handoff",
+      subject: { type: "conversation", id: conv.id },
+      data: { reason: toHandoffReason(body.data.reason) },
+      actorUserId: null,
     });
   }
   return Response.json({ ok: true });

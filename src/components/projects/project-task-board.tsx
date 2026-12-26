@@ -279,7 +279,7 @@ export function ProjectTaskBoard({ projectId, steps, tasks, members, focusTaskId
           <div className="flex items-center justify-between gap-3 border-t pt-3">
             <span className="min-w-0 text-xs text-muted-foreground">{tasks.length} {tasks.length === 1 ? "tarea" : "tareas"} en el proyecto</span>
             <a href="#nueva-tarea" className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-fg">
-              <Plus className="h-3.5 w-3.5" /> Nueva tarea
+              <Plus className="h-3.5 w-3.5" /> Agregar tarea
             </a>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { recordEvent } from "@/server/notifications/events";
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -342,6 +343,14 @@ async function processExecution(execution: Execution): Promise<void> {
       })
       .where(eq(schema.automationExecution.id, execution.id));
     console.error(`[automations] Seguimiento ${execution.id} falló:`, message);
+    if (!retry) {
+      void recordEvent({
+        organizationId: execution.organizationId,
+        type: "automation.failed",
+        subject: { type: "conversation", id: execution.conversationId },
+        actorUserId: null,
+      });
+    }
   }
 }
 

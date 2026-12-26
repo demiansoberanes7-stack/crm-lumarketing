@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { AddButton } from "@/components/ui/add-button";
+import { Button } from "@/components/ui/button";
 import { PhoneOptions } from "@/components/phone-options";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +16,7 @@ import { cn } from "@/lib/utils";
  * necesitan (pestañas, filtros), para no volver a duplicar el borde.
  *
  * En el teléfono las acciones se guardan detrás de «Opciones» (`PhoneOptions`).
+ * Si la pantalla solo tiene un botón, ese botón ocupa su lugar.
  */
 export function PageHeader({
   module,
@@ -40,6 +43,7 @@ export function PageHeader({
   /** Hay un filtro puesto que en el teléfono no se ve. */
   phoneActive?: boolean;
 }) {
+  const lone = !phoneExtras && isValidElement(actions) && (actions.type === AddButton || actions.type === Button);
   const stowed = phoneExtras ?? Boolean(actions);
   return (
     <header
@@ -67,8 +71,8 @@ export function PageHeader({
             <div data-phone-extra={stowed ? "" : undefined} className="mt-1 max-w-3xl text-[13px] leading-relaxed text-text-2">{description}</div>
           ) : null}
         </div>
-        {stowed ? <PhoneOptions active={phoneActive} /> : null}
-        {actions ? <div data-phone-extra={stowed ? "close" : undefined} className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">{actions}</div> : null}
+        {stowed && !lone ? <PhoneOptions active={phoneActive} /> : null}
+        {actions ? <div data-phone-extra={stowed && !lone ? "close" : undefined} className={cn("flex min-w-0 flex-wrap items-center gap-2 sm:w-auto", lone ? "max-md:[&>button]:h-11 max-md:[&>button]:text-sm" : "w-full")}>{actions}</div> : null}
       </div>
       {children}
     </header>

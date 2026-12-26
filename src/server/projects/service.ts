@@ -4,6 +4,7 @@
  * Avance por etapas completadas; 100% solo al terminar la última etapa,
  * reporte integral por proyecto, relación con contactos/conversaciones/cotizaciones.
  */
+import { recordEvent } from "@/server/notifications/events";
 import { eq, and, desc, sql, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -397,6 +398,7 @@ export async function createTask(
   });
 
   await syncTaskById(organizationId, id);
+  if (assigneeId) void recordEvent({ organizationId, type: "task.assigned", subject: { type: "task", id } });
   return id;
 }
 

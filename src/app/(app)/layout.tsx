@@ -5,6 +5,7 @@ import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { notificationsEnabled } from "@/server/notifications/flag";
 import { getNavPreferences } from "@/server/nav-preferences";
 import { EMPTY_NAV_PREFERENCES } from "@/config/nav";
 import { deviceCacheEnabled } from "@/server/device-cache";
@@ -42,6 +43,7 @@ export default async function AppLayout({
       theme={theme}
       commit={resolveBuildCommit()}
       agenda={agendaEnabled()}
+      notifications={notificationsEnabled()}
       navPreferences={navPreferences}
       // La información de un cliente visitado no se queda en este dispositivo.
       deviceCache={deviceCacheEnabled() && !session.visiting}

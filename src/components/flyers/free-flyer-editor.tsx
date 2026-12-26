@@ -68,7 +68,7 @@ export function FreeFlyerEditor({ initial, onSaved, onClose }: {
   const fields = "grid grid-cols-2 gap-3";
 
   return <FlyerEditorShell
-    title={id ? "Editar volante" : "Nuevo volante"} subtitle="Diseño libre · 4 volantes por hoja carta"
+    title={id ? "Editar volante" : "Crear volante"} subtitle="Diseño libre · 4 volantes por hoja carta"
     arts={arts} selected={selected} onSelect={setSelected} photoUrl={freeFlyerPhotoUrl}
     actions={actions} dirty={dirty} onSave={save} pdf={{ url: "/api/volantes/pdf", body: () => ({ designs }) }} onClose={onClose}
   >

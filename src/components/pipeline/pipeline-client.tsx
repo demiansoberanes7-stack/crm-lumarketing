@@ -33,6 +33,7 @@ import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -621,12 +622,10 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
                 {VIEW_LABELS[view]}
               </Button>
             </div>
-            <Button size="sm" onClick={() => setNuevoAbierto(true)}>
-              <Plus className="h-4 w-4" /> Agregar cliente
-            </Button>
+            <AddButton onClick={() => setNuevoAbierto(true)}>Agregar cliente</AddButton>
             {canManageTeam(role) && (
               <Button variant="outline" size="sm" onClick={() => setNuevoPipelineAbierto(true)}>
-                <Plus className="h-4 w-4" /> Nuevo pipeline
+                <Plus className="h-4 w-4" /> Agregar pipeline
               </Button>
             )}
             {canManageTeam(role) && <Button variant="outline" size="sm" onClick={() => setManaging(true)}>

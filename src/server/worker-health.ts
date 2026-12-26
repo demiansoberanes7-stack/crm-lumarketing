@@ -22,6 +22,7 @@ const WORKERS = {
   "mercado-libre": { label: "Mercado Libre", maxSilenceMs: 60 * MINUTE },
   correo: { label: "Correo", maxSilenceMs: 60 * MINUTE },
   agenda: { label: "Agenda", maxSilenceMs: 60 * MINUTE },
+  notificaciones: { label: "Notificaciones", maxSilenceMs: 15 * MINUTE },
   respaldos: { label: "Respaldos", maxSilenceMs: 60 * MINUTE },
 } as const;
 

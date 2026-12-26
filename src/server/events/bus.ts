@@ -36,6 +36,8 @@ export type SseEvent =
         score?: number | null;
       };
     }
+  /** Aviso nuevo o leído de UNA persona; `/api/events` lo filtra por `userId`. */
+  | { type: "notification.new"; data: { userId: string } }
   /** A esta persona se le retiró el acceso o se le cambió el rol. Solo se le entrega a ella. */
   | { type: "member.access"; data: { userId: string; change: MemberAccessChange } }
   /** Cambió la publicación de un catálogo de asesor: refetch de vistas. */

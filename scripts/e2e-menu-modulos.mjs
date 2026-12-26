@@ -53,12 +53,35 @@ try {
   await page.goto("/suppliers");
   const services = page.locator("[data-supplier-services]");
   await tapUntil(page.getByText("Luis Proveedor").first(), services);
-  await services.getByText("Impresión de lona").waitFor();
+  await services.getByText("Impresión de lona", { exact: true }).last().waitFor();
   const text = await services.innerText();
-  check("se ve cuánto cuesta, cuánto ganamos y a cuánto se vende", ["$1,000.00", "$400.00", "$1,400.00", "Ganamos 40%"].every((part) => text.includes(part)), text);
+  check("se ve cuánto cuesta, cuánto ganamos y a cuánto se vende", ["$1,000.00", "$400.00", "$1,400.00", "40%"].every((part) => text.includes(part)), text);
   const above = await page.evaluate(() => document.querySelector("[data-supplier-services]").getBoundingClientRect().top < document.querySelector("[data-supplier-record]").getBoundingClientRect().top);
   check("los servicios van antes que los datos", above);
   await shot("proveedor-servicios");
+  const tapField = async (label, value) => {
+    const field = page.locator(`[data-inline-field="${label}"]`);
+    await field.getByRole("button").first().tap();
+    const input = field.locator("input");
+    await input.fill(value);
+    const done = page.waitForResponse((r) => r.request().method() === "PATCH");
+    await input.press("Enter");
+    return (await done).status();
+  };
+  check("el costo del servicio se corrige tocándolo", await tapField("Nos cuesta", "2,000") === 200);
+  await services.getByText("$2,800.00").waitFor();
+  check("y el precio se recalcula solo", (await services.innerText()).includes("$800.00"));
+  check("la ganancia también", await tapField("Ganancia (%)", "50") === 200 && await services.getByText("$3,000.00").waitFor().then(() => true, () => false));
+  const phoneField = page.locator('[data-supplier-record] [data-inline-field="Teléfono"]');
+  await phoneField.scrollIntoViewIfNeeded();
+  const target = await phoneField.getByRole("button").boundingBox();
+  check("cada dato del proveedor se toca cómodo y enseña su lápiz", target.height >= 44 && await phoneField.getByRole("button").locator("svg").isVisible(), target);
+  await phoneField.getByRole("button").tap();
+  await page.waitForTimeout(500);
+  const middle = await phoneField.locator("input").evaluate((el) => { const box = el.getBoundingClientRect(); return (box.top + box.bottom) / 2 / innerHeight; });
+  check("al escribir, el campo queda hacia el centro de lo visible", middle > 0.12 && middle < 0.5, middle);
+  await shot("proveedor-editando");
+  await phoneField.locator("input").press("Escape");
 
   console.log("== Insumos ==");
   await must("/api/modulo-insumos", "POST", { name: "Azúcar morena", unit: "kg", unitPriceCents: 3000, minimumQuantity: 2, openingQuantity: 2.1447 });

@@ -10,6 +10,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret } from "@/lib/crypto";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
+import { recordWebhookEvent } from "@/server/notifications/events";
 import { outboundRequest } from "@/server/net/outbound-request";
 import { validateWebhookUrl, webhookHostTrusted } from "./url";
 import { beat } from "@/server/worker-health";
@@ -395,6 +396,7 @@ export function publishWebhook(
   event: WebhookEvent,
   payload: Record<string, unknown>
 ): void {
+  recordWebhookEvent(organizationId, event, payload);
   void dispatchWebhooks(organizationId, event, payload).catch(async (err) => {
     console.error(`[webhook] error publicando ${event}:`, err);
     await recordDiagnostic({

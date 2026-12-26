@@ -167,7 +167,7 @@ export function DayList({
         <div className="sheet-foot border-t px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:px-5">
           <Button className="h-11 w-full" onClick={onAdd}>
             <Plus className="h-4 w-4" aria-hidden />
-            Agregar actividad este día
+            Agregar cita este día
           </Button>
         </div>
       </div>

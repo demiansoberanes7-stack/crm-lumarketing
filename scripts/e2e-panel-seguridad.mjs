@@ -63,7 +63,7 @@ try {
   const deniedScan = await client.post("/api/admin/security", {});
   const page = await client.context.newPage();
   await page.goto("/settings/business");
-  check("un negocio cliente no ve la pestaña ni el informe", denied.status() === 403 && deniedScan.status() === 403 && (await page.getByLabel("Sección de Ajustes").locator("option", { hasText: /^Seguridad$/ }).count()) === 0);
+  check("un negocio cliente no ve la pestaña ni el informe", denied.status() === 403 && deniedScan.status() === 403 && (await page.goto("/settings/diagnostics")).ok() && (await page.locator('[data-settings-tab="Diagnóstico"]').count()) === 1 && (await page.locator('[data-settings-tab="Seguridad"]').count()) === 0);
   check("ni los borradores legales", (await page.goto("/legal/terminos")).status() === 404);
 
   const panel = await operator.context.newPage();

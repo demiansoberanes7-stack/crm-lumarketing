@@ -93,7 +93,7 @@ export function withAuth<Args extends unknown[]>(
           userId: session.userId,
         });
       }
-    });
+    }, undefined, session.userId);
   };
 }
 

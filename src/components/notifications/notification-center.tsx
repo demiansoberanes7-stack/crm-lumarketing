@@ -1,0 +1,118 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Bell } from "lucide-react";
+import { NOTIFICATION_SIGNAL } from "@/components/use-unread-count";
+import { request, type NotificationItem } from "./api";
+import { NotificationRow } from "./notification-row";
+
+const REFRESH_MS = 60_000;
+
+/** Campana de la cabecera: contador y últimos avisos. */
+export function NotificationCenter() {
+  const pathname = usePathname();
+  const [unread, setUnread] = useState<number | null>(null);
+  const [items, setItems] = useState<NotificationItem[] | null>(null);
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    const result = await request<{ notifications?: NotificationItem[]; unread: number }>(open ? "/api/notifications?limit=10" : "/api/notifications?count=1");
+    if (!result.ok) { setError(result.message); return; }
+    setError("");
+    setUnread(result.data.unread);
+    if (result.data.notifications) setItems(result.data.notifications);
+  }, [open]);
+
+  useEffect(() => {
+    void load();
+    const refresh = () => void load();
+    const timer = window.setInterval(refresh, REFRESH_MS);
+    window.addEventListener(NOTIFICATION_SIGNAL, refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener(NOTIFICATION_SIGNAL, refresh); };
+  }, [load]);
+
+  useEffect(() => { setOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.focus();
+    const onPointer = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onPointer); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  async function mark(body: { ids?: string[]; all?: boolean; read: boolean }) {
+    const result = await request<{ unread: number }>("/api/notifications/read", "POST", body);
+    if (!result.ok) { setError(result.message); return; }
+    setUnread(result.data.unread);
+    void load();
+  }
+
+  const label = unread ? `Notificaciones: ${unread} sin leer` : "Notificaciones";
+  return (
+    <div ref={container} className="sm:relative" onBlur={(event) => {
+      // Al salir con el tabulador el panel no debe quedarse tapando la pantalla.
+      if (event.relatedTarget && !container.current?.contains(event.relatedTarget as Node)) setOpen(false);
+    }}>
+      <button
+        ref={button}
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-label={label}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        title="Notificaciones"
+        className="relative flex min-h-9 min-w-9 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground"
+      >
+        <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />
+        {unread ? (
+          <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white ring-2 ring-background">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        ) : null}
+      </button>
+      {open && (
+        <div
+          ref={panel}
+          role="dialog"
+          aria-label="Notificaciones"
+          tabIndex={-1}
+          className="absolute inset-x-2 top-full z-50 mt-1 flex max-h-[min(32rem,calc(100dvh-5rem))] flex-col rounded-lg border bg-popover text-foreground shadow-lg outline-none sm:inset-x-auto sm:right-0 sm:w-96"
+        >
+          <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
+            <p className="text-sm font-semibold">Notificaciones</p>
+            <button type="button" disabled={!items?.some((item) => !item.readAt) && !unread} onClick={() => void mark({ all: true, read: true })}
+              className="min-h-10 rounded-md px-2 text-xs font-semibold text-brand-text hover:bg-accent disabled:text-text-3">
+              Marcar todo como leído
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {error && <p role="alert" className="p-3 text-sm text-destructive">{error}</p>}
+            {items === null ? !error && <p className="p-4 text-sm text-text-2">Cargando…</p>
+              : items.length === 0 ? <p className="p-6 text-center text-sm text-text-2">Sin notificaciones. Aquí verás lo que necesite tu atención.</p>
+              : <ul>{items.map((item) => (
+                  <NotificationRow key={item.id} item={item} onRead={(target, read) => void mark({ ids: [target.id], read })} onOpen={() => setOpen(false)} />
+                ))}</ul>}
+          </div>
+          <Link href="/notificaciones" onClick={() => setOpen(false)} className="flex min-h-11 items-center justify-center rounded-b-lg border-t text-sm font-semibold hover:bg-accent">
+            Ver todas
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -96,10 +96,11 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${BASE}/settings/branding`);
   const section = page.getByLabel("Sección de Ajustes");
-  await section.selectOption({ label: "Diagnóstico" });
+  await section.selectOption({ label: "Sistema" });
+  await page.locator('[data-settings-tab="Diagnóstico"]').click();
   await page.waitForURL("**/settings/diagnostics");
   await page.getByRole("heading", { name: "Diagnóstico y errores" }).waitFor();
-  check("en el teléfono, Ajustes se recorre con un selector", (await section.inputValue()) === "/settings/diagnostics");
+  check("en el teléfono, Ajustes se recorre con un selector", (await section.inputValue()) === "Sistema");
   await page.goto(`${BASE}/settings/marketing`);
   await page.getByLabel("Customer ID").waitFor();
   check("Marketing cabe en el teléfono", await page.evaluate(() => { const box = document.querySelector("[data-guided]"); return box.scrollWidth <= box.clientWidth; }));

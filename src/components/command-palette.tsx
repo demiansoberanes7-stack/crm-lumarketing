@@ -31,6 +31,7 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
   const [dataResults, setDataResults] = useState<DataResult[]>([]);
   const [searching, setSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const device = useIsPhone() ? "mobile" : "desktop";
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -63,7 +64,9 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
 
   useEffect(() => {
     if (!open) return;
-    inputRef.current?.focus();
+    // En el teléfono se ven los módulos primero; el teclado sale al tocar «Buscar».
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    (touch ? panelRef.current : inputRef.current)?.focus();
   }, [open]);
 
   useEffect(() => {
@@ -104,7 +107,7 @@ export function CommandPalette({ open, agenda, navPreferences, role, onOpenChang
 
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center bg-overlay pt-[18vh]" onClick={close} role="presentation">
-      <div className="w-[min(92vw,38rem)] overflow-hidden rounded-xl border border-border bg-card shadow-pop" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Búsqueda global">
+      <div ref={panelRef} tabIndex={-1} className="w-[min(92vw,38rem)] overflow-hidden rounded-xl border border-border bg-card shadow-pop outline-none" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="Búsqueda global">
         <div className="flex items-center gap-2 border-b border-border px-3">
           <Search className="h-4 w-4 shrink-0 text-text-3" strokeWidth={1.8} />
           <input

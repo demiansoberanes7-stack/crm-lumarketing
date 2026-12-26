@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, List, Lock, Pause, Pencil, Play, Plus, RefreshCw, Trash2, Zap } from "lucide-react";
+import { ExternalLink, List, Lock, Pause, Pencil, Play, RefreshCw, Trash2, Zap } from "lucide-react";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -129,10 +130,7 @@ export function WebhooksClient() {
             Si el destino falla, se reintenta hasta 3 veces en unos 6 minutos.
           </p>
         </div>
-        <Button size="sm" disabled={webhooks === null} onClick={() => { setShowNew(true); setEditing(null); }}>
-          <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-          Nuevo webhook
-        </Button>
+        <AddButton disabled={webhooks === null} onClick={() => { setShowNew(true); setEditing(null); }}>Agregar webhook</AddButton>
       </header>
 
       {error && <p role="alert" className="text-destructive">{error}</p>}
@@ -405,12 +403,12 @@ function WebhookForm({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={existing ? "Editar webhook" : "Nuevo webhook"}
+        aria-label={existing ? "Editar webhook" : "Agregar webhook"}
         className="sheet max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="sheet-head mb-4 font-semibold">
-          {existing ? "Editar webhook" : "Nuevo webhook"}
+          {existing ? "Editar webhook" : "Agregar webhook"}
         </h3>
         <div className="space-y-4">
           <div className="space-y-1.5">

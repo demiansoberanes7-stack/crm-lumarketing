@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEvents } from "@/components/use-events";
 
+/** Un solo canal en vivo por pestaña: la campana escucha este aviso en vez de abrir otro. */
+export const NOTIFICATION_SIGNAL = "lumark:notifications";
+
 /**
  * Total de mensajes sin leer. Lo usan el badge del menú y la campana de la
  * cabecera: suma WhatsApp (`/api/conversations/unread`) y correo
@@ -61,6 +64,7 @@ export function useUnreadCount(onAccessChange?: (change: "removed" | "role") => 
     onMessageNew: () => void refetch(),
     onConversationUpdated: () => void refetch(),
     onConversationDeleted: () => void refetch(),
+    onNotification: () => window.dispatchEvent(new Event(NOTIFICATION_SIGNAL)),
     onMemberAccess: ({ change }) => {
       roleChangedRef.current = change === "role";
       accessRef.current?.(change);
@@ -69,6 +73,7 @@ export function useUnreadCount(onAccessChange?: (change: "removed" | "role") => 
     onRejected: () => void refetch(),
     onReconnect: () => {
       void refetch();
+      window.dispatchEvent(new Event(NOTIFICATION_SIGNAL));
       // Tras avisar del rol, el servidor corta la conexión. Un segundo cambio en
       // esos segundos no llega, así que al volver se lee el rol vigente.
       if (!roleChangedRef.current) return;

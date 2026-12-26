@@ -15,6 +15,7 @@ import { VisitingBanner } from "@/components/visiting-banner";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
+import { installSoftFocus } from "@/lib/soft-focus";
 import { keyboardCovers, keyboardViewport } from "@/lib/keyboard-viewport";
 
 const NAV_COLLAPSE_KEY = "lumark.nav.collapsed";
@@ -42,6 +43,7 @@ export function AppShell({
   theme,
   commit,
   agenda,
+  notifications,
   navPreferences,
   deviceCache,
   deviceOwner,
@@ -59,6 +61,8 @@ export function AppShell({
   commit?: string;
   /** Decidido en el servidor con `agendaEnabled()`: gobierna el menú. */
   agenda: boolean;
+  /** Centro de notificaciones encendido (`NOTIFICATIONS`). */
+  notifications: boolean;
   /** Negocio ajeno en el que trabaja quien opera la instancia; null = el suyo. */
   visiting?: string | null;
   navPreferences: NavPreferences;
@@ -172,6 +176,8 @@ export function AppShell({
     };
   }, []);
 
+  useEffect(() => installSoftFocus(document), []);
+
   useCommandPaletteShortcut(useCallback(() => setSearchOpen((o) => !o), []));
 
   // Navegar = cerrar el cajón. Sin esto, tocar "Pipeline" deja el velo encima
@@ -236,6 +242,7 @@ export function AppShell({
           navOpen={navOpen}
           navCollapsed={navCollapsed}
           onOpenSearch={() => setSearchOpen(true)}
+          notifications={notifications}
           navPreferences={navPreferences}
         />
 

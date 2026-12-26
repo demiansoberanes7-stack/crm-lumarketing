@@ -6,6 +6,9 @@ const service = {
   id: "sps_1",
   organizationId: "org_1",
   supplierId: "sup_1",
+  kind: "servicio",
+  unit: null,
+  materialId: null,
   title: "Instalación",
   description: "Instalación estándar",
   costCents: 10_000,
@@ -32,6 +35,12 @@ describe("servicios de proveedores", () => {
       profitPercentBps: null,
       profitCents: null,
       suggestedPriceCents: 12_500,
+    });
+  });
+
+  it("un insumo lleva su unidad y no lleva ganancia", () => {
+    expect(serializeSupplierService({ ...service, kind: "insumo", unit: "kg", profitPercentBps: 0 }, true)).toMatchObject({
+      kind: "insumo", unit: "kg", costCents: 10_000, profitCents: 0,
     });
   });
 });

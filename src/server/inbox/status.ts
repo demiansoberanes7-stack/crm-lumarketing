@@ -1,3 +1,4 @@
+import { recordEvent } from "@/server/notifications/events";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { describeSendError } from "@/lib/meta/send-errors";
@@ -80,4 +81,7 @@ export async function applyStatusUpdate(
       error,
     },
   });
+  if (next === "failed") {
+    void recordEvent({ organizationId, type: "message.failed", subject: { type: "conversation", id: msg.conversationId }, actorUserId: null });
+  }
 }

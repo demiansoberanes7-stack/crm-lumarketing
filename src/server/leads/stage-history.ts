@@ -1,4 +1,5 @@
-﻿import { and, asc, eq, getTableColumns, isNull, ne, sql } from "drizzle-orm";
+﻿import { recordEvent } from "@/server/notifications/events";
+import { and, asc, eq, getTableColumns, isNull, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -262,6 +263,14 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
   // Webhooks de salida: el sistema externo del dueño se entera del movimiento
   // por aquí. Best-effort y ya fuera de la transacción, igual que arriba.
   if (result.ok && result.changed && !movingArchivedLead) {
+    if (toStageKind === "won" || toStageKind === "lost") {
+      void recordEvent({
+        organizationId: input.organizationId,
+        type: toStageKind === "won" ? "lead.won" : "lead.lost",
+        subject: { type: "contact", id: result.lead.contactId },
+        data: { lossReason: input.lossReason },
+      });
+    }
     publishWebhook(input.organizationId, "lead.stage_changed", {
       leadId: result.lead.id,
       contactId: result.lead.contactId,

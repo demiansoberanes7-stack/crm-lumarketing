@@ -111,8 +111,8 @@ await list.waitFor({ state: "detached" });
 await cellOf(page).focus();
 await page.keyboard.press("Enter");
 await list.waitFor();
-await list.getByRole("button", { name: "Agregar actividad este día" }).click();
-await page.getByRole("heading", { name: "Nueva actividad" }).waitFor();
+await list.getByRole("button", { name: "Agregar cita este día" }).click();
+await page.getByRole("heading", { name: "Agregar cita" }).waitFor();
 check("agregar abre el alta con ese día", (await page.locator('input[type="date"]').first().inputValue()) === day);
 
 await page.getByRole("button", { name: "Semana", exact: true }).click();

@@ -76,11 +76,11 @@ export function NewExpenseDialog({ onClose, onSaved, timezone, expediente }: New
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Registrar gasto"
+        aria-label="Agregar gasto"
         className="form-dialog-shell my-auto max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="form-dialog-header"><h3 className="form-dialog-title">Registrar gasto</h3></header>
+        <header className="form-dialog-header"><h3 className="form-dialog-title">Agregar gasto</h3></header>
         <div className="form-dialog-scroll">
         <section className="form-dialog-section space-y-4">
           <h4 className="form-dialog-section-title">Información del gasto</h4>

@@ -1,3 +1,4 @@
+import { recordEvent } from "@/server/notifications/events";
 import { and, asc, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import type { Channel } from "@/lib/channels";
@@ -950,6 +951,7 @@ export async function applyHandoff(
       conversation: { id: conversationId, handoffReason: reason },
     },
   });
+  void recordEvent({ organizationId, type: "conversation.handoff", subject: { type: "conversation", id: conversationId }, data: { reason }, actorUserId: null });
 }
 
 async function primaryLead(organizationId: string, contactId: string) {

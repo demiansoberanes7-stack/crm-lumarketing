@@ -201,15 +201,21 @@ export async function onUserCreated(userId: string, userName: string) {
  * suyo, pero no puede generar clientes nuevos.
  */
 export async function isInstanceOwner(userId: string): Promise<boolean> {
+  return (await primaryInstance())?.ownerUserId === userId;
+}
+
+/** El negocio principal (el más antiguo) y su propietario. */
+export async function primaryInstance(): Promise<{ organizationId: string; ownerUserId: string } | null> {
   const db = getDb();
   const rows = await db
-    .select({ ownerOfFirst: schema.member.userId })
+    .select({ organizationId: schema.member.organizationId, ownerOfFirst: schema.member.userId })
     .from(schema.member)
     .innerJoin(schema.organization, eq(schema.member.organizationId, schema.organization.id))
     .where(eq(schema.member.role, "owner"))
     .orderBy(asc(schema.organization.createdAt), asc(schema.organization.id))
     .limit(1);
-  return rows[0]?.ownerOfFirst === userId;
+  const [first] = rows;
+  return first ? { organizationId: first.organizationId, ownerUserId: first.ownerOfFirst } : null;
 }
 
 /**

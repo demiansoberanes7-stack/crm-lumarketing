@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { type CrmMember } from "@/components/member-picker";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
@@ -79,7 +80,7 @@ export function TasksClient() {
         <>
           <Link href="/dashboard" className="inline-flex h-9 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-sm font-semibold text-foreground transition-colors hover:border-foreground">Ver en Dashboard</Link>
           <Button variant="outline" onClick={() => void load()}>Actualizar</Button>
-          <Button onClick={() => setShowNew(true)}>Nueva tarea</Button>
+          <AddButton onClick={() => setShowNew(true)}>Agregar tarea</AddButton>
         </>
       }
     >
@@ -97,7 +98,7 @@ export function TasksClient() {
     {loading ? <p role="status">Cargando tareas…</p> : visible.length ? <ul className="space-y-3">{visible.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul> : query.trim() ? (
       <EmptyState icon={ListTodo} title={`No hay tareas que coincidan con «${query.trim()}».`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
     ) : (
-      <EmptyState icon={ListTodo} title="No hay tareas" description="Crea la primera y asígnale responsable y fecha; aparecerá aquí y en el Dashboard." action={<Button size="sm" onClick={() => setShowNew(true)}>Crear tarea</Button>} />
+      <EmptyState icon={ListTodo} title="No hay tareas" description="Crea la primera y asígnale responsable y fecha; aparecerá aquí y en el Dashboard." action={<AddButton onClick={() => setShowNew(true)}>Agregar tarea</AddButton>} />
     )}
     </div>
     </div>

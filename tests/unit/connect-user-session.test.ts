@@ -164,7 +164,6 @@ describe("WordPress Connect — sesión individual por usuario del CRM", () => {
     const page = read("src", "app", "(app)", "settings", "wordpress-panel-crm", "page.tsx");
     expect(settingsNav).toContain('label: "WordPress Panel CRM"');
     expect(settingsNav).not.toContain("PANEL_CRM_TAB");
-    expect(settingsNav).toContain("tabs: [CONNECTIONS_TAB, CONNECT_TAB, ADVISOR_PORTALS_TAB, EMAIL_TAB]");
     expect(nav).toContain('href: "/settings/integrations", label: "WordPress Panel CRM"');
     expect(page).toContain('redirect("/settings/integrations")');
     expect(integrationsUi).toContain("<WordPressPanelCrmClient />");

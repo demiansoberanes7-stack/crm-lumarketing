@@ -5,10 +5,10 @@ import {
   DollarSign,
   TrendingDown,
   TrendingUp,
-  Plus,
   CheckCircle,
   Trash2,
 } from "lucide-react";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -217,12 +217,9 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
         title="Balance general"
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={() => setShowReceivable(true)}>Nueva cuenta por cobrar</Button>
-            <Button size="sm" variant="outline" onClick={() => setShowExpenseDialog(true)}>Registrar gasto</Button>
-            <Button size="sm" onClick={() => setShowPaymentDialog(true)}>
-              <Plus className="h-4 w-4" strokeWidth={1.8} />
-              Registrar pago
-            </Button>
+            <Button size="sm" variant="outline" onClick={() => setShowReceivable(true)}>Agregar cuenta por cobrar</Button>
+            <Button size="sm" variant="outline" onClick={() => setShowExpenseDialog(true)}>Agregar gasto</Button>
+            <AddButton onClick={() => setShowPaymentDialog(true)}>Registrar pago</AddButton>
           </>
         }
       >

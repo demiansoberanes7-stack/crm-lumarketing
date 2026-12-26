@@ -143,7 +143,7 @@ function OptionsEditor({
         }
         disabled={disabled}
       >
-        <Plus className="mr-1 h-3.5 w-3.5" /> Añadir opción
+        <Plus className="mr-1 h-3.5 w-3.5" /> Agregar opción
       </Button>
     </div>
   );
@@ -413,7 +413,7 @@ export function ProjectTemplateEditor({
     <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4">
       <div
         role="dialog"
-        aria-label={isNew ? "Nueva plantilla" : `Editar plantilla ${template?.label ?? "proyecto"}`}
+        aria-label={isNew ? "Crear plantilla" : `Editar plantilla ${template?.label ?? "proyecto"}`}
         aria-modal="true"
         className="sheet-frame flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-lg border bg-card shadow-xl"
         onClick={(e) => e.stopPropagation()}
@@ -421,7 +421,7 @@ export function ProjectTemplateEditor({
         <div className="flex items-start gap-3 border-b px-5 py-4">
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-semibold">
-              {isNew ? "Nueva plantilla de proyecto" : `Editar plantilla: ${template?.label ?? "proyecto"}`}
+              {isNew ? "Crear plantilla de proyecto" : `Editar plantilla: ${template?.label ?? "proyecto"}`}
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
               &quot;Define las etapas de información, tareas iniciales y datos que se pedirán en cada proyecto nuevo.&quot;
@@ -485,7 +485,7 @@ export function ProjectTemplateEditor({
                   size="sm"
                   onClick={() => setDraft((d) => ({ ...d, steps: [...d.steps, newStep(d.steps.length + 1)] }))}
                 >
-                  <Plus className="mr-1 h-3.5 w-3.5" /> Añadir paso
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Agregar paso
                 </Button>
               )}
             </div>
@@ -554,7 +554,7 @@ export function ProjectTemplateEditor({
                         setStep(i, { ...step, fields: [...step.fields, newField(step.fields.length + 1)] })
                       }
                     >
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Añadir campo
+                      <Plus className="mr-1 h-3.5 w-3.5" /> Agregar campo
                     </Button>
                   )}
                 </div>
@@ -574,7 +574,7 @@ export function ProjectTemplateEditor({
                     setDraft((d) => ({ ...d, tasks: [...d.tasks, { title: "", description: null }] }))
                   }
                 >
-                  <Plus className="mr-1 h-3.5 w-3.5" /> Añadir seguimiento
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Agregar seguimiento
                 </Button>
               )}
             </div>

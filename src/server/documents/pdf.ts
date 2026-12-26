@@ -172,7 +172,7 @@ export function fitText(
 }
 
 /** Ancho al que se rasteriza un logo SVG (suficiente para un encabezado). */
-const SVG_LOGO_WIDTH = 512;
+const SVG_LOGO_WIDTH = 1024;
 
 /**
  * Rasteriza un SVG a PNG embebible. pdf-lib solo admite PNG/JPEG, así que el
@@ -196,6 +196,24 @@ export async function svgToPng(svg: Uint8Array): Promise<Uint8Array | null> {
   }
 }
 
+/** Quita el margen vacío (blanco o transparente) con el que suelen subirse los logos: encogía la marca. */
+async function trimLogo(data: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    const { default: sharp } = await import("sharp");
+    const upright = await sharp(data).rotate().ensureAlpha().png().toBuffer();
+    const [corner, trimmed] = await Promise.all([
+      sharp(upright).extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer(),
+      sharp(upright).trim({ threshold: 12 }).png().toBuffer({ resolveWithObject: true }),
+    ]);
+    // Un respiro del mismo fondo, para que la marca no quede cortada al borde.
+    const air = Math.round(Math.min(trimmed.info.width, trimmed.info.height) * 0.06);
+    const background = { r: corner[0]!, g: corner[1]!, b: corner[2]!, alpha: corner[3]! / 255 };
+    return new Uint8Array(await sharp(trimmed.data).extend({ top: air, bottom: air, left: air, right: air, background }).png().toBuffer());
+  } catch {
+    return null; // Un logo de un solo color o que no se puede leer va como se subió.
+  }
+}
+
 /**
  * Logo del negocio desde MEDIA_DIR. PNG y JPEG van directos; el SVG se
  * rasteriza para que también entre a los PDF (cotizaciones y proyectos).
@@ -215,8 +233,10 @@ export async function tryLoadLogo(
     const ext = filename.split(".").pop()?.toLowerCase();
     if (ext === "svg") {
       const png = await svgToPng(data);
-      return png ? { data: png, mime: "image/png" } : null;
+      return png ? { data: (await trimLogo(png)) ?? png, mime: "image/png" } : null;
     }
+    const trimmed = await trimLogo(data);
+    if (trimmed) return { data: trimmed, mime: "image/png" };
     const mime = ext === "png" ? "image/png" : "image/jpeg";
     return { data: new Uint8Array(data), mime };
   } catch {

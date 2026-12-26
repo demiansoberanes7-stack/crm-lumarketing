@@ -1,172 +1,163 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { EMPTY_NAV_PREFERENCES, advisorSettingsModulesFor, isConnectionPage, type NavPreferences } from "@/config/nav";
+import { advisorSettingsModulesFor, isConnectionPage, type NavPreferences } from "@/config/nav";
 
 type Tab = { href: string; label: string };
-type TabGroup = { label: string; tabs: Tab[] };
+/** Un apartado del menú; sus pantallas son pestañas dentro de él. */
+type Section = { label: string; tabs: Tab[] };
 
-// Ajustes generales no relacionados con credenciales o con la configuración global de IA.
-const GENERAL_TABS: Tab[] = [
-  { href: "/settings/branding", label: "Marca" },
-  { href: "/settings/business", label: "Datos de Empresa" },
-];
+export type SettingsAccess = {
+  role: string;
+  agenda: boolean;
+  notifications: boolean;
+  /** Administra la instancia principal con «Conexión Web» encendida; lo decide el servidor. */
+  globalChannel: boolean;
+  /** Opera la instancia: ve seguridad y rendimiento. */
+  operator: boolean;
+  navPreferences: NavPreferences;
+};
 
-const MODULES_TAB: Tab = { href: "/settings/modules", label: "Módulos del panel" };
-const INVENTORY_TAB: Tab = { href: "/settings/inventory", label: "Inventario" };
-const SHEET_DESIGN_TAB: Tab = { href: "/settings/ficha", label: "Diseño de fichas comerciales" };
-const ADVISOR_PORTALS_TAB: Tab = { href: "/settings/portales", label: "Vinculación de Web" };
-const CONSENTS_TAB: Tab = { href: "/settings/consents", label: "Consentimientos" };
-
-const ROLES_TABS: Tab[] = [
-  { href: "/settings/roles", label: "Roles y Permisos" },
-  { href: "/settings/pipelines", label: "Pipelines" },
-];
-
-// Configuración global de IA: solo la administra el owner.
-const AI_TABS: Tab[] = [
-  { href: "/settings/agent", label: "Agente" },
-];
-
-// Marketing, WAHA y Buzón no son pestañas del menú: se llega a ellas por las
-// tarjetas de la página Conexiones (que enlaza a /settings/marketing, /settings/waha
-// y /settings/email). El nav solo enseña el destino, no cada integración.
-const CONNECTIONS_TAB: Tab = { href: "/settings/connections", label: "Conexiones" };
-const EMAIL_TAB: Tab = { href: "/settings/email", label: "Correo" };
+const CONNECTIONS = "/settings/connections";
 
 /**
- * El horario de atención vive en `/settings/calendar`, no en Conexiones: no es
- * una credencial, es una decisión del negocio. `bad4369` lo sacó del menú y
- * desde entonces la pantalla existía pero nadie podía abrirla. Solo con
- * `AGENDA`, porque sin la bandera la ruta responde 404.
+ * Pocos apartados y sus pantallas adentro: veinte entradas seguidas no cabían en
+ * el teléfono ni se entendían. Las direcciones no cambian. Marketing, WAHA y las
+ * demás integraciones se abren desde las tarjetas de Conexiones.
  */
-const CALENDAR_TAB: Tab = { href: "/settings/calendar", label: "Calendario" };
-
-const CONNECT_TAB: Tab = { href: "/settings/integrations", label: "WordPress Panel CRM" };
-/** Solo para quien administra la instancia principal; lo decide el servidor en el layout. */
-const GLOBAL_CHANNEL_TAB: Tab = { href: "/settings/monitoreo-web", label: "Monitoreo y Conexión Web (Multi-Instancia)" };
-/** Vulnerabilidades y ajustes de la instalación: solo quien opera la instancia. */
-const SECURITY_TAB: Tab = { href: "/settings/security", label: "Seguridad" };
-const WEBHOOKS_TAB: Tab = { href: "/settings/webhooks", label: "Webhooks" };
-const DIAGNOSTICS_TAB: Tab = { href: "/settings/diagnostics", label: "Diagnóstico" };
-const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza de Datos" };
+export function settingsSections({ role, agenda, notifications, globalChannel, operator, navPreferences }: SettingsAccess): Section[] {
+  const owner = role === "owner";
+  if (!owner && role !== "admin") {
+    // Cada cosa que el propietario le habilitó, directa. Con agenda, también su calendario personal.
+    return [
+      ...advisorSettingsModulesFor("member", navPreferences, agenda).map(({ href, label }) => ({ label, tabs: [{ href, label }] })),
+      ...(agenda ? [{ label: "Mi calendario", tabs: [{ href: "/settings/google", label: "Mi calendario" }] }] : []),
+    ];
+  }
+  const when = (condition: boolean, href: string, label: string): Tab[] => (condition ? [{ href, label }] : []);
+  const sections: Section[] = [
+    { label: "Mi negocio", tabs: [
+      { href: "/settings/business", label: "Datos" },
+      { href: "/settings/branding", label: "Marca" },
+      { href: "/settings/ficha", label: "Fichas" },
+    ] },
+    { label: "Mi panel", tabs: [
+      ...when(owner, "/settings/modules", "Módulos"),
+      ...when(owner, "/settings/inventory", "Inventario"),
+      { href: "/settings/pipelines", label: "Pipelines" },
+      { href: "/settings/suppliers", label: "Proveedores" },
+      // El horario de atención es una decisión del negocio, no una credencial.
+      ...when(agenda, "/settings/calendar", "Calendario"),
+      ...when(agenda && !owner, "/settings/google", "Mi calendario"),
+    ] },
+    { label: "Equipo y permisos", tabs: [
+      { href: "/settings/roles", label: "Roles y Permisos" },
+      { href: "/settings/consents", label: "Consentimientos" },
+    ] },
+    { label: "Notificaciones", tabs: when(notifications, "/settings/notifications", "Notificaciones") },
+    { label: "Agente IA", tabs: when(owner, "/settings/agent", "Agente IA") },
+    { label: "Conexiones", tabs: [
+      ...when(owner, CONNECTIONS, "Canales"),
+      { href: "/settings/email", label: "Correo" },
+      { href: "/settings/portales", label: "Página web" },
+      { href: "/settings/integrations", label: "WordPress Panel CRM" },
+      ...when(owner, "/settings/webhooks", "Webhooks"),
+      ...when(globalChannel, "/settings/monitoreo-web", "Monitoreo web"),
+    ] },
+    { label: "Sistema", tabs: [
+      ...when(operator, "/settings/performance", "Rendimiento y respaldos"),
+      ...when(operator, "/settings/security", "Seguridad"),
+      ...when(owner, "/settings/diagnostics", "Diagnóstico"),
+      ...when(owner, "/settings/data-cleanup", "Limpieza"),
+    ] },
+  ];
+  return sections.filter((section) => section.tabs.length > 0);
+}
 
 /**
- * Para un miembro, `/settings/google` no es una credencial del negocio: la
- * pantalla solo le enseña SU calendario personal, y Conexiones no es un destino
- * al que pueda llegar. Sin esta entrada no tendría forma de abrir la página más
- * que escribiendo la URL. Con `AGENDA`, porque sin la bandera responde 404.
+ * La pantalla más específica. Una conexión sin pestaña propia (WAHA, Instagram…)
+ * enciende «Conexiones», que es de donde se llega.
  */
-const PERSONAL_CALENDAR_TAB: Tab = { href: "/settings/google", label: "Mi calendario" };
+function currentTab(sections: Section[], pathname: string): string | undefined {
+  const tabs = sections.flatMap((section) => section.tabs);
+  return tabs.filter((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href
+    ?? (isConnectionPage(pathname) && tabs.some((tab) => tab.href === CONNECTIONS) ? CONNECTIONS : undefined);
+}
+const sectionOf = (sections: Section[], href: string | undefined) => sections.find((section) => section.tabs.some((tab) => tab.href === href));
 
-export function SettingsNav({ owner = false, admin = false, agenda = false, globalChannel = false, operator = false, navPreferences = EMPTY_NAV_PREFERENCES }: { owner?: boolean; admin?: boolean; agenda?: boolean; globalChannel?: boolean; operator?: boolean; navPreferences?: NavPreferences }) {
+export function SettingsNav(access: SettingsAccess) {
   const pathname = usePathname();
   const router = useRouter();
-
-  // Conexiones es el destino único de integraciones (sus tarjetas enlazan a las
-  // páginas de cada una); Ajustes agrupa lo demás (marca, equipo, IA, webhooks, mantenimiento).
-  const advisorModules = advisorSettingsModulesFor("member", navPreferences, agenda);
-  const groups: TabGroup[] = owner
-    ? [
-        {
-          label: "General",
-          tabs: [...GENERAL_TABS, MODULES_TAB, INVENTORY_TAB, SHEET_DESIGN_TAB, ...AI_TABS],
-        },
-        {
-          label: "Roles y Permisos",
-          tabs: [...ROLES_TABS, CONSENTS_TAB],
-        },
-        {
-          label: "Conexiones",
-          tabs: [CONNECTIONS_TAB, CONNECT_TAB, ADVISOR_PORTALS_TAB, EMAIL_TAB],
-        },
-        {
-          label: "Operación",
-          tabs: [
-            ...(agenda ? [CALENDAR_TAB] : []),
-            WEBHOOKS_TAB,
-            DIAGNOSTICS_TAB,
-            DATA_CLEANUP_TAB,
-            ...(operator ? [SECURITY_TAB] : []),
-          ],
-        },
-      ]
-    : !admin
-      ? [{ label: "Configuración habilitada", tabs: [...advisorModules.map(({ href, label }) => ({ href, label })), ...(agenda ? [PERSONAL_CALENDAR_TAB] : [])] }]
-      : [
-        {
-          label: "General",
-          tabs: [...GENERAL_TABS, SHEET_DESIGN_TAB],
-        },
-        ...(admin ? [{ label: "Roles y Permisos", tabs: ROLES_TABS }] : []),
-        ...(admin ? [{ label: "Comunicación", tabs: [CONSENTS_TAB] }] : []),
-        { label: "Conexiones", tabs: [CONNECT_TAB, ADVISOR_PORTALS_TAB, EMAIL_TAB] },
-        {
-          label: "Operación",
-          tabs: agenda ? [CALENDAR_TAB, PERSONAL_CALENDAR_TAB] : [],
-        },
-      ];
-
-  if (globalChannel) groups.push({ label: "Instancias", tabs: [GLOBAL_CHANNEL_TAB] });
-
-  // La pestaña más específica: una pantalla de conexión sin pestaña propia
-  // (WAHA, Instagram…) enciende «Conexiones», que es de donde se llega.
-  const tabs = groups.flatMap((group) => group.tabs);
-  const current =
-    tabs.filter((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.href ??
-    (isConnectionPage(pathname) && tabs.includes(CONNECTIONS_TAB) ? CONNECTIONS_TAB.href : undefined);
+  const sections = settingsSections(access);
+  const active = sectionOf(sections, currentTab(sections, pathname));
 
   return (
     <>
-    {/* En el teléfono quince pestañas en una tira escondían casi todas. */}
-    <div className="border-b px-4 py-2 sm:hidden">
-      <select
-        aria-label="Sección de Ajustes"
-        value={current ?? ""}
-        onChange={(event) => router.push(event.target.value)}
-        className="h-11 w-full rounded-lg border border-input bg-card px-3 text-base font-medium"
-      >
-        {!current && <option value="" disabled>Elige una sección…</option>}
-        {groups.filter((group) => group.tabs.length > 0).map((group) => (
-          <optgroup key={group.label} label={group.label}>
-            {group.tabs.map((tab) => <option key={tab.href} value={tab.href}>{tab.label}</option>)}
-          </optgroup>
-        ))}
-      </select>
-    </div>
-    <nav
-      aria-label="Secciones de configuración"
-      className="hidden w-52 shrink-0 flex-col gap-4 overflow-y-auto border-r p-3 sm:flex"
-    >
-      {groups.filter((group) => group.tabs.length > 0).map((group) => (
-        <div key={group.label} data-settings-group={group.label} className="flex shrink-0 flex-col gap-0.5">
-          <p
-            className="shrink-0 px-3 pb-1 text-xs font-medium text-text-3"
-            aria-hidden="true"
+      <div className="settings-chrome border-b px-4 py-2 sm:hidden">
+        <select
+          aria-label="Sección de Ajustes"
+          value={active?.label ?? ""}
+          onChange={(event) => router.push(sections.find((section) => section.label === event.target.value)!.tabs[0]!.href)}
+          className="h-11 w-full rounded-lg border border-input bg-card px-3 text-base font-medium"
+        >
+          {!active && <option value="" disabled>Elige una sección…</option>}
+          {sections.map((section) => <option key={section.label} value={section.label}>{section.label}</option>)}
+        </select>
+      </div>
+      <nav aria-label="Secciones de configuración" className="hidden w-52 shrink-0 flex-col gap-1 overflow-y-auto border-r p-3 sm:flex">
+        {sections.map((section) => (
+          <Link
+            key={section.label}
+            href={section.tabs[0]!.href}
+            data-settings-section={section.label}
+            aria-current={active === section ? "page" : undefined}
+            className={cn(
+              "flex min-h-10 w-full min-w-0 shrink-0 items-center break-words rounded-md px-3 py-1.5 text-sm leading-snug transition-colors",
+              active === section ? "bg-secondary font-semibold text-foreground" : "font-medium text-text-2 hover:bg-accent hover:text-foreground"
+            )}
           >
-            {group.label}
-          </p>
-          {group.tabs.map((t) => (
-            <Link
-              key={t.href}
-              href={t.href}
-              data-settings-tab={t.label}
-              aria-current={current === t.href ? "page" : undefined}
-              className={cn(
-                "flex min-h-9 w-full min-w-0 shrink-0 items-center break-words rounded-md px-3 py-1.5 text-[13.5px] leading-snug transition-colors",
-                current === t.href
-                  ? "bg-secondary font-semibold text-foreground"
-                  : "font-medium text-text-2 hover:bg-accent hover:text-foreground"
-              )}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </div>
+            {section.label}
+          </Link>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+/** Pestañas del apartado abierto. Con una sola pantalla no hay nada que elegir. */
+export function SettingsTabs(access: SettingsAccess) {
+  const pathname = usePathname();
+  const sections = settingsSections(access);
+  const current = currentTab(sections, pathname);
+  const tabs = sectionOf(sections, current)?.tabs ?? [];
+  const active = useRef<HTMLAnchorElement>(null);
+  // En el teléfono la tira se recorre de lado: la abierta siempre queda a la vista.
+  useEffect(() => {
+    const link = active.current;
+    const strip = link?.parentElement;
+    if (link && strip) strip.scrollLeft = link.offsetLeft - (strip.clientWidth - link.clientWidth) / 2;
+  }, [current]);
+  if (tabs.length < 2) return null;
+  return (
+    <nav aria-label="Pantallas de la sección" className="settings-chrome relative -mx-4 mb-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.href}
+          href={tab.href}
+          ref={tab.href === current ? active : undefined}
+          data-settings-tab={tab.label}
+          aria-current={tab.href === current ? "page" : undefined}
+          className={cn(
+            "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm transition-colors sm:min-h-9",
+            tab.href === current ? "border-foreground bg-foreground font-semibold text-background" : "border-border bg-card font-medium text-text-2 hover:border-border-strong hover:text-foreground"
+          )}
+        >
+          {tab.label}
+        </Link>
       ))}
     </nav>
-    </>
   );
 }

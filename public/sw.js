@@ -36,7 +36,7 @@ const PROBE_REUSE = 3_000;
 const APP_PAGES = [
   "agent", "automations", "balance", "bookings", "branches", "broadcasts", "catalog", "commercial",
   "contacts", "contratos", "copiloto", "cuenta", "dashboard", "email", "expedientes", "hojas",
-  "ia-automatizacion", "inbox", "inicio", "inteligencia", "lab", "modulo-insumos", "ofertas",
+  "ia-automatizacion", "inbox", "inicio", "inteligencia", "lab", "modulo-insumos", "notificaciones", "ofertas",
   "pipeline", "projects", "prospectos", "quotes", "segmentos", "settings", "suppliers", "tareas", "volantes",
 ];
 

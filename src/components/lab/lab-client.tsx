@@ -47,6 +47,7 @@ export function LabClient() {
       <PageHeader
         title="Laboratorio"
         description="Prueba cómo responde el agente y entiende su recorrido de trabajo."
+        phoneExtras={false}
         actions={<Badge variant="secondary">Pruebas · no se envían mensajes reales</Badge>}
       >
         <div className="mt-3 flex flex-wrap gap-1" role="tablist" aria-label="Vistas del laboratorio">

@@ -142,6 +142,8 @@ export const ADMIN_SETTINGS_PATHS = [
   "/settings/calendar",
   "/settings/google",
   "/settings/monitoreo-web",
+  "/settings/notifications",
+  "/settings/suppliers",
 ] as const;
 
 /** Módulos cuya API rechaza a un asesor: la pantalla tampoco se abre escribiendo la dirección. */
@@ -325,6 +327,7 @@ export const SETTINGS_LABELS: Record<string, string> = {
   consents: "Consentimientos",
   "data-cleanup": "Limpieza de Datos",
   security: "Seguridad",
+  suppliers: "Categorías de proveedores",
   diagnostics: "Diagnóstico",
   email: "Correo",
   ficha: "Diseño de fichas comerciales",
@@ -371,6 +374,7 @@ export function breadcrumbsFor(
   pathname: string,
   prefs?: NavPreferences
 ): { label: string; href?: string }[] {
+  if (pathname === "/notificaciones") return [{ label: "Notificaciones" }];
   const catalog = [...NAV, ...NAV_FOOTER].map((item) => ({
     ...item,
     label: prefs?.labels[item.href]?.trim() || item.label,
@@ -391,6 +395,10 @@ export function breadcrumbsFor(
   for (const segment of rest) {
     // El nombre de una hoja de cálculo se edita en su propia barra; su id no dice nada aquí.
     if (segment.startsWith("sht_")) continue;
+    if (segment === "notifications") {
+      crumbs.push({ label: "Notificaciones" });
+      continue;
+    }
     crumbs.push({
       label: segment.charAt(0).toUpperCase() + segment.slice(1).replaceAll("-", " "),
     });

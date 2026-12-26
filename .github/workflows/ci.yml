@@ -41,17 +41,20 @@ jobs:
           - name: default
             channels: ""
             agenda: ""
+            notifications: ""
             googleBusiness: ""
             globalChannel: ""
           - name: completo
             channels: "whatsapp,instagram,messenger"
             agenda: "on"
+            notifications: "on"
             googleBusiness: "on"
             globalChannel: "on"
 
     env:
       CHANNELS: ${{ matrix.config.channels }}
       AGENDA: ${{ matrix.config.agenda }}
+      NOTIFICATIONS: ${{ matrix.config.notifications }}
       GOOGLE_BUSINESS: ${{ matrix.config.googleBusiness }}
       GLOBAL_CHANNEL: ${{ matrix.config.globalChannel }}
 
@@ -136,6 +139,7 @@ jobs:
       META_GRAPH_BASE_URL: http://127.0.0.1:4010
       ALLOW_SIGNUP: "true"
       AGENDA: "on"
+      NOTIFICATIONS: "on"
       MEDIA_DIR: /tmp/crm-media
       OSV_BASE_URL: http://127.0.0.1:4012
       # Apagada por defecto; aquí se enciende para el recorrido de caídas.
@@ -179,13 +183,18 @@ jobs:
           cat /tmp/crm.log
           exit 1
 
+      # Primero: comprueba los avisos de plataforma, que son del primer negocio de la base.
+      - name: centro de notificaciones
+        run: $RECORRIDO scripts/e2e-notificaciones.mjs
       # Corren aunque uno falle, para ver la lista completa en una vuelta.
-      # Primero este: la primera cuenta de la base es la que opera la instancia.
       - name: fichas, instancias y limpieza
         run: $RECORRIDO scripts/e2e-fichas-instancias.mjs
       - name: menú, insumos, sucursales y conocimiento
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-menu-modulos.mjs
+      - name: proveedores, insumos y categorías
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-proveedores.mjs
       - name: entrar y contestar en la Bandeja
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-bandeja.mjs
