@@ -123,7 +123,7 @@ try {
   const seal = (plain) => { const iv = randomBytes(12); const cipher = createCipheriv("aes-256-gcm", Buffer.from(process.env.ENCRYPTION_KEY, "base64"), iv); const body = Buffer.concat([cipher.update(plain), cipher.final()]); return [body.toString("base64"), iv.toString("base64"), cipher.getAuthTag().toString("base64")]; };
   const [cc, iv, tag] = seal("x");
   await sql`insert into email_account (id, organization_id, label, email_address, smtp_host, smtp_port, smtp_secure, smtp_user, smtp_pass_cipher, smtp_pass_iv, smtp_pass_tag, imap_host, imap_port, imap_user, imap_pass_cipher, imap_pass_iv, imap_pass_tag)
-    values (${`em_${run}`}, ${org}, 'Avisos', 'avisos@e2e.test', 'localhost', ${Number(process.env.MAIL_MOCK_PORT ?? 4025)}, true, 'avisos', ${cc}, ${iv}, ${tag}, '127.0.0.1', 993, 'avisos', ${cc}, ${iv}, ${tag})`;
+    values (${`em_${run}`}, ${org}, 'Avisos', 'avisos@e2e.test', 'localhost', ${Number(process.env.MAIL_MOCK_PORT ?? 4025)}, true, 'avisos', ${cc}, ${iv}, ${tag}, 'localhost', 993, 'avisos', ${cc}, ${iv}, ${tag})`;
 
   const page = await owner.context.newPage();
   await page.goto("/dashboard/reporte?periodo=mes");
@@ -141,8 +141,11 @@ try {
   await form.getByRole("button", { name: "Agregar" }).click();
   await form.getByLabel("Quién lo recibe").fill("dos@e2e.test");
   await form.getByRole("button", { name: "Guardar" }).click();
+  await form.getByText("Guardado.").waitFor();
   await page.getByRole("button", { name: "Enviar este ahora" }).click();
-  await page.getByText("Enviado a 2 correos.").waitFor();
+  await form.getByText("Guardado.").waitFor({ state: "hidden" });
+  await form.locator("[role=status], [role=alert]").waitFor();
+  check("dice a cuántos salió", (await page.locator("[data-report-schedule]").innerText()).includes("Enviado a 2 correos."), await page.locator("[data-report-schedule]").innerText());
   check("sale un correo por persona, con las cifras", inbox.length === 2 && inbox.every((mail) => mail.to.length === 1) && inbox[0].raw.includes("350,000.00"), inbox.map((mail) => [mail.to, mail.raw.slice(0, 200)]));
 } catch (error) {
   check("la prueba terminó", false, String(error?.stack ?? error));
