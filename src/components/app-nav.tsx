@@ -287,7 +287,10 @@ export function AppNav({
   // El menú de ESTA instancia, agrupado: «Citas» solo existe donde la agenda
   // está encendida; sin la bandera, /bookings responde 404.
   const sections = useMemo(
-    () => navSectionsFor({ agenda }, navPreferences, role),
+    // Ajustes se abre desde el bloque de la persona, al pie.
+    () => navSectionsFor({ agenda }, navPreferences, role)
+      .map((section) => ({ ...section, items: section.items.filter((item) => item.href !== "/settings") }))
+      .filter((section) => section.items.length > 0),
     [agenda, navPreferences, role]
   );
 
@@ -509,11 +512,11 @@ export function AppNav({
                 {teamRoleLabel(role)}
               </p>
               <Link
-                href="/cuenta"
+                href="/settings"
                 onClick={() => setPickerOpen(false)}
                 className="mt-2 block w-full rounded-lg border border-border px-2 py-1.5 text-center text-xs font-semibold hover:bg-accent"
               >
-                Cambiar contraseña
+                Ajustes
               </Link>
               <button
                 type="button"

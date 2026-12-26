@@ -2,6 +2,7 @@
 import { ListTodo } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
+import { TASK_GROUPS, taskGroup } from "@/lib/inicio-pending";
 import Link from "next/link";
 import { type CrmMember } from "@/components/member-picker";
 import { AddButton } from "@/components/ui/add-button";
@@ -62,6 +63,16 @@ export function TasksClient() {
       ],
     })
   );
+  const today = new Date();
+  const groups = TASK_GROUPS.map((group) => ({
+    ...group,
+    tasks: visible
+      .filter((task) => taskGroup(task, today) === group.id)
+      // Con fecha primero y la más cercana arriba; lo terminado, lo último al principio.
+      .sort((a, b) => group.id === "terminadas" || group.id === "archivadas"
+        ? b.updatedAt.localeCompare(a.updatedAt)
+        : (a.dueDate ?? "9").localeCompare(b.dueDate ?? "9")),
+  })).filter((group) => group.tasks.length > 0);
   return <>
     {showNew && (
       <NewTaskDialog
@@ -95,7 +106,10 @@ export function TasksClient() {
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
     <div data-phone-extra className="grid grid-cols-3 gap-2 sm:gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-xl border bg-card p-3"><p className="text-xl font-semibold tabular-nums">{tasks.filter((t) => t.estado === state).length}</p><p className="text-xs text-text-2">{label}</p></div>)}</div>
     {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
-    {loading ? <p role="status">Cargando tareas…</p> : visible.length ? <ul className="space-y-3">{visible.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul> : query.trim() ? (
+    {loading ? <p role="status">Cargando tareas…</p> : visible.length ? groups.map((group) => <section key={group.id} data-task-group={group.id}>
+      <h2 className="mb-2 text-sm font-semibold">{group.label} <span className="font-medium text-text-2">{group.tasks.length}</span></h2>
+      <ul className="space-y-2">{group.tasks.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul>
+    </section>) : query.trim() ? (
       <EmptyState icon={ListTodo} title={`No hay tareas que coincidan con «${query.trim()}».`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
     ) : (
       <EmptyState icon={ListTodo} title="No hay tareas" description="Crea la primera y asígnale responsable y fecha; aparecerá aquí y en el Dashboard." action={<AddButton onClick={() => setShowNew(true)}>Agregar tarea</AddButton>} />

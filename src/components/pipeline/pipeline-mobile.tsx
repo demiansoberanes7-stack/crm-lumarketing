@@ -96,11 +96,11 @@ export function PipelineMobile({
       <header className="border-b bg-background px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <h1 className="min-w-0 truncate text-[19px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+          <AddButton onClick={onAdd} data-add-short className="ml-auto h-11">Agregar cliente</AddButton>
           <PhoneOptions active={stageId !== null} />
         </div>
         <div data-phone-extra className="mt-3 flex flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1">{selector}</div>
-          <AddButton onClick={onAdd}>Agregar cliente</AddButton>
           {canManage && (
             <div className="relative">
               <Button

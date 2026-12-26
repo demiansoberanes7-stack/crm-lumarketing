@@ -12,9 +12,9 @@ const access = (change: Partial<SettingsAccess>): SettingsAccess => ({
 const hrefs = (change: Partial<SettingsAccess>) => settingsSections(access(change)).flatMap((section) => section.tabs.map((tab) => tab.href));
 
 describe("Ajustes unificado", () => {
-  it("cabe en siete apartados sin perder ninguna pantalla", () => {
+  it("cabe en ocho apartados sin perder ninguna pantalla", () => {
     expect(settingsSections(access({})).map((section) => section.label)).toEqual(
-      ["Mi negocio", "Mi panel", "Equipo y permisos", "Notificaciones", "Agente IA", "Conexiones", "Sistema"]);
+      ["Mi negocio", "Mi panel", "Equipo y permisos", "Notificaciones", "Agente IA", "Conexiones", "Sistema", "Mi cuenta"]);
     const all = hrefs({});
     expect(new Set(all).size).toBe(all.length);
     for (const page of ["branding", "business", "modules", "inventory", "ficha", "agent", "roles", "pipelines", "consents", "connections", "integrations",
@@ -44,7 +44,7 @@ describe("Ajustes unificado", () => {
   });
 
   it("un asesor solo ve lo habilitado y su calendario", () => {
-    expect(hrefs({ role: "member", operator: false, globalChannel: false })).toEqual(["/settings/google"]);
+    expect(hrefs({ role: "member", operator: false, globalChannel: false })).toEqual(["/settings/cuenta", "/settings/google"]);
   });
 
   it("la matriz muestra permisos diferenciados para propietario, administrador y miembro", () => {

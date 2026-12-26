@@ -14,5 +14,5 @@ export default async function SettingsPage() {
   const [first] = advisorSettingsModulesFor(session.role, await getNavPreferences(session.organizationId), agenda);
   if (first) redirect(first.href);
   if (agenda) redirect("/settings/google");
-  return <p className="text-sm text-text-2">El propietario todavía no ha habilitado ajustes para tu rol.</p>;
+  redirect("/settings/cuenta");
 }
