@@ -25,10 +25,11 @@ describe("datos borrados que siguen guardados", () => {
     expect(accepts({ action: "preview", target: { ...rows(["ct_1"]), organizationId: "org_2" } })).toBe(false);
   });
 
-  it("borrar sigue exigiendo el respaldo externo verificado", () => {
-    const route = readFileSync(join(process.cwd(), "src/app/api/admin/data-leftovers/route.ts"), "utf8");
-    expect(route).toContain("requireVerifiedBackupBeforeCleanup()");
-    expect(route.indexOf("verified_backup_required")).toBeLessThan(route.indexOf("await deleteLeftovers("));
+  it("lo ya eliminado se borra sin respaldo externo; lo vigente sí lo exige", () => {
+    const source = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+    expect(source("src/app/api/admin/data-leftovers/route.ts")).not.toContain("requireVerifiedBackupBeforeCleanup");
+    expect(source("src/server/data-leftovers.ts")).toContain("insertCleanupBackup(tx");
+    expect(source("src/app/api/admin/data-cleanup/route.ts")).toContain("await requireVerifiedBackupBeforeCleanup()");
   });
 
   it("un adjunto que ya no está en disco solo se tolera si se pide", async () => {

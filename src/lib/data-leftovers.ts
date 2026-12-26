@@ -35,7 +35,6 @@ export type LeftoverGroup = {
 
 export type LeftoversOverview = {
   organizationName: string;
-  backup: { ready: boolean; message: string | null };
   groups: LeftoverGroup[];
 };
 

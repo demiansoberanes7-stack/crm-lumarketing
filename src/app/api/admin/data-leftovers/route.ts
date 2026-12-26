@@ -3,9 +3,7 @@ import { apiError, parseBody, withOwner } from "@/lib/api";
 import type { LeftoversOverview } from "@/lib/data-leftovers";
 import { leftoversRequestSchema } from "@/lib/data-leftovers";
 import { getDb, schema } from "@/lib/db";
-import { publicMessage } from "@/lib/public-error";
 import { isInstanceOwner } from "@/server/auth/on-signup";
-import { requireVerifiedBackupBeforeCleanup } from "@/server/backups/service";
 import { CleanupSnapshotTooLargeError, CrossOrganizationCascadeError } from "@/server/data-cleanup";
 import { CleanupAttachmentError } from "@/server/data-cleanup-files";
 import { deleteLeftovers, LeftoversChangedError, listLeftovers, previewLeftovers } from "@/server/data-leftovers";
@@ -14,30 +12,18 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { headers: { "cache-control": "no-store" } };
 
-/** Mensaje de bloqueo, o `null` si ya hay un respaldo externo verificado. */
-async function backupBlock(): Promise<string | null> {
-  try {
-    await requireVerifiedBackupBeforeCleanup();
-    return null;
-  } catch (error) {
-    return publicMessage(error, "Se requiere un respaldo verificado antes de limpiar.");
-  }
-}
-
 /** Solo el negocio activo de la sesión: cambiar de negocio cambia la lista. */
 export const GET = withOwner(async (session) => {
   if (!(await isInstanceOwner(session.userId))) {
     return apiError(403, "not_instance_owner", "Solo quien opera esta instancia puede ver los datos borrados.");
   }
-  const [[organization], message, groups] = await Promise.all([
+  const [[organization], groups] = await Promise.all([
     getDb().select({ name: schema.organization.name }).from(schema.organization)
       .where(eq(schema.organization.id, session.organizationId)).limit(1),
-    backupBlock(),
     listLeftovers(session.organizationId),
   ]);
   const overview: LeftoversOverview = {
     organizationName: organization?.name ?? "Este negocio",
-    backup: { ready: message === null, message },
     groups,
   };
   return Response.json(overview, NO_STORE);
@@ -55,9 +41,8 @@ export const POST = withOwner(async (session, req: Request) => {
     if (action === "preview") {
       return Response.json(await previewLeftovers(session.organizationId, target), NO_STORE);
     }
-    const blocked = await backupBlock();
-    if (blocked) return apiError(409, "verified_backup_required", blocked);
-
+    // No exige el respaldo externo: el dueño ya había eliminado estos datos y
+    // queda una copia cifrada por 7 días. Lo vigente (data-cleanup) sí lo exige.
     const [[organization], [user]] = await Promise.all([
       getDb().select({ name: schema.organization.name }).from(schema.organization)
         .where(eq(schema.organization.id, session.organizationId)).limit(1),

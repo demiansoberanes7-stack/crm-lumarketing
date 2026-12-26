@@ -64,9 +64,9 @@ describe("los sumideros siguen anclados al saneado", () => {
 
   it("la ficha de proveedor usa los tres hrefs saneados", () => {
     const src = leer("src", "components", "suppliers", "suppliers-client.tsx");
-    expect(src.match(/href=\{mailtoHref\(value\)/)).not.toBeNull();
-    expect(src.match(/href=\{dialHref\(value\)/)).not.toBeNull();
-    expect(src.match(/href=\{webHref\(value\)/)).not.toBeNull();
+    expect(src).toContain("mailtoHref(supplier.email)");
+    expect(src).toContain("dialHref(supplier.phone)");
+    expect(src).toContain("webHref(supplier.website)");
     // El `startsWith("http")` aceptaba `httpjavascript:…` y no limitaba el resto.
     expect(src).not.toContain('value.startsWith("http")');
     expect(src).not.toMatch(/href=\{`mailto:/);
