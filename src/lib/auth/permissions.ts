@@ -117,6 +117,7 @@ export const PERMISSION_ROUTE_EXCEPTIONS = new Set<string>([
   "settings/google/personal/oauth/start",
   // Datos de la propia persona: su calendario, su avatar y sus negocios.
   "settings/google/personal",
+  "settings/google/calendars",
   "settings/avatar",
   "settings/organizations",
   // Comprueban el rol dentro del handler (`canManageTeam` o equivalente).

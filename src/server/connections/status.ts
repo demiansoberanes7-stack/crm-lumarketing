@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { overview as googleOverview } from "@/server/google/connections";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { getIntegration } from "@/server/integrations";
@@ -24,6 +25,7 @@ import { intelEnabled } from "@/server/intel/flag";
  */
 export async function getConnectionsStatus(organizationId: string) {
   const db = getDb();
+  const googleData = await googleOverview(organizationId);
   const [metaAds, ga4, googleAds, googleCreds, capi, emailAccounts, gbCreds, mlCreds, intelCreds, whatsappMeta, waha, instagramMeta, messengerMeta] =
     await Promise.all([
       getIntegration(organizationId, "meta_ads"),
@@ -58,7 +60,7 @@ export async function getConnectionsStatus(organizationId: string) {
   return {
     status: {
       meta_ads: metaAds ? "connected" : "not_configured",
-      ga4: ga4 ? "connected" : "not_configured",
+      ga4: googleData.services.length ? (googleData.connections.every((item) => item.status === "connected") ? "connected" : "error") : ga4 ? "connected" : "not_configured",
       google_ads: googleAds ? "connected" : "not_configured",
       calendar: !agendaEnabled()
         ? "disabled"
@@ -90,7 +92,7 @@ export async function getConnectionsStatus(organizationId: string) {
       messenger_meta: !isChannelEnabled("messenger") ? "disabled" : messengerMeta[0]?.status ?? "not_configured",
     },
     meta_ads_account: (metaAds?.credentials.adAccountId as string | null) ?? null,
-    ga4_property: (ga4?.credentials.propertyId as string | null) ?? null,
+    ga4_property: googleData.services.map((item) => item.resourceName).filter(Boolean).join(", ") || ((ga4?.credentials.propertyId as string | null) ?? null),
     google_ads_customer: (googleAds?.credentials.customerId as string | null) ?? null,
     calendar_id: googleCreds?.calendarId ?? null,
     google_business_last_sync: gbCreds?.lastSyncedAt?.toISOString() ?? null,

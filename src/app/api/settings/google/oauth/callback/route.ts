@@ -1,4 +1,8 @@
 import { withAuth } from "@/lib/api";
+import { getEnv } from "@/lib/env";
+import { isGoogleService } from "@/lib/google-services";
+import { GoogleError } from "@/server/google/connections";
+import { finishServiceOAuth } from "@/server/google/oauth";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import { googleConnector } from "@/server/agenda/connectors/google";
 import {
@@ -27,8 +31,6 @@ export const dynamic = "force-dynamic";
  * negocio, y el dueño no puede apropiarse del calendario personal de nadie.
  */
 export const GET = withAuth(async (session, req: Request) => {
-  if (!agendaEnabled()) return agendaDisabledResponse();
-
   const url = new URL(req.url);
   const providerError = url.searchParams.get("error");
   const code = url.searchParams.get("code");
@@ -36,10 +38,25 @@ export const GET = withAuth(async (session, req: Request) => {
   const fail = (reason: string, userId?: string | null) =>
     Response.redirect(googleOAuthReturnUrl(reason, userId), 302);
 
+  // También con error se consume: así se sabe de qué servicio era y no queda vivo.
+  const pending = await consumeGoogleOAuthState(session.organizationId, state);
+  if (pending?.service) {
+    const back = (result: string) => Response.redirect(new URL(`/settings/google-datos?resultado=${encodeURIComponent(result)}&servicio=${encodeURIComponent(pending.service!)}`, getEnv().APP_BASE_URL), 302);
+    // Solo termina quien empezó, con su sesión y en el mismo negocio.
+    if (session.role !== "owner" || pending.userId !== session.userId || !isGoogleService(pending.service) || !pending.verifier) return back("vencido");
+    if (providerError || !code) return back(providerError === "access_denied" ? "cancelado" : "vencido");
+    try {
+      await finishServiceOAuth({ organizationId: session.organizationId, userId: session.userId, code, pending: { ...pending, service: pending.service, verifier: pending.verifier } });
+      return back("ok");
+    } catch (error) {
+      if (error instanceof GoogleError) return back(error.code);
+      throw error;
+    }
+  }
+
+  if (!agendaEnabled()) return agendaDisabledResponse();
   if (providerError) return fail(providerError);
   if (!code) return fail("missing_code");
-
-  const pending = await consumeGoogleOAuthState(session.organizationId, state);
   if (!pending) return fail("state_invalid");
 
   // El estado dice qué calendario es; la sesión dice quién vuelve.

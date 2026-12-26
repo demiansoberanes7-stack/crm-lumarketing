@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -140,7 +141,7 @@ async function persistIntegration(provider: string, body: unknown): Promise<bool
   return res.ok;
 }
 
-export function MarketingClient() {
+export function MarketingClient({ serviceAccounts = false }: { serviceAccounts?: boolean }) {
   const router = useRouter();
   const [googleAds, setGoogleAds] = useState<GoogleAdsCreds>({
     customerId: "", developerToken: "", clientId: "", clientSecret: "", refreshToken: "",
@@ -485,6 +486,10 @@ export function MarketingClient() {
           <StatusBadge status={tests.ga4} />
         </div>
 
+        <p className="text-sm">Se conecta con tu cuenta de Google, sin archivos ni claves. <Link href="/settings/google-datos" className="font-semibold underline underline-offset-4">Conectar Google Analytics</Link></p>
+
+        {(ga4.serviceAccountConfigured || serviceAccounts) && <details className="space-y-4 rounded-lg border p-3" open={serviceAccounts && !ga4.serviceAccountConfigured}>
+          <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">Conexión anterior con archivo JSON</summary>
         <div className="max-w-sm">
           <Label htmlFor="marketing-property-id">Property ID</Label>
           <Input id="marketing-property-id"
@@ -533,6 +538,7 @@ export function MarketingClient() {
           />
           <TestMessage status={tests.ga4} />
         </div>
+        </details>}
 
         <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
           <p className="font-medium text-foreground">¿Qué métricas se importan?</p>

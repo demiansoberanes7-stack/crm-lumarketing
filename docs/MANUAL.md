@@ -404,6 +404,7 @@ revisiones y únela. Si traía una migración, lee antes
 | [respaldos](respaldos.md) | Copias y recuperación | Vigente |
 | [copia-en-el-dispositivo](copia-en-el-dispositivo.md) | Uso durante una caída | Vigente |
 | [plan-acceso-google](plan-acceso-google.md) | Entrar con Google y aprobar accesos | Plan, sin construir |
+| [google](google.md) | Analytics, Search Console y Calendar: conexión y errores | Vigente |
 | [notas-de-voz](notas-de-voz.md) | Audios y transcripción | Vigente |
 | [mcp](mcp.md) y [mcp-setup](mcp-setup.md) | Asistentes de IA | Vigentes |
 | [agenda-conectores](agenda-conectores.md), [atribucion-capi](atribucion-capi.md), [mercado-libre](mercado-libre.md), [copiloto-agente](copiloto-agente.md) | Módulos opcionales | Guías por módulo |

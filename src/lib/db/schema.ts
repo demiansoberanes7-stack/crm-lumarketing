@@ -1283,6 +1283,11 @@ export const googleOauthState = pgTable(
     clientSecretIv: varchar("client_secret_iv", { length: 255 }).notNull(),
     clientSecretTag: varchar("client_secret_tag", { length: 255 }).notNull(),
     calendarId: varchar("calendar_id", { length: 255 }).notNull().default("primary"),
+    /** Servicio que se conecta; null = el calendario (migración 0175). */
+    service: varchar("service", { length: 40 }),
+    /** Verificador PKCE, cifrado. */
+    verifier: text("verifier"),
+    scopes: text("scopes"),
     expiresAt: timestamp("expires_at").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -5097,3 +5102,35 @@ export const emailDeleted = pgTable("email_deleted", {
   organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
   deletedAt: timestamp("deleted_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.accountId, t.messageHash] })]);
+
+/** Cuenta de Google autorizada por un negocio (migración 0175). Las claves van selladas con su negocio y su fila. */
+export const googleConnection = pgTable("google_connection", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  googleSub: varchar("google_sub", { length: 255 }).notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  clientId: varchar("client_id", { length: 255 }).notNull(),
+  scopes: text("scopes").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  accessToken: text("access_token"),
+  accessExpiresAt: timestamp("access_expires_at"),
+  status: varchar("status", { length: 16 }).$type<"connected" | "needs_reauth" | "revoked" | "error">().notNull().default("connected"),
+  lastError: varchar("last_error", { length: 40 }),
+  createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("google_connection_org_sub_uq").on(t.organizationId, t.googleSub),
+  check("google_connection_status_check", sql`${t.status} in ('connected', 'needs_reauth', 'revoked', 'error')`),
+]);
+
+/** Qué cuenta y qué propiedad usa cada servicio de Google en un negocio. */
+export const googleServiceLink = pgTable("google_service_link", {
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  service: varchar("service", { length: 40 }).notNull(),
+  connectionId: varchar("connection_id", { length: 255 }).notNull().references(() => googleConnection.id, { onDelete: "cascade" }),
+  resourceId: varchar("resource_id", { length: 500 }),
+  resourceName: varchar("resource_name", { length: 500 }),
+  lastSyncAt: timestamp("last_sync_at"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.organizationId, t.service] })]);

@@ -1,0 +1,189 @@
+/**
+ * E2E de Analytics y Search Console con un Google simulado en GOOGLE_MOCK_PORT
+ * (4014): permiso, un solo uso, cuentas por negocio, renovación entre varias
+ * peticiones, permiso retirado y que ninguna clave salga. La app debe apuntar
+ * GOOGLE_ACCOUNTS_BASE_URL y GOOGLE_OAUTH_BASE_URL a http://127.0.0.1:4014 y
+ * GOOGLE_APIS_BASE_URL a http://127.0.0.1:4014/apis. No sustituye a Google real.
+ */
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { createServer } from "node:http";
+import postgres from "postgres";
+import { chromium, devices } from "playwright";
+
+const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
+const DB = process.env.DATABASE_URL ?? "";
+const local = (url) => ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
+if (!DB || !local(BASE) || !local(DB)) throw new Error("e2e-google-datos solo puede ejecutarse contra localhost y una base local");
+const SHOTS = process.env.SHOTS;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+let failures = 0;
+function check(name, ok, detail) { console.log(`${ok ? "OK  " : "FAIL"} ${name}${ok ? "" : ` → ${JSON.stringify(detail)?.slice(0, 400)}`}`); if (!ok) failures += 1; }
+const run = Date.now().toString(36);
+const PASSWORD = "password-e2e-123";
+const PORT = Number(process.env.GOOGLE_MOCK_PORT ?? 4014);
+const CLIENT = "123-abc.apps.googleusercontent.com";
+const sql = postgres(DB, { max: 1, onnotice: () => undefined });
+const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
+
+const google = { account: { sub: "1", email: "ana@e2e.test" }, drop: "", codes: new Map(), revoked: new Set(), refreshes: 0, slow: 0, noRefresh: false, consents: [], valid: new Set(), n: 0, api: null, revokes: 0 };
+const server = createServer((req, res) => {
+  const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
+  const chunks = [];
+  req.on("data", (chunk) => chunks.push(chunk));
+  req.on("end", async () => {
+    const form = new URLSearchParams(Buffer.concat(chunks).toString());
+    const json = (status, body) => { res.statusCode = status; res.setHeader("content-type", "application/json"); res.end(JSON.stringify(body)); };
+    if (url.pathname === "/o/oauth2/v2/auth") {
+      const q = Object.fromEntries(url.searchParams);
+      google.consents.push(q);
+      const code = `code-${++google.n}`;
+      google.codes.set(code, { ...q, account: google.account });
+      res.statusCode = 302; res.setHeader("location", `${q.redirect_uri}?state=${encodeURIComponent(q.state)}&code=${code}`); return res.end();
+    }
+    if (url.pathname === "/revoke") { google.revokes++; return json(200, {}); }
+    if (url.pathname === "/token") {
+      const issue = (key, scope, extra) => { const access = `access-${key}-${++google.n}`; google.valid.add(access); return json(200, { access_token: access, expires_in: 3600, scope, ...extra }); };
+      if (form.get("grant_type") === "refresh_token") {
+        google.refreshes++;
+        if (google.slow) await new Promise((r) => setTimeout(r, google.slow));
+        if (google.revoked.has(form.get("refresh_token"))) return json(400, { error: "invalid_grant" });
+        return issue("r", "");
+      }
+      const grant = google.codes.get(form.get("code"));
+      if (!grant) return json(400, { error: form.get("client_secret")?.includes("invalid") ? "invalid_client" : "invalid_grant" });
+      google.codes.delete(form.get("code"));
+      if (createHash("sha256").update(form.get("code_verifier") ?? "").digest("base64url") !== grant.code_challenge) return json(400, { error: "invalid_grant", error_description: "PKCE" });
+      const id_token = `x.${Buffer.from(JSON.stringify({ iss: "https://accounts.google.com", aud: CLIENT, exp: Date.now() / 1000 + 600, email_verified: true, ...grant.account })).toString("base64url")}.y`;
+      return issue(grant.account.sub, grant.scope.split(" ").filter((scope) => !google.drop || !scope.includes(google.drop)).join(" "), { id_token, ...(google.noRefresh ? {} : { refresh_token: `SECRETO-refresh-${grant.account.sub}-${google.n}` }) });
+    }
+    const access = req.headers.authorization?.slice(7);
+    if (!google.valid.has(access)) return json(401, { error: { status: "UNAUTHENTICATED" } });
+    if (google.api) { const answer = google.api(url.pathname); if (answer) return json(...answer); }
+    if (url.pathname.endsWith("/accountSummaries")) return json(200, { accountSummaries: [{ displayName: "Inmobiliaria", propertySummaries: [{ property: "properties/111", displayName: "Sitio principal" }, { property: "properties/222", displayName: "Blog" }] }] });
+    if (url.pathname.endsWith(":runReport")) return json(200, { rows: [{ dimensionValues: [{ value: "google / organic" }], metricValues: Array.from({ length: 7 }, (_, i) => ({ value: String(100 + i) })) }] });
+    if (url.pathname.endsWith("/webmasters/v3/sites")) return json(200, { siteEntry: [{ siteUrl: "sc-domain:casas.test", permissionLevel: "siteOwner" }, { siteUrl: "https://ajeno.test/", permissionLevel: "siteUnverifiedUser" }] });
+    if (url.pathname.endsWith("/searchAnalytics/query")) return json(200, { rows: [{ keys: ["casas en renta"], clicks: 12, impressions: 340, ctr: 0.035, position: 8.4 }] });
+    json(404, { error: { status: "NOT_FOUND" } });
+  });
+});
+await new Promise((resolve) => server.listen(PORT, "127.0.0.1", resolve));
+
+const seen = [];
+async function person(name, options = {}) {
+  const context = await browser.newContext({ baseURL: BASE, locale: "es-MX", serviceWorkers: "block", ...options });
+  context.setDefaultTimeout(20_000);
+  const email = `${name}-${run}@e2e.test`;
+  const call = async (path, method = "GET", data) => { const res = await context.request.fetch(BASE + path, { method, headers: { origin: BASE }, maxRedirects: 0, ...(data ? { data } : {}) }); const text = await res.text(); seen.push(text); let json = null; try { json = JSON.parse(text); } catch { /* no era JSON */ } return { status: res.status(), json, location: res.headers().location }; };
+  const must = async (...args) => { const res = await call(...args); if (res.status >= 400) throw new Error(`${args[1] ?? "GET"} ${args[0]}: ${res.status} ${JSON.stringify(res.json)}`); return res.json; };
+  return { context, email, call, must };
+}
+async function company(name, options) {
+  const owner = await person(name, options);
+  await owner.must("/api/auth/sign-up/email", "POST", { email: owner.email, password: PASSWORD, name });
+  await owner.call("/api/auth/organization", "POST", { name: `${name} ${run}` });
+  const [{ org }] = await sql`select m.organization_id as org from member m join "user" u on u.id = m.user_id where u.email = ${owner.email}`;
+  return { ...owner, org };
+}
+/** Todo el recorrido sin navegador: devuelve a dónde manda el CRM al terminar. */
+async function authorize(who, service, connectionId, finisher = who) {
+  const { url } = await who.must("/api/google/connect", "POST", { service, connectionId });
+  const back = (await fetch(url, { redirect: "manual" })).headers.get("location");
+  return { back, done: await finisher.call(back.replace(BASE, "")) };
+}
+const outcome = (location) => new URL(location, BASE).searchParams.get("resultado");
+
+try {
+  const owner = await company("google", devices["iPhone 13"]);
+  check("sin app registrada lo dice", (await owner.call("/api/google/connect", "POST", { service: "analytics" })).status === 409);
+  await owner.must("/api/settings/google/app", "PUT", { clientId: CLIENT, clientSecret: "SECRETO-app" });
+  const other = await company("ajeno");
+  const advisor = await person("asesor-g");
+  await owner.must("/api/settings/team", "POST", { name: "Aldo", email: advisor.email, password: PASSWORD, role: "member" });
+  await advisor.must("/api/auth/sign-in/email", "POST", { email: advisor.email, password: PASSWORD });
+  check("un asesor no entra", (await advisor.call("/api/google/connections")).status === 403 && (await advisor.call("/api/google/connect", "POST", { service: "analytics" })).status === 403);
+
+  const page = await owner.context.newPage();
+  await page.goto("/settings/google-datos");
+  const card = page.locator('[data-google-service="analytics"]');
+  await card.getByRole("button", { name: "Conectar" }).click();
+  await page.getByText("Cuenta conectada.").waitFor();
+  const [consent] = google.consents;
+  check("pide solo lectura de Analytics, con PKCE", consent.scope === "openid email https://www.googleapis.com/auth/analytics.readonly" && consent.code_challenge_method === "S256" && consent.state.length >= 40, consent);
+  await card.getByLabel("Elige qué ver").selectOption({ label: "Sitio principal" });
+  await card.getByText("Conectado", { exact: true }).waitFor();
+  check("se elige de una lista y queda guardada", (await owner.must("/api/google/connections")).services[0].resourceId === "111");
+  await card.getByText("Ver cifras").click();
+  await card.getByText("google / organic").first().waitFor();
+  check("muestra las cifras", (await card.innerText()).includes("Usuarios activos"));
+  check("cabe en el teléfono", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/google-datos.png`, fullPage: true });
+  check("un identificador ajeno se rechaza", (await owner.call("/api/google/resources", "POST", { service: "analytics", id: "999" })).status === 422);
+  check("el Dashboard de marketing usa esta cuenta", (await owner.must("/api/analytics/dashboard?period=7d")).connections.ga4.status === "connected");
+
+  const { connections: [first] } = await owner.must("/api/google/connections");
+  const added = await authorize(owner, "search-console", first.id);
+  const asked = google.consents.at(-1);
+  check("agregar un servicio conserva los permisos y no crea otra cuenta", outcome(added.done.location) === "ok" && asked.scope.includes("analytics.readonly") && asked.scope.includes("webmasters.readonly") && asked.login_hint === "ana@e2e.test" && (await owner.must("/api/google/connections")).connections.length === 1, asked);
+  const sites = (await owner.must("/api/google/resources?service=search-console")).resources;
+  check("solo ofrece sitios con permiso", sites.length === 1 && sites[0].name === "casas.test", sites);
+  await owner.must("/api/google/resources", "POST", { service: "search-console", id: "sc-domain:casas.test" });
+  const search = (await owner.must("/api/google/report?service=search-console&days=7")).report;
+  check("Search Console trae clics y consultas", search.totals[0].value === 12 && search.tables[0].rows[0].name === "casas en renta", search);
+
+  check("el regreso de Google sirve una sola vez", outcome((await owner.call(added.back.replace(BASE, ""))).location) !== "ok" || false, added.back);
+  const stolen = await authorize(owner, "analytics", null, other);
+  check("otro negocio no puede terminar mi permiso", !stolen.done.location?.includes("resultado=ok") && (await other.must("/api/google/connections")).connections.length === 0, stolen.done);
+  google.drop = "webmasters";
+  const partial = await authorize(other, "search-console");
+  check("si desmarcan la casilla no se da por conectado", outcome(partial.done.location) === "scope" && (await other.must("/api/google/connections")).services.length === 0, partial.done.location);
+  google.drop = "";
+  check("otro negocio no ve ni toca mi cuenta", (await other.call("/api/google/connect", "POST", { service: "analytics", connectionId: first.id })).status === 404 && (await other.call("/api/google/disconnect", "POST", { service: "analytics" })).status === 404 && (await other.call("/api/google/resources?service=analytics")).status === 409);
+
+  // Varias peticiones con el permiso vencido: una sola renovación.
+  await sql`update google_connection set access_expires_at = now() - interval '1 hour' where organization_id = ${owner.org}`;
+  google.refreshes = 0; google.slow = 400;
+  const burst = await Promise.all(Array.from({ length: 6 }, () => owner.call("/api/google/resources?service=analytics")));
+  check("seis consultas a la vez renuevan una sola vez", burst.every((r) => r.status === 200) && google.refreshes === 1, [burst.map((r) => r.status), google.refreshes]);
+  google.slow = 0; google.valid.clear(); google.refreshes = 0;
+  check("si Google rechaza un permiso vigente, lo renueva y sigue", (await owner.call("/api/google/resources?service=analytics")).status === 200 && google.refreshes === 1);
+  google.api = (path) => path.includes("runReport") ? [403, { error: { status: "PERMISSION_DENIED" } }] : null;
+  const denied = await owner.call("/api/google/report?service=analytics");
+  check("sin acceso a la propiedad dice qué hacer y no cambia de método", denied.status === 403 && denied.json.error.message.includes("no tiene acceso"), denied.json);
+  google.api = () => [403, { error: { status: "PERMISSION_DENIED", details: [{ reason: "SERVICE_DISABLED" }] } }];
+  check("función apagada en Google Cloud se explica", (await owner.call("/api/google/resources?service=analytics")).json.error.code === "google_api_disabled");
+  google.api = null;
+
+  // Alguien copia la clave cifrada de un negocio a otro: no sirve.
+  await authorize(other, "analytics");
+  await sql`update google_connection set refresh_token = (select refresh_token from google_connection where organization_id = ${owner.org}), access_token = null where organization_id = ${other.org}`;
+  check("una clave copiada de otro negocio no abre", (await other.call("/api/google/resources?service=analytics")).status === 409);
+
+  const [row] = await sql`select * from google_connection where organization_id = ${owner.org}`;
+  check("las claves se guardan cifradas", !JSON.stringify(row).includes("SECRETO") && !JSON.stringify(row).includes("access-r"));
+  await sql`update google_connection set access_expires_at = now() - interval '1 hour' where organization_id = ${owner.org}`;
+  for (let n = 0; n < 60; n++) google.revoked.add(`SECRETO-refresh-1-${n}`);
+  google.refreshes = 0;
+  const gone = [await owner.call("/api/google/resources?service=analytics"), await owner.call("/api/google/resources?service=analytics")];
+  check("permiso retirado: pide reconectar y deja de insistir", gone.every((r) => r.status === 409) && google.refreshes === 1 && (await owner.must("/api/google/connections")).connections[0].status === "needs_reauth", [gone.map((r) => r.status), google.refreshes]);
+  check("y el resto del CRM sigue", (await owner.call("/api/health")).status === 200);
+  google.revoked.clear();
+  const doctor = (() => { try { return execFileSync("node", ["scripts/doctor-google.mjs"], { env: process.env }).toString(); } catch (error) { return error.stdout.toString(); } })();
+  check("el diagnóstico lo detecta sin mostrar claves", /GOOGLE OAUTH: OK/.test(doctor) && /ANALYTICS \[.*NEEDS_REAUTH/.test(doctor) && /SERVICE ACCOUNT: DISABLED/.test(doctor) && !doctor.includes("SECRETO"), doctor);
+  const again = await authorize(owner, "analytics", first.id);
+  check("reconectar arregla y conserva lo elegido", outcome(again.done.location) === "ok" && (await owner.must("/api/google/connections")).services.find((s) => s.service === "analytics").resourceId === "111");
+  await owner.must("/api/google/disconnect", "POST", { service: "analytics" });
+  check("quitar un servicio deja el otro", (await owner.must("/api/google/connections")).services.length === 1 && google.revokes === 0);
+  await owner.must("/api/google/disconnect", "POST", { service: "search-console" });
+  check("al quitar el último se borran las claves", (await sql`select 1 from google_connection where organization_id = ${owner.org}`).length === 0);
+  check("ninguna respuesta trajo una clave", !seen.some((text) => /SECRETO|access-(r|1)-/.test(text)));
+} catch (error) {
+  check("la prueba terminó", false, String(error?.stack ?? error));
+} finally {
+  await browser.close();
+  await sql.end();
+  server.close(); server.closeAllConnections();
+}
+console.log(failures ? `\n${failures} fallas` : "\nTodo bien");
+process.exit(failures ? 1 : 0);

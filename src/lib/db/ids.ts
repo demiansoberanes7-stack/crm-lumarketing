@@ -150,6 +150,7 @@ const prefixes = {
   serviceOrder: "os",
   serviceOrderEvent: "ose",
   googleOauthState: "gos",
+  googleConnection: "gcn",
   // Métricas de Google Ads
   googleAdsMetric: "gam",
   // Prospectos descartados (0083)

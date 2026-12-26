@@ -11,12 +11,12 @@
  */
 import { randomUUID } from "node:crypto";
 import { and, eq, lt } from "drizzle-orm";
-import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { decryptSecret, encryptSecret, unsealSecret } from "@/lib/crypto";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { getEnv } from "@/lib/env";
-import { GOOGLE_SCOPE } from "@/server/agenda/connectors/google";
+import { GOOGLE_CONSENT_SCOPE } from "@/server/agenda/connectors/google";
 
 /** Validez del `state`: tiempo suficiente para autorizar a mano, nada más. */
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -32,6 +32,9 @@ export type GoogleOAuthPending = {
    * del negocio es que eso lo decida lo que se guardó al iniciar el flujo.
    */
   userId: string | null;
+  /** Servicio que se conecta; null = calendario. */
+  service: string | null;
+  verifier: string | null;
 };
 
 function baseUrl(path: string): string {
@@ -55,7 +58,7 @@ export function googleConsentUrl(input: { clientId: string; state: string }): st
   url.searchParams.set("client_id", input.clientId);
   url.searchParams.set("redirect_uri", googleOAuthRedirectUri());
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", GOOGLE_SCOPE);
+  url.searchParams.set("scope", GOOGLE_CONSENT_SCOPE);
   // `offline` + `consent` es la única forma de que Google entregue refresh token
   // siempre; sin `prompt=consent` no lo repite en sesiones siguientes.
   url.searchParams.set("access_type", "offline");
@@ -121,20 +124,18 @@ export async function consumeGoogleOAuthState(
 ): Promise<GoogleOAuthPending | null> {
   if (!state) return null;
   const db = getDb();
+  // Un solo uso, pase lo que pase: borrar y leer es una sola operación, así dos
+  // vueltas a la vez con el mismo estado no pasan las dos.
   const [row] = await db
-    .select()
-    .from(schema.googleOauthState)
+    .delete(schema.googleOauthState)
     .where(
       and(
         scoped(schema.googleOauthState.organizationId, organizationId),
         eq(schema.googleOauthState.state, state)
       )
     )
-    .limit(1);
+    .returning();
   if (!row) return null;
-
-  // Un solo uso, pase lo que pase: se borra ANTES de canjear el código.
-  await db.delete(schema.googleOauthState).where(eq(schema.googleOauthState.id, row.id));
 
   if (row.expiresAt.getTime() < Date.now()) return null;
 
@@ -147,6 +148,8 @@ export async function consumeGoogleOAuthState(
     }),
     calendarId: row.calendarId,
     userId: row.userId ?? null,
+    service: row.service ?? null,
+    verifier: unsealSecret(row.verifier ?? null),
   };
 }
 
