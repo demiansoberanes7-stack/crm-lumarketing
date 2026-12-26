@@ -21,7 +21,7 @@ const check = (name, ok, detail) => {
 };
 const run = Date.now().toString(36);
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
-const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
 context.setDefaultTimeout(20_000);
 await context.route("**/api/events*", (route) => route.abort());
 const api = async (path, method = "GET", data) => {

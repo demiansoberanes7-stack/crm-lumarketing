@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { readLimitedBody, requestClientKey } from "@/lib/http/body";
 import { checkDistributedRateLimit, WEBHOOK_RATE_LIMIT } from "@/lib/rate-limit";
 import { persistWahaPayload } from "@/server/webhooks/inbound-ingress";
+import { getWahaOrganizationByWebhookToken } from "@/server/waha/webhook";
 import { safeDiagnosticText } from "@/server/diagnostics/redact";
 
 /**
@@ -20,8 +21,18 @@ type Params = { params: Promise<{ token: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   // Lee el stream una vez y conserva el JSON exacto para persistirlo antes del ACK.
   const { token } = await params;
+  // El contador se nombra por negocio, no por lo que venga en la dirección: con
+  // el token tal cual, cada token inventado creaba una fila nueva y su propio
+  // límite. Los desconocidos comparten uno y no gastan el de nadie.
+  let organizationId: string | null;
+  try {
+    organizationId = await getWahaOrganizationByWebhookToken(token);
+  } catch (err) {
+    console.error("[waha-webhook] no se pudo identificar el negocio:", safeDiagnosticText(String(err)));
+    return Response.json({ error: "persistence_failed" }, { status: 503 });
+  }
   const rate = await checkDistributedRateLimit(
-    `webhook:waha:${token}:${requestClientKey(req)}`,
+    `webhook:waha:${organizationId ?? "unknown"}:${requestClientKey(req)}`,
     WEBHOOK_RATE_LIMIT
   );
   if (!rate.allowed) return new Response(null, { status: 429 });

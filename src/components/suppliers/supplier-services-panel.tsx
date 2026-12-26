@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Service = {
   id: string;
@@ -39,6 +40,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
   const [services, setServices] = useState<Service[]>([]);
   const [form, setForm] = useState<ServiceForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +63,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
 
   function beginEdit(service: Service) {
     setEditingId(service.id);
+    setFormOpen(true);
     setForm({
       title: service.title,
       description: service.description ?? "",
@@ -71,6 +74,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
   }
 
   function resetForm() {
+    setFormOpen(false);
     setEditingId(null);
     setForm(EMPTY_FORM);
     setError(null);
@@ -127,7 +131,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
   }
 
   async function remove(service: Service) {
-    if (!confirm(`¿Eliminar el servicio “${service.title}”?`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar el servicio «${service.title}»?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar servicio", tone: "danger" }))) return;
     const response = await fetch(
       `/api/suppliers/${encodeURIComponent(supplierId)}/services/${encodeURIComponent(service.id)}`,
       { method: "DELETE" }
@@ -141,48 +145,45 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
   }
 
   return (
-    <section className="mt-5 border-t pt-4" aria-label="Servicios del proveedor">
+    <section aria-label="Servicios del proveedor" data-supplier-services>
       <header className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Servicios</h3>
-        {loading && <span className="text-xs text-muted-foreground">Cargando…</span>}
+        <h3 className="text-sm font-bold">Servicios que nos ofrece</h3>
+        {loading ? <span className="text-xs text-muted-foreground">Cargando…</span>
+          : canManage && !formOpen && <Button size="sm" variant="outline" className="min-h-11 md:min-h-8" onClick={() => { resetForm(); setFormOpen(true); }}>Agregar servicio</Button>}
       </header>
 
       {!loading && services.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Aún no hay servicios registrados.</p>
+        !formOpen && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Aún no hay servicios. Agrega el primero con su costo para saber cuánto ganas.</p>
       ) : (
         <ul className="space-y-2">
           {services.map((service) => (
-            <li key={service.id} className={`rounded-lg border p-3 ${service.active ? "border-success-soft bg-success-tint" : "border-border bg-subtle opacity-70"}`}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`text-sm font-semibold ${service.active ? "text-success-text" : "text-muted-foreground"}`}>{service.title}</span>
-                    {!service.active && <span className="rounded-full bg-subtle px-2 py-0.5 text-[10px] font-semibold text-text-3">Inactivo</span>}
-                  </div>
-                  {service.description && <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{service.description}</p>}
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-success-text">{money(service.suggestedPriceCents, service.currency)}</p>
-                  <p className="text-[10px] font-medium text-success-text">Precio sugerido</p>
-                </div>
+            <li key={service.id} className={`rounded-xl border bg-card p-3 ${service.active ? "" : "opacity-60"}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="min-w-0 break-words text-sm font-bold">{service.title}</p>
+                {!service.active && <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-text-2">Inactivo</span>}
               </div>
-              {canManage && service.costCents != null && service.profitCents != null && service.profitPercentBps != null && (
-                <p className="mt-2 text-xs text-text-2">
-                  <span className="text-warning-text">Costo {money(service.costCents, service.currency)}</span> · <span className="text-success-text">Ganancia {money(service.profitCents, service.currency)} ({(service.profitPercentBps / 100).toLocaleString("es-MX")}%)</span>
-                </p>
+              {service.description && <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">{service.description}</p>}
+              {canManage && service.costCents != null && service.profitCents != null && service.profitPercentBps != null ? (
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-center tabular-nums">
+                  <Amount label="Nos cuesta" value={money(service.costCents, service.currency)} />
+                  <Amount label={`Ganamos ${(service.profitPercentBps / 100).toLocaleString("es-MX")}%`} value={money(service.profitCents, service.currency)} strong />
+                  <Amount label="Lo vendemos" value={money(service.suggestedPriceCents, service.currency)} />
+                </dl>
+              ) : (
+                <p className="mt-2 text-sm">Precio sugerido <strong className="tabular-nums">{money(service.suggestedPriceCents, service.currency)}</strong></p>
               )}
               {canManage && (
-                <div className="mt-2 flex justify-end gap-2">
-                  <Button size="sm" variant="outline" onClick={() => beginEdit(service)}>Editar</Button>
-                  <Button size="sm" variant="outline" onClick={() => void toggleActive(service)}>{service.active ? "Desactivar" : "Activar"}</Button>
-                  <Button size="sm" variant="destructive" onClick={() => void remove(service)}>Eliminar</Button>
+                <div className="mt-2 flex flex-wrap justify-end gap-1">
+                  <Button size="sm" variant="ghost" onClick={() => beginEdit(service)}>Cambiar</Button>
+                  <Button size="sm" variant="ghost" onClick={() => void toggleActive(service)}>{service.active ? "Desactivar" : "Activar"}</Button>
+                  <Button size="sm" variant="ghost" className="text-danger-text" onClick={() => void remove(service)}>Eliminar</Button>
                 </div>
               )}
             </li>
           ))}
         </ul>
       )}
-      {canManage && (
+      {canManage && formOpen && (
         <div className="mt-4 rounded-lg border border-info-soft bg-info-tint p-3">
           <h4 className="mb-2 text-xs font-semibold text-info">{editingId ? "Editar servicio" : "Agregar servicio"}</h4>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -200,14 +201,22 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
             </label>
           </div>
           <p className="mt-2 text-xs text-text-2">La ganancia se calcula sobre el costo; el asesor solo verá el precio sugerido.</p>
-          {error && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
           <div className="mt-3 flex justify-end gap-2">
-            {editingId && <Button size="sm" variant="outline" onClick={resetForm}>Cancelar</Button>}
+            <Button size="sm" variant="outline" onClick={resetForm}>Cancelar</Button>
             <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? "Guardando…" : editingId ? "Guardar" : "Agregar servicio"}</Button>
           </div>
         </div>
       )}
-      {error && !canManage && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
+      {error && <p className="mt-2 text-xs text-destructive" role="alert">{error}</p>}
     </section>
+  );
+}
+
+function Amount({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`min-w-0 rounded-lg px-1 py-2 ${strong ? "bg-success-tint text-success-text" : "bg-subtle"}`}>
+      <dt className="text-[11px] leading-tight">{label}</dt>
+      <dd className="mt-0.5 break-words text-[13px] font-bold sm:text-sm">{value}</dd>
+    </div>
   );
 }

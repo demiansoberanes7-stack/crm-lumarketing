@@ -42,7 +42,7 @@ export function PasswordForm() {
     <Card>
       <CardHeader>
         <CardTitle>Cambiar contraseña</CardTitle>
-        <CardDescription>Al guardarla se cierran tus sesiones en otros dispositivos.</CardDescription>
+        <CardDescription>Al guardarla se cierran tus sesiones en otros dispositivos y se desconectan los asistentes de IA y los sitios de WordPress que usan tu clave personal: tendrás que generar una clave nueva en Ajustes → Integraciones.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="space-y-4">

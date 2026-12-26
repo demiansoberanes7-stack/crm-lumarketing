@@ -64,7 +64,7 @@ try {
   }
   assert(ready, "Local test app starts");
   browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ baseURL: base });
+  const context = await browser.newContext({ serviceWorkers: "block", baseURL: base });
   const auth = await context.request.post("/api/auth/sign-up/email", {
     data: { email: "audit@example.test", password: "audit-local-password", name: "Audit Owner" }, headers: { origin: base },
   });

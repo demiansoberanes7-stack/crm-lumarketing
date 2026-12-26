@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getEnv } from "@/lib/env";
+import { listLandingItems, resolveLandingBusiness } from "@/server/catalog/inventory-landing";
+import { LandingShell } from "./landing-shell";
+import styles from "./inventory.module.css";
+
+export const dynamic = "force-dynamic";
+
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ q?: string | string[]; p?: string | string[] }>;
+};
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const business = await resolveLandingBusiness((await params).slug);
+  if (!business) return { title: { absolute: "Inventario no disponible" }, robots: "noindex" };
+  const title = `${business.name} | Inventario`;
+  const description = `Inventario disponible de ${business.name}.`;
+  return {
+    metadataBase: new URL(getEnv().APP_BASE_URL),
+    title: { absolute: title },
+    description,
+    ...(business.logoUrl ? { icons: { icon: business.logoUrl } } : {}),
+    openGraph: { title, description, url: business.path, images: business.logoUrl ? [business.logoUrl] : [] },
+  };
+}
+
+export default async function InventoryLandingPage({ params, searchParams }: Props) {
+  const [{ slug }, search] = await Promise.all([params, searchParams]);
+  const business = await resolveLandingBusiness(slug);
+  if (!business) notFound();
+  const query = typeof search.q === "string" ? search.q.trim().slice(0, 120) : "";
+  const { items, total, page, pages } = await listLandingItems(business, query, search.p);
+  const pageHref = (target: number) => {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (target > 1) params.set("p", String(target));
+    return params.size ? `${business.path}?${params}` : business.path;
+  };
+
+  return (
+    <LandingShell business={business}>
+      <h1 className={styles.srOnly}>Inventario de {business.name}</h1>
+      <form action={business.path} className={styles.search} role="search">
+        <input type="search" name="q" defaultValue={query} placeholder="Nombre, ciudad o precio" aria-label="Buscar en el inventario" maxLength={120} />
+        <button type="submit">Buscar</button>
+      </form>
+      {(total > 0 || query) && (
+        <p className={styles.count} role="status">
+          {total === 1 ? "1 resultado" : `${total} resultados`}
+          {query && <> · <Link href={business.path}>Ver todo</Link></>}
+        </p>
+      )}
+      {items.length ? (
+        <ul className={styles.grid}>
+          {items.map((item) => (
+            <li key={item.id}>
+              <Link href={`${business.path}/${encodeURIComponent(item.id)}`} className={styles.card}>
+                <div className={styles.cover}>
+                  {item.photo
+                    // eslint-disable-next-line @next/next/no-img-element -- la foto ya se sirve en WebP desde MEDIA_DIR
+                    ? <img src={item.photo.url} alt={item.photo.alt} loading="lazy" />
+                    : <span>Sin fotografía</span>}
+                  {item.reserved && <b className={styles.badge}>Reservado</b>}
+                </div>
+                <div className={styles.cardBody}>
+                  <strong className={styles.price}>{item.price ?? "Precio a consultar"}</strong>
+                  <h2>{item.title}</h2>
+                  {item.location && <p>{item.location}</p>}
+                  {item.specs.length > 0 && (
+                    <p className={styles.cardSpecs}>{item.specs.slice(0, 4).map((spec) => `${spec.label}: ${spec.value}`).join(" · ")}</p>
+                  )}
+                  <p className={styles.meta}>{[item.kind, item.code].filter(Boolean).join(" · ")}</p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.empty}>
+          {query ? `No hay resultados para «${query}».` : "Por ahora no hay inventario disponible."}
+        </p>
+      )}
+      {pages > 1 && (
+        <nav className={styles.pager} aria-label="Páginas del inventario">
+          {page > 1 ? <Link href={pageHref(page - 1)}>Anterior</Link> : <span />}
+          <span>Página {page} de {pages}</span>
+          {page < pages ? <Link href={pageHref(page + 1)}>Siguiente</Link> : <span />}
+        </nav>
+      )}
+    </LandingShell>
+  );
+}

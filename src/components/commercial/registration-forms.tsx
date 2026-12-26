@@ -66,7 +66,7 @@ export function CampaignForm({ onSaved }: Props) {
           <input className={inputCls} value={f.objective} onChange={(e) => setF({ ...f, objective: e.target.value })} placeholder="Ventas / Leads" />
         </label>
       </div>
-      {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger-text">{error}</p>}
       <Button size="sm" className="mt-3" onClick={submit} disabled={saving}>
         {saving ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null} Guardar campaña
       </Button>
@@ -117,7 +117,7 @@ export function ServiceCostForm({ onSaved }: Props) {
           <NumberInput className={inputCls} value={f.cost} onValueChange={(cost) => setF({ ...f, cost })} placeholder="1200" min={0} />
         </label>
       </div>
-      {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger-text">{error}</p>}
       <Button size="sm" className="mt-3" onClick={submit} disabled={saving}>
         {saving ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null} Guardar costo
       </Button>
@@ -172,7 +172,7 @@ export function MarketplaceOrderForm({ onSaved }: Props) {
           <NumberInput className={inputCls} value={f.quantity} onValueChange={(quantity) => setF({ ...f, quantity })} decimals={0} min={0} />
         </label>
       </div>
-      {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger-text">{error}</p>}
       <Button size="sm" className="mt-3" onClick={submit} disabled={saving}>
         {saving ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null} Guardar orden
       </Button>

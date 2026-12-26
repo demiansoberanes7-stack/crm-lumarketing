@@ -1751,8 +1751,8 @@ el archivo completo, o `printf '\n'` antes, y verificar con
   mount desde el host hay que conservar ese propietario o la escritura de media falla.
 
 #### 5. Verificación
-- Health check con la versión y el commit publicados:
-  `curl -s https://DOMAIN/api/health` → `{"ok":true,"version":…,"commit":…}`. El campo
+- Health check: `curl -s https://DOMAIN/api/health` → `{"ok":true,"workers":…}`. Abierto
+  con la sesión del propietario de la instancia incluye además `version` y `commit`. El campo
   `commit` viene de `SOURCE_COMMIT`/`GIT_SHA` quemados en la imagen, así que es la única
   prueba de qué código está corriendo.
 - **Desde el propio VPS no se puede sondear el dominio** (el navegador interno habla HTTP a
@@ -1820,7 +1820,8 @@ Puntos que se rompen si se «simplifican»:
 GET /api/health
 ```
 
-Responde `200` con `{ ok, version, commit }` si el sistema está operativo.
+Responde `200` con `{ ok, workers }` si el sistema está operativo. La versión, el commit y la
+configuración solo aparecen con la sesión del propietario de la instancia.
 
 ### Caddy (proxy inverso)
 

@@ -4,6 +4,7 @@
  * Requiere una BD de pruebas VACÍA (la primera cuenta crea la instancia principal),
  * GLOBAL_CHANNEL=on, ALLOW_SIGNUP=true y los mocks de WhatsApp. SCREENSHOT_DIR guarda la captura del panel.
  */
+import { aceptarConfirmaciones } from "./lib/confirmaciones.mjs";
 import { chromium } from "playwright";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3101";
@@ -96,7 +97,7 @@ try {
   const page = await admin.context.newPage();
   const consoleErrors = [];
   page.on("pageerror", (error) => consoleErrors.push(error.message));
-  page.on("dialog", (dialog) => void dialog.accept());
+  await aceptarConfirmaciones(page);
   await page.goto(`${BASE}/settings/monitoreo-web`);
   await page.getByText("Aún no hay sitios conectados.").waitFor();
   await page.locator("#channel-name").fill("Portafolio Web Principal");

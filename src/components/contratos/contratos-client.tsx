@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileSignature, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { contractFieldsFromContact, type ContractContact } from "@/lib/contract-client-data";
+import { WordTemplatesCard } from "@/components/contratos/word-templates-card";
+import { fillText, WORD_TEMPLATE_ID, type WordTemplate } from "@/lib/contract-word";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { camposPendientes, camposPendientesColaboracion, renderContratoColaboracion, renderContratoCorretaje, SECCIONES_CONTRATO, type CampoContrato } from "@/server/contratos/plantilla-corretaje";
 
@@ -30,9 +33,14 @@ type Empresa = {
   email?: string | null;
 };
 
+/** Las dos del sistema, o el id de un contrato propio en Word. */
+type Plantilla = string;
+const nombreDePlantilla = (id: string, propias: WordTemplate[]) =>
+  WORD_TEMPLATE_ID.test(id) ? propias.find((item) => item.id === id)?.name ?? "Plantilla eliminada" : id;
+
 type PaperSize = "letter" | "oficio" | "a4";
 type ExportFormat = "pdf" | "docx";
-type PendingExport = { contactId: string | null; campos: Record<string, string>; nombre: string; tipo: "corretaje" | "colaboracion" };
+type PendingExport = { contactId: string | null; campos: Record<string, string>; nombre: string; tipo: Plantilla };
 
 const PAPER_CHOICES: { id: PaperSize; label: string; dimensions: string }[] = [
   { id: "letter", label: "Carta", dimensions: "21.59 × 27.94 cm" },
@@ -194,7 +202,7 @@ const CLAVE_FORMULARIO: Record<string, keyof Formulario> = {
 
 const ESTADOS_CIVILES = ["Soltera", "Casada", "Divorciada", "Viuda", "Soltero", "Casado", "Divorciado", "Viudo"];
 
-export function ContratosClient({ organizationId }: { organizationId: string }) {
+export function ContratosClient({ organizationId, canManageTemplates }: { organizationId: string; canManageTemplates: boolean }) {
   const [form, setForm] = useState<Formulario>(VACIO);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [descargando, setDescargando] = useState(false);
@@ -204,7 +212,11 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
   const [errorCliente, setErrorCliente] = useState<string | null>(null);
   const seleccion = useRef(0);
   const [guardados, setGuardados] = useState<ContratoGuardado[]>([]);
-  const [plantilla, setPlantilla] = useState<"corretaje" | "colaboracion">("corretaje");
+  const [plantilla, setPlantilla] = useState<Plantilla>("corretaje");
+  const [propias, setPropias] = useState<WordTemplate[]>([]);
+  /** Datos que solo existen en un contrato propio, por su clave. */
+  const [extras, setExtras] = useState<Record<string, string>>({});
+  const word = propias.find((item) => item.id === plantilla) ?? null;
   const [formato, setFormato] = useState<ExportFormat>("pdf");
   const [paperSize, setPaperSize] = useState<PaperSize>("letter");
   const [paperModalOpen, setPaperModalOpen] = useState(false);
@@ -223,6 +235,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
 
   useEffect(() => {
     cargarGuardados();
+    void fetch("/api/contratos/plantillas").then((r) => r.ok ? r.json() : null).then((d: { templates?: WordTemplate[] } | null) => setPropias(d?.templates ?? [])).catch(() => {});
     void fetch("/api/settings/business").then((r) => r.ok ? r.json() : null).then((d: { settings?: Empresa } | null) => {
       const empresa = d?.settings;
       if (!empresa) return;
@@ -279,17 +292,24 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
       if (valor) valores[clave] = valor;
     }
     if (form.monto.trim()) valores.MONTO = form.monto.trim();
-    return valores;
-  }, [form]);
+    if (!word) return valores;
+    // Un contrato propio solo lleva los datos que su documento pide.
+    return Object.fromEntries(word.fields.flatMap((field) => {
+      const valor = field.source === "propio" ? extras[field.key]?.trim() : valores[field.key];
+      return valor ? [[field.key, valor]] : [];
+    }));
+  }, [form, word, extras]);
 
-  const borrador = useMemo(() => plantilla === "colaboracion" ? renderContratoColaboracion(campos) : renderContratoCorretaje(campos), [campos, plantilla]);
-  const pendientes = useMemo(() => plantilla === "colaboracion" ? camposPendientesColaboracion(campos) : camposPendientes(campos), [campos, plantilla]);
+  const borrador = useMemo(() => word ? fillText(word.text, campos) : plantilla === "colaboracion" ? renderContratoColaboracion(campos) : renderContratoCorretaje(campos), [campos, plantilla, word]);
+  const pendientes = useMemo(() => word
+    ? word.fields.filter((field) => !campos[field.key]).map((field) => ({ clave: field.key, etiqueta: field.label }))
+    : plantilla === "colaboracion" ? camposPendientesColaboracion(campos) : camposPendientes(campos), [campos, plantilla, word]);
 
   async function descargarArchivo(
     output: ExportFormat,
     valores: Record<string, string>,
     nombre: string,
-    tipo: "corretaje" | "colaboracion",
+    tipo: Plantilla,
     contactId: string | null,
     paper: PaperSize = "letter"
   ) {
@@ -312,7 +332,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
       enlace.download = `contrato-${nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "corretaje"}.${output}`;
       enlace.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMensaje(`${output === "pdf" ? "PDF" : "Word"} generado${output === "pdf" ? ` en papel ${PAPER_CHOICES.find((item) => item.id === paper)?.label ?? "Carta"}` : " en tamaño Carta"}.`);
+      setMensaje(`${output === "pdf" ? "PDF" : "Word"} generado${output === "pdf" ? ` en papel ${PAPER_CHOICES.find((item) => item.id === paper)?.label ?? "Carta"}` : WORD_TEMPLATE_ID.test(tipo) ? " con el formato de tu documento" : " en tamaño Carta"}.`);
     } catch (error) {
       setMensaje(error instanceof Error ? error.message : "No se pudo generar el documento.");
     } finally {
@@ -320,7 +340,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
     }
   }
 
-  function solicitarDescarga(valores: Record<string, string>, nombre: string, tipo: "corretaje" | "colaboracion" = plantilla, output: ExportFormat = formato, contactId: string | null = contactoId) {
+  function solicitarDescarga(valores: Record<string, string>, nombre: string, tipo: Plantilla = plantilla, output: ExportFormat = word ? "docx" : formato, contactId: string | null = contactoId) {
     const pending = { contactId, campos: valores, nombre, tipo };
     if (output === "pdf") {
       setPendingExport(pending);
@@ -351,7 +371,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          title: form.contratante ? `Contrato de ${form.contratante}` : "Contrato de corretaje",
+          title: [word?.name ?? "Contrato", form.contratante && `de ${form.contratante}`].filter(Boolean).join(" ").slice(0, 255),
           campos,
           contactId: contactoId,
           template: plantilla,
@@ -372,7 +392,8 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
     setErrorCliente(null);
     setContactoId(contrato.contactId);
     setContratoCargado(true);
-    setPlantilla(contrato.template === "colaboracion" ? "colaboracion" : "corretaje");
+    setPlantilla(contrato.template);
+    setExtras(Object.fromEntries(Object.entries(contrato.campos).filter(([clave]) => !CLAVE_FORMULARIO[clave])));
     setForm((actual) => {
       // Solo se conservan los datos del negocio: lo demás es del contrato que se abre.
       const siguiente: Formulario = {
@@ -432,34 +453,61 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Contratos</h1>
-          <p className="text-sm text-muted-foreground">Genera un borrador con los datos del cliente y ajusta las partes importantes.</p>
-        </div>
-        <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          <select aria-label="Tipo de documento" value={plantilla} onChange={(event) => setPlantilla(event.target.value as "corretaje" | "colaboracion")} className="h-9 rounded-md border bg-background px-2 text-sm">
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader
+        module="Comercial · Contratos"
+        title="Contratos"
+        description="Genera un borrador con los datos del cliente y ajusta las partes importantes."
+        actions={
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+          <select aria-label="Tipo de documento" value={plantilla} onChange={(event) => setPlantilla(event.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
             <option value="corretaje">Contrato de corretaje</option>
             <option value="colaboracion">Convenio de colaboración</option>
+            {propias.length > 0 && <optgroup label="Mis contratos en Word">{propias.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>}
           </select>
-          <select aria-label="Formato de salida" value={formato} onChange={(event) => setFormato(event.target.value as ExportFormat)} className="h-9 rounded-md border bg-background px-2 text-sm">
+          <select aria-label="Formato de salida" disabled={word !== null} value={word ? "docx" : formato} onChange={(event) => setFormato(event.target.value as ExportFormat)} className="h-9 rounded-md border bg-background px-2 text-sm">
             <option value="pdf">PDF</option>
             <option value="docx">Word (.docx)</option>
           </select>
           <Button variant="outline" disabled={guardando} onClick={() => void guardar()}><Save className="mr-2 h-4 w-4" /> {guardando ? "Guardando…" : "Guardar contrato"}</Button>
-          <Button disabled={descargando} onClick={() => void descargar()}><Download className="mr-2 h-4 w-4" /> {descargando ? "Generando…" : formato === "pdf" ? "Descargar PDF" : "Descargar Word"}</Button>
+          <Button disabled={descargando} onClick={() => void descargar()}><Download className="mr-2 h-4 w-4" /> {descargando ? "Generando…" : formato === "pdf" && !word ? "Descargar PDF" : "Descargar Word"}</Button>
         </div>
-      </header>
+        }
+      />
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6">
 
       {errorCliente && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{errorCliente}</p>}
       {mensaje && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-2 text-sm text-success-text">{mensaje}</p>}
 
-      <div role="status" className={`rounded-md border p-3 text-sm ${pendientes.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
-        {pendientes.length
-          ? `Faltan ${pendientes.length} campos por llenar: ${pendientes.map((campo) => campo.etiqueta).join(", ")}. El documento los marcará como [PENDIENTE: campo].`
-          : "Todos los campos del contrato están completos."}
+      <div className={`rounded-lg border p-3 text-sm ${pendientes.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
+        <p role="status" className="font-medium">
+          {pendientes.length
+            ? `${pendientes.length === 1 ? "Falta 1 campo" : `Faltan ${pendientes.length} campos`} por llenar`
+            : "Todos los campos del contrato están completos."}
+        </p>
+        {pendientes.length > 0 && (
+          <details className="mt-1 text-[13px]">
+            <summary className="w-fit cursor-pointer rounded underline-offset-4 hover:underline">Ver cuáles faltan</summary>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {pendientes.map((campo) => (
+                <li key={campo.etiqueta} className="rounded-full border border-warning-soft bg-card px-2 py-0.5 text-xs text-foreground">{campo.etiqueta}</li>
+              ))}
+            </ul>
+            <p className="mt-2">Puedes descargar así: el documento los marca como [PENDIENTE: campo].</p>
+          </details>
+        )}
       </div>
+
+      <WordTemplatesCard
+        templates={propias}
+        canManage={canManageTemplates}
+        active={plantilla}
+        onUse={setPlantilla}
+        onChange={(lista) => {
+          setPropias(lista);
+          if (WORD_TEMPLATE_ID.test(plantilla) && !lista.some((item) => item.id === plantilla)) setPlantilla("corretaje");
+        }}
+      />
 
       <Card>
         <CardHeader className="pb-2">
@@ -475,12 +523,12 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
                   <FileSignature className="h-4 w-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{contrato.title}</p>
-                    <p className="text-xs text-muted-foreground">{new Date(contrato.createdAt).toLocaleString()} · {contrato.template}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(contrato.createdAt).toLocaleString()} · {nombreDePlantilla(contrato.template, propias)}</p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => cargar(contrato)}>Cargar</Button>
-                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "pdf", contrato.contactId)}><Download className="h-4 w-4" /> PDF</Button>
-                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "docx", contrato.contactId)}><Download className="h-4 w-4" /> Word</Button>
-                  <Button size="sm" variant="destructive" onClick={() => void eliminar(contrato.id)}><Trash2 className="h-4 w-4" /></Button>
+                  {!WORD_TEMPLATE_ID.test(contrato.template) && <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template, "pdf", contrato.contactId)}><Download className="h-4 w-4" /> PDF</Button>}
+                   <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template, "docx", contrato.contactId)}><Download className="h-4 w-4" /> Word</Button>
+                  <Button size="sm" variant="ghost" aria-label={`Eliminar ${contrato.title}`} title="Eliminar contrato" className="text-danger-text" onClick={() => void eliminar(contrato.id)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
             </div>
@@ -494,7 +542,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
             <CardTitle className="text-sm">Datos del contrato</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {plantilla === "corretaje" && <div className="space-y-2">
+            {plantilla !== "colaboracion" && <div className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground">1 · Selecciona al cliente</p>
               <ContactPicker label="Cliente" kinds={PEOPLE_KINDS} defaultKind="cliente" value={contactoId} onChange={(id) => { if (id) void elegirContacto(id); else setContactoId(null); }} />
             </div>}
@@ -519,10 +567,24 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
               </section>
             ) : null}
 
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground">Moneda</p>
+            {word && (
+              <section className="space-y-2 rounded-lg border p-3" data-word-fields>
+                <p className="text-sm font-semibold">2 · Datos que pide «{word.name}»</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {word.fields.map((field) => field.source === "propio" ? (
+                    <label key={field.key} className="space-y-1 text-xs text-muted-foreground">
+                      {field.label}
+                      <LimitedInput limit={PDF_TEXT_LIMITS.contractText} value={extras[field.key] ?? ""} onChange={(event) => setExtras((actual) => ({ ...actual, [field.key]: event.target.value }))} />
+                    </label>
+                  ) : campoContrato({ clave: field.key, etiqueta: field.label, origen: field.source, tipo: field.type }))}
+                </div>
+              </section>
+            )}
+
+            {!word && <label className="block space-y-2">
+              <span className="block text-xs font-semibold text-muted-foreground">Moneda</span>
               <Input value={form.moneda} onChange={(event) => actualizar("moneda", event.target.value)} placeholder="MXN" />
-            </div>
+            </label>}
 
             {plantilla === "corretaje" && SECCIONES_CONTRATO.map((seccion, index) => (
               <section key={seccion.id} className="space-y-2 rounded-lg border p-3">
@@ -546,6 +608,8 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
             <pre className="min-h-[420px] whitespace-pre-wrap rounded-lg border bg-card p-4 font-sans text-sm leading-relaxed">{borrador}</pre>
           </CardContent>
         </Card>
+      </div>
+
       </div>
 
       {paperModalOpen && (

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/load-error";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Consent = {
   id: string; name: string; phone: string | null; channel: string;
@@ -53,8 +54,8 @@ export function ConsentsClient() {
   async function changeConsent(granted: boolean) {
     if (!contactId || busy) return;
     if (granted && !source.trim()) { setError("Indica el medio por el que la persona dio su autorización."); return; }
-    if (granted && !window.confirm("Confirma que la persona otorgó consentimiento explícito para recibir mensajes de marketing por WhatsApp.")) return;
-    if (!granted && !window.confirm("¿Revocar el consentimiento vigente de este contacto?")) return;
+    if (granted && !(await confirmAction({ title: "¿La persona dio su autorización explícita?", description: "Se registrará que aceptó recibir mensajes de marketing por WhatsApp.", confirmLabel: "Sí, registrar" }))) return;
+    if (!granted && !(await confirmAction({ title: "¿Revocar el consentimiento vigente de este contacto?", description: "Dejará de recibir mensajes de marketing. El historial se conserva.", confirmLabel: "Revocar", tone: "danger" }))) return;
     setBusy(true); setError("");
     const response = await fetch("/api/settings/consents", {
       method: "POST", headers: { "content-type": "application/json" },
@@ -66,7 +67,7 @@ export function ConsentsClient() {
     setContactId(""); setSource(""); await refetch();
   }
 
-  if (failed && contacts.length === 0) return <LoadError message="No se pudo cargar el registro de Consentimientos." detail={loadFailure ? `${loadFailure}. Consulta Configuración → Diagnóstico para revisar el evento.` : "Consulta Configuración → Diagnóstico para revisar el error."} onRetry={() => void refetch()} />;
+  if (failed && contacts.length === 0) return <LoadError message="No se pudo cargar el registro de Consentimientos." detail={loadFailure ? `${loadFailure}. Consulta Ajustes → Diagnóstico para revisar el evento.` : "Consulta Ajustes → Diagnóstico para revisar el error."} onRetry={() => void refetch()} />;
 
   return <div className="mx-auto max-w-4xl space-y-6">
     <header>

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { LoadError } from "@/components/load-error";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Webhook = {
   id: string;
@@ -68,7 +69,7 @@ export function WebhooksClient() {
   }, [refetch]);
 
   async function deleteWebhook(id: string) {
-    if (!confirm("¿Eliminar este webhook permanentemente?")) return;
+    if (!(await confirmAction({ title: "¿Eliminar este webhook permanentemente?", description: "El sistema de destino dejará de recibir avisos.", confirmLabel: "Eliminar webhook", tone: "danger" }))) return;
     setError("");
     const res = await fetch(`/api/settings/webhooks/${id}`, { method: "DELETE" }).catch(() => null);
     if (!res?.ok) setError("No se pudo eliminar el webhook");
@@ -122,7 +123,7 @@ export function WebhooksClient() {
     <div className="max-w-3xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-xl font-semibold">Webhooks de salida</h3>
+          <h2 className="text-xl font-semibold">Webhooks de salida</h2>
           <p className="text-sm text-muted-foreground">
             Avisa a otro sistema (Make, Zapier, n8n o el tuyo) cuando pase algo en el CRM.
             Si el destino falla, se reintenta hasta 3 veces en unos 6 minutos.

@@ -114,7 +114,7 @@ export function FaviconCard({
               Este es solo el icono de la pestaña. El logo del panel y de los
               PDF se cambia en{" "}
               <Link href="/settings/business" className="underline underline-offset-2">
-                Configuración → Negocio
+                Ajustes → Negocio
               </Link>
               .
             </p>

@@ -137,6 +137,11 @@ jobs:
       ALLOW_SIGNUP: "true"
       AGENDA: "on"
       MEDIA_DIR: /tmp/crm-media
+      OSV_BASE_URL: http://127.0.0.1:4012
+      # Apagada por defecto; aquí se enciende para el recorrido de caídas.
+      DEVICE_CACHE: "on"
+      # Deja en cero el tope de altas de esta base entre un recorrido y otro.
+      RECORRIDO: bash scripts/ci-recorrido.sh
       # Notas de voz encendidas contra los simuladores de scripts/e2e-voz.mjs.
       # Apagadas (el valor por defecto) las cubren las pruebas unitarias.
       CHANNELS: whatsapp,instagram,messenger
@@ -156,6 +161,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      # `pdftotext`, con el que se lee el contrato en PDF.
+      - run: sudo apt-get install -y poppler-utils
       - run: pnpm build
 
       # `pnpm start` migra primero, igual que en producción. Si el proceso
@@ -173,21 +180,44 @@ jobs:
           exit 1
 
       # Corren aunque uno falle, para ver la lista completa en una vuelta.
+      # Primero este: la primera cuenta de la base es la que opera la instancia.
+      - name: fichas, instancias y limpieza
+        run: $RECORRIDO scripts/e2e-fichas-instancias.mjs
+      - name: menú, insumos, sucursales y conocimiento
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-menu-modulos.mjs
       - name: entrar y contestar en la Bandeja
-        run: node scripts/e2e-bandeja.mjs
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-bandeja.mjs
+      - name: panel de seguridad y documentos legales
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-panel-seguridad.mjs
+      - name: Bandeja por páginas con cientos de chats
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-bandeja-paginas.mjs
       - name: permisos del asesor
         if: ${{ !cancelled() }}
-        run: node scripts/e2e-permisos-asesor.mjs
+        run: $RECORRIDO scripts/e2e-permisos-asesor.mjs
+      - name: contratos y plantillas en Word
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-contratos.mjs
       - name: capturar propiedades
         if: ${{ !cancelled() }}
-        run: node scripts/e2e-captura-propiedad.mjs
+        run: $RECORRIDO scripts/e2e-captura-propiedad.mjs
       - name: crédito y deudas
         if: ${{ !cancelled() }}
-        run: node scripts/e2e-credito-deudas.mjs
+        run: $RECORRIDO scripts/e2e-credito-deudas.mjs
+      - name: puertas cerradas entre negocios
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-seguridad.mjs
 
       - name: notas de voz
         if: ${{ !cancelled() }}
-        run: node scripts/e2e-voz.mjs
+        run: $RECORRIDO scripts/e2e-voz.mjs
+
+      - name: caída del servidor
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-caida.mjs
 
       - name: registro de la app
         if: ${{ failure() }}

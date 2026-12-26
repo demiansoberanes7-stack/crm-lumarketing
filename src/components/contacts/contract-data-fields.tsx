@@ -6,9 +6,9 @@ import { LimitedInput, LimitedTextarea } from "@/components/ui/limited-field";
 import { CONTRACT_DATA_LIMITS, updateContractData, type ContractData, type ContractDataKey } from "@/lib/contract-client-data";
 import { CURRENCIES } from "@/lib/money";
 
-type Field = { key: ContractDataKey; label: string; kind?: "fecha" | "monto" | "area"; placeholder?: string };
+export type ContractField = { key: ContractDataKey; label: string; kind?: "fecha" | "monto" | "area"; placeholder?: string };
 
-const GROUPS: { title: string; fields: Field[] }[] = [
+export const CONTRACT_FIELD_GROUPS: { title: string; fields: ContractField[] }[] = [
   {
     title: "Operación",
     fields: [
@@ -49,7 +49,7 @@ export function ContractDataFields({
 }) {
   const set = (key: ContractDataKey, next: string) => onChange(updateContractData(value, key, next));
 
-  function control({ key, kind, placeholder }: Field) {
+  function control({ key, kind, placeholder }: ContractField) {
     const id = `edit-contract-${key.toLowerCase()}`;
     const current = value[key] ?? "";
     if (key === "MONEDA") {
@@ -72,7 +72,7 @@ export function ContractDataFields({
         <label className="text-sm font-medium" htmlFor="edit-contract-representante_comprador">Representante legal (opcional)</label>
         {control({ key: "REPRESENTANTE_COMPRADOR", label: "Representante legal" })}
       </div>
-      {GROUPS.map((group) => (
+      {CONTRACT_FIELD_GROUPS.map((group) => (
         <section key={group.title} className="space-y-3 border-t pt-3">
           <h4 className="text-sm font-semibold">{group.title}</h4>
           <div className="grid gap-3 sm:grid-cols-2">

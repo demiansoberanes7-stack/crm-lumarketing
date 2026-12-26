@@ -23,7 +23,7 @@ const CTA: Record<Exclude<SignupOffer, "closed">, { question: string; action: st
   business: { question: "¿Nuevo negocio?", action: "Crea tu cuenta y tu espacio" },
 };
 
-export function LoginForm({ signup }: { signup: SignupOffer }) {
+export function LoginForm({ signup, legal = false }: { signup: SignupOffer; legal?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -107,6 +107,11 @@ export function LoginForm({ signup }: { signup: SignupOffer }) {
           "El registro está cerrado en esta instancia: pide acceso al propietario."
         )}
       </p>
+      {legal && (
+        <p className="zx-signup">
+          <Link href="/legal/terminos">Términos</Link> · <Link href="/legal/privacidad">Aviso de privacidad</Link>
+        </p>
+      )}
     </div>
   );
 }

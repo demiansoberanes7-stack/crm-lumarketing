@@ -27,7 +27,7 @@ const browser = await chromium.launch(
   process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}
 );
 async function user(email, signUp) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   const call = async (path, method = "GET", data) => {
     const response = await context.request.fetch(`${BASE}${path}`, { method, data, headers: { origin: BASE } });
     const text = await response.text();
@@ -57,7 +57,7 @@ try {
   must("renombrar tipos", await owner.call("/api/settings/business", "PUT", {
     ...(business.settings ?? business), contactTypeLabels: { cliente: "Exclusiva", prospecto: "Venta" },
   }));
-  const org = must("organización", await owner.call("/api/auth/organization/list"))[0].id;
+  const org = must("organización", await owner.call("/api/settings/organizations")).organizations[0].id;
 
   console.log("Los tres orígenes caen en Prospectos");
   const webForm = (requestId) => fetch(`${BASE}/api/lumark-connect/v1/clients`, {
@@ -208,7 +208,7 @@ try {
   must("alta por tipo", await owner.call("/api/contacts", "POST", { name: "Eva Exclusiva", phone: "5216641110009", isCustomer: false, tipo: "cliente" }));
   check("un prospecto puede nacer como Exclusiva", (await names(owner, "prospecto")).includes("Eva Exclusiva"));
 
-  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const phone = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const mobile = await phone.newPage();
   await mobile.goto(`${BASE}/prospectos`);
   await mobile.locator("[data-convert-contact]").first().waitFor({ timeout: 60_000 });

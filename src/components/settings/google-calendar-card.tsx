@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { confirmAction } from "@/components/ui/confirm";
 
 /**
  * 015 — Conectar un Google Calendar: un botón y elegir la cuenta.
@@ -186,7 +187,7 @@ export function GoogleCalendarCard({ scope }: { scope: Scope }) {
   }
 
   async function disconnect() {
-    if (copy.confirmDisconnect && !window.confirm(copy.confirmDisconnect)) return;
+    if (copy.confirmDisconnect && !(await confirmAction({ title: "¿Desconectar el calendario?", description: copy.confirmDisconnect, confirmLabel: "Desconectar", tone: "danger" }))) return;
     setBusy(true);
     setMessage(null);
     const res = await fetch(API, { method: "DELETE" }).catch(() => null);

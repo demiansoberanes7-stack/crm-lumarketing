@@ -17,6 +17,8 @@ import animate from "tailwindcss-animate";
  *    silencio. Usa un token propio (p. ej. `--accent-veil`) o `opacity-*`.
  */
 const config: Config = {
+  // En pantallas táctiles `hover:` se queda pegado al último botón tocado.
+  future: { hoverOnlyWhenSupported: true },
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {

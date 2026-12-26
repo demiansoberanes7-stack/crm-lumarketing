@@ -1,7 +1,8 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, lt, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { performance } from "node:perf_hooks";
 import { apiError, parseBody, withOwner } from "@/lib/api";
-import { operationSchema } from "@/lib/admin-operations";
+import { ACCESS_LOG_DAYS, clearActivitySchema, operationSchema } from "@/lib/admin-operations";
 import { getDb, schema } from "@/lib/db";
 import { isInstanceOwner } from "@/server/auth/on-signup";
 import { getConnectionsStatus } from "@/server/connections/status";
@@ -116,9 +117,26 @@ export const POST = withOwner(async (session, req: Request) => {
   if (!(await isInstanceOwner(session.userId))) {
     return apiError(403, "not_instance_owner", "Solo quien opera esta instancia puede ejecutar operaciones SaaS.");
   }
-  const parsed = await parseBody(req, operationSchema);
+  const parsed = await parseBody(req, z.union([operationSchema, clearActivitySchema]));
   if (!parsed.ok) return parsed.response;
   const operation = parsed.data;
+  if (operation.action === "clear_activity") {
+    const email = await operatorEmail(session.userId);
+    if (!email) return apiError(401, "operator_not_found", "No se pudo identificar al operador de la instancia.");
+    const audit = schema.instanceAdminAudit;
+    const deleted = await getDb().transaction(async (tx) => {
+      const rows = await tx.delete(audit).where(or(
+        ne(audit.action, "organization.enter"),
+        lt(audit.createdAt, new Date(Date.now() - ACCESS_LOG_DAYS * 86_400_000))
+      )).returning({ id: audit.id });
+      await tx.insert(audit).values({
+        id: crypto.randomUUID(), actorUserId: session.userId, actorEmail: email,
+        action: "activity.clear", metadata: { status: `${rows.length} borrados` },
+      });
+      return rows.length;
+    });
+    return Response.json({ ok: true, deleted });
+  }
   const [organization] = await getDb().select({ id: schema.organization.id, name: schema.organization.name })
     .from(schema.organization)
     .where(eq(schema.organization.id, operation.organizationId))
@@ -150,6 +168,27 @@ export const POST = withOwner(async (session, req: Request) => {
       metadata: { provider: operation.provider, status: result.status, durationMs },
     });
     return Response.json({ ...result, durationMs });
+  }
+
+  if (operation.action === "discard_failed_webhook") {
+    const discarded = await getDb().transaction(async (tx) => {
+      const [event] = await tx.delete(schema.inboundWebhookEvent).where(and(
+        eq(schema.inboundWebhookEvent.organizationId, organization.id),
+        eq(schema.inboundWebhookEvent.id, operation.eventId),
+        eq(schema.inboundWebhookEvent.status, "failed")
+      )).returning({ attempts: schema.inboundWebhookEvent.attempts, receivedAt: schema.inboundWebhookEvent.receivedAt });
+      if (!event) return false;
+      await tx.insert(schema.instanceAdminAudit).values({
+        id: crypto.randomUUID(), actorUserId: session.userId, actorEmail,
+        action: "inbound_webhook.discard_failed", targetOrganizationId: organization.id,
+        targetOrganizationName: organization.name,
+        metadata: { eventId: operation.eventId, attempts: event.attempts, receivedAt: event.receivedAt, status: "descartado" },
+      });
+      return true;
+    });
+    return discarded
+      ? Response.json({ ok: true, status: "discarded" })
+      : apiError(409, "webhook_not_failed", "El mensaje ya cambió de estado o ya no existe.");
   }
 
   if (operation.action !== "reprocess_failed_webhook") {

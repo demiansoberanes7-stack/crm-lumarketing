@@ -1,11 +1,17 @@
 "use client";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { diagnosticCodeLine, diagnosticOutcome } from "@/lib/diagnostics-display";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Event = { id: string; source: string; severity: string; code: string; message: string; metadata: Record<string, unknown>; resolved_at: string | null; created_at: string | null };
 type Data = { events: Event[]; nextCursor: string | null; status: { database: string; provider: string; zernio: string; meta: string; waha: string; instagram: string; messenger: string; tiktok: string; emailAccounts: number } };
 const labels: Record<string, string> = { connected: "Credenciales guardadas", reconnect_required: "Requiere reconexión", not_configured: "Sin configurar", disabled: "Desactivado en el servidor" };
+
+const STATUS_TONE: Record<string, "success" | "warning" | "secondary"> = { connected: "success", reconnect_required: "warning" };
 
 /** Qué significa cada código, en una frase, y qué puede hacer la persona. */
 const EXPLAIN: Record<string, { what: string; fix: string }> = {
@@ -14,7 +20,7 @@ const EXPLAIN: Record<string, { what: string; fix: string }> = {
   connection_saved: { what: "La conexión se guardó y se verificó correctamente.", fix: "No requiere acción." },
   provider_activated: { what: "El proveedor de WhatsApp quedó activo.", fix: "No requiere acción." },
   disconnected: { what: "La conexión con el canal se desconectó.", fix: "Vuelve a conectar el canal desde su configuración." },
-  webhook_failed: { what: "Un webhook falló: el CRM no pudo procesar un aviso recibido o entregar uno a tu sistema externo.", fix: "Si tiene una URL en los detalles, revísala en Configuración → Webhooks. Si es de un canal, revisa su conexión." },
+  webhook_failed: { what: "Un webhook falló: el CRM no pudo procesar un aviso recibido o entregar uno a tu sistema externo.", fix: "Si tiene una URL en los detalles, revísala en Ajustes → Webhooks. Si es de un canal, revisa su conexión." },
   webhook_received: { what: "Aviso del proveedor recibido y procesado.", fix: "No requiere acción." },
   subscription_failed: { what: "Las credenciales se guardaron, pero Meta no confirmó la suscripción.", fix: "Entra a WhatsApp Cloud API y repara la suscripción; luego guarda de nuevo." },
   session_changed: { what: "Cambió el estado de la sesión de WhatsApp (WAHA).", fix: "Si quedó desconectada, escanea el código QR desde WAHA." },
@@ -100,7 +106,7 @@ export function DiagnosticsClient() {
     setData((old) => old ? { ...old, events: old.events.map((e) => e.id === event.id ? { ...e, resolved_at: at } : e) } : old);
   }
   async function resolveAll() {
-    if (!window.confirm("¿Marcar como resueltos todos los eventos pendientes que coinciden con estos filtros? Si el problema sigue, aparecerá uno nuevo.")) return;
+    if (!(await confirmAction({ title: "¿Marcar como resueltos todos los eventos pendientes que coinciden con estos filtros?", description: "Si el problema sigue, aparecerá uno nuevo.", confirmLabel: "Marcar resueltos" }))) return;
     setBusy(true); setError("");
     const res = await fetch("/api/settings/diagnostics", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(source ? { source } : {}), ...(severity ? { severity } : {}) }) }).catch(() => null);
     setBusy(false);
@@ -108,22 +114,22 @@ export function DiagnosticsClient() {
     await load();
   }
   return <div className="max-w-5xl space-y-6">
-    <header><h3 className="text-xl font-semibold">Diagnóstico y errores</h3><p className="text-sm text-text-2">Eventos operativos de los últimos 30 días. Acceso exclusivo del propietario.</p></header>
+    <header><h2 className="text-xl font-semibold">Diagnóstico y errores</h2><p className="text-sm text-text-2">Eventos operativos de los últimos 30 días. Acceso exclusivo del propietario.</p></header>
     {data && <section className="grid gap-3 sm:grid-cols-3" aria-label="Estado del sistema">
-      <div className="rounded border p-4"><strong>PostgreSQL</strong><p>{data.status.database}</p></div>
-      {([ ["zernio", "WhatsApp · Zernio", "/settings/whatsapp"], ["waha", "WAHA", "/settings/waha"], ["instagram", "Instagram", "/settings/instagram"], ["messenger", "Messenger", "/settings/messenger"], ["tiktok", "TikTok", "/settings/tiktok"] ] as const).map(([key, label, href]) => <Link key={key} href={href} className="rounded border p-4"><strong>{label}</strong><p>{labels[data.status[key]] ?? data.status[key]}</p>{data.status.provider === key && <span className="text-xs">Proveedor activo</span>}</Link>)}
-      <Link href="/settings/email" className="rounded border p-4"><strong>Buzón</strong><p>{data.status.emailAccounts} cuentas configuradas</p></Link>
+      <div className="rounded-xl border bg-card p-4 text-sm shadow-xs"><strong>Base de datos</strong><p className="mt-1"><Badge variant={data.status.database === "Disponible" ? "success" : "warning"}>{data.status.database}</Badge></p></div>
+      {([ ["zernio", "WhatsApp · Zernio", "/settings/whatsapp"], ["waha", "WAHA", "/settings/waha"], ["instagram", "Instagram", "/settings/instagram"], ["messenger", "Messenger", "/settings/messenger"], ["tiktok", "TikTok", "/settings/tiktok"] ] as const).map(([key, label, href]) => <Link key={key} href={href} className="rounded-xl border bg-card p-4 text-sm shadow-xs"><strong>{label}</strong><p className="mt-1"><Badge variant={STATUS_TONE[data.status[key]] ?? "secondary"}>{labels[data.status[key]] ?? data.status[key]}</Badge></p>{data.status.provider === key && <span className="text-xs">Proveedor activo</span>}</Link>)}
+      <Link href="/settings/email" className="rounded-xl border bg-card p-4 text-sm shadow-xs"><strong>Buzón</strong><p className="mt-1 text-text-2">{data.status.emailAccounts === 1 ? "1 cuenta configurada" : `${data.status.emailAccounts} cuentas configuradas`}</p></Link>
     </section>}
     <p className="text-sm text-text-2">Los estados de credenciales no equivalen a una prueba en vivo. Abre cada integración para probarla. Los errores de arranque o de una base inaccesible se consultan en los registros (logs) de tu hosting.</p>
     <div className="flex flex-wrap gap-3">
-      <label>Origen <select className="rounded border bg-background p-2" value={source} onChange={(e) => setSource(e.target.value)}><option value="">Todos</option>{["api", "meta", "waha", "instagram", "messenger", "tiktok", "email", "ai", "media", "webhook"].map((s) => <option key={s}>{s}</option>)}</select></label>
-      <label>Nivel <select className="rounded border bg-background p-2" value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">Todos</option><option value="error">Error</option><option value="warning">Advertencia</option><option value="info">Información</option></select></label>
-      <button className="rounded border px-3" disabled={busy} onClick={() => void load()}>{busy ? "Cargando…" : "Actualizar"}</button>
-      {data?.events.some((e) => !e.resolved_at) && <button className="rounded border px-3" disabled={busy} onClick={() => void resolveAll()}>Marcar todos como resueltos</button>}
+      <label className="text-[13px] font-medium">Origen <select className="ml-1 h-9 rounded-md border border-input bg-background px-2 text-sm" value={source} onChange={(e) => setSource(e.target.value)}><option value="">Todos</option>{["api", "meta", "waha", "instagram", "messenger", "tiktok", "email", "ai", "media", "webhook"].map((s) => <option key={s}>{s}</option>)}</select></label>
+      <label className="text-[13px] font-medium">Nivel <select className="ml-1 h-9 rounded-md border border-input bg-background px-2 text-sm" value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">Todos</option><option value="error">Error</option><option value="warning">Advertencia</option><option value="info">Información</option></select></label>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => void load()}>{busy ? "Cargando…" : "Actualizar"}</Button>
+      {data?.events.some((e) => !e.resolved_at) && <Button size="sm" variant="outline" disabled={busy} onClick={() => void resolveAll()}>Marcar todos como resueltos</Button>}
     </div>
-    {error && <p role="alert" className="text-red-600">{error}</p>}
+    {error && <p role="alert" className="text-danger-text">{error}</p>}
     <section className="space-y-3" aria-label="Eventos recientes">
-      {data?.events.length === 0 && <p>No hay eventos para estos filtros.</p>}
+      {data?.events.length === 0 && <EmptyState title="Sin eventos" description="No hay nada registrado con estos filtros en los últimos 30 días." />}
       {data?.events.map((event) => {
         const explain = EXPLAIN[event.code];
         const badge = SEVERITY[event.severity] ?? { label: event.severity, cls: "border-border bg-subtle text-text-2" };
@@ -142,8 +148,7 @@ export function DiagnosticsClient() {
             </div>
             <time className="text-xs text-text-3" dateTime={event.created_at ?? undefined} title={stamp.title}>{stamp.text}</time>
           </div>
-           <p className="mt-2 text-sm font-medium">Módulo: {context.module}</p>
-           <p className="mt-1 text-sm text-text-2"><span className="font-medium">Acción: </span>{context.action}</p>
+           <p className="mt-2 text-sm text-text-2"><span className="font-medium">Acción: </span>{context.action}</p>
             <p className={`mt-1 text-sm font-medium ${outcome.className}`}>Resultado: {outcome.label}</p>
             <p className="mt-2 text-sm text-text-2">{isSchemaError ? "La base de datos no tiene todavía una columna que necesita este módulo." : explain?.what ?? event.message}</p>
             <p className="mt-1 text-sm text-text-2"><span className="font-medium text-text-2">Qué hacer: </span>{isSchemaError ? "Reinicia o redepliega la aplicación para ejecutar la reparación automática del esquema." : explain?.fix ?? "Revisa el módulo y vuelve a intentar la acción."}</p>
@@ -152,10 +157,10 @@ export function DiagnosticsClient() {
             <summary className="cursor-pointer text-xs text-text-2">Detalles técnicos (credenciales y tokens ocultos)</summary>
             <pre className="mt-2 max-h-[24rem] overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-3 text-[11px]">{JSON.stringify(event.metadata, null, 2)}</pre>
           </details>
-          <button className="mt-3 rounded border px-3 py-1 text-sm" onClick={() => void resolve(event)}>{event.resolved_at ? "Resuelto · Reabrir" : "Marcar resuelto"}</button>
+          <Button size="sm" variant="outline" onClick={() => void resolve(event)}>{event.resolved_at ? "Resuelto · Reabrir" : "Marcar resuelto"}</Button>
         </article>;
       })}
     </section>
-    {data?.nextCursor && <button className="rounded border p-2" disabled={busy} onClick={() => void load(data.nextCursor!)}>Ver anteriores</button>}
+    {data?.nextCursor && <Button size="sm" variant="outline" disabled={busy} onClick={() => void load(data.nextCursor!)}>Ver anteriores</Button>}
   </div>;
 }

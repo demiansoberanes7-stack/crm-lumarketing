@@ -10,7 +10,8 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { decryptSecret } from "@/lib/crypto";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
-import { validateWebhookUrl } from "./url";
+import { outboundRequest } from "@/server/net/outbound-request";
+import { validateWebhookUrl, webhookHostTrusted } from "./url";
 import { beat } from "@/server/worker-health";
 
 const MAX_RETRIES = 3;
@@ -113,7 +114,7 @@ function describeNetworkError(err: unknown, url: string): string {
   }
   if (code === "ENOTFOUND") return `No existe el servidor ${host}`;
   if (code === "ECONNREFUSED") return `${host} rechazó la conexión`;
-  if (err instanceof Error && err.name === "TimeoutError") return `${host} no respondió en 10 segundos`;
+  if ((err as { name?: string } | null)?.name === "TimeoutError") return `${host} no respondió en 10 segundos`;
   return err instanceof Error ? err.message : String(err);
 }
 
@@ -139,7 +140,7 @@ async function attemptDelivery(
 
   try {
     // Anti-SSRF: se revalida en cada intento, el DNS pudo cambiar.
-    await validateWebhookUrl(webhook.url).catch((err: unknown) => {
+    const url = await validateWebhookUrl(webhook.url).catch((err: unknown) => {
       // Una URL fuera de la política no mejora reintentando; un DNS caído sí.
       retryable = Boolean((err as { code?: string }).code);
       throw err;
@@ -174,18 +175,18 @@ async function attemptDelivery(
       headers["X-Webhook-Signature"] = `sha256=${await signPayload(body, secret)}`;
     }
 
-    // `manual`: un 3xx no se sigue. Sin esto, un destino aparentemente
-    // público podría redirigirnos a la red interna y burlar la validación.
-    const res = await fetch(webhook.url, {
+    // Un 3xx no se sigue y la IP se comprueba al conectar: un destino
+    // aparentemente público no puede llevarnos a la red interna.
+    const res = await outboundRequest(url, {
       method: "POST",
       headers,
       body,
-      redirect: "manual",
-      signal: AbortSignal.timeout(10_000),
+      trusted: webhookHostTrusted(url),
+      timeoutMs: 10_000,
+      read: "error",
     });
     status = res.status;
-    if (res.ok) {
-      await res.body?.cancel().catch(() => {});
+    if (status >= 200 && status < 300) {
       await db
         .update(schema.outboundDelivery)
         .set({
@@ -199,7 +200,7 @@ async function attemptDelivery(
         .where(eq(schema.outboundDelivery.id, delivery.id));
       return { deliveryId: delivery.id, ok: true, status, ms: Date.now() - startedAt, attempts, error: null };
     }
-    const detail = (await res.text().catch(() => "")).trim();
+    const detail = res.body.toString("utf8").trim();
     error = detail ? `HTTP ${status}: ${detail}` : `HTTP ${status}`;
   } catch (err) {
     error = describeNetworkError(err, webhook.url);

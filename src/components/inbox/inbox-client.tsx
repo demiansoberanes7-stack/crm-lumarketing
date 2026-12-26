@@ -5,17 +5,26 @@ import { useSearchParams } from "next/navigation";
 import { ChevronLeft, PanelRight, Trash2 } from "lucide-react";
 import { cn, formatPhone } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
-import type { ConversationDto, MessageDto } from "@/lib/types";
+import type { ConversationCountsDto, ConversationDto, MessageDto } from "@/lib/types";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { clientApiFailure } from "@/lib/client-api-failure";
 import { ChannelBadge } from "@/components/channel-badge";
 import { LoadError } from "@/components/load-error";
 import { useEvents } from "@/components/use-events";
+import {
+  INBOX_MAX_PAGE,
+  INBOX_PAGE_SIZE,
+  inboxQuery,
+  isWithinLoaded,
+  mergeConversations,
+  type InboxFilters,
+} from "@/lib/inbox-page";
 import { ConversationList } from "./conversation-list";
 import { CommentsThread } from "./comments-thread";
 import { MessageThread } from "./message-thread";
 import { Composer } from "./composer";
 import { ContactPanel } from "./contact-panel";
+import { confirmAction } from "@/components/ui/confirm";
 
 /**
  * Texto que ya salió del compositor pero cuyo POST todavía viaja. Existe solo
@@ -37,6 +46,17 @@ type PendingOut = {
 const PANEL_MEDIA_QUERY = "(min-width: 1280px)";
 const isWideEnoughForPanel = () =>
   typeof window !== "undefined" && window.matchMedia(PANEL_MEDIA_QUERY).matches;
+
+/** Espera para juntar los avisos de un mismo mensaje en una sola lectura. */
+const CHANGED_DELAY_MS = 300;
+
+const NO_FILTERS: InboxFilters = { q: "", filter: "all", channel: "all", stage: "all", advisor: "all" };
+
+type InboxPageResponse = {
+  conversations: ConversationDto[];
+  nextCursor: string | null;
+  counts?: ConversationCountsDto;
+};
 
 const CACHE_MAX_AGE_MS = 30 * 60 * 1000;
 
@@ -112,7 +132,24 @@ export function InboxClient({
   }, []);
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selectedId;
-  const lastFetchRef = useRef<string | null>(null);
+  // La lista llega por páginas: `conversations` guarda lo ya cargado y
+  // `cursor` hasta dónde llega (null = no hay más chats para estos filtros).
+  const [counts, setCounts] = useState<ConversationCountsDto | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [pageLoading, setPageLoading] = useState(false);
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const cursorRef = useRef<string | null>(null);
+  cursorRef.current = cursor;
+  const conversationsRef = useRef<ConversationDto[] | null>(null);
+  conversationsRef.current = conversations;
+  const filtersRef = useRef<InboxFilters | null>(null);
+  // Cada lectura desde el principio invalida las páginas que aún viajan.
+  const listSeq = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const changedIds = useRef(new Set<string>());
+  const changedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const changedBusy = useRef(false);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryAttemptRef = useRef(0);
   const tmpSeq = useRef(0);
@@ -121,19 +158,40 @@ export function InboxClient({
   // simultáneos pueden llegar a Meta en desorden.
   const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const refetchConversations = useCallback(async (force = false) => {
+  const queryFor = useCallback(
+    (extra: Record<string, string>) => {
+      const params = inboxQuery(filtersRef.current ?? NO_FILTERS, channels);
+      for (const [key, value] of Object.entries(extra)) params.set(key, value);
+      return `/api/conversations?${params}`;
+    },
+    [channels]
+  );
+
+  /** Lee desde el principio. `keep` conserva lo cargado con otros filtros. */
+  const refetchConversations = useCallback(async (force = false, keep = false) => {
     if (force) {
       retryAttemptRef.current = 0;
       if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
-    const res = await fetch("/api/conversations").catch(() => null);
+    const seq = ++listSeq.current;
+    setPageLoading(true);
+    // Al reconectar se pide tanto como ya se veía, para no encoger la lista.
+    const shown = keep
+      ? 0
+      : (conversationsRef.current ?? []).filter((c) => isWithinLoaded(c, cursorRef.current)).length;
+    const limit = Math.min(INBOX_MAX_PAGE, Math.max(INBOX_PAGE_SIZE, shown));
+    const res = await fetch(queryFor({ limit: String(limit), counts: "1" })).catch(() => null);
+    if (seq !== listSeq.current) return;
     if (!res?.ok) {
       const failureDetail = await clientApiFailure(res, "/api/conversations");
+      if (seq !== listSeq.current) return;
+      setPageLoading(false);
       setListFailureDetail(failureDetail);
       const cached = readCache<ConversationDto[]>(`${cachePrefix}.conversations`);
       if (Array.isArray(cached) && cached.length > 0) {
-        setConversations(cached.filter((c) => channels.includes(c.channel as Channel)));
+        const visible = cached.filter((c) => channels.includes(c.channel as Channel));
+        setConversations((prev) => (prev?.length ? prev : visible));
         setListStale(true);
         setListFailed(false);
       } else {
@@ -147,23 +205,103 @@ export function InboxClient({
         retryAttemptRef.current += 1;
         retryTimerRef.current = setTimeout(() => {
           retryTimerRef.current = null;
-          void refetchConversations();
+          void refetchConversations(false, keep);
         }, delay);
       }
       return;
     }
-    const data = (await res.json()) as { conversations: ConversationDto[] };
-    const visible = data.conversations.filter((c) => channels.includes(c.channel as Channel));
-    setConversations(visible);
-    writeCache(`${cachePrefix}.conversations`, visible);
+    const data = (await res.json()) as InboxPageResponse;
+    if (seq !== listSeq.current) return;
+    setConversations((prev) =>
+      mergeConversations(
+        // El chat abierto puede no estar en la primera página: se conserva.
+        keep ? prev ?? [] : (prev ?? []).filter((c) => c.id === selectedIdRef.current),
+        data.conversations
+      )
+    );
+    setCursor(data.nextCursor);
+    setCounts(data.counts ?? null);
+    setPageLoading(false);
+    setMoreFailed(false);
+    if (`${inboxQuery(filtersRef.current ?? NO_FILTERS, channels)}` === `${inboxQuery(NO_FILTERS, channels)}`) {
+      writeCache(`${cachePrefix}.conversations`, data.conversations.slice(0, INBOX_PAGE_SIZE));
+    }
     setListFailed(false);
     setListFailureDetail("");
     setListStale(false);
     retryAttemptRef.current = 0;
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     retryTimerRef.current = null;
-    lastFetchRef.current = new Date().toISOString();
-  }, [cachePrefix, channels]);
+  }, [cachePrefix, channels, queryFor]);
+
+  const loadMore = useCallback(async () => {
+    const from = cursorRef.current;
+    if (!from || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setMoreLoading(true);
+    const seq = listSeq.current;
+    setMoreFailed(false);
+    const res = await fetch(queryFor({ limit: String(INBOX_PAGE_SIZE), cursor: from })).catch(() => null);
+    const data = res?.ok ? ((await res.json().catch(() => null)) as InboxPageResponse | null) : null;
+    loadingMoreRef.current = false;
+    setMoreLoading(false);
+    if (seq !== listSeq.current) return;
+    if (!data) {
+      setMoreFailed(true);
+      return;
+    }
+    setConversations((prev) => mergeConversations(prev ?? [], data.conversations));
+    setCursor(data.nextCursor);
+  }, [queryFor]);
+
+  /** Trae solo los chats que cambiaron, más los conteos. */
+  const refreshChanged = useCallback(async () => {
+    if (changedBusy.current) return;
+    changedBusy.current = true;
+    while (changedIds.current.size > 0) {
+      const ids = [...changedIds.current].slice(0, 100);
+      for (const id of ids) changedIds.current.delete(id);
+      const seq = listSeq.current;
+      const res = await fetch(queryFor({ ids: ids.join(","), counts: "1" })).catch(() => null);
+      const data = res?.ok ? ((await res.json().catch(() => null)) as InboxPageResponse | null) : null;
+      if (!data) {
+        // Sin esa lectura la lista quedaría atrasada: se relee y reintenta.
+        void refetchConversations();
+        break;
+      }
+      // Lo que se pidió y no volvió ya no existe o dejó de ser visible.
+      const returned = new Set(data.conversations.map((c) => c.id));
+      setConversations((prev) =>
+        mergeConversations(prev ?? [], data.conversations, ids.filter((id) => !returned.has(id)))
+      );
+      // Si mientras tanto cambió un filtro, estos conteos ya no son los suyos.
+      if (data.counts && seq === listSeq.current) setCounts(data.counts);
+    }
+    changedBusy.current = false;
+  }, [queryFor, refetchConversations]);
+
+  const conversationChanged = useCallback(
+    (id: string | null | undefined) => {
+      if (!id) return void refetchConversations();
+      changedIds.current.add(id);
+      if (changedTimer.current) return;
+      changedTimer.current = setTimeout(() => {
+        changedTimer.current = null;
+        void refreshChanged();
+      }, CHANGED_DELAY_MS);
+    },
+    [refetchConversations, refreshChanged]
+  );
+
+  const changeFilters = useCallback(
+    (filters: InboxFilters) => {
+      const first = filtersRef.current === null;
+      filtersRef.current = filters;
+      setCursor(null);
+      void refetchConversations(true, !first);
+    },
+    [refetchConversations]
+  );
 
   const refetchMessages = useCallback(async (conversationId: string) => {
     const res = await fetch(
@@ -192,12 +330,16 @@ export function InboxClient({
     }
   }, [cachePrefix]);
 
-  useEffect(() => {
-    void refetchConversations();
-    return () => {
+  // La primera lectura la pide la lista al informar sus filtros iniciales.
+  useEffect(
+    () => () => {
       if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
-    };
-  }, [refetchConversations]);
+      retryTimerRef.current = null;
+      if (changedTimer.current) clearTimeout(changedTimer.current);
+      changedTimer.current = null;
+    },
+    []
+  );
 
   const select = useCallback(
     (id: string) => {
@@ -220,11 +362,30 @@ export function InboxClient({
   // Enlace directo desde Contactos/Pipeline: /inbox?contact=<id>
   const searchParams = useSearchParams();
   const contactParam = searchParams.get("contact");
+  const askedContact = useRef<string | null>(null);
+  const openedContact = useRef<string | null>(null);
   useEffect(() => {
-    if (!contactParam || selectedIdRef.current) return;
+    // El enlace abre su chat una sola vez: al volver a la lista, un mensaje o
+    // una página nueva no deben abrirlo de nuevo.
+    if (!contactParam || selectedIdRef.current || openedContact.current === contactParam) return;
     const match = conversations?.find((c) => c.contact.id === contactParam);
-    if (match) select(match.id);
-  }, [contactParam, conversations, select]);
+    if (match) {
+      openedContact.current = contactParam;
+      select(match.id);
+      return;
+    }
+    // Su chat puede estar en una página que todavía no se carga.
+    if (conversations === null || askedContact.current === contactParam) return;
+    askedContact.current = contactParam;
+    void fetch(queryFor({ contact: contactParam }))
+      .then((res) => (res.ok ? (res.json() as Promise<InboxPageResponse>) : null))
+      .then((data) => {
+        if (data?.conversations.length) {
+          setConversations((prev) => mergeConversations(prev ?? [], data.conversations));
+        }
+      })
+      .catch(() => null);
+  }, [contactParam, conversations, select, queryFor]);
 
   useEvents({
     onMessageNew: ({ conversationId, message }) => {
@@ -239,7 +400,7 @@ export function InboxClient({
           body: JSON.stringify({ markRead: true }),
         });
       }
-      void refetchConversations();
+      conversationChanged(conversationId);
       // Un entrante nuevo puede crear/mover el lead: refresca el panel.
       setDetailRev((v) => v + 1);
     },
@@ -262,13 +423,13 @@ export function InboxClient({
         )
       );
     },
-    onConversationUpdated: () => {
-      void refetchConversations();
+    onConversationUpdated: ({ conversation }) => {
+      conversationChanged((conversation as { id?: string } | null)?.id);
       // El agente movió de etapa o cambió el handoff: refresca el panel en vivo.
       setDetailRev((v) => v + 1);
     },
     onConversationDeleted: ({ conversationIds }) => {
-      void refetchConversations();
+      conversationIds.forEach(conversationChanged);
       const currentId = selectedIdRef.current;
       if (!currentId || !conversationIds.includes(currentId)) return;
       setSelectedId(null);
@@ -372,7 +533,7 @@ export function InboxClient({
         // revés, la burbuja parpadearía.
         await refetchMessages(conversationId);
         drop();
-        void refetchConversations();
+        conversationChanged(conversationId);
         return null;
       };
 
@@ -380,27 +541,28 @@ export function InboxClient({
       sendQueue.current = queued.catch(() => null);
       return queued;
     },
-    [refetchMessages, refetchConversations]
+    [refetchMessages, conversationChanged]
   );
 
   const patchConversation = useCallback(
     async (patch: { aiEnabled?: boolean; reactivate?: boolean }) => {
-      if (!selectedIdRef.current) return;
-      await fetch(`/api/conversations/${selectedIdRef.current}`, {
+      const conversationId = selectedIdRef.current;
+      if (!conversationId) return;
+      await fetch(`/api/conversations/${conversationId}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(patch),
       }).catch(() => null);
-      void refetchConversations();
+      conversationChanged(conversationId);
     },
-    [refetchConversations]
+    [conversationChanged]
   );
 
   const deleteSelectedConversation = useCallback(async () => {
     const conversationId = selectedIdRef.current;
     const conversation = conversations?.find((item) => item.id === conversationId);
     if (!conversationId || !conversation) return;
-    if (!window.confirm(`¿Eliminar la conversación con ${conversation.contact.name} y todos sus mensajes? El cliente seguirá en Clientes. Si vuelve a escribir, se abrirá una conversación nueva.`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar la conversación con ${conversation.contact.name} y todos sus mensajes?`, description: "El cliente seguirá en Clientes. Si vuelve a escribir, se abrirá una conversación nueva.", confirmLabel: "Eliminar conversación", tone: "danger" }))) return;
 
     setConversationDeleteError("");
     const response = await fetch(`/api/conversations/${conversationId}`, { method: "DELETE" }).catch(() => null);
@@ -415,8 +577,8 @@ export function InboxClient({
     setMessagesFailed(false);
     setMessagesStale(false);
     setPending((prev) => prev.filter((item) => item.conversationId !== conversationId));
-    void refetchConversations();
-  }, [conversations, refetchConversations]);
+    conversationChanged(conversationId);
+  }, [conversations, conversationChanged]);
 
   return (
     <div className="flex h-full">
@@ -436,6 +598,12 @@ export function InboxClient({
         )}
         <ConversationList
           conversations={conversations}
+          counts={counts}
+          cursor={cursor}
+          pageLoading={pageLoading || moreLoading}
+          moreFailed={moreFailed}
+          onLoadMore={loadMore}
+          onFiltersChange={changeFilters}
           loadFailed={listFailed}
           loadFailureDetail={listFailureDetail}
           onRetry={() => void refetchConversations(true)}

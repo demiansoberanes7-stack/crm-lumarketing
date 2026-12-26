@@ -23,7 +23,7 @@ const run = Date.now().toString(36);
 const PASSWORD = "password-e2e-123";
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
 async function session(viewport) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const context = await browser.newContext({ serviceWorkers: "block", viewport, deviceScaleFactor: SHOTS ? 2 : 1 });
   context.setDefaultTimeout(20_000);
   await context.route("**/api/events*", (route) => route.abort());
   const api = async (path, method = "GET", data) => {
@@ -76,7 +76,8 @@ const next = () => press("Siguiente");
 
 // ── Alta con fotos desde una cuenta de miembro, con una foto que falla ──
 const titulo = "CASA EN VENTA | CAMINO VERDE, TIJUANA";
-await page.getByRole("button", { name: "AGREGAR A CATALOGO" }).click();
+await page.getByRole("button", { name: "Opciones" }).click();
+await page.getByRole("button", { name: "Agregar al inventario" }).click();
 const enlace = "https://maps.app.goo.gl/jFAf4Ya7kqfA3ReH6";
 await page.route("**/api/catalog/location-from-map-url", (route) =>
   route.fulfill({ json: { location: { canonicalUrl: enlace, query: null, latitude: "32.5014766", longitude: "-116.8568329" } } }));
@@ -175,6 +176,91 @@ await shot("ruta");
 // ── Fichas anteriores con «Medios baños» aparte ──
 must("anterior", await maria.api("/api/catalog", "POST", { name: "Anterior", tipo: "inmueble", price: 1, caracteristicas: { Baños: "2", "Medios baños": "1" } }));
 check("las fichas anteriores se leen con el total", (await listed(maria, "Anterior")).caracteristicas.Baños === "2.5");
+
+// ── La ficha no enseña al cliente de una oferta ──
+const cliente = must("cliente", await owner.api("/api/contacts", "POST", { name: "Olivia Oferta", phone: "6641239999" })).contact.id;
+must("oferta", await owner.api("/api/ofertas", "POST", { contactId: cliente, propertyId: casa.id }));
+const admin = await owner.context.newPage();
+await admin.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
+await admin.getByRole("button", { name: `Ver ficha de ${titulo}` }).click();
+const fichaAdmin = admin.getByRole("dialog", { name: "Ficha de propiedad" });
+await fichaAdmin.getByText("Propietario", { exact: true }).waitFor();
+const textoAdmin = await fichaAdmin.textContent();
+check("la ficha no trae «Contacto relacionado» y conserva «Propietario»", !/Contacto relacionado|Olivia Oferta/.test(textoAdmin), textoAdmin);
+if (SHOTS) {
+  await fichaAdmin.getByText("Propietario", { exact: true }).scrollIntoViewIfNeeded();
+  await admin.screenshot({ path: `${SHOTS}/sin-contacto-relacionado.png` });
+}
+
+// ── Los textos de una propiedad no pasan a otra ──
+const textos = { "Villa Uno": "Texto de Villa Uno", "Cuarto Dos": "Texto de Cuarto Dos" };
+const pares = {};
+for (const [name, description] of Object.entries(textos)) {
+  pares[name] = must(name, await owner.api("/api/catalog", "POST", { name, tipo: "inmueble", price: 100, description })).product.id;
+}
+await admin.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
+const formulario = admin.getByRole("dialog", { name: /^(Agregar|Editar) propiedad$/ });
+const paso = (name) => formulario.getByRole("tab").filter({ hasText: name }).click();
+const abrirEdicion = async (name) => {
+  await admin.getByRole("button", { name: `Ver ficha de ${name}` }).getByText(name, { exact: true }).click();
+  await fichaAdmin.getByRole("button", { name: "Fotos, ubicación y más" }).click();
+  await formulario.waitFor();
+};
+const descripcion = async () => { await paso("Características"); return formulario.locator("#prod-description").inputValue(); };
+for (const [name, description] of Object.entries(textos)) {
+  await abrirEdicion(name);
+  const visto = await descripcion();
+  check(`«${name}» se edita con su propio texto`, visto === description, visto);
+  await formulario.getByRole("button", { name: "Cancelar" }).click();
+}
+await admin.getByRole("button", { name: "Agregar al inventario" }).click();
+check("una propiedad nueva empieza sin texto", (await descripcion()) === "");
+await formulario.getByRole("button", { name: "Cancelar" }).click();
+
+// Mientras se guarda una propiedad nueva (con una foto lenta que al final
+// falla) se intenta pasar a otra: los datos de esa otra no deben pisar la nueva.
+await admin.getByRole("button", { name: "Agregar al inventario" }).click();
+await formulario.getByLabel("Colonia / fraccionamiento").fill("Colonia Tres");
+await formulario.getByLabel("Tipo de propiedad", { exact: true }).selectOption("Casa");
+await formulario.getByLabel("Precio *").fill("900000");
+await paso("Características");
+await formulario.locator("#prod-description").fill("Texto de Casa Tres");
+await paso("Multimedia");
+await formulario.locator('input[type="file"]').setInputFiles([{ name: "lenta.jpg", mimeType: "image/jpeg", buffer: await photo("#555") }]);
+await formulario.getByText("lenta.jpg").waitFor();
+let soltar;
+const espera = new Promise((resolve) => { soltar = resolve; });
+await admin.route("**/api/catalog/*/images", async (route) => {
+  if (route.request().method() !== "POST") return route.fallback();
+  await espera;
+  return route.abort();
+});
+await paso("Publicación");
+const subiendo = admin.waitForRequest((req) => req.url().endsWith("/images") && req.method() === "POST");
+await formulario.getByRole("button", { name: "Guardar propiedad" }).click();
+await subiendo;
+await admin.mouse.click(5, 500);
+const cerrado = await formulario.count() === 0;
+check("el formulario no se cierra a medio guardar", !cerrado);
+if (cerrado) await abrirEdicion("Cuarto Dos");
+soltar();
+await formulario.getByRole("alert").filter({ hasText: "lenta.jpg" }).waitFor();
+await admin.unroute("**/api/catalog/*/images");
+await paso("Publicación");
+await formulario.getByRole("button", { name: "Guardar cambios" }).click();
+await formulario.waitFor({ state: "hidden" });
+const finales = must("lista", await owner.api("/api/catalog")).products;
+for (const [name, description] of Object.entries(textos)) {
+  const final = finales.find((product) => product.id === pares[name]);
+  check(`«${name}» conserva su título y su texto`, final.name === name && final.description === description, final);
+}
+check("la nueva se guarda una vez con su propio texto", finales.filter((product) => product.description === "Texto de Casa Tres").length === 1, finales.map((product) => [product.name, product.description]));
+if (SHOTS) {
+  await admin.setViewportSize(phone);
+  await admin.goto(`${BASE}/catalog`, { waitUntil: "networkidle" });
+  await admin.getByRole("button", { name: `Ver ficha de ${titulo}` }).scrollIntoViewIfNeeded();
+  await admin.screenshot({ path: `${SHOTS}/codigo-legible.png` });
+}
 
 check("sin errores de JavaScript", pageErrors.length === 0, pageErrors);
 await browser.close();

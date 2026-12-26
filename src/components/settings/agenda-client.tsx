@@ -205,7 +205,7 @@ export function AgendaClient() {
             const intervals = settings.weeklyHours[day.key] ?? [];
             const open = intervals.length > 0;
             return (
-              <div key={day.key} className="flex items-start gap-2 sm:gap-3">
+              <div key={day.key} className="flex flex-col items-start gap-1 sm:flex-row sm:gap-3">
                 <button
                   type="button"
                   onClick={() => toggleDay(day.key)}
@@ -218,7 +218,7 @@ export function AgendaClient() {
                 >
                   {day.label}
                 </button>
-                <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="w-full min-w-0 flex-1 space-y-1.5">
                   {!open && <span className="text-sm text-text-3">Cerrado</span>}
                   {intervals.map((iv, i) => (
                     <div key={i} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 sm:flex">
@@ -244,8 +244,8 @@ export function AgendaClient() {
                       <button
                         type="button"
                         onClick={() => removeInterval(day.key, i)}
-                        className="col-span-2 flex min-h-11 min-w-11 items-center justify-center justify-self-end text-sm text-text-3 hover:text-foreground sm:col-span-1 sm:min-h-0 sm:min-w-0"
-                        aria-label="Quitar franja"
+                        className="flex h-9 w-9 items-center justify-center rounded-md text-base text-text-3 hover:bg-accent hover:text-foreground"
+                        aria-label={`Quitar franja ${i + 1} de ${day.label}`}
                       >
                         ×
                       </button>
@@ -255,7 +255,7 @@ export function AgendaClient() {
                     <button
                       type="button"
                       onClick={() => addInterval(day.key)}
-                      className="text-xs text-brand-text hover:underline"
+                      className="min-h-8 text-[13px] font-medium text-brand-text hover:underline"
                     >
                       + otra franja
                     </button>
@@ -387,6 +387,7 @@ export function AgendaClient() {
           </CardHeader>
           <CardContent>
             <Input
+              aria-label="Enlace de tu sala"
               value={settings.meetingLink ?? ""}
               onChange={(e) => patch({ meetingLink: e.target.value })}
               placeholder="https://…  (opcional)"

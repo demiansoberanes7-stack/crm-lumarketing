@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Cat, Crown, Dog, PawPrint, X } from "lucide-react";
+import { Cat, ChevronsUpDown, Crown, Dog, PawPrint, X } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import { cn, initials } from "@/lib/utils";
+import { BusinessLogo } from "@/components/business-logo";
 import { signOut } from "@/lib/auth/client";
+import { pendingWrites, wipeDevice } from "@/lib/device-cache";
 import {
   isNavActive,
   navSectionsFor,
@@ -17,6 +18,7 @@ import {
 import { APP_VERSION, BUILD_COMMIT, versionLabel } from "@/lib/version";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 /**
  * Un renglón del menú.
@@ -24,16 +26,51 @@ import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
  * `collapsed` solo aplica a escritorio: en el cajón móvil la etiqueta siempre
  * se ve, porque ahí no hay tooltip que la sustituya.
  */
-function navItemClass(active: boolean, collapsed: boolean) {
+/** Si todo el grupo es de una sola clase de pantalla, su rótulo también. */
+function sharedDevice(items: NavItem[]) {
+  const device = items[0]?.device;
+  return items.every((item) => item.device === device) ? device : undefined;
+}
+
+function navItemClass(active: boolean, collapsed: boolean, pillReady: boolean) {
   return cn(
     "group relative flex items-center rounded-lg text-[14.5px] lg:text-[13.5px] font-semibold transition-colors duration-200",
     collapsed
       ? "min-h-11 gap-3 px-3 py-2 lg:w-11 lg:gap-[10px] lg:justify-center lg:px-0"
       : "min-h-11 gap-3 px-3 py-2 lg:min-h-10 lg:gap-[10px] lg:px-2.5",
+    // El fondo lo pinta la píldora deslizante; el propio solo cubre el instante
+    // previo a medirla y la navegación con teclado.
     active
-      ? "bg-brand-tint text-foreground"
-      : "text-text-2 hover:bg-accent hover:text-foreground"
+      ? cn("text-foreground", !pillReady && "bg-brand-tint")
+      : "text-text-2 hover:text-foreground focus-visible:bg-accent"
   );
+}
+
+/** Distancia (px) a la que un icono deja de notar el cursor. */
+const DOCK_REACH = 96;
+
+/** Aumento de un icono del rail plegado según lo cerca que esté el cursor. */
+export function dockScale(distance: number): number {
+  const near = Math.max(0, 1 - Math.abs(distance) / DOCK_REACH);
+  return 1 + 0.42 * near * near * (3 - 2 * near);
+}
+
+/**
+ * Coloca una píldora sobre un renglón. El borde que va por delante llega antes
+ * que el de atrás, y por eso la píldora se estira al desplazarse.
+ */
+function placePill(pill: HTMLElement, row: HTMLElement, content: HTMLElement, animate: boolean) {
+  const box = row.getBoundingClientRect();
+  const frame = content.getBoundingClientRect();
+  const top = box.top - frame.top;
+  const down = top >= (parseFloat(pill.style.top) || 0);
+  pill.style.transitionProperty = animate ? "top, bottom, opacity" : "opacity";
+  pill.style.transitionDuration = down ? "420ms, 230ms, 180ms" : "230ms, 420ms, 180ms";
+  pill.style.top = `${top}px`;
+  pill.style.bottom = `${frame.bottom - box.bottom}px`;
+  pill.style.left = `${box.left - frame.left}px`;
+  pill.style.width = `${box.width}px`;
+  pill.style.opacity = "1";
 }
 
 /**
@@ -140,6 +177,57 @@ export function AppNav({
     navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "center" });
   }, [open]);
 
+  const contentRef = useRef<HTMLDivElement>(null);
+  const activePillRef = useRef<HTMLSpanElement>(null);
+  const hoverPillRef = useRef<HTMLSpanElement>(null);
+  const [pillReady, setPillReady] = useState(false);
+
+  /** `null` = la sección actual no está en el menú. */
+  const syncActivePill = useCallback((animate: boolean) => {
+    const content = contentRef.current;
+    const pill = activePillRef.current;
+    if (!content || !pill) return;
+    const row = content.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row) {
+      pill.style.opacity = "0";
+      return;
+    }
+    placePill(pill, row, content, animate && pill.style.opacity === "1");
+  }, []);
+
+  const hideHover = useCallback(() => {
+    if (hoverPillRef.current) hoverPillRef.current.style.opacity = "0";
+  }, []);
+
+  function hoverRow(row: HTMLElement) {
+    const content = contentRef.current;
+    const pill = hoverPillRef.current;
+    if (!content || !pill) return;
+    placePill(pill, row, content, pill.style.opacity === "1");
+  }
+
+  // Rail plegado: los iconos crecen al acercarse el cursor.
+  const dockFrame = useRef(0);
+  function magnify(pointerY: number | null) {
+    cancelAnimationFrame(dockFrame.current);
+    dockFrame.current = requestAnimationFrame(() => {
+      const icons = [...(contentRef.current?.querySelectorAll<SVGElement>("[data-nav-icon]") ?? [])];
+      const still = pointerY === null || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const scales = icons.map((icon) => {
+        if (still) return "";
+        // Se mide el renglón, no el icono: su caja ya viene aumentada.
+        const box = icon.parentElement!.getBoundingClientRect();
+        return `scale(${dockScale(pointerY - box.top - box.height / 2).toFixed(3)})`;
+      });
+      icons.forEach((icon, index) => { icon.style.transform = scales[index] ?? ""; });
+    });
+  }
+
+  function leaveNav() {
+    hideHover();
+    magnify(null);
+  }
+
   /**
    * Etiqueta del renglón bajo el cursor y su centro vertical. Vive en el
    * `<aside>`, no en el renglón, porque el `nav` ahora tiene scroll.
@@ -169,8 +257,26 @@ export function AppNav({
   }
 
   async function logout() {
-    if (!confirm("¿Cerrar sesión?")) return;
-    await signOut();
+    const unsaved = (await pendingWrites()).length;
+    const accepted = await confirmAction({
+      title: "¿Cerrar sesión?",
+      description: unsaved > 0
+        ? `Tienes ${unsaved === 1 ? "1 cambio" : `${unsaved} cambios`} sin guardar en este dispositivo y se ${unsaved === 1 ? "borrará" : "borrarán"}.`
+        : undefined,
+      confirmLabel: "Cerrar sesión",
+      tone: unsaved > 0 ? "danger" : "default",
+    });
+    if (!accepted) return;
+    const result = await signOut().catch(() => null);
+    // Las copias se borran aunque el servidor no conteste.
+    await wipeDevice();
+    if (!result || result.error) {
+      await showProblem(
+        "La sesión sigue abierta",
+        "El CRM no responde. Lo guardado en este dispositivo ya se borró; vuelve a cerrar sesión en unos minutos."
+      );
+      return;
+    }
     router.push("/login");
     router.refresh();
   }
@@ -182,6 +288,32 @@ export function AppNav({
     () => navSectionsFor({ agenda }, navPreferences, role),
     [agenda, navPreferences, role]
   );
+
+  useLayoutEffect(() => {
+    syncActivePill(true);
+    hideHover();
+    setPillReady(true);
+  }, [pathname, sections, syncActivePill, hideHover]);
+
+  // Plegar el menú o recibir la lista de proyectos mueve los renglones: la
+  // píldora los acompaña sin animarse.
+  useEffect(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    let first = true;
+    const observer = new ResizeObserver(() => {
+      if (first) { first = false; return; }
+      syncActivePill(false);
+      hideHover();
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [syncActivePill, hideHover]);
+
+  useEffect(() => {
+    if (!collapsed) magnify(null);
+    return () => cancelAnimationFrame(dockFrame.current);
+  }, [collapsed]);
 
   return (
     <aside
@@ -225,13 +357,10 @@ export function AppNav({
           className={cn("flex min-h-10 min-w-0 flex-1 items-center", collapsed && "lg:justify-center")}
         >
           {businessLogoUrl ? (
-            <Image
+            <BusinessLogo
               src={businessLogoUrl}
               alt={branding.name}
-              width={240}
-              height={72}
-              unoptimized
-              className={cn("-my-3 h-[104px] w-full object-contain object-left lg:my-0 lg:h-[120px]", collapsed && "lg:h-[100px] lg:w-[100px] lg:object-center")}
+              className={cn("-my-5 h-[136px] w-full object-contain object-left lg:-my-2 lg:h-[148px]", collapsed && "lg:my-0 lg:h-[100px] lg:w-[100px] lg:object-center")}
             />
           ) : (
             <span className={cn("truncate text-[13px] font-semibold text-text-2", collapsed && "lg:hidden")}>{branding.name}</span>
@@ -245,39 +374,46 @@ export function AppNav({
       <nav
         ref={navRef}
         onScroll={() => setTip(null)}
+        onPointerMove={(e) => { if (collapsed && e.pointerType === "mouse") magnify(e.clientY); }}
+        onPointerLeave={leaveNav}
         aria-label="Secciones"
-        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain py-3 [mask-image:linear-gradient(to_bottom,transparent,#000_14px,#000_calc(100%-14px),transparent)] [scrollbar-width:none] lg:py-0 lg:[mask-image:none] [&::-webkit-scrollbar]:hidden"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 [mask-image:linear-gradient(to_bottom,transparent,#000_14px,#000_calc(100%-14px),transparent)] [scrollbar-width:none] lg:py-0 lg:[mask-image:none] [&::-webkit-scrollbar]:hidden"
       >
-        {sections.map((section) => (
-          <div key={section.id} className="flex flex-col gap-0.5">
-            {section.label ? (
-              <p
-                className={cn(
-                  "px-2.5 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-text-3",
-                  collapsed && "lg:hidden"
-                )}
-              >
-                {section.label}
-              </p>
-            ) : null}
-            {section.items.map((item) => (
-              <div key={item.href}>
-                <NavRow
-                  item={item}
-                  pathname={pathname}
-                  collapsed={collapsed}
-                  unread={unread}
-                  projectTaskCounts={projectTaskCounts}
-                  onEnter={showTip}
-                  onLeave={() => setTip(null)}
-                />
-                {item.href === "/tareas" && !collapsed ? (
-                  <ProjectTaskSublist counts={projectTaskCounts} onNavigate={onClose} />
-                ) : null}
-              </div>
-            ))}
-          </div>
-        ))}
+        <div ref={contentRef} className="relative flex flex-col gap-1">
+          <span ref={hoverPillRef} aria-hidden data-nav-pill="hover" className="nav-pill nav-pill--hover" />
+          <span ref={activePillRef} aria-hidden data-nav-pill="active" className="nav-pill nav-pill--active" />
+          {sections.map((section) => (
+            <div key={section.id} data-device={sharedDevice(section.items)} className="flex flex-col gap-0.5">
+              {section.label ? (
+                <p
+                  className={cn(
+                    "px-2.5 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-text-3",
+                    collapsed && "lg:hidden"
+                  )}
+                >
+                  {section.label}
+                </p>
+              ) : null}
+              {section.items.map((item) => (
+                <div key={item.href} data-device={item.device}>
+                  <NavRow
+                    item={item}
+                    pathname={pathname}
+                    collapsed={collapsed}
+                    pillReady={pillReady}
+                    unread={unread}
+                    projectTaskCounts={projectTaskCounts}
+                    onEnter={(target, label) => { showTip(target, label); hoverRow(target); }}
+                    onLeave={() => setTip(null)}
+                  />
+                  {item.href === "/tareas" && !collapsed ? (
+                    <ProjectTaskSublist counts={projectTaskCounts} onNavigate={onClose} />
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       </nav>
 
       {/* Usuario: avatar elegible + cuenta. */}
@@ -292,24 +428,29 @@ export function AppNav({
           aria-haspopup="menu"
           aria-expanded={pickerOpen}
           title={`${userName} · cuenta y avatar`}
-          className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-lg font-bold text-brand-text",
-            collapsed && "lg:mx-auto"
-          )}
+          className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-lg text-left hover:bg-accent lg:hover:bg-transparent"
           onClick={() => setPickerOpen((v) => !v)}
         >
-          {SelectedAvatarIcon ? (
-            <SelectedAvatarIcon className="h-[19px] w-[19px]" strokeWidth={1.8} />
-          ) : (
-            <span className="text-xs">{initials(userName)}</span>
-          )}
-        </button>
-        <span className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
-          <span className="block truncate text-[13px] font-semibold">{userName}</span>
-          <span className="block truncate text-[11px] text-text-3">
-            {teamRoleLabel(role)} · En línea
+          <span
+            className={cn(
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-lg font-bold text-brand-text",
+              collapsed && "lg:mx-auto"
+            )}
+          >
+            {SelectedAvatarIcon ? (
+              <SelectedAvatarIcon className="h-[19px] w-[19px]" strokeWidth={1.8} />
+            ) : (
+              <span className="text-xs">{initials(userName)}</span>
+            )}
           </span>
-        </span>
+          <span className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
+            <span className="block truncate text-[13px] font-semibold">{userName}</span>
+            <span className="block truncate text-[11px] text-text-3">
+              {teamRoleLabel(role)} · En línea
+            </span>
+          </span>
+          <ChevronsUpDown aria-hidden className={cn("mr-1 h-4 w-4 shrink-0 text-text-3", collapsed && "lg:hidden")} />
+        </button>
 
         {pickerOpen && (
           <>
@@ -422,6 +563,7 @@ function NavRow({
   item,
   pathname,
   collapsed,
+  pillReady,
   unread,
   projectTaskCounts,
   onEnter,
@@ -430,6 +572,8 @@ function NavRow({
   item: NavItem;
   pathname: string;
   collapsed: boolean;
+  /** La píldora deslizante ya está puesta y pinta el renglón activo. */
+  pillReady: boolean;
   unread: number | null;
   projectTaskCounts: ProjectTaskCounts | null;
   onEnter: (target: HTMLElement, label: string) => void;
@@ -439,15 +583,16 @@ function NavRow({
   return (
     <Link
       href={item.href}
-      className={navItemClass(active, collapsed)}
+      className={navItemClass(active, collapsed, pillReady)}
       aria-label={item.label}
       aria-current={active ? "page" : undefined}
       onMouseEnter={(e) => onEnter(e.currentTarget, item.label)}
       onMouseLeave={onLeave}
     >
       <item.icon
+        data-nav-icon
         className={cn(
-          "h-[18px] w-[18px] shrink-0",
+          "h-[18px] w-[18px] shrink-0 transition-transform duration-150 ease-out",
           active ? "text-brand-text" : "text-text-3 group-hover:text-text-2"
         )}
         strokeWidth={1.8}

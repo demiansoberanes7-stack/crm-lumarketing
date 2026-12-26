@@ -18,7 +18,6 @@ import { canManageTeam } from "@/lib/auth/team-roles";
 import { validateProjectMember } from "@/server/projects/members";
 import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
 import { costSummariesByProducts } from "@/server/catalog/costs";
-import { linkedContactsForProperties } from "@/server/offers/service";
 import {
   createCatalogProduct,
   listCatalogProducts,
@@ -54,11 +53,6 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     session.organizationId,
     products.map((p) => p.id)
   );
-  const linkedContacts = await linkedContactsForProperties(
-    session.organizationId,
-    products.filter((product) => product.tipo === "inmueble").map((product) => product.id),
-    canManageTeam(session.role) ? undefined : session.userId
-  );
   const supplierRows = await getDb().select({ id: schema.supplier.id, name: schema.supplier.name, tradeName: schema.supplier.tradeName })
     .from(schema.supplier).where(scoped(schema.supplier.organizationId, session.organizationId));
   const supplierNames = new Map(supplierRows.map((supplier) => [supplier.id, supplier.tradeName || supplier.name]));
@@ -72,8 +66,6 @@ export const GET = withPermission("catalog:access", async (session, req: Request
       primaryImage: images[p.id] ?? null,
       images: imagesByProduct[p.id] ?? [],
       costSummary: canManageTeam(session.role) ? costs[p.id] ?? null : null,
-      linkedContactId: linkedContacts.get(p.id)?.contactId ?? null,
-      linkedContactName: linkedContacts.get(p.id)?.contactName ?? null,
     })),
   });
 });

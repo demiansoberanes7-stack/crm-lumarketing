@@ -68,6 +68,15 @@ const nextConfig: NextConfig = {
     // firmado valida su código y origen exacto antes de cargar inventario.
     return [
       {
+        // El navegador debe enterarse de inmediato de una versión nueva, y nadie
+        // en medio (CDN del hosting) puede servir una vieja.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-store" },
+          { key: "CDN-Cache-Control", value: "no-store" },
+        ],
+      },
+      {
         source: "/advisor-web-template/assets/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=300, s-maxage=600, stale-while-revalidate=60" }],
       },

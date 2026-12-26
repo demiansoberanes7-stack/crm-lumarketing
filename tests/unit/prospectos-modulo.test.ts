@@ -18,8 +18,8 @@ describe("módulo Prospectos", () => {
     expect(read("src", "app", "(app)", "contacts", "page.tsx")).toContain('estado="cliente"');
     const client = read("src", "components", "contacts", "contacts-client.tsx");
     expect(client).toContain('from "@/components/page-header"');
-    expect(client).toContain('module: "Comercial · Clientes"');
-    expect(client).toContain('module: "Comercial · Prospectos"');
+    expect(client).toContain('module: "Operación · Clientes"');
+    expect(client).toContain('module: "Operación · Prospectos"');
   });
 
   it("el botón dice siempre «Convertir a cliente», sin la etiqueta editable", () => {

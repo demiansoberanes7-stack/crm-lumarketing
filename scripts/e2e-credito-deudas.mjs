@@ -23,7 +23,7 @@ const iso = (days) => {
 };
 
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, baseURL: BASE, locale: "es-MX" });
+const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, baseURL: BASE, locale: "es-MX" });
 context.setDefaultTimeout(15_000);
 const page = await context.newPage();
 const pageErrors = [];

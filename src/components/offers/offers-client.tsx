@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Download, Handshake, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -182,12 +184,13 @@ export function OffersClient() {
             ))}
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-2 rounded-xl border p-10 text-center">
-            <Handshake className="h-8 w-8 text-muted-foreground/50" />
-            <p className="text-sm font-medium">Sin ofertas</p>
-            <p className="text-xs text-muted-foreground">Selecciona un cliente y una propiedad para iniciar una negociación.</p>
-            <Button size="sm" onClick={() => setShowCreate(true)} disabled={!properties.length}>Crear oferta</Button>
-          </div>
+          query.trim() ? (
+            <EmptyState icon={Handshake} title={`Ninguna oferta coincide con «${query.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+          ) : properties.length ? (
+            <EmptyState icon={Handshake} title="Sin ofertas" description="Selecciona un cliente y una propiedad para iniciar una negociación." action={<Button size="sm" onClick={() => setShowCreate(true)}>Crear oferta</Button>} />
+          ) : (
+            <EmptyState icon={Handshake} title="Sin ofertas" description="Una oferta se hace sobre una propiedad. Registra la primera en Inventario para empezar." action={<Link href="/catalog" className="inline-flex h-9 items-center rounded-lg border border-border-strong px-3 text-[13px] font-semibold hover:border-foreground">Ir a Inventario</Link>} />
+          )
         )}
       </div>
 

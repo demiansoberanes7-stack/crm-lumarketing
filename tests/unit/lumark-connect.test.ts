@@ -48,7 +48,7 @@ describe("WordPress Connect — contrato compartido CRM/WordPress", () => {
     expect(integrationApi).toContain('integration.status !== "revocada"');
     expect(integrationApi).toContain('return Response.json({ ok: true, deleted: true })');
     expect(integrationsClient).toContain('integration.status === "revocada"');
-    expect(integrationsClient).toContain("window.confirm(");
+    expect(integrationsClient).toContain("confirmAction(");
     expect(integrationsClient).toContain('action: "eliminar"');
   });
 

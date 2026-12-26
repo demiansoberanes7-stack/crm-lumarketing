@@ -144,7 +144,7 @@ export function BrandingClient() {
               id="brand-currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as Currency)}
-              className="h-9 max-w-xs rounded-md border border-input bg-card px-2 text-sm"
+              className="block h-9 w-full max-w-xs rounded-md border border-input bg-card px-2 text-sm"
             >
               {CURRENCIES.map((c) => (
                 <option key={c} value={c}>

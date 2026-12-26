@@ -4,7 +4,7 @@ Automatizado en `scripts/e2e-data-leftovers.mjs` (`pnpm test:e2e:data-leftovers`
 base de pruebas vacía y `MEDIA_DIR` compartido entre la app y el guion. La pantalla es
 Ajustes → Rendimiento y recursos, y también aparece en Ajustes → Limpieza de Datos.
 
-1. Sin un respaldo externo verificado la lista se ve, pero ni el botón ni la API borran.
+1. No hace falta un respaldo externo: ya estaban eliminados y queda una copia cifrada por 7 días.
 2. Solo aparece lo eliminado o archivado del negocio activo; lo que tiene cobros sale «En uso».
 3. Un lote con algo vigente, en uso o de otro negocio se rechaza entero, sin borrar nada.
 4. Borrar un prospecto pasa por tres avisos, el último escribiendo BORRAR; se van su chat, adjuntos y

@@ -28,7 +28,7 @@ const browser = await chromium.launch(
   process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}
 );
 async function user(email, signUp) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   context.setDefaultTimeout(15_000);
   const call = async (path, method = "GET", data) => {
     const response = await context.request.fetch(`${BASE}${path}`, { method, data, headers: { origin: BASE } });
@@ -198,7 +198,7 @@ try {
   await page.getByText("Proveedor: Pinturas Anáhuac").waitFor({ timeout: 60_000 });
   check("el proyecto muestra a su proveedor", true);
   await page.goto(`${BASE}/projects`);
-  await page.getByRole("button", { name: "Nuevo Proyecto" }).click();
+  await page.getByRole("button", { name: "Nuevo proyecto" }).click();
   await page.getByRole("combobox", { name: "Contacto (opcional)", exact: true }).waitFor();
   check("un proyecto nuevo usa el mismo buscador", true);
 
@@ -262,10 +262,11 @@ try {
   check("borrar al proveedor conserva sus créditos con su nombre", must("créditos", await owner.call("/api/rentas/contratos")).contracts.some((c) => c.tenantName === "Pinturas Anáhuac" && c.supplierId === null));
 
   console.log("Celular");
-  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const phone = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const mobile = await phone.newPage();
   mobile.on("pageerror", (error) => errors.push(error.message));
   await mobile.goto(`${BASE}/tareas`);
+  await mobile.getByRole("button", { name: "Opciones" }).tap();
   await mobile.getByRole("button", { name: "Nueva tarea" }).tap();
   field = picker(mobile, "Contacto (opcional)");
   await field.input.fill("ana");

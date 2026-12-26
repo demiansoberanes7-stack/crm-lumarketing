@@ -6,6 +6,7 @@
  * SHOTS=<carpeta> guarda capturas.
  */
 import { execFileSync } from "node:child_process";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { chromium } from "playwright";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
@@ -19,7 +20,7 @@ function check(name, ok, detail) {
 }
 const run = Date.now().toString(36);
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, baseURL: BASE, locale: "es-MX" });
+const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, baseURL: BASE, locale: "es-MX" });
 context.setDefaultTimeout(20_000);
 const page = await context.newPage();
 const pageErrors = [];
@@ -50,25 +51,32 @@ try {
   const beto = (await api("/api/contacts", "POST", { name: "Beto Mora", phone: "526641230002", isCustomer: true, medium: "llamada" })).contact;
 
   // ── Editar cliente ──
-  await page.goto(`/contacts?contact=${ana.id}`);
-  const openEdit = async () => {
-    await page.getByRole("button", { name: "Editar cliente" }).or(page.getByRole("button", { name: "Editar", exact: true })).first().click();
-    await page.getByRole("tab", { name: "Datos del contrato" }).click();
-  };
-  await openEdit();
+  // Desde la ficha: cada dato se toca, se escribe y se guarda solo.
+  await page.goto("/contacts");
+  await page.getByText("Ana López").first().click();
+  await page.locator("[data-contact-contract] summary").click();
   const missing = page.locator("[data-contract-missing]");
   check("dice qué falta para el contrato", (await missing.innerText()).includes("RFC del comprador"), await missing.innerText());
-  for (const [label, value] of Object.entries({ ...PERSONALES, ...OPERACION })) await page.getByLabel(label, { exact: true }).fill(value);
-  await page.getByLabel("Estado civil").selectOption("Casada");
-  await page.getByLabel("Moneda").selectOption("MXN");
-  check("el saldo se calcula solo", (await page.getByLabel("Saldo", { exact: true }).inputValue()) === "1,350,000.00", await page.getByLabel("Saldo", { exact: true }).inputValue());
-  check("avisa que el contrato saldrá completo", (await missing.innerText()).includes("se llenará completo"), await missing.innerText());
+  const field = (label) => page.locator(`[data-contact-contract] [data-inline-field^="${label}"]`).first();
+  const patched = () => page.waitForResponse((r) => r.url().includes(`/api/contacts/${ana.id}`) && r.request().method() === "PATCH");
+  for (const [label, value] of Object.entries({ ...PERSONALES, ...OPERACION })) {
+    await field(label).getByRole("button").click();
+    const response = patched();
+    await field(label).locator("input, textarea").fill(value);
+    await field(label).locator("input, textarea").blur();
+    check(`guarda ${label}`, (await response).ok(), (await response).status());
+    await field(label).getByRole("button").waitFor();
+  }
+  for (const [label, value] of [["Estado civil", "Casada"], ["Moneda", "MXN"]]) {
+    const response = patched();
+    await field(label).locator("select").selectOption(value);
+    await response;
+    await page.waitForFunction((name) => !document.querySelector(`[data-contact-contract] [data-inline-field^="${name}"] select`).disabled, label);
+  }
+  check("el saldo se calcula solo", (await field("Saldo").innerText()).includes("1,350,000.00"), await field("Saldo").innerText());
+  check("avisa que el contrato saldrá completo", await missing.filter({ hasText: "se llenará completo" }).waitFor().then(() => true, () => false), await missing.innerText());
   await missing.scrollIntoViewIfNeeded();
   await shot("editar-cliente");
-  const saved = page.waitForResponse((r) => r.url().includes(`/api/contacts/${ana.id}`) && r.request().method() === "PATCH");
-  await page.getByRole("tab", { name: "Detalle" }).click();
-  await page.getByRole("button", { name: /^Guardar(?! como borrador)/ }).last().click();
-  check("guarda al cliente", (await saved).ok(), (await saved).status());
   const stored = (await api(`/api/contacts/${ana.id}`)).contact;
   check("los datos quedan guardados", stored.contractData.SALDO === "1,350,000.00" && stored.contractData.TESTIGO_DOS === "Luis Gil" && stored.rfc === "LOAA800101AB1" && !stored.isDraft, stored);
   const bad = await context.request.fetch(`/api/contacts/${ana.id}`, { method: "PATCH", data: { contractData: { OTRA: "x" } }, headers: { origin: BASE } });
@@ -125,6 +133,61 @@ try {
   const pdfText = execFileSync("pdftotext", ["-layout", "-", "-"], { input: await pdf.body(), encoding: "utf8" }).replace(/\s+/g, " ");
   const absent = expected.filter((item) => !pdfText.includes(item));
   check("el PDF trae los datos del cliente", pdf.ok() && absent.length === 0, absent);
+  {
+  // ── Contratos propios en Word ──
+  const run1 = (text, format = "") => `<w:r>${format}<w:t xml:space="preserve">${text}</w:t></w:r>`;
+  const docx = (body) => Buffer.from(zipSync({
+    "[Content_Types].xml": strToU8('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
+    "_rels/.rels": strToU8('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
+    "word/document.xml": strToU8(`<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`),
+  }));
+  const APARTADO = docx(`<w:p>${run1("Recibí de ")}${run1("{{COMPRA", "<w:rPr><w:b/></w:rPr>")}${run1("DOR}}")}${run1(" para el lote {{Número de lote}} de {{CORREDORA}}.")}</w:p>`);
+  const file = (name, buffer) => ({ name, mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer });
+  await page.goto("/contratos");
+  const card = page.locator("[data-word-templates]");
+  const upload = card.getByLabel("Elegir contratos en Word");
+  await upload.setInputFiles(file("Sin datos.docx", docx(`<w:p>${run1("Nada que llenar")}</w:p>`)));
+  check("un Word sin datos marcados explica qué falta", (await card.getByRole("alert").innerText()).includes("{{COMPRADOR}}"));
+  await upload.setInputFiles(file("Recibo de apartado.docx", APARTADO));
+  await card.getByText("Recibo de apartado").waitFor();
+  check("el Word cargado dice cuántos datos llena", (await card.innerText()).includes("3 datos se llenan"), await card.innerText());
+  await shot("contrato-word-lista");
+  await card.getByRole("button", { name: "Usar" }).click();
+  check("también aparece en Tipo de documento", (await page.getByLabel("Tipo de documento").evaluate((el) => el.selectedOptions[0].textContent)) === "Recibo de apartado");
+  await page.getByRole("combobox", { name: "Cliente" }).click().catch(() => undefined);
+  await page.getByRole("option", { name: /Ana López/ }).first().click();
+  await page.getByText("Datos de Ana López cargados").waitFor();
+  const asks = page.locator("[data-word-fields]");
+  await asks.getByLabel("Número de lote").fill("27-B");
+  await page.waitForTimeout(300);
+  await shot("contrato-word-datos");
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/contratos") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Guardar contrato" }).click();
+  check("se guarda en el historial", (await saved).status() === 201);
+  const [wordFile] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Descargar Word" }).click()]);
+  const { readFile } = await import("node:fs/promises");
+  const xml = strFromU8(unzipSync(await readFile(await wordFile.path()))["word/document.xml"]);
+  check("el Word sale con el cliente y el dato propio", /Recibí de Ana López para el lote 27-B de /.test(xml.replace(/<[^>]+>/g, "")), xml.slice(-600));
+  check("y conserva la letra del original", xml.includes('<w:b/></w:rPr><w:t xml:space="preserve">Ana López<'));
+  for (let n = 1; n < 10; n++) await upload.setInputFiles(file(`Contrato ${n}.docx`, APARTADO)).then(() => card.getByText(`Contrato ${n}`, { exact: true }).waitFor());
+  check("con 10 cargados ya no admite otro", await card.getByRole("button", { name: "Cargar Word" }).isDisabled());
+  const eleven = await context.request.post("/api/contratos/plantillas", { headers: { origin: BASE }, multipart: { file: file("Once.docx", APARTADO) } });
+  check("ni por la puerta de atrás", eleven.status() === 409, eleven.status());
+  await api("/api/settings/team", "POST", { name: "Asesor", email: `asesor-${run}@e2e.test`, password: "password-e2e-123", role: "member" });
+  const advisor = await browser.newContext({ serviceWorkers: "block", baseURL: BASE });
+  await advisor.request.post("/api/auth/sign-in/email", { headers: { origin: BASE }, data: { email: `asesor-${run}@e2e.test`, password: "password-e2e-123" } });
+  const list = await advisor.request.get("/api/contratos/plantillas");
+  check("un asesor las usa", list.status() === 200 && (await list.json()).templates.length === 10, list.status());
+  const id = (await list.json()).templates[0].id;
+  check("pero no carga ni elimina", (await advisor.request.post("/api/contratos/plantillas", { headers: { origin: BASE }, multipart: { file: file("X.docx", APARTADO) } })).status() === 403
+    && (await advisor.request.delete(`/api/contratos/plantillas?id=${id}`, { headers: { origin: BASE } })).status() === 403);
+  const other = await browser.newContext({ serviceWorkers: "block", baseURL: BASE });
+  await other.request.post("/api/auth/sign-up/email", { headers: { origin: BASE }, data: { email: `otro-${run}@e2e.test`, password: "password-e2e-123", name: "Otro" } });
+  await other.request.post("/api/auth/organization", { headers: { origin: BASE }, data: { name: `Otro ${run}` } });
+  const foreign = await other.request.post("/api/contratos/docx", { headers: { origin: BASE }, data: { campos: {}, template: id } });
+  check("otro negocio no las ve ni las descarga", (await (await other.request.get("/api/contratos/plantillas")).json()).templates.length === 0 && foreign.status() === 404, foreign.status());
+  }
+
   check("sin errores en pantalla", pageErrors.length === 0, pageErrors);
 } catch (error) {
   await shot("fallo");

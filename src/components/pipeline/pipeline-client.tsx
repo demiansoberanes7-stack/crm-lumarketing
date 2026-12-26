@@ -50,6 +50,7 @@ import { PageHeader } from "@/components/page-header";
 import type { CrmMember } from "@/components/member-picker";
 import { contactTypeForPipeline, type ContactTypeLabels } from "@/lib/contact-type-labels";
 import { useContactTypeLabels } from "@/components/contacts/use-contact-type-labels";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 /** Catálogo que devuelve `/api/pipelines` (ya filtrado por visibilidad). */
 export type PipelineDefinitionDto = {
@@ -132,6 +133,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const [currency, setCurrency] = useState("MXN");
   const [commissionRateBps, setCommissionRateBps] = useState(400);
   const [leads, setLeads] = useState<BoardLead[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [activeLead, setActiveLead] = useState<BoardLead | null>(null);
   const [managing, setManaging] = useState(false);
   const [nuevoAbierto, setNuevoAbierto] = useState(false);
@@ -277,6 +279,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     setAvailableChannels(Array.isArray(data.availableChannels) ? data.availableChannels : []);
     setStages(data.stages);
     setLeads(data.leads);
+    setLoaded(true);
     setLoadFailed(false);
     setLoadFailureDetail("");
   }, [onlyUntouched, pipeline]);
@@ -353,9 +356,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
 
   async function quitarLeadDelPipeline(leadId: string, clientName: string) {
     if (
-      !window.confirm(
-        `¿Quitar la oportunidad de ${clientName} del Pipeline? Su ficha de cliente y el historial se conservarán.`
-      )
+      !(await confirmAction({ title: `¿Quitar la oportunidad de ${clientName} del Pipeline?`, description: "Su ficha de cliente y el historial se conservarán.", confirmLabel: "Quitar", tone: "danger" }))
     ) {
       return;
     }
@@ -366,7 +367,7 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
       const data = (await response?.json().catch(() => null)) as {
         error?: { message?: string };
       } | null;
-      window.alert(data?.error?.message ?? "No se pudo quitar la oportunidad del Pipeline.");
+      await showProblem(data?.error?.message ?? "No se pudo quitar la oportunidad del Pipeline.");
       return;
     }
     setAbiertoId(null);
@@ -553,11 +554,13 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
   const emptyBoard = loadFailed ? (
     <LoadError
       message="No se pudo leer el pipeline."
-      detail={`${loadFailureDetail || "El tablero no se pudo leer."} El detalle interno está en Configuración → Diagnóstico.`}
+      detail={`${loadFailureDetail || "El tablero no se pudo leer."} El detalle interno está en Ajustes → Diagnóstico.`}
       onRetry={() => void refetch()}
     />
+  ) : !loaded ? (
+    <p role="status" className="p-6 text-[13px] text-text-2">Cargando el pipeline…</p>
   ) : (
-    <p className="p-6 text-xs text-text-3">
+    <p className="p-6 text-[13px] text-text-2">
       Esta organización aún no tiene etapas configuradas.
     </p>
   );
@@ -566,6 +569,9 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
     <div className="flex h-full flex-col">
       {isPhone ? (
         <PipelineMobile
+          title={`Pipeline · ${pipelineLabel}`}
+          query={query}
+          onQueryChange={setQuery}
           selector={pipelineSelector}
           stages={stages}
           leads={filteredLeads}
@@ -580,13 +586,11 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
           })}
           empty={emptyBoard}
           filterNotice={
-            !hayFiltros
-              ? null
-              : query
-                ? `Buscando «${query}»`
-                : onlyUntouched
-                  ? "Solo sin actividad en 7 días o más"
-                  : "Hay filtros activos"
+            onlyUntouched
+              ? "Solo sin actividad en 7 días o más"
+              : hayFiltros && !query
+                ? "Hay filtros activos"
+                : null
           }
           onClearFilters={limpiarFiltros}
           canManage={canManageTeam(role)}
@@ -600,8 +604,8 @@ export function PipelineClient({ role, userId }: { role: string; userId: string 
       // Hasta que el navegador dice su tamaño, el teléfono no pinta los filtros.
       <div className={cn("flex min-h-0 flex-1 flex-col", isPhone === null && "max-md:invisible")}>
       <PageHeader
-        module="Comercial · Pipeline"
-        title={`Pipeline Comercial de ${pipelineLabel}`}
+        module="Operación · Pipeline"
+        title={`Pipeline comercial de ${pipelineLabel}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {pipelineSelector}

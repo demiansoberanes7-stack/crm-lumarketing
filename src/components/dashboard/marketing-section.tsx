@@ -113,11 +113,11 @@ export function MarketingSection({ period = "30d" }: { period?: string }) {
       </h2>
 
       {failed && (
-        <div className="mb-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
+        <div className="mb-4 flex items-start gap-3 rounded-xl border border-danger-soft bg-danger-tint p-4">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger-text" />
           <div className="text-sm">
-            <p className="font-semibold text-red-800 dark:text-red-300">No se pudieron cargar las métricas de marketing</p>
-            <p className="mt-0.5 text-xs text-red-700 dark:text-red-400">
+            <p className="font-semibold text-danger-text">No se pudieron cargar las métricas de marketing</p>
+            <p className="mt-0.5 text-xs text-danger-text">
               Revisa tu conexión o las integraciones en{" "}
               <Link href="/settings/marketing" className="font-medium underline">Configuración de marketing</Link>.
             </p>
@@ -126,11 +126,11 @@ export function MarketingSection({ period = "30d" }: { period?: string }) {
       )}
 
       {!failed && data && !anyConnected && (
-        <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+        <div className="mb-4 flex items-start gap-3 rounded-xl border border-warning-soft bg-warning-tint p-4">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning-text" />
           <div className="text-sm">
-            <p className="font-semibold text-amber-800 dark:text-amber-300">No hay integraciones conectadas</p>
-            <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
+            <p className="font-semibold text-warning-text">No hay integraciones conectadas</p>
+            <p className="mt-0.5 text-xs text-warning-text">
               Ve a <Link href="/settings/marketing" className="font-medium underline">Configurar integraciones</Link> y conecta Google Ads, Meta Ads o GA4.
             </p>
           </div>
@@ -224,7 +224,7 @@ export function MarketingSection({ period = "30d" }: { period?: string }) {
             return (
               <div key={source} className="rounded-lg border bg-card px-3 py-2 text-sm">
                 <span className="font-medium">{label}: </span>
-                <span className={conn.status === "connected" ? "text-emerald-600" : "text-muted-foreground"}>{connectionLabel[conn.status]}</span>
+                <span className={conn.status === "connected" ? "text-success-text" : "text-muted-foreground"}>{connectionLabel[conn.status]}</span>
               </div>
             );
           })}

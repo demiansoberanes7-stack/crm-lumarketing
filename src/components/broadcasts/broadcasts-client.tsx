@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Account = {
   id: string;
@@ -359,9 +360,7 @@ export function BroadcastsClient() {
   }
 
   async function removeTemplate(template: EmailTemplate) {
-    if (!window.confirm(
-      `¿Eliminar la plantilla «${template.name}»? Las campañas ya guardadas conservan su copia.`
-    )) return;
+    if (!(await confirmAction({ title: `¿Eliminar la plantilla «${template.name}»?`, description: "Las campañas ya guardadas conservan su copia.", confirmLabel: "Eliminar plantilla", tone: "danger" }))) return;
     setTplBusy(true); setError(null); setNotice(null);
     try {
       const response = await fetch(`/api/email-campaigns/templates/${template.id}`, { method: "DELETE" });
@@ -448,9 +447,11 @@ export function BroadcastsClient() {
   async function setCampaignState(campaign: Campaign, action: "start" | "pause") {
     if (action === "start" && campaign.status === "draft") {
       const sender = campaign.senderLabel ?? campaign.senderEmail ?? "la cuenta configurada";
-      const confirmed = window.confirm(
-        `Se enviarán ${campaign.recipientCount} correos desde ${sender}. Esta acción no se puede deshacer. ¿Enviar ahora?`
-      );
+      const confirmed = await confirmAction({
+        title: `¿Enviar ${campaign.recipientCount} correos ahora?`,
+        description: `Saldrán desde ${sender}. Un correo enviado no se puede recuperar.`,
+        confirmLabel: "Enviar ahora",
+      });
       if (!confirmed) return;
     }
     setError(null); setNotice(null);
@@ -471,23 +472,24 @@ export function BroadcastsClient() {
       : [];
 
   return (
-    <div className="mx-auto h-full w-full max-w-6xl space-y-6 overflow-y-auto p-4 sm:p-6">
+    <div className="flex h-full min-h-0 flex-col">
       <PageHeader
-        module="Campañas por correo"
+        module="Trabajo · Envíos masivos"
         title="Envíos masivos"
-        description="Envía correos a los contactos del CRM, a quienes ya escribieron al buzón, o a una lista que cargues a mano o desde Excel/CSV. La lista queda congelada al guardar la campaña."
+        description="Correos a tus contactos, a quienes escribieron al buzón o a una lista propia. Los destinatarios quedan fijos al guardar la campaña."
         actions={
           <Button variant="secondary" size="sm" onClick={() => void refresh()} aria-label="Actualizar campañas">
-            <RefreshCw className="mr-2 h-4 w-4" /> Actualizar
+            <RefreshCw className="h-4 w-4" /> Actualizar
           </Button>
         }
-        className="rounded-xl border"
       />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
 
       {(error || notice) && (
         <div
           role={error ? "alert" : "status"}
-          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${error ? "border-red-500/30 bg-red-500/5 text-red-700" : "border-emerald-500/30 bg-emerald-500/5 text-emerald-700"}`}
+          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${error ? "border-danger-soft bg-danger-tint text-danger-text" : "border-success-soft bg-success-tint text-success-text"}`}
         >
           <span>{error ?? notice}</span>
           <button
@@ -502,14 +504,14 @@ export function BroadcastsClient() {
       )}
 
       {accountsFailed && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-lg border border-warning-soft bg-warning-tint px-4 py-3 text-sm text-warning-text">
           No se pudieron leer las cuentas de correo. Sin remitente no se puede crear una campaña;
           reintenta con «Actualizar».
         </div>
       )}
 
       {!accountsFailed && accounts.length === 0 && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-lg border border-warning-soft bg-warning-tint px-4 py-3 text-sm text-warning-text">
           No hay cuentas de correo configuradas. Agrega una en{" "}
           <Link className="font-medium underline" href="/inbox">Bandeja → Correo</Link> y vuelve aquí.
         </div>
@@ -575,7 +577,7 @@ export function BroadcastsClient() {
               <p className="-mt-2 text-[11px] text-muted-foreground">Cargando plantilla…</p>
             )}
             {templatesFailed && (
-              <p className="-mt-2 text-[11px] text-amber-700">
+              <p className="-mt-2 text-[11px] text-warning-text">
                 No se pudieron leer las plantillas guardadas.{" "}
                 <button type="button" className="underline" onClick={() => void loadTemplates()}>Reintentar</button>
               </p>
@@ -662,7 +664,7 @@ export function BroadcastsClient() {
             </div>
 
             {audienceFailed && (
-              <p className="text-xs text-amber-700">
+              <p className="text-xs text-warning-text">
                 No se pudieron contar los contactos ni los remitentes.{" "}
                 <button type="button" className="underline" onClick={() => void loadAudience()}>Reintentar</button>
               </p>
@@ -706,10 +708,10 @@ export function BroadcastsClient() {
                       <FileSpreadsheet className="h-3.5 w-3.5" /> {upload.filename}: {upload.count} correos
                     </p>
                     {upload.rowsWithoutEmail > 0 && (
-                      <p className="text-amber-700">{upload.rowsWithoutEmail} fila(s) sin correo se ignoraron.</p>
+                      <p className="text-warning-text">{upload.rowsWithoutEmail} fila(s) sin correo se ignoraron.</p>
                     )}
                     {upload.overLimit && (
-                      <p className="text-red-700">Supera el límite de {upload.limit} correos por campaña.</p>
+                      <p className="text-danger-text">Supera el límite de {upload.limit} correos por campaña.</p>
                     )}
                     <ListSummary count={upload.count} limit={upload.limit} sample={sample} />
                   </div>
@@ -754,7 +756,7 @@ export function BroadcastsClient() {
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">Guardadas ({templates.length})</h3>
             {templatesFailed ? (
-              <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800">
+              <p className="rounded-lg border border-warning-soft bg-warning-tint px-3 py-2 text-xs text-warning-text">
                 No se pudo leer la lista de plantillas.{" "}
                 <button type="button" className="underline" onClick={() => void loadTemplates()}>Reintentar</button>
               </p>
@@ -925,7 +927,7 @@ export function BroadcastsClient() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-semibold">{campaign.name}</h3>
-                    <span className={`rounded-full border px-2 py-0.5 text-xs ${campaign.status === "sending" ? "border-blue-500/30 bg-blue-500/10 text-blue-700" : campaign.status === "completed" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" : "border-border bg-subtle text-muted-foreground"}`}>
+                    <span className={`rounded-full border px-2 py-0.5 text-xs ${campaign.status === "sending" ? "border-info-soft bg-info-tint text-info-text" : campaign.status === "completed" ? "border-success-soft bg-success-tint text-success-text" : "border-border bg-subtle text-muted-foreground"}`}>
                       {statusLabels[campaign.status] ?? campaign.status}
                     </span>
                   </div>
@@ -955,15 +957,17 @@ export function BroadcastsClient() {
                 </div>
               )}
               <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Metric label="Enviados" value={campaign.sentCount} icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />} />
+                <Metric label="Enviados" value={campaign.sentCount} icon={<CheckCircle2 className="h-3.5 w-3.5 text-success-text" />} />
                 <Metric label="Pendientes" value={pending} />
-                <Metric label="Fallidos" value={campaign.failedCount} icon={campaign.failedCount > 0 ? <AlertCircle className="h-3.5 w-3.5 text-red-600" /> : undefined} />
+                <Metric label="Fallidos" value={campaign.failedCount} icon={campaign.failedCount > 0 ? <AlertCircle className="h-3.5 w-3.5 text-danger-text" /> : undefined} />
                 <Metric label="Omitidos" value={campaign.skippedCount} />
               </div>
             </article>
           );
         })}
       </section>
+      </div>
+      </div>
     </div>
   );
 }
@@ -994,7 +998,7 @@ function AudienceOption(input: {
 function ListSummary({ count, limit, sample }: { count: number; limit: number; sample: Recipient[] }) {
   return (
     <div className="rounded-md border bg-background px-3 py-2 text-xs">
-      <p className={count > limit ? "font-medium text-red-700" : "font-medium"}>
+      <p className={count > limit ? "font-medium text-danger-text" : "font-medium"}>
         {count} correo(s) válido(s){count > limit ? ` · máximo ${limit}` : ""}
       </p>
       {sample.length > 0 && (
