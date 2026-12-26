@@ -1,6 +1,6 @@
 # Bugs y estado
 
-Actualizado el 25 de diciembre de 2026 sobre la versión 1.8.0, commit `4f9a63d`.
+Actualizado el 25 de diciembre de 2026 sobre la versión 1.8.0, con las propuestas 88 a 92.
 
 «Corregido» quiere decir publicado en `main` y probado contra servicios simulados, salvo que
 se diga otra cosa. El repositorio es público: aquí no se describen fallos de seguridad
@@ -35,21 +35,36 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 
 | Propuesta | Qué trae |
 | --- | --- |
-| [71](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/71) | Refuerzo de seguridad |
-| [73](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/73) | Centro de notificaciones |
-| [74](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/74) | Rediseño de pantallas. Incluye la 69 y corrige el buscador de Proveedores, que no filtra la lista |
-| [69](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/69) | Formularios de vidrio y menú lateral |
+| [73](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/73) | Centro de notificaciones. Trae la migración 0166 y espera la decisión del dueño |
+| [69](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/69) | Formularios de vidrio y menú lateral. Ya llegó a `main` con la 74; se puede cerrar tras confirmarlo |
 
 ## Sin prueba real
 
 Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 
 - Notas de voz en WhatsApp e Instagram, y grabarlas en Safari de iPhone.
-- Teclado real de iPhone en Bandeja, formularios y Hojas.
+- Teclado real de iPhone en Bandeja, buscador, formularios largos y Hojas.
+- Direcciones cortas de Google Maps en Sucursales.
+- Contratos propios hechos en Microsoft Word: se probaron con documentos armados para la prueba.
+- La respuesta real de osv.dev en el panel de Seguridad.
+- La copia para caídas en un iPhone.
 - Conexión desde ChatGPT u otro asistente.
 - Envíos de WhatsApp y correo, Mercado Libre y Zoom.
 - Recuperación completa de un respaldo.
 - Archivos de Hojas abiertos en Microsoft Excel. Se probaron en LibreOffice.
+
+## Corregidos el 25 de diciembre de 2026
+
+| Bug | Propuesta |
+| --- | --- |
+| La Bandeja volvía a pedir la lista completa de chats con cada mensaje | 88 |
+| La lista de chats se quedaba en «Cargando más chats…» si volvía la conexión a media página | 88 |
+| Cambiar de negocio no surtía efecto | 89 |
+| Los datos muertos no se podían borrar sin un respaldo externo | 89 |
+| El panel de una ficha quitaba el cursor mientras se escribía | 89 |
+| En el celular, los botones de la ficha tapaban el campo que se estaba escribiendo | 91 |
+| En pantallas táctiles quedaba marcado el último dato tocado | 91 |
+| El logo tapaba el título al iniciar sesión | 91 |
 
 ## Corregidos del 23 al 24 de diciembre de 2026
 

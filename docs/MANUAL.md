@@ -1,6 +1,6 @@
 # Manual del sistema
 
-Actualizado el 25 de diciembre de 2026 sobre la versión 1.8.0, commit `4f9a63d`.
+Actualizado el 25 de diciembre de 2026 sobre la versión 1.8.0, con las propuestas 88 a 92.
 
 Este es el documento vigente del CRM. Lo acompañan otros dos:
 
@@ -21,8 +21,9 @@ Si otro documento de `docs/` contradice a este, vale este.
 8. [Módulos que se encienden](#8-módulos-que-se-encienden)
 9. [Desarrollo y pruebas](#9-desarrollo-y-pruebas)
 10. [Publicación, vigilancia y respaldos](#10-publicación-vigilancia-y-respaldos)
-11. [Solución de problemas](#11-solución-de-problemas)
-12. [Mapa de documentos](#12-mapa-de-documentos)
+11. [Trabajar con ramas en GitHub](#11-trabajar-con-ramas-en-github)
+12. [Solución de problemas](#12-solución-de-problemas)
+13. [Mapa de documentos](#13-mapa-de-documentos)
 
 ## 1. Qué es
 
@@ -42,21 +43,21 @@ o renombrar módulos en Ajustes.
 
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
-| Inicio | `/inicio` | Asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo |
+| Inicio | `/inicio` | Asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
 | Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. El asesor ve solo lo suyo |
 
 ### Operación
 
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
-| Bandeja | `/inbox` | Chats de todos los canales, con mensajes en vivo, archivos y notas de voz. Siempre abre en el último mensaje |
+| Bandeja | `/inbox` | Chats de todos los canales, con mensajes en vivo, archivos y notas de voz. Siempre abre en el último mensaje. La lista se carga por páginas al bajar |
 | Segmentos | `/segmentos` | Grupos de contactos por reglas: monto, etapa, archivado y otras |
 | IA y Automatización | `/automations` | Reglas por palabra clave, seguimientos y flujos. Solo administración |
 | Pipeline | `/pipeline` | Embudo en tablero. Cada tipo de contacto (Exclusiva, Venta, Renta) tiene el suyo |
-| Agente IA | `/agent` | Personalidad, conocimientos y límites del agente. Solo el propietario |
+| Agente IA | `/agent` | Personalidad, conocimientos y límites del agente. En «Capacidades» se enciende o apaga la IA por canal. Solo el propietario |
 | Prospectos | `/prospectos` | Personas que todavía no compran. Pasan a Clientes con «Convertir a cliente» y pueden regresar |
 | Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos |
-| Calendario | `/bookings` | Citas. Al tocar un día se ven todas y se pueden borrar. Desde una cita se abre el WhatsApp del cliente |
+| Calendario | `/bookings` | Citas. Al tocar un día se ven todas y se pueden borrar. Desde una cita se abre el WhatsApp del cliente. En el celular es una lista de citas por día |
 
 Exclusiva, Venta y Renta son etiquetas con nombre editable. No deciden si alguien es
 prospecto o cliente: esa es una regla aparte.
@@ -67,9 +68,9 @@ prospecto o cliente: esa es una regla aparte.
 | --- | --- | --- |
 | Cotizador | `/quotes` | Cotizaciones con PDF que se envían por chat o correo |
 | Inventario | `/catalog` | Propiedades con fotos, ubicación de Google Maps, tipos de crédito, estado y ficha en PDF. Importa y exporta CSV |
-| Insumos | `/modulo-insumos` | Existencias de insumos, tareas de producción e instructivos |
+| Insumos | `/modulo-insumos` | Valor en existencia, qué falta reabastecer, para cuántas piezas alcanza, tareas de producción e instructivos |
 | Volantes | `/volantes` | Editor de volantes libres o a partir de una propiedad, con foto horizontal |
-| Sucursales | `/branches` | Existencias por sucursal |
+| Sucursales | `/branches` | Existencias por sucursal. La dirección acepta un enlace de Google Maps |
 | Crédito y Balance | `/balance` | Cobros, abonos, gastos, deudas del negocio y metas |
 
 ### Trabajo
@@ -80,9 +81,9 @@ prospecto o cliente: esa es una regla aparte.
 | Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio |
 | Hojas de cálculo | `/hojas` | Hojas con fórmulas, plantillas, importación de Excel y CSV y exportación. Hasta 2,000 filas y 78 columnas |
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |
-| Contratos | `/contratos` | Se llenan con la ficha del cliente y salen en PDF |
+| Contratos | `/contratos` | Se llenan con la ficha del cliente y salen en PDF o Word. Administración puede cargar hasta 10 contratos propios en Word: los datos van como `{{COMPRADOR}}` y las claves nuevas se piden al hacerlo |
 | Envíos masivos | `/broadcasts` | Campañas por chat y correo. Solo administración |
-| Proveedores | `/suppliers` | Directorio y servicios de cada proveedor |
+| Proveedores | `/suppliers` | Servicios de cada proveedor con costo, ganancia y precio, y su directorio |
 
 ### Inteligencia y Ajustes
 
@@ -90,9 +91,10 @@ prospecto o cliente: esa es una regla aparte.
 | --- | --- | --- |
 | Laboratorio | `/lab` | Clientes simulados conversan con el agente y un juez lo califica. Nunca envía mensajes reales |
 | Inteligencia | `/inteligencia` | Tendencias de mercado |
-| Ajustes | `/settings` | Equipo, marca, canales, IA, conexiones, respaldos y diagnóstico |
+| Ajustes | `/settings` | Equipo, marca, canales, IA, conexiones, respaldos, diagnóstico y, para quien opera la instancia, seguridad |
 
-En los formularios, el buscador de contactos permite agregar a una persona sin salir. Los
+En las fichas se toca el texto para corregirlo: se guarda solo al salir del campo, y Escape
+lo deja como estaba. En los formularios, el buscador de contactos permite agregar a una persona sin salir. Los
 montos se escriben con comas y dos decimales. En el celular los botones de guardar se
 ocultan mientras se escribe; «Listo» los devuelve.
 
@@ -102,6 +104,7 @@ ocultan mientras se escribe; «Listo» los devuelve.
 | --- | --- | --- |
 | Web de asesor | `/[asesor]`, `/l/[negocio]/[asesor]` y `/c/[enlace]` | Propiedades publicadas de un asesor, con WhatsApp y formulario |
 | Chat web | `/embed/webchat` | Ventana de chat para insertar en otra página |
+| Documentos legales | `/legal/terminos`, `/legal/privacidad` y `/legal/tratamiento-de-datos` | Borradores que solo ve quien opera la instancia hasta que se publican con `LEGAL_PAGES` |
 
 ## 3. Quién puede hacer qué
 
@@ -112,7 +115,11 @@ es `src/lib/auth/permissions.ts`.
 | --- | --- |
 | Propietario (`owner`) | Todo, incluidas credenciales, IA, webhooks y diagnóstico |
 | Administrador (`admin`) | Todo el trabajo del negocio, equipo y marca. No ve credenciales ni diagnóstico |
-| Asesor (`member`) | Solo sus clientes, chats, citas, ofertas y tareas. No ve finanzas ni contratos |
+| Asesor (`member`) | Solo sus clientes, chats, citas, ofertas, tareas y los contratos de sus clientes. No ve finanzas |
+
+El dueño del negocio más antiguo **opera la instancia**: puede entrar a los demás negocios desde
+Ajustes → Roles y Permisos, corregir sus datos y volver con un toque. Cada entrada queda
+registrada. Los clientes deben saberlo; está en el borrador de términos.
 
 Al eliminar a alguien su sesión se cierra en segundos. Un administrador puede nombrar a
 otro; solo el propietario quita el cargo.
@@ -255,6 +262,8 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `GLOBAL_CHANNEL` | Monitoreo y Conexión Web |
 | `TRANSCRIPTION` | Notas de voz a texto |
 | `MCP_ENABLED` | Asistentes de IA externos. Está encendido salvo que valga `false` |
+| `DEVICE_CACHE` | Copia en el navegador para seguir viendo el CRM durante una caída. Guía: [copia-en-el-dispositivo.md](copia-en-el-dispositivo.md) |
+| `LEGAL_PAGES` | Publica los documentos legales, si ya no tienen nada entre corchetes |
 | `KEEP_AWAKE` | El servidor se visita a sí mismo para no dormirse |
 
 ## 9. Desarrollo y pruebas
@@ -272,6 +281,7 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `pnpm test` | Pruebas unitarias |
 | `pnpm build` | Que compile para producción |
 | `pnpm test:e2e:<módulo>` | Un recorrido completo, con la app encendida y servicios simulados |
+| `pnpm deps:lista` | Actualiza la lista de librerías del panel de Seguridad. Se corre al cambiar `pnpm-lock.yaml` |
 | `pnpm docs:referencia` | Vuelve a generar la referencia técnica |
 
 Consejos para los recorridos:
@@ -292,9 +302,80 @@ paso, cómo comprobarlo y cómo regresar están en
   `HEALTH_URL` de Actions.
 - **Respaldos:** copia diaria y cifrada en Google Drive. Se conecta en Ajustes → Rendimiento →
   Respaldos externos. Guía: [respaldos.md](respaldos.md).
-- **Fotos y archivos:** viven en `MEDIA_DIR`, fuera de la base. El respaldo no los incluye.
+- **Fotos y archivos:** viven en `MEDIA_DIR`, fuera de la base, igual que los contratos en Word,
+  los .md de la IA y el historial de seguridad. El respaldo no los incluye: guarda una copia
+  de los originales.
+- **Seguridad:** Ajustes → Seguridad compara las librerías con la base abierta osv.dev y dice
+  cómo resolver cada aviso. CodeQL revisa el código en GitHub; sus resultados están en la
+  pestaña Security. Los fallos abiertos no se describen en propuestas ni comentarios, porque
+  el repositorio es público.
 
-## 11. Solución de problemas
+## 11. Trabajar con ramas en GitHub
+
+`main` es lo que está publicado. Una **rama** es una copia para trabajar sin tocarlo, y una
+**propuesta** (pull request) pide pasar esa copia a `main`. Nunca se edita `main` directamente.
+
+### Desde la página de GitHub
+
+1. **Crear la rama.** En el repositorio, abre el menú que dice `main`, escribe el nombre y pulsa
+   «Create branch». Usa un nombre que diga el trabajo: `arreglo/telefono-clientes`,
+   `mejora/insumos`.
+2. **Hacer el cambio.** Con tu rama elegida en ese menú, abre el archivo, pulsa el lápiz, edita y
+   guarda con «Commit changes…» en esa misma rama. Escribe qué cambió y por qué.
+3. **Abrir la propuesta.** «Pull requests» → «New pull request»: `base: main` y `compare:` tu
+   rama. Explica qué cambia y cómo se probó. Si falta trabajo, elige «Create draft pull request».
+4. **Esperar las tres revisiones.** Salen al final de la propuesta y tardan cerca de 25 minutos.
+   En rojo no se une: abre «Details» para ver cuál falló.
+5. **Unir.** Pulsa la flecha del botón verde, elige **«Create a merge commit»** y confirma. No
+   uses «Squash» ni «Rebase». **Esto publica en producción** en unos 6 minutos.
+6. **Comprobar.** Abre `/api/health` y la pantalla que cambió. Después borra la rama con
+   «Delete branch»; el cambio ya está en `main`.
+
+### Actualizar una rama que se quedó atrás
+
+Si otra propuesta se unió antes, la tuya dice «This branch is out-of-date». Pulsa
+**«Update branch»** con la opción «Update with merge commit» y espera otra vez las revisiones.
+
+Si dice «This branch has conflicts», las dos cambiaron las mismas líneas. «Resolve conflicts»
+las muestra: deja el texto correcto y borra las marcas `<<<<<<<`, `=======` y `>>>>>>>`. Si no
+sabes cuál va, no adivines: pide ayuda en la propuesta.
+
+### Desde una computadora
+
+```bash
+git switch main && git pull                # partir de lo publicado
+git switch -c mejora/insumos               # rama nueva
+# …cambios…
+pnpm typecheck && pnpm lint && pnpm test   # revisar antes de subir
+git add archivo1 archivo2                  # solo lo que toca
+git commit -m "fix(insumos): qué cambió y por qué"
+git push -u origin mejora/insumos          # después se abre la propuesta en GitHub
+
+# Ponerla al día con main
+git fetch origin && git merge origin/main && git push
+```
+
+### Con Claude
+
+Pídele una sola cosa por rama y di qué esperas ver: «En una rama nueva, corrige el teléfono en
+Clientes, pruébalo en pantalla de iPhone y abre la propuesta. No la unas». Únela tú, o autorízalo
+con claridad: «une la 95». Si trae una migración, debe avisarte antes.
+
+### Deshacer algo publicado
+
+Abre la propuesta que lo causó y pulsa **Revert**: crea otra propuesta que lo deshace. Espera las
+revisiones y únela. Si traía una migración, lee antes
+[publicar-y-regresar.md](publicar-y-regresar.md).
+
+### Reglas
+
+- Una rama por trabajo y una propuesta por rama.
+- Nada de claves, correos, teléfonos ni datos de clientes en código, mensajes o capturas.
+- No se reescribe la historia de una rama ajena (`push --force`, `rebase`).
+- No se quita una prueba para que salga verde.
+- Las claves se ponen en el panel de Hostinger, una por una.
+
+## 12. Solución de problemas
 
 | Síntoma | Causa probable | Qué hacer |
 | --- | --- | --- |
@@ -311,7 +392,7 @@ paso, cómo comprobarlo y cómo regresar están en
 | `EMAXCONNSESSION` | Demasiadas conexiones a la base | Cerrar copias locales conectadas. No subir el límite sin medir |
 | Olvidé mi contraseña | — | Ajustes → Equipo, o `/recuperar` si hay `AUTH_SMTP_*` |
 
-## 12. Mapa de documentos
+## 13. Mapa de documentos
 
 | Documento | Para qué | Estado |
 | --- | --- | --- |
@@ -320,6 +401,8 @@ paso, cómo comprobarlo y cómo regresar están en
 | [permisos](permisos.md) | Roles | Vigente |
 | [publicar-y-regresar](publicar-y-regresar.md) | Publicar y volver atrás | Vigente |
 | [respaldos](respaldos.md) | Copias y recuperación | Vigente |
+| [copia-en-el-dispositivo](copia-en-el-dispositivo.md) | Uso durante una caída | Vigente |
+| [plan-acceso-google](plan-acceso-google.md) | Entrar con Google y aprobar accesos | Plan, sin construir |
 | [notas-de-voz](notas-de-voz.md) | Audios y transcripción | Vigente |
 | [mcp](mcp.md) y [mcp-setup](mcp-setup.md) | Asistentes de IA | Vigentes |
 | [agenda-conectores](agenda-conectores.md), [atribucion-capi](atribucion-capi.md), [mercado-libre](mercado-libre.md), [copiloto-agente](copiloto-agente.md) | Módulos opcionales | Guías por módulo |

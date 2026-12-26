@@ -5,12 +5,12 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 79 |
-| Direcciones de API | 311 |
+| Pantallas | 83 |
+| Direcciones de API | 315 |
 | Tablas declaradas en `schema.ts` | 153 |
 | Migraciones registradas | 156 (última: `0165_voice_transcription`, `when` 1798700000022) |
-| Procesos de fondo | 16 |
-| Variables de entorno | 77 |
+| Procesos de fondo | 17 |
+| Variables de entorno | 81 |
 
 ## Pantallas
 
@@ -42,9 +42,12 @@
 | `/inbox` | `src/app/(app)/inbox/page.tsx` |
 | `/inicio` | `src/app/(app)/inicio/page.tsx` |
 | `/inteligencia` | `src/app/(app)/inteligencia/page.tsx` |
+| `/inventario/[slug]` | `src/app/inventario/[slug]/page.tsx` |
+| `/inventario/[slug]/[id]` | `src/app/inventario/[slug]/[id]/page.tsx` |
 | `/l/[slug]` | `src/app/l/[slug]/page.tsx` |
 | `/l/[slug]/[advisorSlug]` | `src/app/l/[slug]/[advisorSlug]/page.tsx` |
 | `/lab` | `src/app/(app)/lab/page.tsx` |
+| `/legal/[documento]` | `src/app/legal/[documento]/page.tsx` |
 | `/login` | `src/app/(auth)/login/page.tsx` |
 | `/modulo-insumos` | `src/app/(app)/modulo-insumos/page.tsx` |
 | `/ofertas` | `src/app/(app)/ofertas/page.tsx` |
@@ -83,6 +86,7 @@
 | `/settings/pipelines` | `src/app/(app)/settings/pipelines/page.tsx` |
 | `/settings/portales` | `src/app/(app)/settings/portales/page.tsx` |
 | `/settings/roles` | `src/app/(app)/settings/roles/page.tsx` |
+| `/settings/security` | `src/app/(app)/settings/security/page.tsx` |
 | `/settings/team` | `src/app/(app)/settings/team/page.tsx` |
 | `/settings/tiktok` | `src/app/(app)/settings/tiktok/page.tsx` |
 | `/settings/waha` | `src/app/(app)/settings/waha/page.tsx` |
@@ -119,6 +123,7 @@
 | `/api/admin/data-leftovers` | GET, POST | Propietario |
 | `/api/admin/operations` | GET, POST | Propietario |
 | `/api/admin/performance` | GET | Propietario |
+| `/api/admin/security` | GET, POST | Propietario |
 
 ### /api/ads
 
@@ -137,7 +142,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/analytics/dashboard` | GET | Administración |
-| `/api/analytics/ga4/test` | POST | Sesión |
+| `/api/analytics/ga4/test` | POST | Administración |
 
 ### /api/auth
 
@@ -234,6 +239,7 @@
 | `/api/catalog/images/[imageId]` | DELETE | `catalog:access` |
 | `/api/catalog/images/[imageId]/ficha` | POST | `catalog:access` |
 | `/api/catalog/import` | POST | `catalog:access` |
+| `/api/catalog/landing` | PATCH | Administración |
 | `/api/catalog/location-from-map-url` | POST | `catalog:access` |
 | `/api/catalog/public/[org]/[slug]` | GET | Propio de la ruta |
 | `/api/catalog/public/[org]/[slug]/lead` | POST | Propio de la ruta |
@@ -297,6 +303,7 @@
 | `/api/contratos/[id]` | DELETE | `contratos:access` |
 | `/api/contratos/docx` | POST | `contratos:access` |
 | `/api/contratos/pdf` | POST | `contratos:access` |
+| `/api/contratos/plantillas` | GET, POST, DELETE | `contratos:access` |
 
 ### /api/conversations
 
@@ -316,6 +323,7 @@
 | `/api/copilot/chat/stream` | POST | Sesión |
 | `/api/copilot/conversations` | GET, POST | Sesión |
 | `/api/copilot/conversations/[id]` | GET, DELETE | Sesión |
+| `/api/copilot/knowledge` | GET, POST, DELETE | Sesión |
 | `/api/copilot/settings` | GET, PUT | Propietario |
 
 ### /api/dashboard
@@ -892,6 +900,7 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - worker de agenda
 - visita propia
 - purga de respaldos de limpieza
+- limpieza de contadores de límite
 - mantenimiento MCP
 - worker de respaldos SaaS
 
@@ -921,6 +930,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `DATABASE_URL` | Sí |
 | `DB_PREPARE` | No |
 | `DB_STATEMENT_TIMEOUT_MS` | No |
+| `DEVICE_CACHE` | No |
 | `DOMAIN` | No |
 | `ENCRYPTION_KEY` | Sí |
 | `GLOBAL_CHANNEL` | No |
@@ -933,6 +943,8 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `IG_GRAPH_BASE_URL` | No |
 | `INTEL` | No |
 | `KEEP_AWAKE` | No |
+| `LEGAL_PAGES` | No |
+| `MAIL_TRUSTED_HOSTS` | No |
 | `MCP_ADMIN_ENABLED` | No |
 | `MCP_ALLOWED_CLIENT_IDS` | No |
 | `MCP_ALLOWED_REDIRECT_URIS` | No |
@@ -957,6 +969,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `OPENROUTER_BASE_URL` | No |
 | `OPENROUTER_JUDGE_MODEL` | No |
 | `OPENROUTER_MODEL` | No |
+| `OSV_BASE_URL` | No |
 | `POSTGRES_PASSWORD` | No |
 | `PRODUCT_IMAGE_MAX_BYTES_MB` | No |
 | `PRODUCT_IMAGE_MAX_PER_PRODUCT` | No |
