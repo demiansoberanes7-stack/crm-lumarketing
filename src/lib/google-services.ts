@@ -1,0 +1,65 @@
+/** Servicios de Google que el CRM sabe usar. Agregar uno no toca la autorización: solo se registra aquí. */
+export const GOOGLE_SERVICES = {
+  analytics: {
+    label: "Google Analytics",
+    description: "Visitas, usuarios y de dónde llegan a tu sitio.",
+    scopes: ["https://www.googleapis.com/auth/analytics.readonly"],
+    access: "lectura", resource: "Propiedad",
+    apis: ["Google Analytics Data API", "Google Analytics Admin API"],
+  },
+  "search-console": {
+    label: "Google Search Console",
+    description: "Qué busca la gente en Google cuando encuentra tu sitio.",
+    scopes: ["https://www.googleapis.com/auth/webmasters.readonly"],
+    access: "lectura", resource: "Sitio",
+    apis: ["Google Search Console API"],
+  },
+} as const;
+export type GoogleService = keyof typeof GOOGLE_SERVICES;
+export const GOOGLE_SERVICE_KEYS = Object.keys(GOOGLE_SERVICES) as GoogleService[];
+export const isGoogleService = (value: unknown): value is GoogleService => typeof value === "string" && Object.hasOwn(GOOGLE_SERVICES, value);
+
+const IDENTITY = ["openid", "email"];
+/** Solo lo que piden los servicios activos más el que se agrega. Nada «por si acaso». */
+export const scopesFor = (services: GoogleService[]): string[] => [...new Set([...IDENTITY, ...services.flatMap((key) => GOOGLE_SERVICES[key].scopes)])];
+export const missingScopes = (granted: string, service: GoogleService): string[] => {
+  const have = new Set(granted.split(/\s+/));
+  return GOOGLE_SERVICES[service].scopes.filter((scope) => !have.has(scope));
+};
+
+export type GoogleConnectionStatus = "connected" | "needs_reauth" | "revoked" | "error";
+export type GoogleFailure = "needs_reauth" | "scope" | "forbidden" | "api_disabled" | "quota" | "temporary" | "config" | "not_found";
+
+/** Qué debe hacer la persona, sin detalles técnicos. */
+export const GOOGLE_FAILURES: Record<GoogleFailure, string> = {
+  needs_reauth: "Google ya no acepta el permiso. Vuelve a conectar la cuenta.",
+  scope: "Falta un permiso. Conecta de nuevo y deja marcadas todas las casillas.",
+  forbidden: "Esa cuenta de Google no tiene acceso a este recurso. Pide acceso a quien lo administra o conecta otra cuenta.",
+  api_disabled: "Falta activar esta función en Google Cloud. Le toca a quien opera el sistema; la guía está en docs/google.md.",
+  quota: "Se alcanzó el límite de consultas de Google. Intenta más tarde.",
+  temporary: "Google no respondió. Intenta otra vez en un momento.",
+  config: "Falta configurar Google en el sistema.",
+  not_found: "Ese recurso ya no existe o cambió de nombre. Elige otro.",
+};
+export const isRetryable = (failure: GoogleFailure) => failure === "temporary";
+
+type ErrorBody = { error?: string | { message?: string; status?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] } } | null;
+export function classifyGoogleError(status: number, body: ErrorBody): GoogleFailure {
+  const error = body?.error;
+  if (typeof error === "string") {
+    if (error === "invalid_grant") return "needs_reauth";
+    if (error === "invalid_client" || error === "unauthorized_client") return "config";
+  }
+  const reasons = typeof error === "object" && error ? [error.status, ...(error.errors ?? []).map((item) => item.reason), ...(error.details ?? []).map((item) => item.reason)].filter(Boolean).join(" ") : "";
+  if (/SERVICE_DISABLED|accessNotConfigured/i.test(reasons)) return "api_disabled";
+  if (status === 429 || /RESOURCE_EXHAUSTED|rateLimitExceeded|quotaExceeded|RATE_LIMIT/i.test(reasons)) return "quota";
+  if (/ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficientPermissions/i.test(reasons)) return "scope";
+  if (status === 401) return "needs_reauth";
+  if (status === 403) return "forbidden";
+  if (status === 404) return "not_found";
+  return status >= 500 ? "temporary" : "config";
+}
+
+export type GoogleResource = { id: string; name: string; group: string | null };
+export type GoogleConnectionView = { id: string; email: string; status: GoogleConnectionStatus; message: string | null; services: GoogleService[] };
+export type GoogleServiceView = { service: GoogleService; connectionId: string; resourceId: string | null; resourceName: string | null; lastSyncAt: string | null; permission: boolean };

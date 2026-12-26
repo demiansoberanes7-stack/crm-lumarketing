@@ -295,11 +295,11 @@ describe("ga4ConnectionState", () => {
     expect(ga4ConnectionState({ serviceAccountJson: "{}" })).toEqual({ status: "disconnected" });
   });
 
-  it("Property ID sin service account dice exactamente qué falta", () => {
+  it("Property ID sin conexión dice exactamente qué hacer", () => {
     const state = ga4ConnectionState({ propertyId: "556920206" });
     expect(state.status).toBe("configured");
-    expect(state.message).toMatch(/service account/i);
-    expect(state.message).toMatch(/Marketing/);
+    expect(state.message).toMatch(/Conecta tu cuenta/);
+    expect(state.message).toMatch(/Ajustes → Google/);
   });
 
   it("con las dos piezas queda configurado y sin aviso", () => {

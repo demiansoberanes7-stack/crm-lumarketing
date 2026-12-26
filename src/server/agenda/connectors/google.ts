@@ -35,6 +35,8 @@ import {
  */
 
 export const GOOGLE_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+/** Al conectar se pide también la lista de calendarios, para elegirlo por su nombre. Si no la conceden, todo lo demás funciona igual. */
+export const GOOGLE_CONSENT_SCOPE = `${GOOGLE_SCOPE} https://www.googleapis.com/auth/calendar.calendarlist.readonly`;
 
 /** Cuántas veces se re-lee el evento esperando el enlace de Meet. */
 const CONFERENCE_POLLS = 3;

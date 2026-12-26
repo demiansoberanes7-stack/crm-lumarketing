@@ -85,6 +85,8 @@ export function GoogleCalendarCard({ scope }: { scope: Scope }) {
   const [calendarId, setCalendarId] = useState("");
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
+  const [calendars, setCalendars] = useState<{ id: string; name: string; timeZone: string | null }[] | null>(null);
+
   const reload = useCallback(async () => {
     setBusy(true);
     const res = await fetch(API).catch(() => null);
@@ -203,8 +205,21 @@ export function GoogleCalendarCard({ scope }: { scope: Scope }) {
   const connection = data?.connection ?? null;
 
   const calendarField = (
-    <details>
+    <details onToggle={(event) => {
+      if (!event.currentTarget.open || calendars || !connection) return;
+      void fetch(`/api/settings/google/calendars?scope=${scope}`).then((res) => (res.ok ? res.json() : null)).then((found: { calendars?: typeof calendars } | null) => setCalendars(found?.calendars ?? null)).catch(() => undefined);
+    }}>
       <summary className="cursor-pointer text-xs text-text-3">Usar otro calendario</summary>
+      {calendars && calendars.length > 0 ? (
+        <div className="mt-2 space-y-1.5">
+          <Label htmlFor={`${scope}-calendar-list`}>Calendario</Label>
+          <select id={`${scope}-calendar-list`} className="h-11 w-full rounded-md border bg-background px-3 text-sm" value={calendarId || connection?.calendarId} disabled={busy} onChange={(e) => setCalendarId(e.target.value)}>
+            {!calendars.some((item) => item.id === (connection?.calendarId ?? "")) && <option value={connection?.calendarId}>{connection?.calendarId}</option>}
+            {calendars.map((item) => <option key={item.id} value={item.id}>{item.name}{item.timeZone ? ` (${item.timeZone.split("/").at(-1)?.replace(/_/g, " ")})` : ""}</option>)}
+          </select>
+          <p className="text-xs text-text-3">Se aplica al volver a conectar.</p>
+        </div>
+      ) : (
       <div className="mt-2 space-y-1.5">
         <Label htmlFor={`${scope}-calendarId`}>ID del calendario</Label>
         <Input
@@ -219,6 +234,7 @@ export function GoogleCalendarCard({ scope }: { scope: Scope }) {
           Se aplica al {connection ? "volver a conectar" : "conectar"}.
         </p>
       </div>
+      )}
     </details>
   );
 

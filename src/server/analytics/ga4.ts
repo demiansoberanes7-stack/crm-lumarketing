@@ -1,4 +1,6 @@
 import { createHash, createSign } from "node:crypto";
+import { googleApi, type GoogleTarget } from "@/server/google/api";
+import { serviceLink } from "@/server/google/connections";
 import { dashboardRange } from "@/server/dashboard/metrics";
 
 /**
@@ -42,9 +44,21 @@ interface ServiceAccount {
   private_key: string;
 }
 
-export interface Ga4Credentials {
+export interface Ga4ServiceAccount {
   propertyId: string;
   serviceAccountJson: string;
+}
+/** Con la cuenta de Google del negocio (OAuth): lo normal. La service account queda para quien ya la tenía. */
+export type Ga4Credentials = Ga4ServiceAccount | { propertyId: string; oauth: GoogleTarget };
+
+/** Service accounts nuevas: solo si quien opera el sistema lo decide. Nunca como respaldo automático. */
+export const serviceAccountsEnabled = () => process.env.GOOGLE_SERVICE_ACCOUNT_ENABLED?.trim().toLowerCase() === "true";
+
+/** Con qué se lee Analytics. Si hay cuenta conectada, esa manda, aunque falle: cambiar de camino escondería el problema. */
+export async function resolveGa4(organizationId: string, credentials: Record<string, unknown>): Promise<Ga4Credentials | null> {
+  const link = await serviceLink(organizationId, "analytics");
+  if (link) return link.resourceId ? { propertyId: link.resourceId, oauth: { organizationId, connectionId: link.connectionId, service: "analytics" } } : null;
+  return parseGa4Credentials(credentials);
 }
 
 export interface Ga4Metrics {
@@ -66,7 +80,7 @@ export class Ga4Error extends Error {
 }
 
 /** Extrae y valida las credenciales guardadas; null si están incompletas. */
-export function parseGa4Credentials(credentials: Record<string, unknown>): Ga4Credentials | null {
+export function parseGa4Credentials(credentials: Record<string, unknown>): Ga4ServiceAccount | null {
   const propertyId = credentials.propertyId;
   const raw = credentials.serviceAccountJson ?? credentials.serviceAccountKey;
   if (typeof propertyId !== "string" || !propertyId.trim()) return null;
@@ -89,7 +103,7 @@ export function ga4ConnectionState(credentials: Record<string, unknown>): Ga4Con
   if (typeof propertyId !== "string" || !propertyId.trim()) return { status: "disconnected" };
   return {
     status: "configured",
-    message: "Falta el JSON de la service account: ve a Ajustes → Marketing.",
+    message: "Conecta tu cuenta en Ajustes → Google: Analytics y Search Console.",
   };
 }
 
@@ -217,6 +231,7 @@ async function runReport(
   creds: Ga4Credentials,
   body: Record<string, unknown>
 ): Promise<RunReportResponse> {
+  if ("oauth" in creds) return googleApi<RunReportResponse>(creds.oauth, "data", `/v1beta/properties/${encodeURIComponent(creds.propertyId)}:runReport`, body);
   const account = parseServiceAccount(creds.serviceAccountJson);
   const token = await getAccessToken(account);
   const response = await boundedFetch(
@@ -283,7 +298,7 @@ function isoDate(date: Date): string {
  * acotadas al período del tablero (7d/30d/90d/1y).
  */
 export async function readGa4Metrics(creds: Ga4Credentials, period = "30d"): Promise<Ga4Metrics> {
-  const cacheKey = `${credentialKey(creds.serviceAccountJson)}:${creds.propertyId}:${period}`;
+  const cacheKey = `${"oauth" in creds ? `${creds.oauth.organizationId}:${creds.oauth.connectionId}` : credentialKey(creds.serviceAccountJson)}:${creds.propertyId}:${period}`;
   const cached = metricsCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 

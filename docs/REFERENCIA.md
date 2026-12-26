@@ -5,12 +5,12 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 88 |
-| Direcciones de API | 329 |
-| Tablas declaradas en `schema.ts` | 162 |
-| Migraciones registradas | 159 (última: `0168_audit_event`, `when` 1798700000025) |
-| Procesos de fondo | 19 |
-| Variables de entorno | 84 |
+| Pantallas | 92 |
+| Direcciones de API | 345 |
+| Tablas declaradas en `schema.ts` | 173 |
+| Migraciones registradas | 166 (última: `0175_google_connection`, `when` 1798700000032) |
+| Procesos de fondo | 21 |
+| Variables de entorno | 87 |
 
 ## Pantallas
 
@@ -28,13 +28,16 @@
 | `/catalog` | `src/app/(app)/catalog/page.tsx` |
 | `/commercial` | `src/app/(app)/commercial/page.tsx` |
 | `/contacts` | `src/app/(app)/contacts/page.tsx` |
+| `/contacts/salud` | `src/app/(app)/contacts/salud/page.tsx` |
 | `/contratos` | `src/app/(app)/contratos/page.tsx` |
 | `/copiloto` | `src/app/(app)/copiloto/page.tsx` |
 | `/crear-negocio` | `src/app/(auth)/crear-negocio/page.tsx` |
 | `/cuenta` | `src/app/(app)/cuenta/page.tsx` |
 | `/dashboard` | `src/app/(app)/dashboard/page.tsx` |
+| `/dashboard/reporte` | `src/app/(app)/dashboard/reporte/page.tsx` |
 | `/email` | `src/app/(app)/email/page.tsx` |
 | `/embed/webchat` | `src/app/embed/webchat/page.tsx` |
+| `/entrega/[token]` | `src/app/entrega/[token]/page.tsx` |
 | `/expedientes` | `src/app/(app)/expedientes/page.tsx` |
 | `/hojas` | `src/app/(app)/hojas/page.tsx` |
 | `/hojas/[id]` | `src/app/(app)/hojas/[id]/page.tsx` |
@@ -75,6 +78,7 @@
 | `/settings/ficha` | `src/app/(app)/settings/ficha/page.tsx` |
 | `/settings/google` | `src/app/(app)/settings/google/page.tsx` |
 | `/settings/google-business` | `src/app/(app)/settings/google-business/page.tsx` |
+| `/settings/google-datos` | `src/app/(app)/settings/google-datos/page.tsx` |
 | `/settings/instagram` | `src/app/(app)/settings/instagram/page.tsx` |
 | `/settings/integrations` | `src/app/(app)/settings/integrations/page.tsx` |
 | `/settings/intel` | `src/app/(app)/settings/intel/page.tsx` |
@@ -355,6 +359,7 @@
 | `/api/email/accounts/[id]` | PATCH, DELETE | `settings:access` |
 | `/api/email/accounts/[id]/sync` | POST | `settings:access` |
 | `/api/email/accounts/[id]/test` | POST | `settings:access` |
+| `/api/email/archive` | POST, DELETE | Sesión |
 | `/api/email/messages` | GET, POST | Sesión |
 | `/api/email/messages/[id]` | PATCH, DELETE | Sesión |
 | `/api/email/stats` | GET | Sesión |
@@ -403,6 +408,16 @@
 | `/api/finances/goals/[id]` | PATCH, DELETE | `finances:access` |
 | `/api/finances/receivables` | POST | `finances:access` |
 
+### /api/google
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/google/connect` | POST | Propietario |
+| `/api/google/connections` | GET | Propietario |
+| `/api/google/disconnect` | POST | Propietario |
+| `/api/google/report` | GET | Propietario |
+| `/api/google/resources` | GET, POST | Propietario |
+
 ### /api/google-ads
 
 | Dirección | Métodos | Acceso |
@@ -414,6 +429,13 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/health` | GET | Propio de la ruta |
+
+### /api/health-score
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/health-score` | GET, PUT | Sesión |
+| `/api/health-score/[id]` | GET | Sesión |
 
 ### /api/hojas
 
@@ -515,6 +537,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/notifications` | GET | Sesión |
+| `/api/notifications/dismiss` | POST | Sesión |
 | `/api/notifications/preferences` | GET, PUT | Sesión |
 | `/api/notifications/read` | POST | Sesión |
 
@@ -558,6 +581,7 @@
 | --- | --- | --- |
 | `/api/projects` | GET, POST | Sesión |
 | `/api/projects/[id]` | GET, POST, PATCH, DELETE | Sesión |
+| `/api/projects/[id]/control` | GET, POST | Sesión; el asesor, solo lo suyo |
 | `/api/projects/[id]/items` | GET, POST | Sesión |
 | `/api/projects/[id]/items/[itemId]` | PATCH, DELETE | Sesión; el asesor, solo lo suyo |
 | `/api/projects/[id]/pdf` | GET | Sesión; el asesor, solo lo suyo |
@@ -581,6 +605,12 @@
 | `/api/prospects` | GET | Sesión |
 | `/api/prospects/dismiss` | POST, DELETE | Sesión |
 
+### /api/public
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/public/deliveries/[token]` | POST | Propio de la ruta |
+
 ### /api/quotes
 
 | Dirección | Métodos | Acceso |
@@ -598,6 +628,14 @@
 | `/api/rentas/cargos` | POST | Sesión |
 | `/api/rentas/contratos` | GET, POST | Sesión |
 | `/api/rentas/contratos/[id]` | PATCH, DELETE | Sesión; el asesor, solo lo suyo |
+
+### /api/reports
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/reports` | GET, PUT | Administración |
+| `/api/reports/csv` | GET | Administración |
+| `/api/reports/send` | POST | Administración |
 
 ### /api/search
 
@@ -633,6 +671,7 @@
 | `/api/settings/advisor-portals/web-link` | POST, DELETE | `settings:access` |
 | `/api/settings/ai` | GET, PUT, DELETE | Propietario |
 | `/api/settings/ai/test` | POST | Propietario |
+| `/api/settings/ai/usage` | GET | Propietario |
 | `/api/settings/avatar` | PATCH | Sesión |
 | `/api/settings/branding` | GET, PUT | Administración |
 | `/api/settings/branding/favicon` | PUT, DELETE | Administración |
@@ -653,6 +692,7 @@
 | `/api/settings/google-business/locations` | GET | Propietario |
 | `/api/settings/google-business/sync` | POST | Propietario |
 | `/api/settings/google/app` | PUT | Propietario |
+| `/api/settings/google/calendars` | GET | Sesión |
 | `/api/settings/google/oauth/callback` | GET | Sesión |
 | `/api/settings/google/oauth/start` | POST | Propietario |
 | `/api/settings/google/personal` | GET, PATCH, DELETE | Sesión |
@@ -766,6 +806,7 @@
 | `agent_test_case` | `agentTestCase` |  |
 | `agent_test_run` | `agentTestRun` |  |
 | `agent_turn` | `agentTurn` | Turnos IA durables. |
+| `ai_usage` | `aiUsage` | Consumo de IA por día (migración 0171). |
 | `alert_rule` | `alertRule` |  |
 | `alert_rule_state` | `alertRuleState` | Último aviso de una regla sobre un mismo registro. |
 | `app_event` | `appEvent` | Registro durable de eventos y cola del motor de reglas. |
@@ -797,6 +838,7 @@
 | `contact` | `contact` |  |
 | `contact_assignment_history` | `contactAssignmentHistory` | Historial de altas y reasignaciones del responsable comercial. |
 | `contact_consent_event` | `contactConsentEvent` |  |
+| `contact_health` | `contactHealth` | Calificación diaria de cada cliente (migración 0173). |
 | `contact_note` | `contactNote` | Historial append-only de notas manuales y capturadas por la IA. |
 | `contact_note_attachment` | `contactNoteAttachment` | Evidencia privada e inmutable adjunta a una nota de cliente. |
 | `contract_document` | `contractDocument` |  |
@@ -805,6 +847,7 @@
 | `copilot_settings` | `copilotSettings` | Per-organization access selection for the read-only workspace Copilot. |
 | `data_cleanup_backup` | `dataCleanupBackup` | Respaldo inmutable creado antes de una limpieza administrativa. |
 | `email_account` | `emailAccount` |  |
+| `email_deleted` | `emailDeleted` | Huella de los correos eliminados. |
 | `email_message` | `emailMessage` |  |
 | `email_template` | `emailTemplate` | Plantilla HTML reutilizable. |
 | `expediente` | `expediente` |  |
@@ -826,8 +869,10 @@
 | `google_business_credentials` | `googleBusinessCredentials` | Credenciales de la app OAuth de Google Cloud del negocio, con scope `business.manage`. |
 | `google_business_location` | `googleBusinessLocation` | Ubicaciones (locales) del negocio en Google Business Profile. |
 | `google_business_review` | `googleBusinessReview` | Reseñas públicas. |
+| `google_connection` | `googleConnection` | Cuenta de Google autorizada por un negocio (migración 0175). |
 | `google_credentials` | `googleCredentials` |  |
 | `google_oauth_state` | `googleOauthState` | Estado pendiente de un flujo OAuth de Google (un solo uso, ~10 minutos). |
+| `google_service_link` | `googleServiceLink` | Qué cuenta y qué propiedad usa cada servicio de Google en un negocio. |
 | `inbound_webhook_event` | `inboundWebhookEvent` | Durable inbox for authenticated provider webhooks. |
 | `instagram_credentials` | `instagramCredentials` |  |
 | `instance_admin_audit` | `instanceAdminAudit` | Trazabilidad de acciones del operador sobre OTROS negocios de la instancia (alta, cambio de contraseña, borrado). |
@@ -877,13 +922,19 @@
 | `product_flyer` | `productFlyer` | Volante guardado de una propiedad. |
 | `product_image` | `productImage` | Foto de un producto del catálogo. |
 | `project` | `project` |  |
+| `project_budget` | `projectBudget` |  |
+| `project_delivery` | `projectDelivery` |  |
 | `project_item` | `projectItem` | Productos / servicios entregados en el expediente. |
 | `project_quote` | `projectQuote` | Cotizaciones vinculadas a un proyecto (tabla puente del ciclo comercial). |
 | `project_stage` | `projectStage` |  |
 | `project_stage_event` | `projectStageEvent` |  |
 | `project_step` | `projectStep` | Pasos del expediente. |
+| `project_subtask` | `projectSubtask` | Control de proyectos (migración 0170). |
+| `project_survey` | `projectSurvey` |  |
 | `project_task` | `projectTask` |  |
+| `project_task_dependency` | `projectTaskDependency` |  |
 | `project_template` | `projectTemplate` | Proceso de proyecto configurable por negocio. |
+| `project_time_entry` | `projectTimeEntry` |  |
 | `property_offer` | `propertyOffer` | Negociación de una oferta inmobiliaria vinculada a un cliente y propiedad. |
 | `property_offer_event` | `propertyOfferEvent` | Cada propuesta/contraoferta es una entrada inmutable del seguimiento. |
 | `prospect_dismissal` | `prospectDismissal` | Un prospecto descartado. |
@@ -935,6 +986,8 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - visita propia
 - purga de respaldos de limpieza
 - limpieza de contadores de límite
+- reportes por correo
+- salud de clientes
 - purga del registro de actividad
 - mantenimiento MCP
 - worker de respaldos SaaS
@@ -970,12 +1023,14 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `DEVICE_CACHE` | No |
 | `DOMAIN` | No |
 | `ENCRYPTION_KEY` | Sí |
+| `FUNCIONES_NUEVAS` | No |
 | `GLOBAL_CHANNEL` | No |
 | `GOOGLE_ACCOUNTS_BASE_URL` | No |
 | `GOOGLE_BUSINESS` | No |
 | `GOOGLE_CAL_BASE_URL` | No |
 | `GOOGLE_DRIVE_BASE_URL` | No |
 | `GOOGLE_OAUTH_BASE_URL` | No |
+| `GOOGLE_SERVICE_ACCOUNT_ENABLED` | No |
 | `GOOGLE_SHEETS_BASE_URL` | No |
 | `IG_GRAPH_BASE_URL` | No |
 | `INTEL` | No |
@@ -1005,6 +1060,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `NOTIFICATIONS` | No |
 | `OPENROUTER_API_TOKEN` | No |
 | `OPENROUTER_BASE_URL` | No |
+| `OPENROUTER_FALLBACK_MODEL` | No |
 | `OPENROUTER_JUDGE_MODEL` | No |
 | `OPENROUTER_MODEL` | No |
 | `OSV_BASE_URL` | No |
