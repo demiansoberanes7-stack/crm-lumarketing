@@ -5,11 +5,11 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 90 |
-| Direcciones de API | 344 |
+| Pantallas | 91 |
+| Direcciones de API | 347 |
 | Tablas declaradas en `schema.ts` | 172 |
 | Migraciones registradas | 165 (última: `0174_push`, `when` 1798700000031) |
-| Procesos de fondo | 20 |
+| Procesos de fondo | 21 |
 | Variables de entorno | 86 |
 
 ## Pantallas
@@ -34,6 +34,7 @@
 | `/crear-negocio` | `src/app/(auth)/crear-negocio/page.tsx` |
 | `/cuenta` | `src/app/(app)/cuenta/page.tsx` |
 | `/dashboard` | `src/app/(app)/dashboard/page.tsx` |
+| `/dashboard/reporte` | `src/app/(app)/dashboard/reporte/page.tsx` |
 | `/email` | `src/app/(app)/email/page.tsx` |
 | `/embed/webchat` | `src/app/embed/webchat/page.tsx` |
 | `/entrega/[token]` | `src/app/entrega/[token]/page.tsx` |
@@ -623,6 +624,14 @@
 | `/api/rentas/contratos` | GET, POST | Sesión |
 | `/api/rentas/contratos/[id]` | PATCH, DELETE | Sesión; el asesor, solo lo suyo |
 
+### /api/reports
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/reports` | GET, PUT | Administración |
+| `/api/reports/csv` | GET | Administración |
+| `/api/reports/send` | POST | Administración |
+
 ### /api/search
 
 | Dirección | Métodos | Acceso |
@@ -972,6 +981,7 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - visita propia
 - purga de respaldos de limpieza
 - limpieza de contadores de límite
+- reportes por correo
 - salud de clientes
 - purga del registro de actividad
 - mantenimiento MCP

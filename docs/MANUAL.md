@@ -44,7 +44,7 @@ o renombrar módulos en Ajustes.
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
 | Inicio | `/inicio` | Asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
-| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. El asesor ve solo lo suyo |
+| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual |
 
 ### Operación
 
@@ -265,7 +265,7 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `MCP_ENABLED` | Asistentes de IA externos. Está encendido salvo que valga `false` |
 | `DEVICE_CACHE` | Copia en el navegador para seguir viendo el CRM durante una caída. Guía: [copia-en-el-dispositivo.md](copia-en-el-dispositivo.md) |
 | `LEGAL_PAGES` | Publica los documentos legales, si ya no tienen nada entre corchetes |
-| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular) |
+| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel) |
 | `KEEP_AWAKE` | El servidor se visita a sí mismo para no dormirse |
 
 ## 9. Desarrollo y pruebas
