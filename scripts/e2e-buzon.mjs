@@ -72,6 +72,7 @@ try {
   await page.getByRole("button", { name: "Archivar", exact: true }).click();
   await page.getByText("1 correo archivado.").waitFor();
   check("archiva solo el elegido", (await threads()).length === 2 && (await threads(true)).length === 1);
+  await page.waitForFunction(() => /(^|\D)2(\D|$)/.test([...document.querySelectorAll('a[href="/inbox"]')].map((a) => a.textContent).join(" ")), null, { timeout: 8_000 }).then(() => check("el número del menú baja al instante", true), () => check("el número del menú baja al instante", false));
   check("lo archivado no cuenta como pendiente", (await unread()) === 2, await unread());
 
   await page.getByRole("button", { name: "Archivar correos" }).click();
@@ -98,11 +99,22 @@ try {
   const options = page.getByRole("button", { name: /^Opciones/ });
   if (await options.isVisible()) await options.click();
   await page.getByRole("button", { name: "Archivados" }).click();
-  await page.getByRole("button", { name: "Elegir para devolver" }).click();
+  await page.getByRole("button", { name: "Devolver o eliminar" }).click();
   await page.getByRole("checkbox", { name: /Cotización/ }).click();
   await page.getByRole("button", { name: "Devolver al buzón" }).click();
   await page.getByText("1 correo de vuelta en el buzón.").waitFor();
   check("se puede devolver desde archivados", (await threads()).length === 2);
+  const [{ n: before }] = await sql`select count(*)::int as n from email_message where account_id = ${account}`;
+  check("no se elimina lo que sigue en el buzón", (await owner.call("/api/email/archive", "DELETE", { accountId: account, ids })).status === 404);
+  check("otro negocio no elimina", (await other.call("/api/email/archive", "DELETE", { accountId: account, all: true })).status === 404);
+  await page.getByRole("button", { name: "Devolver o eliminar" }).click();
+  await page.getByRole("checkbox", { name: "Todos" }).click();
+  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await page.getByRole("button", { name: "Eliminar para siempre" }).click();
+  await page.getByText("eliminado para siempre.").waitFor();
+  const [{ n: after }] = await sql`select count(*)::int as n from email_message where account_id = ${account}`;
+  const marks = await sql`select * from email_deleted where account_id = ${account}`;
+  check("se elimina de verdad y deja solo una huella", after === before - 1 && marks.length === 1 && !JSON.stringify(marks).includes("e2e.test"), { before, after, marks });
   check("no se sale de la pantalla", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 } catch (error) {
   check("la prueba terminó", false, String(error?.stack ?? error));

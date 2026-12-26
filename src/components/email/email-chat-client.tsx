@@ -15,10 +15,13 @@ import {
   RefreshCw,
   Search,
   Send,
+  Trash2,
   Paperclip,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm";
+import { MAIL_SIGNAL } from "@/components/use-unread-count";
 import { cn } from "@/lib/utils";
 import { useTapAway } from "@/lib/use-tap-away";
 import { matchesQuery } from "@/lib/search";
@@ -307,9 +310,7 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
   function markRead(thread: EmailChatThread) {
     const unseen = thread.messages.filter((m) => m.direction === "inbound" && !m.seen);
     if (unseen.length === 0) return;
-    for (const m of unseen) {
-      void fetch(`/api/email/messages/${m.id}`, { method: "PATCH" }).catch(() => null);
-    }
+    void Promise.all(unseen.map((m) => fetch(`/api/email/messages/${m.id}`, { method: "PATCH" }).catch(() => null))).then(() => window.dispatchEvent(new Event(MAIL_SIGNAL)));
     setThreads((prev) =>
       (prev ?? []).map((t) =>
         t.id === thread.id
@@ -339,6 +340,7 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
       setArchiveNote({ text: data?.error?.message ?? "No se pudo. Intenta de nuevo." });
       return;
     }
+    window.dispatchEvent(new Event(MAIL_SIGNAL));
     const count = data?.count ?? 0;
     setPicked(null);
     setSelectedId(null);
@@ -346,6 +348,32 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
       text: `${count === 1 ? "1 correo" : `${count} correos`} ${archived ? (count === 1 ? "archivado" : "archivados") : "de vuelta en el buzón"}.`,
       undoAt: archived && count > 0 ? data?.at : undefined,
     });
+    await refetch({ silent: true });
+  }
+
+  async function erase() {
+    if (!accountId || archiving || !chosen.length) return;
+    const all = everything && !query.trim();
+    const total = chosen.reduce((sum, t) => sum + t.messages.length, 0);
+    const accepted = await confirmAction({
+      title: all ? "¿Eliminar todos los correos archivados?" : total === 1 ? "¿Eliminar este correo para siempre?" : `¿Eliminar ${total} correos para siempre?`,
+      description: "Se borran del CRM y no se pueden recuperar aquí. En tu servidor de correo siguen donde estaban.",
+      confirmLabel: "Eliminar para siempre",
+      tone: "danger",
+    });
+    if (!accepted) return;
+    setArchiving(true);
+    const res = await fetch("/api/email/archive", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ accountId, ...(all ? { all: true } : { ids: chosen.flatMap((t) => t.messages.map((m) => m.id)) }) }),
+    }).catch(() => null);
+    const data = (await res?.json().catch(() => null)) as { count?: number; error?: { message?: string } } | null;
+    setArchiving(false);
+    if (!res?.ok) { setArchiveNote({ text: data?.error?.message ?? "No se pudo eliminar. Intenta de nuevo." }); return; }
+    setPicked(null);
+    setSelectedId(null);
+    setArchiveNote({ text: data?.count === 1 ? "1 correo eliminado para siempre." : `${data?.count ?? 0} correos eliminados para siempre.` });
     await refetch({ silent: true });
   }
 
@@ -577,7 +605,8 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
                   <PickBox on={everything} />
                   {chosen.length ? `${chosen.length} de ${visible.length}` : "Todos"}
                 </button>
-                <Button size="sm" className="ml-auto min-h-11" disabled={!chosen.length || archiving} onClick={bulk}>
+                {archivedView && <Button size="sm" variant="destructive" className="ml-auto min-h-11" disabled={!chosen.length || archiving} onClick={() => void erase()}><Trash2 className="h-4 w-4" strokeWidth={1.8} /> Eliminar</Button>}
+                <Button size="sm" className={cn("min-h-11", !archivedView && "ml-auto")} disabled={!chosen.length || archiving} onClick={bulk}>
                   {archivedView ? <ArchiveRestore className="h-4 w-4" strokeWidth={1.8} /> : <Archive className="h-4 w-4" strokeWidth={1.8} />}
                   {archivedView ? "Devolver al buzón" : everything ? "Archivar todos" : "Archivar"}
                 </Button>
@@ -586,7 +615,7 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
             ) : (
               <button type="button" onClick={() => { setPicked(new Set()); setArchiveNote(null); }} className="flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-text-2 hover:text-foreground">
                 {archivedView ? <ArchiveRestore className="h-4 w-4" strokeWidth={1.8} /> : <Archive className="h-4 w-4" strokeWidth={1.8} />}
-                {archivedView ? "Elegir para devolver" : "Archivar correos"}
+                {archivedView ? "Devolver o eliminar" : "Archivar correos"}
               </button>
             )}
           </div>
