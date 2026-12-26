@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Search, UserRound, X, Mail } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import type { ConversationDto } from "@/lib/types";
+import type { ConversationCountsDto, ConversationDto } from "@/lib/types";
+import { isWithinLoaded, type InboxFilters } from "@/lib/inbox-page";
 import type { CrmMember } from "@/components/member-picker";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { ChannelBadge } from "@/components/channel-badge";
@@ -41,6 +42,12 @@ function EmptyState() {
 
 export function ConversationList({
   conversations: conversationsProp,
+  counts,
+  cursor,
+  pageLoading,
+  moreFailed,
+  onLoadMore,
+  onFiltersChange,
   loadFailed = false,
   loadFailureDetail = "",
   onRetry,
@@ -50,7 +57,16 @@ export function ConversationList({
   selectedId,
   onSelect,
 }: {
+  /** Chats ya cargados; el resto llega por páginas al bajar. */
   conversations: ConversationDto[] | null;
+  /** Conteos de toda la Bandeja; null mientras no se conocen. */
+  counts: ConversationCountsDto | null;
+  /** Hasta dónde llega lo cargado; null = no hay más. */
+  cursor: string | null;
+  pageLoading: boolean;
+  moreFailed: boolean;
+  onLoadMore: () => void;
+  onFiltersChange: (filters: InboxFilters) => void;
   /** La última lectura de la lista falló: no es lo mismo que «no hay chats». */
   loadFailed?: boolean;
   loadFailureDetail?: string;
@@ -80,6 +96,34 @@ export function ConversationList({
       : "all"
   );
   const inputRef = useRef<HTMLInputElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
+
+  // Al teclear se espera un momento; cualquier otro filtro se aplica al instante.
+  const [sentQuery, setSentQuery] = useState(query);
+  useEffect(() => {
+    if (query === sentQuery) return;
+    const timer = setTimeout(() => setSentQuery(query), 250);
+    return () => clearTimeout(timer);
+  }, [query, sentQuery]);
+  useEffect(() => {
+    onFiltersChange({ q: sentQuery, filter, channel: inbox, stage, advisor });
+  }, [onFiltersChange, sentQuery, filter, inbox, stage, advisor]);
+
+  // El observador se rehace con cada página: si el final sigue a la vista
+  // (pocos renglones o pantalla alta), pide la siguiente. También se rehace al
+  // terminar una lectura: si la página que viajaba se descartó (reconexión,
+  // cambio de filtro), el cursor no cambia y nadie más la volvería a pedir.
+  useEffect(() => {
+    const end = moreRef.current;
+    if (!end || !cursor || moreFailed || pageLoading) return;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries.some((entry) => entry.isIntersecting)) onLoadMore(); },
+      { root: end.parentElement, rootMargin: "400px" }
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [cursor, moreFailed, pageLoading, onLoadMore]);
+
   const [emailUnread, setEmailUnread] = useState(0);
 
   // Los asesores son los miembros del negocio, no nombres sueltos tecleados
@@ -146,21 +190,32 @@ export function ConversationList({
   // dentro de ella, no sobre la suma de los dos canales.
   const inInbox =
     inbox === "all" ? searched : searched.filter((c) => c.channel === inbox);
+  // Los conteos son de toda la Bandeja y los da el servidor. Sin ellos (sin
+  // conexión, con la última lectura guardada) se cuenta lo que hay cargado.
+  const countOf = (kind: "all" | "unread" | "waiting", fallback: number) =>
+    counts
+      ? channels
+          .filter((ch) => inbox === "all" || ch === inbox)
+          .reduce((sum, ch) => sum + (counts.channels[ch]?.[kind] ?? 0), 0)
+      : fallback;
   const inboxCount = (ch: Channel) =>
-    searched.filter((c) => c.channel === ch).length;
-  const unreadCount = inInbox.filter((c) => c.unreadCount > 0).length;
-  const waitingCount = inInbox.filter((c) => c.lastMessageDirection === "in").length;
-  const visible = filter === "unread"
+    counts ? counts.channels[ch]?.all ?? 0 : searched.filter((c) => c.channel === ch).length;
+  const allCount = countOf("all", inInbox.length);
+  const unreadCount = countOf("unread", inInbox.filter((c) => c.unreadCount > 0).length);
+  const waitingCount = countOf("waiting", inInbox.filter((c) => c.lastMessageDirection === "in").length);
+  const total = Math.max(counts?.total ?? 0, conversations.length);
+  const matching = filter === "unread"
     ? inInbox.filter((c) => c.unreadCount > 0)
     : filter === "waiting"
       ? inInbox.filter((c) => c.lastMessageDirection === "in")
       : inInbox;
+  const visible = matching.filter((c) => isWithinLoaded(c, cursor));
   // Con un solo canal encendido no hay bandejas que distinguir: ni marca en
   // los renglones ni filtro. La pantalla queda exactamente como antes de 014.
   const multiChannel = channels.length > 1;
 
   // Etapas presentes en la bandeja, en el orden en que llegan del pipeline.
-  const stages: string[] = [];
+  const stages: string[] = [...(counts?.stages ?? [])];
   for (const c of conversations) {
     if (c.stageName && !stages.includes(c.stageName)) stages.push(c.stageName);
   }
@@ -176,7 +231,7 @@ export function ConversationList({
       <header className="border-b px-4 pb-3 pt-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[17px] font-bold tracking-tight">Bandeja</h2>
-          <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
+          <span className="font-mono text-[12px] text-text-3">{total}</span>
           <PhoneOptions className="ml-auto" active={filter !== "all" || inbox !== "all" || stage !== "all" || advisor !== "all"} />
           {(showEmail || enabledChannels.length > 0) && (
             <div data-phone-extra className="flex max-w-full items-center gap-1 overflow-x-auto md:ml-auto">
@@ -241,7 +296,7 @@ export function ConversationList({
       <div data-phone-extra className="flex flex-wrap items-center gap-1.5 border-b px-4 py-2.5">
         {(
           [
-            { id: "all", label: "Todas", count: inInbox.length },
+            { id: "all", label: "Todas", count: allCount },
             { id: "unread", label: "No leídas", count: unreadCount },
             { id: "waiting", label: "Esperando respuesta", count: waitingCount },
           ] as const
@@ -316,10 +371,12 @@ export function ConversationList({
             detail={`${loadFailureDetail || "La lista no llegó."} El detalle interno está en Ajustes → Diagnóstico.`}
             onRetry={onRetry}
           />
-        ) : conversations.length === 0 ? (
+        ) : total === 0 ? (
           enabledChannels.length > 0
             ? <EmptyState />
             : <p className="p-4 text-sm text-text-2">No hay canales de chat visibles. Puedes mostrarlos en Ajustes → Módulos del panel.</p>
+        ) : visible.length === 0 && (pageLoading || cursor) ? (
+          <p className="p-6 text-center text-xs text-text-3">Buscando…</p>
         ) : visible.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-3">
             {inbox === "all"
@@ -411,6 +468,17 @@ export function ConversationList({
               );
             })}
           </ul>
+        )}
+        {cursor && (
+          <div ref={moreRef} className="p-3 text-center text-xs text-text-3">
+            {moreFailed ? (
+              <button type="button" onClick={onLoadMore} className="min-h-11 px-3 underline">
+                No se pudieron cargar más chats. Reintentar
+              </button>
+            ) : (
+              "Cargando más chats…"
+            )}
+          </div>
         )}
       </div>
     </div>
