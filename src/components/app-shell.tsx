@@ -11,6 +11,7 @@ import { ConfirmHost } from "@/components/ui/confirm";
 import { DialogFocus } from "@/components/dialog-focus";
 import { AppHeader } from "@/components/app-header";
 import { DeviceCache } from "@/components/device-cache";
+import { PushBridge } from "@/components/notifications/push-bridge";
 import { VisitingBanner } from "@/components/visiting-banner";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
@@ -45,6 +46,7 @@ export function AppShell({
   commit,
   agenda,
   notifications,
+  push = false,
   navPreferences,
   deviceCache,
   deviceOwner,
@@ -64,6 +66,8 @@ export function AppShell({
   agenda: boolean;
   /** Centro de notificaciones encendido (`NOTIFICATIONS`). */
   notifications: boolean;
+  /** Avisos al celular (`FUNCIONES_NUEVAS=push`). */
+  push?: boolean;
   /** Negocio ajeno en el que trabaja quien opera la instancia; null = el suyo. */
   visiting?: string | null;
   navPreferences: NavPreferences;
@@ -249,6 +253,7 @@ export function AppShell({
         />
 
         <DeviceCache enabled={deviceCache} owner={deviceOwner} />
+        {push && <PushBridge />}
 
         {visiting && <VisitingBanner businessName={visiting} />}
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</main>

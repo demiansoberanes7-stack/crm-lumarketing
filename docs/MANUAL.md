@@ -44,19 +44,19 @@ o renombrar módulos en Ajustes.
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
 | Inicio | `/inicio` | Asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
-| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. El asesor ve solo lo suyo |
+| Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual |
 
 ### Operación
 
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
-| Bandeja | `/inbox` | Chats de todos los canales, con mensajes en vivo, archivos y notas de voz. Siempre abre en el último mensaje. La lista se carga por páginas al bajar |
+| Bandeja | `/inbox` | Chats de todos los canales, con mensajes en vivo, archivos y notas de voz. Siempre abre en el último mensaje. La lista se carga por páginas al bajar. En el correo se archivan algunos o todos, con «Deshacer» |
 | Segmentos | `/segmentos` | Grupos de contactos por reglas: monto, etapa, archivado y otras |
 | IA y Automatización | `/automations` | Reglas por palabra clave, seguimientos y flujos. Solo administración |
 | Pipeline | `/pipeline` | Embudo en tablero. Cada tipo de contacto (Exclusiva, Venta, Renta) tiene el suyo |
 | Agente IA | `/agent` | Personalidad, conocimientos y límites del agente. En «Capacidades» se enciende o apaga la IA por canal. Solo el propietario |
 | Prospectos | `/prospectos` | Personas que todavía no compran. Pasan a Clientes con «Convertir a cliente» y pueden regresar |
-| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos |
+| Clientes | `/contacts` | Cartera, ficha, notas, consentimientos y datos para contratos. Con `salud`, «Salud de clientes» ordena por quién necesita atención, de 0 a 100 y con su porqué |
 | Calendario | `/bookings` | Citas. Al tocar un día se ven todas y se pueden borrar. Desde una cita se abre el WhatsApp del cliente. En el celular es una lista de citas por día |
 
 Exclusiva, Venta y Renta son etiquetas con nombre editable. No deciden si alguien es
@@ -79,7 +79,7 @@ prospecto o cliente: esa es una regla aparte.
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
 | Tareas | `/tareas` | Pendientes sueltos o de un proyecto |
-| Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio |
+| Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ganancia, entrega al cliente y encuesta |
 | Hojas de cálculo | `/hojas` | Hojas con fórmulas, plantillas, importación de Excel y CSV y exportación. Hasta 2,000 filas y 78 columnas |
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |
 | Contratos | `/contratos` | Se llenan con la ficha del cliente y salen en PDF o Word. Administración puede cargar hasta 10 contratos propios en Word: los datos van como `{{COMPRADOR}}` y las claves nuevas se piden al hacerlo |
@@ -97,7 +97,8 @@ prospecto o cliente: esa es una regla aparte.
 En las fichas se toca el texto para corregirlo: se guarda solo al salir del campo, y Escape
 lo deja como estaba. En los formularios, el buscador de contactos permite agregar a una persona sin salir. Los
 montos se escriben con comas y dos decimales. En el celular los botones de guardar se
-ocultan mientras se escribe; «Listo» los devuelve.
+ocultan mientras se escribe; «Listo» los devuelve. El menú sale deslizando a la derecha, una
+notificación se borra deslizándola a la izquierda, y tocar un espacio vacío quita los filtros.
 
 ### Páginas públicas
 
@@ -265,6 +266,7 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `MCP_ENABLED` | Asistentes de IA externos. Está encendido salvo que valga `false` |
 | `DEVICE_CACHE` | Copia en el navegador para seguir viendo el CRM durante una caída. Guía: [copia-en-el-dispositivo.md](copia-en-el-dispositivo.md) |
 | `LEGAL_PAGES` | Publica los documentos legales, si ya no tienen nada entre corchetes |
+| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel) |
 | `KEEP_AWAKE` | El servidor se visita a sí mismo para no dormirse |
 
 ## 9. Desarrollo y pruebas
@@ -404,6 +406,7 @@ revisiones y únela. Si traía una migración, lee antes
 | [respaldos](respaldos.md) | Copias y recuperación | Vigente |
 | [copia-en-el-dispositivo](copia-en-el-dispositivo.md) | Uso durante una caída | Vigente |
 | [plan-acceso-google](plan-acceso-google.md) | Entrar con Google y aprobar accesos | Plan, sin construir |
+| [notificaciones](notificaciones.md) | Eventos, reglas y avisos en el celular | Vigente |
 | [google](google.md) | Analytics, Search Console y Calendar: conexión y errores | Vigente |
 | [notas-de-voz](notas-de-voz.md) | Audios y transcripción | Vigente |
 | [mcp](mcp.md) y [mcp-setup](mcp-setup.md) | Asistentes de IA | Vigentes |

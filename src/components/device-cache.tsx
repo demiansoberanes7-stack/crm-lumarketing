@@ -74,7 +74,9 @@ export function DeviceCache({ enabled, owner }: { enabled: boolean; owner: strin
       void navigator.serviceWorker.getRegistration("/").then(async (registration) => {
         if (!registration?.active?.scriptURL.endsWith("/sw.js")) return;
         await askDevice({ type: "wipe" });
-        await registration.unregister();
+        // Quitar el proceso apagaría también los avisos al celular: queda solo para ellos.
+        if (await registration.pushManager?.getSubscription().catch(() => null)) await navigator.serviceWorker.register("/sw.js?solo-avisos", { updateViaCache: "none" });
+        else await registration.unregister();
       });
       return;
     }

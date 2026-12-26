@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getSessionOrNull, getOrphanSession, getViewer } from "@/lib/auth/session";
@@ -6,12 +7,24 @@ import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { notificationsEnabled } from "@/server/notifications/flag";
+import { pushEnabled } from "@/server/notifications/push";
 import { getNavPreferences } from "@/server/nav-preferences";
 import { EMPTY_NAV_PREFERENCES } from "@/config/nav";
 import { deviceCacheEnabled } from "@/server/device-cache";
 import { AppShell } from "@/components/app-shell";
 import { ModuleAccessGate } from "@/components/module-access-gate";
 import { resolveBuildCommit } from "@/lib/version";
+
+/** El CRM se puede poner en la pantalla de inicio; las páginas públicas no. */
+export function generateMetadata(): Metadata {
+  if (!pushEnabled()) return {};
+  return {
+    applicationName: "Arveo CRM",
+    manifest: "/arveo.webmanifest",
+    appleWebApp: { capable: true, title: "Arveo", statusBarStyle: "default" },
+    icons: { apple: { url: "/api/branding/app-icon?size=180", sizes: "180x180" } },
+  };
+}
 
 export default async function AppLayout({
   children,
@@ -44,6 +57,7 @@ export default async function AppLayout({
       commit={resolveBuildCommit()}
       agenda={agendaEnabled()}
       notifications={notificationsEnabled()}
+      push={notificationsEnabled() && pushEnabled()}
       navPreferences={navPreferences}
       // La información de un cliente visitado no se queda en este dispositivo.
       deviceCache={deviceCacheEnabled() && !session.visiting}

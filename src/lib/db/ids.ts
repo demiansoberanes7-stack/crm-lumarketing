@@ -172,6 +172,7 @@ const prefixes = {
   alertRule: "arl",
   notification: "ntf",
   notificationDelivery: "ntd",
+  pushDevice: "pdv",
   notificationPreference: "ntp",
   notificationGroup: "ntg",
 } as const;

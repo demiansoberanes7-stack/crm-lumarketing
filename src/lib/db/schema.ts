@@ -1,7 +1,8 @@
 import type { ContractData } from "@/lib/contract-client-data";
 import type { FreeFlyer } from "@/lib/flyer/free";
 import type { SpreadsheetContent, SpreadsheetVisibility } from "@/lib/spreadsheet/model";
-import type { NotificationSchedule, Priority, RuleCondition, RuleRecipients, Scope } from "@/lib/notifications/catalog";
+import type { EventType, NotificationSchedule, Priority, RuleChannel, RuleCondition, RuleRecipients, Scope } from "@/lib/notifications/catalog";
+import type { PushPreferences } from "@/lib/notifications/push";
 import type { FlyerEdits, FlyerStyle } from "@/lib/flyer/model";
 import { eq, sql } from "drizzle-orm";
 import type { SiteSettings } from "@/lib/global-channel/settings";
@@ -4828,6 +4829,8 @@ export const alertRule = pgTable(
     priority: varchar("priority", { length: 12 }).$type<Priority>().notNull(),
     recipients: jsonb("recipients").$type<RuleRecipients>().notNull(),
     schedule: jsonb("schedule").$type<NotificationSchedule>(),
+    /** Además de la campana, por dónde sale (migración 0176). */
+    channels: jsonb("channels").$type<RuleChannel[]>().notNull().default(["email", "push"]),
     cooldownMinutes: integer("cooldown_minutes").notNull().default(30),
     maxPerDay: integer("max_per_day").notNull().default(20),
     active: boolean("active").notNull().default(true),
@@ -4922,6 +4925,8 @@ export const notification = pgTable(
     readAt: timestamp("read_at"),
     /** La persona lo borró de su lista; el historial de envíos lo conserva. */
     dismissedAt: timestamp("dismissed_at"),
+    /** Lo abrió tocando el aviso en su celular (migración 0176). */
+    pushOpenedAt: timestamp("push_opened_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -4972,6 +4977,12 @@ export const notificationPreference = pgTable(
     mutedModules: jsonb("muted_modules").$type<string[]>().notNull().default([]),
     /** Horario en que quiere recibir avisos; null = a cualquier hora. */
     schedule: jsonb("schedule").$type<NotificationSchedule>(),
+    /** Eventos que no quiere en ningún canal. */
+    mutedEvents: jsonb("muted_events").$type<EventType[]>().notNull().default([]),
+    /** Lo que quiere en su celular; null = lo de fábrica (migración 0176). */
+    push: jsonb("push").$type<PushPreferences>(),
+    /** null = la hora del negocio. */
+    timezone: varchar("timezone", { length: 64 }),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("notification_preference_user_uq").on(t.organizationId, t.userId)]
@@ -5087,6 +5098,39 @@ export const aiUsage = pgTable("ai_usage", {
   elapsedMs: bigint("elapsed_ms", { mode: "number" }).notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.organizationId, t.day, t.source, t.model] })]);
 
+/** Clave con la que el CRM firma sus avisos ante Apple y Google. Una por instancia (migración 0176). */
+export const pushKey = pgTable("push_key", {
+  id: varchar("id", { length: 16 }).primaryKey(),
+  publicKey: varchar("public_key", { length: 120 }).notNull(),
+  privateCipher: text("private_cipher").notNull(),
+  privateIv: varchar("private_iv", { length: 64 }).notNull(),
+  privateTag: varchar("private_tag", { length: 64 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/** Navegador donde una persona recibe avisos. La dirección va cifrada: quien la tenga puede escribirle. */
+export const pushDevice = pgTable("push_device", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  userId: varchar("user_id", { length: 255 }).notNull().references(() => user.id, { onDelete: "cascade" }),
+  endpointHash: varchar("endpoint_hash", { length: 64 }).notNull(),
+  subscriptionCipher: text("subscription_cipher").notNull(),
+  subscriptionIv: varchar("subscription_iv", { length: 64 }).notNull(),
+  subscriptionTag: varchar("subscription_tag", { length: 64 }).notNull(),
+  kind: varchar("kind", { length: 16 }).$type<"movil" | "escritorio">().notNull(),
+  browser: varchar("browser", { length: 40 }).notNull(),
+  system: varchar("system", { length: 40 }).notNull(),
+  status: varchar("status", { length: 12 }).$type<"activa" | "vencida">().notNull().default("activa"),
+  lastNotificationId: varchar("last_notification_id", { length: 255 }),
+  lastAcceptedAt: timestamp("last_accepted_at"),
+  lastError: varchar("last_error", { length: 300 }),
+  lastSeenAt: timestamp("last_seen_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("push_device_org_endpoint_uq").on(t.organizationId, t.endpointHash),
+  index("push_device_user_idx").on(t.organizationId, t.userId),
+  check("push_device_status_check", sql`${t.status} in ('activa', 'vencida')`),
+]);
 /** Calificación diaria de cada cliente (migración 0173). */
 export const contactHealth = pgTable("contact_health", {
   contactId: varchar("contact_id", { length: 255 }).notNull().references(() => contact.id, { onDelete: "cascade" }),

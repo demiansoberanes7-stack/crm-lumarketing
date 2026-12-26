@@ -15,14 +15,14 @@ type Preview = { summary: string; recipients: string[]; includesResponsible: boo
 
 const NEW_RULE: Draft = {
   name: "", description: null, eventType: "lead.created", match: "all", conditions: [], thresholdMinutes: null, minCount: 1, windowMinutes: null,
-  priority: "media", recipients: { responsible: true, admins: false, groupIds: [], userIds: [] }, schedule: null, cooldownMinutes: 30, maxPerDay: 20, active: true,
+  priority: "media", recipients: { responsible: true, admins: false, groupIds: [], userIds: [] }, schedule: null, channels: ["email", "push"], cooldownMinutes: 30, maxPerDay: 20, active: true,
 };
 
 export function RuleForm({ rule, overview, onClose, onSaved }: { rule: Rule | null; overview: Overview; onClose: () => void; onSaved: () => Promise<void> }) {
   const [draft, setDraft] = useState<Draft>(() => {
     if (!rule) return NEW_RULE;
-    const { name, description, eventType, match, conditions, thresholdMinutes, minCount, windowMinutes, priority, recipients, schedule, cooldownMinutes, maxPerDay, active } = rule;
-    return { name, description, eventType, match, conditions, thresholdMinutes, minCount, windowMinutes, priority, recipients, schedule, cooldownMinutes, maxPerDay, active };
+    const { name, description, eventType, match, conditions, thresholdMinutes, minCount, windowMinutes, priority, recipients, schedule, channels, cooldownMinutes, maxPerDay, active } = rule;
+    return { name, description, eventType, match, conditions, thresholdMinutes, minCount, windowMinutes, priority, recipients, schedule, channels, cooldownMinutes, maxPerDay, active };
   });
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
@@ -154,6 +154,13 @@ export function RuleForm({ rule, overview, onClose, onSaved }: { rule: Rule | nu
             <p className="mt-1 text-xs text-text-3">Llega a la campana del CRM. Si nadie de la lista puede ver el registro, el aviso va a los administradores.</p>
           </>
         )}
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-1 text-sm font-semibold">Por dónde</legend>
+        <p className="text-sm text-text-2">Siempre llega a la campana del CRM. Además:</p>
+        <Check checked={draft.channels.includes("email")} onChange={(on) => change({ channels: toggle(draft.channels, "email", on) as Draft["channels"] })}>Correo, a la lista de la sección Correos</Check>
+        <Check checked={draft.channels.includes("push")} onChange={(on) => change({ channels: toggle(draft.channels, "push", on) as Draft["channels"] })}>Celular o computadora de quien activó los avisos</Check>
       </fieldset>
 
       <Field id="rule-schedule" label="Horario" hint="Lo que ocurra fuera del horario se avisa al empezar el siguiente.">

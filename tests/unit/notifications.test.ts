@@ -122,9 +122,9 @@ describe("destinatarios", () => {
     expect(pick({ userIds: ["pedro"] }, { subject: { label: "correo", href: null, contactId: null, owners: [], open: true } })).toEqual(["pedro"]);
   });
   it("lo crítico no se silencia", () => {
-    const quiet = { minPriority: "critica", mutedModules: ["bandeja"], schedule: null } as const;
-    expect(wants({ ...quiet, mutedModules: ["bandeja"] }, "bandeja", "alta")).toBe(false);
-    expect(wants({ ...quiet, mutedModules: ["bandeja"] }, "bandeja", "critica")).toBe(true);
+    const quiet = { minPriority: "critica", mutedModules: ["bandeja"], schedule: null, mutedEvents: [], timezone: null } as const;
+    expect(wants({ ...quiet, mutedModules: ["bandeja"], mutedEvents: [] }, "bandeja", "alta")).toBe(false);
+    expect(wants({ ...quiet, mutedModules: ["bandeja"], mutedEvents: [] }, "bandeja", "critica")).toBe(true);
   });
 });
 

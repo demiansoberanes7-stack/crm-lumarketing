@@ -634,7 +634,65 @@ async function onMessage(event) {
   }
 }
 
+// ---------------------------------------------------------------- Avisos al celular
+
+/** Solo se abren pantallas del propio CRM, venga lo que venga en el aviso. */
+function noticeUrl(href) {
+  try {
+    const url = new URL(typeof href === "string" ? href : "/notificaciones", self.location.origin);
+    if (url.origin === self.location.origin && isAppPage(url.pathname)) return url.href;
+  } catch { /* una dirección rota */ }
+  return new URL("/notificaciones", self.location.origin).href;
+}
+
+async function showNotice(event) {
+  let data = {};
+  try { data = event.data?.json() ?? {}; } catch { /* sin contenido legible */ }
+  // Apple retira el permiso a quien recibe y no muestra: siempre se enseña algo.
+  await self.registration.showNotification(String(data.title || "Aviso de Arveo").slice(0, 120), {
+    body: String(data.body || "Toca para ver el detalle.").slice(0, 200),
+    icon: "/api/branding/app-icon?size=192",
+    tag: String(data.tag || "aviso"),
+    renotify: true,
+    lang: "es",
+    data: { id: typeof data.id === "string" ? data.id : null, href: data.href },
+  });
+  if (Number.isInteger(data.badge)) await (data.badge > 0 ? self.navigator.setAppBadge?.(data.badge) : self.navigator.clearAppBadge?.())?.catch(() => undefined);
+}
+
+async function openNotice(event) {
+  const { id, href } = event.notification.data ?? {};
+  event.notification.close();
+  const url = noticeUrl(href);
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const open = windows.find((client) => isAppPage(new URL(client.url).pathname));
+  if (open) {
+    await open.focus().catch(() => undefined);
+    // La pantalla cambia sola: así no se pierde lo que se estaba escribiendo sin preguntar.
+    open.postMessage({ type: "open", url });
+  } else await self.clients.openWindow(url);
+  if (id) await postJson("/api/notifications/push/opened", { id }).catch(() => undefined);
+}
+
+const postJson = (url, body) => fetch(url, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+/** El navegador cambia la dirección de vez en cuando; se registra la nueva sin molestar. */
+async function renewSubscription(event) {
+  const old = event.oldSubscription;
+  const options = old?.options ?? { userVisibleOnly: true, applicationServerKey: (await (await fetch("/api/notifications/push")).json()).publicKey };
+  const fresh = event.newSubscription ?? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: options.applicationServerKey });
+  const { endpoint, keys } = fresh.toJSON();
+  await postJson("/api/notifications/push", { endpoint, keys, replaces: old?.endpoint ?? null });
+}
+
+self.addEventListener("push", (event) => event.waitUntil(showNotice(event)));
+self.addEventListener("notificationclick", (event) => event.waitUntil(openNotice(event)));
+self.addEventListener("pushsubscriptionchange", (event) => event.waitUntil(renewSubscription(event).catch(() => undefined)));
+
 // ---------------------------------------------------------------- Entradas
+
+/** Sin la copia en el dispositivo, este archivo solo atiende avisos y no toca ninguna petición. */
+const NOTICES_ONLY = String(self.location?.search ?? "").includes("solo-avisos");
 
 /** Los sitios públicos (catálogos, chat incrustado) comparten dominio: no se tocan. */
 function comesFromApp(request) {
@@ -660,6 +718,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => event.waitUntil(onMessage(event).catch(() => event.ports[0]?.postMessage(null))));
 
 self.addEventListener("fetch", (event) => {
+  if (NOTICES_ONLY) return;
   const { request } = event;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;

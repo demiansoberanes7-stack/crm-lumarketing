@@ -6,9 +6,9 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 93 |
-| Direcciones de API | 346 |
-| Tablas declaradas en `schema.ts` | 173 |
-| Migraciones registradas | 166 (última: `0175_google_connection`, `when` 1798700000032) |
+| Direcciones de API | 354 |
+| Tablas declaradas en `schema.ts` | 175 |
+| Migraciones registradas | 167 (última: `0176_push`, `when` 1798700000033) |
 | Procesos de fondo | 21 |
 | Variables de entorno | 89 |
 
@@ -212,6 +212,7 @@
 
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
+| `/api/branding/app-icon` | GET | Propio de la ruta |
 | `/api/branding/favicon` | GET | Propio de la ruta |
 
 ### /api/broadcasts
@@ -540,6 +541,11 @@
 | `/api/notifications` | GET | Sesión |
 | `/api/notifications/dismiss` | POST | Sesión |
 | `/api/notifications/preferences` | GET, PUT | Sesión |
+| `/api/notifications/push` | GET, POST, DELETE | Sesión |
+| `/api/notifications/push/[id]` | DELETE | Sesión |
+| `/api/notifications/push/here` | POST | Sesión |
+| `/api/notifications/push/opened` | POST | Sesión |
+| `/api/notifications/push/test` | POST | Sesión |
 | `/api/notifications/read` | POST | Sesión |
 
 ### /api/ofertas
@@ -718,6 +724,8 @@
 | `/api/settings/messenger` | GET, PUT, DELETE | Propietario |
 | `/api/settings/messenger/webhook` | GET, POST | Propietario |
 | `/api/settings/modules` | GET, PATCH | Propietario |
+| `/api/settings/notifications/devices` | GET | Administración |
+| `/api/settings/notifications/devices/[id]` | DELETE | Administración |
 | `/api/settings/notifications/email` | GET, POST, PUT | Administración |
 | `/api/settings/notifications/groups` | POST | Administración |
 | `/api/settings/notifications/groups/[id]` | PUT, DELETE | Administración |
@@ -945,6 +953,8 @@
 | `property_offer` | `propertyOffer` | Negociación de una oferta inmobiliaria vinculada a un cliente y propiedad. |
 | `property_offer_event` | `propertyOfferEvent` | Cada propuesta/contraoferta es una entrada inmutable del seguimiento. |
 | `prospect_dismissal` | `prospectDismissal` | Un prospecto descartado. |
+| `push_device` | `pushDevice` | Navegador donde una persona recibe avisos. |
+| `push_key` | `pushKey` | Clave con la que el CRM firma sus avisos ante Apple y Google. |
 | `qualification_criteria` | `qualificationCriteria` | Criterios de calificación configurables por organización. |
 | `quote` | `quote` |  |
 | `quote_event` | `quoteEvent` |  |

@@ -4,6 +4,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { DEFAULT_PREFERENCES, type NotificationPreferences, type Priority } from "@/lib/notifications/catalog";
+import type { PushPreferences } from "@/lib/notifications/push";
 import type { SessionContext } from "@/lib/auth/session";
 import { isInstanceOwner } from "@/server/auth/on-signup";
 import { publish } from "@/server/events/bus";
@@ -86,10 +87,10 @@ export async function setDismissed(person: Person, ids: string[], dismissed: boo
 const p = schema.notificationPreference;
 export async function getPreferences(person: Person): Promise<NotificationPreferences> {
   const [row] = await getDb().select().from(p).where(scoped(p.organizationId, person.organizationId, eq(p.userId, person.userId))).limit(1);
-  return row ? { minPriority: row.minPriority, mutedModules: row.mutedModules as NotificationPreferences["mutedModules"], schedule: row.schedule } : DEFAULT_PREFERENCES;
+  return row ? { minPriority: row.minPriority, mutedModules: row.mutedModules as NotificationPreferences["mutedModules"], schedule: row.schedule, mutedEvents: row.mutedEvents, timezone: row.timezone } : DEFAULT_PREFERENCES;
 }
 
-export async function savePreferences(person: Person, preferences: NotificationPreferences): Promise<void> {
+export async function savePreferences(person: Person, preferences: NotificationPreferences & { push?: PushPreferences }): Promise<void> {
   const set = { ...preferences, updatedAt: new Date() };
   await getDb().insert(p).values({ id: newId("notificationPreference"), organizationId: person.organizationId, userId: person.userId, ...set })
     .onConflictDoUpdate({ target: [p.organizationId, p.userId], set });

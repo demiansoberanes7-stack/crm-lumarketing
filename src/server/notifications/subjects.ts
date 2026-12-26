@@ -108,6 +108,16 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         href: "/bookings", contactId: row.contactId, owners: people(row.userId, row.assigned),
       };
     }
+    case "campaign": {
+      const c = schema.broadcastCampaign;
+      const [row] = await db.select({ name: c.name }).from(c).where(scoped(c.organizationId, organizationId, eq(c.id, id))).limit(1);
+      return row ? { label: row.name, href: "/broadcasts", contactId: null, owners: [], adminOnly: true } : null;
+    }
+    case "member": {
+      const [row] = await db.select({ name: schema.user.name }).from(schema.member).innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+        .where(scoped(schema.member.organizationId, organizationId, eq(schema.member.id, id))).limit(1);
+      return row ? { label: row.name, href: "/settings/team", contactId: null, owners: [], adminOnly: true } : null;
+    }
     case "connection":
     case "webhook":
     case "route":
@@ -133,6 +143,16 @@ const TITLES: Record<EventType, string> = {
   "lead.stage_changed": "Cambió de etapa",
   "lead.won": "Prospecto ganado",
   "lead.lost": "Prospecto perdido",
+  "lead.stale": "Sin seguimiento",
+  "conversation.message": "Mensaje nuevo de",
+  "quote.sent": "Cotización enviada",
+  "quote.expired": "Cotización vencida",
+  "task.due_soon": "Tarea por vencer",
+  "project.late": "Proyecto atrasado",
+  "booking.soon": "Cita próxima",
+  "campaign.finished": "Terminó el envío",
+  "campaign.failed": "Envío con errores",
+  "team.joined": "Se unió al equipo",
   "conversation.unanswered": "Espera respuesta",
   "conversation.handoff": "Markitos pide una persona",
   "message.failed": "No se pudo enviar un mensaje",

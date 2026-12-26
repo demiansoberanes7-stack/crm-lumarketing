@@ -28,6 +28,8 @@ export const MODULES = {
   tareas: "Tareas",
   finanzas: "Crédito y Balance",
   calendario: "Calendario",
+  marketing: "Envíos masivos",
+  equipo: "Equipo",
   ia: "IA y automatización",
   conexiones: "Conexiones",
   sistema: "Sistema",
@@ -61,21 +63,31 @@ export const EVENTS = {
   "lead.won": { label: "Prospecto ganado", module: "prospectos", category: "negocio", scope: "empresa", priority: "informativa", fields: {} },
   "lead.lost": { label: "Prospecto perdido", module: "prospectos", category: "negocio", scope: "empresa", priority: "baja", fields: { lossReason: { label: "Motivo", type: "text" } } },
   "contact.at_risk": { label: "Un cliente cayó en riesgo", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: { score: { label: "Calificación", type: "number" } } },
+  "lead.stale": { label: "Prospecto sin seguimiento", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos sin movimiento", defaultMinutes: 3 * 1440 } },
+  "conversation.message": { label: "Mensaje nuevo de un cliente", module: "bandeja", category: "negocio", scope: "empresa", priority: "baja", fields: { channel: { label: "Canal", type: "text" } }, threshold: { label: "Minutos sin leerlo", defaultMinutes: 1 } },
   "conversation.unanswered": { label: "Cliente sin respuesta", module: "bandeja", category: "negocio", scope: "empresa", priority: "alta", fields: { channel: { label: "Canal", type: "text" } }, threshold: { label: "Minutos sin respuesta", defaultMinutes: 15 } },
   "conversation.handoff": { label: "Markitos pide una persona", module: "bandeja", category: "negocio", scope: "empresa", priority: "alta", fields: { reason: { label: "Motivo", type: "option", options: { cliente: "Lo pidió el cliente", modelo: "Lo decidió la IA", error: "Falló la IA", ventana: "Se cerró la ventana de 24 horas" } } } },
   "message.failed": { label: "Un mensaje no se pudo enviar", module: "bandeja", category: "negocio", scope: "empresa", priority: "alta", fields: {} },
+  "quote.sent": { label: "Cotización enviada", module: "cotizaciones", category: "negocio", scope: "empresa", priority: "informativa", fields: { total: amount } },
   "quote.accepted": { label: "Cotización aceptada", module: "cotizaciones", category: "negocio", scope: "empresa", priority: "media", fields: { total: amount } },
   "quote.rejected": { label: "Cotización rechazada", module: "cotizaciones", category: "negocio", scope: "empresa", priority: "media", fields: { total: amount } },
   "quote.expiring": { label: "Cotización por vencer", module: "cotizaciones", category: "negocio", scope: "empresa", priority: "media", fields: { total: amount }, threshold: { label: "Minutos antes de vencer", defaultMinutes: 3 * 1440 } },
+  "quote.expired": { label: "Cotización vencida", module: "cotizaciones", category: "negocio", scope: "empresa", priority: "media", fields: { total: amount }, threshold: { label: "Minutos después de vencer", defaultMinutes: 60 } },
   "payment.created": { label: "Pago recibido", module: "finanzas", category: "negocio", scope: "empresa", priority: "informativa", fields: { monto: amount } },
   "expense.created": { label: "Gasto registrado", module: "finanzas", category: "negocio", scope: "empresa", priority: "informativa", fields: { monto: amount } },
   "charge.overdue": { label: "Cobro atrasado", module: "finanzas", category: "negocio", scope: "empresa", priority: "media", fields: { pendiente: { ...amount, label: "Saldo pendiente" } }, threshold: { label: "Minutos de atraso", defaultMinutes: 480 } },
   "task.assigned": { label: "Tarea asignada", module: "tareas", category: "negocio", scope: "empresa", priority: "media", fields: {} },
+  "task.due_soon": { label: "Tarea por vencer", module: "tareas", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos antes de vencer", defaultMinutes: 1440 } },
   "task.overdue": { label: "Tarea vencida", module: "tareas", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos de atraso", defaultMinutes: 480 } },
   "project.created": { label: "Proyecto nuevo", module: "proyectos", category: "negocio", scope: "empresa", priority: "informativa", fields: {} },
   "project.stage_changed": { label: "Un proyecto cambió de etapa", module: "proyectos", category: "negocio", scope: "empresa", priority: "informativa", fields: { toStageName: { label: "Etapa nueva", type: "text" } } },
+  "project.late": { label: "Proyecto atrasado", module: "proyectos", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos de atraso", defaultMinutes: 480 } },
+  "booking.soon": { label: "Cita próxima", module: "calendario", category: "negocio", scope: "empresa", priority: "alta", fields: {}, threshold: { label: "Minutos antes de la cita", defaultMinutes: 30 } },
   "booking.created": { label: "Cita nueva", module: "calendario", category: "negocio", scope: "empresa", priority: "media", fields: {} },
   "booking.updated": { label: "Cita modificada", module: "calendario", category: "negocio", scope: "empresa", priority: "media", fields: {} },
+  "campaign.finished": { label: "Terminó un envío masivo", module: "marketing", category: "negocio", scope: "empresa", priority: "informativa", fields: {}, threshold: { label: "Minutos después de terminar", defaultMinutes: 1 } },
+  "campaign.failed": { label: "Un envío masivo tuvo errores", module: "marketing", category: "negocio", scope: "empresa", priority: "alta", fields: { failed: { label: "Mensajes con error", type: "number" } }, threshold: { label: "Minutos después de terminar", defaultMinutes: 1 } },
+  "team.joined": { label: "Persona nueva en el equipo", module: "equipo", category: "negocio", scope: "empresa", priority: "media", fields: {}, threshold: { label: "Minutos después del alta", defaultMinutes: 1 } },
   "automation.failed": { label: "Una automatización falló", module: "ia", category: "aplicacion", scope: "empresa", priority: "alta", fields: {} },
   "ai.failed": { label: "La IA no pudo responder", module: "ia", category: "aplicacion", scope: "empresa", priority: "alta", fields: {} },
   "connection.failed": { label: "Falló una conexión", module: "conexiones", category: "aplicacion", scope: "empresa", priority: "alta", fields: { source: { label: "Servicio", type: "text" } } },
@@ -120,6 +132,10 @@ export const recipientsSchema = z
   .refine((value) => value.responsible || value.admins || value.groupIds.length > 0 || value.userIds.length > 0, "Elige al menos un destinatario");
 export type RuleRecipients = z.infer<typeof recipientsSchema>;
 
+/** La campana siempre lo guarda; estos son además de ella. */
+export const RULE_CHANNELS = ["email", "push"] as const;
+export type RuleChannel = (typeof RULE_CHANNELS)[number];
+
 const minutes = (max: number) => z.number().int().min(1).max(max);
 export const ruleSchema = z
   .object({
@@ -134,6 +150,7 @@ export const ruleSchema = z
     priority: z.enum(PRIORITIES),
     recipients: recipientsSchema,
     schedule: scheduleSchema.nullish().transform((value) => value ?? null),
+    channels: z.array(z.enum(RULE_CHANNELS)).max(2).default([...RULE_CHANNELS]),
     cooldownMinutes: z.number().int().min(0).max(10_080).default(30),
     maxPerDay: z.number().int().min(1).max(200).default(20),
     active: z.boolean().default(true),
@@ -160,9 +177,12 @@ export const preferenceSchema = z.object({
   minPriority: z.enum(PRIORITIES),
   mutedModules: z.array(z.enum(Object.keys(MODULES) as [ModuleKey, ...ModuleKey[]])).max(20),
   schedule: scheduleSchema.nullable(),
+  mutedEvents: z.array(z.string().refine(isEventType, "Evento desconocido").transform((value) => value as EventType)).max(200).default([]),
+  /** null = la hora del negocio. */
+  timezone: z.string().max(64).refine((zone) => { try { new Intl.DateTimeFormat("es", { timeZone: zone }); return true; } catch { return false; } }, "Zona horaria desconocida").nullable().default(null),
 });
 export type NotificationPreferences = z.infer<typeof preferenceSchema>;
-export const DEFAULT_PREFERENCES: NotificationPreferences = { minPriority: "informativa", mutedModules: [], schedule: null };
+export const DEFAULT_PREFERENCES: NotificationPreferences = { minPriority: "informativa", mutedModules: [], schedule: null, mutedEvents: [], timezone: null };
 
 /** Grupos que trae el CRM. «Administradores» se llena solo con los roles. */
 export const SYSTEM_GROUPS = {
