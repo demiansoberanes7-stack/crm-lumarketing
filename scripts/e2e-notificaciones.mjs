@@ -270,7 +270,7 @@ try {
 
   const settings = await open("admin", { width: 1280, height: 900 });
   await settings.goto("/settings/notifications");
-  await settings.getByRole("button", { name: "Nueva regla" }).click();
+  await settings.getByRole("button", { name: "Agregar regla" }).click();
   await settings.getByLabel("Nombre").fill("Cotización grande");
   await settings.getByLabel("Evento").selectOption("quote.accepted");
   await settings.getByRole("button", { name: "Agregar condición" }).click();
@@ -285,6 +285,15 @@ try {
   await settings.getByRole("button", { name: "Historial de envíos" }).click();
   await settings.locator("[data-delivery=SENT]").first().waitFor();
   await shot(settings, "historial");
+
+  await settings.getByRole("button", { name: "Correos", exact: true }).click();
+  await settings.locator("#notification-email").fill("avisos@e2e.test");
+  await settings.getByRole("button", { name: "Guardar correos" }).click();
+  await settings.getByText("Guardado.", { exact: true }).waitFor();
+  await settings.reload();
+  await settings.getByRole("button", { name: "Correos", exact: true }).click();
+  check("los correos que reciben avisos quedan guardados", await settings.getByRole("button", { name: "Quitar avisos@e2e.test" }).waitFor().then(() => true, () => false));
+  await shot(settings, "correos");
 
   for (const width of [320, 390]) {
     const phonePage = await open("maria", { width, height: 780 });
