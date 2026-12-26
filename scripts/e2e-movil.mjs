@@ -292,7 +292,8 @@ const walkForm = async (name, first) => {
   const bad = [];
   let steps = 0;
   for (; steps < 60; steps++) {
-    await page.waitForTimeout(60);
+    // El campo se desliza a su lugar junto con el teclado: se mide cuando termina.
+    await page.waitForTimeout(380);
     const state = await page.evaluate(() => {
       const field = document.activeElement;
       const box = field.getBoundingClientRect();

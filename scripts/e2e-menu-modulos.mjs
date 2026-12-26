@@ -77,6 +77,7 @@ try {
   const target = await phoneField.getByRole("button").boundingBox();
   check("cada dato del proveedor se toca cómodo y enseña su lápiz", target.height >= 44 && await phoneField.getByRole("button").locator("svg").isVisible(), target);
   await phoneField.getByRole("button").tap();
+  await page.waitForTimeout(500);
   const middle = await phoneField.locator("input").evaluate((el) => { const box = el.getBoundingClientRect(); return (box.top + box.bottom) / 2 / innerHeight; });
   check("al escribir, el campo queda hacia el centro de lo visible", middle > 0.12 && middle < 0.5, middle);
   await shot("proveedor-editando");
