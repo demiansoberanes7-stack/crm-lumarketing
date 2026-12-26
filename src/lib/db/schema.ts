@@ -5080,7 +5080,7 @@ export const aiUsage = pgTable("ai_usage", {
   elapsedMs: bigint("elapsed_ms", { mode: "number" }).notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.organizationId, t.day, t.source, t.model] })]);
 
-/** Calificación diaria de cada cliente (migración 0172). */
+/** Calificación diaria de cada cliente (migración 0173). */
 export const contactHealth = pgTable("contact_health", {
   contactId: varchar("contact_id", { length: 255 }).notNull().references(() => contact.id, { onDelete: "cascade" }),
   organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
