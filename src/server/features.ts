@@ -2,7 +2,7 @@
  * Funciones nuevas, apagadas por defecto (ADR-001). Una sola variable para no
  * llenar el panel: `FUNCIONES_NUEVAS=todas`, o una lista: `proyectos,salud`.
  */
-export const NEW_FEATURES = ["auditoria", "proyectos", "copiloto", "salud", "reportes"] as const;
+export const NEW_FEATURES = ["auditoria", "proyectos", "copiloto", "salud", "reportes", "fotos"] as const;
 export type NewFeature = (typeof NEW_FEATURES)[number];
 
 export function featureOn(feature: NewFeature): boolean {
