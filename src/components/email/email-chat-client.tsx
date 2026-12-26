@@ -4,6 +4,9 @@ import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Archive,
+  ArchiveRestore,
+  Check,
   ChevronDown,
   ChevronLeft,
   Mail,
@@ -162,6 +165,12 @@ export function EmailMessageCard({
   );
 }
 
+const PickBox = ({ on }: { on: boolean }) => (
+  <span aria-hidden className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded border", on ? "border-foreground bg-foreground text-background" : "border-text-3")}>
+    {on && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+  </span>
+);
+
 /**
  * Buzón de correo con el MISMO diseño de la Bandeja (ConversationList /
  * InboxClient / Composer): mismo header con título y buscador en píldora,
@@ -176,8 +185,13 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
   const [threads, setThreads] = useState<EmailChatThread[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "unread">("all");
-  useTapAway(filter !== "all", () => setFilter("all"));
+  const [filter, setFilter] = useState<"all" | "unread" | "archived">("all");
+  const archivedView = filter === "archived";
+  /** Hilos marcados; `null` = no se está eligiendo. */
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveNote, setArchiveNote] = useState<{ text: string; undoAt?: string } | null>(null);
+  useTapAway(filter === "unread" && !picked, () => setFilter("all"));
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -224,11 +238,16 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
     void loadAccounts();
   }, [loadAccounts]);
 
+  /** Al cambiar de vista, la respuesta de la anterior que llegue tarde se ignora. */
+  const viewRef = useRef("");
   const refetch = useCallback(async (opts?: { silent?: boolean }) => {
     if (!accountId) return;
+    const view = `${accountId}:${archivedView}`;
+    viewRef.current = view;
     if (!opts?.silent) setLoading(true);
     setError(null);
-    const res = await fetch(`/api/email/threads?accountId=${accountId}`, { cache: "no-store" }).catch(() => null);
+    const res = await fetch(`/api/email/threads?accountId=${accountId}${archivedView ? "&archived=1" : ""}`, { cache: "no-store" }).catch(() => null);
+    if (viewRef.current !== view) return;
     if (res?.ok) {
       const data = await res.json().catch(() => ({ threads: [] }));
       setThreads(data.threads ?? []);
@@ -238,7 +257,7 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
       setError("No se pudieron cargar los correos.");
     }
     setLoading(false);
-  }, [accountId]);
+  }, [accountId, archivedView]);
 
   useEffect(() => { void refetch(); }, [refetch]);
 
@@ -306,6 +325,38 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
     markRead(thread);
   }
 
+  async function moveMail(body: { ids?: string[]; all?: true; at?: string }, archived: boolean) {
+    if (!accountId || archiving) return;
+    setArchiving(true);
+    const res = await fetch("/api/email/archive", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ accountId, archived, ...body }),
+    }).catch(() => null);
+    const data = (await res?.json().catch(() => null)) as { count?: number; at?: string; error?: { message?: string } } | null;
+    setArchiving(false);
+    if (!res?.ok) {
+      setArchiveNote({ text: data?.error?.message ?? "No se pudo. Intenta de nuevo." });
+      return;
+    }
+    const count = data?.count ?? 0;
+    setPicked(null);
+    setSelectedId(null);
+    setArchiveNote({
+      text: `${count === 1 ? "1 correo" : `${count} correos`} ${archived ? (count === 1 ? "archivado" : "archivados") : "de vuelta en el buzón"}.`,
+      undoAt: archived && count > 0 ? data?.at : undefined,
+    });
+    await refetch({ silent: true });
+  }
+
+  function togglePick(id: string) {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
   async function sendReply() {
     if (!selected || !replyBody.trim() || !accountId) return;
     setSending(true);
@@ -365,6 +416,14 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
   const visible = filter === "unread" ? searched.filter((t) => t.unread) : searched;
   const unreadThreads = searched.filter((t) => t.unread).length;
   const firstLoad = threads === null;
+  // Solo cuenta lo que se ve: un hilo elegido que el buscador escondió no se archiva a ciegas.
+  const chosen = picked ? visible.filter((t) => picked.has(t.id)) : [];
+  const everything = chosen.length > 0 && chosen.length === visible.length;
+  const bulk = () => {
+    // Sin filtro, «todos» es todo el buzón, también lo que no cupo en la lista.
+    if (everything && filter === "all" && !query.trim()) void moveMail({ all: true }, true);
+    else void moveMail({ ids: chosen.flatMap((t) => t.messages.map((m) => m.id)) }, !archivedView);
+  };
 
   if (accounts.length > 1 && !accountId) {
     return (
@@ -451,11 +510,16 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
             [
               { id: "all", label: "Todas", count: searched.length },
               { id: "unread", label: "No leídas", count: unreadThreads },
+              { id: "archived", label: "Archivados", count: searched.length },
             ] as const
           ).map((f) => (
             <button
               key={f.id}
-              onClick={() => setFilter(f.id)}
+              onClick={() => {
+                if (archivedView !== (f.id === "archived")) { setThreads(null); setSelectedId(null); }
+                setPicked(null);
+                setFilter(f.id);
+              }}
               className={cn(
                 "flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12.5px] font-semibold transition-colors",
                 filter === f.id
@@ -464,20 +528,22 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
               )}
             >
               {f.label}
-              <span
-                className={cn(
-                  "rounded-full px-1.5 text-[11px]",
-                  filter === f.id ? "bg-brand-veil" : "bg-secondary text-text-3"
-                )}
-              >
-                {f.count}
-              </span>
+              {(f.id === "archived") === archivedView && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 text-[11px]",
+                    filter === f.id ? "bg-brand-veil" : "bg-secondary text-text-3"
+                  )}
+                >
+                  {f.count}
+                </span>
+              )}
             </button>
           ))}
           {accounts.length > 1 && (
             <select
               value={accountId ?? ""}
-              onChange={(e) => { setAccountId(e.target.value); setSelectedId(null); }}
+              onChange={(e) => { setAccountId(e.target.value); setSelectedId(null); setPicked(null); setArchiveNote(null); }}
               aria-label="Cuenta de correo"
               className="ml-auto min-h-11 min-w-[110px] max-w-[42%] truncate rounded-full border border-border-strong bg-background px-2 text-[12.5px] font-semibold text-text-2 transition-colors hover:border-text-3"
             >
@@ -496,6 +562,44 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
             <RefreshCw className={cn("h-4 w-4", (syncing || loading) && "animate-spin")} strokeWidth={1.7} />
           </Button>
         </div>
+
+        {(picked || visible.length > 0) && (
+          <div data-mail-bulk className="flex flex-wrap items-center gap-1.5 border-b px-4 py-2">
+            {picked ? (
+              <>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={everything ? true : chosen.length ? "mixed" : false}
+                  onClick={() => setPicked(everything ? new Set() : new Set(visible.map((t) => t.id)))}
+                  className="flex min-h-11 items-center gap-2 text-[13px] font-semibold"
+                >
+                  <PickBox on={everything} />
+                  {chosen.length ? `${chosen.length} de ${visible.length}` : "Todos"}
+                </button>
+                <Button size="sm" className="ml-auto min-h-11" disabled={!chosen.length || archiving} onClick={bulk}>
+                  {archivedView ? <ArchiveRestore className="h-4 w-4" strokeWidth={1.8} /> : <Archive className="h-4 w-4" strokeWidth={1.8} />}
+                  {archivedView ? "Devolver al buzón" : everything ? "Archivar todos" : "Archivar"}
+                </Button>
+                <Button size="sm" variant="ghost" className="min-h-11" onClick={() => setPicked(null)}>Cancelar</Button>
+              </>
+            ) : (
+              <button type="button" onClick={() => { setPicked(new Set()); setArchiveNote(null); }} className="flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-text-2 hover:text-foreground">
+                {archivedView ? <ArchiveRestore className="h-4 w-4" strokeWidth={1.8} /> : <Archive className="h-4 w-4" strokeWidth={1.8} />}
+                {archivedView ? "Elegir para devolver" : "Archivar correos"}
+              </button>
+            )}
+          </div>
+        )}
+
+        {archiveNote && (
+          <p role="status" className="flex items-center justify-between gap-2 border-b px-4 py-1 text-[13px]">
+            {archiveNote.text}
+            {archiveNote.undoAt && (
+              <button type="button" className="min-h-11 shrink-0 font-semibold underline underline-offset-4" onClick={() => void moveMail({ at: archiveNote.undoAt }, false)}>Deshacer</button>
+            )}
+          </p>
+        )}
 
         {syncError && (
           <p role="alert" className="border-b px-4 py-2.5 text-xs text-danger-text">
@@ -522,10 +626,10 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
           ) : list.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
               <p className="font-serif text-[21px] italic leading-tight text-foreground">
-                Sin correos todavía
+                {archivedView ? "No has archivado correos" : "Sin correos todavía"}
               </p>
               <p className="text-xs text-text-3">
-                Los mensajes que lleguen a tu buzón aparecerán aquí en tiempo real.
+                {archivedView ? "Lo que archives se guarda aquí y puedes devolverlo cuando quieras." : "Los mensajes que lleguen a tu buzón aparecerán aquí en tiempo real."}
               </p>
             </div>
           ) : visible.length === 0 ? (
@@ -546,17 +650,18 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
                       <span className="absolute inset-y-0 left-0 w-[3px] bg-brand" />
                     )}
                     <button
-                      onClick={() => select(t)}
+                      onClick={() => (picked ? togglePick(t.id) : select(t))}
+                      {...(picked ? { role: "checkbox", "aria-checked": picked.has(t.id) } : {})}
                       className={cn(
                         "flex w-full items-start gap-[11px] px-4 py-[var(--row-py)] text-left transition-colors",
                         active ? "bg-[var(--bg-active)]" : "hover:bg-subtle"
                       )}
                     >
-                      <ContactAvatar
+                      {picked ? <span className="flex h-10 w-10 shrink-0 items-center justify-center"><PickBox on={picked.has(t.id)} /></span> : <ContactAvatar
                         name={t.participant.name}
                         seed={t.participant.email}
                         size="lg"
-                      />
+                      />}
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
                           <span

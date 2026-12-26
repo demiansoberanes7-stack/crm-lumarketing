@@ -68,7 +68,7 @@ export function EmailSettings() {
     setBusy(true);
     const result = await request<{ sent: number }>(URL, "POST");
     setBusy(false);
-    setMessage(result.ok ? { ok: true, text: `Prueba enviada a ${result.data.sent === 1 ? "1 correo" : `${result.data.sent} correos`}. Revisa también la carpeta de no deseados.` } : { ok: false, text: result.message });
+    setMessage(result.ok ? { ok: true, text: `Prueba enviada a ${result.data.sent === 1 ? "1 correo" : `${result.data.sent} correos`}. Si cayó en no deseados, márcalo como «No es spam» y agrega el remitente a tus contactos.` } : { ok: false, text: result.message });
   }
 
   const changed = JSON.stringify(data) !== saved || Boolean(draft.trim());

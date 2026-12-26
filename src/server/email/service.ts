@@ -4,7 +4,7 @@
  * nodemailer para enviar, imapflow para recibir, mailparser para parsear.
  * Cuentas por organización, inbox unificado, threading, match contactos.
  */
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -147,6 +147,13 @@ export async function deleteEmailAccount(organizationId: string, accountId: stri
     );
 }
 
+/** Fecha que trae el correo. Una futura (reloj mal puesto o a propósito) lo dejaría siempre arriba. */
+export function mailDate(value: Date | string | null | undefined, now = new Date()): Date | null {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime()) || date.getTime() <= 0) return null;
+  return date > now ? now : date;
+}
+
 /** Sincronizar inbox de una cuenta (fetch IMAP) */
 export async function syncInbox(organizationId: string, accountId: string): Promise<number> {
   const creds = await getEmailAccountCredentials(organizationId, accountId);
@@ -172,17 +179,28 @@ export async function syncInbox(organizationId: string, accountId: string): Prom
       // source de los 500 correos en cada barrido es inútil si ya están en BD.
       const unknown: Array<{ seq: number; uid: number }> = [];
       const seenIds = new Set<string>();
+      const known = new Map((await db
+        .select({ id: schema.emailMessage.id, messageId: schema.emailMessage.messageId, createdAt: schema.emailMessage.createdAt, direction: schema.emailMessage.direction })
+        .from(schema.emailMessage)
+        .where(scoped(schema.emailMessage.organizationId, organizationId, eq(schema.emailMessage.accountId, accountId)))).map((row) => [row.messageId, row]));
+      const wrongDate: { id: string; date: Date }[] = [];
       for await (const msg of client.fetch("1:*", { envelope: true, uid: true })) {
         const messageId = msg.envelope?.messageId ?? `${msg.uid}@${accountId}`;
         if (seenIds.has(messageId)) continue;
         seenIds.add(messageId);
-        const [existing] = await db
-          .select({ id: schema.emailMessage.id })
-          .from(schema.emailMessage)
-          .where(scoped(schema.emailMessage.organizationId, organizationId, eq(schema.emailMessage.accountId, accountId), eq(schema.emailMessage.messageId, messageId)))
-          .limit(1);
+        const existing = known.get(messageId);
         if (!existing) unknown.push({ seq: msg.seq, uid: msg.uid });
+        else if (existing.direction === "inbound") {
+          // Antes se guardaba la hora de la descarga: todo el buzón decía lo mismo.
+          const date = mailDate(msg.envelope?.date);
+          if (date && Math.abs(date.getTime() - existing.createdAt.getTime()) > 60_000) wrongDate.push({ id: existing.id, date });
+        }
         if (unknown.length >= MAX_SYNC) break;
+      }
+
+      for (const { id, date } of wrongDate) {
+        await db.update(schema.emailMessage).set({ createdAt: date })
+          .where(scoped(schema.emailMessage.organizationId, organizationId, eq(schema.emailMessage.id, id)));
       }
 
       // Paso 2: el cuerpo solo de los que faltan.
@@ -212,6 +230,7 @@ export async function syncInbox(organizationId: string, accountId: string): Prom
             direction: "inbound",
             contactId,
             seen: false,
+            createdAt: mailDate(parsed.date) ?? mailDate(msg.envelope?.date) ?? new Date(),
           }).onConflictDoNothing();
 
           synced++;
@@ -347,6 +366,38 @@ export async function listMessages(
     .orderBy(desc(schema.emailMessage.createdAt))
     .limit(opts?.limit ?? 50)
     .offset(opts?.offset ?? 0);
+}
+
+/**
+ * Buzón o archivados. Si alguien contesta una conversación archivada, vuelve al
+ * buzón con sus correos anteriores; y no se repite en archivados.
+ */
+export async function listInbox(organizationId: string, accountId: string, opts: { limit: number; archived: boolean }) {
+  const m = schema.emailMessage;
+  const own = (extra: Parameters<typeof and>[0]) => scoped(m.organizationId, organizationId, and(eq(m.accountId, accountId), extra));
+  const rows = await getDb().select().from(m).where(own(opts.archived ? isNotNull(m.archivedAt) : isNull(m.archivedAt))).orderBy(desc(m.createdAt)).limit(opts.limit);
+  const keys = [...new Set(rows.flatMap((row) => [row.messageId, row.threadId]).filter((key): key is string => Boolean(key)))];
+  if (keys.length === 0) return rows;
+  const related = await getDb().select().from(m)
+    .where(own(and(opts.archived ? isNull(m.archivedAt) : isNotNull(m.archivedAt), or(inArray(m.messageId, keys), inArray(m.threadId, keys))))).limit(opts.limit);
+  if (!opts.archived) return [...rows, ...related];
+  const live = new Set(related.flatMap((row) => [row.messageId, row.threadId]).filter(Boolean));
+  return rows.filter((row) => !live.has(row.messageId) && !(row.threadId && live.has(row.threadId)));
+}
+
+/** Archiva o devuelve correos. `at` identifica lo archivado de una vez, para deshacerlo completo. */
+export async function archiveMessages(organizationId: string, accountId: string, input: { archived: boolean; ids?: string[]; at?: Date }) {
+  const m = schema.emailMessage;
+  const at = new Date();
+  const rows = await getDb().update(m).set({ archivedAt: input.archived ? at : null })
+    .where(scoped(m.organizationId, organizationId, and(
+      eq(m.accountId, accountId),
+      input.archived ? isNull(m.archivedAt) : isNotNull(m.archivedAt),
+      input.ids ? inArray(m.id, input.ids) : undefined,
+      input.at ? eq(m.archivedAt, input.at) : undefined
+    )))
+    .returning({ id: m.id });
+  return { count: rows.length, at: at.toISOString() };
 }
 
 /** Obtener un mensaje */

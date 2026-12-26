@@ -36,12 +36,26 @@ describe("avisos por correo", () => {
     expect(await emailWanted("org", "baja")).toBe(false);
   });
 
-  it("manda un solo correo, con los destinatarios ocultos entre sí", async () => {
+  it("manda un correo a cada persona, dirigido a ella y sin mostrar a los demás", async () => {
     await saveEmailConfig("org", config);
     expect(await sendNotificationEmail(notice)).toBeUndefined();
-    expect(sendMail).toHaveBeenCalledTimes(1);
-    expect(sendMail.mock.calls[0]![0]).toMatchObject({ to: "ventas@e2e.test", bcc: config.recipients, subject: "Pago recibido" });
-    expect(sendMail.mock.calls[0]![0].text).toContain("https://crm.test/balance");
+    const mails = sendMail.mock.calls.map(([mail]) => mail);
+    expect(mails.map((mail) => mail.to)).toEqual(config.recipients);
+    for (const mail of mails) {
+      expect(mail).toMatchObject({ subject: "Pago recibido", from: { name: "CRM", address: "ventas@e2e.test" } });
+      expect(mail.bcc ?? mail.cc).toBeUndefined();
+      expect(mail.text).toContain("https://crm.test/balance");
+    }
+  });
+
+  it("si falla uno, el reintento solo va a quien le faltó", async () => {
+    await saveEmailConfig("org", config);
+    const pending = { ...(notice as object), id: "ntf_1" } as never;
+    sendMail.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("buzón lleno"));
+    await expect(sendNotificationEmail(pending)).rejects.toThrow("buzón lleno");
+    sendMail.mockReset();
+    await sendNotificationEmail(pending);
+    expect(sendMail.mock.calls.map(([mail]) => mail.to)).toEqual(["b@e2e.test"]);
   });
 
   it("si se apagó antes de salir, no se envía y dice por qué", async () => {

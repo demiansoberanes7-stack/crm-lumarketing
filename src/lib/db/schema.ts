@@ -2856,6 +2856,8 @@ export const emailMessage = pgTable(
     ),
     campaignId: varchar("campaign_id", { length: 255 }),
     seen: boolean("seen").notNull().default(false),
+    /** Apartado del buzón del CRM (migración 0172). No toca el servidor de correo. */
+    archivedAt: timestamp("archived_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
