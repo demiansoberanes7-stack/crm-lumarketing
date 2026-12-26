@@ -8,7 +8,9 @@ import { nextAllowed } from "@/lib/notifications/schedule";
 import { getBusinessSettings } from "@/server/business-settings";
 import { ensureNotificationDefaults } from "./defaults";
 import { eventData } from "./events";
+import { DEFAULT_PUSH, pushPreferenceSchema, wantsPush } from "@/lib/notifications/push";
 import { emailWanted } from "./email";
+import { pushEnabled } from "./push";
 import { resolveRecipients } from "./recipients";
 import { composeTitle, loadSubject, type Subject } from "./subjects";
 
@@ -39,21 +41,21 @@ export function matches(conditions: RuleCondition[], match: "all" | "any", data:
 }
 
 /** Primer momento que respeta el horario de la regla y el de la persona. */
-export function deliverAt(now: Date, timeZone: string, rule: NotificationSchedule | null, person: NotificationSchedule | null): Date {
+export function deliverAt(now: Date, timeZone: string, rule: NotificationSchedule | null, person: NotificationSchedule | null, personZone = timeZone): Date {
   let at = now;
   for (let step = 0; step < 14; step++) {
-    const next = nextAllowed(person, nextAllowed(rule, at, timeZone), timeZone);
+    const next = nextAllowed(person, nextAllowed(rule, at, timeZone), personZone);
     if (next.getTime() === at.getTime()) return at;
     at = next;
   }
   // Horarios que nunca coinciden: manda el de la persona.
-  return nextAllowed(person, now, timeZone);
+  return nextAllowed(person, now, personZone);
 }
 
 /** Lo que cada persona silenció. Una crítica nunca se silencia. */
-export function wants(preferences: NotificationPreferences, module: string, priority: Priority): boolean {
+export function wants(preferences: NotificationPreferences, module: string, priority: Priority, event = ""): boolean {
   if (priority === "critica") return true;
-  return priorityRank(priority) >= priorityRank(preferences.minPriority) && !(preferences.mutedModules as string[]).includes(module);
+  return priorityRank(priority) >= priorityRank(preferences.minPriority) && !(preferences.mutedModules as string[]).includes(module) && !(preferences.mutedEvents as string[]).includes(event);
 }
 
 function bodyFor(rule: RuleRow, subject: Subject, repeated: number): string | null {
@@ -118,11 +120,14 @@ async function applyRule(tx: Tx, rule: RuleRow, event: EventRow & { type: EventT
     getBusinessSettings(organizationId),
   ]);
 
+  const withPush = new Set(!pushEnabled() ? [] : (await tx.selectDistinct({ userId: schema.pushDevice.userId }).from(schema.pushDevice)
+    .where(scoped(schema.pushDevice.organizationId, organizationId, inArray(schema.pushDevice.userId, userIds), eq(schema.pushDevice.status, "activa")))).map((row) => row.userId));
+
   let sent = 0;
   let first: string | null = null;
   for (const userId of userIds) {
     const preferences = (stored.find((row) => row.userId === userId) ?? DEFAULT_PREFERENCES) as NotificationPreferences;
-    if (!wants(preferences, definition.module, rule.priority)) continue;
+    if (!wants(preferences, definition.module, rule.priority, event.type)) continue;
     if ((today.find((row) => row.userId === userId)?.total ?? 0) >= rule.maxPerDay) continue;
     const id = newId("notification");
     const [created] = await tx.insert(schema.notification).values({
@@ -135,15 +140,23 @@ async function applyRule(tx: Tx, rule: RuleRow, event: EventRow & { type: EventT
     if (!created) continue;
     await tx.insert(schema.notificationDelivery).values({
       id: newId("notificationDelivery"), organizationId, notificationId: id, channel: "crm",
-      nextAttemptAt: rule.priority === "critica" ? now : deliverAt(now, timezone, rule.schedule, preferences.schedule),
+      nextAttemptAt: rule.priority === "critica" ? now : deliverAt(now, timezone, rule.schedule, preferences.schedule, preferences.timezone ?? undefined),
       createdAt: now,
     });
+    const push = pushPreferenceSchema.safeParse((preferences as { push?: unknown }).push).data ?? DEFAULT_PUSH;
+    if (withPush.has(userId) && rule.channels.includes("push") && wantsPush(push, event.type, rule.priority)) {
+      await tx.insert(schema.notificationDelivery).values({
+        id: newId("notificationDelivery"), organizationId, notificationId: id, channel: "push",
+        nextAttemptAt: rule.priority === "critica" && push.urgentAnytime ? now : deliverAt(now, timezone, rule.priority === "critica" ? null : rule.schedule, preferences.schedule, preferences.timezone ?? undefined),
+        createdAt: now,
+      });
+    }
     sent++;
     first ??= id;
   }
   // Los correos son una lista fija del negocio, no personas del equipo: sale uno
   // por aviso, colgado de la primera notificación, aunque lo reciban varios.
-  if (first && await emailWanted(organizationId, rule.priority)) {
+  if (first && rule.channels.includes("email") && await emailWanted(organizationId, rule.priority)) {
     await tx.insert(schema.notificationDelivery).values({
       id: newId("notificationDelivery"), organizationId, notificationId: first, channel: "email",
       nextAttemptAt: rule.priority === "critica" ? now : deliverAt(now, timezone, rule.schedule, null),

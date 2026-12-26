@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/auth/session";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { pushEnabled } from "@/server/notifications/push";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
 import { notificationsEnabled } from "@/server/notifications/flag";
 
@@ -10,5 +11,5 @@ export default async function Page() {
   if (!notificationsEnabled()) notFound();
   const session = await requireSession();
   if (!canManageTeam(session.role)) notFound();
-  return <NotificationSettings />;
+  return <NotificationSettings push={pushEnabled()} />;
 }

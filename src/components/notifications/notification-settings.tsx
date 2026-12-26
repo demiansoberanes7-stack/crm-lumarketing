@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DELIVERY_STATUS_LABELS, MODULES, eventDefinition, type DeliveryStatus, type EventType, type ModuleKey, type Priority, type RuleInput, type Scope } from "@/lib/notifications/catalog";
 import { request, when } from "./api";
+import { DevicesAdmin } from "./devices-admin";
 import { EmailSettings } from "./email-settings";
 import { Check, Field, selectClass, Tabs } from "./fields";
 import { PriorityBadge } from "./notification-row";
@@ -19,8 +20,8 @@ export type Group = { id: string; name: string; systemKey: string | null; userId
 export type TeamPerson = { userId: string; name: string; role: string };
 export type Overview = { rules: Rule[]; groups: Group[]; team: TeamPerson[]; scopes: Scope[] };
 
-export function NotificationSettings() {
-  const [tab, setTab] = useState<"reglas" | "correos" | "grupos" | "historial">("reglas");
+export function NotificationSettings({ push = false }: { push?: boolean }) {
+  const [tab, setTab] = useState<"reglas" | "correos" | "dispositivos" | "grupos" | "historial">("reglas");
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState("");
 
@@ -34,13 +35,14 @@ export function NotificationSettings() {
   return (
     <div className="max-w-3xl space-y-5">
       <header>
-        <h2 className="text-xl font-semibold">Notificaciones</h2>
+        <h2 className="text-xl font-semibold">Centro de notificaciones</h2>
         <p className="text-sm text-text-2">Decide qué avisa el CRM, a quién y cuándo.</p>
       </header>
-      <Tabs label="Sección" tabs={{ reglas: "Reglas", correos: "Correos", grupos: "Grupos", historial: "Historial de envíos" }} active={tab} onChange={setTab} />
+      <Tabs label="Sección" tabs={{ reglas: "Reglas", correos: "Correos", ...(push ? { dispositivos: "Dispositivos" } : {}), grupos: "Grupos", historial: "Historial de envíos" } as Record<typeof tab, string>} active={tab} onChange={setTab} />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {tab === "reglas" && <Rules overview={overview} reload={load} />}
       {tab === "correos" && <EmailSettings />}
+      {tab === "dispositivos" && <DevicesAdmin />}
       {tab === "grupos" && <Groups overview={overview} reload={load} />}
       {tab === "historial" && <History />}
     </div>

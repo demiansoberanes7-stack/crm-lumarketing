@@ -9,6 +9,7 @@ import { cn, initials } from "@/lib/utils";
 import { BusinessLogo } from "@/components/business-logo";
 import { signOut } from "@/lib/auth/client";
 import { pendingWrites, wipeDevice } from "@/lib/device-cache";
+import { forgetThisDevice } from "@/lib/push-client";
 import {
   isNavActive,
   navSectionsFor,
@@ -267,6 +268,7 @@ export function AppNav({
       tone: unsaved > 0 ? "danger" : "default",
     });
     if (!accepted) return;
+    await forgetThisDevice().catch(() => undefined);
     const result = await signOut().catch(() => null);
     // Las copias se borran aunque el servidor no conteste.
     await wipeDevice();

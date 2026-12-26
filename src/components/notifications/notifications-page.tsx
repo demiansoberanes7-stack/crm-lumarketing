@@ -8,24 +8,27 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NOTIFICATION_SIGNAL } from "@/components/use-unread-count";
-import { MODULES, PRIORITIES, PRIORITY_LABELS, type NotificationPreferences } from "@/lib/notifications/catalog";
+import { EVENT_TYPES, EVENTS, MODULES, PRIORITIES, PRIORITY_LABELS, type EventType, type NotificationPreferences } from "@/lib/notifications/catalog";
+import type { PushPreferences } from "@/lib/notifications/push";
+import { cn } from "@/lib/utils";
 import { request, type NotificationItem } from "./api";
 import { Check, Field, ScheduleField, selectClass, Tabs } from "./fields";
+import { MyDevices } from "./my-devices";
 import { NotificationRow } from "./notification-row";
 
 const PAGE_SIZE = 30;
 type Page = { notifications: NotificationItem[]; hasMore: boolean; unread: number };
 
-export function NotificationsPage({ admin }: { admin: boolean }) {
-  const [tab, setTab] = useState<"avisos" | "preferencias">("avisos");
+export function NotificationsPage({ admin, push = false }: { admin: boolean; push?: boolean }) {
+  const [tab, setTab] = useState<"avisos" | "dispositivos" | "preferencias">("avisos");
   return (
     <div className="flex h-full flex-col">
       <PageHeader module="Sistema" title="Notificaciones" description="Lo que necesita tu atención en el CRM."
         actions={admin ? <Link href="/settings/notifications" className="inline-flex min-h-10 items-center rounded-lg border border-border-strong px-3 text-sm font-semibold hover:border-foreground">Reglas y grupos</Link> : undefined} />
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mx-auto max-w-3xl space-y-4">
-          <Tabs label="Sección" tabs={{ avisos: "Mis avisos", preferencias: "Mis preferencias" }} active={tab} onChange={setTab} />
-          {tab === "avisos" ? <NotificationList /> : <Preferences />}
+          <Tabs label="Sección" tabs={{ avisos: "Mis avisos", ...(push ? { dispositivos: "Mis dispositivos" } : {}), preferencias: "Mis preferencias" } as Record<typeof tab, string>} active={tab} onChange={setTab} />
+          {tab === "avisos" ? <NotificationList /> : tab === "dispositivos" ? <MyDevices /> : <Preferences />}
         </div>
       </div>
     </div>
@@ -125,25 +128,39 @@ function NotificationList() {
   );
 }
 
+type Level = "todo" | "campana" | "nada";
+/** Las de México y Estados Unidos, más la del aparato y la ya elegida. */
+const zones = (chosen: string | null) => [...new Set([
+  "America/Tijuana", "America/Hermosillo", "America/Mazatlan", "America/Mexico_City", "America/Cancun", "America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York",
+  Intl.DateTimeFormat().resolvedOptions().timeZone, ...(chosen ? [chosen] : []),
+])];
+
 function Preferences() {
   const [value, setValue] = useState<NotificationPreferences | null>(null);
+  const [push, setPush] = useState<PushPreferences | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    const result = await request<{ preferences: NotificationPreferences }>("/api/notifications/preferences");
-    if (result.ok) { setValue(result.data.preferences); setError(""); } else setError(result.message);
+    const result = await request<{ preferences: NotificationPreferences; push: PushPreferences | null }>("/api/notifications/preferences");
+    if (result.ok) { setValue(result.data.preferences); setPush(result.data.push); setError(""); } else setError(result.message);
   }, []);
   useEffect(() => { void load(); }, [load]);
 
   if (!value) return error ? <LoadError message={error} onRetry={() => void load()} /> : <p className="text-sm text-text-2">Cargando…</p>;
   const change = (next: Partial<NotificationPreferences>) => { setValue({ ...value, ...next }); setSaved(false); };
+  const changePush = (next: Partial<PushPreferences>) => { setPush((current) => current && { ...current, ...next }); setSaved(false); };
+  const level = (type: EventType): Level => value.mutedEvents.includes(type) ? "nada" : push?.mutedEvents.includes(type) ? "campana" : "todo";
+  const setLevel = (type: EventType, next: Level) => {
+    change({ mutedEvents: [...value.mutedEvents.filter((item) => item !== type), ...(next === "nada" ? [type] : [])] });
+    if (push) changePush({ mutedEvents: [...push.mutedEvents.filter((item) => item !== type), ...(next === "campana" ? [type] : [])] });
+  };
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setSaving(true);
-    const result = await request("/api/notifications/preferences", "PUT", value);
+    const result = await request("/api/notifications/preferences", "PUT", { ...value, ...(push ? { push } : {}) });
     setSaving(false);
     setError(result.ok ? "" : result.message);
     setSaved(result.ok);
@@ -159,17 +176,55 @@ function Preferences() {
       <Field id="pref-schedule" label="Cuándo quiero recibirlas" hint="Fuera de ese horario los avisos se guardan y llegan al empezar el siguiente.">
         <ScheduleField id="pref-schedule" value={value.schedule} onChange={(schedule) => change({ schedule })} always="A cualquier hora" limited="Solo en un horario" />
       </Field>
-      <fieldset>
-        <legend className="text-sm font-medium">Módulos de los que quiero avisos</legend>
-        <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
-          {(Object.keys(MODULES) as (keyof typeof MODULES)[]).map((key) => (
-            <Check key={key} checked={!value.mutedModules.includes(key)}
-              onChange={(on) => change({ mutedModules: on ? value.mutedModules.filter((item) => item !== key) : [...value.mutedModules, key] })}>
-              {MODULES[key]}
-            </Check>
-          ))}
+      {push && (
+        <fieldset className="space-y-1 rounded-lg border p-3">
+          <legend className="px-1 text-sm font-medium">En mis dispositivos</legend>
+          <Check checked={push.mobile} onChange={(mobile) => changePush({ mobile })}>Celular y tableta</Check>
+          <Check checked={push.desktop} onChange={(desktop) => changePush({ desktop })}>Computadora</Check>
+          <Check checked={push.urgentAnytime} onChange={(urgentAnytime) => changePush({ urgentAnytime })}>Lo crítico puede sonar fuera de mi horario</Check>
+          <Field id="push-priority" label="Que suene a partir de esta prioridad">
+            <select id="push-priority" className={selectClass} value={push.minPriority} onChange={(event) => changePush({ minPriority: event.target.value as PushPreferences["minPriority"] })}>
+              {PRIORITIES.map((key) => <option key={key} value={key}>{key === "informativa" ? "Todas" : `${PRIORITY_LABELS[key]}${key === "critica" ? "" : " o más"}`}</option>)}
+            </select>
+          </Field>
+        </fieldset>
+      )}
+      <Field id="pref-zone" label="Mi zona horaria" hint="Para respetar mi horario cuando estoy en otra ciudad.">
+        <select id="pref-zone" className={selectClass} value={value.timezone ?? ""} onChange={(event) => change({ timezone: event.target.value || null })}>
+          <option value="">La del negocio</option>
+          {zones(value.timezone).map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, " ").replace("America/", "")}</option>)}
+        </select>
+      </Field>
+      <section aria-labelledby="pref-events">
+        <h3 id="pref-events" className="text-sm font-medium">Qué quiero saber</h3>
+        <div className="mt-1 divide-y rounded-lg border">
+          {(Object.keys(MODULES) as (keyof typeof MODULES)[]).map((key) => {
+            const on = !value.mutedModules.includes(key);
+            const events = EVENT_TYPES.filter((type) => EVENTS[type].module === key);
+            const custom = events.filter((type) => level(type) !== "todo").length;
+            return (
+              <div key={key} className="px-3">
+                <Check checked={on} onChange={(next) => change({ mutedModules: next ? value.mutedModules.filter((item) => item !== key) : [...value.mutedModules, key] })}>{MODULES[key]}</Check>
+                {on && (
+                  <details>
+                    <summary className="flex min-h-11 cursor-pointer items-center text-sm text-text-2">Elegir uno por uno{custom > 0 && ` (${custom} ${custom === 1 ? "ajustado" : "ajustados"})`}</summary>
+                    <ul className="space-y-2 pb-3">{events.map((type) => (
+                      <li key={type} className="grid gap-1 sm:grid-cols-[1fr_13rem] sm:items-center">
+                        <label htmlFor={`event-${type}`} className="text-sm">{EVENTS[type].label}</label>
+                        <select id={`event-${type}`} className={cn(selectClass, "min-h-11")} value={level(type)} onChange={(event) => setLevel(type, event.target.value as Level)}>
+                          <option value="todo">{push ? "Campana y dispositivos" : "Avisarme"}</option>
+                          {push && <option value="campana">Solo la campana</option>}
+                          <option value="nada">No avisarme</option>
+                        </select>
+                      </li>
+                    ))}</ul>
+                  </details>
+                )}
+              </div>
+            );
+          })}
         </div>
-      </fieldset>
+      </section>
       <p className="text-sm text-text-2">Los avisos críticos siempre llegan, aunque silencies el módulo o estés fuera de horario.</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex items-center gap-3">

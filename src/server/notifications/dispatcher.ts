@@ -3,12 +3,13 @@ import { getDb, schema } from "@/lib/db";
 import { publish } from "@/server/events/bus";
 import { sendNotificationEmail } from "./email";
 import { eventBackoff, MAX_ATTEMPTS } from "./engine";
+import { sendPushNotification } from "./push";
 import { stillAllowed } from "./recipients";
 import { loadSubject } from "./subjects";
 
 type NotificationRow = typeof schema.notification.$inferSelect;
 
-/** Un canal de entrega: la campana del CRM o los correos que eligió administración. */
+/** Un canal de entrega: la campana del CRM, los correos que eligió administración o el celular de la persona. */
 export interface DeliveryProvider {
   /** Un texto = no se envió a propósito y por qué. */
   send(notification: NotificationRow, now: Date): Promise<string | void>;
@@ -21,7 +22,8 @@ const crm: DeliveryProvider = {
   },
 };
 const email: DeliveryProvider = { send: sendNotificationEmail };
-const PROVIDERS: Record<string, DeliveryProvider> = { crm, email };
+const push: DeliveryProvider = { send: sendPushNotification };
+const PROVIDERS: Record<string, DeliveryProvider> = { crm, email, push };
 
 const LEASE_MS = 2 * 60_000;
 const BATCH = 50;

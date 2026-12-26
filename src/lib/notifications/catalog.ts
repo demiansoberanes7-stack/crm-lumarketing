@@ -119,6 +119,10 @@ export const recipientsSchema = z
   .refine((value) => value.responsible || value.admins || value.groupIds.length > 0 || value.userIds.length > 0, "Elige al menos un destinatario");
 export type RuleRecipients = z.infer<typeof recipientsSchema>;
 
+/** La campana siempre lo guarda; estos son además de ella. */
+export const RULE_CHANNELS = ["email", "push"] as const;
+export type RuleChannel = (typeof RULE_CHANNELS)[number];
+
 const minutes = (max: number) => z.number().int().min(1).max(max);
 export const ruleSchema = z
   .object({
@@ -133,6 +137,7 @@ export const ruleSchema = z
     priority: z.enum(PRIORITIES),
     recipients: recipientsSchema,
     schedule: scheduleSchema.nullish().transform((value) => value ?? null),
+    channels: z.array(z.enum(RULE_CHANNELS)).max(2).default([...RULE_CHANNELS]),
     cooldownMinutes: z.number().int().min(0).max(10_080).default(30),
     maxPerDay: z.number().int().min(1).max(200).default(20),
     active: z.boolean().default(true),
@@ -159,9 +164,12 @@ export const preferenceSchema = z.object({
   minPriority: z.enum(PRIORITIES),
   mutedModules: z.array(z.enum(Object.keys(MODULES) as [ModuleKey, ...ModuleKey[]])).max(20),
   schedule: scheduleSchema.nullable(),
+  mutedEvents: z.array(z.string().refine(isEventType, "Evento desconocido").transform((value) => value as EventType)).max(200).default([]),
+  /** null = la hora del negocio. */
+  timezone: z.string().max(64).refine((zone) => { try { new Intl.DateTimeFormat("es", { timeZone: zone }); return true; } catch { return false; } }, "Zona horaria desconocida").nullable().default(null),
 });
 export type NotificationPreferences = z.infer<typeof preferenceSchema>;
-export const DEFAULT_PREFERENCES: NotificationPreferences = { minPriority: "informativa", mutedModules: [], schedule: null };
+export const DEFAULT_PREFERENCES: NotificationPreferences = { minPriority: "informativa", mutedModules: [], schedule: null, mutedEvents: [], timezone: null };
 
 /** Grupos que trae el CRM. «Administradores» se llena solo con los roles. */
 export const SYSTEM_GROUPS = {
