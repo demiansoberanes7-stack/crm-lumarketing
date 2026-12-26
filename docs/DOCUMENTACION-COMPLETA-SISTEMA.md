@@ -1,5 +1,8 @@
 # DOCUMENTACION COMPLETA DEL SISTEMA Zorro Tech
 
+> **Documento histórico.** Lo vigente está en el [manual del sistema](MANUAL.md), la
+> [referencia técnica](REFERENCIA.md) y [bugs y estado](BUGS.md).
+
 ---
 
 **Version:** 1.8.0  

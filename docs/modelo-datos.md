@@ -1,5 +1,8 @@
 # Modelo de datos — Zorro Tech
 
+> **Documento histórico.** Lo vigente está en el [manual del sistema](MANUAL.md), la
+> [referencia técnica](REFERENCIA.md) y [bugs y estado](BUGS.md).
+
 > Mapa del esquema **real** (PostgreSQL + Drizzle) al commit base `5ce91e2`.
 > Fuente: `src/lib/db/schema.ts` (2 749 líneas) y las 68 migraciones en `drizzle/`.
 > Convenciones: IDs de texto con prefijo (`src/lib/db/ids.ts`), dinero en **centavos enteros**

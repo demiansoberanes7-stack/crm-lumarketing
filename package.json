@@ -38,6 +38,7 @@
     "plugin:build:wordpress-connect": "node scripts/build-wordpress-connect-plugin.mjs",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
+    "docs:referencia": "node scripts/generar-referencia.mjs",
     "db:guard": "node scripts/check-migrations.mjs",
     "db:migrate": "drizzle-kit migrate",
     "backup:run": "esbuild scripts/backup-runner.ts --bundle --platform=node --format=esm --outfile=.tmp-backup-runner.mjs --alias:@=./src --packages=external --log-level=warning && node .tmp-backup-runner.mjs",
