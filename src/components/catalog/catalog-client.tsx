@@ -53,6 +53,7 @@ import { ModuleSearch } from "@/components/module-search";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import { cn } from "@/lib/utils";
 import { InventoryInspector } from "@/components/catalog/inventory-inspector";
+import { patchRecord } from "@/components/ui/inline-field";
 import { DownloadMenu } from "@/components/catalog/download-menu";
 import { FlyerDialog } from "@/components/catalog/flyer-dialog";
 import { ShareInventory } from "@/components/catalog/share-inventory";
@@ -849,6 +850,17 @@ export function CatalogClient({
     await refetch();
   }
 
+  /** Un dato corregido en la ficha. Si mientras tanto se abrió otra, esa no se toca. */
+  async function guardarDato(product: Product, patch: Record<string, unknown>) {
+    await patchRecord(`/api/catalog/${product.id}`, patch);
+    setSelectedProduct((current) => current?.id === product.id ? {
+      ...current,
+      ...patch,
+      ...("price" in patch || "commissionRateBps" in patch ? { commissionAmountCents: null } : {}),
+    } : current);
+    await refetch();
+  }
+
   function selectProduct(product: Product) {
     setInspectorError("");
     setSelectedProduct(product);
@@ -1268,6 +1280,7 @@ export function CatalogClient({
       </div>
 
       <InventoryInspector
+        key={selectedProduct?.id ?? "none"}
         product={selectedProduct}
         open={Boolean(selectedProduct)}
         onClose={() => setSelectedProduct(null)}
@@ -1279,6 +1292,7 @@ export function CatalogClient({
         members={members}
         isAdmin={isAdmin}
         error={inspectorError}
+        onSave={async (patch) => { if (selectedProduct) await guardarDato(selectedProduct, patch); }}
         onAdvisorChange={(userId) => { if (selectedProduct) void cambiarAsesor(selectedProduct, userId); }}
         onStatusChange={(status) => {
           if (!selectedProduct) return;

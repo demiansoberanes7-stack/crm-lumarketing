@@ -59,4 +59,5 @@ al servidor saturado.
   abren el contexto con `serviceWorkers: "block"`.
 - `next dev` no la enciende. Se prueba sobre `next build` + `next start` con
   `pnpm test:e2e:caida`.
-- `DEVICE_CACHE=off` la retira y borra las copias en la siguiente visita.
+- Viene apagada. `DEVICE_CACHE=on` la enciende; al quitarla se retira y se borran
+  las copias en la siguiente visita. Al visitar otra instancia tampoco se guarda.

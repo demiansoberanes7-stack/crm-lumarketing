@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { confirmAction } from "@/components/ui/confirm";
+import { ACCESS_LOG_DAYS } from "@/lib/admin-operations";
 import { AdminBackupsPanel } from "@/components/settings/admin-backups-panel";
 
 type OrganizationOption = { id: string; name: string };
@@ -18,7 +20,6 @@ type Snapshot = {
   pendingJobs: PendingJob[];
   failedWebhooks: FailedWebhook[];
   activities: Activity[];
-  unsupportedOperations: Array<{ key: string; reason: string }>;
 };
 
 const PROVIDERS = [
@@ -47,6 +48,18 @@ const STATUS_LABELS: Record<string, string> = {
   delivered: "Entregado",
   skipped: "Omitido",
   waiting_window: "Esperando ventana",
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  "organization.enter": "Entró a un negocio",
+  "organization.delete": "Eliminó un negocio",
+  "member.password.reset": "Cambió una contraseña",
+  "integration.connection.test": "Probó una conexión",
+  "queue.job.cancel": "Quitó una tarea de la cola",
+  "inbound_webhook.reprocess_failed": "Reprocesó un mensaje",
+  "inbound_webhook.discard_failed": "Borró un mensaje fallido",
+  "data_leftovers.delete": "Limpió datos borrados",
+  "activity.clear": "Vació el registro",
 };
 
 const PENDING_QUEUE_LABELS: Record<PendingJob["queue"], string> = {
@@ -114,9 +127,9 @@ export function AdminOperationsPanel() {
     }
   }
 
-  async function refreshNow() {
+  async function refreshNow(keepError = false) {
     setLoading(true);
-    setError("");
+    if (!keepError) setError("");
     const params = new URLSearchParams({ organizationId });
     try {
       const response = await fetch(`/api/admin/operations?${params}`, { cache: "no-store" });
@@ -130,30 +143,71 @@ export function AdminOperationsPanel() {
     }
   }
 
-  async function reprocessWebhook(event: FailedWebhook) {
-    const confirmation = window.prompt(`Este reintento volverá a procesar el webhook de ${event.organizationName}. Escribe REPROCESSAR para confirmar.`);
-    if (confirmation !== "REPROCESSAR") return;
-    setBusyAction(event.id); setError(""); setNotice("");
+  async function operate(body: Record<string, unknown>) {
+    const response = await fetch("/api/admin/operations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    if (response?.ok) return;
+    const data = await response?.json().catch(() => null) as { error?: { message?: string } } | null;
+    throw new Error(data?.error?.message ?? "No se completó la operación. Revisa tu conexión.");
+  }
+
+  /** Uno por uno: si alguno falla, los anteriores ya quedaron y se dice cuántos. */
+  async function resolveFailed(events: FailedWebhook[], action: "reprocess" | "discard") {
+    const many = events.length > 1;
+    const accepted = await confirmAction(action === "reprocess" ? {
+      title: many ? `¿Reprocesar ${events.length} mensajes?` : "¿Reprocesar este mensaje?",
+      description: "Se vuelve a intentar meterlos a la Bandeja. No se duplican los que ya entraron.",
+      confirmLabel: "Reprocesar",
+    } : {
+      title: many ? `¿Borrar ${events.length} mensajes fallidos?` : "¿Borrar este mensaje fallido?",
+      description: "Son mensajes de clientes que nunca entraron a la Bandeja. Si los borras no se pueden recuperar: prueba antes «Reprocesar».",
+      confirmLabel: "Borrar",
+      tone: "danger",
+    });
+    if (!accepted) return;
+    setBusyAction(many ? "failed" : events[0]!.id); setError(""); setNotice("");
+    let done = 0;
     try {
-      const response = await fetch("/api/admin/operations", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "reprocess_failed_webhook", organizationId: event.organizationId, eventId: event.id, confirmation }),
-      });
-      const data = await response.json().catch(() => null) as { ok?: boolean; error?: { message?: string } } | null;
-      if (!response.ok) throw new Error(data?.error?.message ?? "No se pudo reencolar el webhook.");
-      setNotice(`Webhook ${event.id} reencolado para ${event.organizationName}.`);
-      await refreshNow();
+      for (const event of events) {
+        await operate(action === "reprocess"
+          ? { action: "reprocess_failed_webhook", organizationId: event.organizationId, eventId: event.id, confirmation: "REPROCESSAR" }
+          : { action: "discard_failed_webhook", organizationId: event.organizationId, eventId: event.id, confirmation: "DESCARTAR" });
+        done += 1;
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo reencolar el webhook.");
+      setError(cause instanceof Error ? cause.message : "No se completó la operación.");
+    }
+    if (done > 0) setNotice(action === "reprocess" ? `${done} en camino a la Bandeja.` : `${done} borrados.`);
+    await refreshNow(true);
+    setBusyAction("");
+  }
+
+  async function clearActivity() {
+    const accepted = await confirmAction({
+      title: "¿Vaciar este registro?",
+      description: `Se borran las acciones anteriores, incluidas las de negocios que ya no existen. Las entradas a otros negocios se conservan ${ACCESS_LOG_DAYS} días.`,
+      confirmLabel: "Vaciar registro",
+      tone: "danger",
+    });
+    if (!accepted) return;
+    setBusyAction("activity"); setError(""); setNotice("");
+    try {
+      await operate({ action: "clear_activity", confirmation: "BORRAR" });
+      await refreshNow();
+      setNotice("Registro vacío.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo vaciar el registro.");
     } finally {
       setBusyAction("");
     }
   }
 
   async function cancelQueuedJob(job: PendingJob) {
-    const confirmation = window.prompt(`La tarea de ${job.organizationName} aún no ha empezado. Escribe CANCELAR para quitarla de la cola.`);
-    if (confirmation !== "CANCELAR") return;
+    const confirmation = "CANCELAR";
+    if (!(await confirmAction({ title: "¿Quitar esta tarea de la cola?", description: `Es de ${job.organizationName} y aún no ha empezado.`, confirmLabel: "Quitar tarea", tone: "danger" }))) return;
     setBusyAction(job.id); setError(""); setNotice("");
     try {
       const response = await fetch("/api/admin/operations", {
@@ -216,11 +270,29 @@ export function AdminOperationsPanel() {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="text-sm">Fallos recuperables</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {snapshot.failedWebhooks.length ? snapshot.failedWebhooks.map((event) => <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"><div className="min-w-0"><p className="font-medium">Webhook entrante · {event.organizationName}</p><p className="truncate font-mono text-xs text-muted-foreground">{event.id} · {event.attempts} intento(s) · {new Date(event.receivedAt).toLocaleString("es-MX")}</p></div><Button size="sm" variant="outline" disabled={Boolean(busyAction)} onClick={() => void reprocessWebhook(event)}>{busyAction === event.id ? "Reencolando…" : "Reprocesar"}</Button></div>) : <p className="text-sm text-muted-foreground">No hay webhooks entrantes fallidos retenidos.</p>}
-              <p className="text-xs text-muted-foreground">El reintento requiere escribir REPROCESSAR, actualiza solo un evento fallido y lo procesa la cola existente. Los demás tipos de fallo solo se muestran; todavía no tienen acción de reintento centralizada.</p>
-              {snapshot.unsupportedOperations.map((item) => <p key={item.key} className="text-xs text-muted-foreground">Reindexado: {item.reason}</p>)}
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-sm">Mensajes que no entraron a la Bandeja</CardTitle>
+              {snapshot.failedWebhooks.length > 1 && (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" disabled={Boolean(busyAction)} onClick={() => void resolveFailed(snapshot.failedWebhooks, "reprocess")}>Reprocesar todos</Button>
+                  <Button size="sm" variant="outline" className="text-danger-text" disabled={Boolean(busyAction)} onClick={() => void resolveFailed(snapshot.failedWebhooks, "discard")}>Borrar todos</Button>
+                </div>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-2" data-failed-webhooks>
+              {snapshot.failedWebhooks.length ? snapshot.failedWebhooks.map((event) => (
+                <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium">{event.organizationName}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(event.receivedAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })} · {event.attempts} intentos</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" disabled={Boolean(busyAction)} onClick={() => void resolveFailed([event], "reprocess")}>{busyAction === event.id ? "Un momento…" : "Reprocesar"}</Button>
+                    <Button size="sm" variant="ghost" className="text-danger-text" disabled={Boolean(busyAction)} onClick={() => void resolveFailed([event], "discard")}>Borrar</Button>
+                  </div>
+                </div>
+              )) : <p className="text-sm text-muted-foreground">No hay mensajes pendientes de entrar.</p>}
+              {snapshot.failedWebhooks.length === 20 && <p className="text-xs text-muted-foreground">Se muestran los 20 más recientes.</p>}
             </CardContent>
           </Card>
 
@@ -233,10 +305,24 @@ export function AdminOperationsPanel() {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="text-sm">Actividad del operador de instancia</CardTitle></CardHeader>
-            <CardContent className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-left text-sm"><thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2">Fecha</th><th className="p-2">Actor</th><th className="p-2">Acción</th><th className="p-2">Negocio</th><th className="p-2">Resultado / duración</th></tr></thead><tbody>{snapshot.activities.map((item) => { const result = typeof item.metadata?.status === "string" ? item.metadata.status : typeof item.metadata?.queued === "boolean" ? (item.metadata.queued ? "En cola" : "Registrada") : "Registrada"; const durationMs = item.metadata?.durationMs; return <tr key={item.id} className="border-b last:border-0"><td className="whitespace-nowrap p-2">{new Date(item.createdAt).toLocaleString("es-MX")}</td><td className="p-2">{item.actorEmail}</td><td className="p-2">{item.action}</td><td className="p-2">{item.targetOrganizationName ?? "—"}</td><td className="p-2 text-xs">{result}{typeof durationMs === "number" ? ` · ${durationMs.toFixed(0)} ms` : ""}</td></tr>; })}</tbody></table>
-              {!snapshot.activities.length && <p className="py-3 text-sm text-muted-foreground">No hay acciones del operador registradas.</p>}
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-sm">Actividad del operador de instancia</CardTitle>
+              {snapshot.activities.length > 0 && <Button size="sm" variant="outline" className="text-danger-text" disabled={Boolean(busyAction)} onClick={() => void clearActivity()}>Vaciar registro</Button>}
+            </CardHeader>
+            <CardContent data-operator-activity>
+              {snapshot.activities.length ? (
+                <ul className="divide-y">
+                  {snapshot.activities.map((item) => (
+                    <li key={item.id} className="py-2 text-sm">
+                      <p className="font-medium">{ACTION_LABELS[item.action] ?? item.action}{item.targetOrganizationName ? ` · ${item.targetOrganizationName}` : ""}</p>
+                      <p className="break-words text-xs text-muted-foreground">
+                        {new Date(item.createdAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })} · {item.actorEmail}
+                        {typeof item.metadata?.status === "string" ? ` · ${item.metadata.status}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="py-3 text-sm text-muted-foreground">No hay acciones registradas.</p>}
             </CardContent>
           </Card>
           <AdminBackupsPanel />

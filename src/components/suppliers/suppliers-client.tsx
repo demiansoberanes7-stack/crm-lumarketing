@@ -17,6 +17,7 @@ import { SUPPLIER_CATEGORIES } from "@/lib/types";
 import { dialHref } from "@/lib/utils";
 import { mailtoHref, webHref } from "@/lib/safe-url";
 import { Button } from "@/components/ui/button";
+import { InlineField, patchRecord } from "@/components/ui/inline-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/load-error";
@@ -39,16 +40,6 @@ function categoryColor(category: string | null): string {
     case "profesionales": return "bg-danger-tint text-danger-text";
     default: return "bg-subtle text-text-2";
   }
-}
-
-function supplierFieldColor(label: string): string {
-  if (label === "Teléfono" || label === "Sitio web") return "text-info";
-  if (label === "Correo") return "text-brand-text";
-  if (label === "RFC") return "text-warning-text";
-  if (label === "Categoría") return "text-brand-text";
-  if (label === "Condiciones de pago") return "text-success-text";
-  if (label === "Calificación") return "text-warning-text";
-  return "text-foreground";
 }
 
 function Stars({ rating, onChange }: { rating: number; onChange?: (r: number) => void }) {
@@ -455,7 +446,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
           canManageServices={canManageSuppliers}
           canManageSupplier={canManageSuppliers}
           onClose={() => setViewing(null)}
-          onEdit={(supplier) => { setViewing(null); setEditing(supplier); setDialogOpen(true); }}
+          onSaved={(supplier) => { setViewing(supplier); void refetch(); }}
         />
       )}
     </div>
@@ -467,26 +458,26 @@ function SupplierDetailDialog({
   canManageServices,
   canManageSupplier,
   onClose,
-  onEdit,
+  onSaved,
 }: {
   supplier: SupplierDto;
   canManageServices: boolean;
   canManageSupplier: boolean;
   onClose: () => void;
-  onEdit: (supplier: SupplierDto) => void;
+  onSaved: (supplier: SupplierDto) => void;
 }) {
-  const fields: { label: string; value: string | null }[] = [
-    { label: "Nombre comercial", value: supplier.tradeName },
-    { label: "Servicio o producto", value: supplier.contactName },
-    { label: "Teléfono", value: supplier.phone },
-    { label: "Correo", value: supplier.email },
-    { label: "RFC", value: supplier.rfc },
-    { label: "Categoría", value: supplier.category ? CATEGORY_LABELS[supplier.category] ?? supplier.category : null },
-    { label: "Dirección", value: supplier.address },
-    { label: "Condiciones de pago", value: supplier.paymentTerms },
-    { label: "Sitio web", value: supplier.website },
-    { label: "Calificación", value: supplier.rating ? `${supplier.rating} / 5` : null },
-  ];
+  const url = `/api/suppliers/${supplier.id}`;
+  /** Guarda un solo dato y relee al proveedor. */
+  const save = async (patch: Record<string, unknown>) => {
+    await patchRecord(url, patch);
+    const response = await fetch(url, { cache: "no-store" }).catch(() => null);
+    const data = response?.ok ? await response.json() as { supplier: SupplierDto } : null;
+    onSaved(data?.supplier ?? supplier);
+  };
+  const text = (key: keyof SupplierDto) => canManageSupplier ? (value: string) => save({ [key]: value || null }) : undefined;
+  const link = (href: string | null | undefined, label: string) =>
+    href ? <a className="shrink-0 text-xs text-primary underline" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">{label}</a> : null;
+  const categories = [{ value: "", label: "Sin capturar" }, ...SUPPLIER_CATEGORIES];
 
   return (
     <div className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center" onClick={onClose}>
@@ -506,34 +497,34 @@ function SupplierDetailDialog({
         </header>
 
         {supplier.archivedAt && <p className="mb-3 inline-flex rounded-full bg-warning-tint px-2.5 py-1 text-xs font-semibold text-warning-text">Proveedor archivado</p>}
-        <dl className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-          {fields.map(({ label, value }) => (
-            <div key={label} className="min-w-0">
-              <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-              <dd className={`break-words text-sm font-medium ${supplierFieldColor(label)}`}>
-                {value
-                  ? label === "Correo"
-                    ? <a className="text-primary underline" href={mailtoHref(value) ?? undefined}>{value}</a>
-                    : label === "Teléfono"
-                      ? <a className="text-primary underline" href={dialHref(value)}>{value}</a>
-                      : label === "Sitio web"
-                        ? <a className="text-primary underline" href={webHref(value) ?? undefined} target="_blank" rel="noreferrer">{value}</a>
-                        : value
-                  : "Sin capturar"}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {supplier.notes && (
-          <div className="mt-4 rounded-lg border border-info-soft bg-info-tint/20 p-3">
-            <h3 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Notas</h3>
-            <p className="whitespace-pre-wrap text-sm">{supplier.notes}</p>
-          </div>
-        )}
         <SupplierServicesPanel supplierId={supplier.id} canManage={canManageServices} />
+        <h3 className="mb-3 mt-6 border-t pt-4 text-sm font-bold">Datos del proveedor</h3>
+        <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2" data-supplier-record>
+          <InlineField label="Nombre" value={supplier.name} required limit={255} onSave={canManageSupplier ? (name) => save({ name }) : undefined} />
+          <InlineField label="Nombre comercial" value={supplier.tradeName ?? ""} limit={255} onSave={text("tradeName")} />
+          <InlineField label="Servicio o producto" value={supplier.contactName ?? ""} limit={255} onSave={text("contactName")} />
+          <InlineField label="Teléfono" kind="tel" value={supplier.phone ?? ""} limit={30} tone="text-info" action={link(supplier.phone ? dialHref(supplier.phone) : null, "Llamar")} onSave={text("phone")} />
+          <InlineField label="Correo" kind="email" value={supplier.email ?? ""} limit={254} tone="text-brand-text" action={link(supplier.email ? mailtoHref(supplier.email) : null, "Escribir")} onSave={text("email")} />
+          <InlineField label="RFC" value={supplier.rfc ?? ""} limit={20} tone="text-warning-text" onSave={text("rfc")} />
+          <InlineField
+            label="Categoría" kind="select" value={supplier.category ?? ""} tone="text-brand-text"
+            display={supplier.category ? CATEGORY_LABELS[supplier.category] ?? supplier.category : null}
+            options={supplier.category && !CATEGORY_LABELS[supplier.category] ? [...categories, { value: supplier.category, label: supplier.category }] : categories}
+            onSave={text("category")}
+          />
+          <InlineField label="Dirección" value={supplier.address ?? ""} limit={500} onSave={text("address")} />
+          <InlineField label="Condiciones de pago" value={supplier.paymentTerms ?? ""} limit={100} tone="text-success-text" onSave={text("paymentTerms")} />
+          <InlineField label="Sitio web" value={supplier.website ?? ""} limit={254} tone="text-info" action={link(supplier.website ? webHref(supplier.website) : null, "Abrir")} onSave={text("website")} />
+          <InlineField
+            label="Calificación" kind="select" value={supplier.rating ? String(supplier.rating) : ""} tone="text-warning-text"
+            display={supplier.rating ? `${supplier.rating} / 5` : null}
+            options={[{ value: "", label: "Sin capturar" }, ...[1, 2, 3, 4, 5].map((stars) => ({ value: String(stars), label: `${stars} / 5` }))]}
+            onSave={canManageSupplier ? (value) => save({ rating: value ? Number(value) : null }) : undefined}
+          />
+          <InlineField label="Notas" kind="area" className="sm:col-span-2" value={supplier.notes ?? ""} limit={4000} onSave={text("notes")} />
+        </div>
         <footer className="sheet-foot mt-5 flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cerrar</Button>
-          {canManageSupplier && <Button onClick={() => onEdit(supplier)}>Editar proveedor</Button>}
         </footer>
       </section>
     </div>

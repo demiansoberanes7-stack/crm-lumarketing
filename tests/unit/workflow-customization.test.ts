@@ -185,7 +185,7 @@ describe("Ajustes de operación", () => {
   it("muestra el propietario en lugar del código dentro de Información de una propiedad", () => {
     const inspector = read("src/components/catalog/inventory-inspector.tsx");
     expect(inspector).toContain('const owner = value(product, ["propietario", "dueño", "dueno", "owner"]);');
-    expect(inspector).toContain('<Detail label="Propietario" value={owner} />');
+    expect(inspector).toContain('<InlineField label="Propietario"');
     expect(inspector).toContain('<Detail label="Código" value={code(product)} />');
     expect(inspector).toContain('"propietario", "dueño", "dueno", "owner"');
   });

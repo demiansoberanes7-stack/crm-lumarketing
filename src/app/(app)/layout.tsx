@@ -43,8 +43,10 @@ export default async function AppLayout({
       commit={resolveBuildCommit()}
       agenda={agendaEnabled()}
       navPreferences={navPreferences}
-      deviceCache={deviceCacheEnabled()}
+      // La información de un cliente visitado no se queda en este dispositivo.
+      deviceCache={deviceCacheEnabled() && !session.visiting}
       deviceOwner={`${session.organizationId}:${session.userId}`}
+      visiting={session.visiting ?? null}
     >
       <ModuleAccessGate role={session.role} navPreferences={navPreferences} agenda={agendaEnabled()}>
         {children}

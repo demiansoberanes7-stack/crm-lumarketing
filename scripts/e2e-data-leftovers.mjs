@@ -113,19 +113,12 @@ try {
   await sql`insert into organization ${sql({ id: "org_ajena", name: "Otro negocio" })}`;
   await sql`insert into contact ${sql({ id: "ct_ajeno", organization_id: "org_ajena", wa_identity: "5215550000009", name: "Ajeno", archived_at: old })}`;
 
-  // — Sin respaldo verificado —
-  const unverified = await del("contacts", [borrado]);
-  check("sin respaldo verificado no se borra nada", unverified.status === 409 && unverified.json.error.code === "verified_backup_required" && await rows("contact", borrado) === 1, unverified);
+  // — Sin respaldo externo también se puede limpiar —
   await page.goto(`${BASE}/settings/performance`);
-  await panel.getByText("todavía no borrar").waitFor();
   await panel.getByText("Pablo Borrado").waitFor();
   await panel.getByRole("checkbox", { name: /Pablo Borrado/ }).check();
-  check("sin respaldo el botón está apagado", await panel.getByRole("button", { name: /Borrar 1/ }).isDisabled());
+  check("sin respaldo externo el botón está encendido", await panel.getByRole("button", { name: /Borrar 1/ }).isEnabled());
   await shot("1-sin-respaldo");
-
-  const past = new Date(Date.now() - 3_600_000);
-  await sql`insert into saas_backup_config ${sql({ id: "default", owner_user_id: user, drive_folder_id: "f", spreadsheet_id: "s", enabled: true, updated_at: new Date(Date.now() - 7_200_000) })}`;
-  await sql`insert into saas_backup_run ${sql({ id: "sbr_e2e", kind: "manual", status: "restore_tested", drive_file_id: "d", verified_at: past })}`;
 
   // — Listado —
   const contacts = await group("contacts");

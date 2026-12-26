@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
@@ -11,14 +11,16 @@ import { ConfirmHost } from "@/components/ui/confirm";
 import { DialogFocus } from "@/components/dialog-focus";
 import { AppHeader } from "@/components/app-header";
 import { DeviceCache } from "@/components/device-cache";
+import { VisitingBanner } from "@/components/visiting-banner";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
-import { keyboardViewport } from "@/lib/keyboard-viewport";
+import { keyboardCovers, keyboardViewport } from "@/lib/keyboard-viewport";
 
 const NAV_COLLAPSE_KEY = "lumark.nav.collapsed";
 /** Lo que tarda el iPhone en subir o bajar el teclado, con margen. */
 const KEYBOARD_SETTLE_MS = 1000;
+const EDITABLE = "input, textarea, select, [contenteditable]";
 
 /**
  * Cascaron de la app:
@@ -43,6 +45,7 @@ export function AppShell({
   navPreferences,
   deviceCache,
   deviceOwner,
+  visiting = null,
   children,
 }: {
   branding: Branding;
@@ -56,6 +59,8 @@ export function AppShell({
   commit?: string;
   /** Decidido en el servidor con `agendaEnabled()`: gobierna el menú. */
   agenda: boolean;
+  /** Negocio ajeno en el que trabaja quien opera la instancia; null = el suyo. */
+  visiting?: string | null;
   navPreferences: NavPreferences;
   /** Copia en el dispositivo para seguir trabajando si el servidor se cae. */
   deviceCache: boolean;
@@ -68,6 +73,7 @@ export function AppShell({
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [viewport, setViewport] = useState<{ height?: string; offsetTop: string } | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const unread = useUnreadCount((change) => {
     // Carga completa: descarta lo que quedaba en pantalla y en memoria.
@@ -108,6 +114,9 @@ export function AppShell({
   // El viewport visual sí: ajustar altura Y desplazamiento mantiene el
   // compositor pegado arriba del teclado, como en WhatsApp.
   //
+  // Y SOLO si el teclado tapa lo que se escribe: al tocar un buscador de arriba,
+  // el teclado se abre encima y ni la cabecera ni la página cambian de tamaño.
+  //
   // SOLO con el teclado abierto. Safari deja `offsetTop` con un resto después
   // de cerrarlo, y al hacer zoom con los dedos el viewport visual también
   // encoge: aplicarlo siempre subía la app y recortaba el menú por abajo.
@@ -119,13 +128,18 @@ export function AppShell({
     const vv = window.visualViewport;
     let frame = 0;
     let until = 0;
+    // Una vez arriba se queda así hasta cerrar el teclado, para que no brinque.
+    let lifted = false;
     const update = () => {
       const view = keyboardViewport();
-      if (!view) { setViewport(null); return; }
+      if (!view) { lifted = false; setViewport(null); return; }
       // Un formulario guiado se extiende detrás del teclado: no se encoge.
       // Sigue guiado al pasar por un grupo de botones, que no es un campo.
       const filling = guideScope(document.activeElement) !== null || document.querySelector("[data-filling]") !== null;
-      const height = filling ? undefined : `${Math.round(view.height)}px`;
+      const field = document.activeElement;
+      const top = shellRef.current?.getBoundingClientRect().top ?? 0;
+      if (field?.matches(EDITABLE) && keyboardCovers(field.getBoundingClientRect().bottom - top, view.height)) lifted = true;
+      const height = filling || !lifted ? undefined : `${Math.round(view.height)}px`;
       const offsetTop = `${Math.round(view.offsetTop)}px`;
       setViewport((current) =>
         current && current.height === height && current.offsetTop === offsetTop ? current : { height, offsetTop }
@@ -140,7 +154,7 @@ export function AppShell({
       if (!frame) tick();
     };
     const onFocus = (event: FocusEvent) => {
-      if (event.target instanceof Element && event.target.matches("input, textarea, select, [contenteditable]")) follow();
+      if (event.target instanceof Element && event.target.matches(EDITABLE)) follow();
     };
     update();
     vv?.addEventListener("resize", follow);
@@ -181,6 +195,7 @@ export function AppShell({
   return (
     <div
       className="app-shell group/shell fixed inset-x-0 top-0 flex h-dvh overflow-hidden bg-app"
+      ref={shellRef}
       data-keyboard={viewport?.height ? "true" : undefined}
       style={viewport ? {
         height: viewport.height,
@@ -226,6 +241,7 @@ export function AppShell({
 
         <DeviceCache enabled={deviceCache} owner={deviceOwner} />
 
+        {visiting && <VisitingBanner businessName={visiting} />}
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</main>
       </div>
 

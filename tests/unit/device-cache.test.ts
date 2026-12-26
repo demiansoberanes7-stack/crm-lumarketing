@@ -65,8 +65,8 @@ describe("copia en el dispositivo", () => {
   });
 
   it("solo se enciende en producción y se puede apagar", () => {
-    expect(deviceCacheEnabled({ NODE_ENV: "production" })).toBe(true);
-    expect(deviceCacheEnabled({ NODE_ENV: "production", DEVICE_CACHE: "off" })).toBe(false);
-    expect(deviceCacheEnabled({ NODE_ENV: "development" })).toBe(false);
+    expect(deviceCacheEnabled({ NODE_ENV: "production" })).toBe(false);
+    expect(deviceCacheEnabled({ NODE_ENV: "production", DEVICE_CACHE: "on" })).toBe(true);
+    expect(deviceCacheEnabled({ NODE_ENV: "development", DEVICE_CACHE: "on" })).toBe(false);
   });
 });

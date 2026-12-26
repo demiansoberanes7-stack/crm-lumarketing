@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Cat, Crown, Dog, PawPrint, X } from "lucide-react";
+import { Cat, ChevronsUpDown, Crown, Dog, PawPrint, X } from "lucide-react";
 import type { Branding } from "@/lib/branding";
 import { cn, initials } from "@/lib/utils";
+import { BusinessLogo } from "@/components/business-logo";
 import { signOut } from "@/lib/auth/client";
 import { pendingWrites, wipeDevice } from "@/lib/device-cache";
 import {
@@ -357,13 +357,10 @@ export function AppNav({
           className={cn("flex min-h-10 min-w-0 flex-1 items-center", collapsed && "lg:justify-center")}
         >
           {businessLogoUrl ? (
-            <Image
+            <BusinessLogo
               src={businessLogoUrl}
               alt={branding.name}
-              width={240}
-              height={72}
-              unoptimized
-              className={cn("-my-3 h-[104px] w-full object-contain object-left lg:my-0 lg:h-[120px]", collapsed && "lg:h-[100px] lg:w-[100px] lg:object-center")}
+              className={cn("-my-5 h-[136px] w-full object-contain object-left lg:-my-2 lg:h-[148px]", collapsed && "lg:my-0 lg:h-[100px] lg:w-[100px] lg:object-center")}
             />
           ) : (
             <span className={cn("truncate text-[13px] font-semibold text-text-2", collapsed && "lg:hidden")}>{branding.name}</span>
@@ -431,24 +428,29 @@ export function AppNav({
           aria-haspopup="menu"
           aria-expanded={pickerOpen}
           title={`${userName} · cuenta y avatar`}
-          className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-lg font-bold text-brand-text",
-            collapsed && "lg:mx-auto"
-          )}
+          className="flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-lg text-left hover:bg-accent lg:hover:bg-transparent"
           onClick={() => setPickerOpen((v) => !v)}
         >
-          {SelectedAvatarIcon ? (
-            <SelectedAvatarIcon className="h-[19px] w-[19px]" strokeWidth={1.8} />
-          ) : (
-            <span className="text-xs">{initials(userName)}</span>
-          )}
-        </button>
-        <span className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
-          <span className="block truncate text-[13px] font-semibold">{userName}</span>
-          <span className="block truncate text-[11px] text-text-3">
-            {teamRoleLabel(role)} · En línea
+          <span
+            className={cn(
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-lg font-bold text-brand-text",
+              collapsed && "lg:mx-auto"
+            )}
+          >
+            {SelectedAvatarIcon ? (
+              <SelectedAvatarIcon className="h-[19px] w-[19px]" strokeWidth={1.8} />
+            ) : (
+              <span className="text-xs">{initials(userName)}</span>
+            )}
           </span>
-        </span>
+          <span className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
+            <span className="block truncate text-[13px] font-semibold">{userName}</span>
+            <span className="block truncate text-[11px] text-text-3">
+              {teamRoleLabel(role)} · En línea
+            </span>
+          </span>
+          <ChevronsUpDown aria-hidden className={cn("mr-1 h-4 w-4 shrink-0 text-text-3", collapsed && "lg:hidden")} />
+        </button>
 
         {pickerOpen && (
           <>

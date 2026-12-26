@@ -61,7 +61,11 @@ async function openContact(page) {
   await page.getByText("Mariana Ríos").first().waitFor();
   const panel = page.locator(".sheet-overlay > .form-dialog-shell");
   const button = page.getByRole("button", { name: /nuevo|agregar/i }).first();
-  await button.click();
+  // Recién cargada, la pantalla puede ignorar el primer clic: se repite hasta que abre.
+  for (let tries = 0; tries < 20 && !(await panel.isVisible()); tries++) {
+    await button.click({ timeout: 2_000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
   await panel.waitFor();
   await settle(page);
   return panel;

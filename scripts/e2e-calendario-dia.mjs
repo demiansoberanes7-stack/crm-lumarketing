@@ -126,21 +126,13 @@ const phone = await browser.newContext({ serviceWorkers: "block", viewport: { wi
 phone.setDefaultTimeout(15_000);
 const mobile = await phone.newPage();
 await open(mobile);
-await mobile.getByText("+2 más").waitFor();
-await mobile.getByText("+2 más").tap({ force: true });
-const mobileList = mobile.getByRole("dialog", { name: new RegExp(label, "i") });
-await mobileList.waitFor();
-check("celular: tocar la casilla abre la lista completa", (await rowsOf(mobileList).count()) === 5);
+const agenda = mobile.locator("[data-agenda-list]");
+await agenda.getByText(ordered[0]).waitFor();
+check("celular: el mes es una lista, sin casillas", (await mobile.getByText("+2 más").count()) === 0 && (await mobile.getByRole("grid").count()) === 0);
 check("celular: sin desborde horizontal", await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 if (SHOTS) { await mobile.waitForTimeout(400); await mobile.screenshot({ path: `${SHOTS}/lista-del-dia-celular.png` }); }
-await trash(mobileList, ordered[0]).tap();
-await mobileList.getByRole("button", { name: "Sí, eliminar" }).tap();
-await rowsOf(mobileList).filter({ hasText: ordered[0] }).waitFor({ state: "detached" });
-check("celular: también elimina", (await stored()).length === 3);
-await mobileList.getByRole("button", { name: "Agregar actividad este día" }).tap();
-await mobile.getByRole("heading", { name: "Nueva actividad" }).waitFor();
-await mobile.waitForTimeout(600);
-check("celular: el alta queda a la vista", await mobile.getByRole("heading", { name: "Nueva actividad" }).evaluate((el) => { const box = el.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; }));
+await agenda.getByText(ordered[0]).tap();
+check("celular: tocar una cita la abre", await mobile.getByRole("dialog").first().waitFor().then(() => true, () => false));
 
 check("sin errores de JavaScript", errors.length === 0, errors);
 await browser.close();
