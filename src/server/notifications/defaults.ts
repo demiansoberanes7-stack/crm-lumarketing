@@ -19,6 +19,7 @@ type DefaultRule = Partial<Pick<typeof schema.alertRule.$inferInsert, "cooldownM
  */
 export const DEFAULT_RULES: DefaultRule[] = [
   { type: "contact.assigned", name: "Te asignaron un contacto", recipients: RESPONSIBLE, cooldownMinutes: 0 },
+  { type: "contact.at_risk", name: "Cliente en riesgo", recipients: BOTH, cooldownMinutes: 10_080 },
   { type: "lead.created", name: "Prospecto nuevo", recipients: RESPONSIBLE },
   { type: "lead.won", name: "Prospecto ganado", recipients: ADMINS },
   { type: "lead.lost", name: "Prospecto perdido", recipients: ADMINS, active: false },

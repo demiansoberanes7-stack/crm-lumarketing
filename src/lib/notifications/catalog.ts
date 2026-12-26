@@ -60,6 +60,7 @@ export const EVENTS = {
   "lead.stage_changed": { label: "Un prospecto cambió de etapa", module: "prospectos", category: "negocio", scope: "empresa", priority: "informativa", fields: { toStageName: { label: "Etapa nueva", type: "text" } } },
   "lead.won": { label: "Prospecto ganado", module: "prospectos", category: "negocio", scope: "empresa", priority: "informativa", fields: {} },
   "lead.lost": { label: "Prospecto perdido", module: "prospectos", category: "negocio", scope: "empresa", priority: "baja", fields: { lossReason: { label: "Motivo", type: "text" } } },
+  "contact.at_risk": { label: "Un cliente cayó en riesgo", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: { score: { label: "Calificación", type: "number" } } },
   "conversation.unanswered": { label: "Cliente sin respuesta", module: "bandeja", category: "negocio", scope: "empresa", priority: "alta", fields: { channel: { label: "Canal", type: "text" } }, threshold: { label: "Minutos sin respuesta", defaultMinutes: 15 } },
   "conversation.handoff": { label: "Markitos pide una persona", module: "bandeja", category: "negocio", scope: "empresa", priority: "alta", fields: { reason: { label: "Motivo", type: "option", options: { cliente: "Lo pidió el cliente", modelo: "Lo decidió la IA", error: "Falló la IA", ventana: "Se cerró la ventana de 24 horas" } } } },
   "message.failed": { label: "Un mensaje no se pudo enviar", module: "bandeja", category: "negocio", scope: "empresa", priority: "alta", fields: {} },

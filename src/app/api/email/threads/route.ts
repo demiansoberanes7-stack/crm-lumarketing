@@ -1,5 +1,5 @@
 import { apiError, intParam, withAuth, requireAdvisorSettingsModule } from "@/lib/api";
-import { listMessages } from "@/server/email/service";
+import { listInbox } from "@/server/email/service";
 import { groupEmailThreads, type EmailThread } from "@/components/email/threading";
 
 export const dynamic = "force-dynamic";
@@ -77,7 +77,7 @@ export const GET = withAuth(async (session, req: Request) => {
   if (!accountId) return apiError(400, "missing_param", "accountId es requerido");
   const limit = intParam(url, "limit", { fallback: 200, min: 1, max: 500 });
 
-  const messages = await listMessages(session.organizationId, accountId, { limit });
+  const messages = await listInbox(session.organizationId, accountId, { limit, archived: url.searchParams.get("archived") === "1" });
   const threads = groupEmailThreads(messages as unknown as EmailRow[]).map(toChatThread);
   return Response.json({ threads });
 });

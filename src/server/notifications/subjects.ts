@@ -126,6 +126,7 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
 
 const TITLES: Record<EventType, string> = {
   "contact.assigned": "Te asignaron a",
+  "contact.at_risk": "Cliente en riesgo",
   "lead.created": "Prospecto nuevo",
   "lead.priority_changed": "Cambió la prioridad",
   "lead.amount_changed": "Cambió el monto",

@@ -2856,6 +2856,8 @@ export const emailMessage = pgTable(
     ),
     campaignId: varchar("campaign_id", { length: 255 }),
     seen: boolean("seen").notNull().default(false),
+    /** Apartado del buzón del CRM (migración 0172). No toca el servidor de correo. */
+    archivedAt: timestamp("archived_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
@@ -5079,3 +5081,11 @@ export const aiUsage = pgTable("ai_usage", {
   outputTokens: bigint("output_tokens", { mode: "number" }).notNull().default(0),
   elapsedMs: bigint("elapsed_ms", { mode: "number" }).notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.organizationId, t.day, t.source, t.model] })]);
+
+/** Calificación diaria de cada cliente (migración 0173). */
+export const contactHealth = pgTable("contact_health", {
+  contactId: varchar("contact_id", { length: 255 }).notNull().references(() => contact.id, { onDelete: "cascade" }),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  day: date("day").notNull(),
+  score: integer("score").notNull(),
+}, (t) => [primaryKey({ columns: [t.contactId, t.day] }), index("contact_health_org_day_idx").on(t.organizationId, t.day.desc())]);

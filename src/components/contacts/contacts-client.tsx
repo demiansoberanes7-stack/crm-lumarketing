@@ -39,6 +39,7 @@ import { mediumLabel, normalizeMedium } from "@/lib/contact-medium";
 import { SOURCE_LABELS, SOURCE_VALUES } from "@/server/contact-source";
 import { cleanContractData, contractFieldsFromContact, type ContractData } from "@/lib/contract-client-data";
 import { camposPendientes, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
+import { HealthCard } from "@/components/health/health-factors";
 import { ContactRecordFields } from "./contact-record-fields";
 import { ContactTags } from "./contact-tags";
 import { ContractDataFields } from "./contract-data-fields";
@@ -87,7 +88,7 @@ const MODULES = {
 
 type Estado = keyof typeof MODULES;
 
-export function ContactsClient({ role, estado }: { role: string; estado: Estado }) {
+export function ContactsClient({ role, estado, health = false }: { role: string; estado: Estado; health?: boolean }) {
   const copy = MODULES[estado];
   const isAdmin = canManageTeam(role);
   const contactTypeLabels = useContactTypeLabels();
@@ -235,6 +236,7 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
         title={copy.title}
         actions={
           <>
+            {health && <Link href="/contacts/salud" className="inline-flex min-h-9 items-center rounded-lg border border-border-strong px-3 text-sm font-semibold hover:border-foreground max-md:min-h-11">Salud de clientes</Link>}
             <AddButton onClick={() => setCreando(true)}>Agregar {copy.singular}</AddButton>
             {isAdmin && (
               <>
@@ -751,6 +753,7 @@ function ContactDetailDialog({
           save={save}
         />
 
+        <HealthCard contactId={contact.id} />
         <div className="form-dialog-section mt-4 space-y-3" data-contact-note-history>
           <h3 className="text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h3>
           <div className="space-y-2">
