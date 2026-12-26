@@ -158,6 +158,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      # `pdftotext`, con el que se lee el contrato en PDF.
+      - run: sudo apt-get install -y poppler-utils
       - run: pnpm build
 
       # `pnpm start` migra primero, igual que en producción. Si el proceso
@@ -190,6 +192,9 @@ jobs:
       - name: permisos del asesor
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-permisos-asesor.mjs
+      - name: contratos y plantillas en Word
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-contratos.mjs
       - name: capturar propiedades
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-captura-propiedad.mjs
