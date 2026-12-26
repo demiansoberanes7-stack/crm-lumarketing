@@ -1,4 +1,4 @@
-import { SettingsNav } from "@/components/settings/settings-nav";
+import { SettingsNav, SettingsTabs, type SettingsAccess } from "@/components/settings/settings-nav";
 import { ConnectionBackLink } from "@/components/settings/connection-back-link";
 import { PageHeader } from "@/components/page-header";
 import { requireSession } from "@/lib/auth/session";
@@ -18,12 +18,14 @@ export default async function SettingsLayout({
   const navPreferences = await getNavPreferences(session.organizationId);
   const globalChannel = globalChannelEnabled() && (await isPrimaryInstanceAdmin(session));
   const operator = session.role === "owner" && (await isInstanceOwner(session.userId));
+  const access: SettingsAccess = { role: session.role, agenda: agendaEnabled(), notifications: notificationsEnabled(), globalChannel, operator, navPreferences };
   return (
     <div className="flex h-full flex-col">
       <PageHeader className="settings-chrome" module="Sistema · Ajustes" title="Ajustes" />
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        <SettingsNav owner={session.role === "owner"} admin={session.role === "admin"} agenda={agendaEnabled()} notifications={notificationsEnabled()} globalChannel={globalChannel} operator={operator} navPreferences={navPreferences} />
+        <SettingsNav {...access} />
         <div data-guided className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <SettingsTabs {...access} />
           {session.role === "owner" && <ConnectionBackLink />}
           {children}
         </div>
