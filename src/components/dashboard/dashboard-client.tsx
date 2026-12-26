@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { useTapAway } from "@/lib/use-tap-away";
 import {
   AlertTriangle,
   Building2,
@@ -207,6 +208,7 @@ export function DashboardClient({ userName }: { userName: string }) {
   const [period, setPeriod] = useState("30d");
   /** Persona elegida por un administrador; vacío = todo el equipo. */
   const [advisor, setAdvisor] = useState("");
+  useTapAway(advisor !== "", () => setAdvisor(""));
   const currency: DashboardCurrency = "MXN";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

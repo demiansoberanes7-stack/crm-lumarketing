@@ -12,6 +12,7 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { ChannelBadge } from "@/components/channel-badge";
 import { matchesQuery } from "@/lib/search";
 import { cn } from "@/lib/utils";
+import { useTapAway } from "@/lib/use-tap-away";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { formatTime, previewText } from "./helpers";
@@ -95,6 +96,7 @@ export function ConversationList({
       ? (channelParam as Channel)
       : "all"
   );
+  useTapAway(filter !== "all" || inbox !== "all" || stage !== "all" || advisor !== "all", () => { setFilter("all"); setInbox("all"); setStage("all"); setAdvisor("all"); });
   const inputRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
 

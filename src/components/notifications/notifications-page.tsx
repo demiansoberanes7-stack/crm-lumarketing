@@ -1,5 +1,6 @@
 "use client";
 
+import { useTapAway } from "@/lib/use-tap-away";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError } from "@/components/load-error";
@@ -39,6 +40,7 @@ function NotificationList() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [module, setModule] = useState("");
   const [priority, setPriority] = useState("");
+  useTapAway(unreadOnly || module !== "" || priority !== "", () => { setUnreadOnly(false); setModule(""); setPriority(""); });
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   // Una respuesta lenta de un filtro anterior no debe pisar la del actual.
