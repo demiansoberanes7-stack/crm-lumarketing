@@ -632,6 +632,18 @@
     border-top: 1px solid var(--border);
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   }
+  /* Espacio extra mientras se escribe (form-guide.tsx). Con botones fijos va
+     encima de ellos: como relleno del final, los botones subirían con él. */
+  [data-guide-room="end"] {
+    padding-bottom: 60vh !important;
+  }
+  .sheet[data-guide-room="foot"] .sheet-foot {
+    margin-top: 60vh !important;
+  }
+  /* En una ventana corta, el título pegado no dejaría sitio para el campo. */
+  [data-filling] [data-guide-head] {
+    position: static;
+  }
   .sheet-flush :is(.sheet-head, .sheet-foot) {
     margin: 0 !important;
   }
@@ -658,23 +670,6 @@
     flex: 1 1 40%;
     min-height: 44px;
   }
-  /* Mientras se escribe (form-guide.tsx): los campos ocupan toda la pantalla y
-     arriba queda la barra que lleva de uno a otro. */
-  .sheet-overlay[data-filling] > :is(.sheet, .sheet-frame, .form-dialog-shell) {
-    height: 100%;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-    padding-top: 48px;
-  }
-  .sheet-overlay[data-filling] :is(.sheet-head, .sheet-foot, .form-dialog-header, .form-dialog-tabs, .form-dialog-footer) {
-    display: none;
-  }
-
-  .app-shell:has([data-filling]) [data-guide-hide] {
-    display: none;
-  }
-
   /* Lo que Safari deja a la vista entre el chat y el teclado se ve como parte
      del chat, no como un hueco de otro color. */
   body:has([data-chat-open]) {
@@ -684,6 +679,30 @@
   /* Conversación abierta: ella trae su propia barra con «volver». */
   .app-shell:has([data-chat-open]) .header-surface {
     display: none;
+  }
+
+  /* Ficha en el teléfono: sus botones caben en un renglón y desaparecen al escribir. */
+  .panel-actions {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  }
+  .panel-actions :is(button, a) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .panel-actions button {
+    padding-inline: 8px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  [data-writing] .panel-actions {
+    display: none;
+  }
+  [data-inline-field] {
+    scroll-margin-block: 16px;
   }
 
   /* Con el teclado abierto no hay barra del iPhone que esquivar. */
@@ -1725,12 +1744,11 @@ body {
     border-color: var(--glass-line);
     background: var(--glass-solid);
   }
-  /* Escribiendo a pantalla completa no hay nada detrás que dejar ver. */
+  /* Mientras se escribe, fondo sólido: lo de atrás no debe distraer. */
   .sheet-overlay[data-filling] > :is(.sheet, .sheet-frame, .form-dialog-shell) {
     background: var(--bg);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: none;
   }
   @keyframes glass-sheet-in {
     from {
@@ -1791,4 +1809,11 @@ body {
 :root[data-theme="dark"] .logo-mono,
 .dark .logo-mono {
   filter: grayscale(1) invert(1) contrast(0.6) brightness(1.5);
+}
+
+/* Lo que con cursor aparece al pasar encima, sin cursor se ve siempre. */
+@media (hover: none) {
+  [class*="group-hover:opacity-100"] {
+    opacity: 1;
+  }
 }

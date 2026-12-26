@@ -22,7 +22,7 @@ const check = (name, ok, detail) => {
 const run = Date.now().toString(36);
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
 const scale = SHOTS ? 2 : 1;
-const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale });
+const desktop = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale });
 const api = async (path, data) => {
   const res = await desktop.request.post(BASE + path, { headers: { origin: BASE }, data });
   if (!res.ok()) throw new Error(`POST ${path}: ${res.status()} ${await res.text()}`);
@@ -34,7 +34,7 @@ for (const name of ["Mariana Ríos", "Jorge Peña", "Lucía Cano", "Raúl Ortega
   await api("/api/contacts", { name, isCustomer: true, phone: `55${Math.floor(1e7 + Math.random() * 8e7)}` });
 }
 const state = await desktop.storageState();
-const phone = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: scale, isMobile: true, hasTouch: true, storageState: state });
+const phone = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 780 }, deviceScaleFactor: scale, isMobile: true, hasTouch: true, storageState: state });
 const errors = [];
 for (const context of [desktop, phone]) {
   context.setDefaultTimeout(30_000);
@@ -60,8 +60,15 @@ async function openContact(page) {
   await page.goto(`${BASE}/contacts`, { waitUntil: "domcontentloaded" });
   await page.getByText("Mariana Ríos").first().waitFor();
   const panel = page.locator(".sheet-overlay > .form-dialog-shell");
-  const button = page.getByRole("button", { name: /nuevo|agregar/i }).first();
-  await button.click();
+  // En el teléfono, agregar está dentro de «Opciones».
+  const options = page.getByRole("button", { name: "Opciones" });
+  const button = page.getByRole("button", { name: /^(nuevo|agregar)( cliente)?$/i }).first();
+  // Recién cargada, la pantalla puede ignorar el primer clic: se repite hasta que abre.
+  for (let tries = 0; tries < 20 && !(await panel.isVisible()); tries++) {
+    if (!(await button.isVisible()) && await options.isVisible()) await options.click({ timeout: 2_000 }).catch(() => undefined);
+    await button.click({ timeout: 2_000 }).catch(() => undefined);
+    await page.waitForTimeout(250);
+  }
   await panel.waitFor();
   await settle(page);
   return panel;
@@ -135,7 +142,7 @@ await page.emulateMedia({ reducedMotion: "reduce" });
 const still = await openContact(page);
 check("con menos movimiento no hay animación", (await still.evaluate((el) => getComputedStyle(el).animationName)) === "none");
 
-const guest = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale });
+const guest = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 900 }, deviceScaleFactor: scale });
 const login = await guest.newPage();
 await login.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
 await login.locator(".zx-card").waitFor();

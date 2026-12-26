@@ -36,7 +36,7 @@ describe("cabeceras del panel embebido", () => {
         value: "public, max-age=300, s-maxage=600, stale-while-revalidate=60",
       });
     }
-    const rest = rules.filter((rule) => !embeddable.includes(rule) && !cacheRules.includes(rule));
+    const rest = rules.filter((rule) => !embeddable.includes(rule) && rule.source !== "/sw.js" && !cacheRules.includes(rule));
     expect(rest).toHaveLength(1);
     expect(rest[0]!.source).toContain("(?!embed/webchat|c/)");
     expect(rest[0]!.headers).toContainEqual({

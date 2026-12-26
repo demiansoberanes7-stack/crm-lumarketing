@@ -819,12 +819,12 @@ function ContactDetailDialog({
         </div>
         </div>
 
-        <footer className="flex shrink-0 flex-wrap gap-2 border-t px-5 py-4">
+        <footer className="panel-actions flex shrink-0 flex-wrap gap-2 border-t px-5 py-4">
           <Button variant="outline" onClick={() => onSchedule(contact)}>
-            <CalendarClock className="mr-2 h-4 w-4" />Programar mensaje
+            <CalendarClock className="mr-2 h-4 w-4" />Programar<span className="max-md:sr-only">&nbsp;mensaje</span>
           </Button>
           <Link href={`/inbox?contact=${contact.id}`}>
-            <Button variant="outline"><MessageSquareText className="mr-2 h-4 w-4" />Abrir conversación</Button>
+            <Button variant="outline"><MessageSquareText className="mr-2 h-4 w-4" /><span className="max-md:sr-only">Abrir&nbsp;</span><span className="max-md:capitalize">conversación</span></Button>
           </Link>
           {contact.estado === "prospecto" && (
             <Button disabled={converting} data-convert-contact onClick={() => onConvert(contact)}>

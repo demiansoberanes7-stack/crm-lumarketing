@@ -56,7 +56,7 @@ const fake = createServer(async (req, res) => {
 await new Promise((r) => fake.listen(FAKE_PORT, r));
 
 const browser = await chromium.launch();
-const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1280, height: 900 } });
+const context = await browser.newContext({ serviceWorkers: "block", baseURL: BASE, viewport: { width: 1280, height: 900 } });
 context.setDefaultTimeout(45_000);
 const page = await context.newPage();
 await aceptarConfirmaciones(page);

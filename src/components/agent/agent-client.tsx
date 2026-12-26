@@ -205,7 +205,7 @@ export function AgentClient() {
 
   return (
     <div data-guided className="flex h-full min-w-0 flex-col overflow-y-auto">
-      <header data-guide-hide className="sticky top-0 z-10 shrink-0 border-b bg-background/90 px-4 py-3 backdrop-blur sm:px-6">
+      <header data-guide-head className="sticky top-0 z-10 shrink-0 border-b bg-background/90 px-4 py-3 backdrop-blur sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="kicker">Operación · Agente</p>

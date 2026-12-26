@@ -155,7 +155,7 @@ const browser = await chromium.launch({
 });
 try {
   const visit = async (call, options) => {
-    const context = await browser.newContext({ locale: "es-MX", ...options });
+    const context = await browser.newContext({ serviceWorkers: "block", locale: "es-MX", ...options });
     await context.addCookies([...call.jar].map(([name, value]) => ({ name, value: decodeURIComponent(value), url: BASE })));
     const page = await context.newPage();
     await page.goto(`${BASE}/dashboard`, { waitUntil: "load", timeout: 90_000 });

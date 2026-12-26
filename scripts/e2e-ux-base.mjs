@@ -17,7 +17,7 @@ const check = (label, ok, detail = "") => {
 };
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined });
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "es-MX" });
+const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 800 }, locale: "es-MX" });
 const page = await context.newPage();
 const errors = [];
 let native = 0;

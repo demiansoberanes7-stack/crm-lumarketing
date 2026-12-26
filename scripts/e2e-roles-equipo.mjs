@@ -25,7 +25,7 @@ const appears = (locator, timeout = 20_000) => locator.waitFor({ timeout }).then
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
 
 async function person(path, data) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1100 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   context.setDefaultTimeout(30_000);
   const call = async (url, method = "GET", body) => {
     const res = await context.request.fetch(BASE + url, { method, headers: { origin: BASE }, ...(body ? { data: body } : {}) });

@@ -65,7 +65,7 @@ const FASES = new Set((process.env.FASES ?? "phone,tablet,desktop").split(","));
 mkdirSync(SHOTS, { recursive: true });
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: DESKTOP });
+const ctx = await browser.newContext({ serviceWorkers: "block", viewport: DESKTOP });
 const req = ctx.request;
 // El canal SSE se corta en el navegador: no aporta nada al diseño y cada
 // stream vivo ocupa una ranura del servidor de `next dev` — a la ~15ª carga

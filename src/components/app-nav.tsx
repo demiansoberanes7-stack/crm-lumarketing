@@ -8,6 +8,7 @@ import type { Branding } from "@/lib/branding";
 import { cn, initials } from "@/lib/utils";
 import { BusinessLogo } from "@/components/business-logo";
 import { signOut } from "@/lib/auth/client";
+import { pendingWrites, wipeDevice } from "@/lib/device-cache";
 import {
   isNavActive,
   navSectionsFor,
@@ -17,7 +18,7 @@ import {
 import { APP_VERSION, BUILD_COMMIT, versionLabel } from "@/lib/version";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import type { ProjectTaskCounts } from "@/components/use-project-task-counts";
-import { confirmAction } from "@/components/ui/confirm";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 /**
  * Un renglón del menú.
@@ -256,8 +257,26 @@ export function AppNav({
   }
 
   async function logout() {
-    if (!(await confirmAction({ title: "¿Cerrar sesión?", confirmLabel: "Cerrar sesión" }))) return;
-    await signOut();
+    const unsaved = (await pendingWrites()).length;
+    const accepted = await confirmAction({
+      title: "¿Cerrar sesión?",
+      description: unsaved > 0
+        ? `Tienes ${unsaved === 1 ? "1 cambio" : `${unsaved} cambios`} sin guardar en este dispositivo y se ${unsaved === 1 ? "borrará" : "borrarán"}.`
+        : undefined,
+      confirmLabel: "Cerrar sesión",
+      tone: unsaved > 0 ? "danger" : "default",
+    });
+    if (!accepted) return;
+    const result = await signOut().catch(() => null);
+    // Las copias se borran aunque el servidor no conteste.
+    await wipeDevice();
+    if (!result || result.error) {
+      await showProblem(
+        "La sesión sigue abierta",
+        "El CRM no responde. Lo guardado en este dispositivo ya se borró; vuelve a cerrar sesión en unos minutos."
+      );
+      return;
+    }
     router.push("/login");
     router.refresh();
   }

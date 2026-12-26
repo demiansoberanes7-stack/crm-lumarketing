@@ -21,7 +21,7 @@ const check = (name, ok, detail) => {
 };
 const run = Date.now().toString(36);
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
-const context = await browser.newContext({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1100 }, deviceScaleFactor: SHOTS ? 2 : 1 });
 context.setDefaultTimeout(15_000);
 const api = async (path, method = "GET", data) => {
   const res = await context.request.fetch(BASE + path, { method, headers: { origin: BASE }, ...(data ? { data } : {}) });
@@ -122,7 +122,7 @@ await list.waitFor();
 await rowsOf(list).nth(4).waitFor();
 check("en Semana, el encabezado del día abre la misma lista", (await rowsOf(list).count()) === 5);
 
-const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1, storageState: await context.storageState() });
+const phone = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 2 : 1, storageState: await context.storageState() });
 phone.setDefaultTimeout(15_000);
 const mobile = await phone.newPage();
 await open(mobile);

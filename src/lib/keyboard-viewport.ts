@@ -14,6 +14,15 @@ export function isKeyboardOpen(view: VisibleArea, heights: { inner: number; layo
   return view.scale <= 1.01 && Math.max(heights.inner, heights.layout) - view.height > KEYBOARD_MIN_HEIGHT;
 }
 
+/**
+ * ¿El teclado tapa el campo donde se escribe? `fieldBottom` se mide desde el
+ * borde superior de la app. Un buscador de arriba se queda como está y el
+ * teclado se abre por encima; solo un campo tapado (el chat) obliga a subir.
+ */
+export function keyboardCovers(fieldBottom: number, freeHeight: number): boolean {
+  return fieldBottom > freeHeight;
+}
+
 /** Área visible arriba del teclado, o null si está cerrado. */
 export function keyboardViewport(): VisualViewport | null {
   const view = window.visualViewport;

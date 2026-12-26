@@ -81,12 +81,21 @@ try {
   check("la etapa se elige ahí mismo", (await choose("Etapa", stages[1].id, "/api/contacts/")) === 200 && (await read()).stage.id === stages[1].id, (await read()).stage);
   check("la prioridad también", (await choose("Prioridad", "alta", "/api/contacts/")) === 200 && (await read()).contact.priority === "alta");
   check("el medio guarda la red social", (await choose("Medio de contacto", "red_social:instagram", "/api/contacts/")) === 200 && (await read()).contact.mediumDetail === "instagram");
+  const actions = page.locator(".panel-actions");
+  const rows = await actions.locator("button").evaluateAll((all) => new Set(all.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+  check("los botones de la ficha caben en un renglón", rows === 1, rows);
   await field("Nombre").getByRole("button").tap();
+  check("al escribir desaparecen y el campo queda completo a la vista", !(await actions.isVisible()) && await field("Nombre").locator("input").evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return document.elementFromPoint(box.left + 20, box.bottom - 4) === el;
+  }));
+  await shot("ficha-escribiendo");
   await field("Nombre").locator("input").fill("");
   await field("Nombre").locator("input").blur();
   check("un nombre vacío no se guarda", await field("Nombre").getByText("no puede quedar vacío").isVisible() && (await read()).contact.name === "Ana Prueba");
   await field("Nombre").locator("input").press("Escape");
   check("Escape deja el dato como estaba y no cierra la ficha", await field("Nombre").getByText("Ana Prueba").isVisible());
+  check("al terminar regresan", await actions.waitFor().then(() => true, () => false));
   await page.route("**/api/contacts/*", (route) => (route.request().method() === "PATCH" ? route.abort() : route.continue()));
   await field("Teléfono").getByRole("button").tap();
   await field("Teléfono").locator("input").fill("6649998877");

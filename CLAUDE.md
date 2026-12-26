@@ -47,6 +47,7 @@ externas: el trabajo en segundo plano (agente, Laboratorio) es in-process.
 | Las notas de voz (transcripción) | `src/server/voice/` (cola, descarga, marcas de texto) + `src/server/ai/transcribe.ts` — detrás de la bandera `TRANSCRIPTION` · guía: [docs/notas-de-voz.md](docs/notas-de-voz.md) |
 | La landing pública del inventario | `src/lib/inventory-landing.ts` (qué se publica) · `src/server/catalog/inventory-landing.ts` · `src/app/inventario/` |
 | Las hojas de cálculo | `src/lib/spreadsheet/` (cálculo propio, plantillas, Excel) · `src/components/spreadsheets/workbook.ts` (une jspreadsheet CE con el modelo). El evaluador de jspreadsheet ejecuta el texto de las celdas como código: sigue anulado en `next.config.ts` |
+| Lo que se ve y se guarda durante una caída | `public/sw.js` (reglas) · `src/components/device-cache.tsx` (avisos) — bandera `DEVICE_CACHE` · guía: [docs/copia-en-el-dispositivo.md](docs/copia-en-el-dispositivo.md) |
 | UI | `src/components/` + `src/app/(app)/` |
 
 Los mocks del entorno de pruebas viven en `src/app/api/dev/` (wa-mock +

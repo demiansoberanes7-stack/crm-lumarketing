@@ -174,7 +174,7 @@ check("cambiar la IP escrita no evade el límite", bloqueado);
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
 try {
   const open = async (session, options) => {
-    const context = await browser.newContext(options);
+    const context = await browser.newContext({ serviceWorkers: "block", ...options });
     await context.addCookies([...session.jar].map(([name, value]) => ({ name, value, url: BASE })));
     return context;
   };
