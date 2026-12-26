@@ -5,12 +5,12 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 92 |
-| Direcciones de API | 345 |
+| Pantallas | 93 |
+| Direcciones de API | 346 |
 | Tablas declaradas en `schema.ts` | 173 |
 | Migraciones registradas | 166 (última: `0175_google_connection`, `when` 1798700000032) |
 | Procesos de fondo | 21 |
-| Variables de entorno | 87 |
+| Variables de entorno | 89 |
 
 ## Pantallas
 
@@ -39,6 +39,7 @@
 | `/embed/webchat` | `src/app/embed/webchat/page.tsx` |
 | `/entrega/[token]` | `src/app/entrega/[token]/page.tsx` |
 | `/expedientes` | `src/app/(app)/expedientes/page.tsx` |
+| `/fotos` | `src/app/(app)/fotos/page.tsx` |
 | `/hojas` | `src/app/(app)/hojas/page.tsx` |
 | `/hojas/[id]` | `src/app/(app)/hojas/[id]/page.tsx` |
 | `/ia-automatizacion` | `src/app/(app)/ia-automatizacion/page.tsx` |
@@ -549,6 +550,12 @@
 | `/api/ofertas/[id]` | GET | Sesión; el asesor, solo lo suyo |
 | `/api/ofertas/[id]/events` | POST | Sesión; el asesor, solo lo suyo |
 | `/api/ofertas/[id]/pdf` | GET | Sesión; el asesor, solo lo suyo |
+
+### /api/photo-ai
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/photo-ai` | POST | Sesión |
 
 ### /api/pipeline
 
@@ -1064,6 +1071,8 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `OPENROUTER_JUDGE_MODEL` | No |
 | `OPENROUTER_MODEL` | No |
 | `OSV_BASE_URL` | No |
+| `PHOTO_AI_MODEL` | No |
+| `PHOTO_AI_RETENTION_MINUTES` | No |
 | `POSTGRES_PASSWORD` | No |
 | `PRODUCT_IMAGE_MAX_BYTES_MB` | No |
 | `PRODUCT_IMAGE_MAX_PER_PRODUCT` | No |
