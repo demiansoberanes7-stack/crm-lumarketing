@@ -214,6 +214,10 @@ try {
   const legend = panel(page, "Etapas del pipeline").getByRole("button").first();
   await legend.click();
   check("tocar una etapa la deja sola", await panel(page, "Etapas del pipeline").locator("path.recharts-area-area").count() === 1);
+  await panel(page, "Etapas del pipeline").locator(".recharts-wrapper").tap();
+  check("tocar la gráfica para leerla no la cambia", await panel(page, "Etapas del pipeline").locator("path.recharts-area-area").count() === 1);
+  await panel(page, "Etapas del pipeline").getByRole("heading").tap();
+  check("tocar fuera vuelve a mostrar todas", await panel(page, "Etapas del pipeline").locator("path.recharts-area-area").count() > 1);
   await page.route("**/api/dashboard?*", (route) => route.fulfill({ status: 500, body: "{}" }));
   // En el celular los filtros viven detrás de «Opciones».
   await page.getByRole("button", { name: "Opciones" }).click();

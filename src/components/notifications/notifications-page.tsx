@@ -1,5 +1,6 @@
 "use client";
 
+import { useTapAway } from "@/lib/use-tap-away";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError } from "@/components/load-error";
@@ -33,11 +34,13 @@ export function NotificationsPage({ admin }: { admin: boolean }) {
 
 function NotificationList() {
   const [items, setItems] = useState<NotificationItem[] | null>(null);
+  const [removed, setRemoved] = useState<NotificationItem | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [module, setModule] = useState("");
   const [priority, setPriority] = useState("");
+  useTapAway(unreadOnly || module !== "" || priority !== "", () => { setUnreadOnly(false); setModule(""); setPriority(""); });
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   // Una respuesta lenta de un filtro anterior no debe pisar la del actual.
@@ -78,6 +81,14 @@ function NotificationList() {
     setItems((current) => current?.map((item) => body.all || body.ids?.includes(item.id) ? { ...item, readAt } : item) ?? null);
   }
 
+  async function remove(item: NotificationItem, dismissed: boolean) {
+    if (dismissed) setItems((current) => current?.filter((other) => other.id !== item.id) ?? null);
+    const result = await request("/api/notifications/dismiss", "POST", { ids: [item.id], dismissed });
+    setRemoved(result.ok && dismissed ? item : null);
+    if (!result.ok || !dismissed) await load();
+    if (!result.ok) setError(result.message);
+  }
+
   if (items === null && error) return <LoadError message={error} onRetry={() => void load()} />;
   const filtered = unreadOnly || module || priority || q;
   return (
@@ -98,14 +109,15 @@ function NotificationList() {
         <Button size="lg" variant="outline" onClick={() => void mark({ all: true, read: true })} disabled={!items?.length}>Marcar todo como leído</Button>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {removed && <p role="status" className="flex items-center justify-between gap-2 rounded-lg bg-subtle px-3 text-sm">Notificación borrada<button type="button" className="min-h-11 rounded-md px-2 font-semibold underline underline-offset-4" onClick={() => void remove(removed, false)}>Deshacer</button></p>}
       {items === null ? <p className="text-sm text-text-2">Cargando…</p>
         : items.length === 0 ? (
           <div className="rounded-lg border border-dashed p-8 text-center text-sm text-text-2">
             {filtered ? "Ningún aviso coincide con los filtros." : "Sin notificaciones. Aquí verás lo que necesite tu atención."}
           </div>
         ) : (
-          <ul className="rounded-lg border bg-card">
-            {items.map((item) => <NotificationRow key={item.id} item={item} onRead={(target, read) => void mark({ ids: [target.id], read })} />)}
+          <ul className="overflow-hidden rounded-lg border bg-card">
+            {items.map((item) => <NotificationRow key={item.id} item={item} onRead={(target, read) => void mark({ ids: [target.id], read })} onDelete={(target) => void remove(target, true)} />)}
           </ul>
         )}
       {hasMore && items && <Button size="lg" variant="outline" className="w-full" onClick={() => void load(items.at(-1)?.deliveredAt)}>Ver más</Button>}

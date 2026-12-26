@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { AUDIT_ACTIONS, AUDIT_MODULES, type AuditAction } from "@/lib/audit/catalog";
 import { teamRoleLabel } from "@/lib/auth/team-roles";
 import { cn } from "@/lib/utils";
+import { useTapAway } from "@/lib/use-tap-away";
 
 type Event = {
   id: string; at: string; actor: string; actorRole: string; module: string; action: AuditAction; recordLabel: string | null; detail: string | null;
@@ -22,6 +23,7 @@ const ROLES: Record<string, string> = { soporte: "Soporte de la instancia", asis
 /** Quién hizo qué. Solo se lee: ni esta pantalla ni la API ofrecen corregirlo o borrarlo. */
 export function ActivityClient() {
   const [filter, setFilter] = useState(EMPTY);
+  useTapAway(filter.user !== "" || filter.module !== "" || filter.action !== "", () => setFilter({ ...filter, user: "", module: "", action: "" }));
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState("");
   const [people, setPeople] = useState<{ userId: string; name: string }[]>([]);

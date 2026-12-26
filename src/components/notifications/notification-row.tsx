@@ -5,6 +5,7 @@ import { MailOpen, Mail } from "lucide-react";
 import { MODULES, PRIORITY_LABELS, type Priority } from "@/lib/notifications/catalog";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { SwipeRow } from "./swipe-row";
 import { when, type NotificationItem } from "./api";
 
 const TONE: Record<Priority, "destructive" | "warning" | "secondary"> = {
@@ -17,9 +18,10 @@ export function PriorityBadge({ priority, always = false }: { priority: Priority
   return <Badge variant={TONE[priority]}>{PRIORITY_LABELS[priority]}</Badge>;
 }
 
-export function NotificationRow({ item, onRead, onOpen }: {
+export function NotificationRow({ item, onRead, onDelete, onOpen }: {
   item: NotificationItem;
   onRead: (item: NotificationItem, read: boolean) => void;
+  onDelete: (item: NotificationItem) => void;
   onOpen?: () => void;
 }) {
   const unread = !item.readAt;
@@ -43,9 +45,9 @@ export function NotificationRow({ item, onRead, onOpen }: {
   );
   const className = "min-w-0 flex-1 space-y-1 rounded-md px-2 py-2.5 text-left";
   return (
-    <li className="flex items-start gap-1 border-b px-1 last:border-b-0">
+    <SwipeRow label={item.title} onDelete={() => onDelete(item)}>
       {item.href ? (
-        <Link href={item.href} className={cn(className, "hover:bg-accent")} onClick={() => { if (unread) onRead(item, true); onOpen?.(); }}>{content}</Link>
+        <Link href={item.href} draggable={false} className={cn(className, "hover:bg-accent")} onClick={() => { if (unread) onRead(item, true); onOpen?.(); }}>{content}</Link>
       ) : <div className={className}>{content}</div>}
       <button
         type="button"
@@ -56,6 +58,6 @@ export function NotificationRow({ item, onRead, onOpen }: {
       >
         {unread ? <MailOpen className="h-4 w-4" strokeWidth={1.8} /> : <Mail className="h-4 w-4" strokeWidth={1.8} />}
       </button>
-    </li>
+    </SwipeRow>
   );
 }

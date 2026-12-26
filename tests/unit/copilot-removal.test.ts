@@ -9,7 +9,9 @@ const header = readFileSync(path.join(RAIZ, "src", "components", "app-header.tsx
 describe("Copiloto fusionado en Inicio", () => {
   it("el agente vive en Inicio y ya no está en el menú", () => {
     expect(nav).not.toContain('"/copiloto"');
-    expect(header).toContain('href="/inicio"');
+    // La cabecera solo lleva lupa, campana y tema: a Inicio se llega por el menú.
+    expect(nav).toContain('href: "/inicio"');
+    expect(header).not.toContain('href="/inicio"');
   });
 
   it("la pantalla de chat y sus rutas existen", () => {

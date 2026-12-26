@@ -1,5 +1,6 @@
 "use client";
 
+import { useTapAway } from "@/lib/use-tap-away";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -149,6 +150,7 @@ export function ModuloInsumosClient() {
   const [materialPrice, setMaterialPrice] = useState("");
   const [materialMinimum, setMaterialMinimum] = useState("");
   const [materialQuantity, setMaterialQuantity] = useState("");
+  useTapAway(onlyLow, () => setOnlyLow(false));
   const [productions, setProductions] = useState<Production[]>([]);
   const [productionFrom, setProductionFrom] = useState("");
   const [productionTo, setProductionTo] = useState("");

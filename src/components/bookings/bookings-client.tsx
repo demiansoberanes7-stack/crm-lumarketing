@@ -1,5 +1,6 @@
 "use client";
 
+import { useTapAway } from "@/lib/use-tap-away";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -119,6 +120,7 @@ export function BookingsClient() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [activityFilter, setActivityFilter] = useState<ActivityTypeId | "all">("all");
+  useTapAway(activityFilter !== "all", () => setActivityFilter("all"));
   // true solo cuando el operador movió el rango a mano: es lo que impide que el
   // `today` del servidor le devuelva la vista a agosto mientras mira octubre.
   const touched = useRef(false);

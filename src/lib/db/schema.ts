@@ -4910,6 +4910,8 @@ export const notification = pgTable(
     occurrences: integer("occurrences").notNull().default(1),
     deliveredAt: timestamp("delivered_at"),
     readAt: timestamp("read_at"),
+    /** La persona lo borró de su lista; el historial de envíos lo conserva. */
+    dismissedAt: timestamp("dismissed_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

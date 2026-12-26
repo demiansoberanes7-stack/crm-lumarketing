@@ -93,11 +93,11 @@ export function SecurityPanel() {
           {last && (
             <p role="status" className={`flex items-start gap-2 rounded-lg border p-3 font-semibold ${open.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
               {open.length ? <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden /> : <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />}
-              {open.length ? `${plural(open.length, "vulnerabilidad conocida", "vulnerabilidades conocidas")} por resolver` : "Sin vulnerabilidades conocidas en las librerías del CRM"}
+              {open.length ? `${plural(open.length, "vulnerabilidad conocida", "vulnerabilidades conocidas")} por resolver` : "Sin avisos en osv.dev"}
             </p>
           )}
           {open.length > 0 && <ul className="divide-y rounded-lg border">{open.map((item) => <Finding key={`${item.id}${item.package}`} finding={item} />)}</ul>}
-          <p className="text-sm text-text-2">Compara las librerías con osv.dev, la base abierta de vulnerabilidades. Detecta fallos ya publicados; no sustituye una auditoría del código.</p>
+          <p className="text-sm text-text-2">Compara las librerías con osv.dev, una base abierta que puede tardar días en incluir un aviso nuevo. Revisa también la lista de Hostinger: hPanel → tu sitio → Vulnerabilidades. Si allá aparece algo, vale aunque aquí no salga.</p>
         </CardContent>
       </Card>
 

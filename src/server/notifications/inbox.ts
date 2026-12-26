@@ -15,12 +15,13 @@ type Person = Pick<SessionContext, "organizationId" | "userId" | "role">;
  * Avisos de esta persona en este negocio. Los de plataforma se suman desde
  * cualquier negocio, pero solo mientras siga siendo dueña de la instancia.
  */
-async function ownNotifications(person: Person): Promise<SQL> {
+async function ownNotifications(person: Person, dismissed = false): Promise<SQL> {
   const company = and(eq(n.organizationId, person.organizationId), eq(n.scope, "empresa"));
   const visible = (await isInstanceOwner(person.userId)) ? or(company, eq(n.scope, "plataforma")) : company;
   return and(
     eq(n.userId, person.userId),
     isNotNull(n.deliveredAt),
+    dismissed ? isNotNull(n.dismissedAt) : isNull(n.dismissedAt),
     visible,
     // Un contacto reasignado deja de ser suyo: tampoco debe seguir viendo su nombre aquí.
     canManageTeam(person.role) ? undefined : sql`(${n.contactId} is null or ${n.subjectType} not in ('contact', 'conversation') or exists (
@@ -69,6 +70,15 @@ export async function markRead(person: Person, input: { ids?: string[]; all?: bo
       input.all ? undefined : inArray(n.id, input.ids ?? [])
     )).returning({ id: n.id });
   // Las demás pestañas de esta persona actualizan su contador.
+  if (rows.length > 0) publish(person.organizationId, { type: "notification.new", data: { userId: person.userId } });
+  return rows.length;
+}
+
+/** Borrarlo también lo da por leído: un aviso que ya no se ve no debe seguir contando. */
+export async function setDismissed(person: Person, ids: string[], dismissed: boolean): Promise<number> {
+  const now = new Date();
+  const rows = await getDb().update(n).set(dismissed ? { dismissedAt: now, readAt: sql`coalesce(${n.readAt}, ${now.toISOString()}::timestamp)` } : { dismissedAt: null })
+    .where(and(await ownNotifications(person, !dismissed), inArray(n.id, ids))).returning({ id: n.id });
   if (rows.length > 0) publish(person.organizationId, { type: "notification.new", data: { userId: person.userId } });
   return rows.length;
 }

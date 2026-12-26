@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Building2, ChevronDown, Inbox, Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles } from "lucide-react";
+import { Bell, Building2, ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Branding } from "@/lib/branding";
 import type { ThemePreference } from "@/lib/theme";
@@ -40,7 +40,7 @@ export function AppHeader({
   navCollapsed: boolean;
   onOpenSearch: () => void;
   navPreferences: NavPreferences;
-  /** Con el centro de notificaciones, la campana es suya y la Bandeja usa su propio icono. */
+  /** Con el centro de notificaciones, la campana es suya; sin él, lleva a la Bandeja. */
   notifications: boolean;
 }) {
   const pathname = usePathname();
@@ -122,31 +122,25 @@ export function AppHeader({
         >
           <Search className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </button>
-        <Link
-          href="/inicio"
-          aria-label="Agente"
-          title="Agente"
-          className="flex min-h-9 min-w-9 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground"
-        >
-          <Sparkles className="h-[18px] w-[18px]" strokeWidth={1.8} />
-        </Link>
-        <Link
-          href="/inbox"
-          aria-label={unread ? `Bandeja: ${unread} sin leer` : "Bandeja"}
-          className="relative flex min-h-9 min-w-9 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground"
-        >
-          {notifications ? <Inbox className="h-[18px] w-[18px]" strokeWidth={1.8} /> : <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />}
-          {unread ? (
-            <span
-              className={cn(
-                "absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white ring-2 ring-background"
-              )}
-            >
-              {unread > 9 ? "9+" : unread}
-            </span>
-          ) : null}
-        </Link>
-        {notifications && <NotificationCenter />}
+        {/* Solo lupa, campana y tema: Inicio y Bandeja están en el menú. */}
+        {notifications ? <NotificationCenter /> : (
+          <Link
+            href="/inbox"
+            aria-label={unread ? `Bandeja: ${unread} sin leer` : "Bandeja"}
+            className="relative flex min-h-9 min-w-9 items-center justify-center rounded-lg text-text-2 hover:bg-accent hover:text-foreground"
+          >
+            <Bell className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            {unread ? (
+              <span
+                className={cn(
+                  "absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white ring-2 ring-background"
+                )}
+              >
+                {unread > 9 ? "9+" : unread}
+              </span>
+            ) : null}
+          </Link>
+        )}
         <ThemeToggle initial={theme} className="min-h-9 min-w-9 rounded-lg hover:bg-accent" />
       </div>
     </header>
