@@ -137,7 +137,7 @@ jobs:
       ALLOW_SIGNUP: "true"
       AGENDA: "on"
       MEDIA_DIR: /tmp/crm-media
-      # Espera la ventana del tope de altas entre un recorrido y otro.
+      # Deja en cero el tope de altas de esta base entre un recorrido y otro.
       RECORRIDO: bash scripts/ci-recorrido.sh
       # Notas de voz encendidas contra los simuladores de scripts/e2e-voz.mjs.
       # Apagadas (el valor por defecto) las cubren las pruebas unitarias.
