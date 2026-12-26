@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { recordAudit } from "@/server/audit/record";
 import { mcpActionAudit } from "@/lib/db/schema";
 import type { McpActionKind, McpPrincipal } from "@/server/mcp/oauth";
 
@@ -36,6 +37,13 @@ function safeJson(value: unknown, max: number): string | null {
 
 export async function recordMcpAction(entry: McpAuditEntry): Promise<void> {
   if (entry.kind === "read") return;
+  if (entry.status === "ok") {
+    await recordAudit({
+      organizationId: entry.principal.organizationId, actorUserId: entry.principal.userId, actorRole: "asistente",
+      module: "Copiloto", action: entry.kind === "delete" ? "eliminar" : entry.kind === "send" ? "enviar" : "cambiar",
+      recordLabel: entry.action, detail: "Desde un asistente de IA conectado",
+    });
+  }
   try {
     await getDb()
       .insert(mcpActionAudit)

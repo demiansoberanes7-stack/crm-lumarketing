@@ -21,6 +21,9 @@ export class UnauthorizedError extends Error {
 /** Una sola lectura de sesión por petición, la pida quien la pida. */
 const readSession = cache(async () => getAuth().api.getSession({ headers: await headers() }));
 
+/** Para no cerrar la sesión de quien está mirando la lista. */
+export const currentSessionId = async (): Promise<string | null> => (await readSession())?.session.id ?? null;
+
 /**
  * Token de la cookie de sesión, SIN validar: solo sirve para adelantar la
  * consulta de membresía mientras Better Auth valida firma y vigencia.

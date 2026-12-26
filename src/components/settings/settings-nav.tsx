@@ -14,6 +14,8 @@ export type SettingsAccess = {
   role: string;
   agenda: boolean;
   notifications: boolean;
+  /** Registro de actividad y sesiones (`AUDIT_LOG=on`). */
+  audit: boolean;
   /** Administra la instancia principal con «Conexión Web» encendida; lo decide el servidor. */
   globalChannel: boolean;
   /** Opera la instancia: ve seguridad y rendimiento. */
@@ -28,7 +30,7 @@ const CONNECTIONS = "/settings/connections";
  * el teléfono ni se entendían. Las direcciones no cambian. Marketing, WAHA y las
  * demás integraciones se abren desde las tarjetas de Conexiones.
  */
-export function settingsSections({ role, agenda, notifications, globalChannel, operator, navPreferences }: SettingsAccess): Section[] {
+export function settingsSections({ role, agenda, notifications, audit, globalChannel, operator, navPreferences }: SettingsAccess): Section[] {
   const owner = role === "owner";
   if (!owner && role !== "admin") {
     // Cada cosa que el propietario le habilitó, directa. Con agenda, también su calendario personal.
@@ -56,6 +58,8 @@ export function settingsSections({ role, agenda, notifications, globalChannel, o
     { label: "Equipo y permisos", tabs: [
       { href: "/settings/roles", label: "Roles y Permisos" },
       { href: "/settings/consents", label: "Consentimientos" },
+      ...when(audit, "/settings/activity", "Actividad"),
+      ...when(audit, "/settings/sessions", "Sesiones"),
     ] },
     { label: "Notificaciones", tabs: when(notifications, "/settings/notifications", "Notificaciones") },
     { label: "Agente IA", tabs: when(owner, "/settings/agent", "Agente IA") },

@@ -178,6 +178,34 @@ export const mcpActionAudit = pgTable(
 );
 
 /**
+ * Quién hizo qué, sobre qué y qué decía antes. Sin claves foráneas: sobrevive al
+ * borrado de lo que describe. La base rechaza modificarlo (migración 0168).
+ */
+export const auditEvent = pgTable(
+  "audit_event",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull(),
+    actorUserId: varchar("actor_user_id", { length: 255 }).notNull(),
+    actorName: varchar("actor_name", { length: 255 }).notNull(),
+    actorRole: varchar("actor_role", { length: 32 }).notNull(),
+    module: varchar("module", { length: 40 }).notNull(),
+    action: varchar("action", { length: 20 }).notNull(),
+    recordId: varchar("record_id", { length: 255 }),
+    recordLabel: varchar("record_label", { length: 255 }),
+    changes: jsonb("changes").$type<{ field: string; from: string | null; to: string | null }[]>(),
+    detail: varchar("detail", { length: 255 }),
+    ipAddress: varchar("ip_address", { length: 45 }),
+    userAgent: varchar("user_agent", { length: 512 }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("audit_event_org_created_idx").on(t.organizationId, t.createdAt.desc()),
+    index("audit_event_org_actor_idx").on(t.organizationId, t.actorUserId, t.createdAt.desc()),
+  ]
+);
+
+/**
  * Trazabilidad de acciones del operador sobre OTROS negocios de la instancia
  * (alta, cambio de contraseña, borrado). Sin claves foráneas a propósito: la
  * fila debe sobrevivir al borrado del negocio o de la cuenta que la originó.

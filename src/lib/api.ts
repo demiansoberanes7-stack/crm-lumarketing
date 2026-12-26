@@ -10,6 +10,8 @@ import { ADVISOR_SETTINGS_MODULES, roleCanSee } from "@/config/nav";
 import { getNavPreferences } from "@/server/nav-preferences";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { agendaEnabled } from "@/server/agenda/flag";
+import { touchSession } from "@/server/audit/last-seen";
+import { beginAudit } from "@/server/audit/record";
 
 /** Respuesta de error estándar de la API interna (contrato api.md). */
 export function apiError(
@@ -20,12 +22,16 @@ export function apiError(
   return Response.json({ error: { code, message } }, { status });
 }
 
-function requestOperation(args: unknown[]): string | undefined {
-  const request = args.find((value) => {
+function requestOf(args: unknown[]): Request | undefined {
+  return args.find((value) => {
     if (!value || typeof value !== "object") return false;
     const candidate = value as { url?: unknown; method?: unknown };
     return typeof candidate.url === "string" && typeof candidate.method === "string";
-  }) as { url: string; method: string } | undefined;
+  }) as Request | undefined;
+}
+
+function requestOperation(args: unknown[]): string | undefined {
+  const request = requestOf(args);
   if (!request) return undefined;
   try {
     return `${request.method.toUpperCase()} ${new URL(request.url).pathname}`;
@@ -58,7 +64,10 @@ export function withAuth<Args extends unknown[]>(
     return withDiagnosticCorrelation(async (correlationId) => {
       let status = 500;
       try {
+        touchSession();
+        const audit = await beginAudit(session, requestOf(args));
         const response = await handler(session, ...args);
+        audit?.(response);
         status = response.status;
         try { response.headers.set("x-correlation-id", correlationId); } catch { /* immutable response headers */ }
         return response;
