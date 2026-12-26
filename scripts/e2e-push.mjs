@@ -26,7 +26,8 @@ function check(name, ok, detail) {
 const run = Date.now().toString(36);
 const PASSWORD = "password-e2e-123";
 const sql = postgres(DB, { max: 1, onnotice: () => undefined });
-const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
+// El Chromium completo: la versión reducida que usa Playwright por defecto no muestra avisos.
+const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : { channel: "chromium" });
 const PORT = Number(process.env.PUSH_MOCK_PORT ?? 4012);
 
 /** Cada aparato simulado: su llave para leer lo que llega y cómo debe contestar el servicio. */
