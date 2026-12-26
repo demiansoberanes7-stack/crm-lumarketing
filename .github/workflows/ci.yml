@@ -137,7 +137,7 @@ jobs:
       ALLOW_SIGNUP: "true"
       AGENDA: "on"
       MEDIA_DIR: /tmp/crm-media
-      # Espera la ventana del tope de altas entre un recorrido y otro.
+      # Deja en cero el tope de altas de esta base entre un recorrido y otro.
       RECORRIDO: bash scripts/ci-recorrido.sh
       # Notas de voz encendidas contra los simuladores de scripts/e2e-voz.mjs.
       # Apagadas (el valor por defecto) las cubren las pruebas unitarias.
@@ -178,6 +178,9 @@ jobs:
       # Primero este: la primera cuenta de la base es la que opera la instancia.
       - name: fichas, instancias y limpieza
         run: $RECORRIDO scripts/e2e-fichas-instancias.mjs
+      - name: menú, insumos, sucursales y conocimiento
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-menu-modulos.mjs
       - name: entrar y contestar en la Bandeja
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-bandeja.mjs

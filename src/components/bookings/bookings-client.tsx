@@ -20,6 +20,8 @@ import {
   type AgendaPreset,
   type NewBookingDraft,
 } from "@/components/agenda/agenda-form";
+import { AgendaList } from "@/components/agenda/agenda-list";
+import { useIsPhone } from "@/components/use-is-phone";
 import { DayList, type DayListItem } from "@/components/agenda/day-list";
 import { BookingDetail } from "@/components/agenda/booking-detail";
 import { STATUS_LABEL } from "@/components/agenda/labels";
@@ -87,7 +89,10 @@ type CalendarTask = {
 };
 
 export function BookingsClient() {
-  const [view, setView] = useState<AgendaView>("month");
+  const phone = useIsPhone();
+  const [chosenView, setView] = useState<AgendaView>("month");
+  // El teléfono muestra una lista del mes: semana y día no aportan nada ahí.
+  const view: AgendaView = phone ? "month" : chosenView;
   // Día ISO alrededor del cual se pinta. Se siembra con la fecha del navegador
   // y se corrige con el `today` que devuelve el servidor (zona del negocio).
   const [anchor, setAnchor] = useState(() => new Date().toISOString().slice(0, 10));
@@ -248,9 +253,7 @@ export function BookingsClient() {
   // Por hora: así las tres que caben en la casilla son las primeras del día.
   const gridBlocks: GridBlock[] = [...bookingBlocks, ...taskBlocks].sort((a, b) => a.startMinutes - b.startMinutes);
 
-  const dayItems: DayListItem[] = gridBlocks
-    .filter((block) => block.dayIso === openDay)
-    .map((block) => {
+  const toItem = (block: GridBlock): DayListItem => {
       const booking = visibleBookings.find((item) => item.id === block.id);
       if (!booking) {
         const task = calendarTasks.find((item) => `task:${item.id}` === block.id);
@@ -263,7 +266,10 @@ export function BookingsClient() {
         canOpen: true,
         canDelete: true,
       };
-    });
+  };
+  const dayItems = gridBlocks.filter((block) => block.dayIso === openDay).map(toItem);
+  // En la lista del teléfono van solo las citas; las tareas, si se piden en «Opciones».
+  const listItems = (activityFilter === "all" ? gridBlocks.filter((block) => !block.id.startsWith("task:")) : gridBlocks).map(toItem);
 
   const gridFree: GridFreeSlot[] = slots.map((s) => ({
     id: s.startUtc,
@@ -414,7 +420,7 @@ export function BookingsClient() {
         </div>
 
         <div data-phone-extra="close" className="flex flex-wrap items-center gap-1" role="group" aria-label="Vista">
-          {VIEWS.map((v) => (
+          {!phone && VIEWS.map((v) => (
             <Button
               key={v.id}
               size="sm"
@@ -491,7 +497,9 @@ export function BookingsClient() {
               onRetry={() => void refresh()}
             />
           ) : (
-            bookings && (
+            bookings && (phone ? (
+              <AgendaList items={listItems} today={today || anchor} onOpen={selectBlock} />
+            ) : (
               <CalendarGrid
                 view={view}
                 anchor={anchor}
@@ -506,12 +514,12 @@ export function BookingsClient() {
                   setError(null);
                 }}
               />
-            )
+            ))
           )}
 
           {bookings && bookings.length === 0 && !listFailed && (
             <p className="text-sm text-text-3">
-              Este rango está vacío. Toca un día para agendar ahí, o
+              {phone ? "No hay citas este mes. Agrega una desde «Opciones», o" : "Este rango está vacío. Toca un día para agendar ahí, o"}{" "}
               configura tu horario en Ajustes → Calendario para que la IA empiece
               a cerrar huecos sola.
             </p>
@@ -520,7 +528,7 @@ export function BookingsClient() {
         </div>
 
         <div className="space-y-4">
-          <UpcomingBookings
+          {!phone && <UpcomingBookings
             bookings={visibleUpcomingBookings}
             loading={upcomingBookings === null && !upcomingFailed}
             failed={upcomingFailed}
@@ -532,7 +540,7 @@ export function BookingsClient() {
               setFormOpen(false);
               setError(null);
             }}
-          />
+          />}
           {availFailed && (
             <LoadError
               message="No se pudo leer la disponibilidad."

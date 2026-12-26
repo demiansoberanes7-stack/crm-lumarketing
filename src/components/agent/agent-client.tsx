@@ -20,10 +20,6 @@ import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { cn } from "@/lib/utils";
 import { AgentActivity } from "./agent-activity";
 
-function sameChannels(a: readonly Channel[], b: readonly Channel[]): boolean {
-  return a.length === b.length && a.every((channel) => b.includes(channel));
-}
-
 type PipelineKeywordBlock = { keyword: string; stage: string };
 type StageOption = { name: string; pipelines: string[] };
 
@@ -123,6 +119,7 @@ export function AgentClient() {
   const [kbSize, setKbSize] = useState<{ chars: number; warnAt: number; warning: boolean } | null>(null);
   const [catalogCount, setCatalogCount] = useState(0);
   const [saved, setSaved] = useState(false);
+  const [savingChannels, setSavingChannels] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [tab, setTab] = useState<AgentTab>("identidad");
@@ -172,6 +169,18 @@ export function AgentClient() {
         Cargando…
       </div>
     );
+  }
+
+  /** Se guarda al momento: un canal a la vez, para no pisar el cambio anterior. */
+  async function toggleChannel(channel: Channel) {
+    if (!profile || savingChannels) return;
+    setSavingChannels(true);
+    await saveProfile({
+      disabledChannels: profile.disabledChannels.includes(channel)
+        ? profile.disabledChannels.filter((item) => item !== channel)
+        : [...profile.disabledChannels, channel],
+    });
+    setSavingChannels(false);
   }
 
   async function saveProfile(patch: Partial<Profile>) {
@@ -302,9 +311,51 @@ export function AgentClient() {
 
         <div id="agent-tab-capacidades" role="tabpanel" className={cn("grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-2", tab !== "capacidades" && "hidden")}>
               <div className="min-w-0 space-y-4 sm:space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>IA por canal</CardTitle>
+                    <CardDescription>
+                      Apaga un canal y la IA deja de contestar en todos sus chats. Cada
+                      conversación conserva su propio interruptor en la Bandeja.
+                      {!profile.enabled && " Ahora el agente está apagado: no contesta en ninguno."}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2" data-agent-channels>
+                    {availableChannels.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Ningún canal conectado todavía.
+                      </p>
+                    ) : (
+                      availableChannels.map((channel) => {
+                        const on = !profile.disabledChannels.includes(channel);
+                        return (
+                          <div key={channel} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                            <span className="min-w-0">
+                              <span className="block font-semibold">{CHANNEL_LABEL[channel] ?? channel}</span>
+                              <span className="block text-xs text-muted-foreground">{on ? "Contesta la IA" : "Contesta el equipo"}</span>
+                            </span>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={on}
+                              aria-label={`IA en ${CHANNEL_LABEL[channel] ?? channel}`}
+                              disabled={savingChannels}
+                              onClick={() => void toggleChannel(channel)}
+                              className={cn(
+                                "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition-colors after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] disabled:opacity-60",
+                                on ? "bg-brand" : "bg-border-strong"
+                              )}
+                            >
+                              <span className={cn("h-5 w-5 rounded-full bg-knob shadow-sm transition-transform", on ? "translate-x-5" : "translate-x-0")} />
+                            </button>
+                          </div>
+                        );
+                      })
+                    )}
+                  </CardContent>
+                </Card>
                 <ResponseSection
                   profile={profile}
-                  channels={availableChannels}
                   onSave={saveProfile}
                 />
                 <AgentRulesSection rules={profile.rules} onSave={saveProfile} />
@@ -324,39 +375,6 @@ export function AgentClient() {
             <>
               <div className="min-w-0 space-y-4 sm:space-y-6">
                 <AiProviderCard />
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Ejecución por canal</CardTitle>
-                    <CardDescription>
-                      El agente está {profile.enabled ? "encendido" : "apagado"}. Los canales apagados
-                      se contestan solo a mano; se cambian en Capacidades.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {availableChannels.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        Ningún canal conectado todavía.
-                      </p>
-                    ) : (
-                      availableChannels.map((channel) => {
-                        const off = profile.disabledChannels.includes(channel);
-                        return (
-                          <div key={channel} className="flex items-center justify-between gap-2 text-sm">
-                            <span>{CHANNEL_LABEL[channel] ?? channel}</span>
-                            <span
-                              className={cn(
-                                "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                                off ? "bg-subtle text-text-2" : "bg-success-tint text-success-text"
-                              )}
-                            >
-                              {off ? "Manual" : "IA"}
-                            </span>
-                          </div>
-                        );
-                      })
-                    )}
-                  </CardContent>
-                </Card>
               </div>
               <div className="min-w-0 space-y-4 sm:space-y-6">
                 <Card>
@@ -658,11 +676,9 @@ function ProfileSection({
 
 function ResponseSection({
   profile,
-  channels,
   onSave,
 }: {
   profile: Profile;
-  channels: Channel[];
   onSave: (patch: Partial<Profile>) => Promise<void>;
 }) {
   const [wait, setWait] = useState(profile.maxResponseWaitSeconds);
@@ -670,15 +686,13 @@ function ResponseSection({
   const [fallback, setFallback] = useState(profile.fallbackLanguage);
   const [emoji, setEmoji] = useState(profile.reactWithEmoji);
   const [newConv, setNewConv] = useState(profile.activeInNewConversations);
-  const [disabled, setDisabled] = useState<Channel[]>(profile.disabledChannels);
 
   const dirty =
     wait !== profile.maxResponseWaitSeconds ||
     lang !== profile.responseLanguage ||
     fallback !== profile.fallbackLanguage ||
     emoji !== profile.reactWithEmoji ||
-    newConv !== profile.activeInNewConversations ||
-    !sameChannels(disabled, profile.disabledChannels);
+    newConv !== profile.activeInNewConversations;
 
   return (
     <Card>
@@ -774,46 +788,6 @@ function ResponseSection({
             equipo responda y, desde ahí, se suma a esa conversación.
           </p>
         </div>
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Canales donde responde la IA</p>
-          <p className="text-xs text-muted-foreground">
-            Apaga un canal para que la IA no conteste en ninguno de sus chats.
-            El interruptor de cada conversación sigue disponible en la Bandeja.
-          </p>
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {channels.map((channel) => {
-              const on = !disabled.includes(channel);
-              return (
-                <label
-                  key={channel}
-                  className="flex items-center justify-between rounded-md border p-3"
-                >
-                  <span className="text-sm font-medium">
-                    {CHANNEL_LABEL[channel]}
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() =>
-                      setDisabled((prev) =>
-                        on
-                          ? [...prev, channel]
-                          : prev.filter((item) => item !== channel)
-                      )
-                    }
-                    className="h-5 w-5 accent-primary"
-                  />
-                </label>
-              );
-            })}
-          </div>
-          {channels.length > 0 && disabled.length >= channels.length && (
-            <p className="text-xs text-warning-text">
-              La IA queda apagada en todos los canales: no responderá ningún
-              chat de la Bandeja.
-            </p>
-          )}
-        </div>
         {dirty && (
           <Button
             className="min-h-11"
@@ -824,7 +798,6 @@ function ResponseSection({
                 fallbackLanguage: fallback,
                 reactWithEmoji: emoji,
                 activeInNewConversations: newConv,
-                disabledChannels: disabled,
               })
             }
           >

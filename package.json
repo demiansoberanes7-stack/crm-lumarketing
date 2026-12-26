@@ -61,6 +61,7 @@
     "test:e2e:ux": "node scripts/e2e-ux-base.mjs",
     "test:e2e:vidrio": "node scripts/e2e-vidrio.mjs",
     "test:e2e:fichas": "node --env-file=.env scripts/e2e-fichas-instancias.mjs",
+    "test:e2e:menu": "node --env-file=.env scripts/e2e-menu-modulos.mjs",
     "test:e2e:roles": "node --env-file=.env scripts/e2e-roles-equipo.mjs",
     "test:e2e:permisos": "node --env-file=.env scripts/e2e-permisos-asesor.mjs",
     "test:e2e:seguridad": "node --env-file=.env scripts/e2e-seguridad.mjs",

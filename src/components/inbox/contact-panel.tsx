@@ -73,11 +73,9 @@ export function ContactPanel({
   // cuando el agente aún no se ha configurado/encendido.
   const [agentEnabled, setAgentEnabled] = useState(false);
   const [aiConfigured, setAiConfigured] = useState(false);
-  // Política de canal (Ajustes → Agente). Sólo el propietario puede leerla y
-  // cambiarla; para el resto se usa el estado que ya viene en el DTO.
+  // Política de canal (Ajustes → Agente). Sólo el propietario puede
+  // leerla; para el resto se usa el estado que ya viene en el DTO.
   const [disabledChannels, setDisabledChannels] = useState<Channel[] | null>(null);
-  const [savingChannel, setSavingChannel] = useState(false);
-  const [channelSaveError, setChannelSaveError] = useState<string | null>(null);
   const [members, setMembers] = useState<CrmMember[]>([]);
   const [assignedUserId, setAssignedUserId] = useState<string | null>(
     conversation.contact.assignedUserId ?? null
@@ -223,28 +221,6 @@ export function ContactPanel({
     setSavingNotes(false);
   }
 
-  /** Apaga/enciende la IA para TODOS los chats del canal de esta conversación. */
-  async function toggleChannelAi() {
-    if (!disabledChannels || savingChannel) return;
-    const previous = disabledChannels;
-    const next = channelAiActive
-      ? [...previous, conversation.channel]
-      : previous.filter((channel) => channel !== conversation.channel);
-    setDisabledChannels(next); // optimista
-    setSavingChannel(true);
-    setChannelSaveError(null);
-    const res = await fetch("/api/agent/profile", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ disabledChannels: next }),
-    }).catch(() => null);
-    setSavingChannel(false);
-    if (!res?.ok) {
-      setDisabledChannels(previous);
-      setChannelSaveError("No se pudo guardar. Revisa tu conexión o permisos.");
-    }
-  }
-
   const currentIndex = stages.findIndex((s) => s.id === currentStageId);
 
   return (
@@ -378,57 +354,12 @@ export function ContactPanel({
             )}
           </div>
 
-          {/* Canal: apaga la IA en todos sus chats, no sólo en este. */}
-          <div className="mt-2 rounded-md border bg-subtle px-3 py-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[13px] font-medium">
-                  IA en el canal · {CHANNEL_LABEL[conversation.channel]}
-                </p>
-                <p className="text-[11px] text-text-3">
-                  {channelAiActive
-                    ? "Encendida en todos sus chats"
-                    : "Apagada en todos sus chats"}
-                </p>
-              </div>
-              {disabledChannels ? (
-                <button
-                  role="switch"
-                  aria-checked={channelAiActive}
-                  aria-label={`IA en el canal ${CHANNEL_LABEL[conversation.channel]}`}
-                  disabled={savingChannel}
-                  onClick={() => void toggleChannelAi()}
-                  className={cn(
-                    "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 transition-colors after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] disabled:opacity-60",
-                    channelAiActive ? "bg-brand" : "bg-border-strong"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "h-4 w-4 rounded-full bg-knob shadow-sm transition-transform",
-                      channelAiActive ? "translate-x-4" : "translate-x-0"
-                    )}
-                  />
-                </button>
-              ) : (
-                <span className="shrink-0 text-[11px] text-text-3">
-                  Ajuste del propietario
-                </span>
-              )}
-            </div>
-            {!channelAiActive && (
-              <p className="mt-2 text-[11px] leading-relaxed text-warning-text">
-                La IA no responde en ningún chat de{" "}
-                {CHANNEL_LABEL[conversation.channel]}, aunque el chat esté
-                encendido. Se cambia en Ajustes → Agente.
-              </p>
-            )}
-            {channelSaveError && (
-              <p role="alert" className="mt-2 text-[11px] text-danger-text">
-                {channelSaveError}
-              </p>
-            )}
-          </div>
+          {!channelAiActive && (
+            <p className="mt-2 rounded-md border border-warning-soft bg-warning-tint px-3 py-2 text-[11px] leading-relaxed text-warning-text">
+              La IA está apagada en todo {CHANNEL_LABEL[conversation.channel]}.{" "}
+              <Link href="/agent" className="font-medium underline underline-offset-2">Se cambia en Agente IA</Link>.
+            </p>
+          )}
             </>
           ) : (
             <div className="mt-3 rounded-md border bg-subtle px-3 py-2.5">
