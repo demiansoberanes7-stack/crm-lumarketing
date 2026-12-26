@@ -175,6 +175,9 @@ jobs:
       # Corren aunque uno falle, para ver la lista completa en una vuelta.
       - name: entrar y contestar en la Bandeja
         run: node scripts/e2e-bandeja.mjs
+      - name: Bandeja por páginas con cientos de chats
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-bandeja-paginas.mjs
       - name: permisos del asesor
         if: ${{ !cancelled() }}
         run: node scripts/e2e-permisos-asesor.mjs

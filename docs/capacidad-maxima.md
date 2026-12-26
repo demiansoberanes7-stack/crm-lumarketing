@@ -48,13 +48,13 @@ La primera corrida de 50 usuarios tuvo un corte de conexión reutilizada del cli
 
 ## Cuellos de botella
 
-1. **Bandeja completa en cada evento.** `inbox-client.tsx` vuelve a pedir `/api/conversations` completo. Un mensaje entrante causa 2 recargas y 1,153 KB de salida de la base en un negocio mediano; sin pantallas abiertas son 3.3 KB. Solución propuesta: paginar o actualizar solo el chat que cambió (REN-03).
+1. **Bandeja completa en cada evento (corregido, REN-03).** Cada mensaje entrante recargaba 2 veces la lista completa: 1,153 KB de salida de la base en un negocio mediano. Ahora la lista llega en páginas de 40 y cada aviso lee solo el chat que cambió: **9 KB**. Abrir la lista bajó de 638 a 17 KB (1,000 chats) y de 2,878 a 22 KB (4,000 chats). Medido en la misma copia.
 2. **Cola de avisos en serie.** `inbound-queue.ts` procesa cada aviso en cerca de 1.2 segundos a 56 ms de la base. Cada mensaje enviado puede generar 3 avisos de estado.
 
 ## Cuándo crecer
 
-- Primero, hacer REN-03. No tiene costo mensual.
-- Contratar Supabase Pro (25 USD al mes, 250 GB de tráfico y 8 GB de disco) antes del cuarto negocio activo o al llegar a 350 MB.
+- Las cifras de tráfico de la tabla son anteriores a REN-03. Con ese cambio caben más negocios en los mismos 5 GB; falta confirmarlo con el uso real.
+- Contratar Supabase Pro (25 USD al mes, 250 GB de tráfico y 8 GB de disco) al acercarse a 4 GB de tráfico al mes o a 350 MB de base.
 - Con Pro, el siguiente límite es el procesador: unas 100 personas activas a la vez.
 
 ## Sin medir

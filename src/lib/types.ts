@@ -29,6 +29,15 @@ export type ConversationDto = {
    */
   humanAgentMode: boolean;
   preview: string | null;
+  /** Lugar en la Bandeja (`fecha|id`), solo cuando se pide por páginas. */
+  sortKey?: string;
+};
+
+/** Conteos de la Bandeja: `channels` respeta la búsqueda, `total` no. */
+export type ConversationCountsDto = {
+  total: number;
+  channels: Partial<Record<Channel, { all: number; unread: number; waiting: number }>>;
+  stages: string[];
 };
 
 /** 008 — Adjunto de un mensaje, para previsualización en el hilo. */
