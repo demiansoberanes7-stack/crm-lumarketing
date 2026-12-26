@@ -64,7 +64,7 @@ try {
   const unread = async () => (await owner.must("/api/email/stats")).unread;
 
   const page = await owner.context.newPage();
-  await page.goto("/inbox/mail");
+  await page.goto("/inbox?channel=email");
   await page.getByRole("button", { name: "Archivar correos" }).click();
   await page.getByRole("checkbox", { name: /Correo devuelto/ }).click();
   check("al elegir no se abre el correo", await page.getByRole("checkbox", { name: /Correo devuelto/ }).getAttribute("aria-checked") === "true");
