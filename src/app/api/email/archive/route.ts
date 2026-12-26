@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiError, parseBody, requireAdvisorSettingsModule, withAuth } from "@/lib/api";
-import { archiveMessages } from "@/server/email/service";
+import { archiveMessages, eraseMessages } from "@/server/email/service";
 
 export const dynamic = "force-dynamic";
 
@@ -26,4 +26,17 @@ export const POST = withAuth(async (session, req: Request) => {
   const { accountId, archived, ids, at } = body.data;
   const result = await archiveMessages(session.organizationId, accountId, { archived, ids, at: at ? new Date(at) : undefined });
   return result.count || !ids ? Response.json(result) : apiError(404, "not_found", "Esos correos ya no están aquí.");
+});
+
+const eraseSchema = z.object({ accountId: z.string().min(1).max(255), ids: z.array(z.string().min(1).max(255)).min(1).max(2000).optional(), all: z.literal(true).optional() })
+  .strict().refine((body) => Boolean(body.ids) !== Boolean(body.all), "Elige qué correos.");
+
+/** Elimina para siempre correos archivados. No hay forma de recuperarlos en el CRM. */
+export const DELETE = withAuth(async (session, req: Request) => {
+  const denied = await requireAdvisorSettingsModule(session, "/settings/email");
+  if (denied) return denied;
+  const body = await parseBody(req, eraseSchema);
+  if (!body.ok) return body.response;
+  const count = await eraseMessages(session.organizationId, { accountId: body.data.accountId, ids: body.data.ids });
+  return count ? Response.json({ count }) : apiError(404, "not_found", "Esos correos ya no están archivados.");
 });

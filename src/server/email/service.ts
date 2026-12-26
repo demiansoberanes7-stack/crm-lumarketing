@@ -4,7 +4,8 @@
  * nodemailer para enviar, imapflow para recibir, mailparser para parsear.
  * Cuentas por organización, inbox unificado, threading, match contactos.
  */
-import { eq, and, desc, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { eq, and, desc, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -183,11 +184,15 @@ export async function syncInbox(organizationId: string, accountId: string): Prom
         .select({ id: schema.emailMessage.id, messageId: schema.emailMessage.messageId, createdAt: schema.emailMessage.createdAt, direction: schema.emailMessage.direction })
         .from(schema.emailMessage)
         .where(scoped(schema.emailMessage.organizationId, organizationId, eq(schema.emailMessage.accountId, accountId)))).map((row) => [row.messageId, row]));
+      const erased = new Set((await db.select({ hash: schema.emailDeleted.messageHash }).from(schema.emailDeleted)
+        .where(scoped(schema.emailDeleted.organizationId, organizationId, eq(schema.emailDeleted.accountId, accountId)))).map((row) => row.hash));
       const wrongDate: { id: string; date: Date }[] = [];
       for await (const msg of client.fetch("1:*", { envelope: true, uid: true })) {
         const messageId = msg.envelope?.messageId ?? `${msg.uid}@${accountId}`;
         if (seenIds.has(messageId)) continue;
         seenIds.add(messageId);
+        // Lo eliminado sigue en el servidor de correo: aquí no vuelve a entrar.
+        if (erased.has(messageHash(messageId))) continue;
         const existing = known.get(messageId);
         if (!existing) unknown.push({ seq: msg.seq, uid: msg.uid });
         else if (existing.direction === "inbound") {
@@ -211,6 +216,7 @@ export async function syncInbox(organizationId: string, accountId: string): Prom
 
           const parsed = await simpleParser(msg.source);
           const messageId = parsed.messageId ?? `${msg.uid}@${accountId}`;
+          if (erased.has(messageHash(messageId))) continue;
 
           // Buscar contacto por email del remitente (TODO: asociar cuando schema.contact tenga campo email)
           const contactId: string | null = null;
@@ -398,6 +404,29 @@ export async function archiveMessages(organizationId: string, accountId: string,
     )))
     .returning({ id: m.id });
   return { count: rows.length, at: at.toISOString() };
+}
+
+const messageHash = (messageId: string) => createHash("sha256").update(messageId).digest("hex");
+
+/**
+ * Borra del CRM para siempre, y solo lo que ya estaba archivado o se eligió uno
+ * por uno. Queda una huella sin contenido para que no se vuelva a descargar.
+ */
+export async function eraseMessages(organizationId: string, target: { accountId: string; ids?: string[] } | { id: string }): Promise<number> {
+  const m = schema.emailMessage;
+  return getDb().transaction(async (tx) => {
+    const rows = await tx.delete(m).where(scoped(m.organizationId, organizationId, "id" in target ? eq(m.id, target.id) : and(
+      eq(m.accountId, target.accountId), isNotNull(m.archivedAt), target.ids ? inArray(m.id, target.ids) : undefined,
+      // Si contestaron, la conversación volvió al buzón completa: sus correos anteriores no se tocan.
+      sql`not exists (select 1 from email_message live where live.organization_id = ${organizationId} and live.account_id = ${target.accountId} and live.archived_at is null
+        and (live.message_id = ${m.threadId} or live.thread_id = ${m.messageId} or live.thread_id = ${m.threadId}))`
+    ))).returning({ accountId: m.accountId, messageId: m.messageId, direction: m.direction });
+    const inbound = rows.filter((row) => row.direction === "inbound");
+    for (let at = 0; at < inbound.length; at += 500) {
+      await tx.insert(schema.emailDeleted).values(inbound.slice(at, at + 500).map((row) => ({ organizationId, accountId: row.accountId, messageHash: messageHash(row.messageId) }))).onConflictDoNothing();
+    }
+    return rows.length;
+  });
 }
 
 /** Obtener un mensaje */

@@ -5089,3 +5089,11 @@ export const contactHealth = pgTable("contact_health", {
   day: date("day").notNull(),
   score: integer("score").notNull(),
 }, (t) => [primaryKey({ columns: [t.contactId, t.day] }), index("contact_health_org_day_idx").on(t.organizationId, t.day.desc())]);
+
+/** Huella de los correos eliminados: sin asunto, remitente ni texto (migración 0174). */
+export const emailDeleted = pgTable("email_deleted", {
+  accountId: varchar("account_id", { length: 255 }).notNull().references(() => emailAccount.id, { onDelete: "cascade" }),
+  messageHash: varchar("message_hash", { length: 64 }).notNull(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  deletedAt: timestamp("deleted_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.accountId, t.messageHash] })]);
