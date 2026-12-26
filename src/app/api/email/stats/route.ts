@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { requireAdvisorSettingsModule, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -25,7 +25,8 @@ export const GET = withAuth(async (session) => {
         session.organizationId,
         and(
           eq(schema.emailMessage.direction, "inbound"),
-          eq(schema.emailMessage.seen, false)
+          eq(schema.emailMessage.seen, false),
+          isNull(schema.emailMessage.archivedAt)
         )
       )
     );

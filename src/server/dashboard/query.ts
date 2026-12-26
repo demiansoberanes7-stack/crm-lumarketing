@@ -560,7 +560,7 @@ export async function queryDashboard(
         ),
         'email', jsonb_build_object(
           'accounts', (select count(*) from email_account where ${scope(schema.emailAccount)} ${managersOnly} and enabled = true),
-          'unread', (select count(*) from email_message where ${scope(schema.emailMessage)} ${managersOnly} and direction = 'inbound' and seen = false),
+          'unread', (select count(*) from email_message where ${scope(schema.emailMessage)} ${managersOnly} and direction = 'inbound' and seen = false and archived_at is null),
           'received', (select count(*) from email_message where ${scope(schema.emailMessage)} ${managersOnly} and direction = 'inbound' and created_at between ${from} and ${to}),
           'sent', (select count(*) from email_message where ${scope(schema.emailMessage)} ${managersOnly} and direction = 'outbound' and created_at between ${from} and ${to})
         ),
