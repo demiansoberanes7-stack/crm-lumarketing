@@ -93,7 +93,7 @@ try {
   const ids = back[0].messages.map((m) => m.id);
   const foreign = await other.call("/api/email/archive", "POST", { accountId: account, archived: true, ids });
   check("otro negocio no puede archivarlos", foreign.status === 404 && (await threads()).length === 1, foreign);
-  check("sin decir qué correos, se rechaza", (await owner.call("/api/email/archive", "POST", { accountId: account, archived: true })).status === 400);
+  check("sin decir qué correos, se rechaza", (await owner.call("/api/email/archive", "POST", { accountId: account, archived: true })).status === 422);
   await page.reload();
   const options = page.getByRole("button", { name: /^Opciones/ });
   if (await options.isVisible()) await options.click();
