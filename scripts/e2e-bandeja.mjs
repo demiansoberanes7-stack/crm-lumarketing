@@ -35,7 +35,9 @@ async function until(predicate, timeout = 15_000) {
   return false;
 }
 
-const run = Date.now().toString(36);
+// Sin números: el buscador también compara dígitos con el teléfono y, según la hora,
+// el nombre de un chat coincidía con el teléfono de otro.
+const run = Date.now().toString(36).replace(/\d/g, (digit) => "qrstuvwxyz"[digit]);
 const digits = String(Date.now()).slice(-7);
 const EMAIL = `bandeja-${run}@e2e.test`;
 const PASSWORD = "password-e2e-123";
