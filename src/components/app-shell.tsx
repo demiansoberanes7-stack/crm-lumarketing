@@ -15,6 +15,7 @@ import { VisitingBanner } from "@/components/visiting-banner";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
+import { installSoftFocus } from "@/lib/soft-focus";
 import { keyboardCovers, keyboardViewport } from "@/lib/keyboard-viewport";
 
 const NAV_COLLAPSE_KEY = "lumark.nav.collapsed";
@@ -171,6 +172,8 @@ export function AppShell({
       document.removeEventListener("focusout", onFocus);
     };
   }, []);
+
+  useEffect(() => installSoftFocus(document), []);
 
   useCommandPaletteShortcut(useCallback(() => setSearchOpen((o) => !o), []));
 

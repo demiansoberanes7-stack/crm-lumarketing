@@ -672,8 +672,16 @@
   }
   /* Lo que Safari deja a la vista entre el chat y el teclado se ve como parte
      del chat, no como un hueco de otro color. */
+  html:has([data-chat-open]),
   body:has([data-chat-open]) {
     background: var(--bg);
+  }
+  /* La app acompaña al teclado en vez de encogerse de golpe. */
+  .app-shell {
+    transition: height 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-shell { transition: none; }
   }
 
   /* Conversación abierta: ella trae su propia barra con «volver». */
