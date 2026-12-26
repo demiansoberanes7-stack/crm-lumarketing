@@ -8,10 +8,12 @@ import {
   ChevronDown,
   ChevronUp,
   KeyRound,
+  LogIn,
   ShieldCheck,
   Trash2,
   UserPlus,
 } from "lucide-react";
+import { switchBusiness } from "@/components/switch-business";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,6 +79,7 @@ function plural(n: number, one: string, many: string): string {
 export function ClientBusinessesCard() {
   const [businesses, setBusinesses] = useState<Business[] | null>(null);
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [businessName, setBusinessName] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -97,6 +100,7 @@ export function ClientBusinessesCard() {
     const data = (await res.json()) as ClientsResponse;
     setBusinesses(data.organizations);
     setViewerUserId(data.viewerUserId);
+    setActiveId(data.viewerOrganizationId);
     setError(null);
   }, []);
 
@@ -147,7 +151,8 @@ export function ClientBusinessesCard() {
           <CardDescription>
             Cada negocio es un tenant aislado: sus contactos, conversaciones,
             proyectos y datos de inteligencia no se ven entre sí. Pulsa un negocio
-            para cambiar la contraseña de sus cuentas o eliminarlo.
+            para cambiar la contraseña de sus cuentas o eliminarlo. «Entrar» abre
+            sus datos para revisarlos y editarlos; cada entrada queda registrada.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -232,6 +237,7 @@ export function ClientBusinessesCard() {
                   key={b.id}
                   business={b}
                   viewerUserId={viewerUserId}
+                  active={b.id === activeId}
                   onDeleted={(notice) => {
                     setDeletedNotice(notice);
                     void refetch();
@@ -249,13 +255,17 @@ export function ClientBusinessesCard() {
 function BusinessRow({
   business,
   viewerUserId,
+  active,
   onDeleted,
 }: {
   business: Business;
+  active: boolean;
   viewerUserId: string | null;
   onDeleted: (notice: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [entering, setEntering] = useState(false);
+  const [enterError, setEnterError] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState(
     business.people.find((p) => p.role === "owner")?.userId ??
       business.people[0]?.userId ??
@@ -347,9 +357,10 @@ function BusinessRow({
 
   return (
     <div className="rounded-lg border bg-card">
+      <div className="flex items-center gap-2 pr-3">
       <button
         type="button"
-        className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-muted/50"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-muted/50"
         aria-expanded={open}
         aria-controls={`business-${business.id}`}
         onClick={() => setOpen((v) => !v)}
@@ -370,6 +381,19 @@ function BusinessRow({
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         )}
       </button>
+      {active ? <Badge variant="secondary">Estás aquí</Badge> : (
+        <Button
+          size="sm"
+          className="min-h-11 md:min-h-8"
+          disabled={entering}
+          aria-label={`Entrar a ${business.name}`}
+          onClick={async () => { setEntering(true); setEnterError(await switchBusiness(business.id)); setEntering(false); }}
+        >
+          <LogIn className="h-4 w-4" />{entering ? "Entrando…" : "Entrar"}
+        </Button>
+      )}
+      </div>
+      {enterError && <p role="alert" className="px-4 pb-3 text-sm text-destructive">{enterError}</p>}
 
       {open && (
         <div id={`business-${business.id}`} className="space-y-5 border-t px-4 py-4">

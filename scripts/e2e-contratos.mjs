@@ -50,25 +50,32 @@ try {
   const beto = (await api("/api/contacts", "POST", { name: "Beto Mora", phone: "526641230002", isCustomer: true, medium: "llamada" })).contact;
 
   // ── Editar cliente ──
-  await page.goto(`/contacts?contact=${ana.id}`);
-  const openEdit = async () => {
-    await page.getByRole("button", { name: "Editar cliente" }).or(page.getByRole("button", { name: "Editar", exact: true })).first().click();
-    await page.getByRole("tab", { name: "Datos del contrato" }).click();
-  };
-  await openEdit();
+  // Desde la ficha: cada dato se toca, se escribe y se guarda solo.
+  await page.goto("/contacts");
+  await page.getByText("Ana López").first().click();
+  await page.locator("[data-contact-contract] summary").click();
   const missing = page.locator("[data-contract-missing]");
   check("dice qué falta para el contrato", (await missing.innerText()).includes("RFC del comprador"), await missing.innerText());
-  for (const [label, value] of Object.entries({ ...PERSONALES, ...OPERACION })) await page.getByLabel(label, { exact: true }).fill(value);
-  await page.getByLabel("Estado civil").selectOption("Casada");
-  await page.getByLabel("Moneda").selectOption("MXN");
-  check("el saldo se calcula solo", (await page.getByLabel("Saldo", { exact: true }).inputValue()) === "1,350,000.00", await page.getByLabel("Saldo", { exact: true }).inputValue());
-  check("avisa que el contrato saldrá completo", (await missing.innerText()).includes("se llenará completo"), await missing.innerText());
+  const field = (label) => page.locator(`[data-contact-contract] [data-inline-field^="${label}"]`).first();
+  const patched = () => page.waitForResponse((r) => r.url().includes(`/api/contacts/${ana.id}`) && r.request().method() === "PATCH");
+  for (const [label, value] of Object.entries({ ...PERSONALES, ...OPERACION })) {
+    await field(label).getByRole("button").click();
+    const response = patched();
+    await field(label).locator("input, textarea").fill(value);
+    await field(label).locator("input, textarea").blur();
+    check(`guarda ${label}`, (await response).ok(), (await response).status());
+    await field(label).getByRole("button").waitFor();
+  }
+  for (const [label, value] of [["Estado civil", "Casada"], ["Moneda", "MXN"]]) {
+    const response = patched();
+    await field(label).locator("select").selectOption(value);
+    await response;
+    await page.waitForFunction((name) => !document.querySelector(`[data-contact-contract] [data-inline-field^="${name}"] select`).disabled, label);
+  }
+  check("el saldo se calcula solo", (await field("Saldo").innerText()).includes("1,350,000.00"), await field("Saldo").innerText());
+  check("avisa que el contrato saldrá completo", await missing.filter({ hasText: "se llenará completo" }).waitFor().then(() => true, () => false), await missing.innerText());
   await missing.scrollIntoViewIfNeeded();
   await shot("editar-cliente");
-  const saved = page.waitForResponse((r) => r.url().includes(`/api/contacts/${ana.id}`) && r.request().method() === "PATCH");
-  await page.getByRole("tab", { name: "Detalle" }).click();
-  await page.getByRole("button", { name: /^Guardar(?! como borrador)/ }).last().click();
-  check("guarda al cliente", (await saved).ok(), (await saved).status());
   const stored = (await api(`/api/contacts/${ana.id}`)).contact;
   check("los datos quedan guardados", stored.contractData.SALDO === "1,350,000.00" && stored.contractData.TESTIGO_DOS === "Luis Gil" && stored.rfc === "LOAA800101AB1" && !stored.isDraft, stored);
   const bad = await context.request.fetch(`/api/contacts/${ana.id}`, { method: "PATCH", data: { contractData: { OTRA: "x" } }, headers: { origin: BASE } });

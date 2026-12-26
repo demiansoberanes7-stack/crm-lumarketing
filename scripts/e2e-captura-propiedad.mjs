@@ -203,7 +203,7 @@ const formulario = admin.getByRole("dialog", { name: /^(Agregar|Editar) propieda
 const paso = (name) => formulario.getByRole("tab").filter({ hasText: name }).click();
 const abrirEdicion = async (name) => {
   await admin.getByRole("button", { name: `Ver ficha de ${name}` }).getByText(name, { exact: true }).click();
-  await fichaAdmin.getByRole("button", { name: "Editar", exact: true }).first().click();
+  await fichaAdmin.getByRole("button", { name: "Fotos, ubicación y más" }).click();
   await formulario.waitFor();
 };
 const descripcion = async () => { await paso("Características"); return formulario.locator("#prod-description").inputValue(); };

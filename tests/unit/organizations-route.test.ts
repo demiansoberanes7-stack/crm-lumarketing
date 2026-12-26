@@ -28,7 +28,10 @@ function chain(result: unknown[]) {
   return value;
 }
 
+const inserts: Record<string, unknown>[] = [];
 const db = {
+  transaction: (work: (tx: unknown) => unknown) => work(db),
+  insert: () => ({ values: async (values: Record<string, unknown>) => { inserts.push(values); } }),
   select: () => chain(rows.shift() ?? []),
   update: () => ({
     set: (values: Record<string, unknown>) => {
@@ -50,13 +53,15 @@ beforeEach(() => {
   vi.clearAllMocks();
   rows.length = 0;
   updates.length = 0;
+  inserts.length = 0;
   mocks.getDb.mockReturnValue(db);
   mocks.requireSession.mockResolvedValue({ userId: "u_1", organizationId: "org_a", role: "owner" });
-  mocks.getAuth.mockReturnValue({ api: { getSession: vi.fn().mockResolvedValue({ user: { id: "u_1" }, session: { id: "ses_1" } }) } });
+  mocks.getAuth.mockReturnValue({ api: { getSession: vi.fn().mockResolvedValue({ user: { id: "u_1", email: "u@e2e.test" }, session: { id: "ses_1" } }) } });
 });
 
 describe("organizaciones activas", () => {
   it("lista todos los negocios del usuario y marca el activo", async () => {
+    rows.push([{ ownerOfFirst: "u_otro" }]);
     rows.push([
       { id: "org_a", name: "Principal", slug: "principal", role: "owner" },
       { id: "org_b", name: "Honeycat", slug: "honeycat", role: "owner" },
@@ -69,7 +74,7 @@ describe("organizaciones activas", () => {
   });
 
   it("rechaza cambiar a un negocio donde el usuario no tiene membresía", async () => {
-    rows.push([]);
+    rows.push([], [{ ownerOfFirst: "u_otro" }]);
     const response = await POST(request({ organizationId: "org_b" }));
     expect(response.status).toBe(403);
     expect(updates).toHaveLength(0);
@@ -80,5 +85,13 @@ describe("organizaciones activas", () => {
     const response = await POST(request({ organizationId: "org_b" }));
     expect(response.status).toBe(200);
     expect(updates).toEqual([{ activeOrganizationId: "org_b", updatedAt: expect.any(Date) }]);
+  });
+
+  it("quien opera la instancia entra sin ser miembro y queda registrado", async () => {
+    rows.push([], [{ ownerOfFirst: "u_1" }], [{ id: "org_b", name: "Honeycat" }]);
+    const response = await POST(request({ organizationId: "org_b" }));
+    expect(response.status).toBe(200);
+    expect(updates).toEqual([{ activeOrganizationId: "org_b", updatedAt: expect.any(Date) }]);
+    expect(inserts).toEqual([expect.objectContaining({ action: "organization.enter", actorUserId: "u_1", targetOrganizationId: "org_b" })]);
   });
 });

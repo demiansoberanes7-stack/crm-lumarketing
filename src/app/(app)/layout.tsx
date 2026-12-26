@@ -42,6 +42,7 @@ export default async function AppLayout({
       commit={resolveBuildCommit()}
       agenda={agendaEnabled()}
       navPreferences={navPreferences}
+      visiting={session.visiting ?? null}
     >
       <ModuleAccessGate role={session.role} navPreferences={navPreferences} agenda={agendaEnabled()}>
         {children}

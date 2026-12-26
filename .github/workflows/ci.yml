@@ -173,7 +173,11 @@ jobs:
           exit 1
 
       # Corren aunque uno falle, para ver la lista completa en una vuelta.
+      # Primero este: la primera cuenta de la base es la que opera la instancia.
+      - name: fichas, instancias y limpieza
+        run: node scripts/e2e-fichas-instancias.mjs
       - name: entrar y contestar en la Bandeja
+        if: ${{ !cancelled() }}
         run: node scripts/e2e-bandeja.mjs
       - name: permisos del asesor
         if: ${{ !cancelled() }}
