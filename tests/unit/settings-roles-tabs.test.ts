@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { settingsSections, type SettingsAccess } from "@/components/settings/settings-nav";
-import { EMPTY_NAV_PREFERENCES } from "@/config/nav";
+import { ADMIN_SETTINGS_PATHS, EMPTY_NAV_PREFERENCES } from "@/config/nav";
 
 const RAIZ = path.resolve(import.meta.dirname, "..", "..");
 const roles = readFileSync(path.join(RAIZ, "src", "components", "settings", "roles-permissions-client.tsx"), "utf8");
@@ -30,6 +30,10 @@ describe("Ajustes unificado", () => {
       expect(admin, page).not.toContain(`/settings/${page}`);
     }
     for (const page of ["business", "roles", "pipelines", "consents", "email", "google", "notifications"]) expect(admin, page).toContain(`/settings/${page}`);
+  });
+
+  it("administración puede abrir todas las pestañas que ve", () => {
+    for (const page of hrefs({ role: "admin", operator: false })) expect(ADMIN_SETTINGS_PATHS, page).toContain(page);
   });
 
   it("el dueño de un negocio cliente no ve la operación de la instancia", () => {

@@ -143,6 +143,7 @@ export const ADMIN_SETTINGS_PATHS = [
   "/settings/google",
   "/settings/monitoreo-web",
   "/settings/notifications",
+  "/settings/suppliers",
 ] as const;
 
 /** Módulos cuya API rechaza a un asesor: la pantalla tampoco se abre escribiendo la dirección. */
