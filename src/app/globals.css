@@ -681,6 +681,30 @@
     display: none;
   }
 
+  /* Ficha en el teléfono: sus botones caben en un renglón y desaparecen al escribir. */
+  .panel-actions {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  }
+  .panel-actions :is(button, a) {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .panel-actions button {
+    padding-inline: 8px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  [data-writing] .panel-actions {
+    display: none;
+  }
+  [data-inline-field] {
+    scroll-margin-block: 16px;
+  }
+
   /* Con el teclado abierto no hay barra del iPhone que esquivar. */
   [data-keyboard="true"] :is(.sheet .sheet-foot, .form-dialog-footer) {
     padding-bottom: 10px;
@@ -1785,4 +1809,11 @@ body {
 :root[data-theme="dark"] .logo-mono,
 .dark .logo-mono {
   filter: grayscale(1) invert(1) contrast(0.6) brightness(1.5);
+}
+
+/* Lo que con cursor aparece al pasar encima, sin cursor se ve siempre. */
+@media (hover: none) {
+  [class*="group-hover:opacity-100"] {
+    opacity: 1;
+  }
 }
