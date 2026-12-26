@@ -1,12 +1,16 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Choice } from "@/components/ui/choice-field";
+import { focusSoftly } from "@/lib/soft-focus";
 import { cn } from "@/lib/utils";
+
+// En el servidor `useLayoutEffect` solo avisa que no corre.
+const useBrowserLayoutEffect = typeof window === "undefined" ? () => {} : useLayoutEffect;
 
 type Kind = "text" | "tel" | "email" | "url" | "date" | "money" | "area" | "select";
 
@@ -62,6 +66,13 @@ export function InlineField({
   const [error, setError] = useState("");
   const saving = useRef(false);
   const shown = display ?? value;
+
+  const writing = draft !== null && kind !== "select";
+  // En lugar de `autoFocus`, que en iPhone empuja toda la pantalla.
+  useBrowserLayoutEffect(() => {
+    const field = writing ? document.getElementById(id) : null;
+    if (field) focusSoftly(field);
+  }, [writing, id]);
 
   async function commit(next: string) {
     if (saving.current) return;
@@ -124,11 +135,11 @@ export function InlineField({
           <Pencil className="ml-auto h-4 w-4 shrink-0 text-text-3" aria-hidden />
         </button>
       ) : kind === "money" ? (
-        <NumberInput {...control} autoFocus min={0} allowText={allowText} maxLength={limit} value={draft} onValueChange={setDraft} />
+        <NumberInput {...control} min={0} allowText={allowText} maxLength={limit} value={draft} onValueChange={setDraft} />
       ) : kind === "area" ? (
-        <Textarea {...control} autoFocus rows={4} maxLength={limit} value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <Textarea {...control} rows={4} maxLength={limit} value={draft} onChange={(event) => setDraft(event.target.value)} />
       ) : (
-        <Input {...control} autoFocus type={kind} maxLength={limit} value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <Input {...control} type={kind} maxLength={limit} value={draft} onChange={(event) => setDraft(event.target.value)} />
       )}
       {busy && <p role="status" className="text-xs text-muted-foreground">Guardando…</p>}
       {error && <p role="alert" className="text-xs text-danger-text">{error}</p>}
