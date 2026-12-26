@@ -11,6 +11,8 @@ import { partyName } from "@/server/party";
 import { validateProjectMember } from "./members";
 import { validateTaskStep } from "./service";
 import { ProjectError } from "./errors";
+import { pendingDependencies } from "./control";
+import { featureOn } from "@/server/features";
 import { syncTaskById, taskEventRefFor, removeTaskEvent } from "@/server/agenda/tasks-sync";
 import { ensureReadSchema } from "@/server/read-schema";
 import { ensureTaskWriteSchema } from "@/server/tasks/write-schema";
@@ -111,11 +113,15 @@ export async function updateTask(organizationId: string, projectId: string | nul
     ]);
     if (tooLong) throw new ProjectError(422, tooLong);
   }
+  if (input.estado === "terminado" && !input.ignoreBlocked && featureOn("proyectos")) {
+    const waiting = await pendingDependencies(organizationId, taskId);
+    if (waiting.length) throw new ProjectError(409, `Antes hay que terminar: ${waiting.slice(0, 3).join(", ")}${waiting.length > 3 ? ` y ${waiting.length - 3} más` : ""}.`);
+  }
   const [before] = input.assigneeId
     ? await getDb().select({ assigneeId: schema.projectTask.assigneeId }).from(schema.projectTask)
         .where(scoped(schema.projectTask.organizationId, organizationId, eq(schema.projectTask.id, taskId))).limit(1)
     : [];
-  const { prioridad, dueDate, startAt, endAt, archived, ...fields } = input;
+  const { prioridad, dueDate, startAt, endAt, archived, ignoreBlocked: _ignored, ...fields } = input;
   const [task] = await getDb().update(schema.projectTask).set({
     ...fields,
     // Contacto y proveedor se excluyen: elegir uno suelta al otro.

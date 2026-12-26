@@ -2677,6 +2677,8 @@ export const expense = pgTable(
       () => expediente.id,
       { onDelete: "set null" }
     ),
+    /** Proyecto cuya rentabilidad descuenta este gasto. */
+    projectId: varchar("project_id", { length: 255 }).references((): AnyPgColumn => project.id, { onDelete: "set null" }),
     descripcion: varchar("descripcion", { length: 255 }).notNull(),
     categoria: varchar("categoria", { length: 100 }).notNull(),
     proveedor: varchar("proveedor", { length: 255 }),
@@ -2696,6 +2698,7 @@ export const expense = pgTable(
     index("expense_fecha_idx").on(t.fecha),
     index("expense_categoria_idx").on(t.categoria),
     index("expense_org_expediente_idx").on(t.organizationId, t.expedienteId),
+    index("expense_org_project_idx").on(t.organizationId, t.projectId),
   ]
 );
 
@@ -4990,3 +4993,74 @@ export const notificationGroupMember = pgTable(
   },
   (t) => [primaryKey({ name: "notification_group_member_pk", columns: [t.groupId, t.userId] })]
 );
+
+/** Control de proyectos (migración 0169). */
+export const projectSubtask = pgTable("project_subtask", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  taskId: varchar("task_id", { length: 255 }).notNull().references(() => projectTask.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 255 }).notNull(),
+  done: boolean("done").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("project_subtask_task_idx").on(t.taskId)]);
+
+export const projectTaskDependency = pgTable("project_task_dependency", {
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  taskId: varchar("task_id", { length: 255 }).notNull().references(() => projectTask.id, { onDelete: "cascade" }),
+  dependsOnId: varchar("depends_on_id", { length: 255 }).notNull().references(() => projectTask.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.taskId, t.dependsOnId] }), index("project_task_dependency_on_idx").on(t.dependsOnId)]);
+
+export const projectTimeEntry = pgTable("project_time_entry", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  projectId: varchar("project_id", { length: 255 }).notNull().references(() => project.id, { onDelete: "cascade" }),
+  taskId: varchar("task_id", { length: 255 }).references(() => projectTask.id, { onDelete: "set null" }),
+  userId: varchar("user_id", { length: 255 }).notNull(),
+  startedAt: timestamp("started_at").notNull(),
+  endedAt: timestamp("ended_at"),
+  minutes: integer("minutes").notNull().default(0),
+  note: varchar("note", { length: 255 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("project_time_entry_project_idx").on(t.projectId, t.startedAt.desc()),
+  uniqueIndex("project_time_entry_running_uq").on(t.organizationId, t.userId).where(sql`${t.endedAt} IS NULL`),
+]);
+
+export const projectBudget = pgTable("project_budget", {
+  projectId: varchar("project_id", { length: 255 }).primaryKey().references(() => project.id, { onDelete: "cascade" }),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  amountCents: money("amount_cents"),
+  minutes: integer("minutes"),
+  hourlyCostCents: money("hourly_cost_cents"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const projectDelivery = pgTable("project_delivery", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  projectId: varchar("project_id", { length: 255 }).notNull().references(() => project.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 255 }).notNull(),
+  note: text("note"),
+  link: varchar("link", { length: 1024 }),
+  status: varchar("status", { length: 20 }).notNull().default("en_revision"),
+  createdBy: varchar("created_by", { length: 255 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  respondedAt: timestamp("responded_at"),
+  responderName: varchar("responder_name", { length: 120 }),
+  responseComment: text("response_comment"),
+  responseSource: varchar("response_source", { length: 20 }),
+}, (t) => [index("project_delivery_project_idx").on(t.projectId, t.createdAt.desc())]);
+
+export const projectSurvey = pgTable("project_survey", {
+  projectId: varchar("project_id", { length: 255 }).primaryKey().references(() => project.id, { onDelete: "cascade" }),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  contactId: varchar("contact_id", { length: 255 }).references(() => contact.id, { onDelete: "cascade" }),
+  responsibleUserId: varchar("responsible_user_id", { length: 255 }),
+  quality: integer("quality").notNull(),
+  timing: integer("timing").notNull(),
+  attention: integer("attention").notNull(),
+  communication: integer("communication").notNull(),
+  overall: integer("overall").notNull(),
+  comment: text("comment"),
+  answeredAt: timestamp("answered_at").notNull().defaultNow(),
+}, (t) => [index("project_survey_org_contact_idx").on(t.organizationId, t.contactId)]);

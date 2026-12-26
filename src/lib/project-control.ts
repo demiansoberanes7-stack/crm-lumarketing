@@ -1,0 +1,87 @@
+import { z } from "zod";
+
+/** Subtareas, dependencias, horas, presupuesto y entregas. Lo comparten pantalla y servidor. */
+export type DeliveryStatus = "en_revision" | "correcciones" | "aceptada";
+export const DELIVERY_STATUS: Record<DeliveryStatus, string> = { en_revision: "Esperando al cliente", correcciones: "Pidió cambios", aceptada: "Aceptada" };
+export const SURVEY_QUESTIONS = [
+  { key: "quality", label: "Calidad del trabajo" },
+  { key: "timing", label: "Cumplimiento de tiempos" },
+  { key: "attention", label: "Atención recibida" },
+  { key: "communication", label: "Comunicación" },
+  { key: "overall", label: "Satisfacción general" },
+] as const;
+export const EXPENSE_KINDS = ["Materiales", "Mano de obra", "Servicios externos", "Viáticos", "Gastos adicionales", "Otros costos"] as const;
+
+const id = z.string().min(1).max(255);
+const cents = z.number().int().min(0).max(100_000_000_000);
+/** Más de un día seguido es un cronómetro olvidado, no trabajo. */
+export const MAX_ENTRY_MINUTES = 24 * 60;
+
+export const controlActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("subtask.add"), taskId: id, title: z.string().trim().min(1).max(255) }).strict(),
+  z.object({ action: z.literal("subtask.set"), id, done: z.boolean() }).strict(),
+  z.object({ action: z.literal("subtask.remove"), id }).strict(),
+  z.object({ action: z.literal("dependency.add"), taskId: id, dependsOnId: id }).strict(),
+  z.object({ action: z.literal("dependency.remove"), taskId: id, dependsOnId: id }).strict(),
+  z.object({ action: z.literal("timer.start"), taskId: id.nullable() }).strict(),
+  z.object({ action: z.literal("timer.stop"), note: z.string().trim().max(255).optional() }).strict(),
+  z.object({ action: z.literal("time.add"), taskId: id.nullable(), minutes: z.number().int().min(1).max(MAX_ENTRY_MINUTES), date: z.string().datetime(), note: z.string().trim().max(255).optional() }).strict(),
+  z.object({ action: z.literal("time.remove"), id }).strict(),
+  z.object({ action: z.literal("budget.set"), amountCents: cents.nullable(), minutes: z.number().int().min(0).max(10_000_000).nullable(), hourlyCostCents: cents.nullable() }).strict(),
+  z.object({ action: z.literal("expense.add"), description: z.string().trim().min(1).max(120), kind: z.enum(EXPENSE_KINDS), amountCents: cents.min(1) }).strict(),
+  z.object({ action: z.literal("delivery.add"), title: z.string().trim().min(1).max(255), note: z.string().trim().max(2000).optional(), link: z.string().trim().max(1024).url().refine((url) => /^https?:/i.test(url), "Usa un enlace que empiece con https://").optional() }).strict(),
+  z.object({ action: z.literal("delivery.respond"), id, status: z.enum(["aceptada", "correcciones"]), comment: z.string().trim().max(2000).optional() }).strict(),
+]);
+export type ControlAction = z.infer<typeof controlActionSchema>;
+
+const score = z.number().int().min(1).max(5);
+export const surveySchema = z.object({ quality: score, timing: score, attention: score, communication: score, overall: score, comment: z.string().trim().max(2000).optional() }).strict();
+export const publicReplySchema = z.union([
+  z.object({ status: z.enum(["aceptada", "correcciones"]), name: z.string().trim().min(2).max(120), comment: z.string().trim().max(2000).optional() }).strict(),
+  z.object({ survey: surveySchema }).strict(),
+]);
+
+export const hoursLabel = (minutes: number) => {
+  const hours = Math.floor(minutes / 60);
+  const rest = Math.round(minutes % 60);
+  return hours ? `${hours} h${rest ? ` ${rest} min` : ""}` : `${rest} min`;
+};
+
+/** ¿Hacer que `taskId` espere a `dependsOnId` cerraría un círculo? */
+export function closesCycle(edges: { taskId: string; dependsOnId: string }[], taskId: string, dependsOnId: string): boolean {
+  const pending = [dependsOnId];
+  const seen = new Set<string>();
+  while (pending.length) {
+    const current = pending.pop()!;
+    if (current === taskId) return true;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    for (const edge of edges) if (edge.taskId === current) pending.push(edge.dependsOnId);
+  }
+  return false;
+}
+
+/**
+ * Avance de las tareas: cada tarea pesa lo mismo; terminada vale 100 y, si no,
+ * la parte de sus subtareas hechas. Es aparte del avance por etapas del proyecto.
+ */
+export function tasksProgress(tasks: { id: string; estado: string }[], subtasks: { taskId: string; done: boolean }[]): number {
+  if (!tasks.length) return 0;
+  const sum = tasks.reduce((total, task) => {
+    if (task.estado === "terminado") return total + 1;
+    const own = subtasks.filter((item) => item.taskId === task.id);
+    return total + (own.length ? own.filter((item) => item.done).length / own.length : 0);
+  }, 0);
+  return Math.round((sum / tasks.length) * 100);
+}
+
+export function projectFinance(input: { agreedCents: number; collectedCents: number; expenseCents: number; minutes: number; hourlyCostCents: number | null; budgetCents: number | null }) {
+  const laborCents = Math.round((input.minutes / 60) * (input.hourlyCostCents ?? 0));
+  const costCents = input.expenseCents + laborCents;
+  const profitCents = input.agreedCents - costCents;
+  return {
+    ...input, laborCents, costCents, profitCents,
+    marginPercent: input.agreedCents > 0 ? Math.round((profitCents / input.agreedCents) * 1000) / 10 : null,
+    availableCents: input.budgetCents === null ? null : input.budgetCents - costCents,
+  };
+}

@@ -233,6 +233,7 @@ export async function createExpense(
     notas?: string;
     fecha?: Date;
     expedienteId?: string;
+    projectId?: string;
   },
   createdBy?: string
 ): Promise<string> {
@@ -243,6 +244,7 @@ export async function createExpense(
     id,
     organizationId,
     expedienteId: input.expedienteId ?? null,
+    projectId: input.projectId ?? null,
     fecha: input.fecha ?? new Date(),
     descripcion: input.descripcion,
     categoria: input.categoria,

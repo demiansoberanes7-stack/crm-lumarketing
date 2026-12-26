@@ -139,7 +139,7 @@ jobs:
       META_GRAPH_BASE_URL: http://127.0.0.1:4010
       ALLOW_SIGNUP: "true"
       AGENDA: "on"
-      AUDIT_LOG: "on"
+      FUNCIONES_NUEVAS: "todas"
       NOTIFICATIONS: "on"
       MEDIA_DIR: /tmp/crm-media
       OSV_BASE_URL: http://127.0.0.1:4012
@@ -199,6 +199,9 @@ jobs:
       - name: registro de actividad y sesiones
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-auditoria.mjs
+      - name: control de proyectos
+        if: ${{ !cancelled() }}
+        run: $RECORRIDO scripts/e2e-proyectos-control.mjs
       - name: entrar y contestar en la Bandeja
         if: ${{ !cancelled() }}
         run: $RECORRIDO scripts/e2e-bandeja.mjs

@@ -130,6 +130,9 @@ const prefixes = {
   mcpClient: "mcpcl",
   mcpAudit: "mcpa",
   auditEvent: "aud",
+  projectSubtask: "psub",
+  projectTimeEntry: "ptime",
+  projectDelivery: "pdel",
   // WordPress Connect — integraciones WordPress
   connectIntegration: "ci",
   connectApiKey: "cik",
