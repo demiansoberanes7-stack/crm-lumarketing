@@ -5,6 +5,7 @@ import { Plug, RefreshCw, Save, Star, Trash2, XCircle, CheckCircle2 } from "luci
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Connection = {
   status: "connected" | "error";
@@ -39,7 +40,7 @@ function Stars({ rating }: { rating: number }) {
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
-          className={`h-3.5 w-3.5 ${i <= rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40"}`}
+          className={`h-3.5 w-3.5 ${i <= rating ? "fill-warning text-warning-text" : "text-muted-foreground/40"}`}
         />
       ))}
     </span>
@@ -120,7 +121,7 @@ export function GoogleBusinessClient() {
   }
 
   async function handleDisconnect() {
-    if (!window.confirm("¿Desconectar Google Business? Dejarán de llegar reseñas nuevas a la Bandeja.")) return;
+    if (!(await confirmAction({ title: "¿Desconectar Google Business?", description: "Dejarán de llegar reseñas nuevas a la Bandeja.", confirmLabel: "Desconectar", tone: "danger" }))) return;
     const res = await fetch("/api/settings/google-business", { method: "DELETE" }).catch(() => null);
     if (!res?.ok) {
       setMessage({ ok: false, text: "No se pudo desconectar. La conexión sigue activa." });
@@ -133,7 +134,7 @@ export function GoogleBusinessClient() {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">Google Business</h1>
+        <h2 className="text-xl font-semibold tracking-tight">Google Business</h2>
         <p className="mt-1 max-w-2xl text-sm text-text-2">
           Las reseñas de tu Perfil de Empresa en Google llegan como conversaciones en la
           Bandeja. Responder desde el compositor publica tu respuesta como reply público
@@ -185,16 +186,16 @@ export function GoogleBusinessClient() {
           <form onSubmit={(e) => void handleConnect(e)} className="mt-4 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label>Client ID (OAuth)</Label>
-                <Input value={clientId} onChange={(e) => setClientId(e.target.value)} required placeholder="…apps.googleusercontent.com" />
+                <Label htmlFor="google-business-client-id-oauth">Client ID (OAuth)</Label>
+                <Input id="google-business-client-id-oauth" value={clientId} onChange={(e) => setClientId(e.target.value)} required placeholder="…apps.googleusercontent.com" />
               </div>
               <div>
-                <Label>Client Secret</Label>
-                <Input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} required placeholder="GOCSPX-…" />
+                <Label htmlFor="google-business-client-secret">Client Secret</Label>
+                <Input id="google-business-client-secret" type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} required placeholder="GOCSPX-…" />
               </div>
               <div className="sm:col-span-2">
-                <Label>Refresh Token (scope business.manage)</Label>
-                <Input type="password" value={refreshToken} onChange={(e) => setRefreshToken(e.target.value)} required placeholder="1//0g…" />
+                <Label htmlFor="google-business-refresh-token-scope-business">Refresh Token (scope business.manage)</Label>
+                <Input id="google-business-refresh-token-scope-business" type="password" value={refreshToken} onChange={(e) => setRefreshToken(e.target.value)} required placeholder="1//0g…" />
                 <p className="mt-1 text-[11px] leading-snug text-text-3">
                   Autoriza una vez en <code>developers.google.com/oauthplayground</code> con el
                   alcance <code>https://www.googleapis.com/auth/business.manage</code> y pega el

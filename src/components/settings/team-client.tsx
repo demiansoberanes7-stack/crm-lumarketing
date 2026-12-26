@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Member = {
   id: string;
@@ -59,7 +60,7 @@ export function TeamClient() {
   }
 
   async function resetPassword(member: Member) {
-    if (!confirm(`¿Poner una contraseña nueva a ${member.name}? Se cerrarán sus sesiones abiertas y dejarán de servir su clave personal de WordPress y sus asistentes de IA conectados.`)) return;
+    if (!(await confirmAction({ title: `¿Poner una contraseña nueva a ${member.name}?`, description: "Se cerrarán sus sesiones abiertas y dejarán de servir su clave personal de WordPress y sus asistentes de IA conectados.", confirmLabel: "Poner contraseña nueva" }))) return;
     const password = randomPassword();
     setResetting(member.id);
     setError(null);
@@ -80,10 +81,20 @@ export function TeamClient() {
 
   async function changeRole(member: Member) {
     const promote = member.role !== "admin";
-    const question = promote
-      ? `¿Hacer administrador a ${member.name}? Verá toda la información del negocio y podrá gestionar el equipo. Solo el propietario puede quitarle el cargo.`
-      : `¿Quitar el cargo de administrador a ${member.name}? Volverá a ser miembro y solo verá lo que tiene asignado.`;
-    if (!confirm(question)) return;
+    const confirmed = await confirmAction(
+      promote
+        ? {
+            title: `¿Hacer administrador a ${member.name}?`,
+            description: "Verá toda la información del negocio y podrá gestionar el equipo. Solo el propietario puede quitarle el cargo.",
+            confirmLabel: "Hacer administrador",
+          }
+        : {
+            title: `¿Quitar el cargo de administrador a ${member.name}?`,
+            description: "Volverá a ser miembro y solo verá lo que tiene asignado.",
+            confirmLabel: "Quitar cargo",
+          },
+    );
+    if (!confirmed) return;
     setChangingRole(member.id);
     setError(null);
     const res = await fetch("/api/settings/team", {

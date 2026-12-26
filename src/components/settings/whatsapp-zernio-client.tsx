@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useEffect, useState } from "react";
 export function WhatsappZernioClient() {
   const [accountId, setAccountId] = useState("");
@@ -27,18 +29,18 @@ export function WhatsappZernioClient() {
     } catch (err) { setNotice(err instanceof Error ? err.message : "Error de conexión"); }
     finally { setBusy(false); }
   }
-  return <section className="space-y-4 rounded-lg border p-5">
-    <h3 className="text-xl font-semibold">WhatsApp mediante Zernio</h3>
+  return <section className="max-w-3xl space-y-4">
+    <h2 className="text-xl font-semibold">WhatsApp mediante Zernio</h2>
     <p className="text-sm text-text-2">Conecta tu número de WhatsApp Business en Zernio y copia aquí el Account ID, tu API key y el secreto de firma de su webhook.</p>
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
-      <label className="block">Account ID de WhatsApp<input required className="mt-1 w-full rounded border bg-background p-2" value={accountId} onChange={(e) => setAccountId(e.target.value)} /></label>
-      <label className="block">API key de Zernio<input type="password" autoComplete="new-password" className="mt-1 w-full rounded border bg-background p-2" placeholder={last4 ? `Guardada · …${last4}; vacío para conservar` : "API key de Zernio"} value={token} onChange={(e) => setToken(e.target.value)} /></label>
-      <label className="block">Secreto de firma del webhook<input type="password" autoComplete="new-password" className="mt-1 w-full rounded border bg-background p-2" placeholder={last4 ? "Guardado; vacío para conservar" : "El mismo signing secret configurado en Zernio"} value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
-       <div className="flex flex-wrap gap-3"><button type="button" disabled={busy} className="min-h-11 rounded border px-4 py-2" onClick={() => void save(true)}>Probar Zernio</button><button disabled={busy} className="min-h-11 rounded bg-brand px-4 py-2 text-brand-fg">Guardar conexión Zernio</button></div>
+    <form className="space-y-3 rounded-xl border bg-card p-4 shadow-xs" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
+      <label className="block text-[13px] font-medium">Account ID de WhatsApp<Input required className="mt-1" value={accountId} onChange={(e) => setAccountId(e.target.value)} /></label>
+      <label className="block text-[13px] font-medium">API key de Zernio<Input type="password" autoComplete="new-password" className="mt-1" placeholder={last4 ? `Guardada · …${last4}; vacío para conservar` : "API key de Zernio"} value={token} onChange={(e) => setToken(e.target.value)} /></label>
+      <label className="block text-[13px] font-medium">Secreto de firma del webhook<Input type="password" autoComplete="new-password" className="mt-1" placeholder={last4 ? "Guardado; vacío para conservar" : "El mismo signing secret configurado en Zernio"} value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
+       <div className="flex flex-wrap gap-3"><Button size="sm" variant="outline" type="button" disabled={busy} onClick={() => void save(true)}>Probar Zernio</Button><Button size="sm" disabled={busy} >Guardar conexión Zernio</Button></div>
     </form>
-    {phone && <p>Número verificado: <strong>{phone}</strong></p>}
-    <label className="block">URL del webhook en Zernio<input readOnly className="mt-1 w-full rounded border bg-background p-2 text-sm" value={webhook} /></label>
+    {phone && <p className="text-sm text-success-text">Número verificado: <strong>{phone}</strong></p>}
+    <label className="block text-[13px] font-medium">URL del webhook en Zernio<Input readOnly className="mt-1" value={webhook} /></label>
     <p className="text-sm text-text-2">Suscribe: message.received, message.sent, message.delivered, message.read y message.failed. Filtra por este Account ID. Usa el mismo secreto de firma; el CRM verifica X-Zernio-Signature.</p>
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status" className="rounded-lg border bg-subtle p-3 text-sm">{notice}</p>}
   </section>;
 }

@@ -222,6 +222,8 @@ console.log("== Formularios ==");
 const checkForm = async (name, own = page) => {
   const panel = own.locator(".sheet-overlay > *").last();
   await panel.waitFor();
+  // La hoja entra animada: se mide ya en su sitio.
+  await panel.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
   const measure = () => panel.evaluate((el) => {
     const view = window.visualViewport;
     const head = el.querySelector(".sheet-head, .form-dialog-header");
@@ -251,7 +253,7 @@ const checkForm = async (name, own = page) => {
 
 await visit("/balance");
 await options();
-await page.getByRole("button", { name: "Registrar Pago" }).click();
+await page.getByRole("button", { name: "Registrar pago" }).click();
 ok("al abrir un formulario las opciones se guardan solas", (await page.locator("[data-phone-toggle]").getAttribute("aria-expanded")) === "false");
 await checkForm("Registrar pago");
 ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
@@ -317,7 +319,7 @@ ok("el pago se guarda con lo elegido", payment.postDataJSON().metodo === "Transf
 ok("el servidor acepta el pago", (await payment.response())?.ok() === true);
 await page.locator(".sheet-overlay").waitFor({ state: "detached" });
 await options();
-await page.getByRole("button", { name: "Registrar Gasto" }).click();
+await page.getByRole("button", { name: "Registrar gasto" }).click();
 await checkForm("Registrar gasto");
 await page.getByRole("button", { name: "Cancelar" }).click();
 await options();
@@ -327,10 +329,10 @@ await checkForm("Cuenta por cobrar");
 for (const [name, path, open] of [
   ["Nuevo cliente", "/contacts", /^Nuevo cliente/],
   ["Nueva tarea", "/tareas", /^Nueva tarea/],
-  ["Nueva cotización", "/quotes", /^Nueva Cotización/],
+  ["Nueva cotización", "/quotes", /^Nueva cotización/],
   ["Nuevo proveedor", "/suppliers", /^Nuevo proveedor/],
   ["Nueva sucursal", "/branches", /^Nueva sucursal/],
-  ["Nuevo proyecto", "/projects", /^Nuevo Proyecto/],
+  ["Nuevo proyecto", "/projects", /^Nuevo proyecto/],
   ["Nueva oferta", "/ofertas", /^Nueva oferta/],
 ]) {
   await visit(path);
@@ -339,12 +341,15 @@ for (const [name, path, open] of [
   await button.waitFor();
   if (await button.isDisabled()) { console.log(`  · ${name}: sin datos para abrirlo`); continue; }
   await button.click();
+  // Un toque antes de que la pantalla termine de cargar se pierde: se repite una vez y se avisa.
+  const opened = await page.locator(".sheet-overlay").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  if (!opened) { console.log(`  · ${name}: el primer toque llegó antes de cargar`); await button.click(); }
   await checkForm(name);
   await walkForm(name, page.locator('.sheet-overlay').locator('input[type="text"], input[type="tel"], input:not([type]), textarea').locator("visible=true").first());
 }
 await visit("/catalog");
 await options();
-await page.getByRole("button", { name: /agregar a catalogo/i }).click();
+await page.getByRole("button", { name: /^agregar al inventario/i }).click();
 await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
 await visit("/settings/agent");
 await walkForm("Agente IA", page.locator("[data-guided] :is(input[type=text], input:not([type]), textarea)").locator("visible=true").first());

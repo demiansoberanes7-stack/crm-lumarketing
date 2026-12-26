@@ -131,12 +131,12 @@ export function ImportContactsDialog({
             {result && (
               <div className="rounded-md border p-3 text-sm">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  <CheckCircle2 className="h-4 w-4 text-success-text" />
                   <span>{result.imported} importados</span>
                 </div>
                 {result.skipped > 0 && (
                   <div className="mt-1 flex items-center gap-2">
-                    <XCircle className="h-4 w-4 text-yellow-500" />
+                    <XCircle className="h-4 w-4 text-warning-text" />
                     <span>{result.skipped} omitidos</span>
                   </div>
                 )}

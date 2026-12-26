@@ -73,7 +73,7 @@ function fmt(n: number, currency?: string): string {
 /* ─── Source badge ─── */
 function SourceBadge({ source }: { source: "google" | "meta" | "ga4" }) {
   if (source === "google") return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+    <span className="inline-flex items-center gap-1 rounded-full bg-info-tint px-2 py-0.5 text-[10px] font-semibold text-info-text">
       <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor">
         <path d="M21.35,11.1H12.18V13.83H18.69C18.36,17.64 15.19,19.27 12.19,19.27C8.36,19.27 5,16.25 5,12C5,7.9 8.2,4.73 12.2,4.73C15.29,4.73 17.1,6.7 17.1,6.7L19,4.72C19,4.72 16.56,2 12.1,2C6.42,2 2.03,6.8 2.03,12C2.03,17.05 6.16,22 12.25,22C17.6,22 21.5,18.33 21.5,12.91C21.5,11.76 21.35,11.1 21.35,11.1Z" />
       </svg>
@@ -81,7 +81,7 @@ function SourceBadge({ source }: { source: "google" | "meta" | "ga4" }) {
     </span>
   );
   if (source === "meta") return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+    <span className="inline-flex items-center gap-1 rounded-full bg-info-tint px-2 py-0.5 text-[10px] font-semibold text-info-text">
       <svg className="h-2.5 w-2.5" viewBox="0 0 24 24" fill="currentColor">
         <path d="M12 2.04c-5.5 0-10 4.49-10 10.02 0 5 3.66 9.15 8.44 9.9v-7H7.9v-2.9h2.54V9.85c0-2.51 1.49-3.89 3.78-3.89 1.09 0 2.23.19 2.23.19v2.47h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.78l-.45 2.9h-2.33v7a10 10 0 0 0 8.44-9.9c0-5.53-4.5-10.02-10-10.02Z" />
       </svg>
@@ -89,7 +89,7 @@ function SourceBadge({ source }: { source: "google" | "meta" | "ga4" }) {
     </span>
   );
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-700 dark:bg-orange-950 dark:text-orange-300">
+    <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-text-2">
       <BarChart3 className="h-2.5 w-2.5" /> GA4
     </span>
   );
@@ -139,7 +139,7 @@ export function AnalyticsClient() {
   return (
     <div className="flex h-full flex-col bg-subtle text-foreground">
       <PageHeader
-        module="Crecimiento · Analítica"
+        module="Inteligencia · Marketing"
         title="Marketing Hub"
         description="Métricas reales de Google Ads, Meta Ads y Google Analytics 4"
         actions={
@@ -155,11 +155,11 @@ export function AnalyticsClient() {
 
           {/* Connection banner */}
           {dashData && !anyConnected && (
-            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <AlertCircle className="h-5 w-5 mt-0.5 shrink-0 text-amber-500" />
+            <div className="flex items-start gap-3 rounded-xl border border-warning-soft bg-warning-tint p-4">
+              <AlertCircle className="h-5 w-5 mt-0.5 shrink-0 text-warning-text" />
               <div>
-                <p className="text-sm font-semibold text-amber-800">No hay integraciones conectadas</p>
-                <p className="text-xs text-amber-700 mt-0.5">
+                <p className="text-sm font-semibold text-warning-text">No hay integraciones conectadas</p>
+                <p className="text-xs text-warning-text mt-0.5">
                   Ve a{" "}
                   <Link href="/settings/marketing" className="underline font-medium">
                     Configurar integraciones
@@ -182,7 +182,7 @@ export function AnalyticsClient() {
                 return (
                   <div key={source} className="rounded-lg border bg-card px-3 py-2 text-sm">
                     <span className="font-medium">{label}: </span>
-                    <span className={connected ? "text-emerald-600" : "text-muted-foreground"}>
+                    <span className={connected ? "text-success-text" : "text-muted-foreground"}>
                       {connectionLabel[connection.status]}
                     </span>
                     {connection.message && <p className="mt-1 text-xs text-muted-foreground">{connection.message}</p>}
@@ -228,25 +228,25 @@ export function AnalyticsClient() {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl border bg-card p-4 shadow-sm">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Eye className="h-3.5 w-3.5 text-orange-500" /> Sesiones
+                    <Eye className="h-3.5 w-3.5 text-text-3" /> Sesiones
                   </div>
                   <div className="mt-1 text-xl font-bold">{fmt(ga4.sessions)}</div>
                 </div>
                 <div className="rounded-xl border bg-card p-4 shadow-sm">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Users className="h-3.5 w-3.5 text-blue-500" /> Usuarios
+                    <Users className="h-3.5 w-3.5 text-text-3" /> Usuarios
                   </div>
                   <div className="mt-1 text-xl font-bold">{fmt(ga4.users)}</div>
                 </div>
                 <div className="rounded-xl border bg-card p-4 shadow-sm">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Users className="h-3.5 w-3.5 text-emerald-500" /> Usuarios nuevos
+                    <Users className="h-3.5 w-3.5 text-text-3" /> Usuarios nuevos
                   </div>
                   <div className="mt-1 text-xl font-bold">{fmt(ga4.newUsers)}</div>
                 </div>
                 <div className="rounded-xl border bg-card p-4 shadow-sm">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <AlertCircle className="h-3.5 w-3.5 text-amber-500" /> Tasa de rebote
+                    <AlertCircle className="h-3.5 w-3.5 text-text-3" /> Tasa de rebote
                   </div>
                   <div className="mt-1 text-xl font-bold">
                     {(ga4.bounceRate * 100).toLocaleString("es-MX", { maximumFractionDigits: 1 })}%
@@ -270,7 +270,7 @@ export function AnalyticsClient() {
                             </div>
                             <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-orange-500 transition-all duration-700"
+                                className="h-full rounded-full bg-warning transition-all duration-700"
                                 style={{ width: `${Math.min(100, (s.sessions / max) * 100)}%` }}
                               />
                             </div>
@@ -314,19 +314,19 @@ export function AnalyticsClient() {
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="chart-card rounded-xl border p-4">
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <DollarSign className="h-3.5 w-3.5 text-emerald-500" /> Inversión
+                        <DollarSign className="h-3.5 w-3.5 text-text-3" /> Inversión
                       </div>
                       <div className="mt-1 text-xl font-bold">{fmt(m.spend, m.currency)}</div>
                     </div>
                     <div className="chart-card rounded-xl border p-4">
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Eye className="h-3.5 w-3.5 text-blue-500" /> Impresiones
+                        <Eye className="h-3.5 w-3.5 text-text-3" /> Impresiones
                       </div>
                       <div className="mt-1 text-xl font-bold">{fmt(m.impressions)}</div>
                     </div>
                     <div className="chart-card rounded-xl border p-4">
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <MousePointerClick className="h-3.5 w-3.5 text-orange-500" /> Clics
+                        <MousePointerClick className="h-3.5 w-3.5 text-text-3" /> Clics
                       </div>
                       <div className="mt-1 text-xl font-bold">{fmt(m.clicks)}</div>
                     </div>
@@ -341,9 +341,9 @@ export function AnalyticsClient() {
                 </p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   {[
-                    { label: "Inversión Total", value: fmt(totalSpend, "MXN"), icon: DollarSign, color: "text-emerald-500" },
-                    { label: "Impresiones", value: fmt(totalImpr), icon: Eye, color: "text-blue-500" },
-                    { label: "Clics Totales", value: fmt(totalClicks), icon: MousePointerClick, color: "text-orange-500" },
+                    { label: "Inversión Total", value: fmt(totalSpend, "MXN"), icon: DollarSign, color: "text-text-2" },
+                    { label: "Impresiones", value: fmt(totalImpr), icon: Eye, color: "text-text-2" },
+                    { label: "Clics Totales", value: fmt(totalClicks), icon: MousePointerClick, color: "text-text-2" },
                   ].map(({ label, value, icon: Icon, color }) => (
                     <div key={label} className="flex items-center gap-3">
                       <Icon className={`h-5 w-5 ${color}`} />
@@ -428,9 +428,9 @@ export function AnalyticsClient() {
             {pipeData ? (
               <div className="space-y-3 max-w-xs">
                 {[
-                  { label: "Leads Captados", value: pipeData.leads, total: pipeData.leads, color: "bg-blue-500" },
-                  { label: "Cotizados", value: pipeData.quotes, total: pipeData.leads, color: "bg-orange-500" },
-                  { label: "Ganados", value: pipeData.won, total: pipeData.leads, color: "bg-emerald-500" },
+                  { label: "Leads Captados", value: pipeData.leads, total: pipeData.leads, color: "bg-info" },
+                  { label: "Cotizados", value: pipeData.quotes, total: pipeData.leads, color: "bg-warning" },
+                  { label: "Ganados", value: pipeData.won, total: pipeData.leads, color: "bg-success" },
                 ].map(({ label, value, total, color }) => (
                   <div key={label}>
                     <div className="flex justify-between text-sm mb-1">

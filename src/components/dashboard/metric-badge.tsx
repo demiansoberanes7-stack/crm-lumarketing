@@ -19,18 +19,18 @@ export type MetricOrigin = "system" | "external" | "mixed";
 const ORIGIN_META: Record<MetricOrigin, { label: string; dot: string; chip: string }> = {
   system: {
     label: "Sistema",
-    dot: "bg-slate-400",
+    dot: "bg-text-3",
     chip: "bg-muted text-muted-foreground border-border",
   },
   external: {
     label: "Externa",
-    dot: "bg-blue-500",
-    chip: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-900",
+    dot: "bg-info",
+    chip: "bg-info-tint text-info-text border-info-soft",
   },
   mixed: {
     label: "Mixta",
-    dot: "bg-amber-500",
-    chip: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900",
+    dot: "bg-warning",
+    chip: "bg-warning-tint text-warning-text border-warning-soft",
   },
 };
 

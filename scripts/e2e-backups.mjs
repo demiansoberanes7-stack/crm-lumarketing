@@ -5,6 +5,7 @@
  * GOOGLE_*_BASE_URL apuntando a /api/dev/drive-mock y pg_dump en el PATH de la app
  * y de este guion. SCREENSHOT_DIR guarda capturas del panel.
  */
+import { aceptarConfirmaciones } from "./lib/confirmaciones.mjs";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import postgres from "postgres";
@@ -31,6 +32,7 @@ const browser = await chromium.launch(
 const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 });
 const page = await context.newPage();
 page.on("dialog", (dialog) => void dialog.accept("RESTAURAR_STAGING"));
+await aceptarConfirmaciones(page);
 
 async function call(path, method = "GET", data) {
   const response = await context.request.fetch(`${BASE}${path}`, { method, data, headers: { origin: BASE } });

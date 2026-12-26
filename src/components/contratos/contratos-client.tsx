@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileSignature, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -432,13 +433,13 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Contratos</h1>
-          <p className="text-sm text-muted-foreground">Genera un borrador con los datos del cliente y ajusta las partes importantes.</p>
-        </div>
-        <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader
+        module="Comercial · Contratos"
+        title="Contratos"
+        description="Genera un borrador con los datos del cliente y ajusta las partes importantes."
+        actions={
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <select aria-label="Tipo de documento" value={plantilla} onChange={(event) => setPlantilla(event.target.value as "corretaje" | "colaboracion")} className="h-9 rounded-md border bg-background px-2 text-sm">
             <option value="corretaje">Contrato de corretaje</option>
             <option value="colaboracion">Convenio de colaboración</option>
@@ -450,15 +451,30 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
           <Button variant="outline" disabled={guardando} onClick={() => void guardar()}><Save className="mr-2 h-4 w-4" /> {guardando ? "Guardando…" : "Guardar contrato"}</Button>
           <Button disabled={descargando} onClick={() => void descargar()}><Download className="mr-2 h-4 w-4" /> {descargando ? "Generando…" : formato === "pdf" ? "Descargar PDF" : "Descargar Word"}</Button>
         </div>
-      </header>
+        }
+      />
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6">
 
       {errorCliente && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{errorCliente}</p>}
       {mensaje && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-2 text-sm text-success-text">{mensaje}</p>}
 
-      <div role="status" className={`rounded-md border p-3 text-sm ${pendientes.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
-        {pendientes.length
-          ? `Faltan ${pendientes.length} campos por llenar: ${pendientes.map((campo) => campo.etiqueta).join(", ")}. El documento los marcará como [PENDIENTE: campo].`
-          : "Todos los campos del contrato están completos."}
+      <div className={`rounded-lg border p-3 text-sm ${pendientes.length ? "border-warning-soft bg-warning-tint text-warning-text" : "border-success-soft bg-success-tint text-success-text"}`}>
+        <p role="status" className="font-medium">
+          {pendientes.length
+            ? `${pendientes.length === 1 ? "Falta 1 campo" : `Faltan ${pendientes.length} campos`} por llenar`
+            : "Todos los campos del contrato están completos."}
+        </p>
+        {pendientes.length > 0 && (
+          <details className="mt-1 text-[13px]">
+            <summary className="w-fit cursor-pointer rounded underline-offset-4 hover:underline">Ver cuáles faltan</summary>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {pendientes.map((campo) => (
+                <li key={campo.etiqueta} className="rounded-full border border-warning-soft bg-card px-2 py-0.5 text-xs text-foreground">{campo.etiqueta}</li>
+              ))}
+            </ul>
+            <p className="mt-2">Puedes descargar así: el documento los marca como [PENDIENTE: campo].</p>
+          </details>
+        )}
       </div>
 
       <Card>
@@ -480,7 +496,7 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
                   <Button size="sm" variant="outline" onClick={() => cargar(contrato)}>Cargar</Button>
                    <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "pdf", contrato.contactId)}><Download className="h-4 w-4" /> PDF</Button>
                    <Button size="sm" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template === "colaboracion" ? "colaboracion" : "corretaje", "docx", contrato.contactId)}><Download className="h-4 w-4" /> Word</Button>
-                  <Button size="sm" variant="destructive" onClick={() => void eliminar(contrato.id)}><Trash2 className="h-4 w-4" /></Button>
+                  <Button size="sm" variant="ghost" aria-label={`Eliminar ${contrato.title}`} title="Eliminar contrato" className="text-danger-text" onClick={() => void eliminar(contrato.id)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
             </div>
@@ -519,10 +535,10 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
               </section>
             ) : null}
 
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground">Moneda</p>
+            <label className="block space-y-2">
+              <span className="block text-xs font-semibold text-muted-foreground">Moneda</span>
               <Input value={form.moneda} onChange={(event) => actualizar("moneda", event.target.value)} placeholder="MXN" />
-            </div>
+            </label>
 
             {plantilla === "corretaje" && SECCIONES_CONTRATO.map((seccion, index) => (
               <section key={seccion.id} className="space-y-2 rounded-lg border p-3">
@@ -546,6 +562,8 @@ export function ContratosClient({ organizationId }: { organizationId: string }) 
             <pre className="min-h-[420px] whitespace-pre-wrap rounded-lg border bg-card p-4 font-sans text-sm leading-relaxed">{borrador}</pre>
           </CardContent>
         </Card>
+      </div>
+
       </div>
 
       {paperModalOpen && (

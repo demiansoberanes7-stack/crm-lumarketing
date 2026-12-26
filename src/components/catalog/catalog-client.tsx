@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -941,12 +942,21 @@ export function CatalogClient({
     : null;
   const configuredRecipes = productProducts.filter((product) => product.costSummary).length;
 
+  function startNew() {
+    setEditingId(null);
+    setForm(emptyFormForMode(mode));
+    setPendingImages([]);
+    setFormStep("esencial");
+    setFormError("");
+    setShowNew(true);
+  }
+
   return (
     <div className={`flex h-full flex-col ${compact ? "min-h-[70dvh]" : ""}`}>
       <PageHeader
         module="Comercial · Inventario"
         phoneExtras={!compact}
-        title={compact ? "Inventario" : mode === "productos" ? "Inventario de Productos" : mode === "propiedades" ? "Inventario de Propiedades" : "Inventario"}
+        title={compact ? "Inventario" : mode === "productos" ? "Inventario de productos" : mode === "propiedades" ? "Inventario de propiedades" : "Inventario"}
         description={
           compact
             ? undefined
@@ -964,11 +974,11 @@ export function CatalogClient({
               </Link>
             )}
             {!compact && (
-              <div className="flex items-center gap-1" role="group" aria-label="Vista del inventario">
-                <Button size="sm" variant={view === "tarjetas" ? "default" : "outline"} onClick={() => setView("tarjetas")}>
+              <div className="flex items-center gap-0.5 rounded-lg border p-0.5" role="group" aria-label="Vista del inventario">
+                <Button size="sm" aria-pressed={view === "tarjetas"} variant={view === "tarjetas" ? "secondary" : "ghost"} onClick={() => setView("tarjetas")}>
                   Tarjetas
                 </Button>
-                <Button size="sm" variant={view === "tabla" ? "default" : "outline"} onClick={() => setView("tabla")}>
+                <Button size="sm" aria-pressed={view === "tabla"} variant={view === "tabla" ? "secondary" : "ghost"} onClick={() => setView("tabla")}>
                   Tabla
                 </Button>
               </div>
@@ -976,7 +986,7 @@ export function CatalogClient({
             {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} />}
             <Button size="sm" variant="outline" onClick={() => { window.location.href = "/api/catalog/export"; }}>
               <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              {compact ? "Exportar" : "Ficha Resumen"}
+              {compact ? "Exportar" : "Ficha resumen"}
             </Button>
             {!compact && (
               <Button size="sm" variant="outline" onClick={() => setShowImport(true)}>
@@ -984,9 +994,9 @@ export function CatalogClient({
                 Importar
               </Button>
             )}
-            <Button size="sm" onClick={() => { setEditingId(null); setForm(emptyFormForMode(mode)); setPendingImages([]); setFormStep("esencial"); setFormError(""); setShowNew(true); }}>
+            <Button size="sm" onClick={startNew}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              AGREGAR A CATALOGO
+              Agregar al inventario
             </Button>
             {onClose && <Button size="sm" variant="ghost" onClick={onClose}>Cerrar</Button>}
           </>
@@ -1051,19 +1061,22 @@ export function CatalogClient({
         {listFailed && products.length === 0 ? (
           <LoadError
             message="No se pudo leer el inventario."
-            detail={`${listFailureDetail || "La lista no llegó."} El detalle interno está en Configuración → Diagnóstico.`}
+            detail={`${listFailureDetail || "La lista no llegó."} El detalle interno está en Ajustes → Diagnóstico.`}
             onRetry={() => void refetch()}
           />
         ) : scopedProducts.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <Package className="h-10 w-10 text-muted-foreground/40" />
-            <p className="text-sm font-medium">{mode === "propiedades" ? "Sin propiedades" : "Sin productos"}</p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              {mode === "propiedades"
+          query.trim() ? (
+            <EmptyState icon={Package} title={`Nada coincide con «${query.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+          ) : (
+            <EmptyState
+              icon={Package}
+              title={mode === "propiedades" ? "Sin propiedades" : "Sin productos"}
+              description={mode === "propiedades"
                 ? "Registra propiedades para comenzar a filtrar y gestionar tu cartera inmobiliaria."
                 : "Agrega productos o servicios a tu inventario. El bot los usará para armar cotizaciones y responder disponibilidad."}
-            </p>
-          </div>
+              action={<Button size="sm" onClick={startNew}>Registrar el primero</Button>}
+            />
+          )
         ) : view === "tabla" ? (
           <div data-inventario-tabla className="overflow-x-auto rounded-xl border">
             <table className="w-full text-sm">

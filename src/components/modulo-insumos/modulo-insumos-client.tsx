@@ -1,6 +1,7 @@
 "use client";
 
-import { PhoneOptions } from "@/components/phone-options";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Beaker, Copy, Eye, Factory, PackagePlus, Pencil, Plus, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Material = {
   id: string;
@@ -329,7 +331,7 @@ export function ModuloInsumosClient() {
 
   async function cambiarActivo(instruction: Instruction) {
     const active = !instruction.active;
-    if (!active && !window.confirm(`¿Desactivar «${instruction.name}»? Se conservarán todas sus versiones.`)) return;
+    if (!active && !(await confirmAction({ title: `¿Desactivar «${instruction.name}»?`, description: "Se conservarán todas sus versiones.", confirmLabel: "Desactivar" }))) return;
     try {
       const response = await fetch(`/api/modulo-insumos/instructivos/${instruction.id}`, {
         method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ active }),
@@ -378,9 +380,7 @@ export function ModuloInsumosClient() {
   }
 
   async function eliminarInsumo(material: Material) {
-    const accepted = window.confirm(
-      `¿Eliminar «${material.name}»?\n\nSi ya tiene movimientos registrados no se borrará: quedará desactivado para conservar el historial.`
-    );
+    const accepted = (await confirmAction({ title: `¿Eliminar «${material.name}»?`, description: "Si ya tiene movimientos registrados no se borrará: quedará desactivado para conservar el historial.", confirmLabel: "Eliminar insumo", tone: "danger" }));
     if (!accepted) return;
     setSaving(true);
     setError(null);
@@ -407,9 +407,7 @@ export function ModuloInsumosClient() {
   async function registrarElaboracion() {
     if (!selectedInstruction || !projectionCanRegister || !projection) return;
     const pieces = Number(piecesText);
-    const accepted = window.confirm(
-      `Registrar ${pieces} pieza${pieces === 1 ? "" : "s"} de «${selectedInstruction.name}»?\n\nSe registrará el consumo con merma en el inventario de Insumos del módulo. El inventario de productos terminados no se modifica.`
-    );
+    const accepted = (await confirmAction({ title: `¿Registrar ${pieces} pieza${pieces === 1 ? "" : "s"} de «${selectedInstruction.name}»?`, description: "Se registrará el consumo con merma en el inventario de Insumos del módulo. El inventario de productos terminados no se modifica.", confirmLabel: "Registrar" }));
     if (!accepted) return;
     setSaving(true);
     setError(null);
@@ -437,7 +435,7 @@ export function ModuloInsumosClient() {
   async function archiveProduction(production: Production) {
     const archived = !production.archivedAt;
     const action = archived ? "archivar" : "restaurar";
-    if (!window.confirm(`¿${archived ? "Archivar" : "Restaurar"} el registro de ${production.pieces} piezas de «${production.productName}»? El historial y el consumo de inventario se conservarán.`)) return;
+    if (!(await confirmAction({ title: `¿${archived ? "Archivar" : "Restaurar"} el registro de ${production.pieces} piezas de «${production.productName}»?`, description: "El historial y el consumo de inventario se conservarán.", confirmLabel: archived ? "Archivar" : "Restaurar" }))) return;
     setSaving(true);
     setError(null);
     try {
@@ -458,14 +456,12 @@ export function ModuloInsumosClient() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-info-tint text-info-text"><Beaker className="h-5 w-5" /></span>
-          <div><p data-phone-extra className="text-[11px] font-semibold uppercase tracking-[.14em] text-info-text">Producción · Control de insumos</p><h1 className="text-xl font-semibold">Insumos</h1></div>
-        </div>
-        <PhoneOptions />
-        <Button data-phone-extra="close" onClick={() => abrirMaterial(null)}><PackagePlus className="mr-2 h-4 w-4" />Nuevo insumo</Button>
-      </header>
+      <PageHeader
+        module="Comercial · Insumos"
+        title="Insumos"
+        description="Controla lo que usas para fabricar y calcula cuánto cuesta y para cuántas piezas alcanza."
+        actions={<Button size="sm" onClick={() => abrirMaterial(null)}><PackagePlus className="h-4 w-4" />Nuevo insumo</Button>}
+      />
 
       <div className="flex-1 overflow-auto p-4 sm:p-6">
         {error && <div role="alert" className="form-status--danger mb-4 rounded-xl border px-4 py-3 text-sm">{error}<button className="ml-2 underline" onClick={() => setError(null)}>Cerrar</button></div>}
@@ -483,11 +479,11 @@ export function ModuloInsumosClient() {
               <Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar insumo…" />
             </label>
             {loading ? <p className="text-sm text-muted-foreground">Cargando insumos…</p> : filteredMaterials.length === 0 ? (
-              <div className="rounded-xl border border-dashed p-6 text-center">
-                <Beaker className="mx-auto mb-2 h-6 w-6 text-info-text" />
-                <p className="text-sm font-medium">Aún no hay insumos registrados</p>
-                <p className="mt-1 text-xs text-muted-foreground">Importa una receta del catálogo o crea un insumo para capturar su existencia inicial.</p>
-              </div>
+              search.trim() && materials.length > 0 ? (
+                <EmptyState icon={Beaker} title={`Ningún insumo coincide con «${search.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setSearch("")}>Quitar búsqueda</Button>} />
+              ) : (
+                <EmptyState icon={Beaker} title="Aún no hay insumos registrados" description="Crea uno con su existencia inicial, o elige un producto en Instructivos para traer su receta." action={<Button size="sm" onClick={() => abrirMaterial(null)}>Crear insumo</Button>} />
+              )
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[320px] text-left text-sm">
@@ -500,13 +496,13 @@ export function ModuloInsumosClient() {
                           <button className="text-left font-semibold hover:underline" onClick={() => abrirMaterial(material)}>{material.name}</button>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                             {material.minimumQuantity === null ? <span>Mínimo sin capturar</span> : <span>Mínimo: {numberText(material.minimumQuantity)} {material.unit}</span>}
-                            {low && <Badge variant="destructive">REABASTECER</Badge>}
+                            {low && <Badge variant="destructive">Reabastecer</Badge>}
                             {material.currentQuantity === null && <Badge variant="warning">Sin existencia inicial</Badge>}
                             <span className="w-full text-[10px] text-muted-foreground">{lastUpdated(material.updatedAt)}</span>
                             <button type="button" disabled={saving} className="text-[11px] font-semibold text-danger-text underline" onClick={() => void eliminarInsumo(material)}>Eliminar</button>
                           </div>
                         </td>
-                        <td className={`py-3 text-right font-semibold tabular-nums ${low ? "text-danger-text" : "text-info-text"}`}>
+                        <td className={`py-3 text-right font-semibold tabular-nums ${low ? "text-danger-text" : "text-foreground"}`}>
                           <div className="flex items-center justify-end gap-2">
                             <span>{material.currentQuantity === null ? "Sin capturar" : `${numberText(material.currentQuantity)} ${material.unit}`}</span>
                             <Button
@@ -566,13 +562,13 @@ export function ModuloInsumosClient() {
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div><h2 className="form-dialog-section-title">Elaboración por unidad</h2><p className="mt-1 text-xs text-muted-foreground">Proyección de consumo con merma; no cambia existencias hasta registrar.</p></div>
                 <label className="grid gap-1 text-sm font-medium">
-                  <span className="text-warning-text">Piezas elaboradas (x)</span>
-                  <NumberInput className="w-44 border-warning-soft bg-warning-tint text-right tabular-nums" decimals={0} min={0} value={piecesText} onValueChange={setPiecesText} placeholder="0" />
+                  <span>Piezas elaboradas (x)</span>
+                  <NumberInput className="w-44 text-right tabular-nums" decimals={0} min={0} value={piecesText} onValueChange={setPiecesText} placeholder="0" />
                 </label>
               </div>
               <div className="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <label className="grid gap-1 text-sm font-medium"><span>Instructivo</span>
-                  <select className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-sm" value={selectedInstructionId} onChange={(event) => setSelectedInstructionId(event.target.value)}>
+                  <select className="h-11 rounded-xl border border-input bg-background px-3 text-sm" value={selectedInstructionId} onChange={(event) => setSelectedInstructionId(event.target.value)}>
                     <option value="">Selecciona un instructivo…</option>
                     {activeInstructions.map((instruction) => <option key={instruction.id} value={instruction.id}>{instruction.name}</option>)}
                   </select>
@@ -622,9 +618,9 @@ export function ModuloInsumosClient() {
                 </div>
                 <Badge variant="outline">{productions.length}{productionsHaveMore ? "+" : ""} registros</Badge>
               </div>
-              <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(220px,1.3fr)_auto]">
-                <label className="grid gap-1 text-xs font-medium text-muted-foreground">Desde<Input aria-label="Filtrar elaboraciones desde" type="date" value={productionFrom} onChange={(event) => setProductionFrom(event.target.value)} /></label>
-                <label className="grid gap-1 text-xs font-medium text-muted-foreground">Hasta<Input aria-label="Filtrar elaboraciones hasta" type="date" value={productionTo} onChange={(event) => setProductionTo(event.target.value)} /></label>
+              <div className="mb-4 grid gap-3 sm:grid-cols-2">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground">Desde<Input aria-label="Filtrar elaboraciones desde" type="date" value={productionFrom} onChange={(event) => setProductionFrom(event.target.value)} /></label>
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground">Hasta<Input aria-label="Filtrar elaboraciones hasta" type="date" value={productionTo} onChange={(event) => setProductionTo(event.target.value)} /></label>
                 <label className="grid gap-1 text-xs font-medium text-muted-foreground">Producto<select aria-label="Filtrar elaboraciones por producto" className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground" value={productionProductId} onChange={(event) => setProductionProductId(event.target.value)}><option value="">Todos los productos</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
                 <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={includeArchivedProductions} onChange={(event) => setIncludeArchivedProductions(event.target.checked)} className="h-4 w-4 accent-primary" />Incluir archivadas</label>
               </div>
@@ -712,9 +708,9 @@ function InstructionEditor({
             const material = materials.find((item) => item.id === line.materialId);
             return <div key={line.id ?? `new-${index}`} className="space-y-3 rounded-xl border bg-subtle/40 p-4">
               <div className="flex items-start justify-between gap-3">
-                <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-info-text">
+                <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold">
                   Insumo
-                  <select className="h-11 w-full rounded-lg border border-info-soft bg-info-tint px-3 text-sm text-foreground" value={line.materialId} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, materialId: event.target.value } : row))}>
+                  <select className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground" value={line.materialId} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, materialId: event.target.value } : row))}>
                     <option value="">Selecciona un insumo…</option>
                     {materials.map((option) => <option key={option.id} value={option.id}>{option.name} · {option.unit}</option>)}
                   </select>
@@ -722,14 +718,14 @@ function InstructionEditor({
                 <Button type="button" size="icon" variant="ghost" aria-label={`Quitar ${material?.name ?? "insumo"}`} className="mt-5 shrink-0 text-danger-text" onClick={() => onLines(lines.filter((_, at) => at !== index))}><X className="h-4 w-4" /></Button>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
-                <label className="grid gap-1 text-xs font-semibold text-warning-text">
+                <label className="grid gap-1 text-xs font-semibold">
                   Cantidad por pieza (q) {material ? `· ${material.unit}` : ""}
-                  <NumberInput className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" decimals={4} min={0} value={line.quantity} onValueChange={(quantity) => onLines(lines.map((row, at) => at === index ? { ...row, quantity } : row))} placeholder="0.000" />
+                  <NumberInput className="h-11 w-full rounded-lg border border-input bg-background px-3 text-right text-sm tabular-nums text-foreground" decimals={4} min={0} value={line.quantity} onValueChange={(quantity) => onLines(lines.map((row, at) => at === index ? { ...row, quantity } : row))} placeholder="0.000" />
                   <span className="text-[10px] font-normal text-muted-foreground">Lo que se usa para fabricar 1 pieza.</span>
                 </label>
-                <label className="grid gap-1 text-xs font-semibold text-warning-text">
+                <label className="grid gap-1 text-xs font-semibold">
                   Merma (%)
-                  <input className="h-11 w-full rounded-lg border border-warning-soft bg-warning-tint px-3 text-right text-sm tabular-nums text-foreground" type="number" inputMode="decimal" min="0" max="100" step="0.01" value={line.wastePercent} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, wastePercent: event.target.value } : row))} placeholder="Ej. 4" />
+                  <input className="h-11 w-full rounded-lg border border-input bg-background px-3 text-right text-sm tabular-nums text-foreground" type="number" inputMode="decimal" min="0" max="100" step="0.01" value={line.wastePercent} onChange={(event) => onLines(lines.map((row, at) => at === index ? { ...row, wastePercent: event.target.value } : row))} placeholder="Ej. 4" />
                   <span className="text-[10px] font-normal text-muted-foreground">Escribe 4 para 4 %; vacío = incompleto.</span>
                 </label>
                 <div className="grid content-start gap-1 text-xs font-semibold text-info-text">
@@ -771,9 +767,9 @@ function MaterialEditor({
       <div className="form-dialog-scroll"><section className="form-dialog-section grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-medium">Nombre<input className="h-11 rounded-xl border border-input bg-background px-3" value={name} onChange={(event) => onName(event.target.value)} placeholder="Fragancia" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Unidad<input className="h-11 rounded-xl border border-input bg-background px-3" value={unit} disabled={Boolean(material)} onChange={(event) => onUnit(event.target.value)} placeholder="kg, l, pza" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-info-text">Precio por unidad (MXN)<NumberInput className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" min={0} value={price} onValueChange={onPrice} placeholder="Sin capturar" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-info-text">Existencia mínima<NumberInput className="h-11 rounded-xl border border-info-soft bg-info-tint px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={minimum} onValueChange={onMinimum} placeholder="Sin capturar" /></label>
-        <label className="grid gap-1.5 text-sm font-medium text-warning-text sm:col-span-2">{material ? "Existencia actual objetivo" : "Existencia inicial"}<NumberInput className="h-11 rounded-xl border border-warning-soft bg-warning-tint px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={quantity} onValueChange={onQuantity} placeholder={material ? "Deja vacío para conservar" : "Sin capturar"} />{material && <span className="text-[11px] font-normal text-muted-foreground">Al guardar se registra sólo la diferencia como movimiento; nunca se altera el stock de catálogo.</span>}</label>
+        <label className="grid gap-1.5 text-sm font-medium">Precio por unidad (MXN)<NumberInput className="h-11 rounded-xl border border-input bg-background px-3 text-right tabular-nums text-foreground" min={0} value={price} onValueChange={onPrice} placeholder="Sin capturar" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Existencia mínima<NumberInput className="h-11 rounded-xl border border-input bg-background px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={minimum} onValueChange={onMinimum} placeholder="Sin capturar" /></label>
+        <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">{material ? "Existencia actual objetivo" : "Existencia inicial"}<NumberInput className="h-11 rounded-xl border border-input bg-background px-3 text-right tabular-nums text-foreground" decimals={4} min={0} value={quantity} onValueChange={onQuantity} placeholder={material ? "Deja vacío para conservar" : "Sin capturar"} />{material && <span className="text-[11px] font-normal text-muted-foreground">Al guardar se registra sólo la diferencia como movimiento; nunca se altera el stock de catálogo.</span>}</label>
       </section></div>
       <footer className="form-dialog-footer"><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={saving || !name.trim() || !unit.trim()} onClick={onSave}>{saving ? "Guardando…" : material ? "Guardar movimiento" : "Crear insumo"}</Button></footer>
     </section>
