@@ -5,12 +5,12 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 88 |
-| Direcciones de API | 329 |
-| Tablas declaradas en `schema.ts` | 162 |
-| Migraciones registradas | 159 (última: `0168_audit_event`, `when` 1798700000025) |
-| Procesos de fondo | 19 |
-| Variables de entorno | 84 |
+| Pantallas | 92 |
+| Direcciones de API | 340 |
+| Tablas declaradas en `schema.ts` | 170 |
+| Migraciones registradas | 164 (última: `0173_contact_health`, `when` 1798700000030) |
+| Procesos de fondo | 21 |
+| Variables de entorno | 88 |
 
 ## Pantallas
 
@@ -28,14 +28,18 @@
 | `/catalog` | `src/app/(app)/catalog/page.tsx` |
 | `/commercial` | `src/app/(app)/commercial/page.tsx` |
 | `/contacts` | `src/app/(app)/contacts/page.tsx` |
+| `/contacts/salud` | `src/app/(app)/contacts/salud/page.tsx` |
 | `/contratos` | `src/app/(app)/contratos/page.tsx` |
 | `/copiloto` | `src/app/(app)/copiloto/page.tsx` |
 | `/crear-negocio` | `src/app/(auth)/crear-negocio/page.tsx` |
 | `/cuenta` | `src/app/(app)/cuenta/page.tsx` |
 | `/dashboard` | `src/app/(app)/dashboard/page.tsx` |
+| `/dashboard/reporte` | `src/app/(app)/dashboard/reporte/page.tsx` |
 | `/email` | `src/app/(app)/email/page.tsx` |
 | `/embed/webchat` | `src/app/embed/webchat/page.tsx` |
+| `/entrega/[token]` | `src/app/entrega/[token]/page.tsx` |
 | `/expedientes` | `src/app/(app)/expedientes/page.tsx` |
+| `/fotos` | `src/app/(app)/fotos/page.tsx` |
 | `/hojas` | `src/app/(app)/hojas/page.tsx` |
 | `/hojas/[id]` | `src/app/(app)/hojas/[id]/page.tsx` |
 | `/ia-automatizacion` | `src/app/(app)/ia-automatizacion/page.tsx` |
@@ -355,6 +359,7 @@
 | `/api/email/accounts/[id]` | PATCH, DELETE | `settings:access` |
 | `/api/email/accounts/[id]/sync` | POST | `settings:access` |
 | `/api/email/accounts/[id]/test` | POST | `settings:access` |
+| `/api/email/archive` | POST | Sesión |
 | `/api/email/messages` | GET, POST | Sesión |
 | `/api/email/messages/[id]` | PATCH, DELETE | Sesión |
 | `/api/email/stats` | GET | Sesión |
@@ -414,6 +419,13 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/health` | GET | Propio de la ruta |
+
+### /api/health-score
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/health-score` | GET, PUT | Sesión |
+| `/api/health-score/[id]` | GET | Sesión |
 
 ### /api/hojas
 
@@ -515,6 +527,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/notifications` | GET | Sesión |
+| `/api/notifications/dismiss` | POST | Sesión |
 | `/api/notifications/preferences` | GET, PUT | Sesión |
 | `/api/notifications/read` | POST | Sesión |
 
@@ -526,6 +539,12 @@
 | `/api/ofertas/[id]` | GET | Sesión; el asesor, solo lo suyo |
 | `/api/ofertas/[id]/events` | POST | Sesión; el asesor, solo lo suyo |
 | `/api/ofertas/[id]/pdf` | GET | Sesión; el asesor, solo lo suyo |
+
+### /api/photo-ai
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/photo-ai` | POST | Sesión |
 
 ### /api/pipeline
 
@@ -558,6 +577,7 @@
 | --- | --- | --- |
 | `/api/projects` | GET, POST | Sesión |
 | `/api/projects/[id]` | GET, POST, PATCH, DELETE | Sesión |
+| `/api/projects/[id]/control` | GET, POST | Sesión; el asesor, solo lo suyo |
 | `/api/projects/[id]/items` | GET, POST | Sesión |
 | `/api/projects/[id]/items/[itemId]` | PATCH, DELETE | Sesión; el asesor, solo lo suyo |
 | `/api/projects/[id]/pdf` | GET | Sesión; el asesor, solo lo suyo |
@@ -581,6 +601,12 @@
 | `/api/prospects` | GET | Sesión |
 | `/api/prospects/dismiss` | POST, DELETE | Sesión |
 
+### /api/public
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/public/deliveries/[token]` | POST | Propio de la ruta |
+
 ### /api/quotes
 
 | Dirección | Métodos | Acceso |
@@ -598,6 +624,14 @@
 | `/api/rentas/cargos` | POST | Sesión |
 | `/api/rentas/contratos` | GET, POST | Sesión |
 | `/api/rentas/contratos/[id]` | PATCH, DELETE | Sesión; el asesor, solo lo suyo |
+
+### /api/reports
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/reports` | GET, PUT | Administración |
+| `/api/reports/csv` | GET | Administración |
+| `/api/reports/send` | POST | Administración |
 
 ### /api/search
 
@@ -633,6 +667,7 @@
 | `/api/settings/advisor-portals/web-link` | POST, DELETE | `settings:access` |
 | `/api/settings/ai` | GET, PUT, DELETE | Propietario |
 | `/api/settings/ai/test` | POST | Propietario |
+| `/api/settings/ai/usage` | GET | Propietario |
 | `/api/settings/avatar` | PATCH | Sesión |
 | `/api/settings/branding` | GET, PUT | Administración |
 | `/api/settings/branding/favicon` | PUT, DELETE | Administración |
@@ -766,6 +801,7 @@
 | `agent_test_case` | `agentTestCase` |  |
 | `agent_test_run` | `agentTestRun` |  |
 | `agent_turn` | `agentTurn` | Turnos IA durables. |
+| `ai_usage` | `aiUsage` | Consumo de IA por día (migración 0171). |
 | `alert_rule` | `alertRule` |  |
 | `alert_rule_state` | `alertRuleState` | Último aviso de una regla sobre un mismo registro. |
 | `app_event` | `appEvent` | Registro durable de eventos y cola del motor de reglas. |
@@ -797,6 +833,7 @@
 | `contact` | `contact` |  |
 | `contact_assignment_history` | `contactAssignmentHistory` | Historial de altas y reasignaciones del responsable comercial. |
 | `contact_consent_event` | `contactConsentEvent` |  |
+| `contact_health` | `contactHealth` | Calificación diaria de cada cliente (migración 0173). |
 | `contact_note` | `contactNote` | Historial append-only de notas manuales y capturadas por la IA. |
 | `contact_note_attachment` | `contactNoteAttachment` | Evidencia privada e inmutable adjunta a una nota de cliente. |
 | `contract_document` | `contractDocument` |  |
@@ -877,13 +914,19 @@
 | `product_flyer` | `productFlyer` | Volante guardado de una propiedad. |
 | `product_image` | `productImage` | Foto de un producto del catálogo. |
 | `project` | `project` |  |
+| `project_budget` | `projectBudget` |  |
+| `project_delivery` | `projectDelivery` |  |
 | `project_item` | `projectItem` | Productos / servicios entregados en el expediente. |
 | `project_quote` | `projectQuote` | Cotizaciones vinculadas a un proyecto (tabla puente del ciclo comercial). |
 | `project_stage` | `projectStage` |  |
 | `project_stage_event` | `projectStageEvent` |  |
 | `project_step` | `projectStep` | Pasos del expediente. |
+| `project_subtask` | `projectSubtask` | Control de proyectos (migración 0170). |
+| `project_survey` | `projectSurvey` |  |
 | `project_task` | `projectTask` |  |
+| `project_task_dependency` | `projectTaskDependency` |  |
 | `project_template` | `projectTemplate` | Proceso de proyecto configurable por negocio. |
+| `project_time_entry` | `projectTimeEntry` |  |
 | `property_offer` | `propertyOffer` | Negociación de una oferta inmobiliaria vinculada a un cliente y propiedad. |
 | `property_offer_event` | `propertyOfferEvent` | Cada propuesta/contraoferta es una entrada inmutable del seguimiento. |
 | `prospect_dismissal` | `prospectDismissal` | Un prospecto descartado. |
@@ -935,6 +978,8 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - visita propia
 - purga de respaldos de limpieza
 - limpieza de contadores de límite
+- reportes por correo
+- salud de clientes
 - purga del registro de actividad
 - mantenimiento MCP
 - worker de respaldos SaaS
@@ -970,6 +1015,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `DEVICE_CACHE` | No |
 | `DOMAIN` | No |
 | `ENCRYPTION_KEY` | Sí |
+| `FUNCIONES_NUEVAS` | No |
 | `GLOBAL_CHANNEL` | No |
 | `GOOGLE_ACCOUNTS_BASE_URL` | No |
 | `GOOGLE_BUSINESS` | No |
@@ -1005,9 +1051,12 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `NOTIFICATIONS` | No |
 | `OPENROUTER_API_TOKEN` | No |
 | `OPENROUTER_BASE_URL` | No |
+| `OPENROUTER_FALLBACK_MODEL` | No |
 | `OPENROUTER_JUDGE_MODEL` | No |
 | `OPENROUTER_MODEL` | No |
 | `OSV_BASE_URL` | No |
+| `PHOTO_AI_MODEL` | No |
+| `PHOTO_AI_RETENTION_MINUTES` | No |
 | `POSTGRES_PASSWORD` | No |
 | `PRODUCT_IMAGE_MAX_BYTES_MB` | No |
 | `PRODUCT_IMAGE_MAX_PER_PRODUCT` | No |

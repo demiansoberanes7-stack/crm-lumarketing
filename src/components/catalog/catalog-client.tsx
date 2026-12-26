@@ -570,7 +570,9 @@ export function CatalogClient({
   inventoryMode = "ambos",
   role = "member",
   landing,
+  photos = false,
 }: {
+  photos?: boolean;
   compact?: boolean;
   onClose?: () => void;
   inventoryMode?: InventoryMode;
@@ -994,6 +996,11 @@ export function CatalogClient({
                   Tabla
                 </Button>
               </div>
+            )}
+            {!compact && photos && (
+              <Link href="/fotos" className="inline-flex h-8 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-xs font-semibold text-foreground transition-colors hover:border-foreground">
+                Limpiar fotos
+              </Link>
             )}
             {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} />}
             <Button size="sm" variant="outline" onClick={() => { window.location.href = "/api/catalog/export"; }}>

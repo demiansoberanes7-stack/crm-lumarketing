@@ -69,6 +69,7 @@ prospecto o cliente: esa es una regla aparte.
 | Cotizador | `/quotes` | Cotizaciones con PDF que se envían por chat o correo |
 | Inventario | `/catalog` | Propiedades con fotos, ubicación de Google Maps, tipos de crédito, estado y ficha en PDF. Importa y exporta CSV |
 | Insumos | `/modulo-insumos` | Valor en existencia, qué falta reabastecer, para cuántas piezas alcanza, tareas de producción e instructivos |
+| Limpiar fotos | `/fotos` | Quita desorden y mejora la luz con IA, y descarga el resultado (un ZIP si son varias). No guarda fotos: solo pasan por la memoria del servidor. Pide a la IA proveedores que no conserven datos. Se enciende con `fotos` en `FUNCIONES_NUEVAS` |
 | Volantes | `/volantes` | Editor de volantes libres o a partir de una propiedad, con foto horizontal |
 | Sucursales | `/branches` | Existencias por sucursal. La dirección acepta un enlace de Google Maps |
 | Crédito y Balance | `/balance` | Cobros, abonos, gastos, deudas del negocio y metas |
