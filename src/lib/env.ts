@@ -81,6 +81,10 @@ const envSchema = z.object({
   GOOGLE_ACCOUNTS_BASE_URL: z.string().url().default("https://accounts.google.com"),
   GOOGLE_DRIVE_BASE_URL: z.string().url().default("https://www.googleapis.com"),
   GOOGLE_SHEETS_BASE_URL: z.string().url().default("https://sheets.googleapis.com"),
+  // Base abierta de vulnerabilidades (panel de Seguridad); solo se toca en pruebas.
+  OSV_BASE_URL: z.string().url().default("https://api.osv.dev"),
+  // Términos y avisos públicos; apagados son un borrador que solo ve el operador.
+  LEGAL_PAGES: z.string().optional(),
   ALLOW_SIGNUP: z.string().optional(),
   WA_MOCK_ENABLED: z.string().optional(),
   // API key de un cerebro externo que conduzca la conversación por /api/bot/*.

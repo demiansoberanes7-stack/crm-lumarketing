@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "deps:lista": "node scripts/generar-dependencias.mjs",
     "start": "node scripts/migrate.mjs && next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -31,6 +32,7 @@
     "test:e2e:web-asesor": "node scripts/e2e-web-asesor.mjs",
     "test:e2e:calendario-dia": "node scripts/e2e-calendario-dia.mjs",
     "test:e2e:meta-ads": "node scripts/e2e-meta-ads.mjs",
+    "test:e2e:panel-seguridad": "node scripts/e2e-panel-seguridad.mjs",
     "test:e2e:movil": "node scripts/e2e-movil.mjs",
     "test:e2e:projects": "node scripts/e2e-projects-tasks.mjs",
     "plugin:build:wordpress-connect": "node scripts/build-wordpress-connect-plugin.mjs",

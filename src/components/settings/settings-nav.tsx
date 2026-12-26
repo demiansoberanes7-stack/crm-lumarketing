@@ -47,6 +47,8 @@ const CALENDAR_TAB: Tab = { href: "/settings/calendar", label: "Calendario" };
 const CONNECT_TAB: Tab = { href: "/settings/integrations", label: "WordPress Panel CRM" };
 /** Solo para quien administra la instancia principal; lo decide el servidor en el layout. */
 const GLOBAL_CHANNEL_TAB: Tab = { href: "/settings/monitoreo-web", label: "Monitoreo y Conexión Web (Multi-Instancia)" };
+/** Vulnerabilidades y ajustes de la instalación: solo quien opera la instancia. */
+const SECURITY_TAB: Tab = { href: "/settings/security", label: "Seguridad" };
 const WEBHOOKS_TAB: Tab = { href: "/settings/webhooks", label: "Webhooks" };
 const DIAGNOSTICS_TAB: Tab = { href: "/settings/diagnostics", label: "Diagnóstico" };
 const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza de Datos" };
@@ -59,7 +61,7 @@ const DATA_CLEANUP_TAB: Tab = { href: "/settings/data-cleanup", label: "Limpieza
  */
 const PERSONAL_CALENDAR_TAB: Tab = { href: "/settings/google", label: "Mi calendario" };
 
-export function SettingsNav({ owner = false, admin = false, agenda = false, globalChannel = false, navPreferences = EMPTY_NAV_PREFERENCES }: { owner?: boolean; admin?: boolean; agenda?: boolean; globalChannel?: boolean; navPreferences?: NavPreferences }) {
+export function SettingsNav({ owner = false, admin = false, agenda = false, globalChannel = false, operator = false, navPreferences = EMPTY_NAV_PREFERENCES }: { owner?: boolean; admin?: boolean; agenda?: boolean; globalChannel?: boolean; operator?: boolean; navPreferences?: NavPreferences }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -87,6 +89,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false, glob
             WEBHOOKS_TAB,
             DIAGNOSTICS_TAB,
             DATA_CLEANUP_TAB,
+            ...(operator ? [SECURITY_TAB] : []),
           ],
         },
       ]
