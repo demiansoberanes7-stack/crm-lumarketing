@@ -339,7 +339,7 @@ try {
     }
     await phonePage.keyboard.press("Escape");
     await phonePage.getByRole("button", { name: "Mis preferencias" }).click();
-    await phonePage.getByText("Módulos de los que quiero avisos").waitFor();
+    await phonePage.getByText("Qué quiero saber").waitFor();
     check(`a ${width} px las preferencias caben`, await fits(phonePage));
     check(`a ${width} px sin errores en pantalla`, phonePage.errors.length === 0, phonePage.errors);
     await phonePage.context().close();
