@@ -16,7 +16,8 @@ en especial por la migración.
 ## Reglas
 
 - Una cuenta en espera no tiene negocio activo: no ve ni una pantalla ni un dato.
-- Aceptan el propietario y los administradores; solo el propietario puede nombrar administradores.
+- Solo el propietario acepta o rechaza, y elige el rol.
+- Un correo nuevo solo puede pedir acceso a un negocio que ya existe; no crea otro.
 - Solo se aceptan correos que Google marca como verificados.
 - Entrar con Google no une por su cuenta una cuenta con contraseña: la primera vez se pide la
   contraseña, para que nadie tome la cuenta de otro.
@@ -51,14 +52,14 @@ en especial por la migración.
 3. Encenderla solo para el negocio principal y probar con dos cuentas reales.
 4. Encenderla para todos.
 
-Hay que probar: correo sin verificar, cuenta con contraseña existente, dos administradores que
-aceptan a la vez, solicitud vencida, persona rechazada que insiste, asesor que intenta aceptar, y
+Hay que probar: correo sin verificar, cuenta con contraseña existente, dos toques en Aceptar
+a la vez, solicitud vencida, persona rechazada que insiste, administrador o asesor que intenta aceptar, y
 que alguien en espera no abra ninguna dirección de la API.
 
 Para apagarla se quita `GOOGLE_LOGIN`. Quien entró con Google conserva su acceso y puede ponerse una
 contraseña desde «¿Olvidaste tu contraseña?», así que conviene tener antes el correo de salida.
 
-## Decisiones pendientes
+## Antes de empezar
 
-- ¿Los administradores aceptan solicitudes, o solo el propietario?
-- ¿Un correo sin negocio puede crear uno nuevo, o solo pedir acceso a uno existente?
+Tener un respaldo externo verificado, porque la migración cambia la base real. Se prueba primero
+solo en el negocio principal.
