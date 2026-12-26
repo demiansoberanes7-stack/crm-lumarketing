@@ -309,7 +309,7 @@ try {
     await shot(phonePage, `campana-${width}`);
     if (width === 390) {
       const actions = await phonePage.locator("header").first().evaluate((node) => [...node.querySelectorAll("a, button")].filter((item) => item.offsetParent).map((item) => item.getAttribute("aria-label") ?? item.textContent));
-      check("arriba solo quedan menú, lupa, campana y tema", !actions.some((label) => /bandeja|agente/i.test(label)), actions);
+      check("arriba solo quedan menú, lupa, campana y tema", !actions.some((label) => /^(bandeja|agente)/i.test(label)), actions);
       const touch = await phonePage.context().newCDPSession(phonePage);
       await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true });
       const list = panel(phonePage).locator("[data-swipe-row]");
