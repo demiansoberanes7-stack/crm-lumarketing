@@ -243,10 +243,12 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
 
   /** Al cambiar de vista, la respuesta de la anterior que llegue tarde se ignora. */
   const viewRef = useRef("");
+  viewRef.current = `${accountId}:${archivedView}`;
   const refetch = useCallback(async (opts?: { silent?: boolean }) => {
     if (!accountId) return;
     const view = `${accountId}:${archivedView}`;
-    viewRef.current = view;
+    // La sincronía que empezó en otra vista no debe pintar aquí su lista.
+    if (viewRef.current !== view) return;
     if (!opts?.silent) setLoading(true);
     setError(null);
     const res = await fetch(`/api/email/threads?accountId=${accountId}${archivedView ? "&archived=1" : ""}`, { cache: "no-store" }).catch(() => null);
@@ -262,6 +264,8 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
     setLoading(false);
   }, [accountId, archivedView]);
 
+  const refetchRef = useRef(refetch);
+  refetchRef.current = refetch;
   useEffect(() => { void refetch(); }, [refetch]);
 
   // Refresco por sondeo: el buzón no tiene SSE, igual que el contador de
@@ -288,8 +292,8 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
       const data = await res?.json().catch(() => null);
       setSyncError(data?.error?.message ?? "No se pudo sincronizar el correo.");
     }
-    await refetch();
-  }, [accountId, refetch]);
+    await refetchRef.current();
+  }, [accountId]);
 
   // Al entrar al buzón: pinta lo que ya hay y dispara una sincronía en
   // segundo plano para traer lo que haya llegado mientras no estabas.

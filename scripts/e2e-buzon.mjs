@@ -95,11 +95,15 @@ try {
   const foreign = await other.call("/api/email/archive", "POST", { accountId: account, archived: true, ids });
   check("otro negocio no puede archivarlos", foreign.status === 404 && (await threads()).length === 1, foreign);
   check("sin decir qué correos, se rechaza", (await owner.call("/api/email/archive", "POST", { accountId: account, archived: true })).status === 422);
+  // Cambiar de vista mientras la sincronía sigue en camino.
+  await page.route("**/api/email/accounts/*/sync", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
   await page.reload();
   const options = page.getByRole("button", { name: /^Opciones/ });
   if (await options.isVisible()) await options.click();
   await page.getByRole("button", { name: "Archivados" }).click();
   await page.getByRole("button", { name: "Devolver o eliminar" }).click();
+  await page.waitForTimeout(2_500);
+  check("una sincronía atrasada no revuelve las vistas", (await page.getByRole("checkbox", { name: /Visita a la casa/ }).count()) === 0);
   await page.getByRole("checkbox", { name: /Cotización/ }).click();
   await page.getByRole("button", { name: "Devolver al buzón" }).click();
   await page.getByText("1 correo de vuelta en el buzón.").waitFor();
@@ -117,6 +121,7 @@ try {
   check("se elimina de verdad y deja solo una huella", after === before - 1 && marks.length === 1 && !JSON.stringify(marks).includes("e2e.test"), { before, after, marks });
   check("no se sale de la pantalla", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 } catch (error) {
+  if (SHOTS) for (const context of browser.contexts()) for (const p of context.pages()) await p.screenshot({ path: `${SHOTS}/buzon-falla.png` }).catch(() => undefined);
   check("la prueba terminó", false, String(error?.stack ?? error));
 } finally {
   await browser.close();

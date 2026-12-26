@@ -5,7 +5,7 @@
  * Cuentas por organización, inbox unificado, threading, match contactos.
  */
 import { createHash } from "node:crypto";
-import { eq, and, desc, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { eq, and, desc, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -416,7 +416,10 @@ export async function eraseMessages(organizationId: string, target: { accountId:
   const m = schema.emailMessage;
   return getDb().transaction(async (tx) => {
     const rows = await tx.delete(m).where(scoped(m.organizationId, organizationId, "id" in target ? eq(m.id, target.id) : and(
-      eq(m.accountId, target.accountId), isNotNull(m.archivedAt), target.ids ? inArray(m.id, target.ids) : undefined
+      eq(m.accountId, target.accountId), isNotNull(m.archivedAt), target.ids ? inArray(m.id, target.ids) : undefined,
+      // Si contestaron, la conversación volvió al buzón completa: sus correos anteriores no se tocan.
+      sql`not exists (select 1 from email_message live where live.organization_id = ${organizationId} and live.account_id = ${target.accountId} and live.archived_at is null
+        and (live.message_id = ${m.threadId} or live.thread_id = ${m.messageId} or live.thread_id = ${m.threadId}))`
     ))).returning({ accountId: m.accountId, messageId: m.messageId, direction: m.direction });
     const inbound = rows.filter((row) => row.direction === "inbound");
     for (let at = 0; at < inbound.length; at += 500) {
