@@ -10,6 +10,7 @@ import { FormGuide, guideScope } from "@/components/form-guide";
 import { ConfirmHost } from "@/components/ui/confirm";
 import { DialogFocus } from "@/components/dialog-focus";
 import { AppHeader } from "@/components/app-header";
+import { VisitingBanner } from "@/components/visiting-banner";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
 import { useUnreadCount } from "@/components/use-unread-count";
 import { useProjectTaskCounts } from "@/components/use-project-task-counts";
@@ -41,6 +42,7 @@ export function AppShell({
   commit,
   agenda,
   navPreferences,
+  visiting = null,
   children,
 }: {
   branding: Branding;
@@ -54,6 +56,8 @@ export function AppShell({
   commit?: string;
   /** Decidido en el servidor con `agendaEnabled()`: gobierna el menú. */
   agenda: boolean;
+  /** Negocio ajeno en el que trabaja quien opera la instancia; null = el suyo. */
+  visiting?: string | null;
   navPreferences: NavPreferences;
   children: React.ReactNode;
 }) {
@@ -228,6 +232,7 @@ export function AppShell({
           navPreferences={navPreferences}
         />
 
+        {visiting && <VisitingBanner businessName={visiting} />}
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">{children}</main>
       </div>
 

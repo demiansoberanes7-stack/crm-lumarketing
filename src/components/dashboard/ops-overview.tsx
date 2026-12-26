@@ -125,6 +125,7 @@ export function OpsOverview({
     return () => controller.abort();
   }, [load]);
 
+  const firstName = userName.trim().split(/\s+/)[0] ?? userName;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
   const today = new Intl.DateTimeFormat("es-MX", {
@@ -140,24 +141,24 @@ export function OpsOverview({
         <div className="min-w-0">
           <p className="kicker" suppressHydrationWarning>{today}</p>
           <h2
-            className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em] sm:text-[30px]"
+            className="mt-1 text-[24px] font-bold leading-tight tracking-[-0.02em] sm:text-[30px]"
             suppressHydrationWarning
           >
-            {greeting}, {userName}
+            {greeting}, <span className="capitalize">{firstName}</span>
           </h2>
-          <p className="mt-1 text-[13px] text-text-2">
+          <p className="mt-1 text-[14px] leading-snug text-text-2">
             {ops
-              ? `${ops.agent.aiReplies24h} respuestas del agente y ${ops.agent.manualReplies24h} del equipo en las últimas 24 h.`
+              ? <>En las últimas 24 h: <strong className="text-foreground">{ops.agent.aiReplies24h}</strong> respuestas del agente y <strong className="text-foreground">{ops.agent.manualReplies24h}</strong> del equipo.</>
               : "Resumen de las últimas 24 horas."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-border bg-background px-3 py-1.5 text-[12px] font-medium text-text-2">
-            {kpis.activeConversations} conversaciones en el período
+          <span className="rounded-full border border-border bg-background px-3 py-1.5 text-[13px] text-text-2">
+            <strong className="text-foreground">{kpis.activeConversations}</strong> {kpis.activeConversations === 1 ? "conversación" : "conversaciones"}
           </span>
           <span
             className={cn(
-              "rounded-full px-3 py-1.5 text-[12px] font-medium",
+              "rounded-full px-3 py-1.5 text-[13px] font-semibold",
               kpis.overdueTasks > 0
                 ? "bg-warning-tint text-warning-text"
                 : "bg-success-tint text-success-text"
@@ -171,26 +172,28 @@ export function OpsOverview({
       </div>
 
       {/* Métricas clave */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-dashboard-metrics>
         <Metric
           icon={<MessagesSquare className="h-4 w-4" />}
           label="Mensajes sin abrir"
           value={String(kpis.unreadMessages)}
-          hint="pendientes de leer en la bandeja"
+          hint="en la Bandeja"
         />
         <Metric
           icon={<Inbox className="h-4 w-4" />}
           label="Prospectos nuevos"
           value={String(kpis.newProspects)}
-          hint="en el período elegido"
+          hint="en el período"
         />
         <Metric
           icon={<ListTodo className="h-4 w-4" />}
+          wide
           label="Tareas sin concluir"
           value={String(kpis.unfinishedTasks)}
-          hint="pendientes y sin iniciar en proyectos activos"
+          hint="en proyectos activos"
         />
         <Metric
+          wide
           label="Ingresos registrados"
           value={dashboardCurrencyValue(kpis.grossIncome, currency, usdMxnRate)}
           hint={!wholeTeam ? "pagos de sus clientes en el período" : `Egresos ${dashboardCurrencyValue(kpis.grossExpenses, currency, usdMxnRate)} · Neto ${dashboardCurrencyValue(kpis.netIncome, currency, usdMxnRate)}`}
@@ -257,11 +260,11 @@ export function OpsOverview({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-[13px] font-semibold">{appointment.title}</span>
-                        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", statusClass)}>{status}</span>
+                        <span className="text-[14px] font-semibold">{appointment.title}</span>
+                        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", statusClass)}>{status}</span>
                       </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-text-2"><span>{date} · {time}</span><span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", activityTypeClass)}>{activityType}</span></span>
-                      <span className="mt-0.5 block text-[11px] text-text-3">
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-text-2"><span>{date} · {time}</span><span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", activityTypeClass)}>{activityType}</span></span>
+                      <span className="mt-0.5 block text-[12.5px] text-text-2">
                         {[appointment.contactName, appointment.assigneeName ? `Responsable: ${appointment.assigneeName}` : null, appointment.location].filter(Boolean).join(" · ") || "Sin contacto, responsable o ubicación adicional"}
                       </span>
                       {appointment.notes && <span className="mt-1 block whitespace-pre-wrap break-words text-[11px] text-text-3">{appointment.notes}</span>}
@@ -312,7 +315,7 @@ export function OpsOverview({
                       {item.kind === "agente" ? <Sparkles className="h-4 w-4" /> : item.kind === "etapa" ? <ArrowRightLeft className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium">{item.title}</span>
+                      <span className="block truncate text-[14px] font-semibold">{item.title}</span>
                       {item.detail ? (
                         <span className="block truncate text-[12px] text-text-2">{item.detail}</span>
                       ) : null}
@@ -351,7 +354,7 @@ export function OpsOverview({
                     <ListTodo className="h-4 w-4" strokeWidth={1.8} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium">{task.title}</span>
+                    <span className="block truncate text-[14px] font-semibold">{task.title}</span>
                     <span className="block truncate text-[12px] text-text-2">
                       {[task.projectName, task.assigneeName ?? "Sin responsable", task.dueDate ? `Vence ${dateLabel(task.dueDate)}` : "Sin vencimiento"]
                         .filter(Boolean)
@@ -443,8 +446,8 @@ function AgentCard({ data }: { data: OpsData["agent"] }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border bg-subtle px-2.5 py-2">
-      <dt className="truncate text-[11px] text-text-2">{label}</dt>
-      <dd className="text-[16px] font-semibold tabular-nums">{value}</dd>
+      <dt className="text-[12.5px] leading-tight text-text-2">{label}</dt>
+      <dd className="mt-0.5 text-[18px] font-bold tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -462,7 +465,7 @@ function TaskStatusPill({ status, priority }: { status: string; priority: string
           ? "bg-success-tint text-success-text"
           : "bg-subtle text-text-2";
   return (
-    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold", tone)}>
+    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11.5px] font-semibold", tone)}>
       {label}{priorityLabel}
     </span>
   );

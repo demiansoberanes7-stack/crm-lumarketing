@@ -1780,3 +1780,9 @@ body {
     background: var(--bg);
   }
 }
+
+/* Logo del negocio en modo oscuro: negro → blanco, colores → grises. */
+:root[data-theme="dark"] .logo-mono,
+.dark .logo-mono {
+  filter: grayscale(1) invert(1) contrast(0.6) brightness(1.5);
+}

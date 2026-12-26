@@ -1,12 +1,14 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth";
-import { resolveMembership, resolveMembershipBySessionToken } from "@/server/auth/on-signup";
+import { resolveMembership, resolveMembershipBySessionToken, resolveOperatorVisit } from "@/server/auth/on-signup";
 
 export type SessionContext = {
   userId: string;
   organizationId: string;
   role: string;
+  /** Nombre del negocio ajeno en el que está trabajando quien opera la instancia. */
+  visiting?: string;
 };
 
 export class UnauthorizedError extends Error {
@@ -62,10 +64,15 @@ export const requireSession = cache(async (): Promise<SessionContext> => {
   // Better Auth conserva la organización activa en la sesión. Respetarla es
   // imprescindible cuando el mismo usuario pertenece a varios negocios;
   // la primera membresía solo sirve para sesiones antiguas sin ese campo.
-  const activeOrganizationId = (session as typeof session & { activeOrganizationId?: string | null }).activeOrganizationId;
-  const membership = (!activeOrganizationId && early?.userId === session.user.id ? early : null)
-    ?? await resolveMembership(session.user.id, activeOrganizationId)
-    ?? await resolveMembership(session.user.id);
+  const activeOrganizationId = (session.session as typeof session.session & { activeOrganizationId?: string | null } | undefined)?.activeOrganizationId;
+  const usable = early?.userId === session.user.id && (!activeOrganizationId || early.organizationId === activeOrganizationId);
+  let membership = (usable ? early : null)
+    ?? await resolveMembership(session.user.id, activeOrganizationId);
+  if (!membership && activeOrganizationId) {
+    const visit = await resolveOperatorVisit(session.user.id, activeOrganizationId);
+    if (visit) return { userId: session.user.id, organizationId: visit.organizationId, role: visit.role, visiting: visit.organizationName };
+  }
+  membership ??= await resolveMembership(session.user.id);
   if (!membership) {
     throw new UnauthorizedError("Sesión sin organización activa");
   }

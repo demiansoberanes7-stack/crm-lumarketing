@@ -17,22 +17,26 @@ export function InspectorPanel({
   className?: string;
 }) {
   const panelRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
-    const focusables = panel?.querySelectorAll<HTMLElement>(
+    // Se consulta cada vez: al editar un dato en la ficha, los campos cambian.
+    const reachable = () => panel?.querySelectorAll<HTMLElement>(
       "button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])"
     );
-    (focusables?.[0] ?? panel)?.focus();
+    (reachable()?.[0] ?? panel)?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        closeRef.current();
         return;
       }
+      const focusables = reachable();
       if (event.key !== "Tab" || !panel || !focusables?.length) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -51,7 +55,9 @@ export function InspectorPanel({
       window.removeEventListener("keydown", onKeyDown);
       previous?.focus?.();
     };
-  }, [open, onClose]);
+    // Solo al abrir y cerrar: con `onClose` aquí, cada repintado de la lista
+    // devolvía el foco al primer botón y cortaba lo que se estaba escribiendo.
+  }, [open]);
 
   if (!open) return null;
 

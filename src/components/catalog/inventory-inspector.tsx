@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Bath, BedDouble, Car, ChevronLeft, ChevronRight, MapPin, Pencil, Ruler, Send, Trash2, X } from "lucide-react";
+import { Bath, BedDouble, Car, ChevronLeft, ChevronRight, Images, MapPin, Ruler, Send, Trash2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,9 @@ import { InspectorHeader, InspectorPanel } from "@/components/inspector-panel";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 import { INVENTARIO_ESTADOS } from "@/lib/catalog-schema";
 import { inventoryCodeFromId } from "@/lib/catalog/code";
+import { InlineField } from "@/components/ui/inline-field";
+import { parseMoneyToCents } from "@/lib/money";
+import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { DownloadMenu } from "@/components/catalog/download-menu";
 import { googleMapsRouteUrl } from "@/lib/google-maps-location";
@@ -67,6 +70,7 @@ export function InventoryInspector({
   members,
   isAdmin,
   onAdvisorChange,
+  onSave,
   error,
 }: {
   product: InventoryProduct | null;
@@ -81,6 +85,8 @@ export function InventoryInspector({
   members: CrmMember[];
   isAdmin: boolean;
   onAdvisorChange: (userId: string | null) => void;
+  /** Guarda solo lo que cambió; lanza el motivo si el servidor lo rechaza. */
+  onSave: (patch: Record<string, unknown>) => Promise<void>;
   error: string;
 }) {
   const [activeImage, setActiveImage] = useState(0);
@@ -125,6 +131,18 @@ export function InventoryInspector({
     && !isCoordinateKey(key)
   );
 
+  const currency = product.currency ?? "MXN";
+  const text = (key: string) => (next: string) => onSave({ [key]: next || null });
+  /** Las características viajan juntas: se cambia una y se conservan las demás. */
+  const saveCharacteristic = (key: string) => (next: string) => {
+    const characteristics = { ...(product.caracteristicas ?? {}) };
+    if (next) characteristics[key] = next; else delete characteristics[key];
+    return onSave({ caracteristicas: characteristics });
+  };
+  const keyOf = (keys: string[], fallback: string) =>
+    Object.keys(product.caracteristicas ?? {}).find((key) => keys.includes(key.trim().toLowerCase())) ?? fallback;
+  const ownerKey = keyOf(["propietario", "dueño", "dueno", "owner"], "Propietario");
+
   return (
     <InspectorPanel open={open} onClose={onClose} title={`Ficha de ${isProperty ? "propiedad" : "producto"}`}>
       <InspectorHeader
@@ -133,7 +151,6 @@ export function InventoryInspector({
         onClose={onClose}
         actions={
           <>
-            <Button variant="ghost" size="icon" aria-label="Editar" title="Editar" onClick={onEdit}><Pencil className="h-4 w-4" /></Button>
             <DownloadMenu onFicha={onDownload} onFlyer={onFlyer} compact label="Descargar" />
           </>
         }
@@ -189,9 +206,17 @@ export function InventoryInspector({
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
           <section className="rounded-xl border bg-card p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-field-label">Precio</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums">{money(product.price, product.currency ?? "MXN")}</p>
-            {product.shortDescription && <p className="mt-2 text-sm text-muted-foreground">{product.shortDescription}</p>}
+            <InlineField
+              label="Precio" kind="money" required value={(product.price / 100).toFixed(2)} display={money(product.price, currency)}
+              valueClassName="text-2xl font-bold tabular-nums max-md:text-2xl"
+              onSave={async (next) => {
+                const cents = parseMoneyToCents(next);
+                if (cents === null) throw new Error("Captura un precio válido, como 1,200,000.00.");
+                await onSave({ price: cents });
+              }}
+            />
+            <InlineField className="mt-3" label="Nombre" value={product.name} required limit={PDF_TEXT_LIMITS.productName} onSave={(name) => onSave({ name })} />
+            <InlineField className="mt-3" label="Descripción corta" value={product.shortDescription ?? ""} limit={PDF_TEXT_LIMITS.productShortDescription} onSave={text("shortDescription")} />
           </section>
 
           {isProperty ? (
@@ -211,34 +236,43 @@ export function InventoryInspector({
             {routeUrl && <a href={routeUrl} title="Traza la ruta desde donde estás hasta la propiedad" target="_blank" rel="noopener noreferrer" className="inline-flex rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-soft focus-visible:ring-offset-2">Abrir ruta en Google Maps</a>}
             {isProperty && isAdmin && (
               <div className="space-y-1">
-                <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" labelClassName="text-[11px] font-medium text-field-label" emptyLabel="Todos los asesores" />
+                <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" labelClassName="text-xs font-bold text-foreground" emptyLabel="Todos los asesores" />
               </div>
             )}
             {isAdmin && product.supplierName && <Detail label="Proveedor" value={product.supplierName} />}
-            {isProperty && <Detail label="Comisión" value={money(commissionAmount, product.currency ?? "MXN")} />}
-            {isAdmin && product.websiteUrl && <Detail label="Sitio web" value={product.websiteUrl} />}
+            {isProperty && (isAdmin ? (
+              <InlineField
+                label="Comisión (%)" value={product.commissionRateBps == null ? "" : String(product.commissionRateBps / 100)}
+                display={`${(product.commissionRateBps ?? 0) / 100}% · ${money(commissionAmount, currency)}`}
+                onSave={async (next) => {
+                  const rate = Number(next.replace("%", "").trim() || "0");
+                  if (!Number.isFinite(rate) || rate < 0 || rate > 100) throw new Error("Escribe un porcentaje entre 0 y 100.");
+                  await onSave({ commissionRateBps: Math.round(rate * 100) });
+                }}
+              />
+            ) : <Detail label="Comisión" value={money(commissionAmount, currency)} />)}
+            {isAdmin && <InlineField label="Sitio web" kind="url" value={product.websiteUrl ?? ""} limit={1024} onSave={text("websiteUrl")} />}
             {isProperty
-              ? isAdmin ? <Detail label="Propietario" value={owner} /> : null
+              ? isAdmin ? <InlineField label="Propietario" value={owner === "—" ? "" : owner} limit={500} onSave={saveCharacteristic(ownerKey)} /> : null
               : <Detail label="Código" value={code(product)} />}
           </section>
 
           <section className="space-y-2">
-            <h3 className="text-sm font-semibold">Descripción</h3>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{product.description || "Sin descripción capturada."}</p>
+            <InlineField label="Descripción" kind="area" value={product.description ?? ""} limit={PDF_TEXT_LIMITS.productDescription} valueClassName="leading-relaxed" onSave={text("description")} />
           </section>
 
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">Características adicionales</h3>
             {additionalCharacteristics.length ? (
-              <dl className="grid gap-2 sm:grid-cols-2">
-                {additionalCharacteristics.map(([key, text]) => <Detail key={key} label={key} value={text} />)}
-              </dl>
+              <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+                {additionalCharacteristics.map(([key, current]) => <InlineField key={key} label={key} value={current} limit={500} onSave={saveCharacteristic(key)} />)}
+              </div>
             ) : <p className="text-sm text-muted-foreground">Sin características adicionales.</p>}
           </section>
 
           <div className="flex flex-wrap gap-2 border-t pt-4">
             {onSend && <Button variant="outline" onClick={onSend}><Send className="mr-2 h-4 w-4" />Enviar</Button>}
-            <Button variant="outline" onClick={onEdit}><Pencil className="mr-2 h-4 w-4" />Editar</Button>
+            <Button variant="outline" onClick={onEdit}><Images className="mr-2 h-4 w-4" />{isProperty ? "Fotos, ubicación y más" : "Fotos, costos y más"}</Button>
             <Button variant="outline" className="text-destructive" onClick={onDelete}><Trash2 className="mr-2 h-4 w-4" />Eliminar</Button>
           </div>
         </div>
@@ -248,5 +282,5 @@ export function InventoryInspector({
 }
 
 function Detail({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
-  return <div className="flex min-w-0 items-center gap-2"><span className="shrink-0 text-muted-foreground">{icon}</span><div className="min-w-0"><p className="text-[11px] font-medium text-field-label">{label}</p><p className="truncate text-sm font-medium">{value || "Sin capturar"}</p></div></div>;
+  return <div className="flex min-w-0 items-center gap-2"><span className="shrink-0 text-muted-foreground">{icon}</span><div className="min-w-0"><p className="text-xs font-bold text-foreground">{label}</p><p className="truncate text-sm font-medium">{value || "Sin capturar"}</p></div></div>;
 }

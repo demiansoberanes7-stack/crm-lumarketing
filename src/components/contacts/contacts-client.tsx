@@ -20,8 +20,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ContactDto } from "@/lib/types";
 import { CONTACT_TYPE_PIPELINES, contactTypeOptions, type ContactType, type ContactTypeLabels } from "@/lib/contact-type-labels";
-import { cn, formatPhone } from "@/lib/utils";
-import { INSIGHT_TONES, type InsightTone } from "@/lib/chart-colors";
+import { formatPhone } from "@/lib/utils";
+import { type InsightTone } from "@/lib/chart-colors";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { ContactAvatar } from "@/components/avatar";
@@ -30,6 +30,7 @@ import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChoiceField } from "@/components/ui/choice-field";
+import { patchRecord } from "@/components/ui/inline-field";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,6 +39,7 @@ import { mediumLabel, normalizeMedium } from "@/lib/contact-medium";
 import { SOURCE_LABELS, SOURCE_VALUES } from "@/server/contact-source";
 import { cleanContractData, contractFieldsFromContact, type ContractData } from "@/lib/contract-client-data";
 import { camposPendientes, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
+import { ContactRecordFields } from "./contact-record-fields";
 import { ContactTags } from "./contact-tags";
 import { ContractDataFields } from "./contract-data-fields";
 import { MediumPicker } from "./medium-picker";
@@ -526,7 +528,8 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
           onNoteAdded={() => void refetch()}
           converting={converting !== null}
           onConvert={(contact) => void convertToCustomer(contact).then(() => setViewing(null))}
-          onEdit={(contact) => { setViewing(null); setEditing(contact); }}
+          isAdmin={isAdmin}
+          onSaved={() => void refetch()}
           onSchedule={(contact) => { setViewing(null); setScheduling(contact); }}
         />
       )}
@@ -603,7 +606,8 @@ function ContactDetailDialog({
   onNoteAdded,
   converting,
   onConvert,
-  onEdit,
+  isAdmin,
+  onSaved,
   onSchedule,
 }: {
   contact: ContactDto;
@@ -612,7 +616,8 @@ function ContactDetailDialog({
   onNoteAdded: () => void;
   converting: boolean;
   onConvert: (contact: ContactDto) => void;
-  onEdit: (contact: ContactDto) => void;
+  isAdmin: boolean;
+  onSaved: () => void;
   onSchedule: (contact: ContactDto) => void;
 }) {
   const [detail, setDetail] = useState<ContactDetailResponse | null>(null);
@@ -623,17 +628,24 @@ function ContactDetailDialog({
   const [noteSaving, setNoteSaving] = useState(false);
   const [noteError, setNoteError] = useState("");
   const [error, setError] = useState("");
+  const loadDetail = useCallback(async () => {
+    const res = await fetch(`/api/contacts/${initial.id}`, { cache: "no-store" });
+    if (!res.ok) throw new Error("No se pudo cargar la ficha del contacto.");
+    return await res.json() as ContactDetailResponse;
+  }, [initial.id]);
+  /** Guarda un solo dato y vuelve a leer la ficha: cambiar el tipo también mueve la etapa. */
+  async function save(patch: Record<string, unknown>) {
+    await patchRecord(`/api/contacts/${initial.id}`, patch);
+    onSaved();
+    await loadDetail().then(setDetail, () => setError("Se guardó, pero no se pudo actualizar la ficha. Ciérrala y vuelve a abrirla."));
+  }
   useEffect(() => {
     let active = true;
-    fetch(`/api/contacts/${initial.id}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error("No se pudo cargar la ficha del contacto.");
-        return await res.json() as ContactDetailResponse;
-      })
+    loadDetail()
       .then((data) => { if (active) setDetail(data); })
       .catch((err) => { if (active) setError(err instanceof Error ? err.message : "Error de conexión."); });
     return () => { active = false; };
-  }, [initial.id]);
+  }, [loadDetail]);
   useEffect(() => {
     let active = true;
     fetch(`/api/contacts/${initial.id}/notes`)
@@ -672,12 +684,8 @@ function ContactDetailDialog({
     setNoteImages([]);
     onNoteAdded();
   }
-  const ficha = contact.ficha ?? {};
-  const fichaEntries = Object.entries(ficha).filter(([key]) => key !== "email");
-  const email = typeof ficha.email === "string" ? ficha.email : null;
   const medium = mediumLabel(contact.medium, contact.mediumDetail);
   const channelLabel = CHANNEL_LABEL[contact.channel as Channel] ?? contact.channel;
-  const money = formatMoneyCents(contact.amountCents, "MXN");
 
   const stageName = detail?.stage?.name ?? contact.stageName ?? "";
   const stageTone: InsightTone = /perdid|cancel|archiv/i.test(stageName)
@@ -731,38 +739,20 @@ function ContactDetailDialog({
         {error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
         {!detail && !error && <p className="mb-3 text-sm text-muted-foreground">Cargando datos completos…</p>}
 
-        <section className="form-dialog-section">
-        <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
-          <DetailField label="Teléfono" value={contact.phone ? formatPhone(contact.phone) : null} tone="positive" />
-          <DetailField label="Correo" value={email} tone="neutral" />
-          <DetailField label="Etapa" value={stageName || null} tone={stageTone} />
-          <DetailField label="Canal" value={channelLabel} tone={channelTone} />
-          <DetailField label="Medio de contacto" value={medium} tone={mediumTone} />
-          <DetailField label="Monto" value={money} tone={contact.amountCents != null ? "positive" : "neutral"} />
-          <DetailField label="Fuente" value={contact.source ? `${SOURCE_LABELS[contact.source.value]} · ${contact.source.source === "capturada" ? "capturada" : "deducida"}` : null} tone={sourceTone} />
-          {contact.source?.value === "compra" && (
-            <>
-              <DetailField label="Producto comprado" value={contact.purchaseProduct ?? null} />
-              <DetailField
-                label="Fecha de compra"
-                value={contact.purchaseDate ? contact.purchaseDate.slice(0, 10) : null}
-              />
-              <DetailField
-                label="Monto de compra"
-                value={
-                  contact.purchaseAmountCents != null
-                    ? formatMoneyCents(contact.purchaseAmountCents, "MXN")
-                    : null
-                }
-              />
-            </>
-          )}
-          <DetailField label="Prioridad" value={contact.priority ?? null} tone={priorityTone} />
-          <DetailField label="Estado" value={contact.archivedAt ? "Archivado" : contact.estado === "cliente" ? `Cliente · ${contact.customerStatus ?? "activo"}` : "Prospecto"} tone={statusTone} />
-          <DetailField label="Tipo de contacto" value={contactTypeLabels[contact.tipo ?? "prospecto"]} />
-          <DetailField label="Responsable" value={contact.assignedUserName ?? "Sin asignar"} />
-        </dl>
-        </section>
+        {contact.isDraft && (
+          <p className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
+            Es un borrador: todavía no tiene oportunidad.
+            <Button size="sm" variant="outline" onClick={() => void save({ isDraft: false }).catch((cause: Error) => setError(cause.message))}>Terminar borrador</Button>
+          </p>
+        )}
+        <ContactRecordFields
+          contact={contact}
+          stage={detail?.stage ?? null}
+          tones={{ stage: stageTone, channel: channelTone, medium: mediumTone, source: sourceTone, priority: priorityTone, status: statusTone }}
+          isAdmin={isAdmin}
+          contactTypeLabels={contactTypeLabels}
+          save={save}
+        />
 
         <div className="form-dialog-section mt-4 space-y-3" data-contact-note-history>
           <h3 className="text-xs font-semibold uppercase text-muted-foreground">Historial de notas</h3>
@@ -827,16 +817,6 @@ function ContactDetailDialog({
             </ol>
           )}
         </div>
-        {fichaEntries.length > 0 && (
-          <div className="form-dialog-section mt-4">
-            <h3 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Información adicional</h3>
-            <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
-              {fichaEntries.map(([key, value]) => (
-                <DetailField key={key} label={key} value={String(value)} />
-              ))}
-            </dl>
-          </div>
-        )}
         </div>
 
         <footer className="flex shrink-0 flex-wrap gap-2 border-t px-5 py-4">
@@ -846,9 +826,6 @@ function ContactDetailDialog({
           <Link href={`/inbox?contact=${contact.id}`}>
             <Button variant="outline"><MessageSquareText className="mr-2 h-4 w-4" />Abrir conversación</Button>
           </Link>
-          <Button variant={contact.estado === "cliente" ? "default" : "outline"} onClick={() => onEdit(contact)}>
-            Editar {contact.estado === "cliente" ? "cliente" : "prospecto"}
-          </Button>
           {contact.estado === "prospecto" && (
             <Button disabled={converting} data-convert-contact onClick={() => onConvert(contact)}>
               <UserCheck className="mr-2 h-4 w-4" />{converting ? "Convirtiendo…" : "Convertir a cliente"}
@@ -857,17 +834,6 @@ function ContactDetailDialog({
         </footer>
       </section>
     </InspectorPanel>
-  );
-}
-
-function DetailField({ label, value, tone }: { label: string; value: string | null; tone?: InsightTone }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className={cn("break-words text-sm", tone && value ? INSIGHT_TONES[tone].text : "text-foreground")}>
-        {value || "Sin capturar"}
-      </dd>
-    </div>
   );
 }
 

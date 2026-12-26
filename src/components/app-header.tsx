@@ -10,6 +10,8 @@ import { breadcrumbsFor } from "@/config/nav";
 import { BrandLogo } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
+import { switchBusiness } from "@/components/switch-business";
+import { showProblem } from "@/components/ui/confirm";
 import type { NavPreferences } from "@/config/nav";
 
 /**
@@ -169,12 +171,8 @@ function OrganizationSwitcher({ currentName }: { currentName: string }) {
     const current = organizations.find((organization) => organization.active)?.id;
     if (!organizationId || organizationId === current || switching) return;
     setSwitching(true);
-    const response = await fetch("/api/settings/organizations", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ organizationId }),
-    }).catch(() => null);
-    if (response?.ok) window.location.reload();
+    const problem = await switchBusiness(organizationId);
+    if (problem) await showProblem("No se cambió de negocio", problem);
     setSwitching(false);
   }
 

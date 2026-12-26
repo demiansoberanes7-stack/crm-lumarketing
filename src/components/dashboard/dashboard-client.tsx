@@ -275,9 +275,11 @@ export function DashboardClient({ userName }: { userName: string }) {
           dentro del contenido, no aquí. */}
       <header className="header-surface z-10 flex shrink-0 sm:sticky sm:top-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-2.5 backdrop-blur sm:px-6">
         <div className="min-w-0 max-sm:flex-1">
-          <h1 className="text-sm font-semibold">Dashboard <span className="font-medium text-text-2">· {scopeLabel}</span></h1>
+          <h1 className="text-base font-bold">Dashboard <span className="text-sm font-medium text-text-2">· {scopeLabel}</span></h1>
           <p className="text-[12.5px] text-text-2">
-            {data.period} · {shortDate(data.range.from, data.range.timezone)} al {shortDate(data.range.to, data.range.timezone)} · {currency}
+            <strong className="font-semibold text-foreground">{data.period}</strong>
+            <span className="max-sm:block"><span className="max-sm:hidden"> · </span>{shortDate(data.range.from, data.range.timezone)} al {shortDate(data.range.to, data.range.timezone)}</span>
+            <span className="max-sm:hidden"> · {currency}</span>
           </p>
         </div>
         <PhoneOptions active={advisor !== ""} />
