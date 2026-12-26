@@ -54,7 +54,8 @@ const db = {
   delete: vi.fn(() => ({
     where: () => {
       deleteCalls += 1;
-      return Promise.resolve([]);
+      // Consumir el estado es borrar y leer a la vez.
+      return Object.assign(Promise.resolve([]), { returning: () => Promise.resolve(selectQueue.shift() ?? []) });
     },
   })),
 };
@@ -78,6 +79,7 @@ vi.mock("@/lib/env", () => ({
 }));
 vi.mock("@/server/agenda/connectors/google", () => ({
   GOOGLE_SCOPE: "https://www.googleapis.com/auth/calendar.events",
+  GOOGLE_CONSENT_SCOPE: "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly",
   googleConnector: { testConnection: mocks.testConnection },
 }));
 vi.mock("@/server/agenda/connectors/google-credentials", () => ({

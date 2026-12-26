@@ -5,12 +5,12 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 91 |
-| Direcciones de API | 347 |
-| Tablas declaradas en `schema.ts` | 172 |
-| Migraciones registradas | 165 (última: `0174_push`, `when` 1798700000031) |
+| Pantallas | 93 |
+| Direcciones de API | 354 |
+| Tablas declaradas en `schema.ts` | 175 |
+| Migraciones registradas | 167 (última: `0176_push`, `when` 1798700000033) |
 | Procesos de fondo | 21 |
-| Variables de entorno | 86 |
+| Variables de entorno | 89 |
 
 ## Pantallas
 
@@ -39,6 +39,7 @@
 | `/embed/webchat` | `src/app/embed/webchat/page.tsx` |
 | `/entrega/[token]` | `src/app/entrega/[token]/page.tsx` |
 | `/expedientes` | `src/app/(app)/expedientes/page.tsx` |
+| `/fotos` | `src/app/(app)/fotos/page.tsx` |
 | `/hojas` | `src/app/(app)/hojas/page.tsx` |
 | `/hojas/[id]` | `src/app/(app)/hojas/[id]/page.tsx` |
 | `/ia-automatizacion` | `src/app/(app)/ia-automatizacion/page.tsx` |
@@ -78,6 +79,7 @@
 | `/settings/ficha` | `src/app/(app)/settings/ficha/page.tsx` |
 | `/settings/google` | `src/app/(app)/settings/google/page.tsx` |
 | `/settings/google-business` | `src/app/(app)/settings/google-business/page.tsx` |
+| `/settings/google-datos` | `src/app/(app)/settings/google-datos/page.tsx` |
 | `/settings/instagram` | `src/app/(app)/settings/instagram/page.tsx` |
 | `/settings/integrations` | `src/app/(app)/settings/integrations/page.tsx` |
 | `/settings/intel` | `src/app/(app)/settings/intel/page.tsx` |
@@ -359,7 +361,7 @@
 | `/api/email/accounts/[id]` | PATCH, DELETE | `settings:access` |
 | `/api/email/accounts/[id]/sync` | POST | `settings:access` |
 | `/api/email/accounts/[id]/test` | POST | `settings:access` |
-| `/api/email/archive` | POST | Sesión |
+| `/api/email/archive` | POST, DELETE | Sesión |
 | `/api/email/messages` | GET, POST | Sesión |
 | `/api/email/messages/[id]` | PATCH, DELETE | Sesión |
 | `/api/email/stats` | GET | Sesión |
@@ -407,6 +409,16 @@
 | `/api/finances/goals` | GET, POST | `finances:access` |
 | `/api/finances/goals/[id]` | PATCH, DELETE | `finances:access` |
 | `/api/finances/receivables` | POST | `finances:access` |
+
+### /api/google
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/google/connect` | POST | Propietario |
+| `/api/google/connections` | GET | Propietario |
+| `/api/google/disconnect` | POST | Propietario |
+| `/api/google/report` | GET | Propietario |
+| `/api/google/resources` | GET, POST | Propietario |
 
 ### /api/google-ads
 
@@ -544,6 +556,12 @@
 | `/api/ofertas/[id]` | GET | Sesión; el asesor, solo lo suyo |
 | `/api/ofertas/[id]/events` | POST | Sesión; el asesor, solo lo suyo |
 | `/api/ofertas/[id]/pdf` | GET | Sesión; el asesor, solo lo suyo |
+
+### /api/photo-ai
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/photo-ai` | POST | Sesión |
 
 ### /api/pipeline
 
@@ -687,6 +705,7 @@
 | `/api/settings/google-business/locations` | GET | Propietario |
 | `/api/settings/google-business/sync` | POST | Propietario |
 | `/api/settings/google/app` | PUT | Propietario |
+| `/api/settings/google/calendars` | GET | Sesión |
 | `/api/settings/google/oauth/callback` | GET | Sesión |
 | `/api/settings/google/oauth/start` | POST | Propietario |
 | `/api/settings/google/personal` | GET, PATCH, DELETE | Sesión |
@@ -843,6 +862,7 @@
 | `copilot_settings` | `copilotSettings` | Per-organization access selection for the read-only workspace Copilot. |
 | `data_cleanup_backup` | `dataCleanupBackup` | Respaldo inmutable creado antes de una limpieza administrativa. |
 | `email_account` | `emailAccount` |  |
+| `email_deleted` | `emailDeleted` | Huella de los correos eliminados. |
 | `email_message` | `emailMessage` |  |
 | `email_template` | `emailTemplate` | Plantilla HTML reutilizable. |
 | `expediente` | `expediente` |  |
@@ -864,8 +884,10 @@
 | `google_business_credentials` | `googleBusinessCredentials` | Credenciales de la app OAuth de Google Cloud del negocio, con scope `business.manage`. |
 | `google_business_location` | `googleBusinessLocation` | Ubicaciones (locales) del negocio en Google Business Profile. |
 | `google_business_review` | `googleBusinessReview` | Reseñas públicas. |
+| `google_connection` | `googleConnection` | Cuenta de Google autorizada por un negocio (migración 0175). |
 | `google_credentials` | `googleCredentials` |  |
 | `google_oauth_state` | `googleOauthState` | Estado pendiente de un flujo OAuth de Google (un solo uso, ~10 minutos). |
+| `google_service_link` | `googleServiceLink` | Qué cuenta y qué propiedad usa cada servicio de Google en un negocio. |
 | `inbound_webhook_event` | `inboundWebhookEvent` | Durable inbox for authenticated provider webhooks. |
 | `instagram_credentials` | `instagramCredentials` |  |
 | `instance_admin_audit` | `instanceAdminAudit` | Trazabilidad de acciones del operador sobre OTROS negocios de la instancia (alta, cambio de contraseña, borrado). |
@@ -1025,6 +1047,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `GOOGLE_CAL_BASE_URL` | No |
 | `GOOGLE_DRIVE_BASE_URL` | No |
 | `GOOGLE_OAUTH_BASE_URL` | No |
+| `GOOGLE_SERVICE_ACCOUNT_ENABLED` | No |
 | `GOOGLE_SHEETS_BASE_URL` | No |
 | `IG_GRAPH_BASE_URL` | No |
 | `INTEL` | No |
@@ -1058,6 +1081,8 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `OPENROUTER_JUDGE_MODEL` | No |
 | `OPENROUTER_MODEL` | No |
 | `OSV_BASE_URL` | No |
+| `PHOTO_AI_MODEL` | No |
+| `PHOTO_AI_RETENTION_MINUTES` | No |
 | `POSTGRES_PASSWORD` | No |
 | `PRODUCT_IMAGE_MAX_BYTES_MB` | No |
 | `PRODUCT_IMAGE_MAX_PER_PRODUCT` | No |

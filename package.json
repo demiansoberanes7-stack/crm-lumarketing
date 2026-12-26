@@ -38,6 +38,7 @@
     "plugin:build:wordpress-connect": "node scripts/build-wordpress-connect-plugin.mjs",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
+    "doctor:google": "node scripts/doctor-google.mjs",
     "docs:referencia": "node scripts/generar-referencia.mjs",
     "db:guard": "node scripts/check-migrations.mjs",
     "db:migrate": "drizzle-kit migrate",

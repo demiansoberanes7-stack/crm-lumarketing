@@ -65,8 +65,8 @@ try {
   const consent = page.waitForRequest((request) => request.url().includes("/o/oauth2/v2/auth"));
   await page.getByRole("button", { name: "Conectar con Google" }).click();
   const asked = new URL((await consent).url()).searchParams;
-  check("pide solo el permiso de eventos y acceso duradero",
-    asked.get("scope") === "https://www.googleapis.com/auth/calendar.events" && asked.get("access_type") === "offline",
+  check("pide solo eventos y la lista de calendarios, con acceso duradero",
+    asked.get("scope") === "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly" && asked.get("access_type") === "offline",
     Object.fromEntries(asked));
   await page.getByText("Google Calendar del negocio conectado").waitFor();
   const saved = await call("/api/settings/google");

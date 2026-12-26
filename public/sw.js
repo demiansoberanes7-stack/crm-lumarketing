@@ -35,7 +35,7 @@ const PROBE_REUSE = 3_000;
 /** Primer segmento de cada pantalla con sesión. Lo vigila tests/unit/device-cache.test.ts. */
 const APP_PAGES = [
   "agent", "automations", "balance", "bookings", "branches", "broadcasts", "catalog", "commercial",
-  "contacts", "contratos", "copiloto", "cuenta", "dashboard", "email", "expedientes", "hojas",
+  "contacts", "contratos", "copiloto", "cuenta", "dashboard", "email", "expedientes", "fotos", "hojas",
   "ia-automatizacion", "inbox", "inicio", "inteligencia", "lab", "modulo-insumos", "notificaciones", "ofertas",
   "pipeline", "projects", "prospectos", "quotes", "segmentos", "settings", "suppliers", "tareas", "volantes",
 ];

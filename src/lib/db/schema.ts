@@ -1284,6 +1284,11 @@ export const googleOauthState = pgTable(
     clientSecretIv: varchar("client_secret_iv", { length: 255 }).notNull(),
     clientSecretTag: varchar("client_secret_tag", { length: 255 }).notNull(),
     calendarId: varchar("calendar_id", { length: 255 }).notNull().default("primary"),
+    /** Servicio que se conecta; null = el calendario (migración 0175). */
+    service: varchar("service", { length: 40 }),
+    /** Verificador PKCE, cifrado. */
+    verifier: text("verifier"),
+    scopes: text("scopes"),
     expiresAt: timestamp("expires_at").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -4824,7 +4829,7 @@ export const alertRule = pgTable(
     priority: varchar("priority", { length: 12 }).$type<Priority>().notNull(),
     recipients: jsonb("recipients").$type<RuleRecipients>().notNull(),
     schedule: jsonb("schedule").$type<NotificationSchedule>(),
-    /** Además de la campana, por dónde sale (migración 0174). */
+    /** Además de la campana, por dónde sale (migración 0176). */
     channels: jsonb("channels").$type<RuleChannel[]>().notNull().default(["email", "push"]),
     cooldownMinutes: integer("cooldown_minutes").notNull().default(30),
     maxPerDay: integer("max_per_day").notNull().default(20),
@@ -4920,7 +4925,7 @@ export const notification = pgTable(
     readAt: timestamp("read_at"),
     /** La persona lo borró de su lista; el historial de envíos lo conserva. */
     dismissedAt: timestamp("dismissed_at"),
-    /** Lo abrió tocando el aviso en su celular (migración 0174). */
+    /** Lo abrió tocando el aviso en su celular (migración 0176). */
     pushOpenedAt: timestamp("push_opened_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -4974,7 +4979,7 @@ export const notificationPreference = pgTable(
     schedule: jsonb("schedule").$type<NotificationSchedule>(),
     /** Eventos que no quiere en ningún canal. */
     mutedEvents: jsonb("muted_events").$type<EventType[]>().notNull().default([]),
-    /** Lo que quiere en su celular; null = lo de fábrica (migración 0174). */
+    /** Lo que quiere en su celular; null = lo de fábrica (migración 0176). */
     push: jsonb("push").$type<PushPreferences>(),
     /** null = la hora del negocio. */
     timezone: varchar("timezone", { length: 64 }),
@@ -5093,7 +5098,7 @@ export const aiUsage = pgTable("ai_usage", {
   elapsedMs: bigint("elapsed_ms", { mode: "number" }).notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.organizationId, t.day, t.source, t.model] })]);
 
-/** Clave con la que el CRM firma sus avisos ante Apple y Google. Una por instancia (migración 0174). */
+/** Clave con la que el CRM firma sus avisos ante Apple y Google. Una por instancia (migración 0176). */
 export const pushKey = pgTable("push_key", {
   id: varchar("id", { length: 16 }).primaryKey(),
   publicKey: varchar("public_key", { length: 120 }).notNull(),
@@ -5133,3 +5138,43 @@ export const contactHealth = pgTable("contact_health", {
   day: date("day").notNull(),
   score: integer("score").notNull(),
 }, (t) => [primaryKey({ columns: [t.contactId, t.day] }), index("contact_health_org_day_idx").on(t.organizationId, t.day.desc())]);
+
+/** Huella de los correos eliminados: sin asunto, remitente ni texto (migración 0174). */
+export const emailDeleted = pgTable("email_deleted", {
+  accountId: varchar("account_id", { length: 255 }).notNull().references(() => emailAccount.id, { onDelete: "cascade" }),
+  messageHash: varchar("message_hash", { length: 64 }).notNull(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  deletedAt: timestamp("deleted_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.accountId, t.messageHash] })]);
+
+/** Cuenta de Google autorizada por un negocio (migración 0175). Las claves van selladas con su negocio y su fila. */
+export const googleConnection = pgTable("google_connection", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  googleSub: varchar("google_sub", { length: 255 }).notNull(),
+  email: varchar("email", { length: 320 }).notNull(),
+  clientId: varchar("client_id", { length: 255 }).notNull(),
+  scopes: text("scopes").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  accessToken: text("access_token"),
+  accessExpiresAt: timestamp("access_expires_at"),
+  status: varchar("status", { length: 16 }).$type<"connected" | "needs_reauth" | "revoked" | "error">().notNull().default("connected"),
+  lastError: varchar("last_error", { length: 40 }),
+  createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("google_connection_org_sub_uq").on(t.organizationId, t.googleSub),
+  check("google_connection_status_check", sql`${t.status} in ('connected', 'needs_reauth', 'revoked', 'error')`),
+]);
+
+/** Qué cuenta y qué propiedad usa cada servicio de Google en un negocio. */
+export const googleServiceLink = pgTable("google_service_link", {
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  service: varchar("service", { length: 40 }).notNull(),
+  connectionId: varchar("connection_id", { length: 255 }).notNull().references(() => googleConnection.id, { onDelete: "cascade" }),
+  resourceId: varchar("resource_id", { length: 500 }),
+  resourceName: varchar("resource_name", { length: 500 }),
+  lastSyncAt: timestamp("last_sync_at"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.organizationId, t.service] })]);

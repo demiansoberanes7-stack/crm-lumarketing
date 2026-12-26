@@ -3,8 +3,8 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { featureOn } from "@/server/features";
 
-export type AiSource = "copiloto" | "bandeja" | "inicio" | "laboratorio" | "otro";
-export const AI_SOURCE_LABELS: Record<AiSource, string> = { copiloto: "Copiloto", bandeja: "Respuestas en la Bandeja", inicio: "Órdenes en Inicio", laboratorio: "Laboratorio", otro: "Otro" };
+export type AiSource = "copiloto" | "bandeja" | "inicio" | "laboratorio" | "fotos" | "otro";
+export const AI_SOURCE_LABELS: Record<AiSource, string> = { copiloto: "Copiloto", bandeja: "Respuestas en la Bandeja", inicio: "Órdenes en Inicio", laboratorio: "Laboratorio", fotos: "Limpiar fotos", otro: "Otro" };
 
 /** Suma una llamada a la cuenta del día. Nunca lanza ni guarda texto. */
 export async function recordAiUsage(entry: { organizationId?: string; source?: AiSource; model: string; ok: boolean; input?: number; output?: number; ms: number }): Promise<void> {

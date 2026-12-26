@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { withManager } from "@/server/auth/advisor-scope";
 import { getIntegration } from "@/server/integrations";
-import { ga4ConnectionState, parseGa4Credentials, readGa4Metrics, type Ga4Metrics } from "@/server/analytics/ga4";
+import { ga4ConnectionState, readGa4Metrics, resolveGa4, type Ga4Metrics } from "@/server/analytics/ga4";
 import { getGoogleAdsDashboard, type GoogleAdsDashboardResult } from "@/server/ads/google-ads-dashboard";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export const GET = withManager(async (session, req: Request) => {
     google: { status: "disconnected" },
     ga4: ga4Connection,
   };
-  const ga4Parsed = parseGa4Credentials(ga4Credentials);
+  const ga4Parsed = await resolveGa4(orgId, ga4Credentials);
   const [googleAds, ga4Read] = await Promise.all([
     getGoogleAdsDashboard(orgId, period),
     (async (): Promise<{ metrics: Ga4Metrics | null; connection: SourceConnection }> => {

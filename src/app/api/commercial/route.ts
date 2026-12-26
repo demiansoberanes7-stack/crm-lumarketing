@@ -2,7 +2,7 @@ import { withManager } from "@/server/auth/advisor-scope";
 import { apiError } from "@/lib/api";
 import { queryCommercial } from "@/server/commercial/query";
 import { getIntegration } from "@/server/integrations";
-import { parseGa4Credentials, readGa4Metrics } from "@/server/analytics/ga4";
+import { readGa4Metrics, resolveGa4 } from "@/server/analytics/ga4";
 import { available, unavailable, type MetricValue } from "@/server/metrics/compute";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export const GET = withManager(async (session, req: Request) => {
   let trafico: Record<string, MetricValue> = { ...data.trafico };
   try {
     const ga4Integration = await getIntegration(session.organizationId, "ga4");
-    const ga4Parsed = parseGa4Credentials(ga4Integration?.credentials ?? {});
+    const ga4Parsed = await resolveGa4(session.organizationId, ga4Integration?.credentials ?? {});
     if (ga4Parsed && newLeads > 0) {
       const ga4 = await readGa4Metrics(ga4Parsed, period);
       trafico = {

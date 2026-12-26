@@ -65,6 +65,7 @@ export function settingsSections({ role, agenda, notifications, audit, globalCha
     { label: "Agente IA", tabs: when(owner, "/settings/agent", "Agente IA") },
     { label: "Conexiones", tabs: [
       ...when(owner, CONNECTIONS, "Canales"),
+      ...when(owner, "/settings/google-datos", "Google"),
       { href: "/settings/email", label: "Correo" },
       { href: "/settings/portales", label: "Página web" },
       { href: "/settings/integrations", label: "WordPress Panel CRM" },
