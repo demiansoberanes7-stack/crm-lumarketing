@@ -179,6 +179,9 @@ jobs:
       - name: entrar y contestar en la Bandeja
         if: ${{ !cancelled() }}
         run: node scripts/e2e-bandeja.mjs
+      - name: Bandeja por páginas con cientos de chats
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-bandeja-paginas.mjs
       - name: permisos del asesor
         if: ${{ !cancelled() }}
         run: node scripts/e2e-permisos-asesor.mjs

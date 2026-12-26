@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { isHumanAgentWindowOpen, isWindowOpenFor, windowRemainingMsFor } from "@/server/inbox/window";
@@ -6,7 +6,9 @@ import { capabilitiesFor } from "@/server/channels/capabilities";
 import { disabledChannelsFor } from "@/server/ai/channel-policy";
 import { commentGroupKey, foldCommentThreads, parseCommentIdentity } from "@/lib/comment-thread";
 import type { Channel } from "@/lib/channels";
-import type { ConversationDto } from "@/lib/types";
+import type { ConversationCountsDto, ConversationDto } from "@/lib/types";
+import { digitsOnly, normalizeText } from "@/lib/search";
+import { unaccented } from "@/server/name-search";
 import { ensureReadSchema } from "@/server/read-schema";
 
 // Toda subconsulta de `message` filtra también por negocio: el índice es
@@ -26,6 +28,29 @@ function effectiveLastInboundAtSql() {
     .mapWith(schema.conversation.lastInboundAt);
 }
 
+const previewSql = () => sql<string | null>`(
+  select coalesce(m.text, m.type)
+  from message m
+  where m.conversation_id = ${schema.conversation.id}
+    and m.organization_id = ${schema.conversation.organizationId}
+  order by m.created_at desc
+  limit 1
+)`;
+const lastDirectionSql = () => sql<"in" | "out" | null>`(
+  select m.direction
+  from message m
+  where m.conversation_id = ${schema.conversation.id}
+    and m.organization_id = ${schema.conversation.organizationId}
+  order by m.created_at desc, m.id desc
+  limit 1
+)`;
+const stageSql = () => sql<string | null>`(
+  select s.name from lead l
+  join pipeline_stage s on s.id = l.stage_id
+  where l.contact_id = ${schema.contact.id}
+  limit 1
+)`;
+
 export async function listConversations(
   organizationId: string,
   since?: Date,
@@ -35,36 +60,13 @@ export async function listConversations(
 ): Promise<ConversationDto[]> {
   await ensureReadSchema();
   const db = getDb();
-  const previewSql = sql<string | null>`(
-    select coalesce(m.text, m.type)
-    from message m
-    where m.conversation_id = ${schema.conversation.id}
-      and m.organization_id = ${schema.conversation.organizationId}
-    order by m.created_at desc
-    limit 1
-  )`;
-  const lastDirectionSql = sql<"in" | "out" | null>`(
-    select m.direction
-    from message m
-    where m.conversation_id = ${schema.conversation.id}
-      and m.organization_id = ${schema.conversation.organizationId}
-    order by m.created_at desc, m.id desc
-    limit 1
-  )`;
-  const stageSql = sql<string | null>`(
-    select s.name from lead l
-    join pipeline_stage s on s.id = l.stage_id
-    where l.contact_id = ${schema.contact.id}
-    limit 1
-  )`;
-
   const rowsQuery = db
     .select({
       conversation: schema.conversation,
       contact: schema.contact,
-      preview: previewSql,
-      lastMessageDirection: lastDirectionSql,
-      stageName: stageSql,
+      preview: previewSql(),
+      lastMessageDirection: lastDirectionSql(),
+      stageName: stageSql(),
       effectiveLastInboundAt: effectiveLastInboundAtSql(),
     })
     .from(schema.conversation)
@@ -107,6 +109,234 @@ export async function listConversations(
       r.lastMessageDirection
     );
   });
+}
+
+/** Filtros de la Bandeja. Son los mismos que el navegador aplica a lo ya cargado. */
+export type ConversationFilters = {
+  /** Canales visibles en el panel; lo oculto no se lista ni se cuenta. */
+  channels: Channel[];
+  channel?: Channel;
+  q?: string;
+  stage?: string;
+  advisor?: string;
+  filter?: "unread" | "waiting";
+};
+
+export type ConversationPage = {
+  conversations: ConversationDto[];
+  nextCursor: string | null;
+};
+
+type InboxAccess = { userId: string; admin: boolean };
+
+// En milisegundos: es la precisión que viaja en el cursor. `collate "C"` hace
+// que Postgres desempate los ids igual que JavaScript compara textos.
+const sortAtSql = () =>
+  sql<Date>`date_trunc('milliseconds', coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt}))`
+    .mapWith(schema.conversation.createdAt);
+const sortIdSql = () => sql`${schema.conversation.id} collate "C"`;
+
+/**
+ * Hilos de Comentarios agrupados por persona (igual que `foldCommentThreads`,
+ * pero en SQL: por páginas, dos hilos de la misma persona pueden caer en
+ * páginas distintas). `top` marca la fila que representa a la persona.
+ */
+function commentGroups(organizationId: string, access?: InboxAccess) {
+  const key = sql`regexp_replace(ct.wa_identity, '^(igc|fbc|ttc):(.*:)?([^:]*)$', '\\1:\\3')`;
+  const newest = sql`date_trunc('milliseconds', coalesce(c.last_message_at, c.created_at)) desc, c.id collate "C" desc`;
+  return sql`(
+    select c.id,
+      first_value(c.id) over (partition by ${key} order by ${newest}) as top,
+      sum(c.unread_count) over (partition by ${key}) as unread
+    from conversation c
+    join contact ct on ct.id = c.contact_id
+    where c.organization_id = ${organizationId}
+      and c.channel = 'comments' and c.is_test = false
+      ${access && !access.admin ? sql`and ct.assigned_user_id = ${access.userId}` : sql``}
+  )`;
+}
+const isTopSql = sql`(comment_group.id is null or comment_group.top = comment_group.id)`;
+const unreadSql = () =>
+  sql<number>`coalesce(comment_group.unread, ${schema.conversation.unreadCount})`.mapWith(Number);
+
+const likeLiteral = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+
+/** Misma regla que `matchesQuery`: nombre sin acentos, o teléfono por dígitos. */
+function inboxSearch(q: string | undefined): SQL | undefined {
+  const text = normalizeText((q ?? "").trim());
+  if (!text) return undefined;
+  const digits = digitsOnly(text);
+  return or(
+    sql`${unaccented(schema.contact.name)} like ${likeLiteral(text)}`,
+    digits.length >= 3
+      ? sql`regexp_replace(coalesce(${schema.contact.phone}, ''), '\\D', '', 'g') like ${`%${digits}%`}`
+      : undefined
+  );
+}
+
+const personFilters = (filters: ConversationFilters): SQL | undefined =>
+  and(
+    inboxSearch(filters.q),
+    filters.stage ? sql`${stageSql()} = ${filters.stage}` : undefined,
+    filters.advisor ? eq(schema.contact.assignedUserId, filters.advisor) : undefined
+  );
+
+const visibleInbox = (organizationId: string, channels: Channel[], access?: InboxAccess): SQL | undefined =>
+  and(
+    scoped(
+      schema.conversation.organizationId,
+      organizationId,
+      eq(schema.conversation.isTest, false),
+      inArray(schema.conversation.channel, channels),
+      access && !access.admin ? eq(schema.contact.assignedUserId, access.userId) : undefined
+    ),
+    isTopSql
+  );
+
+export const conversationSortKey = (sortAt: Date, id: string) => `${sortAt.toISOString()}|${id}`;
+
+export function parseConversationCursor(value: string): { at: Date; id: string } | null {
+  const cut = value.indexOf("|");
+  const at = new Date(value.slice(0, Math.max(cut, 0)));
+  const id = value.slice(cut + 1);
+  return cut > 0 && id && !Number.isNaN(at.getTime()) ? { at, id } : null;
+}
+
+/**
+ * Una página de la Bandeja, o solo los chats que cambiaron (`ids`). Traer la
+ * lista completa en cada mensaje movía más de 1 MB de la base por aviso.
+ * Con `ids` no se aplican filtros: el navegador necesita el chat al día aunque
+ * haya dejado de cumplirlos (por ejemplo, uno que se acaba de leer).
+ */
+export async function listConversationPage(
+  organizationId: string,
+  filters: ConversationFilters,
+  page: { limit: number; cursor?: { at: Date; id: string }; ids?: string[]; contactId?: string },
+  access?: InboxAccess
+): Promise<ConversationPage> {
+  if (filters.channels.length === 0) return { conversations: [], nextCursor: null };
+  await ensureReadSchema();
+  const direct = page.ids !== undefined || page.contactId !== undefined;
+  const groups = commentGroups(organizationId, access);
+  const rowsQuery = getDb()
+    .select({
+      conversation: schema.conversation,
+      contact: {
+        id: schema.contact.id,
+        name: schema.contact.name,
+        phone: schema.contact.phone,
+        assignedUserId: schema.contact.assignedUserId,
+      },
+      // El renglón muestra una línea; un comentario viejo necesita el texto
+      // completo para recortarle la cabecera de la publicación.
+      preview: sql<string | null>`case when ${schema.conversation.channel} = 'comments'
+        then ${previewSql()} else left(${previewSql()}, 200) end`,
+      lastMessageDirection: lastDirectionSql(),
+      stageName: stageSql(),
+      effectiveLastInboundAt: effectiveLastInboundAtSql(),
+      unreadCount: unreadSql(),
+      sortAt: sortAtSql(),
+    })
+    .from(schema.conversation)
+    .innerJoin(schema.contact, eq(schema.conversation.contactId, schema.contact.id))
+    .leftJoin(sql`${groups} comment_group`, sql`comment_group.id = ${schema.conversation.id}`)
+    .where(
+      and(
+        visibleInbox(organizationId, filters.channels, access),
+        page.ids
+          ? or(
+              inArray(schema.conversation.id, page.ids),
+              sql`exists (select 1 from ${groups} changed
+                where changed.top = ${schema.conversation.id}
+                  and ${inArray(sql`changed.id`, page.ids)})`
+            )
+          : undefined,
+        page.contactId ? eq(schema.contact.id, page.contactId) : undefined,
+        direct ? undefined : personFilters(filters),
+        !direct && filters.channel ? eq(schema.conversation.channel, filters.channel) : undefined,
+        !direct && filters.filter === "unread" ? sql`${unreadSql()} > 0` : undefined,
+        !direct && filters.filter === "waiting" ? sql`${lastDirectionSql()} = 'in'` : undefined,
+        page.cursor
+          ? sql`(${sortAtSql()}, ${sortIdSql()}) < (${page.cursor.at.toISOString()}::timestamp, ${page.cursor.id})`
+          : undefined
+      )
+    )
+    .orderBy(desc(sortAtSql()), desc(sortIdSql()))
+    .limit(page.limit + 1);
+
+  const [rows, disabledChannels] = await Promise.all([rowsQuery, disabledChannelsFor(organizationId)]);
+  const shown = rows.slice(0, page.limit);
+  const last = shown.at(-1);
+  return {
+    conversations: shown.map((r) => ({
+      ...serializeConversation(
+        {
+          ...r.conversation,
+          unreadCount: r.unreadCount,
+          lastInboundAt: r.conversation.lastInboundAt ?? r.effectiveLastInboundAt,
+        },
+        r.contact,
+        r.preview,
+        r.stageName,
+        !disabledChannels.includes(r.conversation.channel as Channel),
+        r.lastMessageDirection
+      ),
+      sortKey: conversationSortKey(r.sortAt, r.conversation.id),
+    })),
+    nextCursor: rows.length > page.limit && last ? conversationSortKey(last.sortAt, last.conversation.id) : null,
+  };
+}
+
+/** Conteos de los botones de la Bandeja: con páginas, el navegador ya no los puede sacar. */
+export async function countConversations(
+  organizationId: string,
+  filters: ConversationFilters,
+  access?: InboxAccess
+): Promise<ConversationCountsDto> {
+  if (filters.channels.length === 0) return { total: 0, channels: {}, stages: [] };
+  await ensureReadSchema();
+  const db = getDb();
+  const matches = personFilters(filters) ?? sql`true`;
+  const [byChannel, stages] = await Promise.all([
+    db
+      .select({
+        channel: schema.conversation.channel,
+        total: sql<number>`count(*)`.mapWith(Number),
+        all: sql<number>`count(*) filter (where ${matches})`.mapWith(Number),
+        unread: sql<number>`count(*) filter (where ${matches} and ${unreadSql()} > 0)`.mapWith(Number),
+        waiting: sql<number>`count(*) filter (where ${matches} and ${lastDirectionSql()} = 'in')`.mapWith(Number),
+      })
+      .from(schema.conversation)
+      .innerJoin(schema.contact, eq(schema.conversation.contactId, schema.contact.id))
+      .leftJoin(sql`${commentGroups(organizationId, access)} comment_group`, sql`comment_group.id = ${schema.conversation.id}`)
+      .where(visibleInbox(organizationId, filters.channels, access))
+      .groupBy(schema.conversation.channel),
+    db
+      .select({ name: schema.pipelineStage.name })
+      .from(schema.pipelineStage)
+      .where(
+        scoped(
+          schema.pipelineStage.organizationId,
+          organizationId,
+          sql`exists (
+            select 1 from lead l
+            join conversation c on c.contact_id = l.contact_id
+            join contact ct on ct.id = c.contact_id
+            where l.stage_id = pipeline_stage.id
+              and c.organization_id = ${organizationId} and c.is_test = false
+              ${access && !access.admin ? sql`and ct.assigned_user_id = ${access.userId}` : sql``}
+          )`
+        )
+      )
+      .orderBy(schema.pipelineStage.position),
+  ]);
+  return {
+    total: byChannel.reduce((sum, row) => sum + row.total, 0),
+    channels: Object.fromEntries(
+      byChannel.map((row) => [row.channel, { all: row.all, unread: row.unread, waiting: row.waiting }])
+    ),
+    stages: [...new Set(stages.map((row) => row.name))],
+  };
 }
 
 export async function getConversation(
@@ -297,7 +527,7 @@ function cleanCommentPreview(channel: string, preview: string | null): string | 
 
 export function serializeConversation(
   c: typeof schema.conversation.$inferSelect,
-  contact: typeof schema.contact.$inferSelect,
+  contact: Pick<typeof schema.contact.$inferSelect, "id" | "name" | "phone" | "assignedUserId">,
   preview: string | null = null,
   stageName: string | null = null,
   channelAiEnabled = true,
