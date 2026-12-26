@@ -64,7 +64,7 @@ try {
   const unread = async () => (await owner.must("/api/email/stats")).unread;
 
   const page = await owner.context.newPage();
-  await page.goto("/inbox/mail");
+  await page.goto("/inbox?channel=email");
   await page.getByRole("button", { name: "Archivar correos" }).click();
   await page.getByRole("checkbox", { name: /Correo devuelto/ }).click();
   check("al elegir no se abre el correo", await page.getByRole("checkbox", { name: /Correo devuelto/ }).getAttribute("aria-checked") === "true");
@@ -93,7 +93,7 @@ try {
   const ids = back[0].messages.map((m) => m.id);
   const foreign = await other.call("/api/email/archive", "POST", { accountId: account, archived: true, ids });
   check("otro negocio no puede archivarlos", foreign.status === 404 && (await threads()).length === 1, foreign);
-  check("sin decir qué correos, se rechaza", (await owner.call("/api/email/archive", "POST", { accountId: account, archived: true })).status === 400);
+  check("sin decir qué correos, se rechaza", (await owner.call("/api/email/archive", "POST", { accountId: account, archived: true })).status === 422);
   await page.reload();
   const options = page.getByRole("button", { name: /^Opciones/ });
   if (await options.isVisible()) await options.click();
