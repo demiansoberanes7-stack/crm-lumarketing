@@ -26,7 +26,8 @@ const RATIOS: [string, number][] = [["1:1", 1], ["4:3", 4 / 3], ["3:4", 3 / 4], 
 export const nearestRatio = (width: number, height: number): string =>
   RATIOS.reduce((best, item) => (Math.abs(Math.log(item[1] / (width / height))) < Math.abs(Math.log(best[1] / (width / height))) ? item : best))[0];
 
-const clean = (text: string) => text.normalize("NFC").replace(/[^\p{L}\p{N}_ -]+/gu, " ").trim().replace(/\s+/g, "_").slice(0, 60);
+/** Sin acentos: algunos equipos pierden el nombre completo al descargarlo con ellos. */
+const clean = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9_ -]+/g, " ").trim().replace(/\s+/g, "_").slice(0, 60);
 /** «Sala 1.HEIC.jpg» → «Sala_1_limpia.jpg», sin repetir nombres dentro del ZIP. */
 export function cleanNames(names: string[]): string[] {
   const used = new Set<string>();

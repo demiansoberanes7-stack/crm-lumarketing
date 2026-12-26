@@ -119,7 +119,7 @@ try {
   await page.getByRole("button", { name: "Limpiar y descargar" }).click();
   got = await download;
   const files = unzipSync(readFileSync(await got.path()));
-  check("varias bajan en un ZIP con nombres claros", got.suggestedFilename() === "Casa_del_Ángel_3_Fotografias_Limpias.zip" && Object.keys(files).sort().join() === "cocina_2_limpia.jpg,cocina_limpia.jpg,fachada_limpia.jpg", [got.suggestedFilename(), Object.keys(files)]);
+  check("varias bajan en un ZIP con nombres claros", got.suggestedFilename() === "Casa_del_Angel_3_Fotografias_Limpias.zip" && Object.keys(files).sort().join() === "cocina_2_limpia.jpg,cocina_limpia.jpg,fachada_limpia.jpg", [got.suggestedFilename(), Object.keys(files)]);
   check("reintenta sola si la IA estaba ocupada", asked.length === 5, asked.length);
   await page.getByRole("button", { name: "Ya las tengo, borrar" }).click();
 
