@@ -88,7 +88,10 @@ export function changeText(figure: Figure): string {
   return `${percent > 0 ? "+" : ""}${percent}%`;
 }
 const longDay = (day: string) => new Intl.DateTimeFormat("es-MX", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(utc(day));
-export const rangeText = ({ from, to }: Range) => (from === to ? longDay(from) : `del ${longDay(from)} al ${longDay(to)}`);
+export function rangeText({ from, to }: Range): string {
+  if (from === to) return longDay(from);
+  return `del ${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : longDay(from)} al ${longDay(to)}`;
+}
 
 /** Filas para Excel: una tabla larga, fácil de filtrar. */
 export function reportRows(report: Report): Record<string, string | number>[] {

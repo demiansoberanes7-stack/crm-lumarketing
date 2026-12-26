@@ -1,10 +1,12 @@
 /**
  * E2E del reporte: cifras contra lo sembrado, origen con inversión, Excel y
  * envío por un servidor de correo simulado en MAIL_MOCK_PORT (4025). La app debe
- * llevar FUNCIONES_NUEVAS=todas y MAIL_TRUSTED_HOSTS=127.0.0.1. Solo contra localhost.
+ * llevar FUNCIONES_NUEVAS=todas, MAIL_TRUSTED_HOSTS=localhost y
+ * NODE_EXTRA_CA_CERTS con el certificado de MAIL_MOCK_CERT (su llave, en MAIL_MOCK_KEY). Solo contra localhost.
  */
 import { mkdirSync } from "node:fs";
-import { createServer } from "node:net";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:tls";
 import { createCipheriv, randomBytes } from "node:crypto";
 import postgres from "postgres";
 import { chromium, devices } from "playwright";
@@ -42,8 +44,8 @@ async function person(email, options = {}) {
 }
 
 const inbox = [];
-/** Lo justo de SMTP para recibir: sin TLS, solo en esta máquina. */
-const smtp = createServer((socket) => {
+/** Lo justo de SMTP para recibir. */
+const smtp = createServer({ cert: readFileSync(process.env.MAIL_MOCK_CERT), key: readFileSync(process.env.MAIL_MOCK_KEY) }, (socket) => {
   let data = null; let buffer = ""; let to = [];
   const say = (line) => socket.write(`${line}\r\n`);
   say("220 e2e");
@@ -121,7 +123,7 @@ try {
   const seal = (plain) => { const iv = randomBytes(12); const cipher = createCipheriv("aes-256-gcm", Buffer.from(process.env.ENCRYPTION_KEY, "base64"), iv); const body = Buffer.concat([cipher.update(plain), cipher.final()]); return [body.toString("base64"), iv.toString("base64"), cipher.getAuthTag().toString("base64")]; };
   const [cc, iv, tag] = seal("x");
   await sql`insert into email_account (id, organization_id, label, email_address, smtp_host, smtp_port, smtp_secure, smtp_user, smtp_pass_cipher, smtp_pass_iv, smtp_pass_tag, imap_host, imap_port, imap_user, imap_pass_cipher, imap_pass_iv, imap_pass_tag)
-    values (${`em_${run}`}, ${org}, 'Avisos', 'avisos@e2e.test', '127.0.0.1', ${Number(process.env.MAIL_MOCK_PORT ?? 4025)}, false, 'avisos', ${cc}, ${iv}, ${tag}, '127.0.0.1', 993, 'avisos', ${cc}, ${iv}, ${tag})`;
+    values (${`em_${run}`}, ${org}, 'Avisos', 'avisos@e2e.test', 'localhost', ${Number(process.env.MAIL_MOCK_PORT ?? 4025)}, true, 'avisos', ${cc}, ${iv}, ${tag}, '127.0.0.1', 993, 'avisos', ${cc}, ${iv}, ${tag})`;
 
   const page = await owner.context.newPage();
   await page.goto("/dashboard/reporte?periodo=mes");

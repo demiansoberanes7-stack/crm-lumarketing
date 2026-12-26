@@ -71,9 +71,10 @@ export async function buildReport(organizationId: string, period: Period, now = 
   return {
     period, range, previous, currency,
     figures: [
+      figure("income", "Cobrado", (t) => t.income, true), figure("spent", "Gastos", (t) => t.spent, true), figure("net", "Queda", (t) => t.income - t.spent, true),
       figure("prospects", "Prospectos nuevos", (t) => t.prospects), figure("won", "Ventas ganadas", (t) => t.won), figure("lost", "Prospectos perdidos", (t) => t.lost),
       figure("sent", "Cotizaciones enviadas", (t) => t.sent), figure("accepted", "Cotizaciones aceptadas", (t) => t.accepted), figure("accepted_cents", "Monto aceptado", (t) => t.accepted_cents, true),
-      figure("bookings", "Citas realizadas", (t) => t.bookings), figure("income", "Cobrado", (t) => t.income, true), figure("spent", "Gastos", (t) => t.spent, true), figure("net", "Queda", (t) => t.income - t.spent, true),
+      figure("bookings", "Citas realizadas", (t) => t.bookings),
     ],
     origins: (origins as unknown as { name: string; prospects: number; clients: number; income: number; spend: number | null }[]).map((row) => {
       const base = { name: row.name, prospects: row.prospects, clients: row.clients, incomeCents: row.income, spendCents: row.spend };

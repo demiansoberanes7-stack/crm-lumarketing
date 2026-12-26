@@ -41,7 +41,7 @@ export function ReportClient({ initial }: { initial: Period }) {
         {error && <LoadError message={error} onRetry={() => void load()} />}
         {!data && !error && <p className="text-sm text-text-2">Cargando…</p>}
         {data && report && <>
-          <p className="text-sm text-text-2">{rangeText(report.range)}, contra {rangeText(report.previous)}.</p>
+          <p className="text-sm text-text-2">Lo de {rangeText(report.range).replace(/^del /, "")}, comparado con {rangeText(report.previous).replace(/^del /, "")}.</p>
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{report.figures.map((item) => (
             <div key={item.key} data-figure={item.key} className="min-w-0 rounded-lg border bg-card p-3">
               <dt className="text-xs text-text-2">{item.label}</dt>
