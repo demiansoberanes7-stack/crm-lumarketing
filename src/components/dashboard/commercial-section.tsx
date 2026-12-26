@@ -85,7 +85,7 @@ export function CommercialSection({ period }: { period: string }) {
         </div>
       </div>
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{error}</div>}
+      {error && <div className="rounded-xl border border-danger-soft bg-danger-tint p-4 text-sm text-danger-text">{error}</div>}
 
       {loading && !data && (
         <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">

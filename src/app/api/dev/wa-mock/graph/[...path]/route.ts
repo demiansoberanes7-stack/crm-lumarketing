@@ -61,12 +61,73 @@ function normalizePath(path: string[]): string[] {
   return path[0] && /^v\d+/.test(path[0]) ? path.slice(1) : path;
 }
 
+/** Campos de Insights que el mock conoce: los del SDK oficial que usa el CRM. */
+const INSIGHT_FIELDS = new Set([
+  "campaign_id", "campaign_name", "account_currency", "spend", "impressions", "reach",
+  "clicks", "unique_clicks", "actions", "action_values", "video_play_actions",
+  "video_continuous_2_sec_watched_actions", "unique_video_continuous_2_sec_watched_actions",
+  "video_thruplay_watched_actions", "video_avg_time_watched_actions",
+  "video_p25_watched_actions", "video_p50_watched_actions", "video_p75_watched_actions",
+  "video_p100_watched_actions", "date_start", "date_stop",
+]);
+
+/**
+ * API de marketing: cuenta, campañas e insights. Imita las tres cosas que
+ * tumbaban la lectura real: un campo desconocido rechaza TODA la consulta, la
+ * respuesta viene en páginas y un mismo lead llega bajo varios nombres.
+ * La cuenta `act_500` conecta bien pero falla al leer campañas.
+ */
+function metaAdsMock(path: string[], url: URL): Response {
+  const graphError = (code: number, message: string) =>
+    Response.json({ error: { message, type: "OAuthException", code, fbtrace_id: "mock-ads" } }, { status: 400 });
+  if (path.length === 1) {
+    return Response.json({ id: path[0], name: "Cuenta de anuncios de prueba", account_status: 1, currency: "USD" });
+  }
+  if (path[1] === "campaigns") {
+    return Response.json({
+      data: ["Casas en venta", "Rentas"].map((name, i) => ({ id: `cmp-${i}`, name, objective: "OUTCOME_ENGAGEMENT", status: i ? "PAUSED" : "ACTIVE" })),
+    });
+  }
+  if (path[1] !== "insights") return graphError(100, "(#100) Unknown path");
+  if (path[0] === "act_500") return graphError(10, "(#10) Permission denied");
+  const unknown = (url.searchParams.get("fields") ?? "").split(",").find((field) => !INSIGHT_FIELDS.has(field));
+  if (unknown) return graphError(100, `(#100) ${unknown} is not valid for fields param.`);
+
+  // 2 campañas × 10 días, de 15 en 15 aunque se pidan más.
+  const rows = Array.from({ length: 20 }, (_, i) => {
+    const day = new Date(Date.now() - (1 + (i % 10)) * 86_400_000).toISOString().slice(0, 10);
+    return {
+      campaign_id: `cmp-${Math.floor(i / 10)}`,
+      campaign_name: i < 10 ? "Casas en venta" : "Rentas",
+      account_currency: "USD",
+      spend: "10.00", impressions: "1000", reach: "800", clicks: "50", unique_clicks: "40",
+      actions: [
+        { action_type: "onsite_conversion.messaging_conversation_started_7d", value: "4" },
+        { action_type: "lead", value: "1" },
+        { action_type: "onsite_conversion.lead_grouped", value: "1" },
+        { action_type: "video_view", value: "100" },
+      ],
+      video_thruplay_watched_actions: [{ action_type: "video_view", value: "30" }],
+      date_start: day,
+      date_stop: day,
+    };
+  });
+  const start = Number(url.searchParams.get("after") ?? 0);
+  const end = start + 15;
+  return Response.json({
+    data: rows.slice(start, end),
+    paging: { cursors: { after: String(end) }, ...(end < rows.length ? { next: `${url.origin}/siguiente` } : {}) },
+  });
+}
+
 export async function GET(req: Request, ctx: Params) {
   const guard = mockGuard();
   if (guard) return guard;
   const path = normalizePath((await ctx.params).path);
   const token = bearerToken(req);
   if (token.endsWith("-invalid")) return invalidTokenResponse();
+
+  if (path[0]?.startsWith("act_")) return metaAdsMock(path, new URL(req.url));
 
   // GET {mediaId} (ids "media...") → metadata de adjunto (media proxy del bot)
   if (path.length === 1 && path[0]!.startsWith("media")) {

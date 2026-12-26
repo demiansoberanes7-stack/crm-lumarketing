@@ -7,6 +7,8 @@ import type { ThemePreference } from "@/lib/theme";
 import type { NavPreferences } from "@/config/nav";
 import { AppNav } from "@/components/app-nav";
 import { FormGuide, guideScope } from "@/components/form-guide";
+import { ConfirmHost } from "@/components/ui/confirm";
+import { DialogFocus } from "@/components/dialog-focus";
 import { AppHeader } from "@/components/app-header";
 import { DeviceCache } from "@/components/device-cache";
 import { CommandPalette, useCommandPaletteShortcut } from "@/components/command-palette";
@@ -228,6 +230,8 @@ export function AppShell({
       </div>
 
       <FormGuide />
+      <DialogFocus />
+      <ConfirmHost />
       <CommandPalette open={searchOpen} agenda={agenda} navPreferences={navPreferences} role={role} onOpenChange={setSearchOpen} />
     </div>
   );

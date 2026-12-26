@@ -12,6 +12,7 @@ import { CarteraSummaryCard, DueLine, EmptyState, PaidProgress, pesos, StateBadg
 import { DebtFormDialog, type Debt } from "./debt-form-dialog";
 import { sendJson } from "./form-dialog";
 import { RegisterPaymentDialog } from "./register-payment-dialog";
+import { confirmAction } from "@/components/ui/confirm";
 
 const SEARCH_FROM = 6;
 
@@ -50,7 +51,7 @@ export function DebtsClient() {
   }
 
   async function remove(debt: Debt) {
-    if (!confirm(`¿Eliminar la deuda «${debt.concept}»? Esta acción no se puede deshacer.`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar la deuda «${debt.concept}»?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar deuda", tone: "danger" }))) return;
     const failure = await sendJson(`/api/debts/${debt.id}`, "DELETE");
     if (failure) setError(failure);
     else saved("Deuda eliminada.");

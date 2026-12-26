@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneOptions } from "@/components/phone-options";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -387,7 +388,8 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="text-[17px] font-bold tracking-tight">Buzón</h2>
             <span className="font-mono text-[12px] text-text-3">{list.length}</span>
-            <div className="ml-auto flex max-w-full items-center gap-1 overflow-x-auto">
+            <PhoneOptions className="ml-auto" active={filter !== "all"} />
+            <div data-phone-extra="close" className="flex max-w-full items-center gap-1 overflow-x-auto md:ml-auto">
               <Button
                 onClick={() => setComposeOpen(true)}
                 disabled={!accountId}
@@ -442,7 +444,7 @@ export function EmailChatClient({ channels }: { channels: readonly Channel[] }) 
           </div>
         </header>
 
-        <div className="flex flex-wrap items-center gap-1.5 border-b px-4 py-2.5">
+        <div data-phone-extra className="flex flex-wrap items-center gap-1.5 border-b px-4 py-2.5">
           {(
             [
               { id: "all", label: "Todas", count: searched.length },

@@ -1,8 +1,8 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BarChart3,
   Clock,
   GitCompareArrows,
   RefreshCw,
@@ -556,18 +556,14 @@ export function IntelClient() {
   }
 
   return (
-    <div className="h-full min-h-0 overflow-y-auto">
-      <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="flex h-full min-h-0 flex-col">
       <PageHeader
-        module="Crecimiento · Inteligencia"
-        title={
-          <span className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5 text-brand-text" /> Inteligencia
-          </span>
-        }
-        description="Busca un interés y el análisis se arma con datos reales de esa consulta: dificultad local (DENUE), interés y regiones de Google Trends, temas y consultas relacionadas, autocompletado y preguntas. Nada viene precargado ni se rellena con datos inventados: si una fuente no responde, el campo queda en «—» con su motivo."
-        className="rounded-xl border"
+        module="Inteligencia · Mercado"
+        title="Inteligencia"
+        description="Busca un tema y mira cuánto interesa, dónde y qué pregunta la gente, con datos reales de DENUE y Google Trends."
       />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
 
       {error && (
         <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">
@@ -590,7 +586,7 @@ export function IntelClient() {
             onChange={(e) => setQuery(e.target.value)}
             onFocus={onSuggestFocus}
             onBlur={onSuggestBlur}
-            placeholder="Escribe una keyword: cámaras de seguridad, pc gamer, starlink…"
+            placeholder="Producto, servicio o tema…"
             className="pl-9"
             aria-label="Palabra clave a analizar"
             autoComplete="off"
@@ -648,20 +644,17 @@ export function IntelClient() {
       )}
 
       {!overview && !searching && (
-        <section
-          aria-label="Empieza con una búsqueda"
-          className="rounded-xl border bg-card p-6 text-center shadow-sm"
-        >
-          <Search className="mx-auto h-8 w-8 text-text-3" />
-          <p className="mt-3 text-sm font-semibold">Escribe el interés que quieres analizar</p>
-          <p className="mx-auto mt-1 max-w-xl text-sm text-text-2">
-            No mostramos nichos predeterminados. Al pulsar «Analizar» se consultan las fuentes
-            externas para esa keyword y se llenan la dificultad, la oferta local, la gráfica de
-            interés, las subregiones, los temas y consultas relacionadas y las preguntas.
-          </p>
-          <p className="mt-2 text-xs text-text-3">
-            Ejemplos para empezar: «cámaras de seguridad», «pc gamer», «starlink».
-          </p>
+        <section aria-label="Empieza con una búsqueda" className="rounded-xl border bg-card shadow-sm">
+          <EmptyState
+            icon={Search}
+            title="¿Qué quieres analizar?"
+            description="Escribe un tema o toca un ejemplo y pulsa «Analizar». Si una fuente no responde, el dato queda en «—» con su motivo."
+            action={["cámaras de seguridad", "pc gamer", "starlink"].map((example) => (
+              <button key={example} type="button" onClick={() => setQuery(example)} className="min-h-9 rounded-full border bg-card px-3 text-[13px] transition-colors hover:border-border-strong hover:bg-secondary">
+                {example}
+              </button>
+            ))}
+          />
         </section>
       )}
 
@@ -936,7 +929,7 @@ export function IntelClient() {
         <div className="rounded-xl border bg-card p-5 text-sm text-text-2 shadow-sm">
           <p className="font-medium">Aún no hay nichos con datos.</p>
           <p className="mt-1 text-text-3">
-            Configura SerpApi o Apify en Configuración → Inteligencia y pulsa «Actualizar datos»
+            Configura SerpApi o Apify en Ajustes → Inteligencia y pulsa «Actualizar datos»
             para ingerir el interés de búsqueda de los nichos. Las tendencias actuales y el
             contenido de YouTube funcionan aunque no tengas llaves.
           </p>
@@ -964,6 +957,7 @@ export function IntelClient() {
         </div>
       </section>
       )}
+      </div>
       </div>
     </div>
   );

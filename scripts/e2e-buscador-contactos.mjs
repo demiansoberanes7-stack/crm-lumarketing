@@ -198,7 +198,7 @@ try {
   await page.getByText("Proveedor: Pinturas Anáhuac").waitFor({ timeout: 60_000 });
   check("el proyecto muestra a su proveedor", true);
   await page.goto(`${BASE}/projects`);
-  await page.getByRole("button", { name: "Nuevo Proyecto" }).click();
+  await page.getByRole("button", { name: "Nuevo proyecto" }).click();
   await page.getByRole("combobox", { name: "Contacto (opcional)", exact: true }).waitFor();
   check("un proyecto nuevo usa el mismo buscador", true);
 
@@ -266,6 +266,7 @@ try {
   const mobile = await phone.newPage();
   mobile.on("pageerror", (error) => errors.push(error.message));
   await mobile.goto(`${BASE}/tareas`);
+  await mobile.getByRole("button", { name: "Opciones" }).tap();
   await mobile.getByRole("button", { name: "Nueva tarea" }).tap();
   field = picker(mobile, "Contacto (opcional)");
   await field.input.fill("ana");

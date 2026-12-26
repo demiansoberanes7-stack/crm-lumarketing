@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { confirmAction } from "@/components/ui/confirm";
 import {
   askDevice,
   discardPendingWrite,
@@ -163,7 +164,13 @@ export function DeviceCache({ enabled, owner }: { enabled: boolean; owner: strin
   }
 
   async function discard(item: PendingWrite) {
-    if (!confirm("¿Descartar este cambio? No se guardará y no se puede recuperar.")) return;
+    const accepted = await confirmAction({
+      title: "¿Descartar este cambio?",
+      description: "No se guardará y no se puede recuperar.",
+      confirmLabel: "Descartar cambio",
+      tone: "danger",
+    });
+    if (!accepted) return;
     await discardPendingWrite(item.id);
     await loadPending();
   }

@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import type { PipelineDefinitionDto } from "@/components/pipeline/pipeline-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { confirmAction } from "@/components/ui/confirm";
 
 export function PipelinesSettingsClient() {
   const [pipelines, setPipelines] = useState<PipelineDefinitionDto[]>([]);
@@ -30,7 +31,7 @@ export function PipelinesSettingsClient() {
   }, [load]);
 
   async function archive(pipeline: PipelineDefinitionDto) {
-    if (!window.confirm(`¿Archivar el pipeline "${pipeline.name}"? Se conservarán sus oportunidades e historial.`)) return;
+    if (!(await confirmAction({ title: `¿Archivar el pipeline «${pipeline.name}»?`, description: "Se conservarán sus oportunidades e historial.", confirmLabel: "Archivar" }))) return;
     setDeleting(pipeline.key);
     setError(null);
     const response = await fetch(`/api/pipelines?pipeline=${encodeURIComponent(pipeline.key)}`, { method: "DELETE" }).catch(() => null);

@@ -174,7 +174,7 @@ check("cambiar la IP escrita no evade el límite", bloqueado);
 const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
 try {
   const open = async (session, options) => {
-    const context = await browser.newContext(options);
+    const context = await browser.newContext({ serviceWorkers: "block", ...options });
     await context.addCookies([...session.jar].map(([name, value]) => ({ name, value, url: BASE })));
     return context;
   };
@@ -222,6 +222,7 @@ try {
   await bandeja.getByText("Sin conversaciones todavía").waitFor({ timeout: 30_000 });
   check("la Bandeja vacía no ofrece cargar la demo", (await bandeja.getByRole("button", { name: /demo/i }).count()) === 0);
   if (process.env.E2E_SHOTS) await bandeja.screenshot({ path: `${process.env.E2E_SHOTS}/bandeja_vacia.png` });
+  await bandeja.getByRole("button", { name: "Opciones" }).click();
   const chips = bandeja.locator("button[data-channel]");
   check("la Bandeja muestra filtros de canal", (await chips.count()) > 0);
   await chips.last().click();

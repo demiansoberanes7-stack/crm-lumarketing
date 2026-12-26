@@ -123,7 +123,7 @@ const HELP: Record<Source, { title: string; items: string[] }> = {
     items: [
       "La página se vincula en el panel de Zernio, no desde Zorro Tech. Copia de ahí el accountId de la cuenta de Facebook conectada.",
       "La API key se crea en Zernio → Settings → API Keys y se muestra una sola vez (empieza con sk_).",
-      "El mismo webhook de Zernio entrega Instagram, WhatsApp y X si esas cuentas están conectadas; Zorro Tech filtra por plataforma y solo ingiere lo de Facebook aquí.",
+      "El mismo webhook de Zernio entrega Instagram, WhatsApp y X si esas cuentas están conectadas; el CRM filtra por plataforma y solo ingiere lo de Facebook aquí.",
     ],
   },
   meta: {
@@ -430,9 +430,9 @@ export function MessengerClient() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1.5">
-              <Label>URL de callback</Label>
+              <Label htmlFor="messenger-url-de-callback">URL de callback</Label>
               <div className="flex gap-2">
-                <Input readOnly value={webhook.messengerUrl} className="font-mono text-xs" />
+                <Input id="messenger-url-de-callback" readOnly value={webhook.messengerUrl} className="font-mono text-xs" />
                 <Button
                   variant="outline"
                   size="icon"
@@ -445,9 +445,9 @@ export function MessengerClient() {
             </div>
             {source === "meta" && (
               <div className="space-y-1.5">
-                <Label>Token de verificación</Label>
+                <Label htmlFor="messenger-token-de-verificacion">Token de verificación</Label>
                 <div className="flex gap-2">
-                  <Input readOnly value={webhook.verifyToken} className="font-mono text-xs" />
+                  <Input id="messenger-token-de-verificacion" readOnly value={webhook.verifyToken} className="font-mono text-xs" />
                   <Button
                     variant="outline"
                     size="icon"
@@ -514,8 +514,8 @@ export function MessengerClient() {
                 </p>
 
                 <div className="space-y-1.5">
-                  <Label>URL que debe estar registrada</Label>
-                  <Input
+                  <Label htmlFor="messenger-url-que-debe-estar-registrad">URL que debe estar registrada</Label>
+                  <Input id="messenger-url-que-debe-estar-registrad"
                     readOnly
                     value={delivery.expectedUrl ?? ""}
                     className="font-mono text-xs"
@@ -526,8 +526,8 @@ export function MessengerClient() {
                   delivery.expectedUrl &&
                   delivery.endpoint.url.trim() !== delivery.expectedUrl.trim() && (
                     <div className="space-y-1.5">
-                      <Label>URL que entrega hoy</Label>
-                      <Input
+                      <Label htmlFor="messenger-url-que-entrega-hoy">URL que entrega hoy</Label>
+                      <Input id="messenger-url-que-entrega-hoy"
                         readOnly
                         value={delivery.endpoint.url}
                         className="font-mono text-xs"

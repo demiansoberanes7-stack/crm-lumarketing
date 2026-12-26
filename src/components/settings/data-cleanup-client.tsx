@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { confirmAction } from "@/components/ui/confirm";
 
 const TABLES = [
   { key: "contacts", label: "Clientes", count: 0 },
@@ -179,8 +180,8 @@ export function DataCleanupClient() {
       `Aviso 2 de 3 — Se eliminarán las filas seleccionadas y sus relaciones por cascada. Primero se guardará un respaldo cifrado. ¿Quieres continuar?`,
       `Aviso 3 de 3 — Confirmación final: se borrarán ${deletionCount} registros de forma permanente. ¿Confirmas la limpieza?`,
     ];
-    for (const warning of warnings) {
-      if (!window.confirm(warning)) return;
+    for (const [index, warning] of warnings.entries()) {
+      if (!(await confirmAction({ title: `Aviso ${index + 1} de ${warnings.length}`, description: warning, confirmLabel: index === warnings.length - 1 ? "Borrar para siempre" : "Continuar", tone: "danger" }))) return;
     }
     setDeleting(true);
     setResult(null);
@@ -415,7 +416,7 @@ export function DataCleanupClient() {
                     );
                   })}
                 {Object.entries(preview.cascadeCounts).filter(([, count]) => count > 0).map(([key, count]) => (
-                  <div key={`cascade-${key}`} className="flex items-center justify-between rounded-md border border-amber-300/60 bg-amber-50/50 px-3 py-2">
+                  <div key={`cascade-${key}`} className="flex items-center justify-between rounded-md border border-warning-soft bg-warning-tint px-3 py-2">
                     <span className="text-sm text-muted-foreground">
                       {CASCADE_LABELS[key] ?? TABLES.find((table) => table.key === key)?.label ?? key} (por cascada)
                     </span>
@@ -434,7 +435,7 @@ export function DataCleanupClient() {
 
       {result && (
         <div className={`flex items-center gap-2 rounded-md border p-3 text-sm ${
-          result.ok ? "border-green-200 bg-green-50 text-green-800" : "border-red-200 bg-red-50 text-red-800"
+          result.ok ? "border-success-soft bg-success-tint text-success-text" : "border-danger-soft bg-danger-tint text-danger-text"
         }`}>
           {result.ok ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
           {result.message}
@@ -448,7 +449,7 @@ export function DataCleanupClient() {
       )}
 
       {error && !result && (
-        <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        <div className="flex items-center gap-2 rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">
           <AlertTriangle className="h-4 w-4" />
           {error}
         </div>

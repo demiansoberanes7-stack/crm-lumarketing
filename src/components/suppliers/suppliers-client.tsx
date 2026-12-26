@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
+  Truck,
   Archive,
   ArchiveRestore,
   Pencil,
@@ -10,6 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import type { SupplierDto } from "@/lib/types";
 import { SUPPLIER_CATEGORIES } from "@/lib/types";
 import { dialHref } from "@/lib/utils";
@@ -22,6 +24,7 @@ import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
 import { SupplierServicesPanel } from "@/components/suppliers/supplier-services-panel";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
   SUPPLIER_CATEGORIES.map((c) => [c.value, c.label])
@@ -44,7 +47,7 @@ function supplierFieldColor(label: string): string {
   if (label === "RFC") return "text-warning-text";
   if (label === "Categoría") return "text-brand-text";
   if (label === "Condiciones de pago") return "text-success-text";
-  if (label === "Calificación") return "text-amber-600 dark:text-amber-400";
+  if (label === "Calificación") return "text-warning-text";
   return "text-foreground";
 }
 
@@ -302,24 +305,26 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
   );
 
   async function patch(id: string, body: Record<string, unknown>) {
-    await fetch(`/api/suppliers/${id}`, {
+    const response = await fetch(`/api/suppliers/${id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo guardar el cambio", "El proveedor sigue como estaba. Revisa tu conexión e intenta de nuevo.");
     void refetch();
   }
 
   async function deleteSupplier(id: string, name: string) {
-    if (!confirm(`Eliminar proveedor "${name}"?`)) return;
-    await fetch(`/api/suppliers/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!(await confirmAction({ title: `¿Eliminar al proveedor «${name}»?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar proveedor", tone: "danger" }))) return;
+    const response = await fetch(`/api/suppliers/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo eliminar al proveedor", "Sigue en tu lista. Revisa tu conexión e intenta de nuevo.");
     void refetch();
   }
 
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        module="Operación · Proveedores"
+        module="Trabajo · Proveedores"
         title="Proveedores"
         actions={canManageSuppliers ? (
           <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
@@ -344,15 +349,19 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
             onRetry={() => void refetch()}
           />
         ) : visible.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <p className="text-sm font-medium">Sin proveedores</p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              Agrega tus proveedores para tener su informacion centralizada.
-            </p>
-          </div>
+          query.trim() ? (
+            <EmptyState icon={Truck} title={`Ningún proveedor coincide con «${query.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+          ) : (
+            <EmptyState
+              icon={Truck}
+              title="Sin proveedores"
+              description="Guarda aquí a quién le compras o contratas: datos de contacto, RFC, condiciones de pago y servicios."
+              action={canManageSuppliers ? <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar el primero</Button> : null}
+            />
+          )
         ) : (
           <ul className="space-y-2">
-            {suppliers.map((s) => (
+            {visible.map((s) => (
               <li
                 key={s.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-3 sm:flex-nowrap sm:gap-x-4 sm:px-4"
@@ -392,7 +401,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                     {s.phone && <span>{s.phone}</span>}
                     {s.email && <span className="truncate">{s.email}</span>}
                     {s.rfc && <span className="font-mono">RFC: {s.rfc}</span>}
-                    {s.rating != null && s.rating > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-600 dark:bg-amber-950/40 dark:text-amber-400"><Star className="h-3 w-3 fill-current" />{s.rating} / 5</span>}
+                    {s.rating != null && s.rating > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-warning-tint px-2 py-0.5 text-xs font-bold text-warning-text"><Star className="h-3 w-3 fill-current" />{s.rating} / 5</span>}
                   </div>
                   </div>
                 </div>
@@ -401,7 +410,8 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Editar"
+                    aria-label={`Editar ${s.name}`}
+                    title="Editar"
                     onClick={() => { setEditing(s); setDialogOpen(true); }}
                   >
                     <Pencil className="h-4 w-4" />
@@ -409,7 +419,8 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={s.archivedAt ? "Desarchivar" : "Archivar"}
+                    aria-label={`${s.archivedAt ? "Desarchivar" : "Archivar"} ${s.name}`}
+                    title={s.archivedAt ? "Desarchivar" : "Archivar"}
                     onClick={() => void patch(s.id, { archived: !s.archivedAt })}
                   >
                     {s.archivedAt ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
@@ -417,7 +428,8 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Eliminar"
+                    aria-label={`Eliminar ${s.name}`}
+                    title="Eliminar"
                     className="text-destructive hover:text-destructive"
                     onClick={() => void deleteSupplier(s.id, s.name)}
                   >

@@ -1,9 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
+  Users,
   CalendarClock,
   Download,
   Mail,
@@ -16,6 +14,10 @@ import {
   X,
   DollarSign,
 } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { ContactDto } from "@/lib/types";
 import { CONTACT_TYPE_PIPELINES, contactTypeOptions, type ContactType, type ContactTypeLabels } from "@/lib/contact-type-labels";
 import { cn, formatPhone } from "@/lib/utils";
@@ -49,10 +51,11 @@ import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { useContactTypeLabels } from "./use-contact-type-labels";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 const STAGE_TONE: Record<string, string> = {
-  Customer: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  Cliente: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  Customer: "border-success-soft bg-success-tint text-success-text",
+  Cliente: "border-success-soft bg-success-tint text-success-text",
 };
 
 function stageTone(name: string | null): string {
@@ -63,7 +66,7 @@ function stageTone(name: string | null): string {
 /** Clientes y Prospectos comparten pantalla; solo cambia a quién listan y cómo lo nombran. */
 const MODULES = {
   cliente: {
-    module: "Comercial · Clientes",
+    module: "Operación · Clientes",
     title: "Clientes",
     singular: "cliente",
     plural: "clientes",
@@ -71,7 +74,7 @@ const MODULES = {
     empty: "Los clientes aparecen aquí cuando conviertes a un prospecto, cuando su trato se gana en el Pipeline o cuando los registras directamente.",
   },
   prospecto: {
-    module: "Comercial · Prospectos",
+    module: "Operación · Prospectos",
     title: "Prospectos",
     singular: "prospecto",
     plural: "prospectos",
@@ -206,10 +209,10 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
   }
 
   async function deleteContact(id: string, name: string) {
-    if (!confirm(`¿Quitar a "${name}" de ${copy.title}? Su conversación y mensajes seguirán disponibles en la Bandeja.`)) return;
+    if (!(await confirmAction({ title: `¿Quitar a «${name}» de ${copy.title}?`, description: "Su conversación y mensajes seguirán disponibles en la Bandeja.", confirmLabel: "Quitar", tone: "danger" }))) return;
     const response = await fetch(`/api/contacts/${id}`, { method: "DELETE" }).catch(() => null);
     if (!response?.ok) {
-      window.alert(`No se pudo quitar el ${copy.singular} de la lista.`);
+      await showProblem(`No se pudo quitar el ${copy.singular} de la lista`, "Revisa tu conexión e intenta de nuevo.");
       return;
     }
     void refetch();
@@ -305,23 +308,11 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
             onRetry={() => void refetch()}
           />
         ) : contacts.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            {query.trim() ? (
-              <>
-                <p className="text-sm font-medium">Sin resultados</p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  Nadie coincide con «{query.trim()}» entre los {copy.plural}.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-sm font-medium">Aún no hay {copy.plural}</p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  {copy.empty}
-                </p>
-              </>
-            )}
-          </div>
+          query.trim() ? (
+            <EmptyState icon={Users} title="Sin resultados" description={`Nadie coincide con «${query.trim()}» entre los ${copy.plural}.`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+          ) : (
+            <EmptyState icon={Users} title={`Aún no hay ${copy.plural}`} description={copy.empty} />
+          )
         ) : (
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {contacts.map((c) => {
@@ -348,7 +339,8 @@ export function ContactsClient({ role, estado }: { role: string; estado: Estado 
                   <div className="absolute right-2 top-2" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      aria-label="Acciones"
+                      aria-label={`Acciones de ${c.name}`}
+                      aria-expanded={menuOpen === c.id}
                       onClick={() => setMenuOpen(menuOpen === c.id ? null : c.id)}
                       className="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
                     >

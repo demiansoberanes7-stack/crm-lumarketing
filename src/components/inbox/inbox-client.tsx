@@ -16,6 +16,7 @@ import { CommentsThread } from "./comments-thread";
 import { MessageThread } from "./message-thread";
 import { Composer } from "./composer";
 import { ContactPanel } from "./contact-panel";
+import { confirmAction } from "@/components/ui/confirm";
 
 /**
  * Texto que ya salió del compositor pero cuyo POST todavía viaja. Existe solo
@@ -400,7 +401,7 @@ export function InboxClient({
     const conversationId = selectedIdRef.current;
     const conversation = conversations?.find((item) => item.id === conversationId);
     if (!conversationId || !conversation) return;
-    if (!window.confirm(`¿Eliminar la conversación con ${conversation.contact.name} y todos sus mensajes? El cliente seguirá en Clientes. Si vuelve a escribir, se abrirá una conversación nueva.`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar la conversación con ${conversation.contact.name} y todos sus mensajes?`, description: "El cliente seguirá en Clientes. Si vuelve a escribir, se abrirá una conversación nueva.", confirmLabel: "Eliminar conversación", tone: "danger" }))) return;
 
     setConversationDeleteError("");
     const response = await fetch(`/api/conversations/${conversationId}`, { method: "DELETE" }).catch(() => null);

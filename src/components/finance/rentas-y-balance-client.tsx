@@ -142,7 +142,7 @@ export function RentasYBalanceClient() {
   return (
     <div data-module="rentas-y-balance">
       <PageHeader
-        module="Finanzas · Crédito y Balance"
+        module="Comercial · Crédito y Balance"
         title="Crédito y Balance"
         description={DESCRIPTIONS[tab]}
       >

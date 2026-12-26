@@ -83,7 +83,6 @@ try {
 
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
-  page.on("dialog", (dialog) => dialog.accept());
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const shot = (name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
@@ -187,6 +186,7 @@ try {
   await strip.getByText("Ver", { exact: true }).click();
   check("avisa que quizá sí se guardó", await strip.getByText("Revisa que no esté ya").isVisible());
   await strip.getByRole("button", { name: "Descartar" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar cambio" }).click();
   await strip.getByText("Sin guardar").waitFor({ state: "detached" });
   mode = "bien";
   check("se puede descartar", true);

@@ -154,8 +154,10 @@ try {
   await page.getByRole("checkbox", { name: `Completar ${prefix} Editada`, exact: true }).waitFor();
   check("Reabrir una tarea la devuelve a pendientes");
   await screenshot("calendar-list");
-  page.once("dialog", (dialog) => dialog.accept());
-  await savedRequest(() => page.getByRole("button", { name: `Eliminar ${prefix} Editada`, exact: true }).click(), "/api/caltodo/tasks", "DELETE");
+  await savedRequest(async () => {
+    await page.getByRole("button", { name: `Eliminar ${prefix} Editada`, exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: /^Eliminar/ }).click();
+  }, "/api/caltodo/tasks", "DELETE");
   await page.getByText(`${prefix} Editada`, { exact: true }).waitFor({ state: "hidden" });
   check("Eliminar una tarea desde la interfaz");
 

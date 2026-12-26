@@ -198,7 +198,7 @@ try {
   ok("Datos de Empresa permite reemplazar el logo y cambia la URL cacheada");
 
   await nav("/quotes");
-  await page.getByRole("button", { name: "Nueva Cotización", exact: true }).click();
+  await page.getByRole("button", { name: "Nueva cotización", exact: true }).click();
   await page.getByPlaceholder("Nombre del item").fill(`Partida ${suffix}`);
   await page.locator("label", { hasText: "Cantidad" }).first().locator("xpath=following-sibling::input").fill("2");
   await page.locator("label", { hasText: "Precio unitario" }).first().locator("xpath=following-sibling::input").fill("123.45");
@@ -236,7 +236,7 @@ try {
 
   // C4 — la foto del catálogo sigue al producto hasta la cotización.
   await nav("/quotes");
-  await page.getByRole("button", { name: "Nueva Cotización", exact: true }).click();
+  await page.getByRole("button", { name: "Nueva cotización", exact: true }).click();
   await page.getByLabel(/Producto del catálogo para la partida 1/).selectOption(product.id);
   // La miniatura aparece en la fila sin recargar: es la portada ACTUAL, y es la
   // que el servidor va a congelar al guardar. Si el archivo no se pudiera
@@ -279,18 +279,18 @@ try {
 
   await nav("/balance");
   const before = (await json("/api/finances/balance")).balance;
-  await page.getByRole("button", { name: "Registrar Gasto", exact: true }).click();
+  await page.getByRole("button", { name: "Registrar gasto", exact: true }).click();
   await page.locator("#expense-descripcion").fill(`Gasto ${suffix}`);
   await page.locator("#expense-monto").fill("25.35");
   await save("/api/expenses");
   await page.getByText(`Gasto ${suffix}`, { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Registrar Pago", exact: true }).click();
+  await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
   await page.locator("#payment-monto").fill("100.10");
   await save("/api/charges");
   const after = (await json("/api/finances/balance")).balance;
   ok("pago y gasto actualizan balance sin perder centavos", after.ingresos - before.ingresos === 10010 && after.egresos - before.egresos === 2535 && after.balance - before.balance === 7475);
   await reload();
-  await page.getByRole("heading", { name: "Balance General" }).waitFor();
+  await page.getByRole("heading", { name: "Balance general" }).waitFor();
   ok("balance con pagos guardados sobrevive recarga");
 
   await nav("/settings/email");

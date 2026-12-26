@@ -35,6 +35,8 @@ import {
  * aquí la hace aparecer en los tres lugares a la vez.
  */
 export type NavItem = {
+  /** Preferencia del negocio: módulo que solo sale en una clase de pantalla. */
+  device?: NavDevice;
   href: string;
   label: string;
   icon: LucideIcon;
@@ -90,6 +92,15 @@ export const ROLE_VISIBILITY_OPTIONS: { value: NavRoleVisibility; label: string 
   { value: "all", label: "Todos" },
   { value: "admin", label: "Solo administradores" },
   { value: "member", label: "Solo miembros" },
+];
+
+/** Dónde se ve un módulo. Sin valor guardado se ve en los dos. */
+export type NavDevice = "mobile" | "desktop";
+
+export const DEVICE_OPTIONS: { value: NavDevice | "both"; label: string }[] = [
+  { value: "both", label: "Celular y escritorio" },
+  { value: "mobile", label: "Solo celular" },
+  { value: "desktop", label: "Solo escritorio" },
 ];
 
 export function roleCanSee(role: string | undefined, visibility: NavRoleVisibility | undefined): boolean {
@@ -162,6 +173,8 @@ export type NavPreferences = {
   hideSectionLabels: boolean;
   hiddenInboxChannels: InboxTab[];
   roleVisibility: Record<string, NavRoleVisibility>;
+  /** Solo acomoda el menú de cada pantalla; no es un permiso. */
+  devices: Record<string, NavDevice>;
 };
 
 export const EMPTY_NAV_PREFERENCES: NavPreferences = {
@@ -170,6 +183,7 @@ export const EMPTY_NAV_PREFERENCES: NavPreferences = {
   hideSectionLabels: false,
   hiddenInboxChannels: [],
   roleVisibility: {},
+  devices: {},
 };
 
 function applyPreferences(
@@ -181,7 +195,7 @@ function applyPreferences(
   return items
     .filter((item) => item.href === "/settings" || !prefs.hidden.includes(item.href))
     .filter((item) => item.href === "/settings" || roleCanSee(role, prefs.roleVisibility[item.href]))
-    .map((item) => ({ ...item, label: prefs.labels[item.href]?.trim() || item.label }));
+    .map((item) => ({ ...item, label: prefs.labels[item.href]?.trim() || item.label, device: prefs.devices[item.href] }));
 }
 
 const SECTION_LABELS: Record<NavSectionId, string | null> = {
@@ -293,9 +307,64 @@ export function navItemForPath(pathname: string): NavItem | null {
     .sort((a, b) => b.href.length - a.href.length)[0] ?? null;
 }
 
+/** Pantallas que existen sin renglón en el menú. */
+const PAGES_OUTSIDE_NAV: Record<string, string> = {
+  "/cuenta": "Mi cuenta",
+  "/commercial": "Registros comerciales",
+  "/ofertas": "Ofertas",
+};
+
+/** Nombre visible de cada pantalla de Ajustes: el mismo que usa su menú. */
+export const SETTINGS_LABELS: Record<string, string> = {
+  ads: "Conversiones de anuncios",
+  agent: "Agente",
+  branding: "Marca",
+  business: "Datos de Empresa",
+  calendar: "Calendario",
+  connections: "Conexiones",
+  consents: "Consentimientos",
+  "data-cleanup": "Limpieza de Datos",
+  diagnostics: "Diagnóstico",
+  email: "Correo",
+  ficha: "Diseño de fichas comerciales",
+  google: "Google Calendar",
+  "google-business": "Google Business",
+  instagram: "Instagram",
+  integrations: "WordPress Panel CRM",
+  intel: "Inteligencia de Mercado",
+  inventory: "Inventario",
+  marketing: "Marketing",
+  "mercado-libre": "Mercado Libre",
+  messenger: "Messenger",
+  modules: "Módulos del panel",
+  "monitoreo-web": "Monitoreo y Conexión Web",
+  performance: "Rendimiento y recursos",
+  pipelines: "Pipelines",
+  portales: "Vinculación de Web",
+  roles: "Roles y Permisos",
+  tiktok: "TikTok",
+  waha: "WAHA",
+  webchat: "Chat del sitio",
+  webhooks: "Webhooks",
+  whatsapp: "WhatsApp · Zernio",
+  "whatsapp/meta": "WhatsApp · Meta",
+};
+
+/** Pantallas a las que se entra desde una tarjeta de Conexiones, no desde el menú. */
+const CONNECTION_PAGES = new Set([
+  "ads", "google", "google-business", "instagram", "intel", "marketing",
+  "mercado-libre", "messenger", "tiktok", "waha", "webchat", "whatsapp", "whatsapp/meta",
+]);
+
+/** ¿Esta pantalla de Ajustes cuelga de Conexiones? */
+export function isConnectionPage(pathname: string): boolean {
+  return pathname.startsWith("/settings/") && CONNECTION_PAGES.has(pathname.slice("/settings/".length));
+}
+
 /**
  * Breadcrumbs a partir del pathname. La raíz usa la ruta coincidente del nav;
- * los segmentos hijos se capitalizan (`/settings/whatsapp` → Ajustes / Whatsapp).
+ * Ajustes usa sus nombres visibles (`/settings/whatsapp` → Ajustes / Conexiones /
+ * WhatsApp · Zernio) y cualquier otro segmento hijo se capitaliza.
  */
 export function breadcrumbsFor(
   pathname: string,
@@ -309,8 +378,14 @@ export function breadcrumbsFor(
     catalog.filter((item) => isNavActive(pathname, item.href)).sort(
       (a, b) => b.href.length - a.href.length
     )[0] ?? null;
-  if (!match) return [{ label: "Inicio", href: "/dashboard" }];
+  if (!match) return [{ label: PAGES_OUTSIDE_NAV[pathname] ?? "Inicio" }];
   const crumbs: { label: string; href?: string }[] = [{ label: match.label, href: match.href }];
+  const settingsPage = match.href === "/settings" ? SETTINGS_LABELS[pathname.slice("/settings/".length)] : undefined;
+  if (settingsPage) {
+    if (isConnectionPage(pathname)) crumbs.push({ label: "Conexiones", href: "/settings/connections" });
+    crumbs.push({ label: settingsPage });
+    return crumbs;
+  }
   const rest = pathname.slice(match.href.length).split("/").filter(Boolean);
   for (const segment of rest) {
     // El nombre de una hoja de cálculo se edita en su propia barra; su id no dice nada aquí.

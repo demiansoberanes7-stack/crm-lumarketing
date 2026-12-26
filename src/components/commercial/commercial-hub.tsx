@@ -137,7 +137,7 @@ export function CommercialHub() {
       </div>
 
       <main className="flex-1 overflow-auto p-6">
-        {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
+        {error && <div className="rounded-xl border border-danger-soft bg-danger-tint p-4 text-sm text-danger-text">{error}</div>}
         {loading && (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
             <RefreshCw className="h-4 w-4 animate-spin" /> Cargando métricas…
@@ -269,7 +269,7 @@ export function CommercialHub() {
                     {data.experimentos.items.map((e) => (
                       <div key={e.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
                         <span className="font-medium">{e.name}</span>
-                        <span className={`rounded-full px-2 py-0.5 text-xs ${e.evidenceStatus === "concluyente" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+                        <span className={`rounded-full px-2 py-0.5 text-xs ${e.evidenceStatus === "concluyente" ? "bg-success-tint text-success-text" : "bg-warning-tint text-warning-text"}`}>
                           {e.evidenceStatus === "concluyente" ? "Concluyente" : "Inconcluso"}
                         </span>
                       </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, CircleAlert, PlugZap, RefreshCw } from "lucide-react";
@@ -61,7 +63,7 @@ const DATA_CONNECTIONS = [
     href: "/settings/marketing",
     detail: "Token de acceso y cuenta de anuncios para leer campañas de Facebook e Instagram.",
     activationSetting: null as string | null,
-    hint: "Si Meta devuelve OAuthException 190 (subcode 460), el token del System User fue invalidado: regeneralo en Business Suite → Usuarios del sistema con permiso ads_read.",
+    hint: "Si Meta devuelve OAuthException 190 (subcode 460), el token del System User fue invalidado: regenéralo en Business Suite → Usuarios del sistema con permiso ads_read.",
     account: (s: ConnectionsStatus) => s.meta_ads_account,
   },
   {
@@ -143,6 +145,22 @@ const STATUS_LABEL: Record<string, string> = {
   disabled: "Apagado en el despliegue",
 };
 
+const STATUS_TONE: Record<string, "success" | "warning" | "secondary"> = {
+  connected: "success",
+  reconnect_required: "warning",
+};
+
+function ConnectionBadge({ status }: { status: string | undefined }) {
+  const label = status === "loading" ? "Consultando…" : status === "offline" ? "Sin respuesta" : STATUS_LABEL[status ?? ""] ?? "Estado no disponible";
+  const Icon = status === "connected" ? CheckCircle2 : status === "reconnect_required" ? CircleAlert : null;
+  return (
+    <Badge variant={STATUS_TONE[status ?? ""] ?? "secondary"} className="gap-1.5">
+      {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+      {label}
+    </Badge>
+  );
+}
+
 export function ConnectionsClient() {
   const [data, setData] = useState<Diagnostics | null>(null);
   const [accounts, setAccounts] = useState<Record<string, string | null>>({});
@@ -208,15 +226,15 @@ export function ConnectionsClient() {
     <div className="mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Conexiones</h1>
-          <Link href="/settings/modules#canales-bandeja" className="text-sm font-medium underline">Elegir canales visibles en Bandeja</Link>
+          <h2 className="text-xl font-semibold tracking-tight">Conexiones</h2>
           <p className="mt-1 max-w-2xl text-sm text-text-2">
             Estado de las cuentas de mensajería, datos y publicidad. Las API keys y los tokens se guardan de forma segura desde cada formulario del CRM.
           </p>
+          <Link href="/settings/modules#canales-bandeja" className="mt-1 inline-block text-[13px] font-medium underline underline-offset-4">Elegir canales visibles en Bandeja</Link>
         </div>
-        <button type="button" onClick={() => void refresh()} disabled={loading} className="flex min-h-11 shrink-0 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-accent disabled:opacity-50">
+        <Button variant="outline" size="sm" onClick={() => void refresh()} disabled={loading} >
           <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} /> Actualizar
-        </button>
+        </Button>
       </header>
 
       {error && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text">{error}</p>}
@@ -241,19 +259,14 @@ export function ConnectionsClient() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-                <span className="inline-flex min-w-0 items-center gap-2 text-sm">
-                  {status === "connected" && !disabled
-                    ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success-text" />
-                    : <CircleAlert className="h-4 w-4 shrink-0 text-warning-text" />}
-                  <span className="truncate">{!data ? (loading ? "Consultando…" : "Sin conexión") : STATUS_LABEL[disabled ? "disabled" : status ?? ""] ?? "Estado no disponible"}</span>
-                </span>
+                <ConnectionBadge status={!data ? (loading ? "loading" : "offline") : disabled ? "disabled" : status} />
                 {data && !disabled && <Link className="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent" href={connection.href}>Configurar</Link>}
               </div>
               {data && disabled && connection.activationSetting && (
                 <p className="rounded-md bg-subtle p-3 text-xs leading-relaxed text-text-2">
                   Para mostrar y activar esta conexión, agrega en las variables del despliegue:
                   <code className="mt-1 block break-all font-mono text-foreground">{connection.activationSetting}</code>
-                  Después podrás guardar la API key y los datos de la cuenta desde Configuración.
+                  Después podrás guardar aquí la API key y los datos de la cuenta.
                 </p>
               )}
             </article>
@@ -285,25 +298,14 @@ export function ConnectionsClient() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-                  <span className="inline-flex min-w-0 items-center gap-2 text-sm">
-                    {disabled || status === "reconnect_required"
-                      ? <CircleAlert className="h-4 w-4 shrink-0 text-warning-text" />
-                      : status === "connected"
-                        ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success-text" />
-                        : <CircleAlert className="h-4 w-4 shrink-0 text-warning-text" />}
-                  <span className="truncate">
-                    {!connections
-                      ? (loading ? "Consultando…" : "Sin conexión")
-                      : STATUS_LABEL[status ?? ""] ?? "Estado no disponible"}
-                  </span>
-                </span>
+                  <ConnectionBadge status={!connections ? (loading ? "loading" : "offline") : status} />
                 <Link className="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent" href={connection.href}>Configurar</Link>
                 </div>
                 {connections && disabled && connection.activationSetting && (
                   <p className="rounded-md bg-subtle p-3 text-xs leading-relaxed text-text-2">
                     Para activar esta conexión, agrega en las variables del despliegue:
                     <code className="mt-1 block break-all font-mono text-foreground">{connection.activationSetting}</code>
-                    Después podrás guardar las credenciales desde Configuración.
+                    Después podrás guardar aquí las credenciales.
                   </p>
                 )}
                 {connection.hint && (

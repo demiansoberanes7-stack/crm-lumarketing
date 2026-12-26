@@ -1,7 +1,8 @@
 "use client";
 
+import { FolderKanban, Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
-import { Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +20,7 @@ import {
   projectTypeLabel,
   type ProjectStatus,
 } from "@/lib/project-types";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 interface Project {
   id: string;
@@ -122,8 +124,9 @@ export function ProjectsClient() {
   };
 
   const handleDelete = async (projectId: string) => {
-    if (!confirm("¿Eliminar este proyecto archivado? Esta accion no se puede deshacer.")) return;
-    await fetch(`/api/projects/${projectId}`, { method: "DELETE" });
+    if (!(await confirmAction({ title: "¿Eliminar este proyecto archivado?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar proyecto", tone: "danger" }))) return;
+    const response = await fetch(`/api/projects/${projectId}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo eliminar el proyecto", "Sigue en Archivados. Revisa tu conexión e intenta de nuevo.");
     void refetch();
   };
 
@@ -176,11 +179,12 @@ export function ProjectsClient() {
       <PageHeader
         module="Trabajo · Proyectos"
         title="Proyectos"
+        phoneActive={showArchived}
         actions={
           <>
             <Button size="sm" onClick={() => setShowNewProject(true)}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nuevo Proyecto
+              Nuevo proyecto
             </Button>
           </>
         }
@@ -195,12 +199,12 @@ export function ProjectsClient() {
       </PageHeader>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b px-4 sm:px-6">
+      <div data-phone-extra className="flex gap-1 border-b px-4 sm:px-6">
         <button
           onClick={() => setShowArchived(false)}
           className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
             !showArchived
-              ? "border-primary text-primary"
+              ? "border-foreground text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -210,7 +214,7 @@ export function ProjectsClient() {
           onClick={() => setShowArchived(true)}
           className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
             showArchived
-              ? "border-primary text-primary"
+              ? "border-foreground text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -227,27 +231,13 @@ export function ProjectsClient() {
             onRetry={() => void refetch()}
           />
         ) : displayedProjects.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            {query.trim() ? (
-              <>
-                <p className="text-sm font-medium">Sin resultados</p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  Ningún proyecto coincide con «{query.trim()}».
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-sm font-medium">
-                  {showArchived ? "Sin proyectos archivados" : "Sin proyectos"}
-                </p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  {showArchived
-                    ? "Los proyectos archivados aparecerán aquí."
-                    : "Crea tu primer proyecto para comenzar a dar seguimiento a tus servicios."}
-                </p>
-              </>
-            )}
-          </div>
+          query.trim() ? (
+            <EmptyState icon={FolderKanban} title="Sin resultados" description={`Ningún proyecto coincide con «${query.trim()}».`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+          ) : showArchived ? (
+            <EmptyState icon={FolderKanban} title="Sin proyectos archivados" description="Los proyectos archivados aparecerán aquí." />
+          ) : (
+            <EmptyState icon={FolderKanban} title="Sin proyectos" description="Crea el primero para dar seguimiento a un servicio: tareas, documentos, pagos y fechas en un solo lugar." action={<Button size="sm" onClick={() => setShowNewProject(true)}>Crear proyecto</Button>} />
+          )
         ) : (
           <div className="space-y-2">
             {displayedProjects.map((p) => (

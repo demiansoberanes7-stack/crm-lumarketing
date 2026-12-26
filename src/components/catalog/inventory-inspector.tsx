@@ -36,7 +36,6 @@ export type InventoryProduct = {
   primaryImage: ProductImageDto | null;
   images: ProductImageDto[];
   costSummary: { totalCostCents: number; lineCount: number } | null;
-  linkedContactName?: string | null;
 };
 
 function money(amount: number, currency = "MXN") {
@@ -215,7 +214,6 @@ export function InventoryInspector({
                 <MemberPicker members={members} value={product.assignedUserId} onChange={onAdvisorChange} label="Asesor asignado" labelClassName="text-[11px] font-medium text-field-label" emptyLabel="Todos los asesores" />
               </div>
             )}
-            {isAdmin && product.linkedContactName && <Detail label="Contacto relacionado" value={product.linkedContactName} />}
             {isAdmin && product.supplierName && <Detail label="Proveedor" value={product.supplierName} />}
             {isProperty && <Detail label="Comisión" value={money(commissionAmount, product.currency ?? "MXN")} />}
             {isAdmin && product.websiteUrl && <Detail label="Sitio web" value={product.websiteUrl} />}

@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import type { ProjectTemplateDetail, ProjectTemplateSummary } from "@/lib/project-templates";
 import { ContactPicker } from "@/components/contact-picker";
 import { partyFields } from "@/lib/party";
+import { confirmAction } from "@/components/ui/confirm";
 
 /**
  * Selector de plantilla de proyecto: punto de entrada de "Nuevo proyecto".
@@ -139,9 +140,9 @@ export function ProjectTypePicker({
   async function borrar(template: ProjectTemplateSummary) {
     const note =
       template.projectCount > 0
-        ? ` Tiene ${template.projectCount} proyecto(s); conservan los pasos con los que nacieron.`
+        ? `Tiene ${template.projectCount} proyecto(s); conservan los pasos con los que nacieron.`
         : "";
-    if (!window.confirm(`¿Borrar el proceso «${template.label}»?${note}`)) {
+    if (!(await confirmAction({ title: `¿Borrar el proceso «${template.label}»?`, description: note || undefined, confirmLabel: "Borrar proceso", tone: "danger" }))) {
       return;
     }
     setDeleting(template.id);
@@ -171,6 +172,7 @@ export function ProjectTypePicker({
   }
 
   return (
+    <>
     <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
       <div
         role="dialog"
@@ -316,19 +318,20 @@ export function ProjectTypePicker({
             </Button>
           )}
         </div>
-
-        {editing && (
-          <ProjectTemplateEditor
-            template={editing.mode === "edit" ? editing.template : null}
-            onClose={() => setEditing(null)}
-            onSaved={() => {
-              setEditing(null);
-              setError(null);
-              void load();
-            }}
-          />
-        )}
       </div>
     </div>
+    {/* Fuera del panel: el vidrio encierra a los `fixed` que tenga dentro. */}
+    {editing && (
+      <ProjectTemplateEditor
+        template={editing.mode === "edit" ? editing.template : null}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          setError(null);
+          void load();
+        }}
+      />
+    )}
+    </>
   );
 }

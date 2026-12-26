@@ -5,7 +5,7 @@ import {
   BarChart3, CheckCircle2, CircleAlert, Eye, Film, MousePointerClick, Percent,
   PlayCircle, RefreshCw, TrendingUp, Users, DollarSign,
 } from "lucide-react";
-import { KpiCard, formatCurrency, formatNumber, formatPercent } from "./kpi-card";
+import { KpiCard, formatNumber, formatPercent } from "./kpi-card";
 import { HorizontalBarChart } from "./charts";
 
 /**
@@ -20,7 +20,7 @@ import { HorizontalBarChart } from "./charts";
  * de video continuas de 2 segundos.
  */
 
-interface CampaignRow {
+export interface CampaignRow {
   id: string;
   externalId: string;
   name: string;
@@ -32,6 +32,7 @@ interface CampaignRow {
   reach: number;
   clicks: number;
   uniqueClicks: number;
+  conversations: number;
   conversions: number;
   conversionValueCents: number;
   videoViews: number;
@@ -48,6 +49,8 @@ interface CampaignRow {
 
 interface Aggregates {
   spendCents: number;
+  conversations: number;
+  costPerConversationCents: number | null;
   conversions: number;
   costPerResultCents: number | null;
   impressions: number;
@@ -67,19 +70,24 @@ interface ExplorerData {
   currency: string;
 }
 
+function formatCurrency(cents: number, currency: string): string {
+  return new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(cents / 100);
+}
+
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
 /** Suma componentes de la selección y recalcula las razones. */
 function aggregate(rows: CampaignRow[]): Aggregates {
-  let spendCents = 0, impressions = 0, reach = 0, clicks = 0, conversions = 0;
+  let spendCents = 0, impressions = 0, reach = 0, clicks = 0, conversations = 0, conversions = 0;
   let videoPlays = 0, uniqueVideoViews = 0, videoPlays2s = 0, thruplay = 0;
   for (const r of rows) {
     spendCents += r.spendCents;
     impressions += r.impressions;
     reach += r.reach;
     clicks += r.clicks;
+    conversations += r.conversations;
     conversions += r.conversions;
     videoPlays += r.videoPlays;
     uniqueVideoViews += r.uniqueVideoViews;
@@ -89,8 +97,9 @@ function aggregate(rows: CampaignRow[]): Aggregates {
   const ctr = impressions > 0 ? round2((clicks / impressions) * 100) : null;
   const frequency = reach > 0 ? round2(impressions / reach) : null;
   const costPerResultCents = conversions > 0 ? Math.round(spendCents / conversions) : null;
+  const costPerConversationCents = conversations > 0 ? Math.round(spendCents / conversations) : null;
   return {
-    spendCents, conversions, costPerResultCents, impressions, reach, frequency,
+    spendCents, conversations, costPerConversationCents, conversions, costPerResultCents, impressions, reach, frequency,
     clicks, ctr, videoPlays, uniqueVideoViews, thruplay, videoPlays2s,
   };
 }
@@ -103,10 +112,80 @@ function StatusBadge({ status }: { status: string | null }) {
   if (!status) return <span className="text-xs text-muted-foreground">—</span>;
   const active = status === "ACTIVE";
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${active ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${active ? "bg-success-tint text-success-text" : "bg-muted text-muted-foreground"}`}>
       {active ? <CheckCircle2 className="h-3 w-3" /> : <CircleAlert className="h-3 w-3" />}
       {STATUS_LABEL[status] ?? status}
     </span>
+  );
+}
+
+/** Una fila por campaña. Sin `onToggle` es solo lectura (Dashboard). */
+export function CampaignTable({ campaigns, currency, selected, onToggle }: {
+  campaigns: CampaignRow[];
+  currency: string;
+  selected?: Set<string>;
+  onToggle?: (id: string) => void;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[1450px] text-left text-sm">
+        <thead className="bg-muted/50 text-xs text-muted-foreground">
+          <tr>
+            {onToggle && <th className="px-2 py-2 font-medium"></th>}
+            <th className="px-3 py-2 font-medium">Campaña</th>
+            <th className="px-3 py-2 font-medium">Estado</th>
+            <th className="px-3 py-2 text-right font-medium">Importe</th>
+            <th className="px-3 py-2 text-right font-medium">Conversaciones</th>
+            <th className="px-3 py-2 text-right font-medium">Costo/conversación</th>
+            <th className="px-3 py-2 text-right font-medium">Resultados</th>
+            <th className="px-3 py-2 text-right font-medium">Costo/resultado</th>
+            <th className="px-3 py-2 text-right font-medium">Impresiones</th>
+            <th className="px-3 py-2 text-right font-medium">Alcance</th>
+            <th className="px-3 py-2 text-right font-medium">Frec.</th>
+            <th className="px-3 py-2 text-right font-medium">Clics</th>
+            <th className="px-3 py-2 text-right font-medium">CTR</th>
+            <th className="px-3 py-2 text-right font-medium">Reproducc.</th>
+            <th className="px-3 py-2 text-right font-medium">Espectadores</th>
+            <th className="px-3 py-2 text-right font-medium">ThruPlays</th>
+            <th className="px-3 py-2 text-right font-medium">Reproducc. 2s</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {campaigns.map((c) => {
+            const m = aggregate([c]);
+            const isSel = selected?.has(c.externalId) ?? true;
+            return (
+              <tr key={c.externalId} className={`transition-colors ${!onToggle ? "" : isSel ? "bg-primary/5" : "opacity-60"} hover:bg-muted/30`}>
+                {onToggle && (
+                  <td className="px-2 py-2">
+                    <input type="checkbox" aria-label={`Incluir ${c.name}`} checked={isSel} onChange={() => onToggle(c.externalId)} className="h-4 w-4 rounded" />
+                  </td>
+                )}
+                <td className="max-w-[220px] px-3 py-2">
+                  <div className="truncate font-medium" title={c.name}>{c.name}</div>
+                  {c.objective && <div className="truncate text-[10px] uppercase text-muted-foreground">{c.objective}</div>}
+                </td>
+                <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(c.spendCents, currency)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.conversations)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{m.costPerConversationCents != null ? formatCurrency(m.costPerConversationCents, currency) : "—"}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.conversions)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{m.costPerResultCents != null ? formatCurrency(m.costPerResultCents, currency) : "—"}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.impressions)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.reach)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{m.frequency != null ? m.frequency.toFixed(2) : "—"}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.clicks)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatPercent(m.ctr)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.videoPlays)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.uniqueVideoViews)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.thruplay)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.videoPlays2s)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -191,12 +270,12 @@ export function CampaignExplorer({ period }: { period: string }) {
       </div>
 
       {notConfigured && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+        <div className="rounded-xl border border-warning-soft bg-warning-tint p-4 text-sm text-warning-text">
           {data?.connection.message ?? "Conecta Meta Ads en Conexiones para ver tus campañas."}
         </div>
       )}
       {isError && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+        <div className="rounded-xl border border-danger-soft bg-danger-tint p-4 text-sm text-danger-text">
           {data?.connection.message ?? "Error al consultar Meta Ads."}
         </div>
       )}
@@ -221,9 +300,10 @@ export function CampaignExplorer({ period }: { period: string }) {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            <KpiCard title="Importe gastado" value={formatCurrency(agg.spendCents)} icon={<DollarSign />} subtitle={`${selectedRows.length} campaña(s)`} />
+            <KpiCard title="Importe gastado" value={formatCurrency(agg.spendCents, data?.currency ?? "MXN")} icon={<DollarSign />} subtitle={`${selectedRows.length} campaña(s)`} />
+            <KpiCard title="Conversaciones iniciadas" value={formatNumber(agg.conversations)} icon={<Users />} subtitle={agg.costPerConversationCents != null ? `${formatCurrency(agg.costPerConversationCents, data?.currency ?? "MXN")} cada una` : undefined} />
             <KpiCard title="Resultados" value={formatNumber(agg.conversions)} icon={<CheckCircle2 />} />
-            <KpiCard title="Costo por resultado" value={agg.costPerResultCents != null ? formatCurrency(agg.costPerResultCents) : "N/D"} icon={<DollarSign />} subtitle="gasto por resultado" />
+            <KpiCard title="Costo por resultado" value={agg.costPerResultCents != null ? formatCurrency(agg.costPerResultCents, data?.currency ?? "MXN") : "N/D"} icon={<DollarSign />} subtitle="gasto por resultado" />
             <KpiCard title="Impresiones" value={formatNumber(agg.impressions)} icon={<Eye />} />
             <KpiCard title="Alcance" value={formatNumber(agg.reach)} icon={<Users />} />
             <KpiCard title="Frecuencia" value={agg.frequency != null ? agg.frequency.toFixed(2) : "N/D"} icon={<TrendingUp />} subtitle="impresiones / alcance" />
@@ -246,59 +326,7 @@ export function CampaignExplorer({ period }: { period: string }) {
           {/* Tabla por campaña */}
           <div className="chart-card overflow-hidden rounded-xl border p-4">
             <h4 className="mb-3 text-sm font-semibold">Detalle por campaña</h4>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1300px] text-left text-sm">
-                <thead className="bg-muted/50 text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-2 py-2 font-medium"></th>
-                    <th className="px-3 py-2 font-medium">Campaña</th>
-                    <th className="px-3 py-2 font-medium">Estado</th>
-                    <th className="px-3 py-2 text-right font-medium">Importe</th>
-                    <th className="px-3 py-2 text-right font-medium">Resultados</th>
-                    <th className="px-3 py-2 text-right font-medium">Costo/resultado</th>
-                    <th className="px-3 py-2 text-right font-medium">Impresiones</th>
-                    <th className="px-3 py-2 text-right font-medium">Alcance</th>
-                    <th className="px-3 py-2 text-right font-medium">Frec.</th>
-                    <th className="px-3 py-2 text-right font-medium">Clics</th>
-                    <th className="px-3 py-2 text-right font-medium">CTR</th>
-                    <th className="px-3 py-2 text-right font-medium">Reproducc.</th>
-                    <th className="px-3 py-2 text-right font-medium">Espectadores</th>
-                    <th className="px-3 py-2 text-right font-medium">ThruPlays</th>
-                    <th className="px-3 py-2 text-right font-medium">Reproducc. 2s</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {campaigns.map((c) => {
-                    const m = aggregate([c]);
-                    const isSel = selected.has(c.externalId);
-                    return (
-                      <tr key={c.externalId} className={`transition-colors ${isSel ? "bg-primary/5" : "opacity-60"} hover:bg-muted/30`}>
-                        <td className="px-2 py-2">
-                          <input type="checkbox" checked={isSel} onChange={() => toggle(c.externalId)} className="h-4 w-4 rounded" />
-                        </td>
-                        <td className="max-w-[220px] px-3 py-2">
-                          <div className="truncate font-medium" title={c.name}>{c.name}</div>
-                          {c.objective && <div className="truncate text-[10px] uppercase text-muted-foreground">{c.objective}</div>}
-                        </td>
-                        <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(c.spendCents)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.conversions)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{m.costPerResultCents != null ? formatCurrency(m.costPerResultCents) : "—"}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.impressions)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.reach)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{m.frequency != null ? m.frequency.toFixed(2) : "—"}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.clicks)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatPercent(m.ctr)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.videoPlays)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.uniqueVideoViews)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.thruplay)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.videoPlays2s)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <CampaignTable campaigns={campaigns} currency={data?.currency ?? "MXN"} selected={selected} onToggle={toggle} />
             <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
               Métricas reales de Meta Ads: importe gastado, resultados, costo por resultado, impresiones, alcance, frecuencia, clics, CTR, reproducciones, espectadores, ThruPlays y reproducciones de video continuas de 2 segundos. Selecciona campañas para agregar sus métricas. El gasto es el que registra Meta; no hay presupuesto planeado.
             </p>
