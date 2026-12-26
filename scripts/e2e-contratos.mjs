@@ -133,6 +133,7 @@ try {
   const pdfText = execFileSync("pdftotext", ["-layout", "-", "-"], { input: await pdf.body(), encoding: "utf8" }).replace(/\s+/g, " ");
   const absent = expected.filter((item) => !pdfText.includes(item));
   check("el PDF trae los datos del cliente", pdf.ok() && absent.length === 0, absent);
+  {
   // ── Contratos propios en Word ──
   const run1 = (text, format = "") => `<w:r>${format}<w:t xml:space="preserve">${text}</w:t></w:r>`;
   const docx = (body) => Buffer.from(zipSync({
@@ -163,9 +164,9 @@ try {
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/contratos") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Guardar contrato" }).click();
   check("se guarda en el historial", (await saved).status() === 201);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Descargar Word" }).click()]);
+  const [wordFile] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Descargar Word" }).click()]);
   const { readFile } = await import("node:fs/promises");
-  const xml = strFromU8(unzipSync(await readFile(await download.path()))["word/document.xml"]);
+  const xml = strFromU8(unzipSync(await readFile(await wordFile.path()))["word/document.xml"]);
   check("el Word sale con el cliente y el dato propio", /Recibí de Ana López para el lote 27-B de /.test(xml.replace(/<[^>]+>/g, "")), xml.slice(-600));
   check("y conserva la letra del original", xml.includes('<w:b/></w:rPr><w:t xml:space="preserve">Ana López<'));
   for (let n = 1; n < 10; n++) await upload.setInputFiles(file(`Contrato ${n}.docx`, APARTADO)).then(() => card.getByText(`Contrato ${n}`, { exact: true }).waitFor());
@@ -185,6 +186,7 @@ try {
   await other.request.post("/api/auth/organization", { headers: { origin: BASE }, data: { name: `Otro ${run}` } });
   const foreign = await other.request.post("/api/contratos/docx", { headers: { origin: BASE }, data: { campos: {}, template: id } });
   check("otro negocio no las ve ni las descarga", (await (await other.request.get("/api/contratos/plantillas")).json()).templates.length === 0 && foreign.status() === 404, foreign.status());
+  }
 
   check("sin errores en pantalla", pageErrors.length === 0, pageErrors);
 } catch (error) {
