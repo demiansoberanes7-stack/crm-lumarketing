@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
-import webpush from "web-push";
+import { generateRequestDetails, generateVAPIDKeys } from "web-push";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -39,7 +39,7 @@ export async function pushKeys(): Promise<Keys> {
   const read = async () => (await getDb().select().from(k).where(eq(k.id, "vapid")).limit(1))[0];
   let row = await read();
   if (!row) {
-    const fresh = webpush.generateVAPIDKeys();
+    const fresh = generateVAPIDKeys();
     const secret = encryptSecret(fresh.privateKey);
     await getDb().insert(k).values({ id: "vapid", publicKey: fresh.publicKey, privateCipher: secret.cipher, privateIv: secret.iv, privateTag: secret.tag }).onConflictDoNothing();
     row = (await read())!; // otro proceso pudo ganar: vale la suya
@@ -95,7 +95,7 @@ async function pushTo(row: typeof d.$inferSelect, payload: Payload, urgent: bool
   try { subscription = JSON.parse(decryptSecret({ cipher: row.subscriptionCipher, iv: row.subscriptionIv, tag: row.subscriptionTag })); } catch { return "gone"; }
   const { publicKey, privateKey } = await pushKeys();
   const base = getEnv().APP_BASE_URL;
-  const request = webpush.generateRequestDetails(subscription, JSON.stringify(payload), {
+  const request = generateRequestDetails(subscription, JSON.stringify(payload), {
     vapidDetails: { subject: base.startsWith("https://") ? base : "https://localhost", publicKey, privateKey },
     TTL: TTL_SECONDS, urgency: urgent ? "high" : "normal",
     // Un aviso más nuevo del mismo tipo reemplaza al que no alcanzó a llegar.

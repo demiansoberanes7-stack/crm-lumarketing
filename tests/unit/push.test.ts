@@ -42,3 +42,17 @@ describe("avisos al celular", () => {
     for (const bad of ["//malo.test/x", "https://malo.test", "javascript:alert(1)", "/api/auth/sign-out", "/login", null]) expect(noticeUrl(bad), String(bad)).toBe("https://crm.test/notificaciones");
   });
 });
+
+describe("cifrado del aviso", () => {
+  it("lo que sale solo lo puede leer el dispositivo", async () => {
+    const { generateRequestDetails, generateVAPIDKeys } = await import("web-push");
+    const { createRequire } = await import("node:module");
+    const ece = createRequire(createRequire(import.meta.url).resolve("web-push"))("http_ece");
+    const ecdh = createECDH("prime256v1"); ecdh.generateKeys();
+    const auth = randomBytes(16).toString("base64url");
+    const request = generateRequestDetails({ endpoint: "https://fcm.googleapis.com/x", keys: { p256dh: ecdh.getPublicKey("base64url"), auth } }, "hola", { vapidDetails: { subject: "https://crm.test", ...generateVAPIDKeys() }, TTL: 60, topic: "a" });
+    expect(String(request.body)).not.toContain("hola");
+    expect(ece.decrypt(request.body, { version: "aes128gcm", privateKey: ecdh, authSecret: auth }).toString()).toBe("hola");
+    expect(request.headers.TTL).toBe(60);
+  });
+});
