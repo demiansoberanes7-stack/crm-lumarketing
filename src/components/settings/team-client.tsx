@@ -160,7 +160,7 @@ export function TeamClient() {
     <div className="max-w-2xl space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Crear cuenta de equipo</CardTitle>
+          <CardTitle>Agregar persona al equipo</CardTitle>
           <CardDescription>
             Sin correos ni invitaciones: comparte tú mismo la contraseña
             temporal con tu compañero (se muestra UNA sola vez).
@@ -229,7 +229,7 @@ export function TeamClient() {
             onClick={() => void create()}
           >
             <UserPlus className="h-4 w-4" />
-            {saving ? "Creando…" : "Crear cuenta"}
+            {saving ? "Creando…" : "Agregar persona"}
           </Button>
         </CardContent>
       </Card>

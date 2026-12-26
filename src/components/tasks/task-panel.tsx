@@ -83,7 +83,7 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
     finally { setBusy(false); }
   }}>
     <fieldset disabled={busy} className="space-y-3">
-      <legend className="mb-2 font-semibold">Nueva tarea</legend>
+      <legend className="mb-2 font-semibold">Agregar tarea</legend>
       <label className="block text-sm">Título<LimitedInput required limit={PDF_TEXT_LIMITS.taskTitle} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
       <label className="block text-sm">Descripción<LimitedTextarea limit={PDF_TEXT_LIMITS.taskDescription} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <ContactPicker label="Contacto (opcional)" value={party} onChange={setParty} disabled={busy} />
@@ -114,7 +114,7 @@ export function TaskForm({ projectId, members, steps = [], onSaved }: {
         <label className="block text-sm">Fin<Input type="datetime-local" value={endAt} min={startAt || undefined} onChange={(e) => setEndAt(e.target.value)} /></label>
       </div>
       {error && <p role="alert" className="text-destructive">{error}</p>}
-      <div className="flex gap-2"><Button disabled={!title.trim()} type="submit">{busy ? "Guardando…" : "Agregar tarea"}</Button></div>
+      <div className="flex gap-2"><Button disabled={!title.trim()} type="submit">{busy ? "Guardando…" : "Guardar tarea"}</Button></div>
     </fieldset>
   </form>;
 }

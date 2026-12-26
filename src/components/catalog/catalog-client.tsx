@@ -13,7 +13,6 @@ import {
   MapPin,
   Package,
   Pencil,
-  Plus,
   Ruler,
   Send,
   Trash2,
@@ -26,6 +25,7 @@ import type { CrmMember } from "@/components/member-picker";
 import { ContactAvatar } from "@/components/avatar";
 import { LoadError } from "@/components/load-error";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1006,10 +1006,7 @@ export function CatalogClient({
                 Importar
               </Button>
             )}
-            <Button size="sm" onClick={startNew}>
-              <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Agregar al inventario
-            </Button>
+            <AddButton onClick={startNew}>{mode === "propiedades" ? "Agregar propiedad" : "Agregar producto"}</AddButton>
             {onClose && <Button size="sm" variant="ghost" onClick={onClose}>Cerrar</Button>}
           </>
         }
@@ -1086,7 +1083,7 @@ export function CatalogClient({
               description={mode === "propiedades"
                 ? "Registra propiedades para comenzar a filtrar y gestionar tu cartera inmobiliaria."
                 : "Agrega productos o servicios a tu inventario. El bot los usará para armar cotizaciones y responder disponibilidad."}
-              action={<Button size="sm" onClick={startNew}>Registrar el primero</Button>}
+              action={<AddButton onClick={startNew}>{mode === "propiedades" ? "Agregar propiedad" : "Agregar producto"}</AddButton>}
             />
           )
         ) : view === "tabla" ? (

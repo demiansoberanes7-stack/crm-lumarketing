@@ -7,6 +7,7 @@ import {
   BadgeCheck, Filter, Flag, LayoutGrid, Link2, Mail, MessageSquare, MoveRight, Package, Play,
   RefreshCw, Save, Send, StickyNote, Trash2, Workflow,
 } from "lucide-react";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -443,7 +444,7 @@ export function AutomationFlowsClient() {
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <Input value={flow.name} onChange={(event) => setFlow((current) => ({ ...current, name: event.target.value }))} className="max-w-xs" aria-label="Nombre del flujo" />
-        <Button size="sm" variant="outline" onClick={newFlow}>Nuevo flujo</Button>
+        <AddButton variant="outline" onClick={newFlow}>Crear flujo</AddButton>
         <Button size="sm" variant="outline" title="Acomodar los bloques en orden de ejecución" onClick={() => { setFlow((current) => acomodar(current)); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}><LayoutGrid className="mr-1 h-4 w-4" /> Acomodar</Button>
         <Button size="sm" variant="outline" aria-pressed={flow.enabled} title={flow.enabled ? "Pausar el flujo (se aplica al guardar)" : "Activar el flujo (se aplica al guardar)"} onClick={() => setFlow((current) => ({ ...current, enabled: !current.enabled }))}>
           <span aria-hidden className={cn("h-2 w-2 rounded-full", flow.enabled ? "bg-success" : "bg-text-3")} />{flow.enabled ? "Activo" : "Pausado"}

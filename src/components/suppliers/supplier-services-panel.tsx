@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
 
@@ -149,7 +150,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
       <header className="mb-3 flex items-center justify-between gap-2">
         <h3 className="text-sm font-bold">Servicios que nos ofrece</h3>
         {loading ? <span className="text-xs text-muted-foreground">Cargando…</span>
-          : canManage && !formOpen && <Button size="sm" variant="outline" className="min-h-11 md:min-h-8" onClick={() => { resetForm(); setFormOpen(true); }}>Agregar servicio</Button>}
+          : canManage && !formOpen && <AddButton variant="outline" className="min-h-11 md:min-h-8" onClick={() => { resetForm(); setFormOpen(true); }}>Agregar servicio</AddButton>}
       </header>
 
       {!loading && services.length === 0 ? (
@@ -203,7 +204,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
           <p className="mt-2 text-xs text-text-2">La ganancia se calcula sobre el costo; el asesor solo verá el precio sugerido.</p>
           <div className="mt-3 flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={resetForm}>Cancelar</Button>
-            <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? "Guardando…" : editingId ? "Guardar" : "Agregar servicio"}</Button>
+            <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? "Guardando…" : "Guardar servicio"}</Button>
           </div>
         </div>
       )}

@@ -2,8 +2,9 @@
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
-import { FileText, Plus, Package, Archive, Trash2, RotateCcw } from "lucide-react";
+import { FileText, Package, Archive, Trash2, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { NewQuoteDialog } from "./new-quote-dialog";
 import { QuoteDetail } from "./quote-detail";
@@ -126,10 +127,7 @@ export function QuotesClient() {
               <Package className="h-4 w-4" strokeWidth={1.8} />
               Inventario
             </Button>
-            <Button size="sm" onClick={() => setShowNewQuote(true)}>
-              <Plus className="h-4 w-4" strokeWidth={1.8} />
-              Nueva cotización
-            </Button>
+            <AddButton onClick={() => setShowNewQuote(true)}>Crear cotización</AddButton>
           </>
         }
       />
@@ -178,7 +176,7 @@ export function QuotesClient() {
           ) : activeTab === "archived" ? (
             <EmptyState icon={Archive} title="Sin cotizaciones archivadas" description="Las que archives aparecerán aquí y podrás recuperarlas." />
           ) : (
-            <EmptyState icon={FileText} title="Sin cotizaciones" description="Crea una y envíala a tu cliente por WhatsApp, Instagram o Messenger." action={<Button size="sm" onClick={() => setShowNewQuote(true)}>Crear cotización</Button>} />
+            <EmptyState icon={FileText} title="Sin cotizaciones" description="Crea una y envíala a tu cliente por WhatsApp, Instagram o Messenger." action={<AddButton onClick={() => setShowNewQuote(true)}>Crear cotización</AddButton>} />
           )
         ) : (
           <ul className="space-y-2">

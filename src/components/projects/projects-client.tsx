@@ -1,8 +1,9 @@
 "use client";
 
-import { FolderKanban, Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
+import { FolderKanban, Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -182,10 +183,7 @@ export function ProjectsClient() {
         phoneActive={showArchived}
         actions={
           <>
-            <Button size="sm" onClick={() => setShowNewProject(true)}>
-              <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nuevo proyecto
-            </Button>
+            <AddButton onClick={() => setShowNewProject(true)}>Agregar proyecto</AddButton>
           </>
         }
       >
@@ -236,7 +234,7 @@ export function ProjectsClient() {
           ) : showArchived ? (
             <EmptyState icon={FolderKanban} title="Sin proyectos archivados" description="Los proyectos archivados aparecerán aquí." />
           ) : (
-            <EmptyState icon={FolderKanban} title="Sin proyectos" description="Crea el primero para dar seguimiento a un servicio: tareas, documentos, pagos y fechas en un solo lugar." action={<Button size="sm" onClick={() => setShowNewProject(true)}>Crear proyecto</Button>} />
+            <EmptyState icon={FolderKanban} title="Sin proyectos" description="Crea el primero para dar seguimiento a un servicio: tareas, documentos, pagos y fechas en un solo lugar." action={<AddButton onClick={() => setShowNewProject(true)}>Agregar proyecto</AddButton>} />
           )
         ) : (
           <div className="space-y-2">

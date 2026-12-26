@@ -2,11 +2,12 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown, MessageSquareText, MoreHorizontal, Phone, Plus } from "lucide-react";
+import { ChevronDown, MessageSquareText, MoreHorizontal, Phone } from "lucide-react";
 import type { StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { ModuleSearch } from "@/components/module-search";
 import { PhoneOptions } from "@/components/phone-options";
@@ -95,11 +96,9 @@ export function PipelineMobile({
           <h1 className="min-w-0 truncate text-[19px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
           <PhoneOptions active={stageId !== null} />
         </div>
-        <div data-phone-extra className="mt-3 flex items-center gap-2">
+        <div data-phone-extra className="mt-3 flex flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1">{selector}</div>
-          <Button className="h-10" onClick={onAdd}>
-            <Plus className="h-4 w-4" aria-hidden /> Agregar
-          </Button>
+          <AddButton onClick={onAdd}>Agregar cliente</AddButton>
           {canManage && (
             <div className="relative">
               <Button
@@ -124,7 +123,7 @@ export function PipelineMobile({
                   <div className="absolute right-0 top-full z-40 mt-2 w-52 rounded-xl border bg-card p-1 shadow-pop">
                     {[
                       { label: "Gestionar etapas", run: onManageStages },
-                      { label: "Nuevo pipeline", run: onNewPipeline },
+                      { label: "Agregar pipeline", run: onNewPipeline },
                     ].map((option) => (
                       <button
                         key={option.label}

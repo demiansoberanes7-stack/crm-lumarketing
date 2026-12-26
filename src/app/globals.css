@@ -681,6 +681,15 @@
     display: none;
   }
 
+  /* «Agregar…» es lo primero que se busca: va arriba y a todo lo ancho. */
+  [data-phone-extra] [data-add],
+  [data-add][data-phone-extra] {
+    order: -1;
+    width: 100%;
+    min-height: 44px;
+    font-size: 15px;
+  }
+
   /* Ficha en el teléfono: sus botones caben en un renglón y desaparecen al escribir. */
   .panel-actions {
     display: grid;

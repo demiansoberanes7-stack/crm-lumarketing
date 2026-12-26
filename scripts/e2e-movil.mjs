@@ -342,21 +342,21 @@ ok("el pago se guarda con lo elegido", payment.postDataJSON().metodo === "Transf
 ok("el servidor acepta el pago", (await payment.response())?.ok() === true);
 await page.locator(".sheet-overlay").waitFor({ state: "detached" });
 await options();
-await page.getByRole("button", { name: "Registrar gasto" }).click();
-await checkForm("Registrar gasto");
+await page.getByRole("button", { name: "Agregar gasto" }).click();
+await checkForm("Agregar gasto");
 await page.getByRole("button", { name: "Cancelar" }).click();
 await options();
-await page.getByRole("button", { name: "Nueva cuenta por cobrar" }).click();
+await page.getByRole("button", { name: "Agregar cuenta por cobrar" }).click();
 await checkForm("Cuenta por cobrar");
 
 for (const [name, path, open] of [
-  ["Nuevo cliente", "/contacts", /^Nuevo cliente/],
-  ["Nueva tarea", "/tareas", /^Nueva tarea/],
-  ["Nueva cotización", "/quotes", /^Nueva cotización/],
-  ["Nuevo proveedor", "/suppliers", /^Nuevo proveedor/],
-  ["Nueva sucursal", "/branches", /^Nueva sucursal/],
-  ["Nuevo proyecto", "/projects", /^Nuevo proyecto/],
-  ["Nueva oferta", "/ofertas", /^Nueva oferta/],
+  ["Agregar cliente", "/contacts", /^Agregar cliente/],
+  ["Agregar tarea", "/tareas", /^Agregar tarea/],
+  ["Crear cotización", "/quotes", /^Crear cotización/],
+  ["Agregar proveedor", "/suppliers", /^Agregar proveedor/],
+  ["Agregar sucursal", "/branches", /^Agregar sucursal/],
+  ["Agregar proyecto", "/projects", /^Agregar proyecto/],
+  ["Agregar oferta", "/ofertas", /^Agregar oferta/],
 ]) {
   await visit(path);
   await options();
@@ -418,7 +418,7 @@ const wide = await desktop.newPage();
 await wide.goto(`${BASE}/tareas`, { waitUntil: "domcontentloaded" });
 await wide.locator('aside nav a[href="/tareas"]').waitFor();
 ok("el escritorio, al revés", !(await menuShows(wide, "/quotes")) && (await menuShows(wide, "/suppliers")));
-ok("en escritorio no hay botón de opciones y todo sigue a la vista", !(await wide.locator("[data-phone-toggle]").isVisible()) && (await wide.getByRole("button", { name: "Nueva tarea" }).isVisible()));
+ok("en escritorio no hay botón de opciones y todo sigue a la vista", !(await wide.locator("[data-phone-toggle]").isVisible()) && (await wide.getByRole("button", { name: "Agregar tarea" }).isVisible()));
 await wide.goto(`${BASE}/settings/modules`, { waitUntil: "domcontentloaded" });
 const device = wide.getByLabel("Dispositivo de Proveedores");
 await wide.waitForFunction(() => document.querySelector('[aria-label="Dispositivo de Proveedores"]')?.value === "desktop");

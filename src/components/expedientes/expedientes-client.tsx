@@ -307,13 +307,13 @@ export function ExpedientesClient() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:flex-row lg:p-6">
       <aside className={cn("flex min-h-0 w-full flex-col gap-3 lg:w-64 lg:shrink-0 lg:border-r lg:pr-4", selected ? "hidden lg:flex" : "flex")}>
         <Button size="sm" data-phone-extra={showNew ? undefined : "close"} className="w-full" onClick={() => setShowNew((value) => !value)}>
-          <Plus className="mr-2 h-4 w-4" /> {showNew ? "Cancelar" : "Nuevo expediente"}
+          <Plus className="mr-2 h-4 w-4" /> {showNew ? "Cancelar" : "Agregar expediente"}
         </Button>
 
         {showNew && (
           <Card data-expediente-nuevo>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Nuevo expediente</CardTitle>
+              <CardTitle className="text-sm">Agregar expediente</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               <div className="space-y-1">
@@ -321,7 +321,7 @@ export function ExpedientesClient() {
                 <Input id="expediente-titulo" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="Ej. Cliente Lumark" />
               </div>
               <MemberPicker members={members} value={newAssignedUserId} onChange={setNewAssignedUserId} label="Responsable" emptyLabel="Sin asignar" />
-              <Button size="sm" className="w-full" disabled={!newTitle.trim()} onClick={() => void crearExpediente()}>Crear expediente</Button>
+              <Button size="sm" className="w-full" disabled={!newTitle.trim()} onClick={() => void crearExpediente()}>Guardar expediente</Button>
               {createError && <p role="alert" className="text-xs text-danger-text">{createError}</p>}
             </CardContent>
           </Card>
@@ -359,7 +359,7 @@ export function ExpedientesClient() {
           ))}
           {dossiersVisibles.length === 0 && (
             <p className="px-2 text-xs text-muted-foreground">
-              {dossiers.length === 0 ? "Todavía no hay expedientes. Crea el primero con «Nuevo expediente»." : "Ningún expediente coincide con la búsqueda."}
+              {dossiers.length === 0 ? "Todavía no hay expedientes. Crea el primero con «Agregar expediente»." : "Ningún expediente coincide con la búsqueda."}
             </p>
           )}
         </div>
@@ -391,7 +391,7 @@ export function ExpedientesClient() {
               <h1 className="text-xl font-semibold">Abre un expediente</h1>
               <p className="mt-1 text-sm text-muted-foreground">Selecciona uno en la izquierda o crea el primero.</p>
             </div>
-            <Button size="sm" onClick={() => setShowNew(true)}><Plus className="mr-2 h-4 w-4" /> Nuevo expediente</Button>
+            <Button size="sm" onClick={() => setShowNew(true)}><Plus className="mr-2 h-4 w-4" /> Agregar expediente</Button>
           </section>
         ) : (
           <section data-expediente-abierto className="space-y-4">
@@ -436,7 +436,7 @@ export function ExpedientesClient() {
                 <UploadCloud className="mr-2 h-4 w-4" /> {uploading ? "Subiendo…" : "Subir PDF"}
               </Button>
               <Button size="sm" variant="outline" data-expediente-nueva-carpeta onClick={() => setCreatingFolder(true)}>
-                <FolderPlus className="mr-2 h-4 w-4" /> Nueva carpeta
+                <FolderPlus className="mr-2 h-4 w-4" /> Agregar carpeta
               </Button>
               <input
                 ref={fileInputRef}
@@ -500,7 +500,7 @@ export function ExpedientesClient() {
                   ))}
                 </div>
               ) : (
-                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Sin carpetas aquí. Usa «Nueva carpeta» para crear una.</p>
+                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Sin carpetas aquí. Usa «Agregar carpeta».</p>
               )}
             </div>
 

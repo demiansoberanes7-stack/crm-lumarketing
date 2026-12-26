@@ -199,8 +199,8 @@ try {
   const found = must("buscador", await owner.call("/api/search?q=Paco")).results.find((r) => r.title === "Paco Importado" && r.href.includes("contact="));
   check("el buscador lleva a Prospectos", found?.href.startsWith("/prospectos?contact="), found);
   await page.goto(`${BASE}/prospectos`);
-  await page.getByRole("button", { name: "Nuevo prospecto" }).click();
-  await page.getByRole("button", { name: "Crear prospecto", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Agregar prospecto" }).click();
+  await page.getByRole("button", { name: "Guardar prospecto", exact: true }).waitFor();
   const tipoField = page.locator("#nc-tipo");
   const tipoText = await tipoField.evaluate((el) => el.value || el.textContent);
   check("el alta es de prospecto y propone el tipo Venta", /Venta|prospecto/.test(tipoText), tipoText);

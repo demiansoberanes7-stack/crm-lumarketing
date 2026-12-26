@@ -148,7 +148,7 @@ export function NewContactDialog({
       >
         <header id="nc-dialog-title" className="form-dialog-header">
           <div>
-            <h3 className="form-dialog-title">Nuevo contacto</h3>
+            <h3 className="form-dialog-title">Agregar {estado}</h3>
             <p className="mt-1 text-sm text-text-2">Registra su ficha o guárdala para completar después.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-2 text-text-2 transition hover:bg-bg-hover hover:text-text">
@@ -348,7 +348,7 @@ export function NewContactDialog({
             disabled={!listo || saving}
             onClick={() => void guardar()}
           >
-            {saving ? "Guardando…" : `Crear ${estado}`}
+            {saving ? "Guardando…" : `Guardar ${estado}`}
           </Button>
         </div>
       </div>

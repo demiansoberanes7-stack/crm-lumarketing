@@ -77,7 +77,7 @@ const next = () => press("Siguiente");
 // ── Alta con fotos desde una cuenta de miembro, con una foto que falla ──
 const titulo = "CASA EN VENTA | CAMINO VERDE, TIJUANA";
 await page.getByRole("button", { name: "Opciones" }).click();
-await page.getByRole("button", { name: "Agregar al inventario" }).click();
+await page.getByRole("button", { name: "Agregar propiedad" }).click();
 const enlace = "https://maps.app.goo.gl/jFAf4Ya7kqfA3ReH6";
 await page.route("**/api/catalog/location-from-map-url", (route) =>
   route.fulfill({ json: { location: { canonicalUrl: enlace, query: null, latitude: "32.5014766", longitude: "-116.8568329" } } }));
@@ -213,13 +213,13 @@ for (const [name, description] of Object.entries(textos)) {
   check(`«${name}» se edita con su propio texto`, visto === description, visto);
   await formulario.getByRole("button", { name: "Cancelar" }).click();
 }
-await admin.getByRole("button", { name: "Agregar al inventario" }).click();
+await admin.getByRole("button", { name: "Agregar propiedad" }).click();
 check("una propiedad nueva empieza sin texto", (await descripcion()) === "");
 await formulario.getByRole("button", { name: "Cancelar" }).click();
 
 // Mientras se guarda una propiedad nueva (con una foto lenta que al final
 // falla) se intenta pasar a otra: los datos de esa otra no deben pisar la nueva.
-await admin.getByRole("button", { name: "Agregar al inventario" }).click();
+await admin.getByRole("button", { name: "Agregar propiedad" }).click();
 await formulario.getByLabel("Colonia / fraccionamiento").fill("Colonia Tres");
 await formulario.getByLabel("Tipo de propiedad", { exact: true }).selectOption("Casa");
 await formulario.getByLabel("Precio *").fill("900000");

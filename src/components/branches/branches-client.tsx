@@ -10,7 +10,6 @@ import {
   Package,
   Pencil,
   Phone,
-  Plus,
   Trash2,
   X,
 } from "lucide-react";
@@ -20,6 +19,7 @@ import { branchMapHref, joinBranchAddress, splitBranchAddress } from "@/lib/bran
 import { isGoogleMapsUrl } from "@/lib/google-maps-location";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
@@ -160,13 +160,13 @@ function BranchDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={initial ? "Editar sucursal" : "Nueva sucursal"}
+        aria-label={initial ? "Editar sucursal" : "Agregar sucursal"}
         className="form-dialog-shell my-auto max-w-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="form-dialog-header">
           <h3 className="form-dialog-title">
-            {initial ? "Editar sucursal" : "Nueva sucursal"}
+            {initial ? "Editar sucursal" : "Agregar sucursal"}
           </h3>
           <button
             type="button"
@@ -265,7 +265,7 @@ function BranchDialog({
             Cancelar
           </Button>
           <Button onClick={() => void save()} disabled={saving || !form.name.trim()}>
-            {saving ? "Guardando…" : initial ? "Guardar cambios" : "Crear sucursal"}
+            {saving ? "Guardando…" : initial ? "Guardar cambios" : "Guardar sucursal"}
           </Button>
         </div>
       </div>
@@ -552,16 +552,7 @@ export function BranchesClient() {
         title="Sucursales"
         description="Inventario físico por sucursal, separado del stock general del catálogo."
         actions={
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditing(null);
-              setDialogOpen(true);
-            }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            Nueva sucursal
-          </Button>
+          <AddButton onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar sucursal</AddButton>
         }
       />
 
@@ -583,7 +574,7 @@ export function BranchesClient() {
                 icon={Building2}
                 title="Sin sucursales todavía"
                 description="Da de alta la primera para enlazarle productos y llevar cuántas piezas hay en cada una."
-                action={<Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>Crear sucursal</Button>}
+                action={<AddButton onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar sucursal</AddButton>}
               />
             ) : (
               branches.map((branch) => {

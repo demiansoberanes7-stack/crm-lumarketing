@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Mail, X } from "lucide-react";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NewAccountDialog } from "./new-account-dialog";
@@ -60,9 +61,7 @@ export function EmailClient() {
       <header className="flex items-center gap-2 border-b px-4 py-2.5">
         <Mail className="h-5 w-5 text-muted-foreground" />
         <span className="text-sm font-semibold tracking-tight">Correo</span>
-        <Button size="sm" className="ml-auto" onClick={() => { setEditing(undefined); setShowNewAccount(true); }}>
-          Agregar cuenta
-        </Button>
+        <AddButton className="ml-auto" onClick={() => { setEditing(undefined); setShowNewAccount(true); }}>Agregar cuenta</AddButton>
       </header>
 
       <div className="min-w-0 flex-1 space-y-3 overflow-y-auto p-4">

@@ -3,8 +3,9 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Beaker, Copy, Eye, Factory, PackagePlus, Pencil, Plus, Search, X } from "lucide-react";
+import { Beaker, Copy, Eye, Factory, Pencil, Plus, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
@@ -491,7 +492,7 @@ export function ModuloInsumosClient() {
         module="Comercial · Insumos"
         title="Insumos"
         description="Controla lo que usas para fabricar y calcula cuánto cuesta y para cuántas piezas alcanza."
-        actions={<Button size="sm" onClick={() => abrirMaterial(null)}><PackagePlus className="h-4 w-4" />Nuevo insumo</Button>}
+        actions={<AddButton onClick={() => abrirMaterial(null)}>Agregar insumo</AddButton>}
       />
 
       <div className="flex-1 overflow-auto p-4 sm:p-6">
@@ -831,8 +832,8 @@ function MaterialEditor({
   onClose: () => void;
 }) {
   return <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
-    <section role="dialog" aria-modal="true" aria-label={material ? `Editar insumo ${material.name}` : "Nuevo insumo"} className="form-dialog-shell my-auto max-w-2xl" onClick={(event) => event.stopPropagation()}>
-      <header className="form-dialog-header"><div><h2 className="form-dialog-title">{material ? "Existencia del insumo" : "Nuevo insumo"}</h2><p className="mt-1 text-sm text-muted-foreground">Los movimientos quedan en el módulo, separados del stock de productos terminados.</p></div><button type="button" aria-label="Cerrar" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-bg-hover"><X /></button></header>
+    <section role="dialog" aria-modal="true" aria-label={material ? `Editar insumo ${material.name}` : "Agregar insumo"} className="form-dialog-shell my-auto max-w-2xl" onClick={(event) => event.stopPropagation()}>
+      <header className="form-dialog-header"><div><h2 className="form-dialog-title">{material ? "Existencia del insumo" : "Agregar insumo"}</h2><p className="mt-1 text-sm text-muted-foreground">Los movimientos quedan en el módulo, separados del stock de productos terminados.</p></div><button type="button" aria-label="Cerrar" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-bg-hover"><X /></button></header>
       <div className="form-dialog-scroll"><section className="form-dialog-section grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-medium">Nombre<input className="h-11 rounded-xl border border-input bg-background px-3" value={name} onChange={(event) => onName(event.target.value)} placeholder="Fragancia" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Unidad<input className="h-11 rounded-xl border border-input bg-background px-3" value={unit} disabled={Boolean(material)} onChange={(event) => onUnit(event.target.value)} placeholder="kg, l, pza" /></label>

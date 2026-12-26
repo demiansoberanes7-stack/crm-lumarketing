@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/load-error";
 import { useEvents } from "@/components/use-events";
@@ -414,12 +415,12 @@ export function BookingsClient() {
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <span className="ml-0 text-sm font-medium text-text-2 sm:ml-2">
+          <span className="ml-1 text-sm font-bold text-foreground first-letter:uppercase sm:ml-2">
             {rangeLabel(anchor, view)}
           </span>
         </div>
 
-        <div data-phone-extra="close" className="flex flex-wrap items-center gap-1" role="group" aria-label="Vista">
+        <div data-phone-extra="close" className="flex flex-wrap items-center gap-1 max-sm:order-first" role="group" aria-label="Vista">
           {!phone && VIEWS.map((v) => (
             <Button
               key={v.id}
@@ -430,9 +431,9 @@ export function BookingsClient() {
               {v.label}
             </Button>
           ))}
-          <Button size="sm" onClick={() => setFormOpen((o) => !o)}>
-            {formOpen ? "Ocultar alta" : "Nueva actividad"}
-          </Button>
+          {formOpen
+            ? <Button size="sm" variant="outline" onClick={() => setFormOpen(false)}>Cerrar formulario</Button>
+            : <AddButton onClick={() => setFormOpen(true)}>Agregar cita</AddButton>}
         </div>
       </div>
 
@@ -445,12 +446,12 @@ export function BookingsClient() {
       )}
 
       <p data-phone-extra className="text-xs text-text-3">
-        Zona del calendario: {timezone.replace(/_/g, " ")} ·{" "}
         {slots.length > 0
-          ? `${slots.length} huecos libres en el rango`
+          ? `${slots.length} ${slots.length === 1 ? "horario libre" : "horarios libres"} para citas`
           : availFailed
-            ? "no se pudo leer la disponibilidad"
-            : "sin huecos libres en el rango"}
+            ? "No se pudo leer la disponibilidad"
+            : "Sin horarios libres para citas"}{" "}
+        · hora de {timezone.split("/").pop()!.replace(/_/g, " ")}
       </p>
 
       {error && (
@@ -483,7 +484,7 @@ export function BookingsClient() {
         className="max-md:order-first"
         value={query}
         onChange={setQuery}
-        placeholder="Buscar cita, contacto, responsable, estado o fecha…"
+        placeholder="Buscar cita, contacto o fecha…"
         resultCount={visibleBookings.length}
       />
 

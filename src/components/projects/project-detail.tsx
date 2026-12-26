@@ -240,7 +240,7 @@ export function ProjectDetail({
       </Card>
 
       {/* 4. Creador de tareas */}
-      <Card id="nueva-tarea" className="scroll-mt-4"><CardHeader><CardTitle className="text-sm">Crear tarea</CardTitle></CardHeader><CardContent><TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} /></CardContent></Card>
+      <Card id="nueva-tarea" className="scroll-mt-4"><CardHeader><CardTitle className="text-sm">Agregar tarea</CardTitle></CardHeader><CardContent><TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} /></CardContent></Card>
 
       {/* 5. Resumen de tareas */}
       <Card><CardHeader><CardTitle className="text-sm">Resumen de tareas</CardTitle></CardHeader><CardContent><div className="grid gap-2 sm:grid-cols-4">

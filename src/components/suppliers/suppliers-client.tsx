@@ -6,7 +6,6 @@ import {
   Archive,
   ArchiveRestore,
   Pencil,
-  Plus,
   Star,
   Trash2,
   X,
@@ -16,6 +15,7 @@ import type { SupplierDto } from "@/lib/types";
 import { SUPPLIER_CATEGORIES } from "@/lib/types";
 import { dialHref } from "@/lib/utils";
 import { mailtoHref, webHref } from "@/lib/safe-url";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { InlineField, patchRecord } from "@/components/ui/inline-field";
 import { Input } from "@/components/ui/input";
@@ -153,13 +153,13 @@ function SupplierDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={initial ? "Editar proveedor" : "Nuevo proveedor"}
+        aria-label={initial ? "Editar proveedor" : "Agregar proveedor"}
         className="form-dialog-shell my-auto max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="form-dialog-header">
           <div>
-            <h3 className="form-dialog-title">{initial ? "Editar proveedor" : "Nuevo proveedor"}</h3>
+            <h3 className="form-dialog-title">{initial ? "Editar proveedor" : "Agregar proveedor"}</h3>
             <p className="mt-1 text-sm text-muted-foreground">Datos de contacto, facturación y operación.</p>
           </div>
           <button type="button" aria-label="Cerrar" onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
@@ -242,7 +242,7 @@ function SupplierDialog({
         <div className="form-dialog-footer">
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button onClick={save} disabled={saving || !form.name.trim()}>
-            {saving ? "Guardando..." : initial ? "Guardar cambios" : "Crear proveedor"}
+            {saving ? "Guardando..." : initial ? "Guardar cambios" : "Guardar proveedor"}
           </Button>
         </div>
       </div>
@@ -318,10 +318,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
         module="Trabajo · Proveedores"
         title="Proveedores"
         actions={canManageSuppliers ? (
-          <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
-            <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            Nuevo proveedor
-          </Button>
+          <AddButton onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar proveedor</AddButton>
         ) : null}
       />
 
@@ -347,7 +344,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
               icon={Truck}
               title="Sin proveedores"
               description="Guarda aquí a quién le compras o contratas: datos de contacto, RFC, condiciones de pago y servicios."
-              action={canManageSuppliers ? <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar el primero</Button> : null}
+              action={canManageSuppliers ? <AddButton onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar proveedor</AddButton> : null}
             />
           )
         ) : (
