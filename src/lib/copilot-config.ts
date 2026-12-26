@@ -19,6 +19,7 @@ export const COPILOT_DATA_SOURCES = [
   { key: "expedientes", label: "Expedientes", description: "Nombres de expedientes, carpetas y metadatos de documentos; no lee archivos PDF." },
   { key: "suppliers", label: "Proveedores", description: "Proveedores, categorías y términos comerciales; no incluye credenciales." },
   { key: "branches", label: "Sucursales", description: "Sucursales, ubicaciones y datos de contacto del negocio." },
+  { key: "knowledge", label: "Documentos del negocio", description: "Archivos .md que administración cargó desde Inicio. Todo el equipo puede preguntar por ellos." },
   { key: "system_docs", label: "Guía del CRM", description: "Funcionamiento de módulos y relaciones documentadas del sistema." },
 ] as const;
 

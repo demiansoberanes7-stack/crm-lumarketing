@@ -176,6 +176,9 @@ jobs:
       # Primero este: la primera cuenta de la base es la que opera la instancia.
       - name: fichas, instancias y limpieza
         run: node scripts/e2e-fichas-instancias.mjs
+      - name: menú, insumos, sucursales, calendario y conocimiento
+        if: ${{ !cancelled() }}
+        run: node scripts/e2e-menu-modulos.mjs
       - name: entrar y contestar en la Bandeja
         if: ${{ !cancelled() }}
         run: node scripts/e2e-bandeja.mjs

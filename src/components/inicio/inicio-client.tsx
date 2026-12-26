@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { MessageCircle, Plus, Send, Trash2 } from "lucide-react";
+import { BookOpen, MessageCircle, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/load-error";
 import { cn } from "@/lib/utils";
 import { confirmAction } from "@/components/ui/confirm";
+import { KnowledgeDialog } from "@/components/inicio/knowledge-dialog";
 
 type Mode = "preguntar" | "crear" | "analizar" | "actuar";
 
@@ -35,7 +36,8 @@ type Message = { id: string; role: "user" | "assistant"; content: string; source
 /** Solo llenan el campo: nada se consulta ni se crea hasta pulsar Enviar. */
 const SUGERENCIAS = ["¿Qué tareas vencen esta semana?", "¿Qué clientes llevan más tiempo sin respuesta?", "Crear una tarea nueva"];
 
-export function InicioClient({ displayName }: { displayName: string }) {
+export function InicioClient({ displayName, canTeach = false }: { displayName: string; /** Administración: puede cargar documentos para la IA. */ canTeach?: boolean }) {
+  const [teaching, setTeaching] = useState(false);
   const [greeting, setGreeting] = useState("Hola");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -132,6 +134,7 @@ export function InicioClient({ displayName }: { displayName: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {teaching && <KnowledgeDialog onClose={() => setTeaching(false)} />}
       <header className="border-b px-4 py-3 group-data-[keyboard=true]/shell:hidden sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -147,9 +150,16 @@ export function InicioClient({ displayName }: { displayName: string }) {
               <p className="text-xs text-text-2">Tu agente para consultar, crear y analizar el negocio.</p>
             </div>
           </div>
-          <Button size="sm" onClick={() => void newConversation()}>
-            <Plus className="mr-1 h-4 w-4" /> Nueva conversación
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => void newConversation()}>
+              <Plus className="mr-1 h-4 w-4" /> Nueva conversación
+            </Button>
+            {canTeach && (
+              <Button size="sm" variant="outline" onClick={() => setTeaching(true)}>
+                <BookOpen className="mr-1 h-4 w-4" /> Conocimiento
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 

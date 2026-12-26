@@ -111,6 +111,12 @@ function decimal(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+type Usage = { name: string; pieces: number | null };
+const isLow = (material: Material) =>
+  material.currentQuantity !== null && material.minimumQuantity !== null && material.currentQuantity < material.minimumQuantity;
+const valueOf = (material: Material) =>
+  material.currentQuantity === null || material.unitPriceCents === null ? null : Math.round(material.currentQuantity * material.unitPriceCents);
+
 async function responseData<T>(response: Response): Promise<T> {
   const data = await response.json().catch(() => null) as (T & { error?: { message?: string } }) | null;
   if (!response.ok || !data) throw new Error(data?.error?.message ?? "No se pudo completar la operación.");
@@ -122,6 +128,7 @@ export function ModuloInsumosClient() {
   const [instructions, setInstructions] = useState<Instruction[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
   const [search, setSearch] = useState("");
+  const [onlyLow, setOnlyLow] = useState(false);
   const [selectedInstructionId, setSelectedInstructionId] = useState("");
   const [piecesText, setPiecesText] = useState("");
   const [projection, setProjection] = useState<Projection | null>(null);
@@ -205,8 +212,32 @@ export function ModuloInsumosClient() {
 
   const filteredMaterials = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("es-MX");
-    return materials.filter((material) => !query || material.name.toLocaleLowerCase("es-MX").includes(query));
-  }, [materials, search]);
+    // Primero lo que falta; el resto queda en orden alfabético.
+    return materials
+      .filter((material) => (!query || material.name.toLocaleLowerCase("es-MX").includes(query)) && (!onlyLow || isLow(material)))
+      .sort((a, b) => Number(isLow(b)) - Number(isLow(a)));
+  }, [materials, search, onlyLow]);
+  const summary = useMemo(() => materials.reduce((sum, material) => {
+    const value = valueOf(material);
+    return { valueCents: sum.valueCents + (value ?? 0), low: sum.low + Number(isLow(material)), unpriced: sum.unpriced + Number(value === null) };
+  }, { valueCents: 0, low: 0, unpriced: 0 }), [materials]);
+  /** En qué instructivos activos se usa cada insumo y para cuántas piezas alcanza. */
+  const usage = useMemo(() => {
+    const map = new Map<string, Usage[]>();
+    const stock = new Map(materials.map((material) => [material.id, material.currentQuantity]));
+    for (const instruction of instructions.filter((item) => item.active)) {
+      const needs = new Map<string, number>();
+      for (const line of instruction.lines) {
+        const quantity = decimal(line.quantity ?? "");
+        if (line.materialId && quantity) needs.set(line.materialId, (needs.get(line.materialId) ?? 0) + quantity * (1 + (decimal(line.wastePercent ?? "") ?? 0) / 100));
+      }
+      for (const [materialId, need] of needs) {
+        const available = stock.get(materialId);
+        map.set(materialId, [...(map.get(materialId) ?? []), { name: instruction.name, pieces: available == null ? null : Math.max(0, Math.floor(available / need)) }]);
+      }
+    }
+    return map;
+  }, [materials, instructions]);
   const activeInstructions = useMemo(() => instructions.filter((item) => item.active), [instructions]);
   const selectedInstruction = activeInstructions.find((item) => item.id === selectedInstructionId) ?? null;
   const editingLinesForUi = useMemo(() => editLines, [editLines]);
@@ -467,6 +498,13 @@ export function ModuloInsumosClient() {
         {error && <div role="alert" className="form-status--danger mb-4 rounded-xl border px-4 py-3 text-sm">{error}<button className="ml-2 underline" onClick={() => setError(null)}>Cerrar</button></div>}
         {notice && <div role="status" className="form-status--success mb-4 rounded-xl border px-4 py-3 text-sm">{notice}<button className="ml-2 underline" onClick={() => setNotice(null)}>Cerrar</button></div>}
 
+        {materials.length > 0 && (
+          <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3" data-materials-summary>
+            <Summary label="Valor en existencia" value={money(summary.valueCents)} note={summary.unpriced ? `${summary.unpriced} sin precio o existencia` : undefined} />
+            <Summary label="Por reabastecer" value={String(summary.low)} tone={summary.low ? "text-danger-text" : undefined} active={onlyLow} onClick={summary.low ? () => setOnlyLow((value) => !value) : undefined} />
+            <Summary label="Insumos" value={String(materials.length)} />
+          </div>
+        )}
         <div className="grid gap-5 xl:grid-cols-[minmax(300px,.85fr)_minmax(0,1.7fr)]">
           <section className="form-dialog-section min-w-0">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -485,43 +523,18 @@ export function ModuloInsumosClient() {
                 <EmptyState icon={Beaker} title="Aún no hay insumos registrados" description="Crea uno con su existencia inicial, o elige un producto en Instructivos para traer su receta." action={<Button size="sm" onClick={() => abrirMaterial(null)}>Crear insumo</Button>} />
               )
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[320px] text-left text-sm">
-                  <thead className="text-xs uppercase tracking-wide text-muted-foreground"><tr><th className="pb-2">Nombre</th><th className="pb-2 text-right">Cantidad de inventario</th></tr></thead>
-                  <tbody>
-                    {filteredMaterials.map((material) => {
-                      const low = material.currentQuantity !== null && material.minimumQuantity !== null && material.currentQuantity < material.minimumQuantity;
-                      return <tr key={material.id} className={`border-t ${low ? "bg-danger-tint" : ""}`}>
-                        <td className="py-3 pr-2">
-                          <button className="text-left font-semibold hover:underline" onClick={() => abrirMaterial(material)}>{material.name}</button>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                            {material.minimumQuantity === null ? <span>Mínimo sin capturar</span> : <span>Mínimo: {numberText(material.minimumQuantity)} {material.unit}</span>}
-                            {low && <Badge variant="destructive">Reabastecer</Badge>}
-                            {material.currentQuantity === null && <Badge variant="warning">Sin existencia inicial</Badge>}
-                            <span className="w-full text-[10px] text-muted-foreground">{lastUpdated(material.updatedAt)}</span>
-                            <button type="button" disabled={saving} className="text-[11px] font-semibold text-danger-text underline" onClick={() => void eliminarInsumo(material)}>Eliminar</button>
-                          </div>
-                        </td>
-                        <td className={`py-3 text-right font-semibold tabular-nums ${low ? "text-danger-text" : "text-foreground"}`}>
-                          <div className="flex items-center justify-end gap-2">
-                            <span>{material.currentQuantity === null ? "Sin capturar" : `${numberText(material.currentQuantity)} ${material.unit}`}</span>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              disabled={saving}
-                              aria-label={`Editar cantidad de inventario de ${material.name}`}
-                              onClick={() => abrirMaterial(material)}
-                            >
-                              <Pencil className="mr-1 h-3.5 w-3.5" />Editar
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>;
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="space-y-2" data-materials>
+                {filteredMaterials.map((material) => (
+                  <MaterialCard
+                    key={material.id}
+                    material={material}
+                    usedIn={usage.get(material.id) ?? []}
+                    disabled={saving}
+                    onOpen={() => abrirMaterial(material)}
+                    onDelete={() => void eliminarInsumo(material)}
+                  />
+                ))}
+              </ul>
             )}
           </section>
 
@@ -659,6 +672,62 @@ export function ModuloInsumosClient() {
         onName={setMaterialName} onUnit={setMaterialUnit} onPrice={setMaterialPrice} onMinimum={setMaterialMinimum} onQuantity={setMaterialQuantity} onSave={() => void guardarMaterial()} onClose={() => setMaterialEditing(null)}
       />}
     </div>
+  );
+}
+
+function Summary({ label, value, note, tone, active, onClick }: { label: string; value: string; note?: string; tone?: string; active?: boolean; onClick?: () => void }) {
+  const body = (
+    <>
+      <span className="block text-xs text-text-2">{label}</span>
+      <strong className={`mt-0.5 block break-words text-base tabular-nums sm:text-xl ${tone ?? ""}`}>{value}</strong>
+      {note && <span className="block text-[11px] text-text-3">{note}</span>}
+    </>
+  );
+  const style = `min-w-0 rounded-xl border bg-card p-3 text-left ${active ? "border-foreground" : ""}`;
+  return onClick
+    ? <button type="button" aria-pressed={active} onClick={onClick} className={`${style} hover:bg-accent`}>{body}</button>
+    : <div className={style}>{body}</div>;
+}
+
+/** Un insumo: se toca para corregirlo. */
+function MaterialCard({ material, usedIn, disabled, onOpen, onDelete }: { material: Material; usedIn: Usage[]; disabled: boolean; onOpen: () => void; onDelete: () => void }) {
+  const low = isLow(material);
+  const { currentQuantity: stock, minimumQuantity: minimum } = material;
+  const value = valueOf(material);
+  // La barra se llena al doble del mínimo: a la mitad, ya toca reabastecer.
+  const level = stock !== null && minimum ? Math.min(100, Math.max(0, (stock / (minimum * 2)) * 100)) : null;
+  const first = usedIn.reduce<Usage | null>((worst, item) => (item.pieces !== null && (worst?.pieces == null || item.pieces < worst.pieces) ? item : worst), null);
+  return (
+    <li className={`rounded-xl border bg-card ${low ? "border-danger-soft" : ""}`}>
+      <button type="button" onClick={onOpen} aria-label={`Editar cantidad de inventario de ${material.name}`} className="block w-full rounded-xl p-3 text-left hover:bg-accent">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 break-words text-sm font-bold">{material.name}</span>
+          <span className={`shrink-0 whitespace-nowrap text-base font-bold tabular-nums ${low ? "text-danger-text" : ""}`}>
+            {stock === null ? "Sin capturar" : `${numberText(stock, 2)} ${material.unit}`}
+          </span>
+        </span>
+        {level !== null && (
+          <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-subtle">
+            <span className={`block h-full rounded-full ${low ? "bg-danger" : "bg-success"}`} style={{ width: `${level}%` }} />
+          </span>
+        )}
+        <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-2">
+          {low && <strong className="text-danger-text">Reabastecer</strong>}
+          <span>{minimum === null ? "Sin mínimo" : `Mínimo ${numberText(minimum, 2)} ${material.unit}`}</span>
+          <span>{material.unitPriceCents === null ? "Sin precio" : `${money(material.unitPriceCents)} por ${material.unit}`}</span>
+          {value !== null && <span>Vale <strong className="text-foreground">{money(value)}</strong></span>}
+        </span>
+        <span className="mt-1 block text-xs text-text-3">
+          {usedIn.length === 0 ? "No se usa en ningún instructivo activo"
+            : first ? <>Alcanza para <strong className="text-text-2">{numberText(first.pieces, 0)}</strong> de {first.name}{usedIn.length > 1 ? ` y se usa en ${usedIn.length - 1} más` : ""}</>
+              : `Se usa en ${usedIn.map((item) => item.name).join(", ")}`}
+        </span>
+      </button>
+      <div className="flex items-center justify-between gap-2 border-t px-3 py-1">
+        <span className="text-[11px] text-text-3">{lastUpdated(material.updatedAt)}</span>
+        <Button type="button" size="sm" variant="ghost" disabled={disabled} className="text-danger-text" onClick={onDelete}>Eliminar</Button>
+      </div>
+    </li>
   );
 }
 

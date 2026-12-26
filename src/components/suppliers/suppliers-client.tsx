@@ -497,6 +497,8 @@ function SupplierDetailDialog({
         </header>
 
         {supplier.archivedAt && <p className="mb-3 inline-flex rounded-full bg-warning-tint px-2.5 py-1 text-xs font-semibold text-warning-text">Proveedor archivado</p>}
+        <SupplierServicesPanel supplierId={supplier.id} canManage={canManageServices} />
+        <h3 className="mb-3 mt-6 border-t pt-4 text-sm font-bold">Datos del proveedor</h3>
         <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2" data-supplier-record>
           <InlineField label="Nombre" value={supplier.name} required limit={255} onSave={canManageSupplier ? (name) => save({ name }) : undefined} />
           <InlineField label="Nombre comercial" value={supplier.tradeName ?? ""} limit={255} onSave={text("tradeName")} />
@@ -521,7 +523,6 @@ function SupplierDetailDialog({
           />
           <InlineField label="Notas" kind="area" className="sm:col-span-2" value={supplier.notes ?? ""} limit={4000} onSave={text("notes")} />
         </div>
-        <SupplierServicesPanel supplierId={supplier.id} canManage={canManageServices} />
         <footer className="sheet-foot mt-5 flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cerrar</Button>
         </footer>

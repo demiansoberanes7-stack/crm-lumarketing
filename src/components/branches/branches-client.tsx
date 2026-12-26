@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import type { BranchDto, BranchInventoryDto } from "@/lib/types";
 import { BRANCH_QUANTITY_MAX } from "@/lib/branch-schema";
+import { branchMapHref, joinBranchAddress, splitBranchAddress } from "@/lib/branch-address";
+import { isGoogleMapsUrl } from "@/lib/google-maps-location";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,14 +85,18 @@ function BranchDialog({
   const [form, setForm] = useState<BranchForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mapsUrl, setMapsUrl] = useState<string | null>(null);
+  const [mapsNote, setMapsNote] = useState("");
 
   useEffect(() => {
     if (!open) return;
+    setMapsUrl(splitBranchAddress(initial?.address).mapsUrl);
+    setMapsNote("");
     setForm(
       initial
         ? {
             name: initial.name,
-            address: initial.address ?? "",
+            address: splitBranchAddress(initial.address).text,
             phone: initial.phone ?? "",
             notes: initial.notes ?? "",
             active: initial.active,
@@ -102,6 +108,20 @@ function BranchDialog({
 
   if (!open) return null;
 
+  /** Guarda el enlace y, si Google dice el nombre del lugar, llena la dirección. */
+  async function applyMapsLink(url: string) {
+    setMapsUrl(url);
+    setForm((current) => (isGoogleMapsUrl(current.address) ? { ...current, address: "" } : current));
+    setMapsNote("Leyendo la dirección…");
+    const response = await fetch("/api/catalog/location-from-map-url", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }),
+    }).catch(() => null);
+    const data = response?.ok ? await response.json().catch(() => null) as { location?: { query: string | null } } | null : null;
+    const found = data?.location?.query?.trim();
+    if (found) setForm((current) => (current.address.trim() ? current : { ...current, address: found.slice(0, 300) }));
+    setMapsNote(found ? "" : "El enlace quedó guardado. Google no dio la dirección escrita: puedes escribirla arriba.");
+  }
+
   async function save() {
     if (!form.name.trim()) return;
     setSaving(true);
@@ -112,7 +132,7 @@ function BranchDialog({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         name: form.name.trim(),
-        address: form.address.trim() || null,
+        address: joinBranchAddress(form.address, mapsUrl) || null,
         phone: form.phone.trim() || null,
         notes: form.notes.trim() || null,
         active: form.active,
@@ -179,8 +199,23 @@ function BranchDialog({
             <Input
               value={form.address}
               onChange={(event) => setForm({ ...form, address: event.target.value })}
-              placeholder="Calle, número, colonia, ciudad"
+              onPaste={(event) => {
+                const pasted = event.clipboardData.getData("text").trim();
+                if (!isGoogleMapsUrl(pasted)) return;
+                event.preventDefault();
+                void applyMapsLink(pasted);
+              }}
+              onBlur={() => { if (!mapsUrl && isGoogleMapsUrl(form.address)) void applyMapsLink(form.address.trim()); }}
+              maxLength={300}
+              placeholder="Escribe la dirección o pega el enlace de Google Maps"
             />
+            {mapsUrl && (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Enlace de Google Maps guardado</a>
+                <button type="button" className="text-danger-text underline" onClick={() => { setMapsUrl(null); setMapsNote(""); }}>Quitar enlace</button>
+              </p>
+            )}
+            {mapsNote && <p role="status" className="mt-1 text-xs text-muted-foreground">{mapsNote}</p>}
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -272,9 +307,9 @@ function InventoryRow({
 
   return (
     <div className="flex flex-wrap items-center gap-3 px-3 py-3 sm:flex-nowrap">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
         <div className="flex flex-wrap items-center gap-1.5">
-          <p className="truncate text-sm font-medium">{item.name}</p>
+          <p className="break-words text-sm font-semibold">{item.name}</p>
           {!item.available && <Badge variant="warning">No disponible</Badge>}
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
@@ -573,10 +608,10 @@ export function BranchesClient() {
                           {branch.active ? "Activa" : "Inactiva"}
                         </Badge>
                       </div>
-                      {branch.address && (
+                      {splitBranchAddress(branch.address).text && (
                         <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
                           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                          {branch.address}
+                          {splitBranchAddress(branch.address).text}
                         </p>
                       )}
                       {branch.phone && (
@@ -594,6 +629,9 @@ export function BranchesClient() {
                       </div>
                     </button>
                     <div className="mt-3 flex items-center justify-end gap-1 border-t pt-2">
+                      {branchMapHref(branch.address) && (
+                        <a href={branchMapHref(branch.address)!} target="_blank" rel="noopener noreferrer" className="mr-auto inline-flex min-h-11 items-center text-xs font-semibold text-primary underline md:min-h-8">Ver en Google Maps</a>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"

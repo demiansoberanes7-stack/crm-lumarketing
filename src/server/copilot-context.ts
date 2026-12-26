@@ -3,6 +3,8 @@ import { getBusinessSettings } from "@/server/business-settings";
 import { withCombinedBathrooms } from "@/lib/catalog/bathrooms";
 import { and, asc, desc, eq, gte, isNull, ne, or, sql } from "drizzle-orm";
 import { enabledCopilotDataSources, COPILOT_DATA_SOURCES, type CopilotDataSource } from "@/lib/copilot-config";
+import { selectKnowledge } from "@/lib/copilot-knowledge";
+import { readKnowledge } from "@/server/copilot-knowledge";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { queryDashboard } from "@/server/dashboard/query";
@@ -367,6 +369,8 @@ export async function buildCopilotContext(
       .limit(30);
     return rows.map((row) => `- ${row.name} · ${row.active ? "activa" : "inactiva"}${row.address ? ` · ${row.address}` : ""}`).join("\n");
   });
+
+  await collect("knowledge", async () => selectKnowledge(await readKnowledge(organizationId), question));
 
   await collect("system_docs", async () => [
     "El CRM es un monolito Next.js con API routes, servicios de negocio del servidor y PostgreSQL/Drizzle.",
