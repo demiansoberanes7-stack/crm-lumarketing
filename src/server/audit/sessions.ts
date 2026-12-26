@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { SessionContext } from "@/lib/auth/session";
@@ -17,7 +17,12 @@ function openSessions(organizationId: string) {
   }).from(schema.session)
     .innerJoin(schema.user, eq(schema.user.id, schema.session.userId))
     .innerJoin(schema.member, scoped(schema.member.organizationId, organizationId, eq(schema.member.userId, schema.session.userId)))
-    .where(and(eq(schema.session.activeOrganizationId, organizationId), gt(schema.session.expiresAt, new Date())))
+    .where(and(gt(schema.session.expiresAt, new Date()), or(
+      eq(schema.session.activeOrganizationId, organizationId),
+      // Quien fundó el negocio abrió su sesión antes de que existiera: no trae negocio
+      // activo y entra al suyo. Si pertenece a varios no se sabe a cuál, y no se lista.
+      and(isNull(schema.session.activeOrganizationId), sql`(select count(*) from ${schema.member} m where m.user_id = ${schema.session.userId}) = 1`)
+    )))
     .orderBy(desc(schema.session.updatedAt)).limit(500);
 }
 
@@ -44,7 +49,7 @@ export async function closeSessions(actor: SessionContext, currentId: string | n
   const rows = (await openSessions(actor.organizationId)).filter((row) =>
     row.id !== currentId && canClose(actor, row) && (pick.sessionId ? row.id === pick.sessionId : row.userId === pick.userId));
   if (rows.length === 0) return 0;
-  await getDb().delete(schema.session).where(and(eq(schema.session.activeOrganizationId, actor.organizationId), inArray(schema.session.id, rows.map((row) => row.id))));
+  await getDb().delete(schema.session).where(inArray(schema.session.id, rows.map((row) => row.id)));
   await recordAudit({
     organizationId: actor.organizationId, actorUserId: actor.userId, actorRole: actor.visiting ? "soporte" : actor.role, module: AUDIT_ACCESS,
     action: "cerrar_sesion", recordId: rows[0]!.userId, recordLabel: rows[0]!.name,

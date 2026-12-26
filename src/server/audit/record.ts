@@ -58,6 +58,8 @@ export async function recordAudit(entry: AuditEntry): Promise<void> {
       detail: entry.detail?.slice(0, 255) ?? null,
       ipAddress: ip && ip !== "unknown" ? ip.slice(0, 45) : null,
       userAgent: (entry.userAgent ?? entry.headers?.get("user-agent"))?.slice(0, 512) ?? null,
+      // La hora la pone el servidor, como en las sesiones: la base puede tener otra zona.
+      createdAt: new Date(),
     });
   } catch (error) {
     console.error("[audit] no se pudo registrar", entry.module, entry.action, error instanceof Error ? error.name : typeof error);
