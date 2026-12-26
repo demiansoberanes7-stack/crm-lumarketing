@@ -5,7 +5,6 @@ import {
   Truck,
   Archive,
   ArchiveRestore,
-  Pencil,
   Star,
   Trash2,
   X,
@@ -62,54 +61,27 @@ function Stars({ rating, onChange }: { rating: number; onChange?: (r: number) =>
   );
 }
 
+const EMPTY_SUPPLIER = {
+  name: "", tradeName: "", contactName: "", phone: "", email: "", rfc: "", address: "", website: "", category: "", paymentTerms: "", rating: 0, notes: "",
+};
+
+/** Solo da de alta: lo ya guardado se corrige tocándolo en la ficha. */
 function SupplierDialog({
   open,
-  initial,
   onClose,
   onSaved,
 }: {
   open: boolean;
-  initial?: SupplierDto | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [form, setForm] = useState({
-    name: "",
-    tradeName: "",
-    contactName: "",
-    phone: "",
-    email: "",
-    rfc: "",
-    address: "",
-    website: "",
-    category: "",
-    paymentTerms: "",
-    rating: 0,
-    notes: "",
-  });
+  const [form, setForm] = useState(EMPTY_SUPPLIER);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initial) {
-      setForm({
-        name: initial.name ?? "",
-        tradeName: initial.tradeName ?? "",
-        contactName: initial.contactName ?? "",
-        phone: initial.phone ?? "",
-        email: initial.email ?? "",
-        rfc: initial.rfc ?? "",
-        address: initial.address ?? "",
-        website: initial.website ?? "",
-        category: initial.category ?? "",
-        paymentTerms: initial.paymentTerms ?? "",
-        rating: initial.rating ?? 0,
-        notes: initial.notes ?? "",
-      });
-    } else {
-      setForm({ name: "", tradeName: "", contactName: "", phone: "", email: "", rfc: "", address: "", website: "", category: "", paymentTerms: "", rating: 0, notes: "" });
-    }
-  }, [initial, open]);
+    if (open) setForm(EMPTY_SUPPLIER);
+  }, [open]);
 
   if (!open) return null;
 
@@ -117,10 +89,8 @@ function SupplierDialog({
     if (!form.name.trim()) return;
     setSaving(true);
     setSaveError(null);
-    const method = initial ? "PATCH" : "POST";
-    const url = initial ? `/api/suppliers/${initial.id}` : "/api/suppliers";
-    const res = await fetch(url, {
-      method,
+    const res = await fetch("/api/suppliers", {
+      method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         ...form,
@@ -153,13 +123,13 @@ function SupplierDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={initial ? "Editar proveedor" : "Agregar proveedor"}
+        aria-label="Agregar proveedor"
         className="form-dialog-shell my-auto max-w-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="form-dialog-header">
           <div>
-            <h3 className="form-dialog-title">{initial ? "Editar proveedor" : "Agregar proveedor"}</h3>
+            <h3 className="form-dialog-title">Agregar proveedor</h3>
             <p className="mt-1 text-sm text-muted-foreground">Datos de contacto, facturación y operación.</p>
           </div>
           <button type="button" aria-label="Cerrar" onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="h-5 w-5" /></button>
@@ -242,7 +212,7 @@ function SupplierDialog({
         <div className="form-dialog-footer">
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button onClick={save} disabled={saving || !form.name.trim()}>
-            {saving ? "Guardando..." : initial ? "Guardar cambios" : "Guardar proveedor"}
+            {saving ? "Guardando…" : "Guardar proveedor"}
           </Button>
         </div>
       </div>
@@ -255,7 +225,6 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
   const [listFailed, setListFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<SupplierDto | null>(null);
   const [viewing, setViewing] = useState<SupplierDto | null>(null);
 
   const refetch = useCallback(async () => {
@@ -318,7 +287,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
         module="Trabajo · Proveedores"
         title="Proveedores"
         actions={canManageSuppliers ? (
-          <AddButton onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar proveedor</AddButton>
+          <AddButton onClick={() => setDialogOpen(true)}>Agregar proveedor</AddButton>
         ) : null}
       />
 
@@ -327,7 +296,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
           className="mb-4"
           value={query}
           onChange={setQuery}
-          placeholder="Buscar proveedor, RFC, teléfono, categoría o estado…"
+          placeholder="Buscar proveedor, teléfono o RFC…"
           resultCount={visible.length}
         />
         {listFailed && suppliers.length === 0 ? (
@@ -344,7 +313,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
               icon={Truck}
               title="Sin proveedores"
               description="Guarda aquí a quién le compras o contratas: datos de contacto, RFC, condiciones de pago y servicios."
-              action={canManageSuppliers ? <AddButton onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar proveedor</AddButton> : null}
+              action={canManageSuppliers ? <AddButton onClick={() => setDialogOpen(true)}>Agregar proveedor</AddButton> : null}
             />
           )
         ) : (
@@ -398,15 +367,6 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`Editar ${s.name}`}
-                    title="Editar"
-                    onClick={() => { setEditing(s); setDialogOpen(true); }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
                     aria-label={`${s.archivedAt ? "Desarchivar" : "Archivar"} ${s.name}`}
                     title={s.archivedAt ? "Desarchivar" : "Archivar"}
                     onClick={() => void patch(s.id, { archived: !s.archivedAt })}
@@ -432,8 +392,7 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
 
       <SupplierDialog
         open={dialogOpen}
-        initial={editing}
-        onClose={() => { setDialogOpen(false); setEditing(null); }}
+        onClose={() => { setDialogOpen(false); }}
         onSaved={refetch}
       />
 
@@ -488,9 +447,9 @@ function SupplierDetailDialog({
         <header className="sheet-head mb-5 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{supplier.name}</h2>
-            <p className="text-sm text-muted-foreground">Ficha del proveedor</p>
+            <p className="text-sm text-muted-foreground">{canManageSupplier ? "Toca un dato para corregirlo" : "Ficha del proveedor"}</p>
           </div>
-          <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="rounded px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground">×</button>
+          <button type="button" aria-label="Cerrar ficha" onClick={onClose} className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"><X className="h-5 w-5" aria-hidden /></button>
         </header>
 
         {supplier.archivedAt && <p className="mb-3 inline-flex rounded-full bg-warning-tint px-2.5 py-1 text-xs font-semibold text-warning-text">Proveedor archivado</p>}
@@ -520,7 +479,7 @@ function SupplierDetailDialog({
           />
           <InlineField label="Notas" kind="area" className="sm:col-span-2" value={supplier.notes ?? ""} limit={4000} onSave={text("notes")} />
         </div>
-        <footer className="sheet-foot mt-5 flex justify-end gap-2">
+        <footer className="mt-5 flex justify-end gap-2 max-md:hidden">
           <Button variant="outline" onClick={onClose}>Cerrar</Button>
         </footer>
       </section>

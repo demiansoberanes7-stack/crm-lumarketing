@@ -159,12 +159,13 @@ export async function quotePdf(organizationId: string, id: string) {
   };
 
   // ─── HEADER: Company name (left) + COTIZACIÓN title (right) ───
+  const headerTop = y;
   const logoData = await tryLoadLogo(bs.logoUrl, organizationId);
   let logoHeight = 0;
   if (logoData && logoData.mime === "image/png") {
     try {
       const img = await doc.embedPng(logoData.data);
-      const scale = Math.min(250 / img.width, 70 / img.height);
+      const scale = Math.min(280 / img.width, 110 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
       page.drawImage(img, { x: MARGIN, y: y - h + 2, width: w, height: h });
@@ -175,7 +176,7 @@ export async function quotePdf(organizationId: string, id: string) {
   } else if (logoData && (logoData.mime === "image/jpeg" || logoData.mime === "image/jpg")) {
     try {
       const img = await doc.embedJpg(logoData.data);
-      const scale = Math.min(250 / img.width, 70 / img.height);
+      const scale = Math.min(280 / img.width, 110 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
       page.drawImage(img, { x: MARGIN, y: y - h + 2, width: w, height: h });
@@ -201,7 +202,7 @@ export async function quotePdf(organizationId: string, id: string) {
     const validStr = quote.validUntil.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
     drawInfo(`Vigencia: ${validStr}`, y, regular, 9, GRAY);
   }
-  y -= Math.max(24, logoHeight + 12);
+  y = Math.min(y - 24, headerTop - logoHeight - 22);
 
   // ─── TWO COLUMN: COTIZADO PARA | NOTAS ───
   const leftCol = MARGIN;

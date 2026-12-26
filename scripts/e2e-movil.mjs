@@ -55,7 +55,9 @@ const visit = async (path) => {
 /** En el teléfono los botones y filtros de cada módulo viven detrás de «Opciones». */
 const options = async (own = page) => {
   const toggle = own.locator("[data-phone-toggle]").first();
-  await toggle.waitFor();
+  // Con un solo botón no hay «Opciones»: el botón ocupa su lugar.
+  await toggle.or(own.locator("main header [data-add]").first()).first().waitFor();
+  if (!(await toggle.isVisible())) return;
   // Recién cargada, la pantalla puede ignorar el primer toque: se repite hasta que abre.
   for (let tries = 0; tries < 20 && (await toggle.getAttribute("aria-expanded")) === "false"; tries++) {
     await toggle.tap();
@@ -322,7 +324,10 @@ await guide.waitFor();
 await keyboard(400);
 await page.waitForTimeout(300);
 const typing = await boxes(sheetParts);
-ok("el formulario no cambia de lugar ni de tamaño al abrirse el teclado", JSON.stringify(still) === JSON.stringify(typing), JSON.stringify({ still, typing }));
+const frame = (parts) => JSON.stringify(parts.slice(0, 3));
+ok("el formulario no cambia de lugar ni de tamaño al abrirse el teclado", frame(still) === frame(typing), JSON.stringify({ still, typing }));
+const field = typing[3];
+ok("el campo queda hacia el centro de lo que se ve", field[0] + field[3] / 2 > 120 && field[0] + field[3] / 2 < 330, JSON.stringify(field));
 await shot("form-teclado");
 await page.keyboard.press("Enter");
 ok("«Siguiente» del teclado pasa al campo de al lado", (await guide.innerText()).includes("Método de pago"), await guide.innerText());
@@ -372,7 +377,7 @@ for (const [name, path, open] of [
 }
 await visit("/catalog");
 await options();
-await page.getByRole("button", { name: /^agregar al inventario/i }).click();
+await page.getByRole("button", { name: /^agregar propiedad/i }).first().click();
 await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
 await visit("/settings/agent");
 await walkForm("Agente IA", page.locator("[data-guided] :is(input[type=text], input:not([type]), textarea)").locator("visible=true").first());
@@ -381,6 +386,7 @@ await walkForm("Configuración del negocio", page.locator("[data-guided] input")
 
 console.log("== Solo el buscador a la vista ==");
 await api(`/api/contacts`, "POST", { name: `Cliente móvil ${run}`, phone: `5266${String(Date.now()).slice(-8)}` }).catch(() => null);
+const LONE = new Set(["/ofertas", "/suppliers", "/expedientes", "/modulo-insumos", "/volantes", "/branches", "/broadcasts"]);
 for (const [path, search] of [
   ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
   ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
@@ -388,6 +394,14 @@ for (const [path, search] of [
 ]) {
   await visit(path);
   const toggle = page.locator("main [data-phone-toggle]");
+  if (LONE.has(path)) {
+    const button = page.locator("main header button").first();
+    await button.waitFor();
+    const box = await button.boundingBox();
+    ok(`${path}: su único botón está arriba, sin «Opciones»`, !(await toggle.first().isVisible()) && box.y < 130 && box.x > 100 && box.x + box.width <= 390 && box.height >= 40, JSON.stringify(box));
+    await shot(`limpio${path.replaceAll("/", "-")}`);
+    continue;
+  }
   await toggle.first().waitFor();
   const field = page.locator('main input[placeholder^="Buscar"]').first();
   if (search) await field.waitFor();
@@ -418,7 +432,8 @@ const wide = await desktop.newPage();
 await wide.goto(`${BASE}/tareas`, { waitUntil: "domcontentloaded" });
 await wide.locator('aside nav a[href="/tareas"]').waitFor();
 ok("el escritorio, al revés", !(await menuShows(wide, "/quotes")) && (await menuShows(wide, "/suppliers")));
-ok("en escritorio no hay botón de opciones y todo sigue a la vista", !(await wide.locator("[data-phone-toggle]").isVisible()) && (await wide.getByRole("button", { name: "Agregar tarea" }).isVisible()));
+await wide.getByRole("button", { name: "Agregar tarea" }).first().waitFor();
+ok("en escritorio no hay botón de opciones y todo sigue a la vista", !(await wide.locator("[data-phone-toggle]").isVisible()) && (await wide.getByRole("button", { name: "Agregar tarea" }).first().isVisible()));
 await wide.goto(`${BASE}/settings/modules`, { waitUntil: "domcontentloaded" });
 const device = wide.getByLabel("Dispositivo de Proveedores");
 await wide.waitForFunction(() => document.querySelector('[aria-label="Dispositivo de Proveedores"]')?.value === "desktop");

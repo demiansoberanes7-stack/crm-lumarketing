@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Eye, FileText, Folder, FolderOpen, FolderPlus, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -300,16 +301,12 @@ export function ExpedientesClient() {
       <PageHeader
         module="Trabajo · Documentos"
         title="Expedientes"
-        phoneExtras
+        actions={showNew ? null : <AddButton className={selected ? "max-lg:hidden" : undefined} onClick={() => setShowNew(true)}>Agregar expediente</AddButton>}
         description="Organiza documentos por cliente, contrato y proyecto."
         className="px-3 py-3 sm:px-5 lg:px-6"
       />
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:flex-row lg:p-6">
       <aside className={cn("flex min-h-0 w-full flex-col gap-3 lg:w-64 lg:shrink-0 lg:border-r lg:pr-4", selected ? "hidden lg:flex" : "flex")}>
-        <Button size="sm" data-phone-extra={showNew ? undefined : "close"} className="w-full" onClick={() => setShowNew((value) => !value)}>
-          <Plus className="mr-2 h-4 w-4" /> {showNew ? "Cancelar" : "Agregar expediente"}
-        </Button>
-
         {showNew && (
           <Card data-expediente-nuevo>
             <CardHeader className="pb-2">
@@ -322,6 +319,7 @@ export function ExpedientesClient() {
               </div>
               <MemberPicker members={members} value={newAssignedUserId} onChange={setNewAssignedUserId} label="Responsable" emptyLabel="Sin asignar" />
               <Button size="sm" className="w-full" disabled={!newTitle.trim()} onClick={() => void crearExpediente()}>Guardar expediente</Button>
+              <Button size="sm" variant="outline" className="w-full" onClick={() => setShowNew(false)}>Cancelar</Button>
               {createError && <p role="alert" className="text-xs text-danger-text">{createError}</p>}
             </CardContent>
           </Card>

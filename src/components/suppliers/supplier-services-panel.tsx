@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
 import { AddButton } from "@/components/ui/add-button";
+import { InlineField, patchRecord } from "@/components/ui/inline-field";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
 
@@ -40,7 +41,6 @@ function money(cents: number, currency: string): string {
 export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: string; canManage: boolean }) {
   const [services, setServices] = useState<Service[]>([]);
   const [form, setForm] = useState<ServiceForm>(EMPTY_FORM);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -62,21 +62,14 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
 
   useEffect(() => { void load(); }, [load]);
 
-  function beginEdit(service: Service) {
-    setEditingId(service.id);
-    setFormOpen(true);
-    setForm({
-      title: service.title,
-      description: service.description ?? "",
-      cost: service.costCents == null ? "" : (service.costCents / 100).toFixed(2),
-      profitPercent: service.profitPercentBps == null ? "" : (service.profitPercentBps / 100).toString(),
-    });
-    setError(null);
+  /** Guarda un solo dato; si no se puede, `InlineField` conserva lo escrito y lo dice. */
+  async function saveField(service: Service, change: Record<string, unknown>) {
+    await patchRecord(`/api/suppliers/${encodeURIComponent(supplierId)}/services/${encodeURIComponent(service.id)}`, change);
+    await load();
   }
 
   function resetForm() {
     setFormOpen(false);
-    setEditingId(null);
     setForm(EMPTY_FORM);
     setError(null);
   }
@@ -91,11 +84,9 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
     setSaving(true);
     setError(null);
     const response = await fetch(
-      editingId
-        ? `/api/suppliers/${encodeURIComponent(supplierId)}/services/${encodeURIComponent(editingId)}`
-        : `/api/suppliers/${encodeURIComponent(supplierId)}/services`,
+      `/api/suppliers/${encodeURIComponent(supplierId)}/services`,
       {
-        method: editingId ? "PATCH" : "POST",
+        method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           title: form.title.trim(),
@@ -141,7 +132,6 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
       setError("No se pudo eliminar el servicio.");
       return;
     }
-    if (editingId === service.id) resetForm();
     await load();
   }
 
@@ -159,23 +149,35 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
         <ul className="space-y-2">
           {services.map((service) => (
             <li key={service.id} className={`rounded-xl border bg-card p-3 ${service.active ? "" : "opacity-60"}`}>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="min-w-0 break-words text-sm font-bold">{service.title}</p>
-                {!service.active && <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-text-2">Inactivo</span>}
-              </div>
-              {service.description && <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">{service.description}</p>}
+              {!service.active && <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-semibold text-text-2">Inactivo</span>}
+              <InlineField label={`Servicio ${service.title}`} hideLabel value={service.title} required limit={255} valueClassName="font-bold" onSave={canManage ? (title) => saveField(service, { title }) : undefined} />
+              {(canManage || service.description) && (
+                <InlineField label={`Descripción de ${service.title}`} hideLabel kind="area" value={service.description ?? ""} display={service.description || "Agregar descripción"} limit={4000} valueClassName="text-text-2" onSave={canManage ? (description) => saveField(service, { description: description || null }) : undefined} />
+              )}
               {canManage && service.costCents != null && service.profitCents != null && service.profitPercentBps != null ? (
-                <dl className="mt-3 grid grid-cols-3 gap-2 text-center tabular-nums">
-                  <Amount label="Nos cuesta" value={money(service.costCents, service.currency)} />
-                  <Amount label={`Ganamos ${(service.profitPercentBps / 100).toLocaleString("es-MX")}%`} value={money(service.profitCents, service.currency)} strong />
-                  <Amount label="Lo vendemos" value={money(service.suggestedPriceCents, service.currency)} />
-                </dl>
+                <>
+                  <div className="mt-2 grid grid-cols-2 gap-3 border-t pt-2">
+                    <InlineField label="Nos cuesta" kind="money" value={(service.costCents / 100).toFixed(2)} display={money(service.costCents, service.currency)} required onSave={async (value) => {
+                      const costCents = pesosToCents(value);
+                      if (costCents == null) throw new Error("Escribe un costo válido.");
+                      await saveField(service, { costCents });
+                    }} />
+                    <InlineField label="Ganancia (%)" value={String(service.profitPercentBps / 100)} display={`${(service.profitPercentBps / 100).toLocaleString("es-MX")}%`} required onSave={async (value) => {
+                      const percent = Number(value.replace("%", "").replace(",", "."));
+                      if (!Number.isFinite(percent) || percent < 0 || percent > 1000) throw new Error("Escribe un porcentaje entre 0 y 1000.");
+                      await saveField(service, { profitPercentBps: Math.round(percent * 100) });
+                    }} />
+                  </div>
+                  <dl className="mt-2 grid grid-cols-2 gap-2 text-center tabular-nums">
+                    <Amount label="Ganamos" value={money(service.profitCents, service.currency)} strong />
+                    <Amount label="Lo vendemos" value={money(service.suggestedPriceCents, service.currency)} />
+                  </dl>
+                </>
               ) : (
                 <p className="mt-2 text-sm">Precio sugerido <strong className="tabular-nums">{money(service.suggestedPriceCents, service.currency)}</strong></p>
               )}
               {canManage && (
                 <div className="mt-2 flex flex-wrap justify-end gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => beginEdit(service)}>Cambiar</Button>
                   <Button size="sm" variant="ghost" onClick={() => void toggleActive(service)}>{service.active ? "Desactivar" : "Activar"}</Button>
                   <Button size="sm" variant="ghost" className="text-danger-text" onClick={() => void remove(service)}>Eliminar</Button>
                 </div>
@@ -186,7 +188,7 @@ export function SupplierServicesPanel({ supplierId, canManage }: { supplierId: s
       )}
       {canManage && formOpen && (
         <div className="mt-4 rounded-lg border border-info-soft bg-info-tint p-3">
-          <h4 className="mb-2 text-xs font-semibold text-info">{editingId ? "Editar servicio" : "Agregar servicio"}</h4>
+          <h4 className="mb-2 text-xs font-semibold text-info">Agregar servicio</h4>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="space-y-1 text-xs font-medium text-brand-text">Título
               <input className={inputClass} value={form.title} maxLength={255} onChange={(event) => setForm({ ...form, title: event.target.value })} />

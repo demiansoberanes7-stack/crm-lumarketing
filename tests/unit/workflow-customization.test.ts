@@ -106,7 +106,7 @@ describe("Ajustes de operación", () => {
     const balancePdf = read("src/server/finances/balance-pdf.ts");
     expect(projectPdf).toContain("pdfHeaderRuleY(leftContentBottom, headerTop - 31, 10)");
     expect(projectPdf).toContain("y = ruleY - 24");
-    expect(projectPdf).toContain("Math.min(290 / img.width, 68 / img.height)");
+    expect(projectPdf).toContain("Math.min(300 / img.width, 110 / img.height)");
     expect(projectPdf).not.toContain("page.drawText(fit(14)");
     expect(balancePdf).toContain("pdfHeaderRuleY(leftContentBottom, headerTop - date.size - 3, 12)");
     expect(balancePdf).toContain("const company = fitLines(bold, companyName,");
@@ -115,7 +115,7 @@ describe("Ajustes de operación", () => {
   it("da más tamaño al logo de cotizaciones y mantiene separación del margen derecho", () => {
     const quotePdf = read("src/server/quotes/pdf.ts");
     expect(quotePdf).toContain("const infoRight = PAGE_W - MARGIN - 8");
-    expect(quotePdf).toContain("Math.min(250 / img.width, 70 / img.height)");
+    expect(quotePdf).toContain("Math.min(280 / img.width, 110 / img.height)");
     expect(quotePdf).not.toContain("drawCompany(y - h - 8, 14)");
   });
 

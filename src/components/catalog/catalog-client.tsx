@@ -1006,7 +1006,7 @@ export function CatalogClient({
                 Importar
               </Button>
             )}
-            <AddButton onClick={startNew}>{mode === "propiedades" ? "Agregar propiedad" : "Agregar producto"}</AddButton>
+            <AddButton onClick={startNew}>{mode === "productos" ? "Agregar producto" : "Agregar propiedad"}</AddButton>
             {onClose && <Button size="sm" variant="ghost" onClick={onClose}>Cerrar</Button>}
           </>
         }
@@ -1083,7 +1083,7 @@ export function CatalogClient({
               description={mode === "propiedades"
                 ? "Registra propiedades para comenzar a filtrar y gestionar tu cartera inmobiliaria."
                 : "Agrega productos o servicios a tu inventario. El bot los usará para armar cotizaciones y responder disponibilidad."}
-              action={<AddButton onClick={startNew}>{mode === "propiedades" ? "Agregar propiedad" : "Agregar producto"}</AddButton>}
+              action={<AddButton onClick={startNew}>{mode === "productos" ? "Agregar producto" : "Agregar propiedad"}</AddButton>}
             />
           )
         ) : view === "tabla" ? (

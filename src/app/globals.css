@@ -681,6 +681,11 @@
     display: none;
   }
 
+  /* Al escribir en Ajustes, el título y el menú dejan su espacio al campo. */
+  .app-shell:has([data-guided][data-filling]) .settings-chrome {
+    display: none;
+  }
+
   /* «Agregar…» es lo primero que se busca: va arriba y a todo lo ancho. */
   [data-phone-extra] [data-add],
   [data-add][data-phone-extra] {
@@ -1747,11 +1752,11 @@ body {
     animation-duration: 0.3s;
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
-  /* Los campos pasan por debajo de estas barras: casi sólidas para que el
-     título y los botones se lean siempre. */
+  /* Los campos pasan por debajo de estas barras: sólidas, para que no se lea
+     nada a través del título ni de los botones. */
   .sheet-overlay .sheet :is(.sheet-head, .sheet-foot) {
     border-color: var(--glass-line);
-    background: var(--glass-solid);
+    background: var(--bg);
   }
   /* Mientras se escribe, fondo sólido: lo de atrás no debe distraer. */
   .sheet-overlay[data-filling] > :is(.sheet, .sheet-frame, .form-dialog-shell) {

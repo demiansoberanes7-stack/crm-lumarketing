@@ -86,7 +86,7 @@ export function InspectorPanel({
     const reveal = () => {
       const field = document.activeElement;
       if (field && panel.contains(field) && field.matches(WRITING)) {
-        (field.closest("[data-inline-field]") ?? field).scrollIntoView({ block: "nearest" });
+        (field.closest("[data-inline-field]") ?? field).scrollIntoView({ block: "center" });
       }
     };
     const view = window.visualViewport;

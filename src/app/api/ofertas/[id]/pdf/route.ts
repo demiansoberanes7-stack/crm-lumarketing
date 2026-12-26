@@ -89,15 +89,17 @@ export const GET = withOwnRecord("offer", "Oferta no encontrada.", async (sessio
     try { logo = await pdf.embedJpg(logoData.data); } catch { /* PDF conserva su membrete textual si el logo está dañado. */ }
   }
 
+  let logoBottom = headerTop;
   const brandX = logo ? margin + 184 : margin;
   const brandWidth = logo ? 132 : 300;
   if (logo) {
-    const scale = Math.min(168 / logo.width, 66 / logo.height);
+    const scale = Math.min(168 / logo.width, 96 / logo.height);
     const logoWidth = logo.width * scale;
     const logoHeight = logo.height * scale;
+    logoBottom = headerTop + 4 - logoHeight;
     page.drawImage(logo, {
       x: margin,
-      y: headerTop - 51 + (48 - logoHeight) / 2,
+      y: headerTop + 4 - logoHeight,
       width: logoWidth,
       height: logoHeight,
     });
@@ -128,7 +130,7 @@ export const GET = withOwnRecord("offer", "Oferta no encontrada.", async (sessio
   drawRight("SEGUIMIENTO DE OFERTA", headerTop - 13, bold, 11, titleColor);
   drawRight(`Folio ${offer.code}`, headerTop - 29, bold, 9, rgb(0.31, 0.35, 0.42));
   drawRight(`Emitido ${new Date().toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}`, headerTop - 44, regular, 8, rgb(0.43, 0.47, 0.53));
-  const ruleY = Math.min(headerTop - 78, brandY - 2);
+  const ruleY = Math.min(headerTop - 78, brandY - 2, logoBottom - 10);
   page.drawLine({ start: { x: margin, y: ruleY }, end: { x: rightEdge, y: ruleY }, thickness: 0.8, color: accent });
   y = ruleY - 20;
 

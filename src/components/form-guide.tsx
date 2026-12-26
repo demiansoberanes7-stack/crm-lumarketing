@@ -7,8 +7,8 @@ import { keyboardViewport } from "@/lib/keyboard-viewport";
 /**
  * Llenar formularios en el teléfono, campo por campo.
  *
- * Al tocar un campo, el formulario se queda como está y el teclado se abre por
- * encima; solo se desplaza si el teclado va a tapar ese campo. NO se encoge:
+ * Al tocar un campo, el teclado se abre por encima y el campo se desplaza al centro
+ * de lo que queda a la vista, hasta donde el formulario lo permite. NO se encoge:
  * Safari en iOS 26 descuenta del espacio útil su barra flotante de dirección y
  * ajustarse a esa medida dejaba un hueco vacío. Como el campo ya está a la vista
  * cuando sube el teclado, Safari tampoco arrastra la pantalla para enseñarlo.
@@ -24,6 +24,8 @@ const SCOPE = ".sheet-overlay, [data-guided]";
 const TOP = 56;
 /** Entre un campo y el siguiente el foco pasa un instante por ningún lado. */
 const EXIT_DELAY = 200;
+/** Lo que tarda el teclado del iPhone en terminar de subir, con margen. */
+const SETTLE_DELAY = 450;
 
 /** Formulario al que pertenece un campo, o `null` si se escribe suelto (chat, buscadores). */
 export function guideScope(element: Element | null): HTMLElement | null {
@@ -80,10 +82,12 @@ export function FormGuide() {
   const [guide, setGuide] = useState<Guide | null>(null);
   const session = useRef<{ scope: HTMLElement; scroller: HTMLElement | null; field: HTMLElement } | null>(null);
   const exitTimer = useRef<number | undefined>(undefined);
+  const settleTimer = useRef<number | undefined>(undefined);
   /** Alto libre arriba del teclado; se recuerda para acomodar ANTES de que suba. */
   const freeHeight = useRef<number | null>(null);
 
-  const reveal = useCallback(() => {
+  /** Pone el campo al centro. Con `onlyIfHidden` respeta a quien ya acomodó la pantalla. */
+  const reveal = useCallback((onlyIfHidden = false) => {
     const active = session.current;
     if (!active?.scroller) return;
     const view = window.visualViewport;
@@ -95,18 +99,20 @@ export function FormGuide() {
     const head = active.scroller.querySelector<HTMLElement>(".sheet-head");
     const top = () => Math.max(shift + TOP, (head?.getBoundingClientRect().bottom ?? active.scroller!.getBoundingClientRect().top) + 8);
     let box = block.getBoundingClientRect();
-    if (box.top >= top() && box.bottom <= bottom) return;
+    if (onlyIfHidden && box.top >= top() && box.bottom <= bottom) return;
     // Espacio para subir también el último campo por encima del teclado. En una
     // ventana corta la hace crecer, así que solo se agrega cuando hace falta.
     if (box.bottom > bottom && active.scroller.dataset.guideRoom === undefined) {
       active.scroller.dataset.guideRoom = active.scroller.querySelector(".sheet-foot") ? "foot" : "end";
       box = block.getBoundingClientRect();
     }
-    active.scroller.scrollTop += box.top - top();
+    const spare = bottom - top() - box.height;
+    active.scroller.scrollTop += box.top - top() - Math.max(0, spare / 2);
   }, []);
 
   const exit = useCallback(() => {
     window.clearTimeout(exitTimer.current);
+    window.clearTimeout(settleTimer.current);
     const active = session.current;
     if (!active) return;
     session.current = null;
@@ -129,6 +135,9 @@ export function FormGuide() {
     if (field.matches("input")) (field as HTMLInputElement).enterKeyHint = index === stops.length - 1 ? "done" : "next";
     setGuide({ index, total: stops.length, label: labelOf(field) });
     reveal();
+    // Lo que carga o crece después (una lista, el teclado) puede esconderlo otra vez.
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => reveal(true), SETTLE_DELAY);
   }, [reveal]);
 
   const go = useCallback((step: number) => {
@@ -188,12 +197,15 @@ export function FormGuide() {
       freeHeight.current = view.height;
       reveal();
     };
+    // Escribir en un campo que quedó fuera de la vista lo trae de regreso.
+    const onInput = () => reveal(true);
     // Guardar o cerrar quita el formulario sin avisar que perdió el foco.
     const removed = new MutationObserver(() => {
       const active = session.current;
       if (active && !(active.scope.isConnected && active.field.isConnected)) exit();
     });
     removed.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("input", onInput);
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", onFocusOut);
     document.addEventListener("keydown", onKeyDown);
@@ -201,6 +213,8 @@ export function FormGuide() {
     return () => {
       removed.disconnect();
       window.clearTimeout(exitTimer.current);
+      window.clearTimeout(settleTimer.current);
+      document.removeEventListener("input", onInput);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKeyDown);

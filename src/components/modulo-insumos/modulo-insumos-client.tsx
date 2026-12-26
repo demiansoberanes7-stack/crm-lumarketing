@@ -509,8 +509,8 @@ export function ModuloInsumosClient() {
         <div className="grid gap-5 xl:grid-cols-[minmax(300px,.85fr)_minmax(0,1.7fr)]">
           <section className="form-dialog-section min-w-0">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="form-dialog-section-title">Catálogo de insumos</h2><p data-phone-extra className="mt-1 text-xs text-muted-foreground">Existencias del módulo; no son el stock de productos terminados.</p></div>
-              <span data-phone-extra className="rounded-full bg-info-tint px-3 py-1 text-xs font-semibold text-info-text">{materials.length} insumos</span>
+              <div><h2 className="form-dialog-section-title">Catálogo de insumos</h2><p className="mt-1 text-xs max-md:hidden text-muted-foreground">Existencias del módulo; no son el stock de productos terminados.</p></div>
+              <span className="max-md:hidden rounded-full bg-info-tint px-3 py-1 text-xs font-semibold text-info-text">{materials.length} insumos</span>
             </div>
             <label className="relative mb-4 block">
               <span className="sr-only">Buscar insumo por nombre</span>

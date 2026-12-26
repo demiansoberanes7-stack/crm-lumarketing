@@ -69,7 +69,9 @@ const dialog = page.getByRole("dialog", { name: /^(Agregar|Editar) propiedad$/ }
 /** En el teléfono los botones del formulario vuelven al tocar «Listo». */
 const press = async (name) => {
   const done = page.getByRole("button", { name: "Listo", exact: true });
-  if (await done.isVisible()) await done.click();
+  // Al salir de un campo la barra se quita sola un instante después.
+  if (await done.isVisible()) await done.click({ timeout: 1_000 }).catch(() => undefined);
+  await done.waitFor({ state: "detached" });
   await dialog.getByRole("button", { name, exact: true }).click();
 };
 const next = () => press("Siguiente");
@@ -77,7 +79,7 @@ const next = () => press("Siguiente");
 // ── Alta con fotos desde una cuenta de miembro, con una foto que falla ──
 const titulo = "CASA EN VENTA | CAMINO VERDE, TIJUANA";
 await page.getByRole("button", { name: "Opciones" }).click();
-await page.getByRole("button", { name: "Agregar propiedad" }).click();
+await page.getByRole("button", { name: "Agregar propiedad" }).first().click();
 const enlace = "https://maps.app.goo.gl/jFAf4Ya7kqfA3ReH6";
 await page.route("**/api/catalog/location-from-map-url", (route) =>
   route.fulfill({ json: { location: { canonicalUrl: enlace, query: null, latitude: "32.5014766", longitude: "-116.8568329" } } }));
@@ -213,13 +215,13 @@ for (const [name, description] of Object.entries(textos)) {
   check(`«${name}» se edita con su propio texto`, visto === description, visto);
   await formulario.getByRole("button", { name: "Cancelar" }).click();
 }
-await admin.getByRole("button", { name: "Agregar propiedad" }).click();
+await admin.getByRole("button", { name: "Agregar propiedad" }).first().click();
 check("una propiedad nueva empieza sin texto", (await descripcion()) === "");
 await formulario.getByRole("button", { name: "Cancelar" }).click();
 
 // Mientras se guarda una propiedad nueva (con una foto lenta que al final
 // falla) se intenta pasar a otra: los datos de esa otra no deben pisar la nueva.
-await admin.getByRole("button", { name: "Agregar propiedad" }).click();
+await admin.getByRole("button", { name: "Agregar propiedad" }).first().click();
 await formulario.getByLabel("Colonia / fraccionamiento").fill("Colonia Tres");
 await formulario.getByLabel("Tipo de propiedad", { exact: true }).selectOption("Casa");
 await formulario.getByLabel("Precio *").fill("900000");

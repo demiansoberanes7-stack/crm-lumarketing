@@ -163,7 +163,7 @@ export async function projectPdf(
         logoData.mime === "image/png"
           ? await doc.embedPng(logoData.data)
           : await doc.embedJpg(logoData.data);
-        const scale = Math.min(290 / img.width, 68 / img.height);
+        const scale = Math.min(300 / img.width, 110 / img.height);
         const width = img.width * scale;
         const height = img.height * scale;
         page.drawImage(img, {

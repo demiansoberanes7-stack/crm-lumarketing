@@ -121,7 +121,7 @@ export function SettingsNav({ owner = false, admin = false, agenda = false, glob
   return (
     <>
     {/* En el teléfono quince pestañas en una tira escondían casi todas. */}
-    <div className="border-b px-4 py-2 sm:hidden">
+    <div className="settings-chrome border-b px-4 py-2 sm:hidden">
       <select
         aria-label="Sección de Ajustes"
         value={current ?? ""}
