@@ -110,17 +110,19 @@ export function ConversationList({
   }, [onFiltersChange, sentQuery, filter, inbox, stage, advisor]);
 
   // El observador se rehace con cada página: si el final sigue a la vista
-  // (pocos renglones o pantalla alta), pide la siguiente.
+  // (pocos renglones o pantalla alta), pide la siguiente. También se rehace al
+  // terminar una lectura: si la página que viajaba se descartó (reconexión,
+  // cambio de filtro), el cursor no cambia y nadie más la volvería a pedir.
   useEffect(() => {
     const end = moreRef.current;
-    if (!end || !cursor || moreFailed) return;
+    if (!end || !cursor || moreFailed || pageLoading) return;
     const observer = new IntersectionObserver(
       (entries) => { if (entries.some((entry) => entry.isIntersecting)) onLoadMore(); },
       { root: end.parentElement, rootMargin: "400px" }
     );
     observer.observe(end);
     return () => observer.disconnect();
-  }, [cursor, moreFailed, onLoadMore]);
+  }, [cursor, moreFailed, pageLoading, onLoadMore]);
 
   const [emailUnread, setEmailUnread] = useState(0);
 

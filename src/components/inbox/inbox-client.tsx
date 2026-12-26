@@ -137,6 +137,7 @@ export function InboxClient({
   const [counts, setCounts] = useState<ConversationCountsDto | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [pageLoading, setPageLoading] = useState(false);
+  const [moreLoading, setMoreLoading] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const cursorRef = useRef<string | null>(null);
   cursorRef.current = cursor;
@@ -237,11 +238,13 @@ export function InboxClient({
     const from = cursorRef.current;
     if (!from || loadingMoreRef.current) return;
     loadingMoreRef.current = true;
+    setMoreLoading(true);
     const seq = listSeq.current;
     setMoreFailed(false);
     const res = await fetch(queryFor({ limit: String(INBOX_PAGE_SIZE), cursor: from })).catch(() => null);
     const data = res?.ok ? ((await res.json().catch(() => null)) as InboxPageResponse | null) : null;
     loadingMoreRef.current = false;
+    setMoreLoading(false);
     if (seq !== listSeq.current) return;
     if (!data) {
       setMoreFailed(true);
@@ -597,7 +600,7 @@ export function InboxClient({
           conversations={conversations}
           counts={counts}
           cursor={cursor}
-          pageLoading={pageLoading}
+          pageLoading={pageLoading || moreLoading}
           moreFailed={moreFailed}
           onLoadMore={loadMore}
           onFiltersChange={changeFilters}

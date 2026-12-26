@@ -57,6 +57,7 @@
     "test:e2e:formularios-web": "node --env-file=.env scripts/e2e-formularios-web.mjs",
     "test:e2e:buscador": "node --env-file=.env scripts/e2e-buscador-contactos.mjs",
     "test:e2e:bandeja": "node --env-file=.env scripts/e2e-bandeja.mjs",
+    "test:e2e:bandeja-paginas": "node --env-file=.env scripts/e2e-bandeja-paginas.mjs",
     "test:e2e:ux": "node scripts/e2e-ux-base.mjs",
     "test:e2e:vidrio": "node scripts/e2e-vidrio.mjs",
     "test:e2e:roles": "node --env-file=.env scripts/e2e-roles-equipo.mjs",
