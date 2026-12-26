@@ -23,6 +23,7 @@ import {
   type NewBookingDraft,
 } from "@/components/agenda/agenda-form";
 import { AgendaList } from "@/components/agenda/agenda-list";
+import { PageHeader } from "@/components/page-header";
 import { useIsPhone } from "@/components/use-is-phone";
 import { DayList, type DayListItem } from "@/components/agenda/day-list";
 import { BookingDetail } from "@/components/agenda/booking-detail";
@@ -90,7 +91,26 @@ type CalendarTask = {
   activityType?: ActivityTypeId;
 };
 
+/** Calendario con su cabecera: en el teléfono «Agregar cita» queda junto al título. */
 export function BookingsClient() {
+  const phone = useIsPhone();
+  const [formOpen, setFormOpen] = useState(false);
+  return (
+    <div className="flex h-full flex-col">
+      <PageHeader
+        module="Operación · Citas"
+        title="Calendario"
+        phoneExtras
+        actions={phone && !formOpen ? <AddButton onClick={() => setFormOpen(true)}>Agregar cita</AddButton> : undefined}
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        <BookingsBoard formOpen={formOpen} setFormOpen={setFormOpen} />
+      </div>
+    </div>
+  );
+}
+
+function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOpen: (open: boolean) => void }) {
   const phone = useIsPhone();
   const [chosenView, setView] = useState<AgendaView>("month");
   // El teléfono muestra una lista del mes: semana y día no aportan nada ahí.
@@ -115,7 +135,6 @@ export function BookingsClient() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [preset, setPreset] = useState<AgendaPreset>(null);
-  const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -435,7 +454,7 @@ export function BookingsClient() {
           ))}
           {formOpen
             ? <Button size="sm" variant="outline" onClick={() => setFormOpen(false)}>Cerrar formulario</Button>
-            : <AddButton onClick={() => setFormOpen(true)}>Agregar cita</AddButton>}
+            : !phone && <AddButton onClick={() => setFormOpen(true)}>Agregar cita</AddButton>}
         </div>
       </div>
 
@@ -522,7 +541,7 @@ export function BookingsClient() {
 
           {bookings && bookings.length === 0 && !listFailed && (
             <p className="text-sm text-text-3">
-              {phone ? "No hay citas este mes. Agrega una desde «Opciones», o" : "Este rango está vacío. Toca un día para agendar ahí, o"}{" "}
+              {phone ? "No hay citas este mes. Agrega una con el botón de arriba, o" : "Este rango está vacío. Toca un día para agendar ahí, o"}{" "}
               configura tu horario en Ajustes → Calendario para que la IA empiece
               a cerrar huecos sola.
             </p>

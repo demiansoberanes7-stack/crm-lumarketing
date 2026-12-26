@@ -5,8 +5,8 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 93 |
-| Direcciones de API | 354 |
+| Pantallas | 94 |
+| Direcciones de API | 355 |
 | Tablas declaradas en `schema.ts` | 175 |
 | Migraciones registradas | 167 (última: `0176_push`, `when` 1798700000033) |
 | Procesos de fondo | 21 |
@@ -73,6 +73,7 @@
 | `/settings/connections` | `src/app/(app)/settings/connections/page.tsx` |
 | `/settings/consents` | `src/app/(app)/settings/consents/page.tsx` |
 | `/settings/copiloto` | `src/app/(app)/settings/copiloto/page.tsx` |
+| `/settings/cuenta` | `src/app/(app)/settings/cuenta/page.tsx` |
 | `/settings/data-cleanup` | `src/app/(app)/settings/data-cleanup/page.tsx` |
 | `/settings/diagnostics` | `src/app/(app)/settings/diagnostics/page.tsx` |
 | `/settings/email` | `src/app/(app)/settings/email/page.tsx` |
@@ -451,6 +452,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/inicio/command` | POST | Sesión |
+| `/api/inicio/pendientes` | GET | Sesión |
 
 ### /api/integrations
 

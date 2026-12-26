@@ -527,7 +527,8 @@
   de Tailwind (`text-sm`, `text-xs`) que ganan por especificidad de clase.
 */
 /* Teléfono, también acostado: la misma medida que `useIsPhone`. */
-[data-phone-toggle] {
+[data-phone-toggle],
+[data-header-break] {
   display: none;
 }
 @media (min-width: 768px) and (min-height: 501px), (min-width: 768px) and (not (pointer: coarse)) {
@@ -694,7 +695,41 @@
     display: none;
   }
 
-  /* «Agregar…» es lo primero que se busca: va arriba y a todo lo ancho. */
+  /* «Agregar» es lo primero que se busca: queda junto al título, siempre a la vista. */
+  html [data-header-row] > [data-phone-extra]:has(> [data-add]) {
+    display: contents !important;
+  }
+  html:not([data-phone-options="open"]) [data-header-row] > [data-phone-extra]:has(> [data-add]) > :not([data-add]) {
+    display: none !important;
+  }
+  [data-header-row]:has(> [data-phone-extra] > [data-add]) {
+    align-items: center;
+    justify-content: flex-start;
+  }
+  [data-header-row] > [data-phone-extra] > [data-add] {
+    order: 1 !important;
+    width: auto !important;
+    min-height: 44px;
+    font-size: 14px !important;
+  }
+  [data-add-short] [data-add-rest],
+  [data-header-row] > [data-phone-extra] > [data-add] [data-add-rest] {
+    display: none;
+  }
+  [data-header-row] > [data-phone-toggle] {
+    order: 2;
+  }
+  [data-header-row] > [data-phone-extra]:has(> [data-add]) > :not([data-add]) {
+    order: 4;
+  }
+  html[data-phone-options="open"] [data-header-break] {
+    display: block;
+    order: 3;
+    flex-basis: 100%;
+    margin-top: -12px;
+  }
+
+  /* Fuera de la cabecera común sigue yendo primero y a todo lo ancho. */
   [data-phone-extra] [data-add],
   [data-add][data-phone-extra] {
     order: -1;

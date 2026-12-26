@@ -137,7 +137,7 @@ try {
   await shot("menu-oscuro");
   // El toque va sobre el nombre, no sobre el icono.
   await block.getByText("Axel Prueba").tap();
-  check("tocar el nombre abre la cuenta", await page.getByRole("link", { name: "Cambiar contraseña" }).isVisible() && await page.getByText("Tu avatar").isVisible());
+  check("tocar el nombre abre la cuenta", await page.getByRole("link", { name: "Ajustes" }).isVisible() && await page.getByText("Tu avatar").isVisible());
   await shot("menu-cuenta");
   await context.addCookies([{ name: "zorro-theme", value: "light", url: BASE }]);
 

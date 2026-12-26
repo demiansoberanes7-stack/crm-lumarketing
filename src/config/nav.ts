@@ -146,6 +146,7 @@ export const ADMIN_SETTINGS_PATHS = [
   "/settings/suppliers",
   "/settings/activity",
   "/settings/sessions",
+  "/settings/cuenta",
 ] as const;
 
 /** Módulos cuya API rechaza a un asesor: la pantalla tampoco se abre escribiendo la dirección. */
@@ -163,7 +164,8 @@ export function roleCanOpen(
   if (role === "owner") return true;
   if (within(pathname, "/agent")) return false;
   if (role !== "admin" && ADMIN_ONLY_PATHS.some((href) => within(pathname, href))) return false;
-  if (!within(pathname, "/settings") || pathname === "/settings") return true;
+  // «Mi cuenta» (la contraseña) es de cada persona, sea cual sea su rol.
+  if (!within(pathname, "/settings") || pathname === "/settings" || pathname === "/settings/cuenta") return true;
   if (role === "admin") return ADMIN_SETTINGS_PATHS.some((href) => within(pathname, href));
   // Su propio calendario de Google es de cada persona.
   if (within(pathname, "/settings/google")) return agenda;
@@ -326,6 +328,7 @@ export const SETTINGS_LABELS: Record<string, string> = {
   business: "Datos de Empresa",
   calendar: "Calendario",
   connections: "Conexiones",
+  cuenta: "Mi cuenta",
   consents: "Consentimientos",
   "data-cleanup": "Limpieza de Datos",
   security: "Seguridad",

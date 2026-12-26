@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { Check, ChevronDown } from "lucide-react";
+import { dayLabel, daysUntil } from "@/lib/inicio-pending";
 import { ContactPicker } from "@/components/contact-picker";
 import { partyFields, partyId } from "@/lib/party";
 import { Button } from "@/components/ui/button";
@@ -164,11 +166,28 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
       : task.priority === "baja"
         ? "bg-info-tint text-info"
         : "bg-subtle text-text-3";
-  return <li className={`space-y-3 rounded-md border p-3 ${archived ? "bg-subtle opacity-80" : ""}`} aria-label={`Tarea: ${task.title}`}>
-    <button type="button" className="flex w-full items-start gap-2 text-left" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${expanded ? "bg-brand text-brand-fg" : "bg-secondary text-muted-foreground"}`}>{expanded ? "−" : "+"}</span>
-      <span className={`min-w-0 flex-1 break-words font-medium ${task.estado === "terminado" ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
-    </button>
+  const done = task.estado === "terminado";
+  const summary = [
+    task.dueDate && (done ? dueDateLabel(task.dueDate) : dayLabel(daysUntil(task.dueDate, new Date())).replace(/^./, (letter) => letter.toUpperCase())),
+    showProject && task.projectName,
+    task.contactName,
+    task.assigneeName ?? "Sin asignar",
+  ].filter(Boolean).join(" · ");
+  return <li className={`rounded-2xl border bg-card p-3 shadow-xs ${archived ? "bg-subtle opacity-80" : ""}`} aria-label={`Tarea: ${task.title}`}>
+    <div className="flex items-center gap-1">
+      {!archived && <button type="button" role="checkbox" aria-checked={done} aria-label={done ? `Volver a abrir «${task.title}»` : `Terminar «${task.title}»`} disabled={busy} onClick={() => void save({ estado: done ? "pendiente" : "terminado" })} className="-my-2 -ml-2 grid h-11 w-11 shrink-0 place-items-center disabled:opacity-50">
+        <span className={`grid h-6 w-6 place-items-center rounded-md border-2 ${done ? "border-brand bg-brand text-brand-fg" : "border-border-strong text-transparent"}`}><Check className="h-4 w-4" strokeWidth={3} aria-hidden /></span>
+      </button>}
+      <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <span className="min-w-0 flex-1">
+          <span className={`block break-words text-[15px] font-semibold ${done ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
+          <span className={`block text-[13px] ${overdue ? "text-danger-text" : "text-text-2"}`}>{summary}</span>
+        </span>
+        {task.priority === "alta" && !done && <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${priorityTone}`}>Alta</span>}
+        <ChevronDown className={`h-4 w-4 shrink-0 text-text-3 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+    </div>
+    <div className={expanded || archived || error || deleting ? "mt-3 space-y-3" : "hidden"}>
     {archived && <Badge variant="secondary">Archivada</Badge>}
     {expanded && <div className="space-y-4 border-t pt-3">
       {showProject && (task.projectId
@@ -249,5 +268,6 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
     </div>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {deleting && <div className="flex flex-wrap items-center gap-2 text-sm"><span>¿Eliminar esta tarea?</span><Button size="sm" variant="destructive" disabled={busy} onClick={() => void save()}>Confirmar eliminación</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setDeleting(false)}>Cancelar</Button></div>}
+    </div>
   </li>;
 }

@@ -15,8 +15,9 @@ import { cn } from "@/lib/utils";
  * en un solo sitio. `children` recibe la fila extra que algunas pantallas
  * necesitan (pestañas, filtros), para no volver a duplicar el borde.
  *
- * En el teléfono las acciones se guardan detrás de «Opciones» (`PhoneOptions`).
- * Si la pantalla solo tiene un botón, ese botón ocupa su lugar.
+ * En el teléfono el botón de agregar queda junto al título y las demás acciones
+ * se guardan detrás de «Opciones» (`PhoneOptions`). Si la pantalla solo tiene un
+ * botón, ese botón ocupa su lugar.
  */
 export function PageHeader({
   module,
@@ -52,7 +53,7 @@ export function PageHeader({
         className
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div data-header-row className="flex flex-wrap items-start justify-between gap-3">
         <div className={cn("min-w-0", stowed ? "max-sm:flex-1 max-sm:self-center" : "max-sm:w-full")}>
           {/* En escritorio el grupo ya se lee en el menú y en la ruta de arriba. */}
           {module ? <p data-phone-extra={stowed ? "" : undefined} className="kicker mb-1 lg:hidden">{module}</p> : null}
@@ -72,6 +73,7 @@ export function PageHeader({
           ) : null}
         </div>
         {stowed && !lone ? <PhoneOptions active={phoneActive} /> : null}
+        {stowed && !lone ? <span data-header-break aria-hidden /> : null}
         {actions ? <div data-phone-extra={stowed && !lone ? "close" : undefined} className={cn("flex min-w-0 flex-wrap items-center gap-2 sm:w-auto", lone ? "max-md:[&>button]:h-11 max-md:[&>button]:text-sm" : "w-full")}>{actions}</div> : null}
       </div>
       {children}
