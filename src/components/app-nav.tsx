@@ -317,6 +317,7 @@ export function AppNav({
 
   return (
     <aside
+      id="menu-principal"
       ref={asideRef}
       // Móvil: cajón que se desliza desde la izquierda (siempre montado, así
       // la transición corre en ambos sentidos). Escritorio: columna con

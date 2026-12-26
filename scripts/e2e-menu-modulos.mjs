@@ -194,6 +194,28 @@ try {
   await guest.getByRole("button", { name: "Nueva conversación" }).waitFor();
   check("ni le aparece el botón", (await guest.getByRole("button", { name: "Conocimiento" }).count()) === 0);
   await team.close();
+  console.log("== Menú con el dedo ==");
+  await page.goto("/suppliers");
+  await page.getByText("Luis Proveedor").first().waitFor();
+  await page.waitForTimeout(800);
+  const touch = await context.newCDPSession(page);
+  const swipe = async (from, to, y = 520, dy = 0) => {
+    const at = (x, top) => [{ x, y: top }];
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from, y) });
+    for (let i = 1; i <= 8; i += 1) { await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + ((to - from) * i) / 8, y + (dy * i) / 8) }); await page.waitForTimeout(30); }
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(450);
+  };
+  const opened = () => page.locator("#menu-principal").evaluate((node) => node.getBoundingClientRect().left === 0 && getComputedStyle(node).visibility === "visible");
+  await swipe(100, 130, 520, 200);
+  check("bajar por la lista no abre el menú", !(await opened()));
+  await swipe(8, 260);
+  check("el borde se queda para «volver» del iPhone", !(await opened()));
+  await swipe(90, 320);
+  check("deslizar a la derecha abre el menú", await opened());
+  await shot("menu-deslizado");
+  await swipe(280, 60);
+  check("deslizar a la izquierda lo guarda", !(await opened()));
   check("sin errores de JavaScript", errors.length === 0, errors);
 } catch (error) {
   failures += 1;
