@@ -1,5 +1,8 @@
 # Deuda técnica — Zorro Tech
 
+> **Documento histórico.** Lo vigente está en el [manual del sistema](MANUAL.md), la
+> [referencia técnica](REFERENCIA.md) y [bugs y estado](BUGS.md).
+
 > Inventario de código muerto, funcionalidad no operativa y bugs detectados durante la auditoría
 > sobre el commit base `5ce91e2`. Cada hallazgo está referenciado a `archivo:línea`.
 > Este documento se actualiza en cada fase del proyecto.

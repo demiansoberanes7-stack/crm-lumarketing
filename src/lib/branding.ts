@@ -192,8 +192,9 @@ export function resolveAccentSet(
     if (!isValidHex(accentHex)) return ACCENT_PRESETS[DEFAULT_BRANDING.accent.toLowerCase()]!.set;
 
     let base = hexToRgb(accentHex.toLowerCase());
-    // contraste con blanco = (1.05) / (L + 0.05); exigir ≥ 3
-    while (1.05 / (luminance(base) + 0.05) < 3 && luminance(base) > 0.005) {
+    // contraste con blanco = (1.05) / (L + 0.05); 4.5 es lo que pide un texto
+    // normal: con 3, un gris de marca dejaba los botones como si estuvieran apagados.
+    while (1.05 / (luminance(base) + 0.05) < 4.5 && luminance(base) > 0.005) {
       base = mix(base, BLACK, 0.12);
     }
     return {

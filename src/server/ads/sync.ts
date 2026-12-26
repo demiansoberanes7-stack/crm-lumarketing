@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { getIntegration } from "@/server/integrations";
 import { fetchMetaCampaignInsights, type MetaCredentials } from "@/server/ads/meta-insights";
+import { describeSyncError, setSyncError } from "@/server/ads/sync-status";
 
 /**
  * Sincroniza las insights diarias de las campañas de Meta Ads hacia
@@ -22,11 +23,19 @@ export async function syncMetaAdsInsights(
   const integration = await getIntegration(organizationId, "meta_ads");
   const credentials = (integration?.credentials ?? {}) as MetaCredentials;
   if (!credentials.accessToken || !credentials.adAccountId) {
+    setSyncError(organizationId, null);
     return { ok: false, reason: "not_configured" };
   }
 
-  const result = await fetchMetaCampaignInsights(credentials, options);
+  const result = await fetchMetaCampaignInsights(credentials, options).catch(() => ({
+    ok: false as const,
+    status: 0,
+    detail: "No se pudo contactar a Meta. El CRM volverá a intentarlo solo.",
+  }));
   if (!result.ok) {
+    const message = describeSyncError(result.detail, credentials.accessToken);
+    setSyncError(organizationId, message);
+    console.warn(`[ads] Meta rechazó la lectura de ${organizationId} (${result.status}): ${message}`);
     return { ok: false, reason: "meta_error", detail: result.detail, status: result.status };
   }
 
@@ -109,6 +118,7 @@ export async function syncMetaAdsInsights(
     upserted += 1;
   }
 
+  setSyncError(organizationId, null);
   return { ok: true, upserted };
 }
 

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { requireSession } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { getBusinessSettings } from "@/server/business-settings";
+import { canManageTeam } from "@/lib/auth/team-roles";
 import { InicioClient } from "@/components/inicio/inicio-client";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function InicioPage() {
   ]);
   return (
     <InicioClient
+      canTeach={canManageTeam(session.role)}
       displayName={settings.companyName || org?.name || "Zorro Tech"}
     />
   );

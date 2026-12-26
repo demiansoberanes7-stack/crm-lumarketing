@@ -45,7 +45,7 @@ describe("Ajustes de operación", () => {
     const source = read("src/components/bookings/bookings-client.tsx");
     expect(source).toContain('response.headers.get("x-correlation-id")');
     expect(source).toContain("${endpoint} respondió ${response.status}");
-    expect(source).toContain("Configuración → Diagnósticos");
+    expect(source).toContain("Ajustes → Diagnóstico");
   });
 
   it("expone detalles de respuesta para las tres listas reportadas", () => {
@@ -106,7 +106,7 @@ describe("Ajustes de operación", () => {
     const balancePdf = read("src/server/finances/balance-pdf.ts");
     expect(projectPdf).toContain("pdfHeaderRuleY(leftContentBottom, headerTop - 31, 10)");
     expect(projectPdf).toContain("y = ruleY - 24");
-    expect(projectPdf).toContain("Math.min(290 / img.width, 68 / img.height)");
+    expect(projectPdf).toContain("Math.min(300 / img.width, 110 / img.height)");
     expect(projectPdf).not.toContain("page.drawText(fit(14)");
     expect(balancePdf).toContain("pdfHeaderRuleY(leftContentBottom, headerTop - date.size - 3, 12)");
     expect(balancePdf).toContain("const company = fitLines(bold, companyName,");
@@ -115,7 +115,7 @@ describe("Ajustes de operación", () => {
   it("da más tamaño al logo de cotizaciones y mantiene separación del margen derecho", () => {
     const quotePdf = read("src/server/quotes/pdf.ts");
     expect(quotePdf).toContain("const infoRight = PAGE_W - MARGIN - 8");
-    expect(quotePdf).toContain("Math.min(250 / img.width, 70 / img.height)");
+    expect(quotePdf).toContain("Math.min(280 / img.width, 110 / img.height)");
     expect(quotePdf).not.toContain("drawCompany(y - h - 8, 14)");
   });
 
@@ -153,7 +153,7 @@ describe("Ajustes de operación", () => {
     const route = read("src/app/api/settings/consents/route.ts");
     const schemaGuard = read("src/server/consents/schema.ts");
     expect(navigation).toContain('label: "Consentimientos"');
-    expect(navigation).toContain("sm:whitespace-normal");
+    expect(navigation).toContain("break-words");
     expect(route).toContain(".where(scoped(schema.contact.organizationId, session.organizationId))");
     expect(route).toContain("await ensureConsentSchema()");
     expect(schemaGuard).toContain("CREATE TABLE IF NOT EXISTS contact_consent_event");
@@ -185,7 +185,7 @@ describe("Ajustes de operación", () => {
   it("muestra el propietario en lugar del código dentro de Información de una propiedad", () => {
     const inspector = read("src/components/catalog/inventory-inspector.tsx");
     expect(inspector).toContain('const owner = value(product, ["propietario", "dueño", "dueno", "owner"]);');
-    expect(inspector).toContain('<Detail label="Propietario" value={owner} />');
+    expect(inspector).toContain('<InlineField label="Propietario"');
     expect(inspector).toContain('<Detail label="Código" value={code(product)} />');
     expect(inspector).toContain('"propietario", "dueño", "dueno", "owner"');
   });

@@ -10,6 +10,7 @@ describe("preferencias de módulos", () => {
       labels: { "/pipeline": "Seguimiento" },
       hideSectionLabels: false,
       roleVisibility: {},
+      devices: {},
     };
     const items = navSectionsFor({ agenda: true }, prefs).flatMap((section) => section.items);
     expect(items.some((item) => item.href === "/catalog")).toBe(false);
@@ -34,6 +35,7 @@ describe("preferencias de módulos", () => {
       labels: {},
       hideSectionLabels: true,
       roleVisibility: {},
+      devices: {},
     });
     expect(sections.some((section) => section.items.some((item) => item.href === "/catalog"))).toBe(true);
     expect(sections.every((section) => section.label === null)).toBe(true);
@@ -78,6 +80,17 @@ describe("preferencias de módulos", () => {
     expect(rutas("owner")).toContain("/catalog");
     expect(rutas("member")).toContain("/settings");
     expect(navSectionsFor({ agenda: true }, prefs).flatMap((s) => s.items).some((i) => i.href === "/catalog")).toBe(true);
+  });
+
+  it("guarda en qué dispositivo sale cada módulo sin quitarlo del menú del otro", () => {
+    const prefs = normalizeNavPreferences({
+      devices: { "/catalog": "mobile", "/lab": "desktop", "/settings": "mobile", "/invalid": "mobile", "/quotes": "tableta" },
+    });
+    expect(prefs.devices).toEqual({ "/catalog": "mobile", "/lab": "desktop" });
+    const items = navItemsFor({ agenda: true }, prefs);
+    expect(items.find((item) => item.href === "/catalog")?.device).toBe("mobile");
+    expect(items.find((item) => item.href === "/quotes")?.device).toBeUndefined();
+    expect(normalizeNavPreferences({}).devices).toEqual({});
   });
 
   it("solo habilita al asesor las pestañas de configuración activadas por el propietario", () => {

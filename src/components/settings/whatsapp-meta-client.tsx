@@ -101,7 +101,7 @@ export function WhatsappMetaClient() {
   return <div className="mx-auto max-w-3xl space-y-5">
     <header>
       <p className="kicker">CONEXIONES · WHATSAPP</p>
-      <h1 className="mt-1 text-xl font-semibold">WhatsApp · Meta</h1>
+      <h2 className="mt-1 text-xl font-semibold">WhatsApp · Meta</h2>
       <p className="mt-1 max-w-2xl text-sm text-text-2">Conecta WhatsApp Business Platform (Cloud API) directamente con Meta. El token se valida antes de guardarse y se conserva cifrado en el CRM.</p>
     </header>
 

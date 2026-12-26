@@ -1,13 +1,15 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { request } from "@/components/catalog/flyer-editor-shell";
 import { FlyerPreview } from "@/components/catalog/flyer-preview";
 import { FreeFlyerEditor, freeFlyerPhotoUrl } from "@/components/flyers/free-flyer-editor";
 import { LoadError } from "@/components/load-error";
 import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { FREE_FLYER_NAME_MAX, type SavedFreeFlyer } from "@/lib/flyer/free";
 import { freeArt } from "@/lib/flyer/layout";
@@ -52,17 +54,12 @@ export function FreeFlyersClient() {
 
   return <div className="flex h-full flex-col">
     <PageHeader module="Comercial · Publicidad" title="Volantes" description="Diseña volantes de cualquier tema con tus textos, colores y foto. El QR abre el WhatsApp que escribas."
-      actions={<Button onClick={() => setEditing("new")}><Plus className="mr-1 h-4 w-4" />Nuevo volante</Button>} />
+      actions={<AddButton onClick={() => setEditing("new")}>Crear volante</AddButton>} />
     <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
       {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
       {failed ? <LoadError message="No se pudieron cargar los volantes." detail="Reintenta para ver los que tienes guardados." onRetry={() => void load()} />
         : flyers === null ? <p className="text-sm text-muted-foreground">Cargando volantes…</p>
-        : flyers.length === 0 ? <div className="flex flex-col items-center gap-2 rounded-xl border p-10 text-center">
-          <Megaphone className="h-8 w-8 text-muted-foreground" />
-          <p className="text-sm font-medium">Aún no hay volantes</p>
-          <p className="text-xs text-muted-foreground">Los de propiedades se crean desde Inventario, en Descargar.</p>
-          <Button size="sm" onClick={() => setEditing("new")}>Crear volante</Button>
-        </div> : <>
+        : flyers.length === 0 ? <EmptyState icon={Megaphone} title="Aún no hay volantes" description="Los de propiedades se crean desde Inventario, en Descargar." action={<AddButton onClick={() => setEditing("new")}>Crear volante</AddButton>} /> : <>
           <ModuleSearch value={query} onChange={setQuery} placeholder="Buscar por nombre, título o contacto…" resultCount={filtered.length} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filtered.map((flyer) => <article key={flyer.id} data-volante-id={flyer.id} className="overflow-hidden rounded-xl border bg-card">

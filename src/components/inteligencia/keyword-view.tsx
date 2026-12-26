@@ -134,7 +134,7 @@ function MonitorButton({
   if (already) {
     return (
       <span
-        className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"
+        className="inline-flex items-center gap-1 rounded-full border border-success-soft bg-success-tint px-2 py-0.5 text-[11px] font-medium text-success-text"
         title="Ya está en tu catálogo de monitoreo"
       >
         <Check className="h-3 w-3" /> Monitoreando

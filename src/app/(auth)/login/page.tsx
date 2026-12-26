@@ -1,4 +1,5 @@
 import { getSignupState } from "@/server/auth/registration";
+import { legalStatus } from "@/server/legal";
 import { LoginForm, type SignupOffer } from "./login-form";
 
 export const dynamic = "force-dynamic";
@@ -16,5 +17,7 @@ export default async function LoginPage() {
       : "initial"
     : "closed";
 
-  return <LoginForm signup={signup} />;
+  const { published } = await legalStatus();
+
+  return <LoginForm signup={signup} legal={published} />;
 }

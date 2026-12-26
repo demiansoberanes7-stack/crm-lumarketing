@@ -1,5 +1,8 @@
 # DOCUMENTACION COMPLETA DEL SISTEMA Zorro Tech
 
+> **Documento histórico.** Lo vigente está en el [manual del sistema](MANUAL.md), la
+> [referencia técnica](REFERENCIA.md) y [bugs y estado](BUGS.md).
+
 ---
 
 **Version:** 1.8.0  
@@ -1178,6 +1181,18 @@ Fotos reales por producto, en disco y no en la BD. Detalle completo en
   (§6.26 de `docs/deuda-tecnica.md`), asi que `product_image` existe en `lumark-prod` con dueno
   `lumark_app` y las tres columnas `quote_item.image_*` tambien estan. `863cbd0` en `main` ya
   despliego el codigo que las lee. Queda pendiente la pasada en navegador con sesion (#183).
+
+## Landing publica del inventario (`/inventario/{negocio}`)
+
+- Pagina sin sesion con el logo de Datos de Empresa y el inventario de **un** negocio; cada
+  ficha tiene su propio enlace (`/inventario/{negocio}/{id}`). `{negocio}` es `organization.slug`.
+- Apagada por defecto. Se enciende en Inventario > Compartir inventario (propietario o
+  administrador); apagada responde 404, igual que un negocio que no existe. El estado vive en
+  `organization.metadata.inventoryLanding`, sin migracion.
+- Salen articulos `available` que no esten vendidos, rentados, retirados ni en borrador, segun el
+  tipo de inventario de Ajustes. `toLandingItem` (`src/lib/inventory-landing.ts`) es una lista
+  cerrada: un dato nuevo de la ficha no se publica hasta agregarlo ahi.
+- `PATCH /api/catalog/landing` `{enabled}`. Prueba: `pnpm test:e2e:inventario-landing`.
 
 ## Costos de produccion (receta por producto; migracion 0090)
 

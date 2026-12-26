@@ -311,7 +311,7 @@ export function AdvisorPortalsClient() {
         ) : (
           <div className="grid h-28 w-28 place-items-center rounded-lg border border-dashed bg-subtle px-2 text-center text-xs text-text-3">Sin fotografía cargada</div>
         )}
-        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void upload("photo", file); }} className="block w-full text-xs" />
+        <input aria-label="Subir fotografía" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void upload("photo", file); }} className="block w-full text-xs" />
         {portal.photoPath && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => updatePortal({ photoPath: null, photoUrl: null })}>Quitar foto de esta web</Button>}
       </div>
       <div className="space-y-2 text-sm">
@@ -321,7 +321,7 @@ export function AdvisorPortalsClient() {
         ) : (
           <div className="grid h-20 w-40 place-items-center rounded-lg border border-dashed bg-subtle text-xs text-text-3">Sin logotipo cargado</div>
         )}
-        <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void upload("logo", file); }} className="block w-full text-xs" />
+        <input aria-label="Subir logotipo" type="file" accept="image/jpeg,image/png" disabled={busy} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void upload("logo", file); }} className="block w-full text-xs" />
         {portal.logoPath && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => updatePortal({ logoPath: null, logoUrl: null })}>Quitar logotipo de esta web</Button>}
       </div>
       <div className="space-y-1 sm:col-span-2"><Label htmlFor="bio">Breve biografía</Label><Textarea id="bio" rows={3} value={portal.bio ?? ""} onChange={(event) => updatePortal({ bio: event.target.value })} /></div>

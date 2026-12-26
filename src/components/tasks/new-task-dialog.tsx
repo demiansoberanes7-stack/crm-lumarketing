@@ -66,11 +66,11 @@ export function NewTaskDialog({
     <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={onClose}>
       <form
         onSubmit={(event) => void submit(event)}
-        aria-label="Nueva tarea"
+        aria-label="Agregar tarea"
         className="sheet my-auto max-h-[85dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-xl border bg-card p-5 shadow-pop"
         onClick={(event) => event.stopPropagation()}
       >
-        <h3 className="sheet-head font-semibold">Nueva tarea</h3>
+        <h3 className="sheet-head font-semibold">Agregar tarea</h3>
 
         <label className="block text-sm">
           Proyecto
@@ -127,7 +127,7 @@ export function NewTaskDialog({
         {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
         <div className="sheet-foot flex justify-end gap-2 border-t pt-3">
           <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button>
-          <Button type="submit" disabled={!title.trim() || saving}>{saving ? "Guardando…" : "Crear tarea"}</Button>
+          <Button type="submit" disabled={!title.trim() || saving}>{saving ? "Guardando…" : "Guardar tarea"}</Button>
         </div>
       </form>
     </div>

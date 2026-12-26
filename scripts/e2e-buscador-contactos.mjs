@@ -28,7 +28,7 @@ const browser = await chromium.launch(
   process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}
 );
 async function user(email, signUp) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   context.setDefaultTimeout(15_000);
   const call = async (path, method = "GET", data) => {
     const response = await context.request.fetch(`${BASE}${path}`, { method, data, headers: { origin: BASE } });
@@ -172,8 +172,8 @@ try {
 
   console.log("Tareas y proyectos");
   await page.goto(`${BASE}/tareas`);
-  await page.getByRole("button", { name: "Nueva tarea" }).click();
-  dialog = page.getByRole("form", { name: "Nueva tarea" });
+  await page.getByRole("button", { name: "Agregar tarea" }).click();
+  dialog = page.getByRole("form", { name: "Agregar tarea" });
   await dialog.getByLabel("Título").fill("Pedir muestras");
   field = picker(dialog, "Contacto (opcional)");
   await field.input.fill("pinturas");
@@ -181,7 +181,7 @@ try {
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   check("con flechas y Enter se elige sin mandar el formulario", (await field.input.inputValue()) === "Pinturas Anáhuac" && await dialog.isVisible());
-  await dialog.getByRole("button", { name: "Crear tarea" }).click();
+  await dialog.getByRole("button", { name: "Guardar tarea" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.getByRole("button", { name: /Pedir muestras/ }).click();
   await page.getByText("Pinturas Anáhuac").waitFor();
@@ -198,13 +198,13 @@ try {
   await page.getByText("Proveedor: Pinturas Anáhuac").waitFor({ timeout: 60_000 });
   check("el proyecto muestra a su proveedor", true);
   await page.goto(`${BASE}/projects`);
-  await page.getByRole("button", { name: "Nuevo Proyecto" }).click();
+  await page.getByRole("button", { name: "Agregar proyecto" }).click();
   await page.getByRole("combobox", { name: "Contacto (opcional)", exact: true }).waitFor();
   check("un proyecto nuevo usa el mismo buscador", true);
 
   console.log("Calendario");
   await page.goto(`${BASE}/bookings`);
-  await page.getByRole("button", { name: "Nueva actividad" }).click();
+  await page.getByRole("button", { name: "Agregar cita" }).click();
   field = picker(page, "Contacto asociado");
   await quickAdd(page, field, { typed: "Alianza Vidrios", kind: "Proveedor" });
   check("desde el calendario se agrega un proveedor", (await field.input.inputValue()) === "Alianza Vidrios");
@@ -212,7 +212,7 @@ try {
   const { slots } = must("huecos", await owner.call(`/api/calendar/availability?from=${new Date().toISOString().slice(0, 10)}&to=${new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10)}`));
   await page.locator("#cita-day").fill(slots.at(-1).dayIso);
   await page.locator("#cita-start").fill(slots.at(-1).time);
-  await page.getByRole("button", { name: "Crear cita" }).click();
+  await page.getByRole("button", { name: "Guardar cita" }).click();
   let booking;
   for (let i = 0; i < 40 && !booking; i++) {
     booking = must("citas", await owner.call("/api/bookings")).bookings[0];
@@ -233,7 +233,7 @@ try {
     check(`${path} despliega nombres al escribir`, true);
     return target;
   };
-  await reaches("/ofertas", "Nueva oferta", "Cliente o prospecto");
+  await reaches("/ofertas", "Agregar oferta", "Cliente o prospecto");
   await reaches("/quotes", /nueva cotizaci/i, "Contacto asociado");
   field = await reaches("/contratos", null, "Cliente");
   await field.option(/Ana María/).click();
@@ -252,7 +252,7 @@ try {
     && must("suyos", await marta.call("/api/rentas/contratos")).contracts.length === 1);
   const martaPage = await marta.context.newPage();
   await martaPage.goto(`${BASE}/tareas`);
-  await martaPage.getByRole("button", { name: "Nueva tarea" }).click();
+  await martaPage.getByRole("button", { name: "Agregar tarea" }).click();
   field = picker(martaPage, "Contacto (opcional)");
   await field.input.fill("Nadie Nuevo");
   await martaPage.getByText("Nadie se llama").waitFor();
@@ -262,11 +262,12 @@ try {
   check("borrar al proveedor conserva sus créditos con su nombre", must("créditos", await owner.call("/api/rentas/contratos")).contracts.some((c) => c.tenantName === "Pinturas Anáhuac" && c.supplierId === null));
 
   console.log("Celular");
-  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const phone = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const mobile = await phone.newPage();
   mobile.on("pageerror", (error) => errors.push(error.message));
   await mobile.goto(`${BASE}/tareas`);
-  await mobile.getByRole("button", { name: "Nueva tarea" }).tap();
+  await mobile.getByRole("button", { name: "Opciones" }).tap();
+  await mobile.getByRole("button", { name: "Agregar tarea" }).tap();
   field = picker(mobile, "Contacto (opcional)");
   await field.input.fill("ana");
   await field.option(/Anabel/).waitFor();

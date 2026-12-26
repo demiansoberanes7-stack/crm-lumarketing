@@ -169,12 +169,12 @@ export function NewQuoteDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={initial ? "Editar cotización" : "Nueva cotización"}
+        aria-label={initial ? "Editar cotización" : "Crear cotización"}
         className="form-dialog-shell my-auto max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="form-dialog-header">
-          <h3 className="form-dialog-title">{initial ? "Editar cotización" : "Nueva cotización"}</h3>
+          <h3 className="form-dialog-title">{initial ? "Editar cotización" : "Crear cotización"}</h3>
           <Button variant="ghost" size="sm" onClick={onClose} aria-label="Cerrar">
             <X className="h-4 w-4" />
           </Button>
@@ -281,7 +281,7 @@ export function NewQuoteDialog({
               ))}
             </div>
             <Button variant="outline" size="sm" className="mt-2" onClick={addItem}>
-              + Agregar item
+              + Agregar concepto
             </Button>
           </div>
 
@@ -391,7 +391,7 @@ export function NewQuoteDialog({
               disabled={saving || items.every((it) => !it.name.trim() || it.unitPrice <= 0)}
               onClick={() => void handleSave()}
             >
-              {saving ? "Guardando…" : "Crear cotización"}
+              {saving ? "Guardando…" : "Guardar cotización"}
             </Button>
           </div>
       </div>

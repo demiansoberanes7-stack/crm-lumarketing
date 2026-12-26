@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Eye, FileText, Folder, FolderOpen, FolderPlus, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
 import { formatMoneyCents } from "@/lib/money";
 import { BalanceCard } from "./balance-card";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Documento = {
   id: string;
@@ -216,7 +218,7 @@ export function ExpedientesClient() {
   }
 
   async function eliminarDocumento(doc: Documento) {
-    if (!confirm(`¿Eliminar «${doc.name}»?`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar «${doc.name}»?`, description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar documento", tone: "danger" }))) return;
     const response = await fetch(`/api/expedientes/documentos/${doc.id}`, { method: "DELETE" }).catch(() => null);
     if (!response?.ok) {
       setUploadError("No se pudo eliminar el documento.");
@@ -226,7 +228,7 @@ export function ExpedientesClient() {
   }
 
   async function eliminarCarpeta(folder: ExpedienteFolder) {
-    if (!selected || !confirm(`¿Eliminar la carpeta «${folder.name}»? Sus documentos se moverán a la carpeta padre.`)) return;
+    if (!selected || !(await confirmAction({ title: `¿Eliminar la carpeta «${folder.name}»?`, description: "Sus documentos se moverán a la carpeta que la contiene.", confirmLabel: "Eliminar carpeta", tone: "danger" }))) return;
     const params = new URLSearchParams({ scope: selected.scope, ownerId: selected.ownerId, folderId: folder.id });
     const response = await fetch(`/api/expedientes/carpetas?${params}`, { method: "DELETE" }).catch(() => null);
     if (!response?.ok) {
@@ -260,7 +262,7 @@ export function ExpedientesClient() {
   }
 
   async function eliminarExpediente(id: string) {
-    if (!confirm("¿Eliminar este expediente y sus documentos?")) return;
+    if (!(await confirmAction({ title: "¿Eliminar este expediente y sus documentos?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar expediente", tone: "danger" }))) return;
     const res = await fetch(`/api/expedientes/${id}`, { method: "DELETE" }).catch(() => null);
     if (!res?.ok) {
       const data = await res?.json().catch(() => null) as { error?: { message?: string } } | null;
@@ -299,19 +301,16 @@ export function ExpedientesClient() {
       <PageHeader
         module="Trabajo · Documentos"
         title="Expedientes"
+        actions={showNew ? null : <AddButton className={selected ? "max-lg:hidden" : undefined} onClick={() => setShowNew(true)}>Agregar expediente</AddButton>}
         description="Organiza documentos por cliente, contrato y proyecto."
         className="px-3 py-3 sm:px-5 lg:px-6"
       />
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:flex-row lg:p-6">
       <aside className={cn("flex min-h-0 w-full flex-col gap-3 lg:w-64 lg:shrink-0 lg:border-r lg:pr-4", selected ? "hidden lg:flex" : "flex")}>
-        <Button size="sm" className="w-full" onClick={() => setShowNew((value) => !value)}>
-          <Plus className="mr-2 h-4 w-4" /> {showNew ? "Cancelar" : "Nuevo expediente"}
-        </Button>
-
         {showNew && (
           <Card data-expediente-nuevo>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Nuevo expediente</CardTitle>
+              <CardTitle className="text-sm">Agregar expediente</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               <div className="space-y-1">
@@ -319,7 +318,8 @@ export function ExpedientesClient() {
                 <Input id="expediente-titulo" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="Ej. Cliente Lumark" />
               </div>
               <MemberPicker members={members} value={newAssignedUserId} onChange={setNewAssignedUserId} label="Responsable" emptyLabel="Sin asignar" />
-              <Button size="sm" className="w-full" disabled={!newTitle.trim()} onClick={() => void crearExpediente()}>Crear expediente</Button>
+              <Button size="sm" className="w-full" disabled={!newTitle.trim()} onClick={() => void crearExpediente()}>Guardar expediente</Button>
+              <Button size="sm" variant="outline" className="w-full" onClick={() => setShowNew(false)}>Cancelar</Button>
               {createError && <p role="alert" className="text-xs text-danger-text">{createError}</p>}
             </CardContent>
           </Card>
@@ -357,7 +357,7 @@ export function ExpedientesClient() {
           ))}
           {dossiersVisibles.length === 0 && (
             <p className="px-2 text-xs text-muted-foreground">
-              {dossiers.length === 0 ? "Todavía no hay expedientes. Crea el primero arriba." : "Ningún expediente coincide con la búsqueda."}
+              {dossiers.length === 0 ? "Todavía no hay expedientes. Crea el primero con «Agregar expediente»." : "Ningún expediente coincide con la búsqueda."}
             </p>
           )}
         </div>
@@ -389,7 +389,7 @@ export function ExpedientesClient() {
               <h1 className="text-xl font-semibold">Abre un expediente</h1>
               <p className="mt-1 text-sm text-muted-foreground">Selecciona uno en la izquierda o crea el primero.</p>
             </div>
-            <Button size="sm" onClick={() => setShowNew(true)}><Plus className="mr-2 h-4 w-4" /> Nuevo expediente</Button>
+            <Button size="sm" onClick={() => setShowNew(true)}><Plus className="mr-2 h-4 w-4" /> Agregar expediente</Button>
           </section>
         ) : (
           <section data-expediente-abierto className="space-y-4">
@@ -434,7 +434,7 @@ export function ExpedientesClient() {
                 <UploadCloud className="mr-2 h-4 w-4" /> {uploading ? "Subiendo…" : "Subir PDF"}
               </Button>
               <Button size="sm" variant="outline" data-expediente-nueva-carpeta onClick={() => setCreatingFolder(true)}>
-                <FolderPlus className="mr-2 h-4 w-4" /> Nueva carpeta
+                <FolderPlus className="mr-2 h-4 w-4" /> Agregar carpeta
               </Button>
               <input
                 ref={fileInputRef}
@@ -498,7 +498,7 @@ export function ExpedientesClient() {
                   ))}
                 </div>
               ) : (
-                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Sin carpetas aquí. Usa «Nueva carpeta» para crear una.</p>
+                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Sin carpetas aquí. Usa «Agregar carpeta».</p>
               )}
             </div>
 

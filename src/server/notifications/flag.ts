@@ -1,11 +1,12 @@
 /**
  * Centro de notificaciones (specs/025): bandera de despliegue, patrón ADR-001.
+ * Encendido por decisión del dueño (26-dic-2026); `NOTIFICATIONS=off` lo apaga.
  * Apagado: no se registran eventos, no arranca su tarea y sus rutas dan 404.
  */
-const ON_VALUES = new Set(["on", "1", "true", "si", "sí", "yes"]);
+const OFF_VALUES = new Set(["off", "0", "false", "no"]);
 
 export function parseNotificationsFlag(raw: string | undefined): boolean {
-  return ON_VALUES.has((raw ?? "").trim().toLowerCase());
+  return !OFF_VALUES.has((raw ?? "").trim().toLowerCase());
 }
 
 /** De `process.env` directo, no por `getEnv()`: ver `agenda/flag.ts`. */

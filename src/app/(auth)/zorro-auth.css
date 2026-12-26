@@ -108,14 +108,27 @@
   position: relative;
   z-index: 1;
   padding: 28px 36px 32px;
-  border: 1.5px solid rgba(212, 216, 225, 0.98);
+  border: 1.5px solid #fff;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.91);
-  box-shadow: 0 7px 24px rgba(34, 32, 30, 0.035);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 0 0 1px rgba(34, 32, 30, 0.1),
+    inset 0 0 26px rgba(255, 255, 255, 0.6),
+    0 18px 44px rgba(34, 32, 30, 0.08);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  animation: zx-card-in 0.5s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+@keyframes zx-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
 }
 .zx-title {
-  margin: 0 0 35px;
+  /* El sello entra 45% de su lado en la tarjeta: el título empieza debajo. */
+  margin: 40px 0 35px;
+  text-align: center;
   color: #111;
   font-size: clamp(23px, 1.8vw, 27px);
   line-height: 1.25;

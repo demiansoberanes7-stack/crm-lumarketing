@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -41,16 +44,12 @@ export function LabClient() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto">
-      <header className="border-b px-4 py-3 sm:px-6 sm:py-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="flex items-center gap-2 text-[17px] font-bold tracking-tight">
-              <Workflow className="h-4 w-4 text-primary" /> Laboratorio
-            </h2>
-            <p className="text-xs text-muted-foreground">Prueba el agente y entiende su recorrido de trabajo.</p>
-          </div>
-          <Badge variant="secondary">Sandbox · sin mensajes reales</Badge>
-        </div>
+      <PageHeader
+        title="Laboratorio"
+        description="Prueba cómo responde el agente y entiende su recorrido de trabajo."
+        phoneExtras={false}
+        actions={<Badge variant="secondary">Pruebas · no se envían mensajes reales</Badge>}
+      >
         <div className="mt-3 flex flex-wrap gap-1" role="tablist" aria-label="Vistas del laboratorio">
           <button
             type="button"
@@ -71,7 +70,7 @@ export function LabClient() {
             <Workflow className="mr-1 inline h-3.5 w-3.5" /> Recorrido del bot
           </button>
         </div>
-      </header>
+      </PageHeader>
 
       {activeTab === "chat" ? (
         <LabChat aiConfigured={aiConfigured} configChecked={configChecked} />
@@ -81,6 +80,9 @@ export function LabClient() {
     </div>
   );
 }
+
+/** Primeros mensajes habituales; tocar uno solo llena el campo, no lo envía. */
+const LAB_EXAMPLES = ["Hola, ¿qué servicios ofrecen?", "¿Cuánto cuesta?", "Quiero agendar una cita"];
 
 function WorkflowPanel() {
   const stages = [
@@ -103,7 +105,7 @@ function WorkflowPanel() {
       icon: <Bot className="h-4 w-4" />,
       title: "El agente decide",
       text: "Prepara una respuesta o propone una acción tipada. El servidor valida los datos antes de ejecutarla.",
-      tone: "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300",
+      tone: "bg-secondary text-text-2",
     },
     {
       number: "04",
@@ -247,7 +249,7 @@ function LabChat({ aiConfigured, configChecked }: { aiConfigured: boolean; confi
         <Sparkles className="mx-auto mb-2 h-8 w-8 text-primary" />
         <p className="font-medium">Configura tu proveedor de IA para usar el chat</p>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          Guarda la clave de IA en <code className="rounded bg-secondary px-1">Configuración → Agente</code> y vuelve aquí.
+          Guarda la clave de IA en <Link href="/settings/agent" className="font-medium text-foreground underline underline-offset-4">Ajustes · Agente</Link> y vuelve aquí.
         </p>
       </div>
     );
@@ -262,7 +264,18 @@ function LabChat({ aiConfigured, configChecked }: { aiConfigured: boolean; confi
         <Button size="sm" variant="outline" onClick={newChat}>Nueva conversación</Button>
       </div>
       <div ref={scrollRef} className="mb-3 min-h-[260px] flex-1 overflow-y-auto rounded-lg border bg-background p-4" aria-live="polite">
-        {messages.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Escribe un mensaje para empezar a probar el agente…</p>}
+        {messages.length === 0 && (
+          <EmptyState
+            icon={MessageSquare}
+            title="Escríbele como si fueras un cliente"
+            description="Elige un ejemplo para llenar el mensaje o redacta el tuyo."
+            action={LAB_EXAMPLES.map((example) => (
+              <button key={example} type="button" onClick={() => setInput(example)} className="min-h-9 rounded-full border bg-card px-3 text-[13px] text-foreground transition-colors hover:border-border-strong hover:bg-secondary">
+                {example}
+              </button>
+            ))}
+          />
+        )}
         <div className="space-y-3">
           {messages.map((message, index) => (
             <div key={`${index}-${message.role}`} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>

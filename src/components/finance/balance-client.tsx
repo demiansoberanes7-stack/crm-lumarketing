@@ -5,10 +5,10 @@ import {
   DollarSign,
   TrendingDown,
   TrendingUp,
-  Plus,
   CheckCircle,
   Trash2,
 } from "lucide-react";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { PageHeader } from "@/components/page-header";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { confirmAction } from "@/components/ui/confirm";
 
 interface Balance {
   ingresos: number;
@@ -195,7 +196,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
 
   async function deleteLedgerRecord(kind: "payment" | "expense", id: string, label: string) {
     if (!data?.canManageRecords || deletingRecordId) return;
-    if (!window.confirm(`¿Eliminar ${label}? Esta acción actualizará los totales financieros.`)) return;
+    if (!(await confirmAction({ title: `¿Eliminar ${label}?`, description: "Esta acción actualizará los totales financieros.", confirmLabel: "Eliminar", tone: "danger" }))) return;
     setDeletingRecordId(id);
     setError("");
     const endpoint = kind === "payment" ? "/api/charges" : "/api/expenses";
@@ -212,19 +213,13 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        module="Finanzas · Crédito y Balance"
-        title="Balance General"
+        module="Comercial · Crédito y Balance"
+        title="Balance general"
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={() => setShowReceivable(true)}>Nueva cuenta por cobrar</Button>
-            <Button size="sm" onClick={() => setShowPaymentDialog(true)}>
-              <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Registrar Pago
-            </Button>
-            <Button size="sm" onClick={() => setShowExpenseDialog(true)}>
-              <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Registrar Gasto
-            </Button>
+            <Button size="sm" variant="outline" onClick={() => setShowReceivable(true)}>Agregar cuenta por cobrar</Button>
+            <Button size="sm" variant="outline" onClick={() => setShowExpenseDialog(true)}>Agregar gasto</Button>
+            <AddButton onClick={() => setShowPaymentDialog(true)}>Registrar pago</AddButton>
           </>
         }
       >
@@ -232,10 +227,10 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
       </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-          <label className="w-full sm:w-auto">Desde<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label className="w-full sm:w-auto">Hasta<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-          <Button disabled={!from || !to || from > to} onClick={() => setPeriod(new URLSearchParams({ from, to }).toString())}>Aplicar periodo</Button>
+        <div data-phone-extra className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <label className="grid w-full gap-1 text-xs font-medium text-text-2 sm:w-auto">Desde<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label className="grid w-full gap-1 text-xs font-medium text-text-2 sm:w-auto">Hasta<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <Button variant="outline" disabled={!from || !to || from > to} onClick={() => setPeriod(new URLSearchParams({ from, to }).toString())}>Aplicar periodo</Button>
           <span className="text-xs text-muted-foreground">Zona: {data?.timezone ?? "America/Tijuana"}</span>
           <PdfActions url={`/api/finances/balance?format=pdf&${period}`} filename="Balance-ZORRO-TECH.pdf" />
         </div>
@@ -261,7 +256,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
                   Diferencia {formatCurrency(goalDifference ?? 0)} · {Math.round(goalPercent ?? 0)}% cumplido
                 </p>
                 <div role="progressbar" aria-label="Cumplimiento de la meta mensual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(goalPercent ?? 0)))} className="h-2 overflow-hidden rounded-full bg-subtle">
-                  <div className={`h-full ${goalDifference !== null && goalDifference >= 0 ? "bg-success-tint" : "bg-danger-tint"}`} style={{ width: `${Math.max(0, Math.min(100, goalPercent ?? 0))}%` }} />
+                  <div className={`h-full ${goalDifference !== null && goalDifference >= 0 ? "bg-success" : "bg-danger"}`} style={{ width: `${Math.max(0, Math.min(100, goalPercent ?? 0))}%` }} />
                 </div>
                 <Button size="sm" variant="outline" onClick={() => {
                   setEditingGoalId(monthlyGoal.id);
@@ -403,10 +398,10 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           </div>
           <Card>
             <CardContent className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
-              <Input aria-label="Nombre de la meta" placeholder="Ej. Meta mensual" value={goalForm.name} onChange={(event) => setGoalForm((value) => ({ ...value, name: event.target.value }))} />
-              <NumberInput aria-label="Monto objetivo" min={0.01} placeholder="Monto objetivo" value={goalForm.targetAmount} onValueChange={(targetAmount) => setGoalForm((value) => ({ ...value, targetAmount }))} />
-              <Input aria-label="Mes y año de la meta" type="month" value={goalForm.targetDate} onChange={(event) => setGoalForm((value) => ({ ...value, targetDate: event.target.value }))} />
-              <Button disabled={savingGoal || !goalForm.name.trim() || !goalForm.targetDate || Number(goalForm.targetAmount) <= 0} onClick={() => void createGoal()}>{savingGoal ? "Guardando…" : editingGoalId ? "Guardar meta" : "Crear meta"}</Button>
+              <label className="grid gap-1 text-xs font-medium text-text-2">Nombre<Input aria-label="Nombre de la meta" placeholder="Ej. Meta mensual" value={goalForm.name} onChange={(event) => setGoalForm((value) => ({ ...value, name: event.target.value }))} /></label>
+              <label className="grid gap-1 text-xs font-medium text-text-2">Monto objetivo<NumberInput aria-label="Monto objetivo" min={0.01} placeholder="0.00" value={goalForm.targetAmount} onValueChange={(targetAmount) => setGoalForm((value) => ({ ...value, targetAmount }))} /></label>
+              <label className="grid gap-1 text-xs font-medium text-text-2">Mes<Input aria-label="Mes y año de la meta" type="month" value={goalForm.targetDate} onChange={(event) => setGoalForm((value) => ({ ...value, targetDate: event.target.value }))} /></label>
+              <Button className="self-end" disabled={savingGoal || !goalForm.name.trim() || !goalForm.targetDate || Number(goalForm.targetAmount) <= 0} onClick={() => void createGoal()}>{savingGoal ? "Guardando…" : editingGoalId ? "Guardar meta" : "Crear meta"}</Button>
             </CardContent>
           </Card>
         </section>

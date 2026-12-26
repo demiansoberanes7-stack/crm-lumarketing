@@ -11,7 +11,7 @@ assert.ok(["localhost", "127.0.0.1"].includes(new URL(base).hostname));
 const verify = process.env.META_WEBHOOK_VERIFY_TOKEN;
 assert.ok(verify, "Falta META_WEBHOOK_VERIFY_TOKEN de pruebas");
 const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ baseURL: base });
+const context = await browser.newContext({ serviceWorkers: "block", baseURL: base });
 const page = await context.newPage();
 page.setDefaultTimeout(30000);
 const id = Date.now().toString(36);

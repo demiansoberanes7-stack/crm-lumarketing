@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CONNECTOR_META, type ConnectorId } from "@/lib/agenda-connectors";
+import { confirmAction } from "@/components/ui/confirm";
 
 /**
  * 015 — Las credenciales de un conector externo que se pegan a mano. Google no
@@ -140,7 +141,7 @@ export function ConnectorCredentials({
   }
 
   async function disconnect() {
-    if (!window.confirm(`¿Desconectar ${meta.label}? Las citas nuevas se agendarán sin enlace.`)) return;
+    if (!(await confirmAction({ title: `¿Desconectar ${meta.label}?`, description: "Las citas nuevas se agendarán sin enlace.", confirmLabel: "Desconectar", tone: "danger" }))) return;
     setBusy(true);
     const res = await fetch(`/api/settings/${connector}`, { method: "DELETE" }).catch(
       () => null

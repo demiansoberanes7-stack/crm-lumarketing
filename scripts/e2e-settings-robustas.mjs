@@ -8,6 +8,7 @@
  *   ZERNIO_BASE_URL=http://localhost:3399/api/v1  WEBHOOK_TRUSTED_HOSTS=localhost
  *   CHANNELS con messenger e instagram · AGENDA=on
  */
+import { aceptarConfirmaciones } from "./lib/confirmaciones.mjs";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
@@ -55,10 +56,10 @@ const fake = createServer(async (req, res) => {
 await new Promise((r) => fake.listen(FAKE_PORT, r));
 
 const browser = await chromium.launch();
-const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1280, height: 900 } });
+const context = await browser.newContext({ serviceWorkers: "block", baseURL: BASE, viewport: { width: 1280, height: 900 } });
 context.setDefaultTimeout(45_000);
 const page = await context.newPage();
-page.on("dialog", (d) => void d.accept());
+await aceptarConfirmaciones(page);
 const problems = [];
 page.on("pageerror", (e) => problems.push(`${page.url()} · ${e.message}`));
 page.on("response", (r) => { if (r.status() >= 500) problems.push(`${page.url()} · ${r.status()} ${r.url()}`); });

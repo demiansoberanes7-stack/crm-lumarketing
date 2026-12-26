@@ -89,7 +89,7 @@ export function ModuleSearch({
         ) : null}
       </div>
       {resultCount !== undefined ? (
-        <span className="text-xs tabular-nums text-text-2">
+        <span data-phone-extra={draft ? undefined : ""} className="text-xs tabular-nums text-text-2">
           {resultCount} {resultCount === 1 ? "resultado" : "resultados"}
         </span>
       ) : null}

@@ -13,6 +13,7 @@ import {
   WEBCHAT_WELCOME_MAX,
   type WebchatSettings,
 } from "@/lib/webchat";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Payload = { settings: WebchatSettings; snippet: string };
 
@@ -104,9 +105,7 @@ export function WebchatClient() {
 
   async function rotate() {
     if (
-      !window.confirm(
-        "¿Generar una llave nueva? El snippet anterior dejará de funcionar y la burbuja desaparecerá de tu web hasta que pegues el nuevo."
-      )
+      !(await confirmAction({ title: "¿Generar una llave nueva?", description: "El código anterior dejará de funcionar y la burbuja desaparecerá de tu web hasta que pegues el nuevo.", confirmLabel: "Generar llave", tone: "danger" }))
     ) {
       return;
     }

@@ -29,7 +29,7 @@ describe("Gestión administrativa de pipelines", () => {
     expect(client).toContain("pipeline={pipeline}");
     expect(client).toContain("pipelines={namedDefinitions}");
     expect(client).toContain("void refreshDefinitions(key)");
-    expect(client).toContain("Nuevo pipeline");
+    expect(client).toContain("Agregar pipeline");
   });
 
   it("mantiene nombres consistentes en el selector y colores de marca por canal", () => {
@@ -77,7 +77,7 @@ describe("Gestión administrativa de pipelines", () => {
 
     expect(dialog).toContain("rename(index, event.target.value)");
     expect(dialog).toContain('aria-label={`Nombre de la etapa ${index + 1}`}');
-    expect(dialog).toContain('saving ? "Creando…" : "Crear pipeline"');
+    expect(dialog).toContain('saving ? "Creando…" : "Guardar pipeline"');
     expect(dialog).toContain('role="alert"');
   });
 });

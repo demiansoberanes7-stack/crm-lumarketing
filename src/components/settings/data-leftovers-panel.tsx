@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -150,17 +149,12 @@ export function DataLeftoversPanel() {
               )}
             </div>
           )}
-          {overview && !overview.backup.ready && (
-            <p className="rounded-md border border-warning-soft bg-warning-tint p-3 text-sm text-warning-text">
-              Puedes revisar la lista, pero todavía no borrar. {overview.backup.message} Se configura en <Link className="underline" href="/settings/performance#admin-backups-title">Respaldos</Link>.
-            </p>
-          )}
           {!overview ? (!error && <p role="status" className="text-sm text-muted-foreground">Buscando datos borrados…</p>) : !group ? (
             <p className="text-sm text-muted-foreground">No queda nada por limpiar.</p>
           ) : (
             <>
               {everything.length > 0 && !impact && (
-                <Button variant="destructive" disabled={busy || !overview.backup.ready} onClick={() => { select(new Set()); void review(everything); }}>
+                <Button variant="destructive" disabled={busy} onClick={() => { select(new Set()); void review(everything); }}>
                   {busy ? "Revisando…" : "Limpiar todo"}
                 </Button>
               )}
@@ -238,7 +232,7 @@ export function DataLeftoversPanel() {
                   </div>
                 </div>
               ) : (
-                <Button variant="outline" disabled={busy || count === 0 || !overview.backup.ready} onClick={() => void review(chosen)}>
+                <Button variant="outline" disabled={busy || count === 0} onClick={() => void review(chosen)}>
                   {busy ? "Revisando…" : count > 0 ? `Borrar ${count.toLocaleString("es-MX")}…` : "Elige qué borrar"}
                 </Button>
               )}

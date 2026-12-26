@@ -1,8 +1,10 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
-import { FileText, Plus, Package, Archive, Trash2, RotateCcw } from "lucide-react";
+import { FileText, Package, Archive, Trash2, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { NewQuoteDialog } from "./new-quote-dialog";
 import { QuoteDetail } from "./quote-detail";
@@ -12,6 +14,7 @@ import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
 import { matchesAllTerms } from "@/lib/search";
 import { QuoteItem, STATUS_LABELS, STATUS_VARIANT, formatMXNCents, formatDate } from "./shared";
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 
 interface Quote {
   id: string;
@@ -86,12 +89,13 @@ export function QuotesClient() {
   }
 
   async function deleteQuote(id: string) {
-    if (!confirm("¿Eliminar esta cotización permanentemente?")) return;
-    await fetch(`/api/quotes/${id}`, {
+    if (!(await confirmAction({ title: "¿Eliminar esta cotización permanentemente?", description: "Esta acción no se puede deshacer.", confirmLabel: "Eliminar cotización", tone: "danger" }))) return;
+    const response = await fetch(`/api/quotes/${id}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "delete" }),
     }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo eliminar la cotización", "Sigue en tu lista. Revisa tu conexión e intenta de nuevo.");
     void refetch();
   }
 
@@ -116,26 +120,24 @@ export function QuotesClient() {
       <PageHeader
         module="Comercial · Cotizador"
         title="Cotizador"
+        phoneActive={activeTab === "archived"}
         actions={
           <>
-            <Button size="sm" onClick={() => setShowNewQuote(true)}>
-              <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nueva Cotización
-            </Button>
             <Button variant="outline" size="sm" onClick={() => setShowCatalog(true)}>
-              <Package className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+              <Package className="h-4 w-4" strokeWidth={1.8} />
               Inventario
             </Button>
+            <AddButton onClick={() => setShowNewQuote(true)}>Crear cotización</AddButton>
           </>
         }
       />
 
-      <div className="flex gap-1 border-b px-4 sm:px-6">
+      <div data-phone-extra className="flex gap-1 border-b px-4 sm:px-6">
         <button
           onClick={() => setActiveTab("active")}
           className={`px-3 py-2 text-sm font-medium transition-colors ${
             activeTab === "active"
-              ? "border-b-2 border-brand text-brand"
+              ? "border-b-2 border-foreground text-foreground"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -145,7 +147,7 @@ export function QuotesClient() {
           onClick={() => setActiveTab("archived")}
           className={`px-3 py-2 text-sm font-medium transition-colors ${
             activeTab === "archived"
-              ? "border-b-2 border-brand text-brand"
+              ? "border-b-2 border-foreground text-foreground"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -169,13 +171,13 @@ export function QuotesClient() {
             onRetry={() => void refetch()}
           />
         ) : visibleQuotes.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <p className="text-sm font-medium">Sin cotizaciones</p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              Crea una nueva cotización para enviar a tus clientes por WhatsApp,
-              Instagram o Messenger.
-            </p>
-          </div>
+          query.trim() ? (
+            <EmptyState icon={FileText} title={`Ninguna cotización coincide con «${query.trim()}»`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+          ) : activeTab === "archived" ? (
+            <EmptyState icon={Archive} title="Sin cotizaciones archivadas" description="Las que archives aparecerán aquí y podrás recuperarlas." />
+          ) : (
+            <EmptyState icon={FileText} title="Sin cotizaciones" description="Crea una y envíala a tu cliente por WhatsApp, Instagram o Messenger." action={<AddButton onClick={() => setShowNewQuote(true)}>Crear cotización</AddButton>} />
+          )
         ) : (
           <ul className="space-y-2">
             {visibleQuotes.map((q) => (

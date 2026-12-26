@@ -23,7 +23,7 @@ const ok = (name, cond, extra = "") => {
 const browser = await chromium.launch(
   process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}
 );
-const context = await browser.newContext({
+const context = await browser.newContext({ serviceWorkers: "block",
   viewport: { width: 390, height: 700 },
   deviceScaleFactor: 2,
   isMobile: true,
@@ -52,6 +52,26 @@ const visit = async (path) => {
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
 };
 
+/** En el teléfono los botones y filtros de cada módulo viven detrás de «Opciones». */
+const options = async (own = page) => {
+  const toggle = own.locator("[data-phone-toggle]").first();
+  // Con un solo botón no hay «Opciones»: el botón ocupa su lugar.
+  await toggle.or(own.locator("main header [data-add]").first()).first().waitFor();
+  if (!(await toggle.isVisible())) return;
+  // Recién cargada, la pantalla puede ignorar el primer toque: se repite hasta que abre.
+  for (let tries = 0; tries < 20 && (await toggle.getAttribute("aria-expanded")) === "false"; tries++) {
+    await toggle.tap();
+    await own.waitForTimeout(250);
+  }
+};
+
+/** Safari encoge el viewport visual; Chromium no abre teclado y se simula. */
+const keyboard = (height) => page.evaluate((next) => {
+  if (next) Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => next });
+  else delete window.visualViewport.height;
+  window.visualViewport.dispatchEvent(new Event("resize"));
+}, height);
+
 console.log("== Datos ==");
 const run = Date.now().toString(36);
 const longName = `RENACER-SUMA + HOGAR capacitación comercial ${run}`;
@@ -73,15 +93,15 @@ await api("/api/bookings", "POST", { kind: "session", startUtc: slots[0].startUt
 console.log("== Pipeline ==");
 await visit("/pipeline");
 await page.locator("[data-pipeline-mobile] li").first().waitFor();
-ok("no hay filtros", (await page.locator("#pipe-asesor, #pipe-origen, #pipe-ticket, main input").count()) === 0);
+ok("solo queda el buscador", (await page.locator("main input").count()) === 1 && !(await page.getByRole("group", { name: "Etapas del pipeline" }).isVisible()));
 const firstCard = await page.locator("[data-pipeline-mobile] li").first().boundingBox();
 ok("la primera oportunidad se ve sin desplazar", firstCard !== null && firstCard.y + 80 < 700, JSON.stringify(firstCard));
 await shot("pipeline");
 const stageSelect = page.locator("[data-pipeline-mobile] li select").first();
 const leadLabel = await stageSelect.evaluate((el) => el.closest("label").textContent.split("Etapa de ")[1]?.slice(0, 12) ?? "");
-const options = await stageSelect.locator("option").evaluateAll((els) => els.map((el) => el.value));
+const stageIds = await stageSelect.locator("option").evaluateAll((els) => els.map((el) => el.value));
 const current = await stageSelect.inputValue();
-const target = options.find((value) => value !== current);
+const target = stageIds.find((value) => value !== current);
 await Promise.all([
   page.waitForResponse((res) => res.url().includes("/api/pipeline/leads/") && res.request().method() === "PATCH" && res.ok()),
   stageSelect.selectOption(target),
@@ -89,8 +109,8 @@ await Promise.all([
 const board = await api("/api/pipeline/board?pipeline=prospectos");
 ok("mover de etapa desde la tarjeta se guarda", board.leads.some((lead) => lead.stageId === target && lead.contact.name.startsWith(leadLabel.slice(0, 6))));
 await visit("/pipeline?search=zzz-nadie");
-await page.getByText("Buscando «zzz-nadie»").waitFor();
-await page.getByRole("button", { name: "Ver todo" }).click();
+await page.getByText("Ninguna oportunidad coincide con «zzz-nadie».").waitFor();
+await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
 ok("un filtro que llega por enlace se puede quitar", await page.locator("[data-pipeline-mobile] li").first().waitFor().then(() => true, () => false));
 
 console.log("== Menú lateral ==");
@@ -176,28 +196,25 @@ await shot("clientes");
 
 console.log("== Bandeja con teclado ==");
 await visit("/inbox");
-await page.locator("main button", { hasText: /\d/ }).first().waitFor();
+await page.locator("main ul button", { hasText: /\d/ }).first().waitFor();
 const conversations = (await api("/api/conversations")).conversations;
 await visit(`/inbox?contact=${conversations[0].contact.id}`);
 await page.locator("[data-message-thread]").waitFor();
 // Chromium no abre teclado: se simula lo que Safari informa (la ventana mide lo
 // mismo y el viewport visual encoge).
+// El aviso de «ventana cerrada» depende de la edad del último mensaje, no del diseño.
 const threadHeight = () => page.locator("[data-message-thread]").evaluate((el) => ({
-  height: el.clientHeight, bottom: Math.round(el.scrollHeight - el.scrollTop - el.clientHeight),
+  height: el.clientHeight + ([...document.querySelectorAll("main p")].find((p) => p.textContent.startsWith("Ventana de WhatsApp cerrada"))?.offsetHeight ?? 0), bottom: Math.round(el.scrollHeight - el.scrollTop - el.clientHeight),
 }));
-await page.evaluate(() => {
-  Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => 400 });
-  window.visualViewport.dispatchEvent(new Event("resize"));
-});
+await page.getByPlaceholder("Escribe una respuesta").tap();
+await keyboard(400);
 await page.waitForTimeout(400);
 const withKeyboard = await threadHeight();
 ok("la conversación ocupa la mayor parte del espacio libre", withKeyboard.height >= 295, JSON.stringify(withKeyboard));
 ok("el último mensaje queda a la vista", withKeyboard.bottom <= 1, JSON.stringify(withKeyboard));
 await shot("chat-teclado");
-await page.evaluate(() => {
-  delete window.visualViewport.height;
-  window.visualViewport.dispatchEvent(new Event("resize"));
-});
+await page.evaluate(() => document.activeElement.blur());
+await keyboard(null);
 await page.waitForTimeout(300);
 const open = await threadHeight();
 ok("sin teclado, la conversación usa casi toda la pantalla", open.height >= 580, JSON.stringify(open));
@@ -205,11 +222,34 @@ await shot("chat");
 await page.getByRole("button", { name: "Volver a las conversaciones" }).tap();
 ok("al volver a la lista regresa el menú", await page.getByRole("button", { name: "Abrir menú de navegación" }).isVisible());
 
+console.log("== El teclado se abre encima, sin mover la pantalla ==");
+const boxes = (own) => page.evaluate((selectors) => selectors.map((selector) => {
+  const box = document.querySelector(selector)?.getBoundingClientRect();
+  return box ? [box.top, box.left, box.width, box.height].map(Math.round) : null;
+}), own);
+for (const path of ["/inbox", "/contacts", "/catalog", "/pipeline", "/tareas"]) {
+  await visit(path);
+  const field = page.locator('main input[placeholder^="Buscar"]').first();
+  await field.waitFor();
+  await page.waitForTimeout(700);
+  const watched = [".app-shell", ".app-shell header", "main", 'main input[placeholder^="Buscar"]'];
+  const before = await boxes(watched);
+  await field.tap();
+  await keyboard(400);
+  await page.waitForTimeout(300);
+  const after = await boxes(watched);
+  ok(`${path}: al buscar nada cambia de lugar ni de tamaño`, JSON.stringify(before) === JSON.stringify(after), JSON.stringify({ before, after }));
+  await shot(`teclado${path.replaceAll("/", "-")}`);
+  await keyboard(null);
+}
+
 console.log("== Formularios ==");
 /** La ventana cabe en la pantalla, no se mueve de lado y deja fijos el título y los botones. */
 const checkForm = async (name, own = page) => {
   const panel = own.locator(".sheet-overlay > *").last();
   await panel.waitFor();
+  // La hoja entra animada: se mide ya en su sitio.
+  await panel.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
   const measure = () => panel.evaluate((el) => {
     const view = window.visualViewport;
     const head = el.querySelector(".sheet-head, .form-dialog-header");
@@ -238,15 +278,11 @@ const checkForm = async (name, own = page) => {
 };
 
 await visit("/balance");
-await page.getByRole("button", { name: "Registrar Pago" }).click();
+await options();
+await page.getByRole("button", { name: "Registrar pago" }).click();
+ok("al abrir un formulario las opciones se guardan solas", (await page.locator("[data-phone-toggle]").getAttribute("aria-expanded")) === "false");
 await checkForm("Registrar pago");
 ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
-/** Safari encoge el viewport visual; Chromium no abre teclado y se simula. */
-const keyboard = (height) => page.evaluate((next) => {
-  if (next) Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => next });
-  else delete window.visualViewport.height;
-  window.visualViewport.dispatchEvent(new Event("resize"));
-}, height);
 const guide = page.locator("[data-form-guide]");
 /** Recorre el formulario con «siguiente»: cada campo queda entre la barra y el teclado, sin hueco debajo. */
 const walkForm = async (name, first) => {
@@ -281,9 +317,17 @@ const walkForm = async (name, first) => {
   await guide.waitFor({ state: "detached" });
   await keyboard(null);
 };
+const sheetParts = [".sheet-overlay > *", ".sheet-head", ".sheet-foot", "#payment-monto"];
+const still = await boxes(sheetParts);
 await page.locator("#payment-monto").tap();
 await guide.waitFor();
 await keyboard(400);
+await page.waitForTimeout(300);
+const typing = await boxes(sheetParts);
+const frame = (parts) => JSON.stringify(parts.slice(0, 3));
+ok("el formulario no cambia de lugar ni de tamaño al abrirse el teclado", frame(still) === frame(typing), JSON.stringify({ still, typing }));
+const field = typing[3];
+ok("el campo queda hacia el centro de lo que se ve", field[0] + field[3] / 2 > 120 && field[0] + field[3] / 2 < 330, JSON.stringify(field));
 await shot("form-teclado");
 await page.keyboard.press("Enter");
 ok("«Siguiente» del teclado pasa al campo de al lado", (await guide.innerText()).includes("Método de pago"), await guide.innerText());
@@ -302,36 +346,104 @@ const [payment] = await Promise.all([
 ok("el pago se guarda con lo elegido", payment.postDataJSON().metodo === "Transferencia" && payment.postDataJSON().monto === 125050);
 ok("el servidor acepta el pago", (await payment.response())?.ok() === true);
 await page.locator(".sheet-overlay").waitFor({ state: "detached" });
-await page.getByRole("button", { name: "Registrar Gasto" }).click();
-await checkForm("Registrar gasto");
+await options();
+await page.getByRole("button", { name: "Agregar gasto" }).click();
+await checkForm("Agregar gasto");
 await page.getByRole("button", { name: "Cancelar" }).click();
-await page.getByRole("button", { name: "Nueva cuenta por cobrar" }).click();
+await options();
+await page.getByRole("button", { name: "Agregar cuenta por cobrar" }).click();
 await checkForm("Cuenta por cobrar");
 
 for (const [name, path, open] of [
-  ["Nuevo cliente", "/contacts", /^Nuevo cliente/],
-  ["Nueva tarea", "/tareas", /^Nueva tarea/],
-  ["Nueva cotización", "/quotes", /^Nueva Cotización/],
-  ["Nuevo proveedor", "/suppliers", /^Nuevo proveedor/],
-  ["Nueva sucursal", "/branches", /^Nueva sucursal/],
-  ["Nuevo proyecto", "/projects", /^Nuevo Proyecto/],
-  ["Nueva oferta", "/ofertas", /^Nueva oferta/],
+  ["Agregar cliente", "/contacts", /^Agregar cliente/],
+  ["Agregar tarea", "/tareas", /^Agregar tarea/],
+  ["Crear cotización", "/quotes", /^Crear cotización/],
+  ["Agregar proveedor", "/suppliers", /^Agregar proveedor/],
+  ["Agregar sucursal", "/branches", /^Agregar sucursal/],
+  ["Agregar proyecto", "/projects", /^Agregar proyecto/],
+  ["Agregar oferta", "/ofertas", /^Agregar oferta/],
 ]) {
   await visit(path);
+  await options();
   const button = page.locator("main").getByRole("button", { name: open }).first();
   await button.waitFor();
   if (await button.isDisabled()) { console.log(`  · ${name}: sin datos para abrirlo`); continue; }
   await button.click();
+  // Un toque antes de que la pantalla termine de cargar se pierde: se repite una vez y se avisa.
+  const opened = await page.locator(".sheet-overlay").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  if (!opened) { console.log(`  · ${name}: el primer toque llegó antes de cargar`); await button.click(); }
   await checkForm(name);
   await walkForm(name, page.locator('.sheet-overlay').locator('input[type="text"], input[type="tel"], input:not([type]), textarea').locator("visible=true").first());
 }
 await visit("/catalog");
-await page.getByRole("button", { name: /agregar a catalogo/i }).click();
+await options();
+await page.getByRole("button", { name: /^agregar propiedad/i }).first().click();
 await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
 await visit("/settings/agent");
 await walkForm("Agente IA", page.locator("[data-guided] :is(input[type=text], input:not([type]), textarea)").locator("visible=true").first());
 await visit("/settings/business");
 await walkForm("Configuración del negocio", page.locator("[data-guided] input").locator("visible=true").first());
+
+console.log("== Solo el buscador a la vista ==");
+await api(`/api/contacts`, "POST", { name: `Cliente móvil ${run}`, phone: `5266${String(Date.now()).slice(-8)}` }).catch(() => null);
+const LONE = new Set(["/ofertas", "/suppliers", "/expedientes", "/modulo-insumos", "/volantes", "/branches", "/broadcasts"]);
+for (const [path, search] of [
+  ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
+  ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
+  ["/volantes", false], ["/hojas", false], ["/dashboard", false], ["/balance", false], ["/branches", false], ["/broadcasts", false],
+]) {
+  await visit(path);
+  const toggle = page.locator("main [data-phone-toggle]");
+  if (LONE.has(path)) {
+    const button = page.locator("main header button").first();
+    await button.waitFor();
+    const box = await button.boundingBox();
+    ok(`${path}: su único botón está arriba, sin «Opciones»`, !(await toggle.first().isVisible()) && box.y < 130 && box.x > 100 && box.x + box.width <= 390 && box.height >= 40, JSON.stringify(box));
+    await shot(`limpio${path.replaceAll("/", "-")}`);
+    continue;
+  }
+  await toggle.first().waitFor();
+  const field = page.locator('main input[placeholder^="Buscar"]').first();
+  if (search) await field.waitFor();
+  await page.waitForTimeout(300);
+  const extras = page.locator("[data-phone-extra]").locator("visible=true");
+  const stowed = await extras.count();
+  await shot(`limpio${path.replaceAll("/", "-")}`);
+  const top = search ? (await field.boundingBox())?.y ?? 9999 : 0;
+  await toggle.first().tap();
+  await page.waitForTimeout(100);
+  const shown = await extras.count();
+  await shot(`opciones${path.replaceAll("/", "-")}`);
+  await toggle.first().tap();
+  ok(`${path}: todo guardado y todo alcanzable`, stowed === 0 && shown > 0 && (await extras.count()) === 0 && top < 260, JSON.stringify({ stowed, shown, top }));
+}
+
+console.log("== Módulos por dispositivo ==");
+const { preferences } = await api("/api/settings/modules");
+await api("/api/settings/modules", "PATCH", { ...preferences, devices: { "/quotes": "mobile", "/suppliers": "desktop" } });
+const menuShows = async (own, href) => own.locator(`aside nav a[href="${href}"]`).isVisible();
+await visit("/tareas");
+await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
+await page.locator('aside nav a[href="/tareas"]').waitFor();
+ok("el celular enseña lo suyo y esconde lo de escritorio", (await menuShows(page, "/quotes")) && !(await menuShows(page, "/suppliers")));
+await page.keyboard.press("Escape");
+const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: await context.storageState() });
+const wide = await desktop.newPage();
+await wide.goto(`${BASE}/tareas`, { waitUntil: "domcontentloaded" });
+await wide.locator('aside nav a[href="/tareas"]').waitFor();
+ok("el escritorio, al revés", !(await menuShows(wide, "/quotes")) && (await menuShows(wide, "/suppliers")));
+await wide.getByRole("button", { name: "Agregar tarea" }).first().waitFor();
+ok("en escritorio no hay botón de opciones y todo sigue a la vista", !(await wide.locator("[data-phone-toggle]").isVisible()) && (await wide.getByRole("button", { name: "Agregar tarea" }).first().isVisible()));
+await wide.goto(`${BASE}/settings/modules`, { waitUntil: "domcontentloaded" });
+const device = wide.getByLabel("Dispositivo de Proveedores");
+await wide.waitForFunction(() => document.querySelector('[aria-label="Dispositivo de Proveedores"]')?.value === "desktop");
+await device.selectOption("mobile");
+if (SHOTS) await device.evaluate((el) => el.scrollIntoView({ block: "center" })).then(() => wide.screenshot({ path: `${SHOTS}/modulos.png` }));
+await wide.getByRole("button", { name: "Guardar cambios" }).click();
+await wide.getByText("Configuración guardada.").waitFor();
+ok("se guarda desde Ajustes", (await api("/api/settings/modules")).preferences.devices["/suppliers"] === "mobile");
+await api("/api/settings/modules", "PATCH", { ...preferences, devices: {} });
+await desktop.close();
 
 console.log("== Ninguna pantalla se mueve de lado ==");
 const routes = [

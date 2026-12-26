@@ -1,7 +1,10 @@
 "use client";
+import { ListTodo } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { type CrmMember } from "@/components/member-picker";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
@@ -68,19 +71,18 @@ export function TasksClient() {
         onCreated={() => { setShowNew(false); void load(); }}
       />
     )}
-    <div className="h-full space-y-5 overflow-y-auto p-4 sm:p-6">
+    <div className="flex h-full min-h-0 flex-col">
     <PageHeader
       module="Trabajo · Tareas"
       title="Tareas"
-        description="Todas las tareas de tu organización, con o sin proyecto"
+      description="Todas las tareas de tu organización, con o sin proyecto"
       actions={
         <>
           <Link href="/dashboard" className="inline-flex h-9 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-sm font-semibold text-foreground transition-colors hover:border-foreground">Ver en Dashboard</Link>
           <Button variant="outline" onClick={() => void load()}>Actualizar</Button>
-          <Button onClick={() => setShowNew(true)}>Nueva tarea</Button>
+          <AddButton onClick={() => setShowNew(true)}>Agregar tarea</AddButton>
         </>
       }
-      className="rounded-xl border px-4"
     >
       <ModuleSearch
         className="mt-3"
@@ -90,9 +92,15 @@ export function TasksClient() {
         resultCount={visible.length}
       />
     </PageHeader>
-    <div className="grid grid-cols-3 gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-lg border p-3"><p className="text-2xl font-bold">{tasks.filter((t) => t.estado === state).length}</p><p className="text-sm">{label}</p></div>)}</div>
-    {error && <p role="alert" className="text-destructive">{error}</p>}
-    {loading ? <p role="status">Cargando tareas…</p> : visible.length ? <ul className="space-y-3">{visible.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul> : <p>{query.trim() ? `No hay tareas que coincidan con «${query.trim()}».` : "No hay tareas. Usa «Nueva tarea» para crear una."}</p>}
+    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+    <div data-phone-extra className="grid grid-cols-3 gap-2 sm:gap-3">{Object.entries(TASK_STATES).map(([state, label]) => <div key={state} className="rounded-xl border bg-card p-3"><p className="text-xl font-semibold tabular-nums">{tasks.filter((t) => t.estado === state).length}</p><p className="text-xs text-text-2">{label}</p></div>)}</div>
+    {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
+    {loading ? <p role="status">Cargando tareas…</p> : visible.length ? <ul className="space-y-3">{visible.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul> : query.trim() ? (
+      <EmptyState icon={ListTodo} title={`No hay tareas que coincidan con «${query.trim()}».`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
+    ) : (
+      <EmptyState icon={ListTodo} title="No hay tareas" description="Crea la primera y asígnale responsable y fecha; aparecerá aquí y en el Dashboard." action={<AddButton onClick={() => setShowNew(true)}>Agregar tarea</AddButton>} />
+    )}
+    </div>
     </div>
   </>;
 }

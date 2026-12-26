@@ -218,6 +218,24 @@ export async function primaryInstance(): Promise<{ organizationId: string; owner
   return first ? { organizationId: first.organizationId, ownerUserId: first.ownerOfFirst } : null;
 }
 
+/**
+ * Quien opera la instancia puede trabajar dentro de cualquier negocio sin ser
+ * miembro: no aparece en su equipo ni queda como cuenta de ese cliente. Se
+ * comprueba en cada petición, así que deja de valer en cuanto deja de operarla.
+ */
+export async function resolveOperatorVisit(
+  userId: string,
+  organizationId: string
+): Promise<{ organizationId: string; organizationName: string; role: "owner" } | null> {
+  if (!(await isInstanceOwner(userId))) return null;
+  const [organization] = await getDb()
+    .select({ id: schema.organization.id, name: schema.organization.name })
+    .from(schema.organization)
+    .where(eq(schema.organization.id, organizationId))
+    .limit(1);
+  return organization ? { organizationId: organization.id, organizationName: organization.name, role: "owner" } : null;
+}
+
 /** Organización activa de un usuario (su primera membresía). */
 export async function resolveActiveOrganizationId(
   userId: string
@@ -263,7 +281,8 @@ export async function resolveMembershipBySessionToken(
     .from(schema.member)
     .innerJoin(schema.session, eq(schema.session.userId, schema.member.userId))
     .where(eq(schema.session.token, token))
-    .orderBy(asc(schema.member.createdAt), asc(schema.member.id))
+    // Primero el negocio activo de la sesión, si sigue siendo miembro.
+    .orderBy(sql`(${schema.member.organizationId} = ${schema.session.activeOrganizationId}) desc nulls last`, asc(schema.member.createdAt), asc(schema.member.id))
     .limit(1);
   return rows[0] ?? null;
 }

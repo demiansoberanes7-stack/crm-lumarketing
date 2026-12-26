@@ -22,12 +22,13 @@ const issues = (input: unknown) => {
 };
 
 describe("bandera", () => {
-  it("está apagada salvo que se encienda", () => {
+  it("está encendida salvo que se apague", () => {
     vi.stubEnv("NOTIFICATIONS", undefined);
-    expect(notificationsEnabled()).toBe(false);
+    expect(notificationsEnabled()).toBe(true);
     vi.unstubAllEnvs();
     expect(parseNotificationsFlag(" ON ")).toBe(true);
     expect(parseNotificationsFlag("off")).toBe(false);
+    expect(parseNotificationsFlag(" No ")).toBe(false);
   });
 });
 

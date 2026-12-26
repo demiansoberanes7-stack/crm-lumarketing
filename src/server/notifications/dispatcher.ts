@@ -1,15 +1,17 @@
 import { and, eq, inArray, lte } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { publish } from "@/server/events/bus";
+import { sendNotificationEmail } from "./email";
 import { eventBackoff, MAX_ATTEMPTS } from "./engine";
 import { stillAllowed } from "./recipients";
 import { loadSubject } from "./subjects";
 
 type NotificationRow = typeof schema.notification.$inferSelect;
 
-/** Un canal de entrega. Gmail (fase 3) será otro proveedor con este contrato. */
+/** Un canal de entrega: la campana del CRM o los correos que eligió administración. */
 export interface DeliveryProvider {
-  send(notification: NotificationRow, now: Date): Promise<void>;
+  /** Un texto = no se envió a propósito y por qué. */
+  send(notification: NotificationRow, now: Date): Promise<string | void>;
 }
 
 const crm: DeliveryProvider = {
@@ -18,7 +20,8 @@ const crm: DeliveryProvider = {
     publish(notification.organizationId, { type: "notification.new", data: { userId: notification.userId } });
   },
 };
-const PROVIDERS: Record<string, DeliveryProvider> = { crm };
+const email: DeliveryProvider = { send: sendNotificationEmail };
+const PROVIDERS: Record<string, DeliveryProvider> = { crm, email };
 
 const LEASE_MS = 2 * 60_000;
 const BATCH = 50;
@@ -51,7 +54,11 @@ export async function deliverOnce(now = new Date(), providers = PROVIDERS): Prom
       }
       const provider = providers[row.channel];
       if (!provider) throw new Error(`Canal sin proveedor: ${row.channel}`);
-      await provider.send(target, now);
+      const skipped = await provider.send(target, now);
+      if (skipped) {
+        await finish({ status: "CANCELLED", lastError: skipped.slice(0, 500) });
+        continue;
+      }
       await finish({ status: "SENT", sentAt: now, lastError: null });
     } catch (error) {
       const failed = attempts >= MAX_ATTEMPTS;

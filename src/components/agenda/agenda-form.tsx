@@ -248,7 +248,7 @@ export function AgendaForm({
     <section data-guided className="space-y-3 rounded-md border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold">Nueva actividad</h3>
+          <h3 className="text-sm font-semibold">Agregar cita</h3>
           <p className="text-sm text-text-3">
             Citas, tareas y obligaciones del negocio en el mismo calendario.
           </p>
@@ -256,7 +256,7 @@ export function AgendaForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="actividad-tipo">Tipo de actividad</Label>
+        <Label htmlFor="actividad-tipo">¿Qué quieres agendar?</Label>
         <select
           id="actividad-tipo"
           className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
@@ -455,9 +455,7 @@ export function AgendaForm({
         <Button onClick={() => void submit()} disabled={busy}>
           {busy
             ? "Guardando…"
-            : kind === "session"
-              ? "Crear cita"
-              : "Crear bloqueo"}
+            : `Guardar ${(ACTIVITY_TYPES.find((item) => item.id === activityType)?.label ?? "Cita").toLowerCase()}`}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={busy}>
           Cerrar

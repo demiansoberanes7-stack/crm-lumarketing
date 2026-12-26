@@ -1,0 +1,146 @@
+import { cache } from "react";
+import { desc, eq, inArray, notInArray, or, type SQL } from "drizzle-orm";
+import { getDb, schema } from "@/lib/db";
+import { scoped } from "@/lib/db/tenant";
+import {
+  inventoryLandingPath,
+  LANDING_HIDDEN_STATES,
+  LANDING_PAGE_SIZE,
+  landingLogo,
+  landingPage,
+  landingTypes,
+  toLandingItem,
+  type InventoryLanding,
+  type LandingItem,
+  type LandingPhoto,
+} from "@/lib/inventory-landing";
+import { matchesAllTerms } from "@/lib/search";
+import { getBrandingContext } from "@/server/branding";
+import { getBusinessSettings } from "@/server/business-settings";
+import { galleryByProducts, primaryImagesByProducts } from "@/server/catalog/images";
+import { getInventoryMode } from "@/server/catalog/inventory-settings";
+import { readOrganizationMetadata, updateOrganizationMetadata } from "@/server/organization-metadata";
+
+/**
+ * Landing pública del inventario de UN negocio. Apagada hasta que alguien de
+ * administración la comparte; apagada responde igual que un negocio que no existe.
+ */
+const KEY = "inventoryLanding";
+
+function isEnabled(metadata: Record<string, unknown> | null): boolean {
+  return (metadata?.[KEY] as { enabled?: unknown } | undefined)?.enabled === true;
+}
+
+export async function getInventoryLanding(organizationId: string): Promise<InventoryLanding> {
+  const [metadata, rows] = await Promise.all([
+    readOrganizationMetadata(organizationId),
+    getDb().select({ slug: schema.organization.slug }).from(schema.organization)
+      .where(eq(schema.organization.id, organizationId)).limit(1),
+  ]);
+  return { enabled: isEnabled(metadata), path: inventoryLandingPath(rows[0]?.slug || organizationId) };
+}
+
+export async function saveInventoryLanding(organizationId: string, enabled: boolean): Promise<void> {
+  await updateOrganizationMetadata(organizationId, (metadata) => {
+    metadata[KEY] = { enabled };
+  });
+}
+
+/** `cache`: el título de la pestaña y la página comparten la misma consulta. */
+export const resolveLandingBusiness = cache(async (slug: string) => {
+  if (!/^[\w-]{1,255}$/.test(slug)) return null;
+  const rows = await getDb()
+    .select({ id: schema.organization.id, slug: schema.organization.slug, name: schema.organization.name })
+    .from(schema.organization)
+    .where(or(eq(schema.organization.slug, slug), eq(schema.organization.id, slug)))
+    .limit(2);
+  const organization = rows.find((row) => row.slug === slug) ?? rows[0];
+  const metadata = organization ? await readOrganizationMetadata(organization.id) : null;
+  if (!organization || !isEnabled(metadata)) return null;
+  const [{ branding }, business, mode] = await Promise.all([
+    getBrandingContext(organization.id),
+    getBusinessSettings(organization.id),
+    getInventoryMode(organization.id),
+  ]);
+  return {
+    organizationId: organization.id,
+    path: inventoryLandingPath(slug),
+    // Sin nombre configurado, `branding.name` trae el de fábrica: ese no es el suyo.
+    name: business.companyName || (metadata?.branding as { name?: string } | undefined)?.name?.trim() || organization.name,
+    branding,
+    logoUrl: landingLogo(business.logoUrl),
+    mode,
+  };
+});
+
+export type LandingBusiness = NonNullable<Awaited<ReturnType<typeof resolveLandingBusiness>>>;
+
+const COLUMNS = {
+  id: schema.catalogProduct.id,
+  tipo: schema.catalogProduct.tipo,
+  name: schema.catalogProduct.name,
+  price: schema.catalogProduct.price,
+  currency: schema.catalogProduct.currency,
+  estado: schema.catalogProduct.estado,
+  caracteristicas: schema.catalogProduct.caracteristicas,
+};
+
+function published(business: LandingBusiness, ...extra: SQL[]) {
+  return scoped(
+    schema.catalogProduct.organizationId,
+    business.organizationId,
+    eq(schema.catalogProduct.available, true),
+    notInArray(schema.catalogProduct.estado, LANDING_HIDDEN_STATES),
+    inArray(schema.catalogProduct.tipo, landingTypes(business.mode)),
+    ...extra
+  );
+}
+
+export async function listLandingItems(business: LandingBusiness, query: string, requestedPage: unknown) {
+  const rows = await getDb()
+    .select(COLUMNS)
+    .from(schema.catalogProduct)
+    .where(published(business))
+    .orderBy(desc(schema.catalogProduct.createdAt), desc(schema.catalogProduct.id));
+  // La lista no pinta la descripción, así que tampoco la trae de la base.
+  const items = rows
+    .map((row) => toLandingItem({ ...row, description: null, shortDescription: null, longDescription: null }))
+    .filter((item) => matchesAllTerms(query, { text: [item.title, item.code, item.kind, item.location, item.price] }));
+  const page = landingPage(requestedPage, items.length);
+  const visible = items.slice((page - 1) * LANDING_PAGE_SIZE, page * LANDING_PAGE_SIZE);
+  const covers = await primaryImagesByProducts(business.organizationId, visible.map((item) => item.id));
+  return {
+    total: items.length,
+    page,
+    pages: Math.max(1, Math.ceil(items.length / LANDING_PAGE_SIZE)),
+    items: visible.map((item) => {
+      const cover = covers[item.id];
+      return { ...item, photo: cover ? { url: cover.url, alt: cover.altText ?? item.title } : null };
+    }),
+  };
+}
+
+export const findLandingItem = cache(async (
+  business: LandingBusiness,
+  id: string
+): Promise<(LandingItem & { photos: LandingPhoto[] }) | null> => {
+  const [row] = await getDb()
+    .select({
+      ...COLUMNS,
+      description: schema.catalogProduct.description,
+      shortDescription: schema.catalogProduct.shortDescription,
+      longDescription: schema.catalogProduct.longDescription,
+    })
+    .from(schema.catalogProduct)
+    .where(published(business, eq(schema.catalogProduct.id, id)))
+    .limit(1);
+  if (!row) return null;
+  const item = toLandingItem(row);
+  const gallery = (await galleryByProducts(business.organizationId, [id]))[id] ?? [];
+  return {
+    ...item,
+    photos: [...gallery]
+      .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
+      .map((image) => ({ url: image.url, alt: image.altText ?? item.title })),
+  };
+});

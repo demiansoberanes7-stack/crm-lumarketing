@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, Eye, Lock, Pencil, Plus, Sheet, Trash2, Upload, Users } from "lucide-react";
+import { Copy, Eye, Lock, Pencil, Sheet, Trash2, Upload, Users } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { ModuleSearch } from "@/components/module-search";
 import { PageHeader } from "@/components/page-header";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { matchesAllTerms } from "@/lib/search";
 import { SHEET_LIMITS, VISIBILITY_LABELS, type SpreadsheetContent, type SpreadsheetFile, type SpreadsheetSummary } from "@/lib/spreadsheet/model";
@@ -87,7 +88,7 @@ export function SpreadsheetsClient() {
 
   return <div className="flex h-full flex-col">
     <PageHeader module="Trabajo · Estrategia" title="Hojas de cálculo" description="Planes, metas, presupuestos y comparativos con fórmulas, sin salir del CRM."
-      actions={<><Button variant="outline" disabled={busy} onClick={() => upload.current?.click()}><Upload className="h-4 w-4" />Importar Excel o CSV</Button><Button disabled={busy} onClick={() => setChoosing(true)}><Plus className="h-4 w-4" />Nueva hoja</Button></>} />
+      actions={<><Button variant="outline" disabled={busy} onClick={() => upload.current?.click()}><Upload className="h-4 w-4" />Importar Excel o CSV</Button><AddButton disabled={busy} onClick={() => setChoosing(true)}>Crear hoja</AddButton></>} />
     <input ref={upload} type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Archivo a importar" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} />
     <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
       {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
@@ -112,7 +113,7 @@ export function SpreadsheetsClient() {
           </article>)}</div>
         </>}
     </div>
-    {choosing && <Dialog title="Nueva hoja" onClose={() => setChoosing(false)}><TemplateGrid busy={busy} onPick={(template) => void start(template)} compact />{error && <p role="alert" className="text-sm text-danger-text">{error}</p>}</Dialog>}
+    {choosing && <Dialog title="Crear hoja" onClose={() => setChoosing(false)}><TemplateGrid busy={busy} onPick={(template) => void start(template)} compact />{error && <p role="alert" className="text-sm text-danger-text">{error}</p>}</Dialog>}
   </div>;
 }
 

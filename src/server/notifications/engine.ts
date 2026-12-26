@@ -8,6 +8,7 @@ import { nextAllowed } from "@/lib/notifications/schedule";
 import { getBusinessSettings } from "@/server/business-settings";
 import { ensureNotificationDefaults } from "./defaults";
 import { eventData } from "./events";
+import { emailWanted } from "./email";
 import { resolveRecipients } from "./recipients";
 import { composeTitle, loadSubject, type Subject } from "./subjects";
 
@@ -118,6 +119,7 @@ async function applyRule(tx: Tx, rule: RuleRow, event: EventRow & { type: EventT
   ]);
 
   let sent = 0;
+  let first: string | null = null;
   for (const userId of userIds) {
     const preferences = (stored.find((row) => row.userId === userId) ?? DEFAULT_PREFERENCES) as NotificationPreferences;
     if (!wants(preferences, definition.module, rule.priority)) continue;
@@ -137,6 +139,16 @@ async function applyRule(tx: Tx, rule: RuleRow, event: EventRow & { type: EventT
       createdAt: now,
     });
     sent++;
+    first ??= id;
+  }
+  // Los correos son una lista fija del negocio, no personas del equipo: sale uno
+  // por aviso, colgado de la primera notificación, aunque lo reciban varios.
+  if (first && await emailWanted(organizationId, rule.priority)) {
+    await tx.insert(schema.notificationDelivery).values({
+      id: newId("notificationDelivery"), organizationId, notificationId: first, channel: "email",
+      nextAttemptAt: rule.priority === "critica" ? now : deliverAt(now, timezone, rule.schedule, null),
+      createdAt: now,
+    });
   }
   if (sent > 0) await tx.update(schema.alertRuleState).set({ lastNotifiedAt: now, suppressed: 0 }).where(sameState);
 }

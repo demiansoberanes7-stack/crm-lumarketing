@@ -12,7 +12,7 @@ const email = process.env.E2E_EMAIL ?? (local ? "e2e@zorro.test" : "");
 const password = process.env.E2E_PASSWORD ?? (local ? "password-e2e-123" : "");
 assert(email && password, "Provide an audit account for production");
 const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ viewport: { width: 1440, height: 1050 } });
+const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1050 } });
 const page = await context.newPage();
 page.setDefaultTimeout(30000);
 const pageErrors = [];
@@ -154,8 +154,10 @@ try {
   await page.getByRole("checkbox", { name: `Completar ${prefix} Editada`, exact: true }).waitFor();
   check("Reabrir una tarea la devuelve a pendientes");
   await screenshot("calendar-list");
-  page.once("dialog", (dialog) => dialog.accept());
-  await savedRequest(() => page.getByRole("button", { name: `Eliminar ${prefix} Editada`, exact: true }).click(), "/api/caltodo/tasks", "DELETE");
+  await savedRequest(async () => {
+    await page.getByRole("button", { name: `Eliminar ${prefix} Editada`, exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: /^Eliminar/ }).click();
+  }, "/api/caltodo/tasks", "DELETE");
   await page.getByText(`${prefix} Editada`, { exact: true }).waitFor({ state: "hidden" });
   check("Eliminar una tarea desde la interfaz");
 

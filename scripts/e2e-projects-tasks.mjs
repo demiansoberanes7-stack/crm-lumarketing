@@ -1,6 +1,7 @@
 /** Regresión de proyectos/tareas contra la app real y una BD aislada.
  * DATABASE_URL debe apuntar a zorro_test. E2E_BROWSER=1 incluye flujo visual.
  */
+import { aceptarConfirmaciones } from "./lib/confirmaciones.mjs";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import postgres from "postgres";
@@ -110,14 +111,9 @@ try {
     contactId: customerId, propertyId: linkedProperty.data.product.id,
   });
   check("vincular cliente y propiedad mediante oferta", linkedOffer.status === 201);
-  const catalogWithLinkedContact = await api("/api/catalog");
-  const linkedCatalogProperty = catalogWithLinkedContact.data.products.find((product) => product.id === linkedProperty.data.product.id);
-  check("catálogo expone el cliente vinculado a la propiedad", linkedCatalogProperty?.linkedContactId === customerId);
-  const unlinkedProperty = await api("/api/catalog", "POST", {
-    name: `Propiedad sin cliente ${suffix}`, tipo: "inmueble", price: 10_000_000,
-  });
-  const catalogWithoutOffer = await api("/api/catalog");
-  check("propiedad sin oferta no inventa cliente vinculado", catalogWithoutOffer.data.products.find((product) => product.id === unlinkedProperty.data.product.id)?.linkedContactId == null);
+  const catalogAfterOffer = await api("/api/catalog");
+  const offeredProperty = catalogAfterOffer.data.products.find((product) => product.id === linkedProperty.data.product.id);
+  check("el catálogo no expone al cliente de la oferta", Boolean(offeredProperty) && !JSON.stringify(offeredProperty).includes(customerId));
   const moduleProduct = await api("/api/catalog", "POST", { name: `Producto Insumos ${suffix}`, price: 100 });
   check("crear producto para historial de elaboraciones", moduleProduct.status === 201);
   const moduleMaterial = await api("/api/modulo-insumos", "POST", {
@@ -370,8 +366,8 @@ try {
     const page = await context.newPage();
     const defaultTimeout = 120000;
     page.setDefaultTimeout(defaultTimeout);
-    // confirm() nativo (cambios sin guardar): se acepta como lo haría un usuario.
-    page.on("dialog", (dialog) => { void dialog.accept().catch(() => {}); });
+    // confirmación del CRM (cambios sin guardar): se acepta como lo haría un usuario.
+    await aceptarConfirmaciones(page);
     console.log("Navegando a Proyectos…");
     await page.goto(`${base}/projects?projectId=${projectId}`, { waitUntil: "domcontentloaded" });
     console.log("Página cargada, esperando contenido del proyecto…");
@@ -388,7 +384,7 @@ try {
     await page.getByRole("button", { name: "Salir del expediente" }).click();
     await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: defaultTimeout });
     console.log("Creando tarea desde formulario…");
-    const form = page.locator("form").filter({ has: page.getByText("Nueva tarea", { exact: true }) });
+    const form = page.locator("form").filter({ has: page.getByText("Agregar tarea", { exact: true }) });
     await form.getByRole("combobox", { name: "Responsable", exact: true }).waitFor({ timeout: defaultTimeout });
     await form.getByLabel("Título", { exact: true }).fill(`Tarea navegador ${suffix}`);
     await form.getByRole("combobox", { name: "Responsable", exact: true }).selectOption(teamUser);
@@ -421,19 +417,19 @@ try {
 
     console.log("Flujo completo: selector de tipo → wizard → finalizar…");
     await page.goto(`${base}/projects`, { waitUntil: "domcontentloaded" });
-    const nuevoBtn = page.getByRole("button", { name: "Nuevo Proyecto" });
+    const nuevoBtn = page.getByRole("button", { name: "Agregar proyecto" });
     await nuevoBtn.waitFor({ timeout: defaultTimeout });
     let pickerAbierto = false;
     for (let intento = 0; intento < 6 && !pickerAbierto; intento++) {
       await nuevoBtn.click();
       try {
-        await page.getByRole("dialog", { name: "Nuevo proyecto" }).waitFor({ timeout: 5000 });
+        await page.getByRole("dialog", { name: "Agregar proyecto" }).waitFor({ timeout: 5000 });
         pickerAbierto = true;
       } catch { await page.waitForTimeout(1000); }
     }
     check("el selector de tipo se abre", pickerAbierto);
     if (!pickerAbierto) throw new Error("No se abrió el diálogo de tipo de proyecto");
-    const picker = page.getByRole("dialog", { name: "Nuevo proyecto" });
+    const picker = page.getByRole("dialog", { name: "Agregar proyecto" });
     await picker.getByRole("button", { name: /Marketing/ }).first().click();
     await picker.getByLabel("Nombre del proyecto").fill(`Wizard UI ${suffix}`);
     await picker.getByRole("button", { name: "Crear y continuar" }).click();

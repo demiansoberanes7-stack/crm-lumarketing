@@ -1,11 +1,13 @@
 "use client";
 
+import { confirmAction, showProblem } from "@/components/ui/confirm";
 import { SYSTEM_PIPELINES } from "@/lib/pipeline";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   BadgeCheck, Filter, Flag, LayoutGrid, Link2, Mail, MessageSquare, MoveRight, Package, Play,
   RefreshCw, Save, Send, StickyNote, Trash2, Workflow,
 } from "lucide-react";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,15 +19,15 @@ const NODE_WIDTH = 224;
 const NODE_HEIGHT = 84;
 
 const PALETTE = [
-  { type: "trigger", subtype: "message_keyword", label: "Mensaje con palabras clave", icon: MessageSquare, tone: "bg-emerald-500/15 text-emerald-600" },
-  { type: "trigger", subtype: "stage_change", label: "Mover a etapa específica", icon: Flag, tone: "bg-emerald-500/15 text-emerald-600" },
-  { type: "condition", subtype: "keyword", label: "Si contiene palabra", icon: Filter, tone: "bg-amber-500/15 text-amber-600" },
-  { type: "action", subtype: "send_product", label: "Enviar ficha", icon: Package, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "reply", label: "Responder", icon: Send, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "set_status", label: "Registrar estatus", icon: BadgeCheck, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "add_note", label: "Agregar nota", icon: StickyNote, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "move_stage", label: "Mover etapa", icon: MoveRight, tone: "bg-blue-500/15 text-blue-600" },
-  { type: "action", subtype: "send_email", label: "Enviar correo", icon: Mail, tone: "bg-blue-500/15 text-blue-600" },
+  { type: "trigger", subtype: "message_keyword", label: "Mensaje con palabras clave", icon: MessageSquare, tone: "bg-success-tint text-success-text" },
+  { type: "trigger", subtype: "stage_change", label: "Mover a etapa específica", icon: Flag, tone: "bg-success-tint text-success-text" },
+  { type: "condition", subtype: "keyword", label: "Si contiene palabra", icon: Filter, tone: "bg-warning-tint text-warning-text" },
+  { type: "action", subtype: "send_product", label: "Enviar ficha", icon: Package, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "reply", label: "Responder", icon: Send, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "set_status", label: "Registrar estatus", icon: BadgeCheck, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "add_note", label: "Agregar nota", icon: StickyNote, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "move_stage", label: "Mover etapa", icon: MoveRight, tone: "bg-info-tint text-info-text" },
+  { type: "action", subtype: "send_email", label: "Enviar correo", icon: Mail, tone: "bg-info-tint text-info-text" },
 ] as const;
 
 /** Categorías visibles en la paleta: el disparo inicia el flujo, la condición
@@ -428,6 +430,13 @@ export function AutomationFlowsClient() {
     }));
   }
 
+  async function removeFlow(item: AutomationFlow) {
+    if (!(await confirmAction({ title: `¿Eliminar el flujo «${item.name}»?`, description: "Dejará de ejecutarse. Esta acción no se puede deshacer.", confirmLabel: "Eliminar flujo", tone: "danger" }))) return;
+    const response = await fetch(`/api/automation-flows?id=${item.id}`, { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) await showProblem("No se pudo eliminar el flujo", "Sigue guardado. Revisa tu conexión e intenta de nuevo.");
+    await loadFlows();
+  }
+
   const selected = flow.nodes.find((node) => node.id === selectedId) ?? null;
   const stageTrigger = flow.nodes.some((node) => node.type === "trigger" && node.subtype === "stage_change");
 
@@ -435,14 +444,14 @@ export function AutomationFlowsClient() {
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
         <Input value={flow.name} onChange={(event) => setFlow((current) => ({ ...current, name: event.target.value }))} className="max-w-xs" aria-label="Nombre del flujo" />
-        <Button size="sm" variant="outline" onClick={newFlow}>Nuevo flujo</Button>
+        <AddButton variant="outline" onClick={newFlow}>Crear flujo</AddButton>
         <Button size="sm" variant="outline" title="Acomodar los bloques en orden de ejecución" onClick={() => { setFlow((current) => acomodar(current)); canvasRef.current?.scrollTo({ left: 0, top: 0, behavior: "smooth" }); }}><LayoutGrid className="mr-1 h-4 w-4" /> Acomodar</Button>
-        <Button size="sm" variant="outline" onClick={() => setFlow((current) => ({ ...current, enabled: !current.enabled }))}>
-          {flow.enabled ? "Activo" : "Pausado"}
+        <Button size="sm" variant="outline" aria-pressed={flow.enabled} title={flow.enabled ? "Pausar el flujo (se aplica al guardar)" : "Activar el flujo (se aplica al guardar)"} onClick={() => setFlow((current) => ({ ...current, enabled: !current.enabled }))}>
+          <span aria-hidden className={cn("h-2 w-2 rounded-full", flow.enabled ? "bg-success" : "bg-text-3")} />{flow.enabled ? "Activo" : "Pausado"}
         </Button>
         <Button size="sm" disabled={saving} onClick={() => void save()}><Save className="mr-1 h-4 w-4" /> Guardar</Button>
         <div className="flex w-full flex-wrap items-center gap-2 lg:ml-auto lg:w-auto">
-          <select value={testConversationId} onChange={(event) => setTestConversationId(event.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm lg:flex-none">
+          <select aria-label="Chat de prueba" value={testConversationId} onChange={(event) => setTestConversationId(event.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm lg:flex-none">
             <option value="">Chat de prueba…</option>
             {conversations.map((item) => <option key={item.id} value={item.id}>{item.contact.name}</option>)}
           </select>
@@ -474,8 +483,7 @@ export function AutomationFlowsClient() {
                 return (
                   <button key={item.subtype} type="button" onClick={() => addNode(item)} className="flex w-full items-center gap-2 rounded-lg border bg-card p-2 text-left text-xs hover:border-brand">
                     <span className={cn("rounded p-1.5", item.tone)}><Icon className="h-3.5 w-3.5" /></span>
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    <span className={cn("shrink-0 rounded px-1 py-0.5 text-[9px] font-semibold uppercase", item.tone)}>{categoria.etiqueta}</span>
+                    <span className="min-w-0 flex-1 leading-snug">{item.label}</span>
                   </button>
                 );
               })}
@@ -489,7 +497,7 @@ export function AutomationFlowsClient() {
                  <span>{item.updatedAt ? `Actualizado ${executionDate(item.updatedAt)}` : "Sin fecha de actualización"}</span>
                  <span className={item.enabled ? "text-success-text" : "text-text-3"}>{item.enabled ? "Activo" : "Pausado"}</span>
                </div>
-               <button type="button" className="mt-1 text-danger-text" onClick={() => void fetch(`/api/automation-flows?id=${item.id}`, { method: "DELETE" }).then(loadFlows)}>Eliminar</button>
+               <button type="button" className="mt-1 min-h-7 text-danger-text hover:underline" onClick={() => void removeFlow(item)}>Eliminar</button>
              </div>
           ))}
         </aside>
@@ -560,7 +568,7 @@ export function AutomationFlowsClient() {
                 >
                   <div className="flex items-center gap-2">
                     <span className={cn("rounded p-1.5", item?.tone ?? "bg-secondary")}><Icon className="h-3.5 w-3.5" /></span>
-                    <span className="truncate text-xs font-semibold">{node.label}</span>
+                    <span title={node.label} className="truncate text-xs font-semibold">{node.label}</span>
                     {ejecutando && <span className="ml-auto shrink-0 text-[9px] font-semibold text-success-text">Ejecutando…</span>}
                     {completado && <span className="ml-auto shrink-0 text-[9px] font-semibold text-success-text">Listo</span>}
                   </div>
@@ -677,7 +685,7 @@ export function AutomationFlowsClient() {
                     {flow.edges.filter((edge) => edge.from === selected.id || edge.to === selected.id).map((edge) => (
                       <div key={edge.id} className="flex items-center justify-between rounded-md border p-2 text-[11px]">
                         <span className="flex items-center gap-1"><Link2 className="h-3 w-3" /> {flow.nodes.find((n) => n.id === edge.from)?.label} → {flow.nodes.find((n) => n.id === edge.to)?.label}</span>
-                        <button type="button" onClick={() => setFlow((current) => ({ ...current, edges: current.edges.filter((item) => item.id !== edge.id) }))} className="text-danger-text"><Trash2 className="h-3 w-3" /></button>
+                        <button type="button" onClick={() => setFlow((current) => ({ ...current, edges: current.edges.filter((item) => item.id !== edge.id) }))} aria-label="Quitar esta conexión" title="Quitar esta conexión" className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-danger-text hover:bg-danger-tint"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     ))}
                   </div>

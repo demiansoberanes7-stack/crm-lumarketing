@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, Copy, Download, Globe2, Loader2, ShieldCheck } from "lucide-react";
 import { CONNECT_DEFAULT_FIELDS, CONNECT_DEFAULT_PERMISSIONS, CONNECT_WRITE_PERMISSIONS } from "@/lib/connect/contract";
 import { WordPressPanelCrmClient } from "@/components/settings/wordpress-panel-crm-client";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Integration = {
   id: string; publicId: string; name: string; siteUrl: string; environment: string;
@@ -222,7 +223,7 @@ export function IntegrationsClient() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-text-3">Integraciones · WordPress</p>
-          <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold">WordPress Panel CRM <ShieldCheck size={20} className="text-brand-text" /></h1>
+          <h2 className="mt-1 flex items-center gap-2 text-2xl font-semibold">WordPress Panel CRM <ShieldCheck size={20} className="text-brand-text" /></h2>
           <p className="mt-1 max-w-2xl text-sm text-text-2">Un solo plugin para publicar inventario y mostrar el panel individual del CRM. Configura sitios, permisos, inventario, diseño y claves personales desde aquí.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -234,8 +235,8 @@ export function IntegrationsClient() {
         </div>
       </header>
 
-      {error ? <div role="alert" className="flex items-center gap-2 rounded-sm border border-red-300 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={16} />{error}</div> : null}
-      {notice ? <div role="status" className="flex items-center gap-2 rounded-sm border border-green-300 bg-green-50 p-3 text-sm text-green-700"><Check size={16} />{notice}</div> : null}
+      {error ? <div role="alert" className="flex items-center gap-2 rounded-sm border border-danger-soft bg-danger-tint p-3 text-sm text-danger-text"><AlertCircle size={16} />{error}</div> : null}
+      {notice ? <div role="status" className="flex items-center gap-2 rounded-sm border border-success-soft bg-success-tint p-3 text-sm text-success-text"><Check size={16} />{notice}</div> : null}
       {loadError ? <div role="alert" className="space-y-2 rounded-sm border p-3 text-sm"><p>{loadError}</p><button type="button" onClick={() => void load()} className="rounded-sm border px-3 py-1">Reintentar</button></div> : null}
       {loading && !state && !loadError ? <div role="status" className="flex items-center gap-2 p-8 text-sm text-text-2"><Loader2 className="animate-spin" size={16} />Cargando WordPress Panel CRM…</div> : null}
 
@@ -263,7 +264,7 @@ export function IntegrationsClient() {
                   Ejemplos que recibirá WordPress: {state.source.sampleProperties.join(" · ")}. Confirma que pertenezcan a la web antes de generar la clave; esta queda vinculada a esta organización.
                 </p>
               ) : (
-                <p className="text-xs font-medium text-amber-700 sm:col-span-3">
+                <p className="text-xs font-medium text-warning-text sm:col-span-3">
                   Esta organización no tiene inmuebles. Después de conectar podrás elegir productos o servicios desde las reglas de publicación.
                 </p>
               )}
@@ -293,16 +294,16 @@ export function IntegrationsClient() {
           </section>
 
           {credentials ? (
-            <section className="rounded-md border border-green-300 bg-green-50 p-5">
-              <h2 className="text-lg font-semibold text-green-800">Tu clave única de acceso</h2>
-              <p className="mt-1 text-sm text-green-800">Cópiala y pégala en WordPress Panel CRM → Conexión. Esta misma clave permite publicar el inventario y vincular tu panel personal.</p>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-green-300 bg-white p-3">
+            <section className="rounded-md border border-success-soft bg-success-tint p-5">
+              <h2 className="text-lg font-semibold text-success-text">Tu clave única de acceso</h2>
+              <p className="mt-1 text-sm text-success-text">Cópiala y pégala en WordPress Panel CRM → Conexión. Esta misma clave permite publicar el inventario y vincular tu panel personal.</p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-success-soft bg-white p-3">
                 <code className="break-all text-sm">{credentials.connectionKey}</code>
                 <button onClick={() => void copy(credentials.connectionKey, "Clave de acceso")} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-text">
                   <Copy size={14} /> Copiar
                 </button>
               </div>
-              <p className="mt-2 text-xs text-green-800">Se muestra una sola vez. Guarda la clave en un lugar seguro.</p>
+              <p className="mt-2 text-xs text-success-text">Se muestra una sola vez. Guarda la clave en un lugar seguro.</p>
             </section>
           ) : null}
 
@@ -367,20 +368,23 @@ export function IntegrationsClient() {
                             <button
                               disabled={busy}
                               onClick={() => void request("PUT", { integrationId: integration.id, action: "revocar" }, "Sitio revocado.")}
-                              className="rounded-sm border border-red-300 px-3 py-1.5 text-sm text-red-700"
+                              className="rounded-sm border border-danger-soft px-3 py-1.5 text-sm text-danger-text"
                             >Revocar</button>
                           </>
                         ) : null}
                         {integration.status === "revocada" ? (
                           <button
                             disabled={busy}
-                            onClick={() => {
-                              const confirmed = window.confirm(
-                                `¿Eliminar permanentemente ${integration.name}? Se borrarán también sus claves e historial de eventos.`
-                              );
+                            onClick={async () => {
+                              const confirmed = await confirmAction({
+                                title: `¿Eliminar permanentemente ${integration.name}?`,
+                                description: "Se borrarán también sus claves e historial de eventos.",
+                                confirmLabel: "Eliminar",
+                                tone: "danger",
+                              });
                               if (confirmed) void request("PUT", { integrationId: integration.id, action: "eliminar" }, "Acceso e historial eliminados.");
                             }}
-                            className="rounded-sm border border-red-300 px-3 py-1.5 text-sm text-red-700"
+                            className="rounded-sm border border-danger-soft px-3 py-1.5 text-sm text-danger-text"
                           >Eliminar</button>
                         ) : null}
                       </div>

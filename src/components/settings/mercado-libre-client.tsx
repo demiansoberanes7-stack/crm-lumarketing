@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadError } from "@/components/load-error";
+import { confirmAction } from "@/components/ui/confirm";
 
 type Connection = {
   status: "connected" | "reconnect_required" | "error";
@@ -71,7 +72,7 @@ export function MercadoLibreClient() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm("¿Desconectar Mercado Libre? Los mensajes ya ingeridos se conservan en la Bandeja.")) return;
+    if (!(await confirmAction({ title: "¿Desconectar Mercado Libre?", description: "Los mensajes que ya llegaron se conservan en la Bandeja.", confirmLabel: "Desconectar", tone: "danger" }))) return;
     setDeleting(true);
     await fetch("/api/settings/mercado-libre", { method: "DELETE" }).catch(() => null);
     setDeleting(false);
@@ -91,7 +92,7 @@ export function MercadoLibreClient() {
           <Plug className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">Mercado Libre</h1>
+          <h2 className="text-xl font-semibold tracking-tight">Mercado Libre</h2>
           <p className="mt-1 text-sm text-text-2">
             Mensajes post-venta (chats por orden/compra) de tu cuenta vendedora. La app de
             desarrollador debe tener el scope de mensajería — la guía completa está en{" "}

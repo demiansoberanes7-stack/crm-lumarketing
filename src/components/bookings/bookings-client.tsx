@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/load-error";
 import { useEvents } from "@/components/use-events";
@@ -20,13 +21,14 @@ import {
   type AgendaPreset,
   type NewBookingDraft,
 } from "@/components/agenda/agenda-form";
+import { AgendaList } from "@/components/agenda/agenda-list";
+import { useIsPhone } from "@/components/use-is-phone";
 import { DayList, type DayListItem } from "@/components/agenda/day-list";
 import { BookingDetail } from "@/components/agenda/booking-detail";
 import { STATUS_LABEL } from "@/components/agenda/labels";
 import type { BookingDto, SlotDto } from "@/lib/agenda/dto";
 import { addDaysISO } from "@/lib/time/slots";
 import { ModuleSearch } from "@/components/module-search";
-import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { matchesAllTerms } from "@/lib/search";
 import {
   CALENDAR_FILTER_TYPES,
@@ -88,7 +90,10 @@ type CalendarTask = {
 };
 
 export function BookingsClient() {
-  const [view, setView] = useState<AgendaView>("month");
+  const phone = useIsPhone();
+  const [chosenView, setView] = useState<AgendaView>("month");
+  // El teléfono muestra una lista del mes: semana y día no aportan nada ahí.
+  const view: AgendaView = phone ? "month" : chosenView;
   // Día ISO alrededor del cual se pinta. Se siembra con la fecha del navegador
   // y se corrige con el `today` que devuelve el servidor (zona del negocio).
   const [anchor, setAnchor] = useState(() => new Date().toISOString().slice(0, 10));
@@ -249,9 +254,7 @@ export function BookingsClient() {
   // Por hora: así las tres que caben en la casilla son las primeras del día.
   const gridBlocks: GridBlock[] = [...bookingBlocks, ...taskBlocks].sort((a, b) => a.startMinutes - b.startMinutes);
 
-  const dayItems: DayListItem[] = gridBlocks
-    .filter((block) => block.dayIso === openDay)
-    .map((block) => {
+  const toItem = (block: GridBlock): DayListItem => {
       const booking = visibleBookings.find((item) => item.id === block.id);
       if (!booking) {
         const task = calendarTasks.find((item) => `task:${item.id}` === block.id);
@@ -264,7 +267,10 @@ export function BookingsClient() {
         canOpen: true,
         canDelete: true,
       };
-    });
+  };
+  const dayItems = gridBlocks.filter((block) => block.dayIso === openDay).map(toItem);
+  // En la lista del teléfono van solo las citas; las tareas, si se piden en «Opciones».
+  const listItems = (activityFilter === "all" ? gridBlocks.filter((block) => !block.id.startsWith("task:")) : gridBlocks).map(toItem);
 
   const gridFree: GridFreeSlot[] = slots.map((s) => ({
     id: s.startUtc,
@@ -374,7 +380,7 @@ export function BookingsClient() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1">
           <Button
@@ -409,13 +415,13 @@ export function BookingsClient() {
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <span className="ml-0 text-sm font-medium text-text-2 sm:ml-2">
+          <span className="ml-1 text-sm font-bold text-foreground first-letter:uppercase sm:ml-2">
             {rangeLabel(anchor, view)}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Vista">
-          {VIEWS.map((v) => (
+        <div data-phone-extra="close" className="flex flex-wrap items-center gap-1 max-sm:order-first" role="group" aria-label="Vista">
+          {!phone && VIEWS.map((v) => (
             <Button
               key={v.id}
               size="sm"
@@ -425,26 +431,27 @@ export function BookingsClient() {
               {v.label}
             </Button>
           ))}
-          <Button size="sm" onClick={() => setFormOpen((o) => !o)}>
-            {formOpen ? "Ocultar alta" : "Nueva actividad"}
-          </Button>
+          {formOpen
+            ? <Button size="sm" variant="outline" onClick={() => setFormOpen(false)}>Cerrar formulario</Button>
+            : <AddButton onClick={() => setFormOpen(true)}>Agregar cita</AddButton>}
         </div>
       </div>
 
-      <div className="hidden sm:block">{activityFilters}</div>
-      <div className="sm:hidden">
-        <CollapsibleSection title="Filtros de agenda" summary={activityFilter === "all" ? "Todas las actividades" : CALENDAR_FILTER_TYPES.find((item) => item.id === activityFilter)?.label ?? activityTypeLabel(activityFilter)} storageKey="lumark.agenda.filters">
-          {activityFilters}
-        </CollapsibleSection>
-      </div>
+      <div data-phone-extra>{activityFilters}</div>
+      {activityFilter !== "all" && (
+        <p className="flex items-center justify-between gap-3 rounded-lg bg-subtle px-3 text-xs text-text-2 md:hidden">
+          Solo {CALENDAR_FILTER_TYPES.find((item) => item.id === activityFilter)?.label ?? activityTypeLabel(activityFilter)}
+          <button type="button" className="min-h-10 font-semibold underline" onClick={() => setActivityFilter("all")}>Ver todo</button>
+        </p>
+      )}
 
-      <p className="text-xs text-text-3">
-        Zona del calendario: {timezone.replace(/_/g, " ")} ·{" "}
+      <p data-phone-extra className="text-xs text-text-3">
         {slots.length > 0
-          ? `${slots.length} huecos libres en el rango`
+          ? `${slots.length} ${slots.length === 1 ? "horario libre" : "horarios libres"} para citas`
           : availFailed
-            ? "no se pudo leer la disponibilidad"
-            : "sin huecos libres en el rango"}
+            ? "No se pudo leer la disponibilidad"
+            : "Sin horarios libres para citas"}{" "}
+        · hora de {timezone.split("/").pop()!.replace(/_/g, " ")}
       </p>
 
       {error && (
@@ -474,9 +481,10 @@ export function BookingsClient() {
       )}
 
       <ModuleSearch
+        className="max-md:order-first"
         value={query}
         onChange={setQuery}
-        placeholder="Buscar cita, contacto, responsable, estado o fecha…"
+        placeholder="Buscar cita, contacto o fecha…"
         resultCount={visibleBookings.length}
       />
 
@@ -486,11 +494,13 @@ export function BookingsClient() {
           {listFailed && bookings?.length === 0 ? (
             <LoadError
               message="No se pudo leer la agenda."
-              detail={`${listFailureDetail} El detalle completo queda en Configuración → Diagnósticos.`}
+              detail={`${listFailureDetail} El detalle completo queda en Ajustes → Diagnóstico.`}
               onRetry={() => void refresh()}
             />
           ) : (
-            bookings && (
+            bookings && (phone ? (
+              <AgendaList items={listItems} today={today || anchor} onOpen={selectBlock} />
+            ) : (
               <CalendarGrid
                 view={view}
                 anchor={anchor}
@@ -505,12 +515,12 @@ export function BookingsClient() {
                   setError(null);
                 }}
               />
-            )
+            ))
           )}
 
           {bookings && bookings.length === 0 && !listFailed && (
             <p className="text-sm text-text-3">
-              Este rango está vacío. Toca un día para agendar ahí, o
+              {phone ? "No hay citas este mes. Agrega una desde «Opciones», o" : "Este rango está vacío. Toca un día para agendar ahí, o"}{" "}
               configura tu horario en Ajustes → Calendario para que la IA empiece
               a cerrar huecos sola.
             </p>
@@ -519,7 +529,7 @@ export function BookingsClient() {
         </div>
 
         <div className="space-y-4">
-          <UpcomingBookings
+          {!phone && <UpcomingBookings
             bookings={visibleUpcomingBookings}
             loading={upcomingBookings === null && !upcomingFailed}
             failed={upcomingFailed}
@@ -531,11 +541,11 @@ export function BookingsClient() {
               setFormOpen(false);
               setError(null);
             }}
-          />
+          />}
           {availFailed && (
             <LoadError
               message="No se pudo leer la disponibilidad."
-              detail={`${availFailureDetail} El detalle completo queda en Configuración → Diagnósticos.`}
+              detail={`${availFailureDetail} El detalle completo queda en Ajustes → Diagnóstico.`}
               onRetry={() => void refresh()}
             />
           )}
@@ -621,7 +631,7 @@ function UpcomingBookings({
       {failed ? (
         <LoadError
           message="No se pudieron cargar las próximas citas."
-          detail={`${failureDetail} El detalle completo queda en Configuración → Diagnósticos.`}
+          detail={`${failureDetail} El detalle completo queda en Ajustes → Diagnóstico.`}
           onRetry={onRetry}
         />
       ) : loading ? (

@@ -2,12 +2,15 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown, MessageSquareText, MoreHorizontal, Phone, Plus } from "lucide-react";
+import { ChevronDown, MessageSquareText, MoreHorizontal, Phone } from "lucide-react";
 import type { StageDto } from "@/lib/types";
 import { formatMoneyCents, sumable } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { ContactAvatar } from "@/components/avatar";
+import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
+import { ModuleSearch } from "@/components/module-search";
+import { PhoneOptions } from "@/components/phone-options";
 import { formatTime } from "@/components/inbox/helpers";
 import { PriorityBadge } from "./priority-picker";
 import type { BoardLead } from "./pipeline-client";
@@ -21,13 +24,16 @@ type LeadSummary = {
 };
 
 /**
- * El pipeline en el teléfono: una lista por etapa, sin filtros.
+ * El pipeline en el teléfono: una lista por etapa, con el buscador a la vista.
  *
  * Un tablero de columnas no cabe en 390 px y arrastrar con el dedo compite con
  * desplazar la pantalla. Aquí se entra viendo TODAS las oportunidades, los
- * chips de arriba enfocan una etapa y cada tarjeta se mueve con su selector.
+ * chips de «Opciones» enfocan una etapa y cada tarjeta se mueve con su selector.
  */
 export function PipelineMobile({
+  title,
+  query,
+  onQueryChange,
   selector,
   stages,
   leads,
@@ -44,6 +50,9 @@ export function PipelineMobile({
   onOpen,
   onMoveStage,
 }: {
+  title: string;
+  query: string;
+  onQueryChange: (query: string) => void;
   selector: ReactNode;
   stages: StageDto[];
   leads: BoardLead[];
@@ -83,12 +92,13 @@ export function PipelineMobile({
   return (
     <div data-pipeline-mobile className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       <header className="border-b bg-background px-4 py-3">
-        <h1 className="sr-only">Pipeline</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="min-w-0 truncate text-[19px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
+          <PhoneOptions active={stageId !== null} />
+        </div>
+        <div data-phone-extra className="mt-3 flex flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1">{selector}</div>
-          <Button className="h-10" onClick={onAdd}>
-            <Plus className="h-4 w-4" aria-hidden /> Agregar
-          </Button>
+          <AddButton onClick={onAdd}>Agregar cliente</AddButton>
           {canManage && (
             <div className="relative">
               <Button
@@ -113,7 +123,7 @@ export function PipelineMobile({
                   <div className="absolute right-0 top-full z-40 mt-2 w-52 rounded-xl border bg-card p-1 shadow-pop">
                     {[
                       { label: "Gestionar etapas", run: onManageStages },
-                      { label: "Nuevo pipeline", run: onNewPipeline },
+                      { label: "Agregar pipeline", run: onNewPipeline },
                     ].map((option) => (
                       <button
                         key={option.label}
@@ -133,10 +143,11 @@ export function PipelineMobile({
             </div>
           )}
         </div>
-        <p className="mt-3 text-sm text-text-2">
+        <p data-phone-extra className="mt-3 text-sm text-text-2">
           <span className="text-lg font-semibold tabular-nums text-foreground">{formatMoneyCents(total(leads), currency)}</span>
           {" "}en {leads.length} {leads.length === 1 ? "oportunidad" : "oportunidades"}
         </p>
+        <ModuleSearch className="mt-3" value={query} onChange={onQueryChange} placeholder="Buscar nombre, teléfono o asesor…" resultCount={leads.length} />
         {filterNotice && (
           <p role="status" className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-subtle px-3 py-1 text-xs text-text-2">
             <span className="min-w-0 break-words">{filterNotice}</span>
@@ -153,6 +164,7 @@ export function PipelineMobile({
         <>
           <div
             role="group"
+            data-phone-extra
             aria-label="Etapas del pipeline"
             className="no-scrollbar sticky top-0 z-10 flex gap-2 overflow-x-auto overscroll-x-contain border-b bg-app px-4 py-2"
           >
@@ -171,7 +183,7 @@ export function PipelineMobile({
 
           <div className="space-y-5 px-4 pt-4">
             {visible.length === 0 && (
-              <p className="py-10 text-center text-sm text-text-2">Aún no hay oportunidades en este pipeline.</p>
+              <p className="py-10 text-center text-sm text-text-2">{query ? `Ninguna oportunidad coincide con «${query}».` : "Aún no hay oportunidades en este pipeline."}</p>
             )}
             {visible.map(({ stage, leads: rows }) => (
               <section key={stage.id} aria-label={stage.name}>

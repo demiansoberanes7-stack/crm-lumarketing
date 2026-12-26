@@ -1,6 +1,6 @@
 # 025 — Centro de notificaciones (fases 1 y 2)
 
-**Estado**: en revisión, sin publicar. **Bandera**: `NOTIFICATIONS=on` (apagado por defecto).
+**Estado**: publicado y encendido. **Bandera**: `NOTIFICATIONS=off` lo apaga.
 
 ## Qué resuelve
 
@@ -79,4 +79,4 @@ Con la bandera apagada todas responden 404, la tarea no arranca y la cabecera qu
 
 ## Regresar atrás
 
-Quitar `NOTIFICATIONS` y reiniciar. Las tablas quedan inertes; no hace falta borrarlas.
+Poner `NOTIFICATIONS=off` y reiniciar. Las tablas quedan inertes; no hace falta borrarlas.

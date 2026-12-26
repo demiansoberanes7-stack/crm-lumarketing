@@ -29,9 +29,10 @@ import { cn } from "@/lib/utils";
 import type { ProjectTemplateDetail, ProjectTemplateSummary } from "@/lib/project-templates";
 import { ContactPicker } from "@/components/contact-picker";
 import { partyFields } from "@/lib/party";
+import { confirmAction } from "@/components/ui/confirm";
 
 /**
- * Selector de plantilla de proyecto: punto de entrada de "Nuevo proyecto".
+ * Selector de plantilla de proyecto: punto de entrada de "Agregar proyecto".
  *
  * La lista viene de `/api/project-templates`, así que cada negocio ve sus
  * propias plantillas. El owner puede crear, editar y borrar desde aquí mismo;
@@ -139,9 +140,9 @@ export function ProjectTypePicker({
   async function borrar(template: ProjectTemplateSummary) {
     const note =
       template.projectCount > 0
-        ? ` Tiene ${template.projectCount} proyecto(s); conservan los pasos con los que nacieron.`
+        ? `Tiene ${template.projectCount} proyecto(s); conservan los pasos con los que nacieron.`
         : "";
-    if (!window.confirm(`¿Borrar el proceso «${template.label}»?${note}`)) {
+    if (!(await confirmAction({ title: `¿Borrar el proceso «${template.label}»?`, description: note || undefined, confirmLabel: "Borrar proceso", tone: "danger" }))) {
       return;
     }
     setDeleting(template.id);
@@ -171,10 +172,11 @@ export function ProjectTypePicker({
   }
 
   return (
+    <>
     <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" onClick={onClose}>
       <div
         role="dialog"
-        aria-label={manageOnly ? "Plantillas de proyecto" : "Nuevo proyecto"}
+        aria-label={manageOnly ? "Plantillas de proyecto" : "Agregar proyecto"}
         aria-modal="true"
         className="sheet max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-lg border bg-card p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
@@ -182,7 +184,7 @@ export function ProjectTypePicker({
         <div className="sheet-head flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-semibold">
-              {manageOnly ? "Plantillas de proyecto" : "Nuevo proyecto"}
+              {manageOnly ? "Plantillas de proyecto" : "Agregar proyecto"}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
                {manageOnly
@@ -193,7 +195,7 @@ export function ProjectTypePicker({
           {canManage && !editing && (
             <Button size="sm" variant="outline" onClick={() => setEditing({ mode: "new" })}>
               <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Nueva plantilla
+              Crear plantilla
             </Button>
           )}
         </div>
@@ -316,19 +318,20 @@ export function ProjectTypePicker({
             </Button>
           )}
         </div>
-
-        {editing && (
-          <ProjectTemplateEditor
-            template={editing.mode === "edit" ? editing.template : null}
-            onClose={() => setEditing(null)}
-            onSaved={() => {
-              setEditing(null);
-              setError(null);
-              void load();
-            }}
-          />
-        )}
       </div>
     </div>
+    {/* Fuera del panel: el vidrio encierra a los `fixed` que tenga dentro. */}
+    {editing && (
+      <ProjectTemplateEditor
+        template={editing.mode === "edit" ? editing.template : null}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          setError(null);
+          void load();
+        }}
+      />
+    )}
+    </>
   );
 }

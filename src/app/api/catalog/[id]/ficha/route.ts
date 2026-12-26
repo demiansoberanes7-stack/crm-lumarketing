@@ -132,7 +132,9 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   const contentWidth = width - margin * 2;
 
   let page = doc.addPage([width, height]);
-  let y = height - 104;
+  /** Alto de la franja del título; deja sitio a un logo legible. */
+  const band = 92;
+  let y = height - band - 42;
 
   const logoSource = design.showLogo ? await tryLoadLogo(business.logoUrl, session.organizationId) : null;
   const headerLogo = logoSource
@@ -142,31 +144,31 @@ export const GET = withPermission("catalog:access", async (session, req: Request
     : null;
 
   function drawBand(target: typeof page) {
-    target.drawRectangle({ x: 0, y: height - 62, width, height: 62, color: HEADER });
+    target.drawRectangle({ x: 0, y: height - band, width, height: band, color: HEADER });
     const headerText = /lumark/i.test(design.headerText) ? business.companyName || "CATÁLOGO INMOBILIARIO" : design.headerText;
-    const textX = headerLogo ? margin + 104 : margin;
+    const textX = headerLogo ? margin + 182 : margin;
     const textWidth = contentWidth - (textX - margin);
     const heading = fitText(bold, safeFichaText(headerText), 10, textWidth, 7);
     const subtitle = fitText(bold, safeFichaText(design.subtitle), 14, textWidth, 8);
     if (headerLogo) {
-      const scale = Math.min(92 / headerLogo.width, 48 / headerLogo.height, 1);
-      target.drawImage(headerLogo, { x: margin, y: height - 54, width: headerLogo.width * scale, height: headerLogo.height * scale });
+      const scale = Math.min(170 / headerLogo.width, 72 / headerLogo.height);
+      target.drawImage(headerLogo, { x: margin, y: height - band / 2 - (headerLogo.height * scale) / 2, width: headerLogo.width * scale, height: headerLogo.height * scale });
     }
     target.drawText(heading.text, {
       x: textX,
-      y: height - 27,
+      y: height - band / 2 + 6,
       size: heading.size,
       font: bold,
       color: WHITE,
     });
     target.drawText(subtitle.text, {
       x: textX,
-      y: height - 46,
+      y: height - band / 2 - 14,
       size: subtitle.size,
       font: bold,
       color: WHITE,
     });
-    target.drawRectangle({ x: 0, y: height - 66, width, height: 4, color: PRIMARY });
+    target.drawRectangle({ x: 0, y: height - band - 4, width, height: 4, color: PRIMARY });
   }
 
   drawBand(page);
@@ -174,7 +176,7 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   function newPage() {
     page = doc.addPage([width, height]);
     drawBand(page);
-    y = height - 104;
+    y = height - band - 42;
   }
 
   function ensure(space: number) {

@@ -1,8 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
+const WRITING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, [contenteditable="true"]';
+/** Entre un dato y el siguiente el foco pasa un instante por ningún lado. */
+const EXIT_DELAY = 250;
+
+/**
+ * Panel lateral de una ficha. En el teléfono, mientras se escribe, se quitan los
+ * botones de abajo (`panel-actions`) y el campo queda a la vista sobre el teclado.
+ */
 export function InspectorPanel({
   open,
   onClose,
@@ -17,22 +25,27 @@ export function InspectorPanel({
   className?: string;
 }) {
   const panelRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  const [writing, setWriting] = useState(false);
+  useEffect(() => { closeRef.current = onClose; });
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
-    const focusables = panel?.querySelectorAll<HTMLElement>(
+    // Se consulta cada vez: al editar un dato en la ficha, los campos cambian.
+    const reachable = () => panel?.querySelectorAll<HTMLElement>(
       "button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])"
     );
-    (focusables?.[0] ?? panel)?.focus();
+    (reachable()?.[0] ?? panel)?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        closeRef.current();
         return;
       }
+      const focusables = reachable();
       if (event.key !== "Tab" || !panel || !focusables?.length) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -51,7 +64,43 @@ export function InspectorPanel({
       window.removeEventListener("keydown", onKeyDown);
       previous?.focus?.();
     };
-  }, [open, onClose]);
+    // Solo al abrir y cerrar: con `onClose` aquí, cada repintado de la lista
+    // devolvía el foco al primer botón y cortaba lo que se estaba escribiendo.
+  }, [open]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    let exit: number | undefined;
+    const enter = (event: FocusEvent) => {
+      window.clearTimeout(exit);
+      const field = event.target instanceof Element && event.target.matches(WRITING);
+      if (field) setWriting(true);
+      else exit = window.setTimeout(() => setWriting(false), EXIT_DELAY);
+    };
+    const leave = () => {
+      window.clearTimeout(exit);
+      exit = window.setTimeout(() => setWriting(false), EXIT_DELAY);
+    };
+    // El teclado del iPhone encoge la pantalla después de tocar el campo.
+    const reveal = () => {
+      const field = document.activeElement;
+      if (field && panel.contains(field) && field.matches(WRITING)) {
+        (field.closest("[data-inline-field]") ?? field).scrollIntoView({ block: "center" });
+      }
+    };
+    const view = window.visualViewport;
+    panel.addEventListener("focusin", enter);
+    panel.addEventListener("focusout", leave);
+    view?.addEventListener("resize", reveal);
+    return () => {
+      window.clearTimeout(exit);
+      setWriting(false);
+      panel.removeEventListener("focusin", enter);
+      panel.removeEventListener("focusout", leave);
+      view?.removeEventListener("resize", reveal);
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -69,6 +118,7 @@ export function InspectorPanel({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
+        data-writing={writing || undefined}
         className={`pointer-events-auto absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col border-l bg-background shadow-2xl ${className}`}
       >
         {children}

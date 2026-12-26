@@ -198,11 +198,11 @@ try {
   ok("Datos de Empresa permite reemplazar el logo y cambia la URL cacheada");
 
   await nav("/quotes");
-  await page.getByRole("button", { name: "Nueva Cotización", exact: true }).click();
+  await page.getByRole("button", { name: "Crear cotización", exact: true }).click();
   await page.getByPlaceholder("Nombre del item").fill(`Partida ${suffix}`);
   await page.locator("label", { hasText: "Cantidad" }).first().locator("xpath=following-sibling::input").fill("2");
   await page.locator("label", { hasText: "Precio unitario" }).first().locator("xpath=following-sibling::input").fill("123.45");
-  const created = await save("/api/quotes", "Crear cotización");
+  const created = await save("/api/quotes", "Guardar cotización");
   const { quote } = await json(`/api/quotes/${created.quoteId}`);
   ok("cotización calcula subtotal e IVA en centavos", quote.subtotal === 24690 && quote.taxAmount === 3950 && quote.total === 28640);
   const quotePdf = await page.request.get(`${base}/api/quotes/${created.quoteId}/pdf`, { timeout: 300000 });
@@ -236,14 +236,14 @@ try {
 
   // C4 — la foto del catálogo sigue al producto hasta la cotización.
   await nav("/quotes");
-  await page.getByRole("button", { name: "Nueva Cotización", exact: true }).click();
+  await page.getByRole("button", { name: "Crear cotización", exact: true }).click();
   await page.getByLabel(/Producto del catálogo para la partida 1/).selectOption(product.id);
   // La miniatura aparece en la fila sin recargar: es la portada ACTUAL, y es la
   // que el servidor va a congelar al guardar. Si el archivo no se pudiera
   // servir, `ItemPhoto` cambiaría el `img` por el icono de roto y esto fallaría.
   await page.locator('img[src*="/catalog/"]').first().waitFor();
   ok("el compositor muestra la portada del producto en su partida");
-  const photoQuote = await save("/api/quotes", "Crear cotización");
+  const photoQuote = await save("/api/quotes", "Guardar cotización");
   const { quote: withPhoto } = await json(`/api/quotes/${photoQuote.quoteId}`);
   const frozen = withPhoto.items[0];
   ok(
@@ -269,9 +269,9 @@ try {
   ok("el detalle de la cotización muestra la misma foto que salió en el PDF");
 
   await nav("/projects");
-  await page.getByRole("button", { name: /Nuevo proyecto/i }).click();
+  await page.getByRole("button", { name: /Agregar proyecto/i }).click();
   // El picker pide tipo + nombre; sin tipo el botón de crear queda deshabilitado.
-  await page.locator('[role="dialog"][aria-label="Nuevo proyecto"] button[aria-pressed]').first().click();
+  await page.locator('[role="dialog"][aria-label="Agregar proyecto"] button[aria-pressed]').first().click();
   await page.locator("#np-name").fill(`Proyecto ${suffix}`);
   await save("/api/projects", "Crear y continuar");
   await page.getByText(`Proyecto ${suffix}`, { exact: true }).waitFor();
@@ -279,18 +279,18 @@ try {
 
   await nav("/balance");
   const before = (await json("/api/finances/balance")).balance;
-  await page.getByRole("button", { name: "Registrar Gasto", exact: true }).click();
+  await page.getByRole("button", { name: "Registrar gasto", exact: true }).click();
   await page.locator("#expense-descripcion").fill(`Gasto ${suffix}`);
   await page.locator("#expense-monto").fill("25.35");
   await save("/api/expenses");
   await page.getByText(`Gasto ${suffix}`, { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Registrar Pago", exact: true }).click();
+  await page.getByRole("button", { name: "Registrar pago", exact: true }).click();
   await page.locator("#payment-monto").fill("100.10");
   await save("/api/charges");
   const after = (await json("/api/finances/balance")).balance;
   ok("pago y gasto actualizan balance sin perder centavos", after.ingresos - before.ingresos === 10010 && after.egresos - before.egresos === 2535 && after.balance - before.balance === 7475);
   await reload();
-  await page.getByRole("heading", { name: "Balance General" }).waitFor();
+  await page.getByRole("heading", { name: "Balance general" }).waitFor();
   ok("balance con pagos guardados sobrevive recarga");
 
   await nav("/settings/email");

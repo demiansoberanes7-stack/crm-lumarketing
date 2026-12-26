@@ -7,7 +7,7 @@ import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EditProject } from "./edit-project";
+import { ProjectRecordFields } from "./project-record-fields";
 import { TaskForm, TaskRow, type Task, type TaskStep } from "@/components/tasks/task-panel";
 import { ProjectTaskBoard } from "./project-task-board";
 import { ProjectQuotesCard } from "./project-quotes-card";
@@ -69,7 +69,6 @@ export function ProjectDetail({
   const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<CrmMember[]>([]);
   const [report, setReport] = useState<Report | null>(null);
-  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -159,7 +158,6 @@ export function ProjectDetail({
         {project.notas && <p className="mt-1 whitespace-pre-line break-words text-xs text-text-2">{project.notas}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => setEditing(true)}>Editar proyecto</Button>
         <PdfActions url={`/api/projects/${projectId}/pdf`} filename={`${project.code}.pdf`} />
         <Button variant="outline" size="sm" disabled={busy} onClick={() => void handleArchive(!project.archivedAt)}>
           {project.archivedAt ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
@@ -170,6 +168,13 @@ export function ProjectDetail({
     <div className="space-y-6 p-4 sm:p-6">
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}
+
+      <ProjectRecordFields
+        project={project}
+        partyName={report?.contact?.name ?? report?.supplier?.name ?? null}
+        members={members}
+        onSaved={() => { void refetch(); onUpdated(); }}
+      />
 
       {/* 1. Barra de avance */}
       <Card className="border-info-soft bg-info-tint/30"><CardHeader className="pb-2"><CardTitle className="text-sm text-info">Avance del proyecto</CardTitle></CardHeader><CardContent><div className="flex items-center gap-3"><div role="progressbar" aria-label="Avance del proyecto" aria-valuenow={project.avance} aria-valuemin={0} aria-valuemax={100} className="h-3 flex-1 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-info transition-all" style={{ width: `${project.avance}%` }} /></div><span className="font-semibold tabular-nums text-info">{project.avance}%</span></div></CardContent></Card>
@@ -235,7 +240,7 @@ export function ProjectDetail({
       </Card>
 
       {/* 4. Creador de tareas */}
-      <Card id="nueva-tarea" className="scroll-mt-4"><CardHeader><CardTitle className="text-sm">Crear tarea</CardTitle></CardHeader><CardContent><TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} /></CardContent></Card>
+      <Card id="nueva-tarea" className="scroll-mt-4"><CardHeader><CardTitle className="text-sm">Agregar tarea</CardTitle></CardHeader><CardContent><TaskForm projectId={projectId} members={members} steps={taskSteps} onSaved={() => void refetch()} /></CardContent></Card>
 
       {/* 5. Resumen de tareas */}
       <Card><CardHeader><CardTitle className="text-sm">Resumen de tareas</CardTitle></CardHeader><CardContent><div className="grid gap-2 sm:grid-cols-4">
@@ -255,9 +260,6 @@ export function ProjectDetail({
 
       {/* 8. Cotizaciones anidadas */}
       <ProjectQuotesCard projectId={projectId} canLink={tasks.length > 0} />
-
-      {/* El flujo principal termina en cotizaciones; el formulario aparece solo al solicitar edición. */}
-      {editing && <Card><CardHeader><CardTitle className="text-sm">Editar proyecto</CardTitle></CardHeader><CardContent><EditProject project={project} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); setNotice("Proyecto actualizado"); void refetch(); onUpdated(); }} /></CardContent></Card>}
     </div>
   </div>;
 }

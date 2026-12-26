@@ -51,6 +51,7 @@ async function login(email, signUpName) {
   const auth = signUpName
     ? await call("/api/auth/sign-up/email", "POST", { email, password: PASSWORD, name: signUpName })
     : await call("/api/auth/sign-in/email", "POST", { email, password: PASSWORD });
+  call.cookie = () => cookie;
   if (auth.status !== 200) throw new Error(`No se pudo entrar como ${email}: ${JSON.stringify(auth.json)}`);
   return call;
 }
@@ -149,6 +150,14 @@ try {
   aiPrompt = "";
   await owner("/api/copilot/chat", "POST", { message: "¿qué clientes tengo?" });
   check("la dueña sigue consultando todo", /- Rogelio Secreto/.test(aiPrompt) && /Gastos: \$9,876.54/.test(aiPrompt), aiPrompt.length);
+
+  // Un .md cargado por administración llega a la IA, también cuando pregunta un asesor.
+  const upload = new FormData();
+  upload.set("file", new File(["# Garantía\nLa garantía dura catorce meses."], "politicas.md", { type: "text/markdown" }));
+  const loaded = await fetch(`${BASE}/api/copilot/knowledge`, { method: "POST", headers: { origin: BASE, cookie: owner.cookie() }, body: upload });
+  aiPrompt = "";
+  await maria("/api/copilot/chat", "POST", { message: "¿cuánto dura la garantía?" });
+  check("la IA lee el .md de administración", loaded.status === 201 && aiPrompt.includes("catorce meses"), loaded.status);
 } finally {
   ai.close();
 }

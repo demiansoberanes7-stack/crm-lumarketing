@@ -27,7 +27,7 @@ const browser = await chromium.launch(
   process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {}
 );
 async function user(email, signUp) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1000 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   const call = async (path, method = "GET", data) => {
     const response = await context.request.fetch(`${BASE}${path}`, { method, data, headers: { origin: BASE } });
     const text = await response.text();
@@ -199,8 +199,8 @@ try {
   const found = must("buscador", await owner.call("/api/search?q=Paco")).results.find((r) => r.title === "Paco Importado" && r.href.includes("contact="));
   check("el buscador lleva a Prospectos", found?.href.startsWith("/prospectos?contact="), found);
   await page.goto(`${BASE}/prospectos`);
-  await page.getByRole("button", { name: "Nuevo prospecto" }).click();
-  await page.getByRole("button", { name: "Crear prospecto", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Agregar prospecto" }).click();
+  await page.getByRole("button", { name: "Guardar prospecto", exact: true }).waitFor();
   const tipoField = page.locator("#nc-tipo");
   const tipoText = await tipoField.evaluate((el) => el.value || el.textContent);
   check("el alta es de prospecto y propone el tipo Venta", /Venta|prospecto/.test(tipoText), tipoText);
@@ -208,7 +208,7 @@ try {
   must("alta por tipo", await owner.call("/api/contacts", "POST", { name: "Eva Exclusiva", phone: "5216641110009", isCustomer: false, tipo: "cliente" }));
   check("un prospecto puede nacer como Exclusiva", (await names(owner, "prospecto")).includes("Eva Exclusiva"));
 
-  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const phone = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const mobile = await phone.newPage();
   await mobile.goto(`${BASE}/prospectos`);
   await mobile.locator("[data-convert-contact]").first().waitFor({ timeout: 60_000 });

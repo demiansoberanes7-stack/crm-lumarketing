@@ -87,7 +87,7 @@ export function NewPipelineDialog({
       className="sheet-overlay fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-overlay p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Nuevo pipeline"
+      aria-label="Agregar pipeline"
       data-new-pipeline-dialog
     >
       <form
@@ -95,7 +95,7 @@ export function NewPipelineDialog({
         className="sheet my-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-lg border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-pop"
       >
         <div className="sheet-head flex items-center justify-between">
-          <h3 className="font-semibold">Nuevo pipeline</h3>
+          <h3 className="font-semibold">Agregar pipeline</h3>
           <button
             type="button"
             onClick={onClose}
@@ -158,7 +158,7 @@ export function NewPipelineDialog({
             Cancelar
           </Button>
           <Button type="submit" disabled={!name.trim() || saving}>
-            {saving ? "Creando…" : "Crear pipeline"}
+            {saving ? "Creando…" : "Guardar pipeline"}
           </Button>
         </div>
       </form>

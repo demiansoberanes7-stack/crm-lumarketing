@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DELIVERY_STATUS_LABELS, MODULES, eventDefinition, type DeliveryStatus, type EventType, type ModuleKey, type Priority, type RuleInput, type Scope } from "@/lib/notifications/catalog";
 import { request, when } from "./api";
+import { EmailSettings } from "./email-settings";
 import { Check, Field, selectClass, Tabs } from "./fields";
 import { PriorityBadge } from "./notification-row";
 import { RuleForm } from "./rule-form";
@@ -18,7 +19,7 @@ export type TeamPerson = { userId: string; name: string; role: string };
 export type Overview = { rules: Rule[]; groups: Group[]; team: TeamPerson[]; scopes: Scope[] };
 
 export function NotificationSettings() {
-  const [tab, setTab] = useState<"reglas" | "grupos" | "historial">("reglas");
+  const [tab, setTab] = useState<"reglas" | "correos" | "grupos" | "historial">("reglas");
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState("");
 
@@ -35,9 +36,10 @@ export function NotificationSettings() {
         <h2 className="text-xl font-semibold">Notificaciones</h2>
         <p className="text-sm text-text-2">Decide qué avisa el CRM, a quién y cuándo.</p>
       </header>
-      <Tabs label="Sección" tabs={{ reglas: "Reglas", grupos: "Grupos", historial: "Historial de envíos" }} active={tab} onChange={setTab} />
+      <Tabs label="Sección" tabs={{ reglas: "Reglas", correos: "Correos", grupos: "Grupos", historial: "Historial de envíos" }} active={tab} onChange={setTab} />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {tab === "reglas" && <Rules overview={overview} reload={load} />}
+      {tab === "correos" && <EmailSettings />}
       {tab === "grupos" && <Groups overview={overview} reload={load} />}
       {tab === "historial" && <History />}
     </div>
@@ -65,7 +67,7 @@ function Rules({ overview, reload }: { overview: Overview; reload: () => Promise
     .filter((group) => group.rules.length > 0);
   return (
     <div className="space-y-5">
-      <Button size="lg" onClick={() => setEditing("new")}><Plus className="h-4 w-4" /> Nueva regla</Button>
+      <Button size="lg" onClick={() => setEditing("new")}><Plus className="h-4 w-4" /> Agregar regla</Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {modules.map(({ key, rules }) => (
         <section key={key} aria-label={MODULES[key]}>
@@ -149,7 +151,7 @@ function Groups({ overview, reload }: { overview: Overview; reload: () => Promis
   }
   return (
     <div className="space-y-4">
-      <Button size="lg" onClick={() => setEditing({ id: null, name: "", userIds: [] })}><Plus className="h-4 w-4" /> Nuevo grupo</Button>
+      <Button size="lg" onClick={() => setEditing({ id: null, name: "", userIds: [] })}><Plus className="h-4 w-4" /> Agregar grupo</Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <ul className="divide-y rounded-lg border bg-card">
         <li className="p-3">
