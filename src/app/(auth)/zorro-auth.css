@@ -126,7 +126,9 @@
   }
 }
 .zx-title {
-  margin: 0 0 35px;
+  /* El sello entra 45% de su lado en la tarjeta: el título empieza debajo. */
+  margin: 40px 0 35px;
+  text-align: center;
   color: #111;
   font-size: clamp(23px, 1.8vw, 27px);
   line-height: 1.25;

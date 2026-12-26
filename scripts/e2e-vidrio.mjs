@@ -60,9 +60,12 @@ async function openContact(page) {
   await page.goto(`${BASE}/contacts`, { waitUntil: "domcontentloaded" });
   await page.getByText("Mariana Ríos").first().waitFor();
   const panel = page.locator(".sheet-overlay > .form-dialog-shell");
-  const button = page.getByRole("button", { name: /nuevo|agregar/i }).first();
+  // En el teléfono, agregar está dentro de «Opciones».
+  const options = page.getByRole("button", { name: "Opciones" });
+  const button = page.getByRole("button", { name: /^(nuevo|agregar)( cliente)?$/i }).first();
   // Recién cargada, la pantalla puede ignorar el primer clic: se repite hasta que abre.
   for (let tries = 0; tries < 20 && !(await panel.isVisible()); tries++) {
+    if (!(await button.isVisible()) && await options.isVisible()) await options.click({ timeout: 2_000 }).catch(() => undefined);
     await button.click({ timeout: 2_000 }).catch(() => undefined);
     await page.waitForTimeout(250);
   }

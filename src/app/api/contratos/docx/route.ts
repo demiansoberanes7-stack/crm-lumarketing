@@ -4,6 +4,8 @@ import { buildContractDocx } from "@/server/contratos/export";
 import { buildContratoColaboracion, buildContratoCorretaje, type DatosContratoCorretaje } from "@/server/contratos/plantilla-corretaje";
 import { getBusinessSettings } from "@/server/business-settings";
 import { withTenantContractFields } from "@/server/contratos/tenant-fields";
+import { WORD_TEMPLATE_ID } from "@/lib/contract-word";
+import { fillWord, readWordTemplate } from "@/server/contratos/word-templates";
 import { getDb, schema as dbSchema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { eq } from "drizzle-orm";
@@ -15,7 +17,7 @@ const schema = z.object({
   campos: z.record(z.string(), z.string().max(2000)).refine((value) => Object.keys(value).length <= 60, "Demasiados campos en el contrato"),
   nombre: z.string().trim().max(120).optional(),
   contactId: z.string().max(255).nullable().optional(),
-  template: z.enum(["corretaje", "colaboracion"]).default("corretaje"),
+  template: z.union([z.enum(["corretaje", "colaboracion"]), z.string().regex(WORD_TEMPLATE_ID)]).default("corretaje"),
 });
 
 function filename(value: string | undefined): string {
@@ -35,10 +37,17 @@ export const POST = withPermission("contratos:access", async (session, req: Requ
     if (!contact) return apiError(404, "not_found", "Cliente no encontrado o no asignado a ti.");
   }
   const tenantFields = withTenantContractFields(body.data.campos, await getBusinessSettings(session.organizationId));
-  const contract = body.data.template === "colaboracion"
-    ? buildContratoColaboracion(tenantFields as DatosContratoCorretaje)
-    : buildContratoCorretaje(tenantFields as DatosContratoCorretaje);
-  const bytes = buildContractDocx(contract, "letter");
+  let bytes: Uint8Array;
+  if (WORD_TEMPLATE_ID.test(body.data.template)) {
+    const template = await readWordTemplate(session.organizationId, body.data.template);
+    if (!template) return apiError(404, "not_found", "Ese contrato ya no está cargado. Elige otra plantilla.");
+    bytes = fillWord(template, tenantFields);
+  } else {
+    const contract = body.data.template === "colaboracion"
+      ? buildContratoColaboracion(tenantFields as DatosContratoCorretaje)
+      : buildContratoCorretaje(tenantFields as DatosContratoCorretaje);
+    bytes = buildContractDocx(contract, "letter");
+  }
   return new Response(Buffer.from(bytes), {
     status: 200,
     headers: {
