@@ -92,6 +92,8 @@ export const POST = withAdmin(async (session, req: Request) => {
   }
 
   const db = getDb();
+  // El alta abre una sesión que nadie va a usar: no se deja vigente.
+  await db.delete(schema.session).where(eq(schema.session.userId, newUserId));
   await db
     .insert(schema.member)
     .values({

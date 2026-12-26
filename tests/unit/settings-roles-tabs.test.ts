@@ -7,7 +7,7 @@ import { ADMIN_SETTINGS_PATHS, EMPTY_NAV_PREFERENCES } from "@/config/nav";
 const RAIZ = path.resolve(import.meta.dirname, "..", "..");
 const roles = readFileSync(path.join(RAIZ, "src", "components", "settings", "roles-permissions-client.tsx"), "utf8");
 const access = (change: Partial<SettingsAccess>): SettingsAccess => ({
-  role: "owner", agenda: true, notifications: true, globalChannel: true, operator: true, navPreferences: EMPTY_NAV_PREFERENCES, ...change,
+  role: "owner", agenda: true, notifications: true, audit: true, globalChannel: true, operator: true, navPreferences: EMPTY_NAV_PREFERENCES, ...change,
 });
 const hrefs = (change: Partial<SettingsAccess>) => settingsSections(access(change)).flatMap((section) => section.tabs.map((tab) => tab.href));
 

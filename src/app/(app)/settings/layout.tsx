@@ -6,6 +6,7 @@ import { isInstanceOwner } from "@/server/auth/on-signup";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { isPrimaryInstanceAdmin } from "@/server/global-channel/access";
 import { globalChannelEnabled } from "@/server/global-channel/flag";
+import { auditEnabled } from "@/server/audit/flag";
 import { notificationsEnabled } from "@/server/notifications/flag";
 import { getNavPreferences } from "@/server/nav-preferences";
 
@@ -18,7 +19,7 @@ export default async function SettingsLayout({
   const navPreferences = await getNavPreferences(session.organizationId);
   const globalChannel = globalChannelEnabled() && (await isPrimaryInstanceAdmin(session));
   const operator = session.role === "owner" && (await isInstanceOwner(session.userId));
-  const access: SettingsAccess = { role: session.role, agenda: agendaEnabled(), notifications: notificationsEnabled(), globalChannel, operator, navPreferences };
+  const access: SettingsAccess = { role: session.role, agenda: agendaEnabled(), notifications: notificationsEnabled(), audit: auditEnabled(), globalChannel, operator, navPreferences };
   return (
     <div className="flex h-full flex-col">
       <PageHeader className="settings-chrome" module="Sistema · Ajustes" title="Ajustes" />

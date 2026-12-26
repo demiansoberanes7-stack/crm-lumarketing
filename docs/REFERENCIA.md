@@ -5,12 +5,12 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 83 |
-| Direcciones de API | 315 |
-| Tablas declaradas en `schema.ts` | 153 |
-| Migraciones registradas | 156 (última: `0165_voice_transcription`, `when` 1798700000022) |
-| Procesos de fondo | 17 |
-| Variables de entorno | 81 |
+| Pantallas | 88 |
+| Direcciones de API | 329 |
+| Tablas declaradas en `schema.ts` | 162 |
+| Migraciones registradas | 159 (última: `0168_audit_event`, `when` 1798700000025) |
+| Procesos de fondo | 19 |
+| Variables de entorno | 84 |
 
 ## Pantallas
 
@@ -50,6 +50,7 @@
 | `/legal/[documento]` | `src/app/legal/[documento]/page.tsx` |
 | `/login` | `src/app/(auth)/login/page.tsx` |
 | `/modulo-insumos` | `src/app/(app)/modulo-insumos/page.tsx` |
+| `/notificaciones` | `src/app/(app)/notificaciones/page.tsx` |
 | `/ofertas` | `src/app/(app)/ofertas/page.tsx` |
 | `/pipeline` | `src/app/(app)/pipeline/page.tsx` |
 | `/projects` | `src/app/(app)/projects/page.tsx` |
@@ -59,6 +60,7 @@
 | `/register` | `src/app/(auth)/register/page.tsx` |
 | `/segmentos` | `src/app/(app)/segmentos/page.tsx` |
 | `/settings` | `src/app/(app)/settings/page.tsx` |
+| `/settings/activity` | `src/app/(app)/settings/activity/page.tsx` |
 | `/settings/ads` | `src/app/(app)/settings/ads/page.tsx` |
 | `/settings/agent` | `src/app/(app)/settings/agent/page.tsx` |
 | `/settings/branding` | `src/app/(app)/settings/branding/page.tsx` |
@@ -82,11 +84,14 @@
 | `/settings/messenger` | `src/app/(app)/settings/messenger/page.tsx` |
 | `/settings/modules` | `src/app/(app)/settings/modules/page.tsx` |
 | `/settings/monitoreo-web` | `src/app/(app)/settings/monitoreo-web/page.tsx` |
+| `/settings/notifications` | `src/app/(app)/settings/notifications/page.tsx` |
 | `/settings/performance` | `src/app/(app)/settings/performance/page.tsx` |
 | `/settings/pipelines` | `src/app/(app)/settings/pipelines/page.tsx` |
 | `/settings/portales` | `src/app/(app)/settings/portales/page.tsx` |
 | `/settings/roles` | `src/app/(app)/settings/roles/page.tsx` |
 | `/settings/security` | `src/app/(app)/settings/security/page.tsx` |
+| `/settings/sessions` | `src/app/(app)/settings/sessions/page.tsx` |
+| `/settings/suppliers` | `src/app/(app)/settings/suppliers/page.tsx` |
 | `/settings/team` | `src/app/(app)/settings/team/page.tsx` |
 | `/settings/tiktok` | `src/app/(app)/settings/tiktok/page.tsx` |
 | `/settings/waha` | `src/app/(app)/settings/waha/page.tsx` |
@@ -505,6 +510,14 @@
 | `/api/modulo-insumos/insumos/[id]` | PATCH, DELETE | Sesión |
 | `/api/modulo-insumos/proyeccion` | POST | Sesión |
 
+### /api/notifications
+
+| Dirección | Métodos | Acceso |
+| --- | --- | --- |
+| `/api/notifications` | GET | Sesión |
+| `/api/notifications/preferences` | GET, PUT | Sesión |
+| `/api/notifications/read` | POST | Sesión |
+
 ### /api/ofertas
 
 | Dirección | Métodos | Acceso |
@@ -610,6 +623,7 @@
 
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
+| `/api/settings/activity` | GET | Administración |
 | `/api/settings/advisor-catalog/configs` | GET, PUT | `settings:access` |
 | `/api/settings/advisor-catalog/embed-bindings` | POST, DELETE | `settings:access` |
 | `/api/settings/advisor-catalog/landing` | PUT, DELETE | `settings:access` |
@@ -657,7 +671,16 @@
 | `/api/settings/messenger` | GET, PUT, DELETE | Propietario |
 | `/api/settings/messenger/webhook` | GET, POST | Propietario |
 | `/api/settings/modules` | GET, PATCH | Propietario |
+| `/api/settings/notifications/email` | GET, POST, PUT | Administración |
+| `/api/settings/notifications/groups` | POST | Administración |
+| `/api/settings/notifications/groups/[id]` | PUT, DELETE | Administración |
+| `/api/settings/notifications/history` | GET | Administración |
+| `/api/settings/notifications/history/[id]/retry` | POST | Administración |
+| `/api/settings/notifications/rules` | GET, POST | Administración |
+| `/api/settings/notifications/rules/[id]` | PUT, PATCH, DELETE | Administración |
+| `/api/settings/notifications/rules/preview` | POST | Administración |
 | `/api/settings/organizations` | GET, POST | Sesión |
+| `/api/settings/sessions` | GET, DELETE | Administración |
 | `/api/settings/team` | GET, POST, PATCH, DELETE | Administración |
 | `/api/settings/tiktok` | GET, PUT, DELETE | Propietario |
 | `/api/settings/webchat` | GET, PUT | Propietario |
@@ -683,6 +706,7 @@
 | `/api/suppliers/[id]` | GET, PATCH, DELETE | Sesión |
 | `/api/suppliers/[id]/services` | GET, POST | Sesión |
 | `/api/suppliers/[id]/services/[serviceId]` | PATCH, DELETE | Sesión |
+| `/api/suppliers/categories` | GET, PUT | Administración, Sesión |
 
 ### /api/tareas
 
@@ -742,7 +766,11 @@
 | `agent_test_case` | `agentTestCase` |  |
 | `agent_test_run` | `agentTestRun` |  |
 | `agent_turn` | `agentTurn` | Turnos IA durables. |
+| `alert_rule` | `alertRule` |  |
+| `alert_rule_state` | `alertRuleState` | Último aviso de una regla sobre un mismo registro. |
+| `app_event` | `appEvent` | Registro durable de eventos y cola del motor de reglas. |
 | `attribution_event` | `attributionEvent` | Eventos de atribución first/last touch por contacto. |
+| `audit_event` | `auditEvent` | Quién hizo qué, sobre qué y qué decía antes. |
 | `automation_execution` | `automationExecution` | Durable follow-up queue and source of truth for automation metrics. |
 | `booking` | `booking` |  |
 | `branch` | `branch` | Sucursal del negocio. |
@@ -832,6 +860,11 @@
 | `message` | `message` |  |
 | `messenger_credentials` | `messengerCredentials` |  |
 | `meta_credentials` | `metaCredentials` |  |
+| `notification` | `notification` | Aviso de una persona. |
+| `notification_delivery` | `notificationDelivery` | Cola e historial de envíos, uno por canal. |
+| `notification_group` | `notificationGroup` |  |
+| `notification_group_member` | `notificationGroupMember` |  |
+| `notification_preference` | `notificationPreference` |  |
 | `offer` | `offer` | Ofertas comerciales (descuentos, promociones) con vigencia. |
 | `offered_slot` | `offeredSlot` |  |
 | `organization` | `organization` |  |
@@ -898,9 +931,11 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - worker de Mercado Libre
 - worker de correo
 - worker de agenda
+- worker de notificaciones
 - visita propia
 - purga de respaldos de limpieza
 - limpieza de contadores de límite
+- purga del registro de actividad
 - mantenimiento MCP
 - worker de respaldos SaaS
 
@@ -915,6 +950,8 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `APP_BASE_URL` | Sí |
 | `APP_IMAGE` | No |
 | `ATRIBUCION` | No |
+| `AUDIT_LOG` | No |
+| `AUDIT_RETENTION_DAYS` | No |
 | `AUTH_IMAP_HOST` | No |
 | `AUTH_IMAP_PASSWORD` | No |
 | `AUTH_IMAP_PORT` | No |
@@ -965,6 +1002,7 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `META_GRAPH_BASE_URL` | No |
 | `META_WEBHOOK_VERIFY_TOKEN` | Sí |
 | `NODE_ENV` | No |
+| `NOTIFICATIONS` | No |
 | `OPENROUTER_API_TOKEN` | No |
 | `OPENROUTER_BASE_URL` | No |
 | `OPENROUTER_JUDGE_MODEL` | No |

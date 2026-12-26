@@ -72,3 +72,18 @@ Cada asesor tiene su propia agenda: dos pueden atender a la misma hora. Una cita
 sin responsable, como las que reserva el agente, ocupa a todo el negocio.
 
 `pnpm test:e2e:correcciones` verifica todo lo anterior contra la app.
+
+## Actividad y sesiones
+
+Con `AUDIT_LOG=on`, propietario y administradores ven en Ajustes → Equipo y
+permisos quién hizo qué y qué equipos tienen la cuenta abierta.
+
+- Se registra en `withAuth` (`src/server/audit/record.ts`): una ruta nueva queda
+  cubierta sola. Para que además guarde el valor anterior y el nuevo, se agrega a
+  `RECORDS` en `src/server/audit/targets.ts`.
+- No guarda claves. Teléfonos y correos quedan con sus últimos cuatro caracteres.
+- Nadie la modifica: la base rechaza cualquier cambio. Se borra sola a los 365
+  días (`AUDIT_RETENTION_DAYS`).
+- Un administrador no cierra la sesión del propietario ni la de otro administrador.
+- Lo que hacen solos el agente de la Bandeja y las automatizaciones no aparece aquí.
+- La dirección IP depende de `TRUST_PROXY_HEADERS`. No se muestra ubicación: por IP no es confiable.

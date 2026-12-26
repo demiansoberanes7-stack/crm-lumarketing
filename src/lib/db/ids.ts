@@ -129,6 +129,7 @@ const prefixes = {
   mcpToken: "mcpt",
   mcpClient: "mcpcl",
   mcpAudit: "mcpa",
+  auditEvent: "aud",
   // WordPress Connect — integraciones WordPress
   connectIntegration: "ci",
   connectApiKey: "cik",

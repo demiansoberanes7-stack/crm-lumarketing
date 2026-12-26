@@ -144,6 +144,8 @@ export const ADMIN_SETTINGS_PATHS = [
   "/settings/monitoreo-web",
   "/settings/notifications",
   "/settings/suppliers",
+  "/settings/activity",
+  "/settings/sessions",
 ] as const;
 
 /** Módulos cuya API rechaza a un asesor: la pantalla tampoco se abre escribiendo la dirección. */
@@ -327,6 +329,8 @@ export const SETTINGS_LABELS: Record<string, string> = {
   consents: "Consentimientos",
   "data-cleanup": "Limpieza de Datos",
   security: "Seguridad",
+  activity: "Actividad",
+  sessions: "Sesiones",
   suppliers: "Categorías de proveedores",
   diagnostics: "Diagnóstico",
   email: "Correo",

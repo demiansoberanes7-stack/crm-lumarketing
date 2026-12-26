@@ -15,6 +15,7 @@ import {
 import { revokeExternalAccess } from "@/server/auth/revoke-access";
 import { isPublicSignupAllowed } from "@/server/auth/registration";
 import { requestClientKeyFromHeaders } from "@/lib/http/body";
+import { recordSignIn } from "@/server/audit/record";
 
 /**
  * Contexto interno del proceso: permite que el alta de cuentas hechas por el
@@ -212,6 +213,10 @@ function createAuth() {
             return {
               data: { ...session, activeOrganizationId: organizationId },
             };
+          },
+          after: async (session) => {
+            // El alta de un compañero abre una sesión interna que nadie usa.
+            if (!isInternalSignup()) await recordSignIn(session as Parameters<typeof recordSignIn>[0]);
           },
         },
       },
