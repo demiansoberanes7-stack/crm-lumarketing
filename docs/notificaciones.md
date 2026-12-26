@@ -1,0 +1,82 @@
+# Notificaciones
+
+Un solo motor para todo el CRM. Los módulos no envían nada por su cuenta: dejan un evento y el
+motor decide a quién, cuándo y por dónde.
+
+## Cómo funciona
+
+1. **Evento.** Llega por `publishWebhook`, por `recordEvent` o de la revisión de cada minuto
+   (`src/server/notifications/scans.ts`), que detecta lo que depende del tiempo.
+2. **Regla.** Cada negocio tiene las suyas en Ajustes → Notificaciones: evento, condiciones,
+   prioridad, destinatarios, canales, horario y espera entre avisos iguales.
+3. **Destinatarios.** Un asesor solo recibe lo de sus clientes. Se vuelve a comprobar al entregar.
+4. **Preferencias.** Cada persona elige prioridad mínima, módulos, eventos, horario y zona horaria.
+5. **Cola.** Tabla `notification_delivery`, un renglón por canal, con hasta cinco intentos cada vez más espaciados.
+6. **Canales.** `crm` (campana), `email` (lista del negocio) y `push` (celular y computadora). Para
+   agregar otro basta un proveedor en `dispatcher.ts`.
+
+Si algo de esto falla, la operación que lo causó no se entera: registrar un evento nunca lanza error.
+
+## Eventos
+
+La lista completa es `EVENTS` en `src/lib/notifications/catalog.ts`; las pantallas se arman con ella.
+
+| Módulo | Eventos |
+| --- | --- |
+| Prospectos y clientes | contacto asignado, prospecto nuevo, cambios de prioridad, monto y etapa, ganado, perdido, sin seguimiento, cliente en riesgo |
+| Bandeja | mensaje nuevo, sin respuesta, la IA pide una persona, mensaje sin enviar |
+| Cotizaciones | enviada, aceptada, rechazada, por vencer, vencida |
+| Proyectos y tareas | proyecto nuevo, cambio de etapa, atrasado; tarea asignada, por vencer, vencida |
+| Crédito y Balance | pago, gasto, cobro atrasado |
+| Calendario | cita nueva, modificada, próxima |
+| Envíos masivos | terminado, con errores |
+| Equipo | persona nueva |
+| IA, conexiones y sistema | automatización o IA con fallos, conexión caída, webhooks, errores internos, tarea detenida |
+
+«Cliente en riesgo» necesita la función `salud`.
+
+## Celular y computadora
+
+Se enciende con `push` en `FUNCIONES_NUEVAS`. No hay claves que configurar: la pareja VAPID se crea
+la primera vez y la privada se guarda cifrada con `ENCRYPTION_KEY` en `push_key`. Si esa clave
+cambiara, todos tendrían que volver a activar sus avisos.
+
+- **Activar:** Notificaciones → Mis dispositivos → «Activar notificaciones». El permiso solo se pide al tocar el botón.
+- **iPhone y iPad:** desde iOS 16.4 y solo con el CRM en la pantalla de inicio: en Safari, Compartir →
+  «Agregar a inicio», y abrirlo desde ese icono.
+- **Android y computadora:** Chrome, Edge o Firefox. Instalarlo es opcional.
+- **Qué se lee en la pantalla:** qué pasó y cuántos avisos hay. Nunca nombres, montos ni mensajes.
+- **Se da de baja** al cerrar sesión, al cambiar la contraseña, desde la lista propia o por administración.
+  Si Apple o Google dicen que el aparato ya no existe, queda vencido solo.
+- `public/sw.js` es el mismo proceso de la copia en el dispositivo. Con la copia apagada se registra
+  como `/sw.js?solo-avisos` y no toca ninguna petición.
+
+El servidor solo llama a los servicios de Apple, Google, Mozilla y Microsoft. `PUSH_TRUSTED_HOSTS`
+existe para las pruebas locales; en producción va vacío.
+
+## Administración
+
+En Ajustes → Notificaciones: reglas, correos, dispositivos del equipo con sus cifras, grupos e
+historial con reintento. «Aceptado» quiere decir que Apple, Google o el servidor de correo lo
+recibió. Que haya sonado o se haya visto no se puede saber.
+
+Se conservan 90 días de envíos y 180 de avisos.
+
+## Correos que caen en no deseados
+
+Sale un correo por persona, dirigido a ella. Además ayuda: SPF, DKIM y DMARC en el dominio, no usar
+esa cuenta para envíos masivos (los rebotes dañan su reputación) y, en Gmail, un filtro para el
+remitente con «Nunca enviar a spam».
+
+## Regresar
+
+Quitar `push` de `FUNCIONES_NUEVAS` apaga el canal; lo pendiente se cancela y la campana y el correo
+siguen. `NOTIFICATIONS=off` apaga todo el centro. Las migraciones solo agregan: volver a una versión
+anterior no necesita tocar la base.
+
+## Sin construir
+
+- Correo personal por usuario: hoy es una lista del negocio.
+- Plantillas de texto editables, y límites de reintento y conservación desde la pantalla.
+- Existencias bajas, consumo de la IA, cambios de permisos y límites de un plan.
+- Prueba en un iPhone y un Android reales. Lo automático simula el servicio de Apple y Google.
