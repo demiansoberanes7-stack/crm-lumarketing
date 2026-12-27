@@ -9,6 +9,7 @@ import { LoadError } from "@/components/load-error";
 import { cn } from "@/lib/utils";
 import { confirmAction } from "@/components/ui/confirm";
 import { KnowledgeDialog } from "@/components/inicio/knowledge-dialog";
+import { PendingList } from "@/components/inicio/pending-list";
 
 type Mode = "preguntar" | "crear" | "analizar" | "actuar";
 
@@ -203,7 +204,8 @@ export function InicioClient({ displayName, canTeach = false }: { displayName: s
                 onRetry={() => void loadMessages(activeId)}
               />
             ) : messages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center text-center">
+              <div className="flex min-h-full flex-col items-center justify-center text-center">
+                <PendingList />
                 <p className="text-lg font-semibold">¿En qué estás pensando hoy?</p>
                 <div className="mt-4 flex max-w-xl flex-wrap justify-center gap-2">
                   {SUGERENCIAS.map((texto) => (

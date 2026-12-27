@@ -5,8 +5,8 @@ import { SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * En el teléfono cada módulo enseña su nombre y su buscador. Lo demás (filtros,
- * botones, contadores) se marca con `data-phone-extra` y aparece al tocar este
+ * En el teléfono cada módulo enseña su nombre, su buscador y su botón de
+ * agregar. Lo demás (filtros, otros botones, contadores) se marca con `data-phone-extra` y aparece al tocar este
  * botón; en pantallas grandes siempre está a la vista. El estado vive en
  * `<html>` porque lo marcado no siempre está dentro de la cabecera, y las
  * reglas están en `globals.css` para que nada parpadee al cargar.
@@ -38,10 +38,9 @@ export function PhoneOptions({ active = false, className }: { active?: boolean; 
       aria-expanded={open}
       aria-label={active ? "Opciones, hay un filtro puesto" : "Opciones"}
       onClick={() => setOpen((current) => !current)}
-      className={cn("relative h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong px-3 text-[13px] font-semibold text-text-2 aria-expanded:bg-accent aria-expanded:text-foreground", className)}
+      className={cn("relative h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border-strong text-text-2 aria-expanded:bg-accent aria-expanded:text-foreground", className)}
     >
-      <SlidersHorizontal className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-      Opciones
+      <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
       {active ? <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-background" aria-hidden /> : null}
     </button>
   );

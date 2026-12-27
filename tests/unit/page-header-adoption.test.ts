@@ -30,7 +30,7 @@ const PANTALLAS: Array<[string, string]> = [
   ["src/components/modulo-insumos/modulo-insumos-client.tsx", "Comercial · Insumos"],
   ["src/components/contratos/contratos-client.tsx", "Comercial · Contratos"],
   ["src/components/commercial/registration-page.tsx", "Inteligencia · Marketing"],
-  ["src/app/(app)/bookings/page.tsx", "Operación · Citas"],
+  ["src/components/bookings/bookings-client.tsx", "Operación · Citas"],
   ["src/app/(app)/settings/layout.tsx", "Sistema · Ajustes"],
 ];
 

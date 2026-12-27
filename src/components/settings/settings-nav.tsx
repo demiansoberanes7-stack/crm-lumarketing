@@ -24,6 +24,8 @@ export type SettingsAccess = {
 };
 
 const CONNECTIONS = "/settings/connections";
+/** De cada persona: la contraseña con la que entra. La ven todos los roles. */
+const ACCOUNT: Section = { label: "Mi cuenta", tabs: [{ href: "/settings/cuenta", label: "Mi cuenta" }] };
 
 /**
  * Pocos apartados y sus pantallas adentro: veinte entradas seguidas no cabían en
@@ -35,6 +37,7 @@ export function settingsSections({ role, agenda, notifications, audit, globalCha
   if (!owner && role !== "admin") {
     // Cada cosa que el propietario le habilitó, directa. Con agenda, también su calendario personal.
     return [
+      ACCOUNT,
       ...advisorSettingsModulesFor("member", navPreferences, agenda).map(({ href, label }) => ({ label, tabs: [{ href, label }] })),
       ...(agenda ? [{ label: "Mi calendario", tabs: [{ href: "/settings/google", label: "Mi calendario" }] }] : []),
     ];
@@ -78,6 +81,7 @@ export function settingsSections({ role, agenda, notifications, audit, globalCha
       ...when(owner, "/settings/diagnostics", "Diagnóstico"),
       ...when(owner, "/settings/data-cleanup", "Limpieza"),
     ] },
+    ACCOUNT,
   ];
   return sections.filter((section) => section.tabs.length > 0);
 }

@@ -56,7 +56,7 @@ describe("Mejoras de UI y auditoría", () => {
       expect(route).toContain(`"${status}"`);
     }
     expect(contacts).toContain('htmlFor="edit-priority"');
-    expect(contacts).toContain("min-h-[330px]");
+    expect(contacts).toContain("data-contact-list");
     expect(service).toContain("input.priority");
     expect(service).toContain("input.customerStatus");
     expect(migration).toContain('ADD COLUMN IF NOT EXISTS "customer_status"');

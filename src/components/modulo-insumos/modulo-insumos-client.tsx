@@ -125,7 +125,14 @@ async function responseData<T>(response: Response): Promise<T> {
   return data;
 }
 
+const TABS = [
+  { id: "insumos", label: "Insumos" },
+  { id: "instructivos", label: "Instructivos" },
+  { id: "elaborar", label: "Elaboración" },
+] as const;
+
 export function ModuloInsumosClient() {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("insumos");
   const [materials, setMaterials] = useState<Material[]>([]);
   const [instructions, setInstructions] = useState<Instruction[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
@@ -495,21 +502,27 @@ export function ModuloInsumosClient() {
         title="Insumos"
         description="Controla lo que usas para fabricar y calcula cuánto cuesta y para cuántas piezas alcanza."
         actions={<AddButton onClick={() => abrirMaterial(null)}>Agregar insumo</AddButton>}
-      />
+      >
+        <div role="tablist" aria-label="Secciones de Insumos" className="-mb-3 mt-2 flex gap-1 overflow-x-auto sm:-mb-3.5">
+          {TABS.map((item) => (
+            <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={`min-h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-sm font-semibold ${tab === item.id ? "border-brand text-foreground" : "border-transparent text-text-2 hover:text-foreground"}`}>{item.label}</button>
+          ))}
+        </div>
+      </PageHeader>
 
       <div className="flex-1 overflow-auto p-4 sm:p-6">
         {error && <div role="alert" className="form-status--danger mb-4 rounded-xl border px-4 py-3 text-sm">{error}<button className="ml-2 underline" onClick={() => setError(null)}>Cerrar</button></div>}
         {notice && <div role="status" className="form-status--success mb-4 rounded-xl border px-4 py-3 text-sm">{notice}<button className="ml-2 underline" onClick={() => setNotice(null)}>Cerrar</button></div>}
 
-        {materials.length > 0 && (
+        {tab === "insumos" && materials.length > 0 && (
           <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3" data-materials-summary>
             <Summary label="Valor en existencia" value={money(summary.valueCents)} note={summary.unpriced ? `${summary.unpriced} sin precio o existencia` : undefined} />
             <Summary label="Por reabastecer" value={String(summary.low)} tone={summary.low ? "text-danger-text" : undefined} active={onlyLow} onClick={summary.low ? () => setOnlyLow((value) => !value) : undefined} />
             <Summary label="Insumos" value={String(materials.length)} />
           </div>
         )}
-        <div className="grid gap-5 xl:grid-cols-[minmax(300px,.85fr)_minmax(0,1.7fr)]">
-          <section className="form-dialog-section min-w-0">
+        <div>
+          <section className={`form-dialog-section min-w-0 ${tab === "insumos" ? "" : "hidden"}`}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div><h2 className="form-dialog-section-title">Catálogo de insumos</h2><p className="mt-1 text-xs max-md:hidden text-muted-foreground">Existencias del módulo; no son el stock de productos terminados.</p></div>
               <span className="max-md:hidden rounded-full bg-info-tint px-3 py-1 text-xs font-semibold text-info-text">{materials.length} insumos</span>
@@ -542,7 +555,7 @@ export function ModuloInsumosClient() {
           </section>
 
           <div className="min-w-0 space-y-5">
-            <section className="form-dialog-section">
+            <section className={`form-dialog-section ${tab === "instructivos" ? "" : "hidden"}`}>
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div><h2 className="form-dialog-section-title">Instructivos</h2><p className="mt-1 text-xs text-muted-foreground">La receta del catálogo se lee como base; las ediciones se guardan como versiones propias.</p></div>
                 <div className="flex items-center gap-2">
@@ -574,7 +587,7 @@ export function ModuloInsumosClient() {
               )}
             </section>
 
-            <section className="form-dialog-section">
+            <section className={`form-dialog-section ${tab === "elaborar" ? "" : "hidden"}`}>
               <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div><h2 className="form-dialog-section-title">Elaboración por unidad</h2><p className="mt-1 text-xs text-muted-foreground">Proyección de consumo con merma; no cambia existencias hasta registrar.</p></div>
                 <label className="grid gap-1 text-sm font-medium">
@@ -626,7 +639,7 @@ export function ModuloInsumosClient() {
               )}
             </section>
 
-            <section className="form-dialog-section" data-elaboration-history>
+            <section className={`form-dialog-section ${tab === "elaborar" ? "" : "hidden"}`} data-elaboration-history>
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="form-dialog-section-title">Historial de elaboraciones</h2>

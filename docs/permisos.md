@@ -51,7 +51,7 @@ cambia nada. Lo verifica `pnpm test:e2e:inicio`.
 
 ## Cuentas y contraseñas
 
-- Cada persona cambia la suya en «Mi cuenta» (`/cuenta`, desde su avatar). Pide
+- Cada persona cambia la suya en Ajustes → «Mi cuenta» (`/settings/cuenta`; Ajustes se abre desde su avatar). Pide
   la actual y cierra sus demás sesiones.
 - Quien la olvidó recibe una temporal desde Ajustes → Equipo. Un administrador
   solo puede ponérsela a un asesor; el propietario, a cualquiera del equipo. No

@@ -4,14 +4,11 @@ import {
   Users,
   CalendarClock,
   Download,
-  Mail,
   MessageSquareText,
   MoreHorizontal,
-  Phone,
   Upload,
   UserCheck,
   X,
-  DollarSign,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -41,7 +38,6 @@ import { cleanContractData, contractFieldsFromContact, type ContractData } from 
 import { camposPendientes, SECCIONES_CONTRATO } from "@/server/contratos/plantilla-corretaje";
 import { HealthCard } from "@/components/health/health-factors";
 import { ContactRecordFields } from "./contact-record-fields";
-import { ContactTags } from "./contact-tags";
 import { ContractDataFields } from "./contract-data-fields";
 import { MediumPicker } from "./medium-picker";
 import { priorityRank } from "@/server/leads/priority";
@@ -285,19 +281,11 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
         {listLoading ? (
           <div aria-busy="true" aria-label={`Cargando ${copy.plural}`}>
             <span className="sr-only">Cargando {copy.plural}</span>
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <ul className="divide-y rounded-2xl border bg-card">
               {Array.from({ length: 8 }, (_, index) => (
-                <li key={`contact-skeleton-${index}`} className="min-h-[330px] rounded-xl border bg-card p-5">
-                  <div className="flex flex-col items-center gap-3">
-                    <Skeleton className="h-14 w-14 rounded-full" />
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-3 w-20" />
-                  </div>
-                  <div className="mt-8 space-y-3 border-t pt-4">
-                    <Skeleton className="h-3 w-full" />
-                    <Skeleton className="h-3 w-4/5" />
-                    <Skeleton className="h-8 w-full" />
-                  </div>
+                <li key={`contact-skeleton-${index}`} className="flex min-h-[72px] items-center gap-3 px-4 py-3">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <div className="flex-1 space-y-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-56 max-w-full" /></div>
                 </li>
               ))}
             </ul>
@@ -315,172 +303,111 @@ export function ContactsClient({ role, estado, health = false }: { role: string;
             <EmptyState icon={Users} title={`Aún no hay ${copy.plural}`} description={copy.empty} action={<AddButton onClick={() => setCreando(true)}>Agregar {copy.singular}</AddButton>} />
           )
         ) : (
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <ul data-contact-list className="divide-y rounded-2xl border bg-card shadow-xs">
             {contacts.map((c) => {
               const med = mediumLabel(c.medium, c.mediumDetail);
               const email = typeof c.ficha?.email === "string" ? c.ficha.email : null;
               const channelLabel = CHANNEL_LABEL[c.channel as Channel] ?? c.channel;
               const money = formatMoneyCents(c.amountCents, "MXN");
+              const origin = c.source?.source === "capturada" ? SOURCE_LABELS[c.source.value] : null;
               return (
-                <li
-                  key={c.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Ver ficha de ${c.name}`}
-                  onClick={() => setViewing(c)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      setViewing(c);
-                    }
-                  }}
-                  className="group relative flex h-full min-h-[330px] cursor-pointer flex-col rounded-xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {/* Menú de acciones */}
-                  <div className="absolute right-2 top-2" onClick={(e) => e.stopPropagation()}>
+                <li key={c.id} className="group flex items-center gap-1 pr-2 first:rounded-t-2xl last:rounded-b-2xl hover:bg-bg-hover">
+                  <button
+                    type="button"
+                    aria-label={`Ver ficha de ${c.name}`}
+                    onClick={() => setViewing(c)}
+                    className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:pl-4"
+                  >
+                    <ContactAvatar name={c.name} seed={c.id} />
+                    <span className="min-w-0 flex-1 lg:max-w-[340px]">
+                      <span className="line-clamp-2 text-[15px] font-semibold leading-snug" title={c.name}>{c.name}</span>
+                      <span className="block truncate text-[13px] text-text-2">{[c.phone ? formatPhone(c.phone) : null, email].filter(Boolean).join(" · ") || "Sin teléfono ni correo"}</span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {c.stageName && <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${stageTone(c.stageName)}`}>{c.stageName}</span>}
+                        {c.priority && <PriorityBadge value={c.priority} />}
+                        {c.isDraft && <Badge variant="warning" className="text-[10px]">Borrador</Badge>}
+                        {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
+                      </span>
+                    </span>
+                    <span className="hidden min-w-0 flex-1 text-[13px] text-text-2 lg:block">
+                      <span className="block truncate">{[channelLabel, med].filter(Boolean).join(" · ")}</span>
+                      <span className="block truncate">{[contactTypeLabels[c.tipo ?? "prospecto"], origin].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <span className="max-w-[38%] shrink-0 text-right text-[13px] text-text-2 lg:w-44">
+                      {money && <span className="block text-sm font-semibold tabular-nums text-foreground">{money}</span>}
+                      <span className="block truncate lg:hidden">{channelLabel}</span>
+                      <span className="block truncate">{c.assignedUserName ?? "Sin responsable"}</span>
+                    </span>
+                  </button>
+                  {c.estado === "prospecto" && (
+                    <Button type="button" size="sm" variant="outline" className="hidden lg:inline-flex" data-convert-contact disabled={converting !== null} onClick={() => void convertToCustomer(c)}>
+                      <UserCheck className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+                      {converting === c.id ? "Convirtiendo…" : "Convertir a cliente"}
+                    </Button>
+                  )}
+                  <Link href={`/inbox?contact=${c.id}`} aria-label="Abrir conversación" title="Abrir conversación" className="hidden h-11 w-11 shrink-0 place-items-center rounded-lg text-text-2 hover:bg-accent sm:grid">
+                    <MessageSquareText className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
+                  </Link>
+                  <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
                       aria-label={`Acciones de ${c.name}`}
                       aria-expanded={menuOpen === c.id}
                       onClick={() => setMenuOpen(menuOpen === c.id ? null : c.id)}
-                      className="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+                      className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent"
                     >
-                      <MoreHorizontal className="h-4 w-4" />
+                      <MoreHorizontal className="h-4 w-4" aria-hidden />
                     </button>
                     {menuOpen === c.id && (
-                      <div className="absolute right-0 top-8 z-20 w-44 rounded-md border bg-card py-1 shadow-lg">
+                      <div className="absolute right-0 top-11 z-20 w-52 rounded-md border bg-card py-1 shadow-lg">
+                        {c.estado === "prospecto" && <button
+                          type="button"
+                          disabled={converting !== null}
+                          onClick={() => { setMenuOpen(null); void convertToCustomer(c); }}
+                          className="w-full px-3 py-2.5 text-left text-sm hover:bg-accent lg:hidden"
+                        >
+                          Convertir a cliente
+                        </button>}
                         <button
                           type="button"
                           onClick={() => { setMenuOpen(null); setEditing(c); }}
-                          className="w-full px-3 py-1.5 text-left text-sm hover:bg-accent"
+                          className="w-full px-3 py-2.5 text-left text-sm hover:bg-accent"
                         >
                           Editar
                         </button>
                         <button
                           type="button"
                           onClick={() => { setMenuOpen(null); setScheduling(c); }}
-                          className="w-full px-3 py-1.5 text-left text-sm hover:bg-accent"
+                          className="w-full px-3 py-2.5 text-left text-sm hover:bg-accent"
                         >
                           Programar mensaje
                         </button>
-                        <Link href={`/inbox?contact=${c.id}`} className="block px-3 py-1.5 text-sm hover:bg-accent">
+                        <Link href={`/inbox?contact=${c.id}`} className="block px-3 py-2.5 text-sm hover:bg-accent">
                           Abrir conversación
                         </Link>
                         {c.estado === "cliente" && <button
                           type="button"
                           onClick={() => { setMenuOpen(null); void patch(c.id, { estado: "prospecto" }); }}
-                          className="w-full px-3 py-1.5 text-left text-sm hover:bg-accent"
+                          className="w-full px-3 py-2.5 text-left text-sm hover:bg-accent"
                         >
                           Regresar a Prospectos
                         </button>}
                         <button
                           type="button"
                           onClick={() => { setMenuOpen(null); void patch(c.id, { archived: !c.archivedAt }); }}
-                          className="w-full px-3 py-1.5 text-left text-sm hover:bg-accent"
+                          className="w-full px-3 py-2.5 text-left text-sm hover:bg-accent"
                         >
                           {c.archivedAt ? "Desarchivar" : "Archivar"}
                         </button>
                         {isAdmin && <button
                           type="button"
                           onClick={() => { setMenuOpen(null); void deleteContact(c.id, c.name); }}
-                          className="w-full px-3 py-1.5 text-left text-sm text-destructive hover:bg-accent"
+                          className="w-full px-3 py-2.5 text-left text-sm text-destructive hover:bg-accent"
                         >
                           Quitar de {copy.title}
                         </button>}
                       </div>
                     )}
-                  </div>
-
-                  {/* Avatar + nombre + etapa */}
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setViewing(c)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setViewing(c);
-                      }
-                    }}
-                    className="flex min-h-[130px] cursor-pointer flex-col items-center gap-2 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <ContactAvatar name={c.name} seed={c.id} size="lg" />
-                    <h3 className="w-full truncate text-center text-sm font-semibold" title={c.name}>
-                      {c.name}
-                    </h3>
-                    {c.stageName && (
-                      <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${stageTone(c.stageName)}`}>
-                        {c.stageName}
-                      </span>
-                    )}
-                    {(c.priority || c.isDraft || c.archivedAt) && (
-                      <div className="flex flex-wrap justify-center gap-1">
-                        {c.priority && <PriorityBadge value={c.priority} />}
-                        {c.isDraft && <Badge variant="warning" className="text-[10px]">Borrador</Badge>}
-                        {c.archivedAt && <Badge variant="secondary" className="text-[10px]">Archivado</Badge>}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Datos de contacto */}
-                  <div className="min-h-[76px] space-y-1.5 border-t py-3 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{c.phone ? formatPhone(c.phone) : "—"}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Mail className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{email ?? "—"}</span>
-                    </div>
-                    {money && (
-                      <div className="flex items-center gap-2">
-                        <DollarSign className="h-3.5 w-3.5 shrink-0" />
-                        <span className="font-medium text-foreground">{money}</span>
-                      </div>
-                    )}
-                    {c.estado === "prospecto" && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="mb-3 !mt-3 w-full"
-                        data-convert-contact
-                        disabled={converting !== null}
-                        onKeyDown={(event) => event.stopPropagation()}
-                        onClick={(event) => { event.stopPropagation(); void convertToCustomer(c); }}
-                      >
-                        <UserCheck className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-                        {converting === c.id ? "Convirtiendo…" : "Convertir a cliente"}
-                      </Button>
-                    )}
-                  </div>
-
-                  {/* Pie: un color por TIPO de dato; dos columnas iguales. */}
-                  <ContactTags
-                    channel={channelLabel}
-                    origin={med}
-                    content={c.source?.source === "capturada" ? SOURCE_LABELS[c.source.value] : null}
-                    pipeline={contactTypeLabels[c.tipo ?? "prospecto"]}
-                    estado={c.estado ?? "prospecto"}
-                    assignee={c.assignedUserName ?? null}
-                  />
-                  {/* Atajos con ratón; en pantalla táctil están en «···». */}
-                  <div className="absolute left-2 top-2 hidden gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:flex" onClick={(event) => event.stopPropagation()}>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7"
-                      aria-label="Programar mensaje"
-                      title="Programar mensaje"
-                      onClick={() => setScheduling(c)}
-                    >
-                      <CalendarClock className="h-3.5 w-3.5" />
-                    </Button>
-                    <Link href={`/inbox?contact=${c.id}`}>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Abrir conversación">
-                        <MessageSquareText className="h-3.5 w-3.5" />
-                      </Button>
-                    </Link>
                   </div>
                 </li>
               );
