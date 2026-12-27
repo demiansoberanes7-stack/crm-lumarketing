@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { formatMoneyCents } from "@/lib/money";
@@ -84,11 +84,12 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         .where(scoped(project.organizationId, organizationId, eq(project.id, id))).limit(1);
       return row && !row.archivedAt ? { label: row.name, href: `/projects?projectId=${id}`, contactId: row.contactId, owners: people(row.assigned) } : null;
     }
-    case "task": {
+    case "task":
+    case "task_done": {
       const [row] = await db.select({ title: projectTask.title, assignee: projectTask.assigneeId, projectId: projectTask.projectId, contactId: projectTask.contactId, archivedAt: projectTask.archivedAt, projectOwner: project.assignedUserId, projectName: project.name }).from(projectTask)
         .leftJoin(project, eq(project.id, projectTask.projectId))
         .where(scoped(projectTask.organizationId, organizationId, eq(projectTask.id, id))).limit(1);
-      return row && !row.archivedAt ? {
+      return row && (type === "task_done" || !row.archivedAt) ? {
         label: row.title,
         detail: row.projectName ? `Proyecto: ${row.projectName}` : null,
         href: row.projectId ? `/projects?projectId=${row.projectId}&taskId=${id}` : "/tareas",
@@ -123,6 +124,71 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         .where(scoped(schema.member.organizationId, organizationId, eq(schema.member.id, id))).limit(1);
       return row ? { label: row.name, href: "/settings/team", contactId: null, owners: [], adminOnly: true } : null;
     }
+    case "supply": {
+      const [row] = await db.select({
+        name: sql<string>`m.name`, unit: sql<string>`m.unit`, minimum: sql<string | null>`m.minimum_quantity`, active: sql<boolean>`m.active`,
+        stock: sql<string>`(select coalesce(sum(v.quantity_delta), 0) from modulo_insumos_movement v where v.material_id = m.id and v.organization_id = m.organization_id)`,
+      }).from(sql`modulo_insumos_material m`).where(sql`m.organization_id = ${organizationId} and m.id = ${id}`).limit(1);
+      if (!row?.active) return null;
+      const quantity = (value: string) => Number(value).toLocaleString("es-MX", { maximumFractionDigits: 2 });
+      return {
+        label: row.name, detail: `Quedan ${quantity(row.stock)} ${row.unit}${row.minimum === null ? "" : ` y el mínimo es ${quantity(row.minimum)}`}.`,
+        href: "/modulo-insumos", contactId: null, owners: [], adminOnly: true, facts: { quedan: Number(row.stock) },
+      };
+    }
+    case "production": {
+      const [row] = await db.select({ pieces: sql<number>`p.pieces`, name: sql<string | null>`(select i.name from modulo_insumos_instructive i where i.id = p.instruction_id and i.organization_id = p.organization_id)` })
+        .from(sql`modulo_insumos_production p`).where(sql`p.organization_id = ${organizationId} and p.id = ${id}`).limit(1);
+      return row ? { label: `${row.pieces} de ${row.name ?? "un instructivo eliminado"}`, href: "/modulo-insumos", contactId: null, owners: [], adminOnly: true } : null;
+    }
+    case "branch_product": {
+      const i = schema.branchInventory;
+      const [row] = await db.select({ product: schema.catalogProduct.name, branch: schema.branch.name, quantity: i.quantity }).from(i)
+        .innerJoin(schema.catalogProduct, eq(schema.catalogProduct.id, i.productId)).innerJoin(schema.branch, eq(schema.branch.id, i.branchId))
+        .where(scoped(i.organizationId, organizationId, eq(i.id, id))).limit(1);
+      return row && row.quantity <= 0 ? { label: row.product, detail: `Sucursal ${row.branch}`, href: "/branches", contactId: null, owners: [], adminOnly: true } : null;
+    }
+    case "offer": {
+      const o = schema.propertyOffer;
+      const [row] = await db.select({ ...contactJoin, contactId: o.contactId, advisor: o.advisorUserId, property: schema.catalogProduct.name }).from(o)
+        .leftJoin(contact, eq(contact.id, o.contactId)).leftJoin(schema.catalogProduct, eq(schema.catalogProduct.id, o.propertyId))
+        .where(scoped(o.organizationId, organizationId, eq(o.id, id))).limit(1);
+      return row ? { label: row.property ?? row.name ?? "", detail: row.name ? `De ${row.name}` : null, href: "/ofertas", contactId: row.contactId, owners: people(row.advisor, row.assigned) } : null;
+    }
+    case "mailbox": {
+      const [row] = await db.select({ label: schema.emailAccount.label }).from(schema.emailAccount)
+        .where(scoped(schema.emailAccount.organizationId, organizationId, eq(schema.emailAccount.id, id))).limit(1);
+      return row ? { label: row.label, href: "/email", contactId: null, owners: [], adminOnly: true } : null;
+    }
+    case "comment": {
+      const [row] = await db.select({ platform: schema.socialComment.platform, repliedAt: schema.socialComment.repliedAt }).from(schema.socialComment)
+        .where(scoped(schema.socialComment.organizationId, organizationId, eq(schema.socialComment.id, id))).limit(1);
+      return row && !row.repliedAt ? { label: row.platform.charAt(0).toUpperCase() + row.platform.slice(1), href: "/inbox", contactId: null, owners: [], adminOnly: true } : null;
+    }
+    case "review": {
+      const r = schema.googleBusinessReview;
+      const [row] = await db.select({ rating: r.rating }).from(r).where(scoped(r.organizationId, organizationId, eq(r.id, id))).limit(1);
+      return row ? { label: row.rating ? `${row.rating} de 5 estrellas` : "", href: "/settings/google-business", contactId: null, owners: [], adminOnly: true } : null;
+    }
+    case "contract": {
+      const c = schema.contractDocument;
+      const [row] = await db.select({ title: c.title, contactId: c.contactId }).from(c).where(scoped(c.organizationId, organizationId, eq(c.id, id))).limit(1);
+      return row ? { label: row.title, href: "/contratos", contactId: row.contactId, owners: [], adminOnly: true } : null;
+    }
+    case "debt": {
+      const d = schema.companyDebt;
+      const [row] = await db.select({ concept: d.concept, creditor: d.creditor, payment: d.paymentAmount, remaining: d.remainingAmount, currency: d.currency, responsible: d.responsibleUserId }).from(d)
+        .where(scoped(d.organizationId, organizationId, eq(d.id, id))).limit(1);
+      return row ? { label: row.concept, detail: `${formatMoneyCents(row.payment ?? row.remaining, row.currency)} a ${row.creditor}`, href: "/balance", contactId: null, owners: people(row.responsible), adminOnly: true } : null;
+    }
+    case "rent": {
+      const r = schema.rentalContract;
+      const [row] = await db.select({ tenant: r.tenantName, end: r.endDate, contactId: r.contactId, assigned: r.assignedUserId }).from(r)
+        .where(scoped(r.organizationId, organizationId, eq(r.id, id))).limit(1);
+      return row ? { label: row.tenant, detail: row.end ? `Termina el ${new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${String(row.end).slice(0, 10)}T12:00:00Z`))}` : null, href: "/balance", contactId: row.contactId, owners: people(row.assigned), adminOnly: true } : null;
+    }
+    case "backup":
+      return { label: "", href: "/settings/performance", contactId: null, owners: [], adminOnly: true };
     case "connection":
     case "webhook":
     case "route":
@@ -140,6 +206,25 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
 }
 
 const TITLES: Record<EventType, string> = {
+  "supply.low": "Se está terminando",
+  "supply.out": "Se terminó",
+  "production.created": "Elaboración registrada",
+  "branch.product_out": "Agotado en sucursal",
+  "offer.created": "Oferta nueva",
+  "contact.customer": "Cliente nuevo",
+  "contact.birthday": "Cumpleaños de",
+  "email.received": "Correo nuevo",
+  "comment.created": "Comentario nuevo",
+  "review.created": "Reseña nueva",
+  "contract.created": "Contrato guardado",
+  "charge.due_soon": "Cobro por vencer",
+  "debt.due_soon": "Pago próximo",
+  "rent.ending": "Renta por terminar",
+  "task.completed": "Tarea terminada",
+  "project.due_soon": "Entrega próxima",
+  "survey.answered": "Encuesta contestada",
+  "team.login": "Entró al CRM",
+  "backup.failed": "Falló un respaldo",
   "contact.assigned": "Te asignaron a",
   "contact.at_risk": "Cliente en riesgo",
   "lead.created": "Prospecto nuevo",

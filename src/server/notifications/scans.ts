@@ -16,12 +16,145 @@ const at = (value: string) => sql`${value}::timestamp`;
 /** Fin del día de vencimiento, en la hora del negocio. */
 const endOfDay = (column: SQL, timezone: string) => sql`(((${column}::date + 1)::timestamp at time zone ${timezone}) at time zone 'UTC')`;
 
+/** Lo que se dio de alta en una tabla. */
+const created = (table: "property_offer" | "contract_document", { organizationId, from, to }: Range) => sql`
+  select c.id, c.created_at::text as anchor, '{}'::jsonb as data from ${sql.identifier(table)} c
+  where c.organization_id = ${organizationId} and c.created_at between ${at(from)} and ${at(to)} order by c.created_at limit ${LIMIT}`;
+
+/** Insumos con existencia capturada que cumplen `having`; cuenta desde su último cambio. */
+const supplies = (organizationId: string, from: string, to: string, having: SQL) => sql`
+  select m.id, greatest(max(v.created_at), m.updated_at)::text as anchor, jsonb_build_object('quedan', coalesce(sum(v.quantity_delta), 0)::float8) as data
+  from modulo_insumos_material m left join modulo_insumos_movement v on v.material_id = m.id and v.organization_id = m.organization_id
+  where m.organization_id = ${organizationId} and m.active = true and m.inventory_initialized_at is not null
+  group by m.id having ${having} and greatest(max(v.created_at), m.updated_at) between ${at(from)} and ${at(to)}
+  order by m.id limit ${LIMIT}`;
+
 /**
  * Cada consulta devuelve el momento exacto en que empezó la espera (`anchor`).
  * Con él se arma la clave que impide avisar dos veces de lo mismo, y por eso
  * un mensaje nuevo del cliente tras la respuesta sí vuelve a contar.
  */
 const SCANS: Partial<Record<EventType, { subject: string; ahead?: true; fromNow?: true; query: (range: Range) => SQL }>> = {
+  "supply.low": {
+    subject: "supply",
+    query: ({ organizationId, from, to }) => supplies(organizationId, from, to, sql`coalesce(sum(v.quantity_delta), 0) > 0 and coalesce(sum(v.quantity_delta), 0) <= m.minimum_quantity`),
+  },
+  "supply.out": {
+    subject: "supply",
+    query: ({ organizationId, from, to }) => supplies(organizationId, from, to, sql`coalesce(sum(v.quantity_delta), 0) <= 0`),
+  },
+  "production.created": {
+    subject: "production", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select p.id, p.created_at::text as anchor, jsonb_build_object('pieces', p.pieces) as data from modulo_insumos_production p
+      where p.organization_id = ${organizationId} and p.archived_at is null and p.created_at between ${at(from)} and ${at(to)} limit ${LIMIT}`,
+  },
+  "branch.product_out": {
+    subject: "branch_product", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select i.id, i.updated_at::text as anchor, '{}'::jsonb as data from branch_inventory i join branch b on b.id = i.branch_id and b.active = true
+      where i.organization_id = ${organizationId} and i.quantity <= 0 and i.updated_at > i.created_at + interval '1 second' and i.updated_at between ${at(from)} and ${at(to)} limit ${LIMIT}`,
+  },
+  "offer.created": { subject: "offer", fromNow: true, query: (range) => created("property_offer", range) },
+  "contract.created": { subject: "contract", fromNow: true, query: (range) => created("contract_document", range) },
+  "review.created": {
+    subject: "review", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select r.id, r.create_time::text as anchor, jsonb_build_object('rating', r.rating) as data from google_business_review r
+      where r.organization_id = ${organizationId} and r.create_time between ${at(from)} and ${at(to)} limit ${LIMIT}`,
+  },
+  "contact.customer": {
+    subject: "contact", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select k.id, k.customer_since::text as anchor, '{}'::jsonb as data from contact k
+      where k.organization_id = ${organizationId} and k.archived_at is null and k.is_draft = false and k.customer_since between ${at(from)} and ${at(to)}
+      order by k.customer_since limit ${LIMIT}`,
+  },
+  "contact.birthday": {
+    // La fecha se captura como texto: solo cuenta la que viene completa. El 29 de febrero se festeja el 28.
+    subject: "contact", ahead: true,
+    query: ({ organizationId, from, to, timezone }) => sql`
+      select b.id, b.day::text as anchor, '{}'::jsonb as data from (
+        select k.id, (((y.year || '-' || case when substr(k.birth_date, 6, 5) = '02-29' then '02-28' else substr(k.birth_date, 6, 5) end)::date)::timestamp at time zone ${timezone}) at time zone 'UTC' as day
+        from contact k cross join lateral (values (extract(year from ${at(from)})::int), (extract(year from ${at(from)})::int + 1)) y(year)
+        where k.organization_id = ${organizationId} and k.archived_at is null and k.birth_date ~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|1[0-9]|2[0-8])'
+           or k.organization_id = ${organizationId} and k.archived_at is null and k.birth_date ~ '^[0-9]{4}-(02-29|(0[13-9]|1[0-2])-(29|30)|(0[13578]|1[02])-31)'
+      ) b where b.day > ${at(from)} and b.day <= ${at(to)} order by b.day limit ${LIMIT}`,
+  },
+  "email.received": {
+    // Uno por buzón, no uno por correo.
+    subject: "mailbox", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select e.account_id as id, max(e.created_at)::text as anchor, '{}'::jsonb as data from email_message e
+      where e.organization_id = ${organizationId} and e.direction = 'in' and e.seen = false and e.archived_at is null and e.created_at between ${at(from)} and ${at(to)}
+      group by e.account_id limit ${LIMIT}`,
+  },
+  "comment.created": {
+    subject: "comment", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select c.id, c.created_at::text as anchor, '{}'::jsonb as data from social_comment c
+      where c.organization_id = ${organizationId} and c.replied_at is null and c.created_at between ${at(from)} and ${at(to)}
+      order by c.created_at limit ${LIMIT}`,
+  },
+  "charge.due_soon": {
+    subject: "charge", ahead: true,
+    query: ({ organizationId, from, to, timezone }) => sql`
+      select h.id, ${endOfDay(sql`h.due_date`, timezone)}::text as anchor, '{}'::jsonb as data from charge h
+      where h.organization_id = ${organizationId} and h.status in ('pendiente', 'parcial') and h.due_date is not null
+        and ${endOfDay(sql`h.due_date`, timezone)} > ${at(from)} and ${endOfDay(sql`h.due_date`, timezone)} <= ${at(to)}
+      order by h.due_date limit ${LIMIT}`,
+  },
+  "debt.due_soon": {
+    subject: "debt", ahead: true,
+    query: ({ organizationId, from, to, timezone }) => sql`
+      select d.id, ${endOfDay(sql`d.next_payment_date`, timezone)}::text as anchor, '{}'::jsonb as data from company_debt d
+      where d.organization_id = ${organizationId} and d.remaining_amount > 0 and d.status not in ('pagada', 'liquidada', 'cancelada') and d.next_payment_date is not null
+        and ${endOfDay(sql`d.next_payment_date`, timezone)} > ${at(from)} and ${endOfDay(sql`d.next_payment_date`, timezone)} <= ${at(to)}
+      order by d.next_payment_date limit ${LIMIT}`,
+  },
+  "rent.ending": {
+    subject: "rent", ahead: true,
+    query: ({ organizationId, from, to, timezone }) => sql`
+      select r.id, ${endOfDay(sql`r.end_date`, timezone)}::text as anchor, '{}'::jsonb as data from rental_contract r
+      where r.organization_id = ${organizationId} and r.status = 'vigente' and r.end_date is not null
+        and ${endOfDay(sql`r.end_date`, timezone)} > ${at(from)} and ${endOfDay(sql`r.end_date`, timezone)} <= ${at(to)}
+      order by r.end_date limit ${LIMIT}`,
+  },
+  "project.due_soon": {
+    subject: "project", ahead: true,
+    query: ({ organizationId, from, to, timezone }) => sql`
+      select p.id, ${endOfDay(sql`p.end_date`, timezone)}::text as anchor, '{}'::jsonb as data from project p
+      where p.organization_id = ${organizationId} and p.archived_at is null and p.estado = 'activo' and p.status not in ('terminado', 'completado', 'cancelado') and p.end_date is not null
+        and ${endOfDay(sql`p.end_date`, timezone)} > ${at(from)} and ${endOfDay(sql`p.end_date`, timezone)} <= ${at(to)}
+      order by p.end_date limit ${LIMIT}`,
+  },
+  "task.completed": {
+    // Terminarla desde su panel también la archiva: igual cuenta. La clave va sin fecha para que editarla después no repita el aviso.
+    subject: "task_done", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select t.id, 'terminada' as anchor, '{}'::jsonb as data from project_task t
+      where t.organization_id = ${organizationId} and t.estado = 'terminado' and t.updated_at between ${at(from)} and ${at(to)}
+      order by t.updated_at limit ${LIMIT}`,
+  },
+  "survey.answered": {
+    subject: "project", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select s.project_id as id, s.answered_at::text as anchor, jsonb_build_object('overall', s.overall) as data from project_survey s
+      where s.organization_id = ${organizationId} and s.answered_at between ${at(from)} and ${at(to)} limit ${LIMIT}`,
+  },
+  "team.login": {
+    subject: "member", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select m.id, s.created_at::text as anchor, '{}'::jsonb as data from session s join member m on m.user_id = s.user_id
+      where m.organization_id = ${organizationId} and s.created_at between ${at(from)} and ${at(to)} order by s.created_at limit ${LIMIT}`,
+  },
+  "backup.failed": {
+    // Es de toda la instancia: la regla solo existe en el negocio principal.
+    subject: "backup", fromNow: true,
+    query: ({ from, to }) => sql`
+      select b.id, b.created_at::text as anchor, '{}'::jsonb as data from saas_backup_run b
+      where b.status = 'failed' and coalesce(b.finished_at, b.created_at) between ${at(from)} and ${at(to)} limit ${LIMIT}`,
+  },
   "conversation.message": {
     subject: "conversation", fromNow: true,
     query: ({ organizationId, from, to }) => sql`

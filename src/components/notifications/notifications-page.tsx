@@ -28,6 +28,7 @@ export function NotificationsPage({ admin, push = false }: { admin: boolean; pus
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mx-auto max-w-3xl space-y-4">
           <Tabs label="Sección" tabs={{ avisos: "Mis avisos", ...(push ? { dispositivos: "Mis dispositivos" } : {}), preferencias: "Mis preferencias" } as Record<typeof tab, string>} active={tab} onChange={setTab} />
+          {admin && !push && tab === "preferencias" && <p className="rounded-lg border bg-subtle p-3 text-sm text-text-2">Para recibir avisos en el celular, agrega en Hostinger la variable <code>FUNCIONES_NUEVAS</code> con el valor <code>todas</code> y vuelve a publicar. Aparecerá aquí «Mis dispositivos».</p>}
           {tab === "avisos" ? <NotificationList /> : tab === "dispositivos" ? <MyDevices /> : <Preferences />}
         </div>
       </div>
