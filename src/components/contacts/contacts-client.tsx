@@ -748,14 +748,14 @@ function ContactDetailDialog({
 
         <footer className="panel-actions flex shrink-0 flex-wrap gap-2 border-t px-5 py-4">
           <Button variant="outline" onClick={() => onSchedule(contact)}>
-            <CalendarClock className="mr-2 h-4 w-4" />Programar<span className="max-md:sr-only">&nbsp;mensaje</span>
+            <CalendarClock className="mr-2 h-4 w-4 max-md:hidden" />Programar<span className="max-md:sr-only">&nbsp;mensaje</span>
           </Button>
           <Link href={`/inbox?contact=${contact.id}`}>
-            <Button variant="outline"><MessageSquareText className="mr-2 h-4 w-4" /><span className="max-md:sr-only">Abrir&nbsp;</span><span className="max-md:capitalize">conversación</span></Button>
+            <Button variant="outline"><MessageSquareText className="mr-2 h-4 w-4 max-md:hidden" /><span className="md:hidden">Escribir</span><span className="max-md:hidden">Abrir conversación</span></Button>
           </Link>
           {contact.estado === "prospecto" && (
             <Button disabled={converting} data-convert-contact onClick={() => onConvert(contact)}>
-              <UserCheck className="mr-2 h-4 w-4" />{converting ? "Convirtiendo…" : "Convertir a cliente"}
+              <UserCheck className="mr-2 h-4 w-4 max-md:hidden" />{converting ? "Convirtiendo…" : "Convertir a cliente"}
             </Button>
           )}
         </footer>
@@ -894,7 +894,7 @@ function EditDialog({
 
   const tabs = [
     { id: "datos" as const, label: "Datos básicos" },
-    { id: "contrato" as const, label: "Datos del contrato" },
+    ...(contact.estado === "cliente" ? [{ id: "contrato" as const, label: "Datos del contrato" }] : []),
     { id: "seguimiento" as const, label: "Seguimiento" },
     { id: "detalle" as const, label: "Detalle" },
   ];

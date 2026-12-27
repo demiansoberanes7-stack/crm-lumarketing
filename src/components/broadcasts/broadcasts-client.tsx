@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Code2,
   Eye,
@@ -24,6 +25,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/load-error";
+import { ModuleSearch } from "@/components/module-search";
+import { PhoneList, PhoneRow, Pill } from "@/components/phone-list";
+import { useIsPhone } from "@/components/use-is-phone";
+import { matchesAllTerms } from "@/lib/search";
+import { AddButton } from "@/components/ui/add-button";
 import { PageHeader } from "@/components/page-header";
 import { confirmAction } from "@/components/ui/confirm";
 
@@ -111,6 +117,11 @@ function withSampleRecipient(html: string): string {
 }
 
 export function BroadcastsClient() {
+  const phone = useIsPhone();
+  /** En el teléfono: la lista de campañas, o la que se está escribiendo. */
+  const [composing, setComposing] = useState(false);
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [audience, setAudience] = useState<Audience | null>(null);
@@ -438,6 +449,7 @@ export function BroadcastsClient() {
       setName(""); setSubject(""); setBodyText("");
       setTemplateId(""); setTemplateHtml(""); setShowCampaignPreview(false);
       setManualText(""); setManualPreview(null); setUpload(null);
+      setComposing(false);
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo guardar la campaña");
@@ -471,18 +483,24 @@ export function BroadcastsClient() {
       ? upload?.recipients.slice(0, 8) ?? []
       : [];
 
+  const visibleCampaigns = campaigns.filter((campaign) => matchesAllTerms(query, { text: [campaign.name, campaign.subject, campaign.senderLabel, campaign.senderEmail, statusLabels[campaign.status]] }));
+  const list = Boolean(phone) && !composing;
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         module="Trabajo · Envíos masivos"
         title="Envíos masivos"
         description="Correos a tus contactos, a quienes escribieron al buzón o a una lista propia. Los destinatarios quedan fijos al guardar la campaña."
-        actions={
+        actions={<>
           <Button variant="secondary" size="sm" onClick={() => void refresh()} aria-label="Actualizar campañas">
             <RefreshCw className="h-4 w-4" /> Actualizar
           </Button>
-        }
-      />
+          {phone && !composing && <AddButton onClick={() => { setError(null); setNotice(null); setComposing(true); }}>Agregar campaña</AddButton>}
+        </>}
+      >
+        {!(phone && composing) && <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar campaña…" resultCount={visibleCampaigns.length} />}
+      </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
 
@@ -517,6 +535,8 @@ export function BroadcastsClient() {
         </div>
       )}
 
+      {phone && composing && <Button variant="ghost" className="-mb-3 -ml-2 h-11 px-2" onClick={() => setComposing(false)}><ArrowLeft className="h-4 w-4" />Campañas</Button>}
+      {!list && <>
       <section className="rounded-xl border bg-card p-4 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center gap-3">
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand-text"><Mail className="h-4 w-4" /></span>
@@ -898,8 +918,9 @@ export function BroadcastsClient() {
         </div>
       </section>
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      </>}
+      {!(phone && composing) && <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 max-md:hidden">
           <h2 className="text-lg font-semibold">Campañas guardadas</h2>
           <span className="text-xs text-muted-foreground">El envío se hace desde aquí, campaña por campaña.</span>
         </div>
@@ -913,7 +934,43 @@ export function BroadcastsClient() {
           <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
             Todavía no hay campañas de correo.
           </div>
-        ) : campaigns.map((campaign) => {
+        ) : visibleCampaigns.length === 0 ? (
+          <p className="text-sm text-text-2">Ninguna campaña coincide con «{query.trim()}».</p>
+        ) : phone ? (
+          <PhoneList data-campaign-list="">
+            {visibleCampaigns.map((campaign) => {
+              const pending = Math.max(0, campaign.recipientCount - campaign.sentCount - campaign.failedCount - campaign.skippedCount);
+              const open = openId === campaign.id;
+              return (
+                <PhoneRow
+                  key={campaign.id}
+                  icon={Send}
+                  title={campaign.name}
+                  sub={[campaign.subject, new Date(campaign.createdAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")}
+                  pills={<Pill tone={campaign.status === "completed" ? "success" : campaign.status === "sending" ? "info" : campaign.status === "paused" ? "warning" : "neutral"}>{statusLabels[campaign.status] ?? campaign.status}</Pill>}
+                  value={campaign.status === "draft" ? campaign.recipientCount : `${campaign.sentCount} de ${campaign.recipientCount}`}
+                  valueNote={campaign.status === "draft" ? "correos" : "enviados"}
+                  expanded={open}
+                  onOpen={() => setOpenId(open ? null : campaign.id)}
+                >
+                  {open && (
+                    <div className="space-y-3 border-t px-3.5 py-3">
+                      <p className="text-[13px] text-text-2">Sale desde {campaign.senderLabel ?? campaign.senderEmail ?? "una cuenta eliminada"}.</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Metric label="Enviados" value={campaign.sentCount} />
+                        <Metric label="Pendientes" value={pending} />
+                        <Metric label="Fallidos" value={campaign.failedCount} />
+                        <Metric label="Omitidos" value={campaign.skippedCount} />
+                      </div>
+                      {(campaign.status === "draft" || campaign.status === "paused") && <Button className="h-11 w-full" onClick={() => void setCampaignState(campaign, "start")}><Play className="h-4 w-4" />{campaign.status === "paused" ? "Reanudar" : "Enviar"}</Button>}
+                      {campaign.status === "sending" && <Button className="h-11 w-full" variant="outline" onClick={() => void setCampaignState(campaign, "pause")}><Pause className="h-4 w-4" />Pausar</Button>}
+                    </div>
+                  )}
+                </PhoneRow>
+              );
+            })}
+          </PhoneList>
+        ) : visibleCampaigns.map((campaign) => {
           const pending = Math.max(
             0,
             campaign.recipientCount - campaign.sentCount - campaign.failedCount - campaign.skippedCount
@@ -965,7 +1022,7 @@ export function BroadcastsClient() {
             </article>
           );
         })}
-      </section>
+      </section>}
       </div>
       </div>
     </div>

@@ -7,6 +7,7 @@
  */
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
+import postgres from "postgres";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3101";
 if (!new Set(["localhost", "127.0.0.1", "::1"]).has(new URL(BASE).hostname)) {
@@ -54,7 +55,7 @@ const visit = async (path) => {
 
 /** En el teléfono los botones y filtros de cada módulo viven detrás de «Opciones». */
 const options = async (own = page) => {
-  const toggle = own.locator("[data-phone-toggle]").first();
+  const toggle = own.locator("[data-phone-toggle]:visible").first();
   // Con un solo botón no hay «Opciones»: el botón ocupa su lugar.
   await toggle.or(own.locator("main header [data-add]").first()).first().waitFor();
   if (!(await toggle.isVisible())) return;
@@ -75,6 +76,17 @@ const keyboard = (height) => page.evaluate((next) => {
 console.log("== Datos ==");
 const run = Date.now().toString(36);
 const longName = `RENACER-SUMA + HOGAR capacitación comercial ${run}`;
+const { contact: lead } = await api("/api/contacts", "POST", { name: `Prospecto ${run}`, phone: `52664${String(Date.now()).slice(-7)}` });
+// Sin canal conectado no hay chats: se escribe uno en la base de pruebas.
+if (process.env.DATABASE_URL) {
+  const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => undefined });
+  const [{ org }] = await sql`select organization_id as org from contact where id = ${lead.id}`;
+  await sql`insert into conversation (id, organization_id, contact_id, channel, last_message_at, last_inbound_at) values (${`cv_${run}`}, ${org}, ${lead.id}, 'whatsapp', now(), now()) on conflict do nothing`;
+  const [chat] = await sql`select id from conversation where contact_id = ${lead.id} limit 1`;
+  for (let i = 0; i < 24; i++) await sql`insert into message (id, organization_id, conversation_id, direction, type, text, status) values (${`ms_${run}_${i}`}, ${org}, ${chat.id}, 'in', 'text', ${`Mensaje de prueba ${i}`}, 'delivered')`;
+  await sql`update conversation set last_message_at = now(), last_inbound_at = now() where id = ${chat.id}`;
+  await sql.end();
+}
 const { projectId } = await api("/api/projects", "POST", { name: longName, notas: "Este proyecto acompaña a la inmobiliaria durante su primer ciclo." });
 const taskTitle = `Confirmar calendario y horarios de capacitación con el equipo ${run}`;
 const { taskId } = await api(`/api/projects/${projectId}/tasks`, "POST", {
@@ -273,7 +285,7 @@ const checkForm = async (name, own = page) => {
 await visit("/balance");
 await options();
 await page.getByRole("button", { name: "Registrar pago" }).click();
-ok("al abrir un formulario las opciones se guardan solas", (await page.locator("[data-phone-toggle]").getAttribute("aria-expanded")) === "false");
+ok("al abrir un formulario las opciones se guardan solas", (await page.locator("[data-phone-toggle]:visible").getAttribute("aria-expanded")) === "false");
 await checkForm("Registrar pago");
 ok("el monto abre el teclado con punto", (await page.locator("#payment-monto").getAttribute("inputmode")) === "decimal");
 const guide = page.locator("[data-form-guide]");
@@ -380,14 +392,14 @@ await walkForm("Configuración del negocio", page.locator("[data-guided] input")
 
 console.log("== Solo el buscador a la vista ==");
 await api(`/api/contacts`, "POST", { name: `Cliente móvil ${run}`, phone: `5266${String(Date.now()).slice(-8)}` }).catch(() => null);
-const LONE = new Set(["/ofertas", "/suppliers", "/expedientes", "/modulo-insumos", "/volantes", "/branches", "/broadcasts"]);
+const LONE = new Set(["/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches"]);
 for (const [path, search] of [
   ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
   ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
-  ["/volantes", false], ["/hojas", false], ["/dashboard", false], ["/balance", false], ["/branches", false], ["/broadcasts", false],
+  ["/volantes", false], ["/hojas", false], ["/dashboard", false], ["/balance", true], ["/branches", false], ["/broadcasts", true],
 ]) {
   await visit(path);
-  const toggle = page.locator("main [data-phone-toggle]");
+  const toggle = page.locator("main [data-phone-toggle]:visible");
   if (LONE.has(path)) {
     const button = page.locator("main header button").first();
     await button.waitFor();
@@ -428,7 +440,7 @@ await wide.goto(`${BASE}/tareas`, { waitUntil: "domcontentloaded" });
 await wide.locator('aside nav a[href="/tareas"]').waitFor();
 ok("el escritorio, al revés", !(await menuShows(wide, "/quotes")) && (await menuShows(wide, "/suppliers")));
 await wide.getByRole("button", { name: "Agregar tarea" }).first().waitFor();
-ok("en escritorio no hay botón de opciones y todo sigue a la vista", !(await wide.locator("[data-phone-toggle]").isVisible()) && (await wide.getByRole("button", { name: "Agregar tarea" }).first().isVisible()));
+ok("en escritorio no hay botón de opciones y todo sigue a la vista", !(await wide.locator("[data-phone-toggle]:visible").first().isVisible()) && (await wide.getByRole("button", { name: "Agregar tarea" }).first().isVisible()));
 await wide.goto(`${BASE}/settings/modules`, { waitUntil: "domcontentloaded" });
 const device = wide.getByLabel("Dispositivo de Proveedores");
 await wide.waitForFunction(() => document.querySelector('[aria-label="Dispositivo de Proveedores"]')?.value === "desktop");

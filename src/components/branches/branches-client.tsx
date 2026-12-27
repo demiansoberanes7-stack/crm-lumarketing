@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
   Building2,
   Check,
   MapPin,
@@ -25,6 +26,10 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/load-error";
+import { ModuleSearch } from "@/components/module-search";
+import { PhoneList, PhoneRow, Pill } from "@/components/phone-list";
+import { useIsPhone } from "@/components/use-is-phone";
+import { matchesAllTerms } from "@/lib/search";
 import { PageHeader } from "@/components/page-header";
 import { confirmAction } from "@/components/ui/confirm";
 
@@ -368,6 +373,10 @@ function InventoryRow({
 }
 
 export function BranchesClient() {
+  const phone = useIsPhone();
+  const [query, setQuery] = useState("");
+  /** En el teléfono se ve la lista o el inventario de una, no las dos cosas. */
+  const [detail, setDetail] = useState(false);
   const [branches, setBranches] = useState<BranchDto[]>([]);
   const [listFailed, setListFailed] = useState(false);
   const [loadingBranches, setLoadingBranches] = useState(true);
@@ -473,6 +482,8 @@ export function BranchesClient() {
   }, [selectedId, loadItems]);
 
   const selected = branches.find((branch) => branch.id === selectedId) ?? null;
+  const visible = branches.filter((branch) => matchesAllTerms(query, { text: [branch.name, branch.address], phone: branch.phone }));
+  const showList = !phone || !detail || !selected;
   const linkedIds = new Set(items.map((item) => item.productId));
   const availableProducts = products.filter((product) => !linkedIds.has(product.id));
   const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -542,6 +553,7 @@ export function BranchesClient() {
       return;
     }
     if (selectedId === branch.id) setSelectedId(null);
+    setDetail(false);
     await refetchBranches();
   }
 
@@ -554,11 +566,13 @@ export function BranchesClient() {
         actions={
           <AddButton onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar sucursal</AddButton>
         }
-      />
+      >
+        {branches.length > 0 && showList && <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar sucursal…" resultCount={visible.length} />}
+      </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
         <div className={cn("mx-auto grid max-w-6xl gap-4", branches.length > 0 && "lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]")}>
-          <section aria-label="Sucursales" className="space-y-3">
+          <section aria-label="Sucursales" className={cn("space-y-3", !showList && "hidden")}>
             {loadingBranches ? (
               <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground shadow-sm">
                 Cargando sucursales…
@@ -576,8 +590,26 @@ export function BranchesClient() {
                 description="Da de alta la primera para enlazarle productos y llevar cuántas piezas hay en cada una."
                 action={<AddButton onClick={() => { setEditing(null); setDialogOpen(true); }}>Agregar sucursal</AddButton>}
               />
+            ) : visible.length === 0 ? (
+              <p className="text-sm text-text-2">Ninguna sucursal coincide con «{query.trim()}».</p>
+            ) : phone ? (
+              <PhoneList data-branch-list="">
+                {visible.map((branch) => (
+                  <PhoneRow
+                    key={branch.id}
+                    icon={Building2}
+                    label={`Abrir ${branch.name}`}
+                    title={branch.name}
+                    sub={splitBranchAddress(branch.address).text || branch.phone}
+                    pills={<Pill tone={branch.active ? "success" : "neutral"}>{branch.active ? "Activa" : "Inactiva"}</Pill>}
+                    value={branch.skuCount}
+                    valueNote={branch.skuCount === 1 ? "producto" : "productos"}
+                    onOpen={() => { setSelectedId(branch.id); setDetail(true); }}
+                  />
+                ))}
+              </PhoneList>
             ) : (
-              branches.map((branch) => {
+              visible.map((branch) => {
                 const isSelected = branch.id === selectedId;
                 return (
                   <div
@@ -652,12 +684,24 @@ export function BranchesClient() {
 
           <section
             aria-label="Inventario de la sucursal"
-            className={cn("rounded-xl border bg-card p-4 shadow-sm sm:p-5", branches.length === 0 && "hidden")}
+            className={cn("rounded-xl border bg-card p-4 shadow-sm sm:p-5", (branches.length === 0 || (phone && showList)) && "hidden")}
           >
             {!selected ? (
               <EmptyState className="min-h-[280px]" icon={Package} title="Elige una sucursal" description="Selecciona una de la lista para ver y editar cuántas piezas hay en ella." />
             ) : (
               <>
+                {phone && (
+                  <div className="mb-3 space-y-2.5 border-b pb-3">
+                    <Button variant="ghost" className="-ml-2 h-11 px-2" onClick={() => setDetail(false)}><ArrowLeft className="h-4 w-4" />Sucursales</Button>
+                    {splitBranchAddress(selected.address).text && <p className="text-sm text-text-2">{splitBranchAddress(selected.address).text}</p>}
+                    {selected.phone && <p className="text-sm text-text-2">{selected.phone}</p>}
+                    <div className="flex flex-wrap gap-2">
+                      {branchMapHref(selected.address) && <a href={branchMapHref(selected.address)!} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center rounded-lg border border-border-strong px-3 text-sm font-semibold">Ver en Google Maps</a>}
+                      <Button variant="outline" className="h-11" onClick={() => { setEditing(selected); setDialogOpen(true); }}><Pencil className="h-4 w-4" />Editar</Button>
+                      <Button variant="outline" className="h-11 border-danger-soft text-danger-text" aria-label={`Eliminar ${selected.name}`} onClick={() => void deleteBranch(selected)}><Trash2 className="h-4 w-4" />Eliminar</Button>
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="font-semibold">{selected.name}</h3>

@@ -184,13 +184,13 @@ try {
   await dialog.getByRole("button", { name: "Guardar tarea" }).click();
   await dialog.waitFor({ state: "detached" });
   await page.getByRole("button", { name: /Pedir muestras/ }).click();
-  await page.getByText("Pinturas Anáhuac").waitFor();
+  await page.getByText("Pinturas Anáhuac").first().waitFor();
   await page.getByRole("button", { name: "Editar contacto" }).click();
   field = picker(page, "Elige con quién es");
   await field.input.fill("beto");
   await field.option(/Beto/).click();
   await page.getByRole("form", { name: "Editar contacto" }).getByRole("button", { name: "Guardar", exact: true }).click();
-  await page.getByText("Beto Núñez").waitFor();
+  await page.getByText("Beto Núñez").first().waitFor();
   const task = must("tareas", await owner.call("/api/tareas")).tasks[0];
   check("cambiar a un contacto suelta al proveedor", task.contactName === "Beto Núñez" && task.supplierId === null, task);
   const project = must("proyecto", await owner.call("/api/projects", "POST", { name: "Pintar oficina", supplierId: pinturas.id })).projectId;

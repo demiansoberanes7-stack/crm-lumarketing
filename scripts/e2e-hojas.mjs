@@ -469,7 +469,7 @@ await phone.open(planId);
   await tel.setViewportSize({ width: 390, height: 664 });
 }
 await phone.page.goto(`${BASE}/hojas`);
-await phone.page.locator("[data-hoja-id]").first().waitFor();
+await phone.page.locator("[data-hojas-list] li").first().waitFor();
 await phone.shot("telefono-lista");
 await phone.page.context().close();
 await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));

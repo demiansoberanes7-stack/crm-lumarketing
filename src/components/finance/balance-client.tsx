@@ -6,6 +6,7 @@ import {
   TrendingDown,
   TrendingUp,
   CheckCircle,
+  Plus,
   Trash2,
 } from "lucide-react";
 import { AddButton } from "@/components/ui/add-button";
@@ -19,6 +20,10 @@ import { NewReceivable } from "./new-receivable";
 import { PdfActions } from "@/components/pdf-actions";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
+import { ModuleSearch } from "@/components/module-search";
+import { PhoneList, PhoneRow } from "@/components/phone-list";
+import { useIsPhone } from "@/components/use-is-phone";
+import { matchesAllTerms } from "@/lib/search";
 import { PageHeader } from "@/components/page-header";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { confirmAction } from "@/components/ui/confirm";
@@ -77,7 +82,7 @@ interface BalanceData {
 }
 
 function formatCurrency(amount: number): string {
-  return `$${(amount / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${amount < 0 ? "−" : ""}$${(Math.abs(amount) / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function formatDate(dateStr: string, timezone: string): string {
@@ -90,6 +95,9 @@ function formatDate(dateStr: string, timezone: string): string {
 }
 
 export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
+  const phone = useIsPhone();
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(null);
   const [data, setData] = useState<BalanceData | null>(null);
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [showExpenseDialog, setShowExpenseDialog] = useState(false);
@@ -210,6 +218,17 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
     await refetch();
   }
 
+  const timezone = data?.timezone ?? "America/Tijuana";
+  const accounts = (data?.cuentasPorCobrar ?? []).filter((item) => matchesAllTerms(query, { text: [item.concept, item.contactName] }));
+  const payments = (data?.pagosRecientes ?? []).filter((item) => matchesAllTerms(query, { text: ["pago", item.contactName, item.metodo, item.referencia] }));
+  const expenses = (data?.gastosRecientes ?? []).filter((item) => matchesAllTerms(query, { text: ["gasto", item.descripcion, item.categoria, item.proveedor, item.expedienteTitle, item.metodo] }));
+  const none = (empty: string) => query.trim() ? `Nada coincide con «${query.trim()}».` : empty;
+  /** Entradas y salidas juntas, de la más reciente a la más antigua. */
+  const movements = [
+    ...payments.map((item) => ({ id: item.id, kind: "payment" as const, title: item.contactName ?? "Pago", date: item.fecha, amount: item.monto, detail: [item.metodo, item.referencia] })),
+    ...expenses.map((item) => ({ id: item.id, kind: "expense" as const, title: item.descripcion, date: item.fecha, amount: item.monto, detail: [item.metodo, item.categoria, item.proveedor, item.expedienteTitle && `Expediente ${item.expedienteTitle}`] })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+
   return (
     <div className="flex h-full flex-col">
       <PageHeader
@@ -223,6 +242,7 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           </>
         }
       >
+        <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar pago o gasto…" />
         {tabs}
       </PageHeader>
 
@@ -236,7 +256,55 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
         </div>
         {error && <p role="alert" className="text-destructive">{error}</p>}
         {showReceivable && <NewReceivable onClose={() => setShowReceivable(false)} onSaved={() => { setShowReceivable(false); void refetch(); }} />}
-        <CollapsibleSection title="Resumen financiero" storageKey="lumark.balance.summary" className="mb-4">
+        {phone && (
+          <section aria-label="Neto del periodo" className="mb-6 rounded-[16px] border bg-card p-4 shadow-xs" data-net-card>
+            <p className="text-sm text-text-2">{period ? "Neto del periodo" : "Neto de este mes"}</p>
+            <p className="mt-0.5 text-[30px] font-bold leading-tight tabular-nums">{formatCurrency(netResult)}</p>
+            <p className="mt-1 text-sm text-text-2">Ingresos {formatCurrency(data?.balance.ingresos ?? 0)} · Egresos {formatCurrency(data?.balance.egresos ?? 0)}</p>
+            {monthlyGoal && (
+              <div role="progressbar" aria-label="Cumplimiento de la meta mensual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(goalPercent ?? 0)))} className="mt-3 h-2 overflow-hidden rounded-full bg-accent">
+                <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(0, Math.min(100, goalPercent ?? 0))}%` }} />
+              </div>
+            )}
+            <p className="mt-3 text-sm">
+              {monthlyGoal ? <>Meta del mes: <strong className="tabular-nums">{formatCurrency(monthlyGoal.targetAmount)}</strong> ({Math.round(goalPercent ?? 0)}%) </> : "Sin meta para este mes. "}
+              <button type="button" className="min-h-11 text-text-2 underline underline-offset-4" onClick={() => {
+                if (monthlyGoal) {
+                  setEditingGoalId(monthlyGoal.id);
+                  setGoalForm({ name: monthlyGoal.name, targetAmount: (monthlyGoal.targetAmount / 100).toFixed(2), targetDate: monthlyGoal.targetDate?.slice(0, 7) ?? "" });
+                }
+                document.getElementById("financial-goals-management")?.scrollIntoView({ behavior: "smooth" });
+              }}>{monthlyGoal ? "Cambiar" : "Poner una"}</button>
+            </p>
+          </section>
+        )}
+        {phone && (
+          <section aria-label="Pagos y gastos">
+            <h3 className="mb-2 text-base font-bold">Pagos y gastos</h3>
+            {movements.length === 0 ? <p className="text-sm text-text-2">{none("No hay pagos ni gastos en este periodo.")}</p> : (
+              <PhoneList data-movements="">
+                {movements.map((item) => (
+                  <PhoneRow
+                    key={`${item.kind}-${item.id}`}
+                    icon={item.kind === "payment" ? Plus : DollarSign}
+                    title={item.title}
+                    sub={[formatDate(item.date, timezone), ...item.detail].filter(Boolean).join(" · ")}
+                    value={`${item.kind === "payment" ? "+" : "−"} ${formatCurrency(item.amount)}`}
+                    expanded={data?.canManageRecords ? openId === item.id : undefined}
+                    onOpen={data?.canManageRecords ? () => setOpenId(openId === item.id ? null : item.id) : undefined}
+                  >
+                    {openId === item.id && data?.canManageRecords && (
+                      <div className="border-t px-3.5 py-2.5">
+                        <Button variant="outline" className="h-11 border-danger-soft text-danger-text" disabled={deletingRecordId !== null} onClick={() => void deleteLedgerRecord(item.kind, item.id, item.kind === "payment" ? "este pago" : "este gasto")}><Trash2 className="h-4 w-4" />{item.kind === "payment" ? "Eliminar pago" : "Eliminar gasto"}</Button>
+                      </div>
+                    )}
+                  </PhoneRow>
+                ))}
+              </PhoneList>
+            )}
+          </section>
+        )}
+        {!phone && <CollapsibleSection title="Resumen financiero" storageKey="lumark.balance.summary" className="mb-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Card>
               <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><TrendingUp className="h-4 w-4" />Ingresos del periodo</CardTitle></CardHeader>
@@ -271,15 +339,15 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
               </CardContent>
             </Card>
           </div>
-        </CollapsibleSection>
+        </CollapsibleSection>}
 
         <div className="mt-8">
           <h3 className="mb-3 text-sm font-semibold">Cuentas por cobrar</h3>
-          {(data?.cuentasPorCobrar ?? []).length === 0 ? (
-            <p className="text-xs text-muted-foreground">No hay cuentas pendientes.</p>
+          {accounts.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{none("No hay cuentas pendientes.")}</p>
           ) : (
             <div className="space-y-2">
-              {data?.cuentasPorCobrar.map((cuenta) => (
+              {accounts.map((cuenta) => (
                 <div
                   key={cuenta.id}
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
@@ -310,13 +378,13 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
           )}
         </div>
 
-        <div className="mt-8">
+        {!phone && <><div className="mt-8">
           <h3 className="mb-3 text-sm font-semibold">Pagos recientes</h3>
-          {(data?.pagosRecientes ?? []).length === 0 ? (
-            <p className="text-xs text-muted-foreground">No hay pagos registrados.</p>
+          {payments.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{none("No hay pagos registrados.")}</p>
           ) : (
             <div className="space-y-2">
-              {data?.pagosRecientes.map((pago) => (
+              {payments.map((pago) => (
                 <div
                   key={pago.id}
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
@@ -354,11 +422,11 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
 
         <div className="mt-8">
           <h3 className="mb-3 text-sm font-semibold">Gastos recientes</h3>
-          {(data?.gastosRecientes ?? []).length === 0 ? (
-            <p className="text-xs text-muted-foreground">No hay gastos registrados.</p>
+          {expenses.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{none("No hay gastos registrados.")}</p>
           ) : (
             <div className="space-y-2">
-              {data?.gastosRecientes.map((gasto) => (
+              {expenses.map((gasto) => (
                 <div
                   key={gasto.id}
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3"
@@ -390,6 +458,8 @@ export function BalanceClient({ tabs }: { tabs?: ReactNode } = {}) {
             </div>
           )}
         </div>
+
+        </>}
 
         <section id="financial-goals-management" className="mt-8 space-y-3" aria-labelledby="financial-goals-heading">
           <div>

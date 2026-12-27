@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { LoadError } from "@/components/load-error";
 import { useEvents } from "@/components/use-events";
 import {
+  dayLabelFullISO,
+  monthStartISO,
   rangeForView,
   rangeLabel,
   shiftISO,
@@ -22,6 +24,7 @@ import {
   type AgendaPreset,
   type NewBookingDraft,
 } from "@/components/agenda/agenda-form";
+import { MonthMini } from "@/components/agenda/month-mini";
 import { AgendaList } from "@/components/agenda/agenda-list";
 import { PageHeader } from "@/components/page-header";
 import { useIsPhone } from "@/components/use-is-phone";
@@ -91,26 +94,38 @@ type CalendarTask = {
   activityType?: ActivityTypeId;
 };
 
-/** Calendario con su cabecera: en el teléfono «Agregar cita» queda junto al título. */
+/** Calendario con su cabecera: en el teléfono, «Agregar cita» y el buscador quedan arriba. */
 export function BookingsClient() {
   const phone = useIsPhone();
   const [formOpen, setFormOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<number>();
+  const [filtering, setFiltering] = useState(false);
   return (
     <div className="flex h-full flex-col">
       <PageHeader
         module="Operación · Citas"
         title="Calendario"
         phoneExtras
-        actions={phone && !formOpen ? <AddButton onClick={() => setFormOpen(true)}>Agregar cita</AddButton> : undefined}
-      />
+        phoneActive={filtering}
+        actions={phone && !formOpen ? <AddButton full onClick={() => setFormOpen(true)}>Agregar cita</AddButton> : undefined}
+      >
+        <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar cita, contacto o fecha…" resultCount={found} />
+      </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-        <BookingsBoard formOpen={formOpen} setFormOpen={setFormOpen} />
+        <BookingsBoard formOpen={formOpen} setFormOpen={setFormOpen} query={query} onFound={setFound} onFilter={setFiltering} />
       </div>
     </div>
   );
 }
 
-function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOpen: (open: boolean) => void }) {
+function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
+  formOpen: boolean;
+  setFormOpen: (open: boolean) => void;
+  query: string;
+  onFound: (count: number) => void;
+  onFilter: (active: boolean) => void;
+}) {
   const phone = useIsPhone();
   const [chosenView, setView] = useState<AgendaView>("month");
   // El teléfono muestra una lista del mes: semana y día no aportan nada ahí.
@@ -137,7 +152,8 @@ function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOp
   const [preset, setPreset] = useState<AgendaPreset>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  /** Día elegido en el calendario pequeño del teléfono. */
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [activityFilter, setActivityFilter] = useState<ActivityTypeId | "all">("all");
   useTapAway(activityFilter !== "all", () => setActivityFilter("all"));
   // true solo cuando el operador movió el rango a mano: es lo que impide que el
@@ -240,6 +256,9 @@ function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOp
       booking.notes,
     ],
   }));
+  const foundCount = visibleBookings.length;
+  useEffect(() => onFound(foundCount), [onFound, foundCount]);
+  useEffect(() => onFilter(activityFilter !== "all"), [onFilter, activityFilter]);
   const visibleUpcomingBookings = (upcomingBookings ?? []).filter((booking) => matchesAllTerms(query, {
     text: [booking.title, booking.contact?.name, booking.assigneeName, booking.location, STATUS_LABEL[booking.status], booking.status, booking.dayIso, booking.time, booking.scheduledAtUtc, booking.notes],
   }));
@@ -292,6 +311,13 @@ function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOp
   const dayItems = gridBlocks.filter((block) => block.dayIso === openDay).map(toItem);
   // En la lista del teléfono van solo las citas; las tareas, si se piden en «Opciones».
   const listItems = (activityFilter === "all" ? gridBlocks.filter((block) => !block.id.startsWith("task:")) : gridBlocks).map(toItem);
+
+  // El día elegido; si se cambió de mes, hoy o el primero que tenga algo.
+  const month = anchor.slice(0, 7);
+  const phoneDay = pickedDay?.startsWith(month) ? pickedDay
+    : today.startsWith(month) ? today
+      : listItems[0]?.dayIso ?? monthStartISO(anchor);
+  const searching = query.trim() !== "";
 
   const gridFree: GridFreeSlot[] = slots.map((s) => ({
     id: s.startUtc,
@@ -402,8 +428,8 @@ function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOp
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1">
+      <div className={`flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between ${phone && !formOpen ? "hidden" : ""}`}>
+        {!phone && <div className="flex flex-wrap items-center gap-1">
           <Button
             size="icon"
             variant="outline"
@@ -439,9 +465,9 @@ function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOp
           <span className="ml-1 text-sm font-bold text-foreground first-letter:uppercase sm:ml-2">
             {rangeLabel(anchor, view)}
           </span>
-        </div>
+        </div>}
 
-        <div data-phone-extra="close" className="flex flex-wrap items-center gap-1 max-sm:order-first" role="group" aria-label="Vista">
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Vista">
           {!phone && VIEWS.map((v) => (
             <Button
               key={v.id}
@@ -501,14 +527,6 @@ function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOp
         </div>
       )}
 
-      <ModuleSearch
-        className="max-md:order-first"
-        value={query}
-        onChange={setQuery}
-        placeholder="Buscar cita, contacto o fecha…"
-        resultCount={visibleBookings.length}
-      />
-
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
           {!bookings && <p className="text-sm text-text-3">Cargando…</p>}
@@ -519,9 +537,37 @@ function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOp
               onRetry={() => void refresh()}
             />
           ) : (
-            bookings && (phone ? (
-              <AgendaList items={listItems} today={today || anchor} onOpen={selectBlock} />
+            bookings && (phone ? (searching ? (
+              listItems.length > 0
+                ? <AgendaList items={listItems} today={today || anchor} onOpen={selectBlock} />
+                : <p className="text-sm text-text-2">Nada coincide con «{query.trim()}» en {rangeLabel(anchor, view)}.</p>
             ) : (
+              <>
+                <MonthMini
+                  anchor={anchor}
+                  today={today}
+                  selected={phoneDay}
+                  items={listItems}
+                  onSelect={setPickedDay}
+                  onMove={(delta) => { touched.current = true; setPickedDay(null); setAnchor((day) => shiftISO(day, "month", delta)); }}
+                  onToday={() => { touched.current = false; setPickedDay(null); setAnchor(today || anchor); }}
+                />
+                {listItems.some((item) => item.dayIso === phoneDay) ? (
+                  <AgendaList items={listItems.filter((item) => item.dayIso === phoneDay)} today={today || anchor} onOpen={selectBlock} />
+                ) : (
+                  <section aria-label={dayLabelFullISO(phoneDay)}>
+                    <h3 className="mb-2 text-base font-bold first-letter:uppercase">{phoneDay === today ? "Hoy, " : ""}{dayLabelFullISO(phoneDay)}</h3>
+                    <div className="flex items-center justify-between gap-3 rounded-[16px] border bg-card px-3.5 py-2.5 text-[15px] text-text-2">
+                      Sin citas
+                      <button type="button" className="min-h-11 text-sm font-semibold text-foreground underline underline-offset-4" onClick={() => pick(phoneDay, null)}>Agendar aquí</button>
+                    </div>
+                  </section>
+                )}
+                {listItems.some((item) => item.dayIso > phoneDay) && (
+                  <div className="border-t pt-4"><AgendaList items={listItems.filter((item) => item.dayIso > phoneDay)} today={today || anchor} onOpen={selectBlock} /></div>
+                )}
+              </>
+            )) : (
               <CalendarGrid
                 view={view}
                 anchor={anchor}
@@ -539,9 +585,9 @@ function BookingsBoard({ formOpen, setFormOpen }: { formOpen: boolean; setFormOp
             ))
           )}
 
-          {bookings && bookings.length === 0 && !listFailed && (
+          {bookings && bookings.length === 0 && !listFailed && !searching && (
             <p className="text-sm text-text-3">
-              {phone ? "No hay citas este mes. Agrega una con el botón de arriba, o" : "Este rango está vacío. Toca un día para agendar ahí, o"}{" "}
+              {phone ? "No hay citas este mes. Toca un día para agendar ahí, o" : "Este rango está vacío. Toca un día para agendar ahí, o"}{" "}
               configura tu horario en Ajustes → Calendario para que la IA empiece
               a cerrar huecos sola.
             </p>

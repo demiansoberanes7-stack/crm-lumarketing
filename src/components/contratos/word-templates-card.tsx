@@ -10,10 +10,12 @@ import { KNOWN_FIELDS, WORD_TEMPLATE_MAX, type WordTemplate } from "@/lib/contra
 const API = "/api/contratos/plantillas";
 
 /** Contratos propios en Word: se cargan una vez y después se llenan solos. */
-export function WordTemplatesCard({ templates, canManage, active, onChange, onUse }: {
+export function WordTemplatesCard({ templates, canManage, active, collapsed = false, onChange, onUse }: {
   templates: WordTemplate[];
   canManage: boolean;
   active: string;
+  /** La guía empieza cerrada. */
+  collapsed?: boolean;
   onChange: (templates: WordTemplate[]) => void;
   onUse: (id: string) => void;
 }) {
@@ -96,7 +98,7 @@ export function WordTemplatesCard({ templates, canManage, active, onChange, onUs
           </ul>
         )}
         {canManage && (
-          <details className="text-sm" open={templates.length === 0}>
+          <details className="text-sm" open={templates.length === 0 && !collapsed}>
             <summary className="w-fit cursor-pointer rounded font-semibold underline-offset-4 hover:underline">Cómo preparar el documento</summary>
             <p className="mt-2 text-text-2">En Word, escribe la clave entre llaves dobles donde va cada dato: <strong className="text-foreground">{"{{COMPRADOR}}"}</strong>. El CRM la cambia por el dato del cliente y respeta la letra y el formato. Toca una clave para copiarla:</p>
             <ul className="mt-2 grid gap-x-4 sm:grid-cols-2">

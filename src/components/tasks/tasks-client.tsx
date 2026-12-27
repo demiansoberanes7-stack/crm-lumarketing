@@ -91,7 +91,7 @@ export function TasksClient() {
         <>
           <Link href="/dashboard" className="inline-flex h-9 items-center justify-center rounded-lg border border-border-strong bg-transparent px-3 text-sm font-semibold text-foreground transition-colors hover:border-foreground">Ver en Dashboard</Link>
           <Button variant="outline" onClick={() => void load()}>Actualizar</Button>
-          <AddButton onClick={() => setShowNew(true)}>Agregar tarea</AddButton>
+          <AddButton full onClick={() => setShowNew(true)}>Agregar tarea</AddButton>
         </>
       }
     >
@@ -108,7 +108,7 @@ export function TasksClient() {
     {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
     {loading ? <p role="status">Cargando tareas…</p> : visible.length ? groups.map((group) => <section key={group.id} data-task-group={group.id}>
       <h2 className="mb-2 text-sm font-semibold">{group.label} <span className="font-medium text-text-2">{group.tasks.length}</span></h2>
-      <ul className="space-y-2">{group.tasks.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul>
+      <ul data-task-list className="space-y-2">{group.tasks.map((task) => <TaskRow key={task.id} task={task} members={members} showProject archived={Boolean(task.archivedAt)} onUpdated={() => void load()} />)}</ul>
     </section>) : query.trim() ? (
       <EmptyState icon={ListTodo} title={`No hay tareas que coincidan con «${query.trim()}».`} action={<Button size="sm" variant="outline" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />
     ) : (

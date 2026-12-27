@@ -37,11 +37,11 @@ export function ProjectRecordFields({ project, partyName, members, onSaved }: {
   return (
     <Card data-project-record>
       <CardHeader className="pb-2"><CardTitle className="text-sm">Datos del proyecto</CardTitle></CardHeader>
-      <CardContent className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
-        <InlineField label="Nombre" value={project.name} required limit={PDF_TEXT_LIMITS.projectName} onSave={(name) => save({ name })} />
+      <CardContent className="grid grid-cols-2 gap-x-5 gap-y-3">
+        <InlineField label="Nombre" className="col-span-2 sm:col-span-1" value={project.name} required limit={PDF_TEXT_LIMITS.projectName} onSave={(name) => save({ name })} />
         <InlineField label="Servicio" value={project.service ?? ""} limit={100} onSave={text("service")} />
         {choosing ? (
-          <div className="space-y-2 sm:col-span-2">
+          <div className="col-span-2 space-y-2">
             <ContactPicker
               value={partyId(project)}
               onChange={(party) => {
@@ -54,12 +54,12 @@ export function ProjectRecordFields({ project, partyName, members, onSaved }: {
           </div>
         ) : (
           <div className="min-w-0">
-            <p className="text-xs font-bold text-foreground">Contacto asociado</p>
+            <p className="text-xs font-bold text-foreground max-md:text-[13px] max-md:text-text-2">Contacto asociado</p>
             <button
               type="button"
               aria-label={`Contacto asociado: ${partyName ?? "sin capturar"}. Editar`}
               onClick={() => setChoosing(true)}
-              className="block w-full rounded-md py-1 text-left text-sm underline decoration-border-strong decoration-dotted underline-offset-4 hover:bg-accent max-md:text-base"
+              className="block w-full rounded-md py-1 text-left text-sm max-md:min-h-11 max-md:no-underline underline decoration-border-strong decoration-dotted underline-offset-4 hover:bg-accent max-md:text-base"
             >
               {partyName ?? "Sin capturar"}
             </button>
@@ -68,7 +68,7 @@ export function ProjectRecordFields({ project, partyName, members, onSaved }: {
         <InlineField label="Responsable" kind="select" value={responsible} options={people} onSave={text("assignedUserId")} />
         <InlineField label="Prioridad" kind="select" value={project.prioridad ?? ""} options={LEVELS.prioridad} onSave={text("prioridad")} />
         <InlineField label="Riesgo" kind="select" value={project.riesgo ?? ""} options={LEVELS.riesgo} onSave={text("riesgo")} />
-        <InlineField label="Notas" kind="area" className="sm:col-span-2" value={project.notas ?? ""} limit={PDF_TEXT_LIMITS.projectDescription} onSave={text("notas")} />
+        <InlineField label="Notas" kind="area" className="col-span-2" value={project.notas ?? ""} limit={PDF_TEXT_LIMITS.projectDescription} onSave={text("notas")} />
       </CardContent>
     </Card>
   );

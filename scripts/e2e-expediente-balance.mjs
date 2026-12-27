@@ -98,7 +98,7 @@ await utilidad.getByText("$80,500.50").waitFor();
 check("un gasto ya capturado en Contabilidad se resta sin volver a escribirlo", true);
 
 await card.getByRole("button", { name: "Agregar gasto" }).click();
-const dialog = page.getByRole("dialog", { name: "Registrar gasto" });
+const dialog = page.getByRole("dialog", { name: "Agregar gasto" });
 check("el gasto nuevo queda fijado a este expediente", await dialog.getByLabel("Expediente").inputValue() === id && await dialog.getByLabel("Expediente").isDisabled());
 await dialog.getByLabel("Descripción").fill("Publicidad del inmueble");
 await dialog.getByLabel("Monto (MXN)").fill("1500.25");

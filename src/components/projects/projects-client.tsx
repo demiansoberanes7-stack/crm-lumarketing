@@ -12,6 +12,9 @@ import { LoadError } from "@/components/load-error";
 import { ProjectTypePicker } from "./project-type-picker";
 import { ProjectWizard } from "./project-wizard";
 import { ProjectDetail } from "./project-detail";
+import { PhoneList, PhoneRow, Pill } from "@/components/phone-list";
+import { useIsPhone } from "@/components/use-is-phone";
+import { dayLabel, daysUntil } from "@/lib/inicio-pending";
 import { PageHeader } from "@/components/page-header";
 import { ModuleSearch } from "@/components/module-search";
 import { matchesAllTerms } from "@/lib/search";
@@ -50,6 +53,7 @@ interface Project {
 }
 
 export function ProjectsClient() {
+  const phone = useIsPhone();
   const [projects, setProjects] = useState<Project[]>([]);
   const [archivedProjects, setArchivedProjects] = useState<Project[]>([]);
   const [showArchived, setShowArchived] = useState(false);
@@ -236,6 +240,32 @@ export function ProjectsClient() {
           ) : (
             <EmptyState icon={FolderKanban} title="Sin proyectos" description="Crea el primero para dar seguimiento a un servicio: tareas, documentos, pagos y fechas en un solo lugar." action={<AddButton onClick={() => setShowNewProject(true)}>Agregar proyecto</AddButton>} />
           )
+        ) : phone ? (
+          <PhoneList data-project-list="">
+            {displayedProjects.map((p) => {
+              const client = p.contactId ? clientNames[p.contactId] : null;
+              const days = p.endDate && !p.archivedAt && p.status !== "completado" && p.status !== "cancelado" ? daysUntil(p.endDate, new Date()) : null;
+              return (
+                <PhoneRow
+                  key={p.id}
+                  icon={FolderKanban}
+                  label={`Abrir proyecto ${p.name}`}
+                  title={p.name}
+                  sub={[p.code, client, days === null ? null : `${days < 0 ? "debía entregarse" : "entrega"} ${dayLabel(days)}`].filter(Boolean).join(" · ")}
+                  pills={<>
+                    <Pill tone={p.status === "completado" ? "success" : p.status === "cancelado" ? "danger" : "info"}>{PROJECT_STATUS_LABELS[p.status] ?? p.status}</Pill>
+                    {p.prioridad === "alta" && <Pill tone="warning">Alta</Pill>}
+                  </>}
+                  value={`${p.avance}%`}
+                  valueNote="avance"
+                  onOpen={() => openProject(p.id)}
+                  action={showArchived ? (
+                    <Button variant="ghost" size="icon" className="h-11 w-11 text-destructive" aria-label={`Eliminar ${p.name}`} onClick={() => void handleDelete(p.id)}><Trash2 className="h-5 w-5" /></Button>
+                  ) : undefined}
+                />
+              );
+            })}
+          </PhoneList>
         ) : (
           <div className="space-y-2">
             {displayedProjects.map((p) => (

@@ -14,7 +14,12 @@ import { cn } from "@/lib/utils";
  * `data-phone-extra="close"` además vuelve a guardar todo al tocar uno de sus
  * botones: quien abre un formulario no quiere volver a una pantalla llena.
  */
-export function PhoneOptions({ active = false, className }: { active?: boolean; className?: string }) {
+export function PhoneOptions({ active = false, inSearch = false, className }: {
+  active?: boolean;
+  /** Junto al buscador: ocupa el lugar del de la cabecera (reglas en `globals.css`). */
+  inSearch?: boolean;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -34,14 +39,14 @@ export function PhoneOptions({ active = false, className }: { active?: boolean; 
   return (
     <button
       type="button"
-      data-phone-toggle
+      data-phone-toggle={inSearch ? "search" : active ? "active" : ""}
       aria-expanded={open}
       aria-label={active ? "Opciones, hay un filtro puesto" : "Opciones"}
       onClick={() => setOpen((current) => !current)}
       className={cn("relative h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border-strong text-text-2 aria-expanded:bg-accent aria-expanded:text-foreground", className)}
     >
       <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
-      {active ? <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-background" aria-hidden /> : null}
+      {active || inSearch ? <span data-toggle-dot={inSearch ? "" : undefined} className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-background" aria-hidden /> : null}
     </button>
   );
 }

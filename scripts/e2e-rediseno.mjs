@@ -98,7 +98,7 @@ try {
     check(`${path}: «Agregar» está junto al título sin abrir opciones`, box && box.y < 130 && box.height >= 44, box);
     check(`${path}: la lista es compacta y cabe`, (await row.boundingBox()).height < 130 && (await fits()), await row.boundingBox());
     await shot(singular);
-    await page.locator("[data-phone-toggle]").first().tap();
+    await page.locator("[data-phone-toggle]:visible").first().tap();
     check(`${path}: «Opciones» enseña lo demás`, (await page.getByRole("button", { name: "Exportar" }).isVisible()) && (await fits()));
     await shot(`${singular}-opciones`);
   }
