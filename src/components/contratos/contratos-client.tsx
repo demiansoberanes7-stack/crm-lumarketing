@@ -1,8 +1,14 @@
 "use client";
 
+import { ModuleSearch } from "@/components/module-search";
+import { PhoneList, PhoneRow, Pill } from "@/components/phone-list";
+import { useIsPhone } from "@/components/use-is-phone";
+import { matchesAllTerms } from "@/lib/search";
+import { AddButton } from "@/components/ui/add-button";
+import { parseMoneyToCents, formatMoneyCents } from "@/lib/money";
 import { PageHeader } from "@/components/page-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, FileSignature, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, FileSignature, MoreHorizontal, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContactPicker, PEOPLE_KINDS } from "@/components/contact-picker";
@@ -35,6 +41,12 @@ type Empresa = {
 
 /** Las dos del sistema, o el id de un contrato propio en Word. */
 type Plantilla = string;
+const NOMBRE_PLANTILLA: Record<string, string> = { corretaje: "Corretaje", colaboracion: "Colaboración" };
+/** Datos que a un contrato guardado le faltan por llenar. */
+const faltantes = (contrato: ContratoGuardado, propias: WordTemplate[]) =>
+  WORD_TEMPLATE_ID.test(contrato.template)
+    ? (propias.find((item) => item.id === contrato.template)?.fields ?? []).filter((field) => !contrato.campos[field.key]).length
+    : (contrato.template === "colaboracion" ? camposPendientesColaboracion : camposPendientes)(contrato.campos).length;
 const nombreDePlantilla = (id: string, propias: WordTemplate[]) =>
   WORD_TEMPLATE_ID.test(id) ? propias.find((item) => item.id === id)?.name ?? "Plantilla eliminada" : id;
 
@@ -203,6 +215,11 @@ const CLAVE_FORMULARIO: Record<string, keyof Formulario> = {
 const ESTADOS_CIVILES = ["Soltera", "Casada", "Divorciada", "Viuda", "Soltero", "Casado", "Divorciado", "Viudo"];
 
 export function ContratosClient({ organizationId, canManageTemplates }: { organizationId: string; canManageTemplates: boolean }) {
+  const phone = useIsPhone();
+  /** En el teléfono: la lista de guardados, o el contrato que se está llenando. */
+  const [editando, setEditando] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const [abierto, setAbierto] = useState<string | null>(null);
   const [form, setForm] = useState<Formulario>(VACIO);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [descargando, setDescargando] = useState(false);
@@ -387,7 +404,27 @@ export function ContratosClient({ organizationId, canManageTemplates }: { organi
     }
   }
 
+  /** En blanco, salvo los datos del negocio. */
+  function nuevo() {
+    seleccion.current += 1;
+    setErrorCliente(null);
+    setMensaje(null);
+    setContactoId(null);
+    setContratoCargado(false);
+    setExtras({});
+    setForm((actual) => ({
+      ...VACIO,
+      contratista: actual.contratista,
+      rfcContratista: actual.rfcContratista,
+      representanteCorredora: actual.representanteCorredora,
+      domicilioCorredora: actual.domicilioCorredora,
+      telefonosCorredora: actual.telefonosCorredora,
+    }));
+    setEditando(true);
+  }
+
   function cargar(contrato: ContratoGuardado) {
+    setEditando(true);
     seleccion.current += 1;
     setErrorCliente(null);
     setContactoId(contrato.contactId);
@@ -452,9 +489,100 @@ export function ContratosClient({ organizationId, canManageTemplates }: { organi
     );
   }
 
+  const guardadosVisibles = guardados.filter((contrato) => matchesAllTerms(busqueda, { text: [contrato.title, contrato.campos.COMPRADOR, contrato.campos.INMUEBLE, NOMBRE_PLANTILLA[contrato.template] ?? nombreDePlantilla(contrato.template, propias)] }));
+  const plantillasWord = (
+      <WordTemplatesCard
+        templates={propias}
+        canManage={canManageTemplates}
+        active={plantilla}
+        collapsed={Boolean(phone)}
+        onUse={(id) => { setPlantilla(id); if (phone && !editando) nuevo(); }}
+        onChange={(lista) => {
+          setPropias(lista);
+          if (WORD_TEMPLATE_ID.test(plantilla) && !lista.some((item) => item.id === plantilla)) setPlantilla("corretaje");
+        }}
+      />
+  );
+  const lista = Boolean(phone) && !editando;
+  const papel = paperModalOpen && (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-overlay p-4" onClick={() => { setPaperModalOpen(false); setPendingExport(null); }}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="contract-paper-title"
+            className="w-full max-w-md rounded-xl border bg-card p-5 shadow-pop"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="contract-paper-title" className="text-lg font-semibold">Tipo de papel para impresión</h2>
+            <p className="mt-1 text-sm text-muted-foreground">El tamaño elegido se aplica al archivo PDF y se recordará para la próxima exportación.</p>
+            <fieldset className="mt-4 space-y-2">
+              <legend className="sr-only">Selecciona tamaño de papel</legend>
+              {PAPER_CHOICES.map((paper) => (
+                <label key={paper.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${paperSize === paper.id ? "border-brand-text bg-brand-tint" : "border-border hover:bg-accent"}`}>
+                  <input type="radio" name="contract-paper-size" value={paper.id} checked={paperSize === paper.id} onChange={() => {
+                    setPaperSize(paper.id);
+                    try { window.localStorage.setItem(`contratos.paperSize:${organizationId}`, paper.id); } catch { /* preferencia disponible en el estado de la sesión */ }
+                  }} />
+                  <span className="flex-1"><span className="block text-sm font-medium">{paper.label}</span><span className="block text-xs text-muted-foreground">{paper.dimensions}</span></span>
+                </label>
+              ))}
+            </fieldset>
+            <footer className="mt-5 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setPaperModalOpen(false); setPendingExport(null); }}>Cancelar</Button>
+              <Button disabled={!pendingExport || descargando} onClick={generarPdf}>{descargando ? "Generando…" : "Generar PDF"}</Button>
+            </footer>
+          </section>
+        </div>
+  );
+
+  if (lista) return (
+    <div className="flex h-full min-h-0 flex-col">
+      <PageHeader module="Comercial · Contratos" title="Contratos" actions={<AddButton onClick={nuevo}>Agregar contrato</AddButton>}>
+        <ModuleSearch className="mt-3" value={busqueda} onChange={setBusqueda} placeholder="Buscar cliente o tipo…" />
+      </PageHeader>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        {mensaje && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-2 text-sm text-success-text">{mensaje}</p>}
+        {guardadosVisibles.length === 0 ? (
+          <p className="rounded-2xl border bg-card p-4 text-sm text-text-2">{busqueda.trim() ? `Ningún contrato coincide con «${busqueda.trim()}».` : "Todavía no hay contratos guardados. Toca «Agregar» para llenar el primero."}</p>
+        ) : (
+          <PhoneList data-contract-list="">
+            {guardadosVisibles.map((contrato) => {
+              const faltan = faltantes(contrato, propias);
+              const monto = parseMoneyToCents((contrato.campos.MONTO ?? "").replace(/^[A-Z]{3}\s+/i, ""));
+              return (
+                <PhoneRow
+                  key={contrato.id}
+                  icon={FileSignature}
+                  label={`Abrir ${contrato.title}`}
+                  title={contrato.campos.COMPRADOR || contrato.title}
+                  sub={[NOMBRE_PLANTILLA[contrato.template] ?? nombreDePlantilla(contrato.template, propias), contrato.campos.INMUEBLE, new Date(contrato.createdAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")}
+                  pills={faltan > 0 ? <Pill tone="warning">{faltan === 1 ? "Falta 1 dato" : `Faltan ${faltan} datos`}</Pill> : <Pill tone="success">Completo</Pill>}
+                  value={monto ? formatMoneyCents(monto, "MXN") : undefined}
+                  onOpen={() => cargar(contrato)}
+                  action={<Button size="icon" variant="ghost" className="h-11 w-11" aria-label={`Opciones de ${contrato.title}`} aria-expanded={abierto === contrato.id} onClick={() => setAbierto(abierto === contrato.id ? null : contrato.id)}><MoreHorizontal className="h-5 w-5 text-text-2" /></Button>}
+                >
+                  {abierto === contrato.id && (
+                    <div className="flex flex-wrap gap-2 border-t px-3.5 py-2.5">
+                      {!WORD_TEMPLATE_ID.test(contrato.template) && <Button className="h-11" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template, "pdf", contrato.contactId)}><Download className="h-4 w-4" />PDF</Button>}
+                      <Button className="h-11" variant="outline" disabled={descargando} onClick={() => solicitarDescarga(contrato.campos, contrato.title, contrato.template, "docx", contrato.contactId)}><Download className="h-4 w-4" />Word</Button>
+                      <Button className="h-11 border-danger-soft text-danger-text" variant="outline" aria-label={`Eliminar ${contrato.title}`} onClick={() => void eliminar(contrato.id)}><Trash2 className="h-4 w-4" />Eliminar</Button>
+                    </div>
+                  )}
+                </PhoneRow>
+              );
+            })}
+          </PhoneList>
+        )}
+        {plantillasWord}
+      </div>
+      {papel}
+    </div>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
+        phoneExtras={false}
         module="Comercial · Contratos"
         title="Contratos"
         description="Genera un borrador con los datos del cliente y ajusta las partes importantes."
@@ -476,6 +604,7 @@ export function ContratosClient({ organizationId, canManageTemplates }: { organi
       />
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6">
 
+      {phone && <Button variant="ghost" className="-mb-2 -ml-2 h-11 self-start px-2" onClick={() => setEditando(false)}><ArrowLeft className="h-4 w-4" />Contratos guardados</Button>}
       {errorCliente && <p role="alert" className="rounded-md border border-danger-soft bg-danger-tint p-2 text-sm text-danger-text">{errorCliente}</p>}
       {mensaje && <p role="status" className="rounded-md border border-success-soft bg-success-tint p-2 text-sm text-success-text">{mensaje}</p>}
 
@@ -498,18 +627,9 @@ export function ContratosClient({ organizationId, canManageTemplates }: { organi
         )}
       </div>
 
-      <WordTemplatesCard
-        templates={propias}
-        canManage={canManageTemplates}
-        active={plantilla}
-        onUse={setPlantilla}
-        onChange={(lista) => {
-          setPropias(lista);
-          if (WORD_TEMPLATE_ID.test(plantilla) && !lista.some((item) => item.id === plantilla)) setPlantilla("corretaje");
-        }}
-      />
+      {!phone && plantillasWord}
 
-      <Card>
+      <Card className="max-md:hidden">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">Contratos guardados</CardTitle>
         </CardHeader>
@@ -612,36 +732,7 @@ export function ContratosClient({ organizationId, canManageTemplates }: { organi
 
       </div>
 
-      {paperModalOpen && (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-overlay p-4" onClick={() => { setPaperModalOpen(false); setPendingExport(null); }}>
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="contract-paper-title"
-            className="w-full max-w-md rounded-xl border bg-card p-5 shadow-pop"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h2 id="contract-paper-title" className="text-lg font-semibold">Tipo de papel para impresión</h2>
-            <p className="mt-1 text-sm text-muted-foreground">El tamaño elegido se aplica al archivo PDF y se recordará para la próxima exportación.</p>
-            <fieldset className="mt-4 space-y-2">
-              <legend className="sr-only">Selecciona tamaño de papel</legend>
-              {PAPER_CHOICES.map((paper) => (
-                <label key={paper.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${paperSize === paper.id ? "border-brand-text bg-brand-tint" : "border-border hover:bg-accent"}`}>
-                  <input type="radio" name="contract-paper-size" value={paper.id} checked={paperSize === paper.id} onChange={() => {
-                    setPaperSize(paper.id);
-                    try { window.localStorage.setItem(`contratos.paperSize:${organizationId}`, paper.id); } catch { /* preferencia disponible en el estado de la sesión */ }
-                  }} />
-                  <span className="flex-1"><span className="block text-sm font-medium">{paper.label}</span><span className="block text-xs text-muted-foreground">{paper.dimensions}</span></span>
-                </label>
-              ))}
-            </fieldset>
-            <footer className="mt-5 flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setPaperModalOpen(false); setPendingExport(null); }}>Cancelar</Button>
-              <Button disabled={!pendingExport || descargando} onClick={generarPdf}>{descargando ? "Generando…" : "Generar PDF"}</Button>
-            </footer>
-          </section>
-        </div>
-      )}
+      {papel}
     </div>
   );
 }

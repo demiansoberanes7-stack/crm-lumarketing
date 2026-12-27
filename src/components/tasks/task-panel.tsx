@@ -176,14 +176,15 @@ export function TaskRow({ task, members, onUpdated, showProject, archived = fals
   return <li className={`rounded-2xl border bg-card p-3 shadow-xs ${archived ? "bg-subtle opacity-80" : ""}`} aria-label={`Tarea: ${task.title}`}>
     <div className="flex items-center gap-1">
       {!archived && <button type="button" role="checkbox" aria-checked={done} aria-label={done ? `Volver a abrir «${task.title}»` : `Terminar «${task.title}»`} disabled={busy} onClick={() => void save({ estado: done ? "pendiente" : "terminado" })} className="-my-2 -ml-2 grid h-11 w-11 shrink-0 place-items-center disabled:opacity-50">
-        <span className={`grid h-6 w-6 place-items-center rounded-md border-2 ${done ? "border-brand bg-brand text-brand-fg" : "border-border-strong text-transparent"}`}><Check className="h-4 w-4" strokeWidth={3} aria-hidden /></span>
+        <span className={`grid h-6 w-6 place-items-center rounded-[7px] border-2 ${done ? "border-brand bg-brand text-brand-fg" : "border-border-strong text-transparent"}`}><Check className="h-4 w-4" strokeWidth={3} aria-hidden /></span>
       </button>}
       <button type="button" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         <span className="min-w-0 flex-1">
           <span className={`block break-words text-[15px] font-semibold ${done ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
           <span className={`block text-[13px] ${overdue ? "text-danger-text" : "text-text-2"}`}>{summary}</span>
+          {task.priority === "alta" && !done && <span className="mt-1.5 inline-block rounded-full bg-warning-tint px-2.5 py-0.5 text-xs font-semibold text-warning-text md:hidden">Alta</span>}
         </span>
-        {task.priority === "alta" && !done && <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${priorityTone}`}>Alta</span>}
+        {task.priority === "alta" && !done && <span className={`shrink-0 max-md:hidden rounded-full px-2 py-0.5 text-xs font-semibold ${priorityTone}`}>Alta</span>}
         <ChevronDown className={`h-4 w-4 shrink-0 text-text-3 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden />
       </button>
     </div>

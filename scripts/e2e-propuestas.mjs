@@ -57,7 +57,7 @@ try {
   const desk = await owner.context.newPage();
   desk.on("pageerror", (error) => errors.push(error.message));
   await desk.goto("/catalog");
-  await desk.locator("[data-phone-toggle]").first().tap();
+  await desk.locator("[data-phone-toggle]:visible").first().tap();
   await desk.getByRole("button", { name: "Compartir inventario" }).tap();
   const receive = desk.getByLabel("Recibir propiedades de otras personas");
   await receive.waitFor({ timeout: 15_000 }).catch(async () => { if (SHOTS) await desk.screenshot({ path: `${SHOTS}/propuestas-falla.png` }); throw new Error("no está el interruptor"); });

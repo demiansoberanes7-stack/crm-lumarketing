@@ -7,6 +7,7 @@ import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useIsPhone } from "@/components/use-is-phone";
 import { ProjectRecordFields } from "./project-record-fields";
 import { TaskForm, TaskRow, type Task, type TaskStep } from "@/components/tasks/task-panel";
 import { ProjectTaskBoard } from "./project-task-board";
@@ -65,6 +66,7 @@ export function ProjectDetail({
   onUpdated: () => void;
   onOpenWizard?: (step?: number) => void;
 }) {
+  const phone = useIsPhone();
   const [project, setProject] = useState<Project | null>(null);
   const [steps, setSteps] = useState<StepView[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -178,10 +180,14 @@ export function ProjectDetail({
       />
 
       {/* 1. Barra de avance */}
-      <Card className="border-info-soft bg-info-tint/30"><CardHeader className="pb-2"><CardTitle className="text-sm text-info">Avance del proyecto</CardTitle></CardHeader><CardContent><div className="flex items-center gap-3"><div role="progressbar" aria-label="Avance del proyecto" aria-valuenow={project.avance} aria-valuemin={0} aria-valuemax={100} className="h-3 flex-1 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-info transition-all" style={{ width: `${project.avance}%` }} /></div><span className="font-semibold tabular-nums text-info">{project.avance}%</span></div></CardContent></Card>
+      <Card className="border-info-soft bg-info-tint/30"><CardHeader className="pb-2"><CardTitle className="text-sm text-info">Avance del proyecto</CardTitle></CardHeader><CardContent><div className="flex items-center gap-3"><div role="progressbar" aria-label="Avance del proyecto" aria-valuenow={project.avance} aria-valuemin={0} aria-valuemax={100} className="h-3 flex-1 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-info transition-all" style={{ width: `${project.avance}%` }} /></div><span className="font-semibold tabular-nums text-info">{project.avance}%</span></div>{tasks.length > 0 && <p className="mt-2 text-[13px] text-text-2">{completedTasks} de {tasks.length} {tasks.length === 1 ? "tarea" : "tareas"} · {completedSteps} de {steps.length} etapas</p>}</CardContent></Card>
 
-      {/* 2. Kanban de tareas */}
-      <Card><CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
+      {/* 2. Tareas: lista en el teléfono, tablero en pantallas grandes */}
+      {phone ? <section aria-label="Tareas del proyecto" className="space-y-3">
+        <h2 className="text-base font-bold">Tareas del proyecto</h2>
+        {tasks.length ? <ul data-task-list>{tasks.map((task) => <TaskRow key={task.id} task={task} members={members} steps={taskSteps} initialExpanded={task.id === taskId} onUpdated={() => void refetch()} />)}</ul> : <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
+        <Button className="h-11" onClick={() => document.getElementById("nueva-tarea")?.scrollIntoView({ block: "start", behavior: "smooth" })}><Plus className="h-4 w-4" />Agregar tarea</Button>
+      </section> : <Card><CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle className="text-sm">Kanban de tareas</CardTitle>
         <div className="flex gap-1 rounded-md border p-1" role="group" aria-label="Vista de tareas">
           <Button size="sm" variant={taskView === "etapas" ? "secondary" : "ghost"} onClick={() => setTaskView("etapas")}>Por etapa</Button>
@@ -201,7 +207,7 @@ export function ProjectDetail({
           })}
           </div>}
         {!tasks.length && <p className="text-sm text-muted-foreground">Sin tareas todavía</p>}
-      </CardContent></Card>
+      </CardContent></Card>}
 
       <ProjectControlCards />
 

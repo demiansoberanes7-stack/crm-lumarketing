@@ -2,12 +2,14 @@
 
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { PhoneOptions } from "@/components/phone-options";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 /**
  * Único filtro visible de un módulo. Normaliza la URL `?q=` para que la
- * búsqueda global y el filtro local no discrepen nunca.
+ * búsqueda global y el filtro local no discrepen nunca. En el teléfono lleva al
+ * lado el botón de opciones de la cabecera, si la pantalla tiene.
  */
 export function ModuleSearch({
   value,
@@ -63,7 +65,7 @@ export function ModuleSearch({
 
   return (
     <div className={cn("flex flex-wrap items-center gap-3", className)}>
-      <div className="relative min-w-[220px] flex-1 max-sm:basis-full">
+      <div className="relative min-w-0 flex-1 sm:min-w-[220px]">
         <Search
           className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3"
           strokeWidth={1.8}
@@ -74,7 +76,7 @@ export function ModuleSearch({
           onChange={(event) => setDraft(event.target.value)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className={cn("h-10 rounded-lg border-border bg-background pl-9 text-sm shadow-xs", draft ? "pr-9" : "pr-3")}
+          className={cn("h-10 max-md:h-11 rounded-lg border-border bg-background pl-9 text-sm shadow-xs", draft ? "pr-9" : "pr-3")}
         />
         {draft ? (
           <button
@@ -88,8 +90,9 @@ export function ModuleSearch({
           </button>
         ) : null}
       </div>
+      <PhoneOptions inSearch />
       {resultCount !== undefined ? (
-        <span data-phone-extra={draft ? undefined : ""} className="text-xs tabular-nums text-text-2">
+        <span data-phone-extra={draft ? undefined : ""} className="max-md:basis-full text-xs tabular-nums text-text-2">
           {resultCount} {resultCount === 1 ? "resultado" : "resultados"}
         </span>
       ) : null}

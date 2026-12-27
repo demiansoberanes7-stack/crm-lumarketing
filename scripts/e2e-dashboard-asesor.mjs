@@ -190,7 +190,7 @@ try {
       }
     }
     const filter = page.getByLabel("Ver métricas por asesor");
-    if (name === "celular") await page.locator("[data-phone-toggle]").tap();
+    if (name === "celular") await page.locator("[data-phone-toggle]:visible").tap();
     await filter.selectOption({ label: "María Núñez" });
     await page.getByText("Asesor: María Núñez").waitFor({ timeout: 30_000 });
     check(`${name}: al filtrar se oculta lo que es del negocio`, await page.getByText("Meta Business · Ads").count() === 0 && await page.getByText("Comparativo por asesor").count() === 0);

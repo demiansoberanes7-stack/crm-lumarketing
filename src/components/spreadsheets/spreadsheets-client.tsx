@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, Eye, Lock, Pencil, Sheet, Trash2, Upload, Users } from "lucide-react";
+import { Plus, Copy, Eye, Lock, Pencil, Sheet, Trash2, Upload, Users } from "lucide-react";
 import { LoadError } from "@/components/load-error";
 import { ModuleSearch } from "@/components/module-search";
+import { PhoneList, PhoneRow } from "@/components/phone-list";
+import { useIsPhone } from "@/components/use-is-phone";
 import { PageHeader } from "@/components/page-header";
 import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
@@ -27,6 +29,8 @@ export function SpreadsheetsClient() {
   const [query, setQuery] = useState("");
   const [choosing, setChoosing] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const phone = useIsPhone();
   const [busy, setBusy] = useState(false);
   const [imported, setImported] = useState<string | null>(null);
 
@@ -88,7 +92,9 @@ export function SpreadsheetsClient() {
 
   return <div className="flex h-full flex-col">
     <PageHeader module="Trabajo · Estrategia" title="Hojas de cálculo" description="Planes, metas, presupuestos y comparativos con fórmulas, sin salir del CRM."
-      actions={<><Button variant="outline" disabled={busy} onClick={() => upload.current?.click()}><Upload className="h-4 w-4" />Importar Excel o CSV</Button><AddButton disabled={busy} onClick={() => setChoosing(true)}>Crear hoja</AddButton></>} />
+      actions={<><Button variant="outline" disabled={busy} onClick={() => upload.current?.click()}><Upload className="h-4 w-4" />Importar Excel o CSV</Button><AddButton full disabled={busy} onClick={() => setChoosing(true)}>Crear hoja</AddButton></>}>
+      {files && files.length > 0 && <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar por nombre, hoja o persona…" resultCount={filtered.length} />}
+    </PageHeader>
     <input ref={upload} type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Archivo a importar" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} />
     <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
       {error && <p role="alert" className="text-sm text-danger-text">{error}</p>}
@@ -96,8 +102,22 @@ export function SpreadsheetsClient() {
       {failed ? <LoadError message="No se pudieron cargar las hojas." detail="Reintenta para ver tus archivos." onRetry={() => void load()} />
         : files === null ? <p className="text-sm text-muted-foreground">Cargando hojas…</p>
         : files.length === 0 ? <section className="space-y-3"><div><h2 className="text-sm font-semibold">Empieza con una plantilla</h2><p className="text-xs text-text-2">Traen las columnas y fórmulas listas, sin datos.</p></div><TemplateGrid busy={busy} onPick={(template) => void start(template)} /></section>
+        : phone ? <>
+          {filtered.length === 0 ? <p className="text-sm text-text-2">Ninguna hoja coincide con «{query.trim()}».</p> : <PhoneList data-hojas-list="">{filtered.map((file) => <PhoneRow
+            key={file.id} icon={Sheet} href={`/hojas/${file.id}`} title={file.name}
+            sub={[when(file.updatedAt), file.updatedByName, file.canManage ? null : `de ${file.ownerName ?? "alguien que ya no está"}`].filter(Boolean).join(" · ")}
+            action={<Button size="icon" variant="ghost" className="h-11 w-11" aria-label={`Opciones de ${file.name}`} aria-expanded={menu === file.id} onClick={() => { setDeleting(null); setMenu(menu === file.id ? null : file.id); }}><Pencil className="h-5 w-5 text-text-2" /></Button>}
+          >{menu === file.id && <div className="flex flex-wrap items-center gap-2 border-t px-3.5 py-2.5">{deleting === file.id
+              ? <><span className="mr-auto text-sm">¿Eliminar?</span><Button className="h-11" variant="outline" disabled={busy} onClick={() => setDeleting(null)}>No</Button><Button className="h-11" variant="destructive" disabled={busy} onClick={() => void remove(file.id)}>Sí, eliminar</Button></>
+              : <><Link href={`/hojas/${file.id}`} className="inline-flex h-11 items-center rounded-lg border border-border-strong px-3 text-sm font-semibold">{file.canEdit ? "Editar" : "Ver"}</Link>
+                <Button className="h-11" variant="outline" disabled={busy} aria-label={`Duplicar ${file.name}`} onClick={() => void duplicate(file)}>Duplicar</Button>
+                {file.canManage && <Button className="h-11 border-danger-soft text-danger-text" variant="outline" disabled={busy} aria-label={`Eliminar ${file.name}`} onClick={() => setDeleting(file.id)}>Eliminar</Button>}
+                <span className="basis-full text-[13px] text-text-2">{file.sheets.join(" · ")} · {VISIBILITY_LABELS[file.visibility]}</span></>}</div>}
+          </PhoneRow>)}</PhoneList>}
+          {!query.trim() && <section className="space-y-2 pt-1"><h2 className="text-base font-bold">Empieza con una plantilla</h2>
+            <PhoneList>{TEMPLATES.map((template) => <PhoneRow key={template.id} icon={Plus} title={template.name} sub={template.description} onOpen={() => { if (!busy) void start(template); }} />)}</PhoneList></section>}
+        </>
         : <>
-          <ModuleSearch value={query} onChange={setQuery} placeholder="Buscar por nombre, hoja o persona…" resultCount={filtered.length} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filtered.map((file) => <article key={file.id} data-hoja-id={file.id} className="flex flex-col rounded-xl border bg-card">
             <Link href={`/hojas/${file.id}`} className="block flex-1 space-y-2 rounded-t-xl p-4 hover:bg-subtle">
               <div className="flex items-start gap-2.5"><span className="rounded-lg bg-brand-soft p-2 text-brand-text"><Sheet className="h-4 w-4" /></span><h2 className="min-w-0 flex-1 break-words pt-1 text-sm font-semibold">{file.name}</h2></div>

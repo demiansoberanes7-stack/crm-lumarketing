@@ -128,7 +128,7 @@ try {
   await page.locator('[data-inline-field="Categoría Logística"]').waitFor({ state: "detached" });
   await shot("proveedor-categorias");
   await page.goto("/suppliers");
-  check("el proveedor muestra el nombre nuevo", await page.getByText("Materia prima").first().waitFor().then(() => true, () => false));
+  check("el proveedor muestra el nombre nuevo", await page.getByRole("button", { name: /^Abrir ficha de/ }).filter({ hasText: "Materia prima" }).first().waitFor().then(() => true, () => false));
   await page.getByText("Ceras del Norte").first().tap();
   const options = await page.locator('[data-inline-field="Categoría"] select option').allInnerTexts();
   check("en la ficha se eligen las nuevas y no la quitada", options.includes("Imprenta") && !options.includes("Logística"), options);

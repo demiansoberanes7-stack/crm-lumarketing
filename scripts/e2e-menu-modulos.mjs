@@ -94,7 +94,7 @@ try {
   const cards = page.locator("[data-materials] > li");
   await cards.first().waitFor();
   const first = await cards.first().innerText();
-  check("lo que falta sale primero", first.includes("Chocolate") && first.includes("Reabastecer"), first);
+  check("lo que falta sale primero", first.includes("Chocolate") && first.includes("Falta comprar"), first);
   check("dice para cuántas piezas alcanza", first.replace(/\s+/g, " ").includes("Alcanza para 10 de Galleta"), first);
   check("la cantidad se lee sin cortarse", (await cards.nth(1).innerText()).includes("2.14 kg"), await cards.nth(1).innerText());
   check("el valor suma existencia por precio", (await page.locator("[data-materials-summary]").innerText()).includes("$264.34"), await page.locator("[data-materials-summary]").innerText());
@@ -107,7 +107,9 @@ try {
   await page.route("**/api/catalog/location-from-map-url", (route) => route.fulfill({ json: { location: { query: "Av. Revolución 100, Tijuana", latitude: "32.5", longitude: "-117", canonicalUrl: "https://maps.app.goo.gl/AbC" } } }));
   await page.goto("/branches");
   const address = page.getByPlaceholder("Escribe la dirección o pega el enlace de Google Maps");
-  await tapUntil(page.getByRole("button", { name: "Editar" }).first(), address);
+  const edit = page.getByRole("button", { name: "Editar" }).first();
+  await tapUntil(page.getByRole("button", { name: "Abrir Centro" }), edit);
+  await tapUntil(edit, address);
   await address.fill("https://maps.app.goo.gl/AbC123");
   await address.blur();
   await page.getByText("Enlace de Google Maps guardado").waitFor();
@@ -170,8 +172,8 @@ try {
   const { slots = [] } = await probe.json();
   await must("/api/bookings", "POST", { kind: "session", startUtc: slots[0].startUtc, title: "Visita Villa del Sol", durationMinutes: 30 });
   await page.goto("/bookings");
-  const list = page.locator("[data-agenda-list]");
-  if (!(await list.waitFor({ timeout: 5_000 }).then(() => true, () => false))) { await page.getByRole("button", { name: "Periodo siguiente" }).tap(); await list.waitFor(); }
+  const list = page.locator("[data-agenda-list]").filter({ hasText: "Visita Villa del Sol" });
+  if (!(await list.waitFor({ timeout: 5_000 }).then(() => true, () => false))) { await page.getByRole("button", { name: "Mes siguiente" }).tap(); await list.waitFor(); }
   check("el calendario del teléfono es una lista", await list.getByText("Visita Villa del Sol").isVisible() && (await page.getByRole("grid").count()) === 0);
   await shot("calendario-lista");
   await list.getByText("Visita Villa del Sol").tap();

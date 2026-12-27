@@ -279,7 +279,7 @@ try {
 
   await nav("/balance");
   const before = (await json("/api/finances/balance")).balance;
-  await page.getByRole("button", { name: "Registrar gasto", exact: true }).click();
+  await page.getByRole("button", { name: "Agregar gasto", exact: true }).click();
   await page.locator("#expense-descripcion").fill(`Gasto ${suffix}`);
   await page.locator("#expense-monto").fill("25.35");
   await save("/api/expenses");
