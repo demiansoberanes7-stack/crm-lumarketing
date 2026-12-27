@@ -17,6 +17,7 @@ export function ShareInventory({ landing: initial, canManage, properties = true 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [number, setNumber] = useState(initial.whatsapp ? `+${initial.whatsapp}` : "");
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export function ShareInventory({ landing: initial, canManage, properties = true 
   if (!canManage && !landing.enabled) return null;
   const url = open ? new URL(landing.path, window.location.origin).href : "";
 
-  async function save(change: { enabled?: boolean; submissions?: boolean }, problem: string) {
+  async function save(change: { enabled?: boolean; submissions?: boolean; whatsapp?: string }, problem: string) {
     setSaving(true);
     setError("");
     setCopied(false);
@@ -38,10 +39,12 @@ export function ShareInventory({ landing: initial, canManage, properties = true 
       headers: { "content-type": "application/json" },
       body: JSON.stringify(change),
     }).catch(() => null);
-    const data = response?.ok ? await response.json().catch(() => null) as InventoryLanding | null : null;
+    const body = await response?.json().catch(() => null) as (InventoryLanding & { error?: { message?: string } }) | null | undefined;
     setSaving(false);
-    if (data) setLanding(data);
-    else setError(problem);
+    if (response?.ok && body) {
+      setLanding(body);
+      if (change.whatsapp !== undefined) setNumber(body.whatsapp ? `+${body.whatsapp}` : "");
+    } else setError(response?.status === 422 && change.whatsapp !== undefined ? "Escribe el número con 10 dígitos, o con + y la lada del país." : problem);
   }
   const toggle = (enabled: boolean) => save({ enabled }, enabled ? "No se pudo activar la página. Inténtalo de nuevo." : "No se pudo apagar la página. Inténtalo de nuevo.");
 
@@ -82,6 +85,24 @@ export function ShareInventory({ landing: initial, canManage, properties = true 
                   </a>
                 </div>
               </div>
+            )}
+            {landing.enabled && canManage && (
+              <form className="mt-4 border-t pt-4 text-sm" onSubmit={(event) => { event.preventDefault(); void save({ whatsapp: number }, "No se pudo guardar el número. Inténtalo de nuevo."); }}>
+                <label htmlFor="landing-whatsapp" className="block font-semibold">WhatsApp para recibir mensajes</label>
+                <p className="mb-2 text-muted-foreground">
+                  {landing.whatsapp ? "Cada propiedad tiene su botón de WhatsApp con este número." : "Guarda un número y cada propiedad tendrá su botón de WhatsApp. El número se verá en la página."}
+                </p>
+                <div className="flex gap-2">
+                  <Input id="landing-whatsapp" type="tel" autoComplete="tel" maxLength={32} placeholder="664 000 0000" value={number} disabled={saving} onChange={(event) => { setNumber(event.target.value); setError(""); }} />
+                  <Button type="submit" className="shrink-0" disabled={saving || number.replace(/\D/g, "") === landing.whatsapp}>Guardar</Button>
+                </div>
+                {landing.whatsapp && (
+                  <div className="mt-1 flex flex-wrap gap-x-4">
+                    <a href={`https://wa.me/${landing.whatsapp}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium underline">Probar el número</a>
+                    <button type="button" className="min-h-11 font-medium text-text-2 underline" disabled={saving} onClick={() => void save({ whatsapp: "" }, "No se pudo quitar. Inténtalo de nuevo.")}>Quitar el botón</button>
+                  </div>
+                )}
+              </form>
             )}
             {landing.enabled && canManage && properties && (
               <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 border-t pt-4 text-sm">

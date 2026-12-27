@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEnv } from "@/lib/env";
 import { listLandingItems, resolveLandingBusiness } from "@/server/catalog/inventory-landing";
+import { landingWhatsappUrl } from "@/lib/inventory-landing";
+import { WhatsappButton } from "./whatsapp-button";
 import { LandingShell } from "./landing-shell";
 import styles from "./inventory.module.css";
 
@@ -40,6 +42,9 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
     return params.size ? `${business.path}?${params}` : business.path;
   };
 
+  const itemPath = (id: string) => `${business.path}/${encodeURIComponent(id)}`;
+  const origin = getEnv().APP_BASE_URL;
+
   return (
     <LandingShell business={business}>
       <h1 className={styles.srOnly}>Inventario de {business.name}</h1>
@@ -56,8 +61,8 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
       {items.length ? (
         <ul className={styles.grid}>
           {items.map((item) => (
-            <li key={item.id}>
-              <Link href={`${business.path}/${encodeURIComponent(item.id)}`} className={styles.card}>
+            <li key={item.id} className={styles.card}>
+              <Link href={itemPath(item.id)} className={styles.cardLink}>
                 <div className={styles.cover}>
                   {item.photo
                     // eslint-disable-next-line @next/next/no-img-element -- la foto ya se sirve en WebP desde MEDIA_DIR
@@ -75,6 +80,7 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
                   <p className={styles.meta}>{[item.kind, item.code].filter(Boolean).join(" · ")}</p>
                 </div>
               </Link>
+              <WhatsappButton url={landingWhatsappUrl(business.whatsapp, item, new URL(itemPath(item.id), origin).href)} about={item.title} inCard />
             </li>
           ))}
         </ul>

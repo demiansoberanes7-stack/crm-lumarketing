@@ -116,9 +116,9 @@ check("24 por página", (await web.locator("main li").count()) === 24);
 await web.getByRole("link", { name: "Siguiente" }).click();
 await web.getByText("Página 2 de 2").waitFor();
 check("la segunda página trae el resto", (await web.locator("main li").count()) === 2);
-const card = web.getByRole("link", { name: /Casa en Camino Verde/ });
+const card = web.locator("main li").getByRole("link", { name: /Casa en Camino Verde/ }).filter({ hasNotText: "Preguntar" });
 check("precio con formato", (await card.innerText()).includes("$1,700,000.00"), await card.innerText());
-check("sin precio no dice cero", (await web.getByRole("link", { name: /Departamento reservado/ }).innerText()).includes("Precio a consultar"));
+check("sin precio no dice cero", (await web.locator("main li").getByRole("link", { name: /Departamento reservado/ }).filter({ hasNotText: "Preguntar" }).innerText()).includes("Precio a consultar"));
 await web.getByRole("searchbox").fill("camino tijuana");
 await web.getByRole("button", { name: "Buscar" }).click();
 await web.getByText("2 resultados").waitFor();
@@ -133,6 +133,28 @@ await web.getByRole("heading", { level: 1, name: "Casa en Camino Verde" }).waitF
 check("la ficha trae todas las fotos", (await web.getByRole("group", { name: "Fotos (2)" }).getByRole("img").count()) === 2);
 check("la ficha trae sus datos", await web.getByText("Infonavit, Contado").isVisible() && await web.getByText("140 m²").isVisible());
 await shot(web, "ficha-escritorio");
+
+// ── WhatsApp: sin número no hay botón; con número, cada propiedad lleva el suyo ──
+const whats = web.getByRole("link", { name: /Preguntar por WhatsApp/ });
+check("sin número no hay botón de WhatsApp", (await whats.count()) === 0);
+await dialog.getByLabel("WhatsApp para recibir mensajes").fill("12345");
+await dialog.getByRole("button", { name: "Guardar" }).click();
+await dialog.getByText("Escribe el número con 10 dígitos").waitFor();
+check("un número incompleto no se guarda", (await web.reload()) && (await whats.count()) === 0);
+await dialog.getByLabel("WhatsApp para recibir mensajes").fill("664 555 0140");
+await dialog.getByRole("button", { name: "Guardar" }).click();
+await dialog.getByRole("link", { name: "Probar el número" }).waitFor();
+check("el número queda con lada de país", (await dialog.getByLabel("WhatsApp para recibir mensajes").inputValue()) === "+526645550140");
+await shot(crm, "compartir-whatsapp");
+await web.reload();
+const chat = new URL(await whats.getAttribute("href"));
+check("la ficha abre el chat y dice qué propiedad es", chat.origin + chat.pathname === "https://wa.me/526645550140" && chat.searchParams.get("text").includes("Casa en Camino Verde") && chat.searchParams.get("text").endsWith(`${landingPath}/${casaId}`), chat.href);
+await web.goto(`${url}?q=camino`);
+check("cada tarjeta tiene su botón", (await whats.count()) === 2 && (await whats.count()) === (await web.locator("main li").count()));
+await shot(web, "landing-whatsapp");
+await card.click();
+await web.getByRole("heading", { level: 1, name: "Casa en Camino Verde" }).waitFor();
+check("tocar la tarjeta sigue abriendo la ficha", true);
 
 // ── Nada interno, ni en el HTML ni en los datos de la página ──
 const htmls = [];
@@ -151,6 +173,7 @@ check("sin sesión no se puede activar", (await visit.api("/api/catalog/landing"
 must("asesor", await norte.api("/api/settings/team", "POST", { name: "Maria", email: `maria-${run}@e2e.test`, password: PASSWORD, role: "member" }));
 const maria = await session();
 must("entra", await maria.api("/api/auth/sign-in/email", "POST", { email: `maria-${run}@e2e.test`, password: PASSWORD }));
+check("un asesor no cambia el WhatsApp", (await maria.api("/api/catalog/landing", "PATCH", { whatsapp: "6640000000" })).status === 403);
 check("un asesor no la puede apagar", (await maria.api("/api/catalog/landing", "PATCH", { enabled: false })).status === 403);
 const mariaPage = await maria.context.newPage();
 await mariaPage.goto(`${BASE}/catalog`);
@@ -167,7 +190,11 @@ for (const [name, path] of [["landing-celular", "?p=2"], ["ficha-celular", `/${c
   await shot(mobile, name);
 }
 
-// ── Se apaga ──
+// ── Quitar el botón y apagar ──
+await dialog.getByRole("button", { name: "Quitar el botón" }).click();
+await dialog.getByRole("link", { name: "Probar el número" }).waitFor({ state: "detached" });
+await web.goto(url);
+check("se puede quitar el botón", (await whats.count()) === 0);
 await dialog.getByRole("button", { name: "Apagar página" }).click();
 await dialog.getByRole("button", { name: "Activar página" }).waitFor();
 check("al apagarla deja de verse", (await web.goto(url)).status() === 404);
