@@ -1,3 +1,4 @@
+import { featureOn } from "@/server/features";
 import { and, asc, count, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -105,7 +106,9 @@ export async function runBroadcastWorkerOnce(): Promise<void> {
         and(
           inArray(schema.broadcastRecipient.status, ["queued", "waiting_window"]),
           eq(schema.broadcastCampaign.status, "sending"),
-          lte(schema.broadcastRecipient.scheduledAt, now)
+          lte(schema.broadcastRecipient.scheduledAt, now),
+          // Un negocio suspendido no envía; al reactivarlo la campaña sigue donde iba.
+          featureOn("saas") ? sql`not exists (select 1 from saas_subscription s where s.organization_id = ${schema.broadcastRecipient.organizationId} and s.status = 'suspendido')` : undefined
         )
       )
       .orderBy(asc(schema.broadcastRecipient.scheduledAt))

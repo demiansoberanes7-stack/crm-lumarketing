@@ -97,6 +97,7 @@ async function createPanelLead(
     phone: input.phone,
     source: "otro",
     medium: "sitio_web",
+    countsForPlan: true,
   });
   if (!created.ok) {
     // No se dice de quién es: un asesor no debe enterarse de la cartera ajena.

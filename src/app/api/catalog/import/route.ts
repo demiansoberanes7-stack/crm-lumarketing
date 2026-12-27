@@ -1,3 +1,4 @@
+import { planRoom } from "@/server/saas/access";
 import { publicMessage } from "@/lib/public-error";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
@@ -126,6 +127,7 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
     }
   }
 
+  const room = await planRoom(session.organizationId, "propiedades");
   let created = 0;
   let updated = 0;
   let skipped = 0;
@@ -168,6 +170,11 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
           );
         updated++;
       } else {
+        if (created >= room.left) {
+          skipped++;
+          errors.push({ row: i + 2, message: room.message });
+          continue;
+        }
         const id = newId("catalogProduct");
         await db.insert(schema.catalogProduct).values({
           id,

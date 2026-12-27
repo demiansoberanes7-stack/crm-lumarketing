@@ -1,3 +1,4 @@
+import { planBlock } from "@/server/saas/access";
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -155,6 +156,8 @@ export type CreateContactInput = {
   /** No abre oportunidad: quien lo da de alta la creará enseguida con su etapa y monto. */
   skipLead?: boolean;
   assignedUserId?: string | null;
+  /** Lo captura el equipo: cuenta para el límite del plan. Un formulario público nunca se frena. */
+  countsForPlan?: boolean;
 };
 
 export type CreateContactResult =
@@ -166,7 +169,7 @@ export type CreateContactResult =
     }
   | {
       ok: false;
-       code: "medium" | "duplicate" | "no_stage" | "pipeline" | "member" | "phone" | "name";
+       code: "medium" | "duplicate" | "no_stage" | "pipeline" | "member" | "phone" | "name" | "plan";
       message: string;
       contact?: { id: string; name: string } | null;
     };
@@ -190,6 +193,11 @@ export async function createContact(
     await validateProjectMember(input.organizationId, input.assignedUserId);
   } catch {
     return { ok: false, code: "member", message: "El responsable debe pertenecer a este equipo." };
+  }
+
+  if (input.countsForPlan && !draft) {
+    const full = await planBlock(input.organizationId, "contactos");
+    if (full) return { ok: false, code: "plan", message: full };
   }
 
   const db = getDb();

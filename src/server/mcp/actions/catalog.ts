@@ -1,3 +1,4 @@
+import { planBlock } from "@/server/saas/access";
 import { z } from "zod/v3";
 import {
   createCatalogProduct,
@@ -113,6 +114,8 @@ export const catalogActions = [
       "Agrega un producto al catálogo con precio en centavos, stock opcional (null = sin control) y URL del sitio.",
     input: catalogCreate,
     handler: async (principal, input) => {
+      const full = await planBlock(principal.organizationId, "propiedades");
+      if (full) throw new Error(full);
       const { id } = await createCatalogProduct({
         organizationId: principal.organizationId,
         ...input,

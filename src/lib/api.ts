@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { performance } from "node:perf_hooks";
-import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
+import { requireSession, SuspendedError, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
 import { recordDiagnostic } from "@/server/diagnostics/logger";
 import { errorCode } from "@/server/diagnostics/redact";
 import { withDiagnosticCorrelation } from "@/server/diagnostics/context";
@@ -60,6 +60,10 @@ export function withAuth<Args extends unknown[]>(
     try {
       session = await requireSession();
     } catch (err) {
+      if (err instanceof SuspendedError) {
+        recordApiRequest({ operation, durationMs: performance.now() - startedAt, status: 403 });
+        return apiError(403, "suspended", err.message);
+      }
       if (err instanceof UnauthorizedError) {
         recordApiRequest({ operation, durationMs: performance.now() - startedAt, status: 401 });
         return apiError(401, "unauthorized", "No autenticado");

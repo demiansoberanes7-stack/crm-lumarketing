@@ -1,5 +1,7 @@
 import { requireSession, UnauthorizedError, type SessionContext } from "@/lib/auth/session";
 import { canManageTeam } from "@/lib/auth/team-roles";
+import { isInstanceOwner } from "@/server/auth/on-signup";
+import { isSuspended } from "@/server/saas/access";
 import { subscribe, type SseEvent } from "@/server/events/bus";
 import { getConversation } from "@/server/inbox/queries";
 
@@ -110,7 +112,11 @@ export async function GET(req: Request) {
         });
       });
 
-      const heartbeat = setInterval(() => send(`: ping\n\n`), HEARTBEAT_MS);
+      const heartbeat = setInterval(() => {
+        send(`: ping\n\n`);
+        // Suspendido con la pantalla abierta: deja de recibir mensajes en vivo.
+        void isSuspended(organizationId).then(async (yes) => { if (yes && !(await isInstanceOwner(session.userId))) cleanup?.(); }).catch(() => undefined);
+      }, HEARTBEAT_MS);
 
       cleanup = () => {
         if (cleaned) return;

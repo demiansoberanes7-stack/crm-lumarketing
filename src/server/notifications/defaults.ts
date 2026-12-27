@@ -18,6 +18,8 @@ type DefaultRule = Partial<Pick<typeof schema.alertRule.$inferInsert, "cooldownM
  * persona responsable es la que recibe casi todo, para que nadie más se sature.
  */
 export const DEFAULT_RULES: DefaultRule[] = [
+  { type: "saas.due_soon", name: "Negocio por vencer", recipients: ADMINS, cooldownMinutes: 1440 },
+  { type: "saas.overdue", name: "Negocio vencido", recipients: ADMINS, cooldownMinutes: 1440 },
   { type: "supply.low", name: "Insumo por terminarse", recipients: ADMINS, cooldownMinutes: 1440 },
   { type: "supply.out", name: "Insumo agotado", recipients: ADMINS, cooldownMinutes: 1440 },
   { type: "production.created", name: "Elaboración registrada", recipients: ADMINS, cooldownMinutes: 0, active: false },

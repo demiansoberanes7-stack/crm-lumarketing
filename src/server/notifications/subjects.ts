@@ -1,3 +1,4 @@
+import { featureOn } from "@/server/features";
 import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -187,6 +188,14 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         .where(scoped(r.organizationId, organizationId, eq(r.id, id))).limit(1);
       return row ? { label: row.tenant, detail: row.end ? `Termina el ${new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${String(row.end).slice(0, 10)}T12:00:00Z`))}` : null, href: "/balance", contactId: row.contactId, owners: people(row.assigned), adminOnly: true } : null;
     }
+    case "subscription": {
+      if (!featureOn("saas")) return null;
+      // De toda la instancia: la regla solo existe en el negocio principal.
+      const [row] = await db.select({ name: schema.organization.name, plan: schema.saasPlan.name, status: schema.saasSubscription.status }).from(schema.saasSubscription)
+        .innerJoin(schema.organization, eq(schema.organization.id, schema.saasSubscription.organizationId)).innerJoin(schema.saasPlan, eq(schema.saasPlan.id, schema.saasSubscription.planId))
+        .where(eq(schema.saasSubscription.organizationId, id)).limit(1);
+      return row && row.status !== "suspendido" ? { label: row.name, detail: `Plan ${row.plan}${row.status === "prueba" ? ", en prueba" : ""}`, href: "/settings/saas", contactId: null, owners: [], adminOnly: true } : null;
+    }
     case "backup":
       return { label: "", href: "/settings/performance", contactId: null, owners: [], adminOnly: true };
     case "connection":
@@ -206,6 +215,8 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
 }
 
 const TITLES: Record<EventType, string> = {
+  "saas.due_soon": "Está por vencer",
+  "saas.overdue": "Venció",
   "supply.low": "Se está terminando",
   "supply.out": "Se terminó",
   "production.created": "Elaboración registrada",

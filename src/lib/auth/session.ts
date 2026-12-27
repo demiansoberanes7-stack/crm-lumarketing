@@ -1,7 +1,8 @@
 import { cache } from "react";
 import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth";
-import { resolveMembership, resolveMembershipBySessionToken, resolveOperatorVisit } from "@/server/auth/on-signup";
+import { isSuspended } from "@/server/saas/access";
+import { isInstanceOwner, resolveMembership, resolveMembershipBySessionToken, resolveOperatorVisit } from "@/server/auth/on-signup";
 
 export type SessionContext = {
   userId: string;
@@ -15,6 +16,14 @@ export class UnauthorizedError extends Error {
   constructor(message = "No autenticado") {
     super(message);
     this.name = "UnauthorizedError";
+  }
+}
+
+/** El negocio está suspendido (panel SaaS). Para quien no lo distingue, es no tener sesión. */
+export class SuspendedError extends UnauthorizedError {
+  constructor() {
+    super("Este negocio está suspendido. Comunícate con quien te da el servicio.");
+    this.name = "SuspendedError";
   }
 }
 
@@ -79,6 +88,8 @@ export const requireSession = cache(async (): Promise<SessionContext> => {
   if (!membership) {
     throw new UnauthorizedError("Sesión sin organización activa");
   }
+  // Quien opera la instancia sí entra: tiene que poder revisar y reactivar.
+  if (await isSuspended(membership.organizationId) && !(await isInstanceOwner(session.user.id))) throw new SuspendedError();
   return {
     userId: session.user.id,
     organizationId: membership.organizationId,
@@ -92,6 +103,16 @@ export const getSessionOrNull = cache(async (): Promise<SessionContext | null> =
     return await requireSession();
   } catch {
     return null;
+  }
+});
+
+/** ¿Hay sesión, pero su negocio está suspendido? Decide entre `/login` y `/suspendido`. */
+export const isSessionSuspended = cache(async (): Promise<boolean> => {
+  try {
+    await requireSession();
+    return false;
+  } catch (error) {
+    return error instanceof SuspendedError;
   }
 });
 

@@ -1,3 +1,4 @@
+import { isSuspended } from "@/server/saas/access";
 import { recordEvent } from "@/server/notifications/events";
 import { and, asc, desc, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -70,6 +71,11 @@ export async function runAgentTurn(conversationId: string): Promise<void> {
   let conversation = convRows[0];
   if (!conversation) return;
   const organizationId = conversation.organizationId;
+  // Los mensajes siguen entrando y se guardan; nadie los contesta hasta reactivar.
+  if (await isSuspended(organizationId)) {
+    silentTurn(conversationId, organizationId, "negocio_suspendido");
+    return;
+  }
 
   const aiConfig = await resolveAiConfig(organizationId);
   if (!isAiConfigured(aiConfig.token)) {

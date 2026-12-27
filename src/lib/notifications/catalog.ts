@@ -57,6 +57,8 @@ const LEAD_PRIORITY: EventField = { label: "Prioridad del prospecto", type: "tex
 const amount: EventField = { label: "Monto", type: "money" };
 
 export const EVENTS = {
+  "saas.due_soon": { label: "Un negocio de tu instancia está por vencer", module: "sistema", category: "negocio", scope: "plataforma", priority: "media", fields: {}, threshold: { label: "Minutos antes de vencer", defaultMinutes: 4320 } },
+  "saas.overdue": { label: "Un negocio de tu instancia venció", module: "sistema", category: "negocio", scope: "plataforma", priority: "alta", fields: {}, threshold: { label: "Minutos después de vencer", defaultMinutes: 1 } },
   "supply.low": { label: "Un insumo se está terminando", module: "insumos", category: "negocio", scope: "empresa", priority: "alta", fields: { quedan: { label: "Cantidad que queda", type: "number" } }, threshold: { label: "Minutos después de llegar al mínimo", defaultMinutes: 1 } },
   "supply.out": { label: "Un insumo se terminó", module: "insumos", category: "negocio", scope: "empresa", priority: "alta", fields: {}, threshold: { label: "Minutos después de terminarse", defaultMinutes: 1 } },
   "production.created": { label: "Se registró una elaboración", module: "insumos", category: "negocio", scope: "empresa", priority: "informativa", fields: { pieces: { label: "Piezas", type: "number" } }, threshold: { label: "Minutos después", defaultMinutes: 1 } },
