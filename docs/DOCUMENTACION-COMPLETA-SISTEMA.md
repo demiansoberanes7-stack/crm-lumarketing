@@ -1192,7 +1192,16 @@ Fotos reales por producto, en disco y no en la BD. Detalle completo en
 - Salen articulos `available` que no esten vendidos, rentados, retirados ni en borrador, segun el
   tipo de inventario de Ajustes. `toLandingItem` (`src/lib/inventory-landing.ts`) es una lista
   cerrada: un dato nuevo de la ficha no se publica hasta agregarlo ahi.
-- `PATCH /api/catalog/landing` `{enabled}`. Prueba: `pnpm test:e2e:inventario-landing`.
+- `PATCH /api/catalog/landing` `{enabled, submissions}`. Prueba: `pnpm test:e2e:inventario-landing`.
+- **Propiedades que manda el público** (apagado por defecto; se enciende en Compartir inventario >
+  «Recibir propiedades de otras personas»). La página enseña «Publicar mi propiedad»
+  (`/inventario/{negocio}/publicar`), que envía a `POST /api/public/inventario/{negocio}/propiedades`.
+  Llega como ficha en `borrador` a nombre del propietario del negocio, así que ningún asesor la ve;
+  administración recibe el evento `property.submitted` y la publica, corrige o rechaza desde
+  Inventario (`/api/catalog/submissions`). Los datos de quien la mandó viven en `property_submission`,
+  nunca en la ficha, y se borran al rechazarla o al eliminar la propiedad. Topes: 10 fotos, 30 MB,
+  100 pendientes, 60 al día por negocio y un límite por hora por visitante.
+  Prueba: `node scripts/e2e-propuestas.mjs`.
 
 ## Costos de produccion (receta por producto; migracion 0090)
 

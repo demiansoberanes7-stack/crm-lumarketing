@@ -58,6 +58,7 @@ import { DownloadMenu } from "@/components/catalog/download-menu";
 import { FlyerDialog } from "@/components/catalog/flyer-dialog";
 import { ShareInventory } from "@/components/catalog/share-inventory";
 import type { InventoryLanding } from "@/lib/inventory-landing";
+import { PropertySubmissions } from "./property-submissions";
 import { LocationPicker, type PropertyLocation } from "@/components/catalog/location-picker";
 
 interface Product {
@@ -1002,7 +1003,7 @@ export function CatalogClient({
                 Limpiar fotos
               </Link>
             )}
-            {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} />}
+            {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} properties={showProperties} />}
             <Button size="sm" variant="outline" onClick={() => { window.location.href = "/api/catalog/export"; }}>
               <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               {compact ? "Exportar" : "Ficha resumen"}
@@ -1050,6 +1051,19 @@ export function CatalogClient({
               </CollapsibleSection>
             )}
             </div>
+
+            {landing && isAdmin && showProperties && (
+              <PropertySubmissions
+                onChanged={() => void refetch()}
+                onOpen={async (productId) => {
+                  // Pudo llegar después de cargar la lista.
+                  const known = products.find((item) => item.id === productId);
+                  const res = known ? null : await fetch(`/api/catalog/${productId}`).catch(() => null);
+                  const product = known ?? (res?.ok ? ((await res.json().catch(() => null)) as { product?: Product } | null)?.product : undefined);
+                  if (product) setSelectedProduct(product);
+                }}
+              />
+            )}
 
             <ModuleSearch
               className="mb-4"

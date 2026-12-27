@@ -1,6 +1,8 @@
 /* Siempre en claro: la visita no tiene cuenta ni preferencia de tema. */
 .page { min-height: 100dvh; background: #f6f7f8; color: #16181d; color-scheme: light; }
-.header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: max(16px, env(safe-area-inset-top)) 20px 16px; display: flex; justify-content: center; }
+.header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: max(16px, env(safe-area-inset-top)) 20px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 32px; }
+.publish { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; font-weight: 600; border: 1px solid var(--landing-accent); border-radius: 12px; color: #16181d; background: #fff; }
+.publish:hover { background: var(--landing-accent); color: var(--landing-on-accent); }
 .brand { font-size: 22px; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
 .logo { display: block; height: 72px; width: auto; max-width: min(320px, 80vw); object-fit: contain; }
 .main { max-width: 1200px; margin: 0 auto; padding: 24px 20px max(48px, env(safe-area-inset-bottom)); }
@@ -49,7 +51,36 @@
 .specs dd { font-weight: 600; color: #16181d; }
 .prose { white-space: pre-line; overflow-wrap: anywhere; }
 
-.page a:focus-visible, .page button:focus-visible, .page input:focus-visible, .gallery:focus-visible { outline: 3px solid var(--landing-accent); outline-offset: 2px; }
+/* Formulario para mandar una propiedad. */
+.form { max-width: 640px; margin: 0 auto; }
+.form h1 { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.form > p { margin: 6px 0 20px; color: #525a68; }
+.group { margin: 0 0 16px; padding: 18px; background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; }
+.group h2 { margin-bottom: 12px; font-size: 17px; font-weight: 700; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+.field { display: block; min-width: 0; font-size: 14px; font-weight: 600; }
+.wide { grid-column: 1 / -1; }
+.field input, .field select, .field textarea { display: block; width: 100%; height: 48px; margin-top: 4px; padding: 0 14px; font-size: 16px; font-weight: 400; color: #16181d; background: #fff; border: 1px solid #9aa1ad; border-radius: 12px; }
+.field textarea { height: 120px; padding: 12px 14px; }
+.field input[aria-invalid="true"], .field select[aria-invalid="true"] { border-color: #b91c1c; }
+.hint { font-weight: 400; color: #525a68; }
+.error { margin-top: 4px; font-size: 14px; font-weight: 500; color: #b91c1c; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 12px; }
+.photos li { position: relative; }
+.photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+.photos button { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; }
+.photos button span { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 99px; background: #16181d; color: #fff; font-size: 18px; line-height: 1; }
+.addPhotos { position: relative; display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; font-weight: 600; border: 1px dashed #667085; border-radius: 12px; cursor: pointer; }
+.addPhotos input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.addPhotos:focus-within { outline: 3px solid var(--landing-accent); outline-offset: 2px; }
+.consent { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 16px; font-size: 15px; }
+.consent input { width: 24px; height: 24px; flex: none; }
+.send { width: 100%; min-height: 52px; font-size: 17px; font-weight: 700; border-radius: 14px; background: var(--landing-accent); color: var(--landing-on-accent); }
+.send:disabled { opacity: .6; }
+/* Trampa para robots: una persona no la ve ni la alcanza con el teclado. */
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+.page a:focus-visible, .page button:focus-visible, .page input:focus-visible, .page select:focus-visible, .page textarea:focus-visible, .gallery:focus-visible { outline: 3px solid var(--landing-accent); outline-offset: 2px; }
 
 @media (min-width: 900px) {
   .detail { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 40px; align-items: start; }

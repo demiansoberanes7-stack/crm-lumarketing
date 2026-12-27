@@ -182,16 +182,9 @@ await shot("asistente");
 
 console.log("== Clientes ==");
 await visit("/prospectos");
-await page.locator("[data-contact-tags]").first().waitFor();
-const tags = await page.locator("[data-contact-tags]").evaluateAll((lists) => lists.map((list) => {
-  const boxes = [...list.children].map((el) => el.getBoundingClientRect());
-  const right = Math.max(...boxes.map((box) => box.right));
-  const rows = new Map();
-  for (const box of boxes) rows.set(Math.round(box.top), Math.max(rows.get(Math.round(box.top)) ?? 0, box.right));
-  return new Set(boxes.map((box) => Math.round(box.height))).size === 1 && [...rows.values()].every((edge) => Math.abs(edge - right) <= 1);
-}));
-ok("las etiquetas miden lo mismo y ninguna fila queda coja", tags.every(Boolean));
-await page.locator("[data-contact-tags]").first().scrollIntoViewIfNeeded();
+await page.locator("[data-contact-list] li").first().waitFor();
+const rows = await page.locator("[data-contact-list] li").evaluateAll((items) => items.map((item) => ({ height: item.offsetHeight, wide: item.scrollWidth > item.clientWidth + 1 })));
+ok("cada contacto es un renglón que cabe y se toca cómodo", rows.every((row) => row.height >= 64 && row.height <= 130 && !row.wide), JSON.stringify(rows.slice(0, 3)));
 await shot("clientes");
 
 console.log("== Bandeja con teclado ==");
@@ -407,7 +400,8 @@ for (const [path, search] of [
   const field = page.locator('main input[placeholder^="Buscar"]').first();
   if (search) await field.waitFor();
   await page.waitForTimeout(300);
-  const extras = page.locator("[data-phone-extra]").locator("visible=true");
+  // «Agregar» vive en el mismo grupo que las acciones guardadas, pero siempre se ve.
+  const extras = page.locator("[data-phone-extra]:not(:has(> [data-add])), [data-phone-extra]:has(> [data-add]) > :not([data-add])").locator("visible=true");
   const stowed = await extras.count();
   await shot(`limpio${path.replaceAll("/", "-")}`);
   const top = search ? (await field.boundingBox())?.y ?? 9999 : 0;

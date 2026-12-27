@@ -40,6 +40,7 @@ const prefixes = {
   projectItem: "prji",
   projectStep: "prjs",
   catalogProduct: "cat",
+  propertySubmission: "psub",
   productImage: "pimg",
   productCostLine: "pcst",
   quote: "qt",

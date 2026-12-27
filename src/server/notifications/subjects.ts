@@ -108,6 +108,11 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         href: "/bookings", contactId: row.contactId, owners: people(row.userId, row.assigned),
       };
     }
+    case "property": {
+      const p = schema.catalogProduct;
+      const [row] = await db.select({ name: p.name }).from(p).where(scoped(p.organizationId, organizationId, eq(p.id, id))).limit(1);
+      return row ? { label: row.name, href: "/catalog?porAprobar=1", contactId: null, owners: [], adminOnly: true } : null;
+    }
     case "campaign": {
       const c = schema.broadcastCampaign;
       const [row] = await db.select({ name: c.name }).from(c).where(scoped(c.organizationId, organizationId, eq(c.id, id))).limit(1);
@@ -144,6 +149,7 @@ const TITLES: Record<EventType, string> = {
   "lead.won": "Prospecto ganado",
   "lead.lost": "Prospecto perdido",
   "lead.stale": "Sin seguimiento",
+  "property.submitted": "Propiedad por aprobar",
   "conversation.message": "Mensaje nuevo de",
   "quote.sent": "Cotización enviada",
   "quote.expired": "Cotización vencida",

@@ -4,11 +4,13 @@ import { getInventoryLanding, saveInventoryLanding } from "@/server/catalog/inve
 
 export const dynamic = "force-dynamic";
 
-/** Publica o apaga la landing del inventario del negocio de la sesión. */
+const schema = z.object({ enabled: z.boolean().optional(), submissions: z.boolean().optional() })
+  .refine((value) => value.enabled !== undefined || value.submissions !== undefined, "Falta qué cambiar");
+
+/** Enciende o apaga la landing del inventario, y si recibe propiedades del público. */
 export const PATCH = withAdmin(async (session, req: Request) => {
-  const body = await parseBody(req, z.object({ enabled: z.boolean() }));
+  const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
-  await saveInventoryLanding(session.organizationId, body.data.enabled);
-  const { path } = await getInventoryLanding(session.organizationId);
-  return Response.json({ enabled: body.data.enabled, path });
+  await saveInventoryLanding(session.organizationId, body.data);
+  return Response.json(await getInventoryLanding(session.organizationId));
 });

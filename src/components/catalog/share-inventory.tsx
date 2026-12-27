@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ExternalLink, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +11,7 @@ import type { InventoryLanding } from "@/lib/inventory-landing";
  * «Compartir inventario»: enciende la landing pública y da su enlace. Solo
  * administración la enciende o apaga; un asesor la comparte si ya está encendida.
  */
-export function ShareInventory({ landing: initial, canManage }: { landing: InventoryLanding; canManage: boolean }) {
+export function ShareInventory({ landing: initial, canManage, properties = true }: { landing: InventoryLanding; canManage: boolean; /** El inventario incluye inmuebles: el público puede mandar los suyos. */ properties?: boolean }) {
   const [landing, setLanding] = useState(initial);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -28,20 +29,21 @@ export function ShareInventory({ landing: initial, canManage }: { landing: Inven
   if (!canManage && !landing.enabled) return null;
   const url = open ? new URL(landing.path, window.location.origin).href : "";
 
-  async function toggle(enabled: boolean) {
+  async function save(change: { enabled?: boolean; submissions?: boolean }, problem: string) {
     setSaving(true);
     setError("");
     setCopied(false);
     const response = await fetch("/api/catalog/landing", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ enabled }),
+      body: JSON.stringify(change),
     }).catch(() => null);
     const data = response?.ok ? await response.json().catch(() => null) as InventoryLanding | null : null;
     setSaving(false);
     if (data) setLanding(data);
-    else setError(enabled ? "No se pudo activar la página. Inténtalo de nuevo." : "No se pudo apagar la página. Inténtalo de nuevo.");
+    else setError(problem);
   }
+  const toggle = (enabled: boolean) => save({ enabled }, enabled ? "No se pudo activar la página. Inténtalo de nuevo." : "No se pudo apagar la página. Inténtalo de nuevo.");
 
   async function copy() {
     try {
@@ -60,7 +62,8 @@ export function ShareInventory({ landing: initial, canManage }: { landing: Inven
         <Share2 className="mr-1.5 h-4 w-4" strokeWidth={1.8} aria-hidden />
         Compartir inventario
       </Button>
-      {open && (
+      {/* Fuera de la cabecera: en el teléfono sus acciones se guardan al tocar una y se llevaban la ventana. */}
+      {open && createPortal(
         <div className="sheet-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-overlay p-4" onClick={() => setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-labelledby="share-inventory-title" className="sheet w-full max-w-md rounded-lg border bg-card p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
             <h3 id="share-inventory-title" className="sheet-head mb-1 font-semibold">Compartir inventario</h3>
@@ -80,6 +83,21 @@ export function ShareInventory({ landing: initial, canManage }: { landing: Inven
                 </div>
               </div>
             )}
+            {landing.enabled && canManage && properties && (
+              <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 border-t pt-4 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
+                  checked={landing.submissions}
+                  disabled={saving}
+                  onChange={(event) => void save({ submissions: event.target.checked }, "No se pudo guardar. Inténtalo de nuevo.")}
+                />
+                <span>
+                  <span className="block font-semibold">Recibir propiedades de otras personas</span>
+                  <span className="text-muted-foreground">Agrega a tu página el botón «Publicar mi propiedad». Lo que manden queda en borrador hasta que administración lo apruebe.</span>
+                </span>
+              </label>
+            )}
             {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}
             <div className="sheet-foot mt-5 flex flex-wrap justify-end gap-2">
               {canManage && landing.enabled && (
@@ -89,7 +107,8 @@ export function ShareInventory({ landing: initial, canManage }: { landing: Inven
               {!landing.enabled && <Button disabled={saving} onClick={() => void toggle(true)}>{saving ? "Activando…" : "Activar página"}</Button>}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

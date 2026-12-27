@@ -24,6 +24,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "lead.won", name: "Prospecto ganado", recipients: ADMINS },
   { type: "lead.lost", name: "Prospecto perdido", recipients: ADMINS, active: false },
   { type: "lead.stale", name: "Prospecto sin seguimiento", recipients: RESPONSIBLE, cooldownMinutes: 1440 },
+  { type: "property.submitted", name: "Propiedad por aprobar", recipients: ADMINS, cooldownMinutes: 0 },
   { type: "conversation.message", name: "Mensaje nuevo de un cliente", recipients: RESPONSIBLE, cooldownMinutes: 15, maxPerDay: 60 },
   { type: "quote.sent", name: "Cotización enviada", recipients: ADMINS, active: false },
   { type: "quote.expired", name: "Cotización vencida", recipients: RESPONSIBLE },
