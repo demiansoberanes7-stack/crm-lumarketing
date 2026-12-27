@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEnv } from "@/lib/env";
 import { findLandingItem, resolveLandingBusiness } from "@/server/catalog/inventory-landing";
+import { landingWhatsappUrl } from "@/lib/inventory-landing";
+import { WhatsappButton } from "../whatsapp-button";
 import { LandingShell } from "../landing-shell";
 import styles from "../inventory.module.css";
 
@@ -55,6 +57,10 @@ export default async function InventoryItemPage(props: Props) {
           {item.location && <p>{item.location}</p>}
           <strong className={styles.detailPrice}>{item.price ?? "Precio a consultar"}</strong>
           {item.reserved && <p><b className={styles.reserved}>Reservado</b></p>}
+          <WhatsappButton
+            url={landingWhatsappUrl(business.whatsapp, item, new URL(`${business.path}/${encodeURIComponent(item.id)}`, getEnv().APP_BASE_URL).href)}
+            about={item.title}
+          />
           {item.specs.length > 0 && (
             <dl className={styles.specs}>
               {item.specs.map((spec) => <div key={spec.label}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}

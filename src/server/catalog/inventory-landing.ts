@@ -9,6 +9,7 @@ import {
   landingLogo,
   landingPage,
   landingTypes,
+  landingWhatsapp,
   toLandingItem,
   type InventoryLanding,
   type LandingItem,
@@ -36,16 +37,20 @@ function acceptsSubmissions(metadata: Record<string, unknown> | null): boolean {
   return isEnabled(metadata) && (metadata?.[KEY] as { submissions?: unknown }).submissions === true;
 }
 
+function whatsappOf(metadata: Record<string, unknown> | null): string {
+  return landingWhatsapp((metadata?.[KEY] as { whatsapp?: unknown } | undefined)?.whatsapp);
+}
+
 export async function getInventoryLanding(organizationId: string): Promise<InventoryLanding> {
   const [metadata, rows] = await Promise.all([
     readOrganizationMetadata(organizationId),
     getDb().select({ slug: schema.organization.slug }).from(schema.organization)
       .where(eq(schema.organization.id, organizationId)).limit(1),
   ]);
-  return { enabled: isEnabled(metadata), submissions: acceptsSubmissions(metadata), path: inventoryLandingPath(rows[0]?.slug || organizationId) };
+  return { enabled: isEnabled(metadata), submissions: acceptsSubmissions(metadata), whatsapp: whatsappOf(metadata), path: inventoryLandingPath(rows[0]?.slug || organizationId) };
 }
 
-export async function saveInventoryLanding(organizationId: string, change: { enabled?: boolean; submissions?: boolean }): Promise<void> {
+export async function saveInventoryLanding(organizationId: string, change: { enabled?: boolean; submissions?: boolean; whatsapp?: string }): Promise<void> {
   await updateOrganizationMetadata(organizationId, (metadata) => {
     metadata[KEY] = { ...(metadata[KEY] as object | undefined), ...change };
   });
@@ -75,6 +80,7 @@ export const resolveLandingBusiness = cache(async (slug: string) => {
     branding,
     logoUrl: landingLogo(business.logoUrl),
     mode,
+    whatsapp: whatsappOf(metadata),
     submissions: mode !== "productos" && acceptsSubmissions(metadata),
   };
 });

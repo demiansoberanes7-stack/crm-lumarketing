@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { landingLogo, landingPage, landingTypes, toLandingItem } from "@/lib/inventory-landing";
+import { landingLogo, landingPage, landingTypes, landingWhatsapp, landingWhatsappUrl, toLandingItem } from "@/lib/inventory-landing";
 
 const product = {
   id: "prod_12345678",
@@ -74,5 +74,22 @@ describe("landing pública del inventario", () => {
     expect(landingLogo("javascript:alert(1)")).toBeNull();
     expect(landingLogo("//otro.example/x.png")).toBeNull();
     expect(landingLogo("")).toBeNull();
+  });
+});
+
+describe("botón de WhatsApp", () => {
+  it("guarda el número con país y rechaza lo que no es un teléfono", () => {
+    expect(landingWhatsapp("664 555 0140")).toBe("526645550140");
+    expect(landingWhatsapp("+1 (619) 555-0140")).toBe("16195550140");
+    expect(landingWhatsapp("+52 1 664 555 0140")).toBe("526645550140");
+    for (const bad of ["", "12345", "+52 664 555 014", "https://wa.me/526645550140", "6645550140 ext 2", "+1234567890123456", null]) expect(landingWhatsapp(bad)).toBe("");
+  });
+
+  it("sin número no hay enlace; con número dice qué propiedad es", () => {
+    const item = { title: "Casa & jardín | Tijuana", code: "LMK-1" };
+    expect(landingWhatsappUrl("", item, "https://crm.test/x")).toBeNull();
+    const url = new URL(landingWhatsappUrl("526645550140", item, "https://crm.test/x")!);
+    expect(url.origin + url.pathname).toBe("https://wa.me/526645550140");
+    expect(url.searchParams.get("text")).toBe("Hola, me interesa: Casa & jardín | Tijuana (LMK-1)\nhttps://crm.test/x");
   });
 });

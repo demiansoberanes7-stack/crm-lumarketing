@@ -1,13 +1,20 @@
 import { z } from "zod";
 import { parseBody, withAdmin } from "@/lib/api";
+import { landingWhatsapp } from "@/lib/inventory-landing";
 import { getInventoryLanding, saveInventoryLanding } from "@/server/catalog/inventory-landing";
 
 export const dynamic = "force-dynamic";
 
-const schema = z.object({ enabled: z.boolean().optional(), submissions: z.boolean().optional() })
-  .refine((value) => value.enabled !== undefined || value.submissions !== undefined, "Falta qué cambiar");
+const schema = z.object({
+  enabled: z.boolean().optional(),
+  submissions: z.boolean().optional(),
+  /** Vacío quita el botón de WhatsApp. */
+  whatsapp: z.string().trim().max(32)
+    .refine((value) => !value || landingWhatsapp(value), "Escribe el número con 10 dígitos, o con + y la lada del país.")
+    .transform(landingWhatsapp).optional(),
+}).refine((value) => Object.values(value).some((item) => item !== undefined), "Falta qué cambiar");
 
-/** Enciende o apaga la landing del inventario, y si recibe propiedades del público. */
+/** Enciende o apaga la landing del inventario, si recibe propiedades del público y a qué WhatsApp escriben. */
 export const PATCH = withAdmin(async (session, req: Request) => {
   const body = await parseBody(req, schema);
   if (!body.ok) return body.response;
