@@ -114,21 +114,6 @@ await page.waitForTimeout(300);
 ok("el botón X limpia la búsqueda", (await box.inputValue()) === "");
 ok("y vuelven todas las conversaciones", (await rows()).length >= 3);
 
-console.log("\n== Bandeja: filtro por etapa del embudo ==");
-const sel = page.getByLabel("Filtrar por etapa del embudo");
-ok("el selector de etapa existe", await sel.isVisible());
-const options = await sel.locator("option").allInnerTexts();
-ok("ofrece 'Toda etapa' + las etapas presentes",
-   options[0] === "Toda etapa" && options.length > 1, JSON.stringify(options));
-const stage = options[1];
-await sel.selectOption(stage);
-await page.waitForTimeout(400);
-list = await rows();
-ok(`filtrar por '${stage}' deja solo esa etapa`,
-   list.length > 0 && list.every((t) => t.includes(stage)), JSON.stringify(list.length));
-await sel.selectOption("all");
-await page.waitForTimeout(300);
-ok("volver a 'Toda etapa' restaura la lista", (await rows()).length >= 3);
 
 await box.fill(`Zoraida${S}`);
 await sel.selectOption(stage);

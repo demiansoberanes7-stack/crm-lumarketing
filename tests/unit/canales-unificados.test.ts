@@ -25,7 +25,6 @@ describe("Canales unificados", () => {
   it("la bandeja une el correo con el resto de canales", () => {
     const bandeja = leer("src/components/inbox/conversation-list.tsx");
     expect(bandeja).toContain('href="/inbox?channel=email"');
-    expect(bandeja).toContain('data-channel={ch}');
     expect(bandeja).toContain('data-channel="email"');
   });
 

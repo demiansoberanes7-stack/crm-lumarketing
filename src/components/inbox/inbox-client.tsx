@@ -50,7 +50,7 @@ const isWideEnoughForPanel = () =>
 /** Espera para juntar los avisos de un mismo mensaje en una sola lectura. */
 const CHANGED_DELAY_MS = 300;
 
-const NO_FILTERS: InboxFilters = { q: "", filter: "all", channel: "all", stage: "all", advisor: "all" };
+const NO_FILTERS: InboxFilters = { q: "", filter: "all", channel: "all", advisor: "all" };
 
 type InboxPageResponse = {
   conversations: ConversationDto[];

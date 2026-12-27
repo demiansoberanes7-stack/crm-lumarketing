@@ -174,7 +174,7 @@ try {
   const rows = page.locator("ul > li:has(button)").filter({ hasText: run });
   await rows.first().waitFor();
   check("abre solo la primera página", (await rows.count()) < many, await rows.count());
-  check("el contador dice el total", await page.getByRole("button", { name: `Todas ${many + 1}` }).isVisible());
+  check("el contador dice el total", (await page.locator("header:has(> div > h2)").first().innerText()).includes(String(many + 1)));
   check("al bajar llegan todos, sin repetir", await until(async () => {
     await rows.last().scrollIntoViewIfNeeded();
     return (await rows.count()) === many + 1;
@@ -203,7 +203,7 @@ try {
   await waiting.click();
   await rows.first().waitFor();
   await page.getByRole("heading", { name: "Bandeja" }).click();
-  check("tocar un lugar vacío quita el filtro", await until(async () => /bg-brand /.test(`${await page.getByRole("button", { name: /^Todas/ }).getAttribute("class")} `)));
+  check("tocar un lugar vacío quita el filtro", await until(async () => (await waiting.getAttribute("aria-pressed")) === "false"));
   lists.length = 0;
   await deliver(`${wamid}.sube`, `Volví ${run}`);
   check("quien escribe sube al primer lugar", await until(async () => (await rows.first().innerText()).includes(`Volví ${run}`)), await rows.first().innerText());
