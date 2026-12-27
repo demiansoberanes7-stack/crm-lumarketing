@@ -234,7 +234,7 @@ try {
     return target;
   };
   await reaches("/ofertas", "Agregar oferta", "Cliente o prospecto");
-  await reaches("/quotes", /nueva cotizaci/i, "Contacto asociado");
+  await reaches("/quotes", /crear cotizaci/i, "Contacto asociado");
   field = await reaches("/contratos", null, "Cliente");
   await field.option(/Ana María/).click();
   await page.getByText("Datos de Ana María Pérez cargados en el contrato.").waitFor();
