@@ -20,6 +20,10 @@ export type SettingsAccess = {
   globalChannel: boolean;
   /** Opera la instancia: ve seguridad y rendimiento. */
   operator: boolean;
+  /** Panel SaaS (`FUNCIONES_NUEVAS=saas`), para quien opera la instancia. */
+  saas: boolean;
+  /** El negocio tiene un plan asignado: su propietario lo consulta. */
+  plan: boolean;
   navPreferences: NavPreferences;
 };
 
@@ -32,7 +36,7 @@ const ACCOUNT: Section = { label: "Mi cuenta", tabs: [{ href: "/settings/cuenta"
  * el teléfono ni se entendían. Las direcciones no cambian. Marketing, WAHA y las
  * demás integraciones se abren desde las tarjetas de Conexiones.
  */
-export function settingsSections({ role, agenda, notifications, audit, globalChannel, operator, navPreferences }: SettingsAccess): Section[] {
+export function settingsSections({ role, agenda, notifications, audit, globalChannel, operator, saas, plan, navPreferences }: SettingsAccess): Section[] {
   const owner = role === "owner";
   if (!owner && role !== "admin") {
     // Cada cosa que el propietario le habilitó, directa. Con agenda, también su calendario personal.
@@ -44,10 +48,12 @@ export function settingsSections({ role, agenda, notifications, audit, globalCha
   }
   const when = (condition: boolean, href: string, label: string): Tab[] => (condition ? [{ href, label }] : []);
   const sections: Section[] = [
+    { label: "Panel SaaS", tabs: when(operator && saas, "/settings/saas", "Panel SaaS") },
     { label: "Mi negocio", tabs: [
       { href: "/settings/business", label: "Datos" },
       { href: "/settings/branding", label: "Marca" },
       { href: "/settings/ficha", label: "Fichas" },
+      ...when(owner && plan, "/settings/plan", "Mi plan"),
     ] },
     { label: "Mi panel", tabs: [
       ...when(owner, "/settings/modules", "Módulos"),

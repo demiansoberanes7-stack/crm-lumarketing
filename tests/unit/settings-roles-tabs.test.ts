@@ -7,7 +7,7 @@ import { ADMIN_SETTINGS_PATHS, EMPTY_NAV_PREFERENCES } from "@/config/nav";
 const RAIZ = path.resolve(import.meta.dirname, "..", "..");
 const roles = readFileSync(path.join(RAIZ, "src", "components", "settings", "roles-permissions-client.tsx"), "utf8");
 const access = (change: Partial<SettingsAccess>): SettingsAccess => ({
-  role: "owner", agenda: true, notifications: true, audit: true, globalChannel: true, operator: true, navPreferences: EMPTY_NAV_PREFERENCES, ...change,
+  role: "owner", agenda: true, notifications: true, audit: true, globalChannel: true, operator: true, saas: false, plan: false, navPreferences: EMPTY_NAV_PREFERENCES, ...change,
 });
 const hrefs = (change: Partial<SettingsAccess>) => settingsSections(access(change)).flatMap((section) => section.tabs.map((tab) => tab.href));
 
@@ -22,6 +22,13 @@ describe("Ajustes unificado", () => {
       expect(all, page).toContain(`/settings/${page}`);
       expect(existsSync(path.join(RAIZ, "src", "app", "(app)", "settings", page)), page).toBe(true);
     }
+  });
+
+  it("el panel SaaS solo sale a quien opera la instancia, y «Mi plan» a quien tiene plan", () => {
+    expect(hrefs({ saas: true })).toContain("/settings/saas");
+    expect(hrefs({ saas: true, operator: false })).not.toContain("/settings/saas");
+    expect(hrefs({ plan: true })).toContain("/settings/plan");
+    expect(hrefs({ plan: true, role: "admin" })).not.toContain("/settings/plan");
   });
 
   it("administración no ve lo que es solo del propietario", () => {

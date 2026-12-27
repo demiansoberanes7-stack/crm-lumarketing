@@ -33,7 +33,7 @@ La lista completa es `EVENTS` en `src/lib/notifications/catalog.ts`; las pantall
 | Calendario | cita nueva, modificada, próxima |
 | Envíos masivos | terminado, con errores |
 | Equipo | persona nueva, alguien entró al CRM |
-| IA, conexiones y sistema | automatización o IA con fallos, conexión caída, webhooks, errores internos, tarea detenida, respaldo fallido |
+| IA, conexiones y sistema | automatización o IA con fallos, conexión caída, webhooks, errores internos, tarea detenida, respaldo fallido; con el panel SaaS, negocio por vencer y vencido |
 
 «Cliente en riesgo» necesita la función `salud`. Un insumo solo avisa si tiene existencia y mínimo capturados.
 

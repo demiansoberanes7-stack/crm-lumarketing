@@ -101,6 +101,21 @@ montos se escriben con comas y dos decimales. En el celular los botones de guard
 ocultan mientras se escribe; «Listo» los devuelve. El menú sale deslizando a la derecha, una
 notificación se borra deslizándola a la izquierda, y tocar un espacio vacío quita los filtros.
 
+### Panel SaaS
+
+Está en Ajustes → Panel SaaS y solo lo ve quien opera la instancia, con `saas` en
+`FUNCIONES_NUEVAS`. Desde ahí se crean los planes (precio, días de prueba y límites de
+usuarios, contactos y propiedades), se da de alta a un negocio, se anotan sus pagos y se
+suspende o reactiva.
+
+- Aquí no se cobra: los pagos se anotan a mano. Se puede anular el último.
+- Nada se suspende solo. Al vencer, el negocio sale en «Por atender» y llega un aviso.
+- Suspender cierra la entrada al equipo del negocio y detiene su IA y sus envíos masivos. No
+  borra nada: los mensajes que lleguen se guardan. Anotar un pago también lo reactiva.
+- Llegar a un límite frena las altas nuevas del equipo; lo que ya existe sigue igual y los
+  prospectos que escriben desde la web o por chat siempre entran.
+- El propietario del negocio ve su plan, su uso y sus pagos en Ajustes → Mi negocio → Mi plan.
+
 ### Páginas públicas
 
 | Página | Dirección | Qué muestra |
@@ -271,7 +286,7 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `NOTIFICATIONS` | Centro de notificaciones. Viene encendido; `off` lo apaga |
 | `DEVICE_CACHE` | Copia en el navegador para seguir viendo el CRM durante una caída. Guía: [copia-en-el-dispositivo.md](copia-en-el-dispositivo.md) |
 | `LEGAL_PAGES` | Publica los documentos legales, si ya no tienen nada entre corchetes |
-| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos con IA) |
+| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos con IA), `saas` (planes, límites, pagos y suspensión de los negocios de la instancia) |
 | `KEEP_AWAKE` | El servidor se visita a sí mismo para no dormirse |
 
 ## 9. Desarrollo y pruebas

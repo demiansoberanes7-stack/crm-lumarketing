@@ -1,3 +1,4 @@
+import { planBlock } from "@/server/saas/access";
 import { z } from "zod";
 import { PDF_TEXT_LIMITS, textOverLimit } from "@/lib/pdf-text-limits";
 import { eq } from "drizzle-orm";
@@ -112,6 +113,9 @@ export const POST = withPermission("catalog:access", async (session, req: Reques
     { label: "La descripción", value: body.data.description, max: PDF_TEXT_LIMITS.productDescription },
   ]);
   if (tooLong) return apiError(422, "text_too_long", tooLong);
+
+  const full = await planBlock(session.organizationId, "propiedades");
+  if (full) return apiError(422, "plan_limit", full);
 
   // Misma fuente que el MCP: alta idéntica venga de la UI o de ChatGPT.
   const { id } = await createCatalogProduct({

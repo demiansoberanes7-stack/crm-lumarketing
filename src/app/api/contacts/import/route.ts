@@ -1,3 +1,4 @@
+import { planRoom } from "@/server/saas/access";
 import { publicMessage } from "@/lib/public-error";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -72,6 +73,7 @@ export const POST = withAuth(async (session, req: Request) => {
 
   await ensurePipelineSchema();
   const db = getDb();
+  const room = await planRoom(session.organizationId, "contactos");
 
   // Resolver etapas por nombre → id
   const stages = await db
@@ -107,6 +109,11 @@ export const POST = withAuth(async (session, req: Request) => {
 
     const phone = normalizeMx(mapped.phone);
     const contactId = newId("contact");
+    if (imported >= room.left) {
+      errors.push({ row: i + 2, message: room.message });
+      skipped += rows.length - i;
+      break;
+    }
 
     try {
       await db

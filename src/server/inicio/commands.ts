@@ -474,6 +474,7 @@ async function create(organizationId: string, viewer: CopilotViewer, message: st
       actorUserId: userId,
       name: intent.nombre,
       phone: intent.telefono ?? "",
+      countsForPlan: true,
       // Igual que en Clientes: lo que crea un asesor queda a su cargo.
       assignedUserId: canManageTeam(viewer.role) ? undefined : userId,
     });

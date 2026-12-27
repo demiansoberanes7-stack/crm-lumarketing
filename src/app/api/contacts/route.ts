@@ -299,6 +299,7 @@ export const POST = withPermission("contacts:access", async (session, req: Reque
     phone: contactInput.phone ?? "",
     contactType: tipo,
     isDraft: draft,
+    countsForPlan: true,
   });
   if (!result.ok) {
     const status = result.code === "duplicate" ? 409 : 422;

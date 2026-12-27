@@ -1,3 +1,4 @@
+import { planBlock } from "@/server/saas/access";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withAdmin } from "@/lib/api";
@@ -65,6 +66,8 @@ export const POST = withAdmin(async (session, req: Request) => {
   }
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
+  const full = await planBlock(session.organizationId, "usuarios");
+  if (full) return apiError(422, "plan_limit", full);
 
   const auth = getAuth();
   let newUserId: string;

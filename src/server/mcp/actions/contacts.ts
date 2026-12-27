@@ -109,6 +109,7 @@ export const contactsActions = [
         ...contactInput,
         phone: contactInput.phone ?? "",
         isDraft: draft,
+        countsForPlan: true,
       });
       if (!result.ok) throw new Error(result.message);
       return {

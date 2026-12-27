@@ -5,10 +5,10 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 95 |
-| Direcciones de API | 358 |
-| Tablas declaradas en `schema.ts` | 176 |
-| Migraciones registradas | 168 (última: `0177_property_submission`, `when` 1798700000034) |
+| Pantallas | 98 |
+| Direcciones de API | 365 |
+| Tablas declaradas en `schema.ts` | 179 |
+| Migraciones registradas | 169 (última: `0178_saas`, `when` 1798700000035) |
 | Procesos de fondo | 21 |
 | Variables de entorno | 89 |
 
@@ -94,8 +94,10 @@
 | `/settings/notifications` | `src/app/(app)/settings/notifications/page.tsx` |
 | `/settings/performance` | `src/app/(app)/settings/performance/page.tsx` |
 | `/settings/pipelines` | `src/app/(app)/settings/pipelines/page.tsx` |
+| `/settings/plan` | `src/app/(app)/settings/plan/page.tsx` |
 | `/settings/portales` | `src/app/(app)/settings/portales/page.tsx` |
 | `/settings/roles` | `src/app/(app)/settings/roles/page.tsx` |
+| `/settings/saas` | `src/app/(app)/settings/saas/page.tsx` |
 | `/settings/security` | `src/app/(app)/settings/security/page.tsx` |
 | `/settings/sessions` | `src/app/(app)/settings/sessions/page.tsx` |
 | `/settings/suppliers` | `src/app/(app)/settings/suppliers/page.tsx` |
@@ -109,6 +111,7 @@
 | `/settings/wordpress-panel-crm` | `src/app/(app)/settings/wordpress-panel-crm/page.tsx` |
 | `/settings/zernio` | `src/app/(app)/settings/zernio/page.tsx` |
 | `/suppliers` | `src/app/(app)/suppliers/page.tsx` |
+| `/suspendido` | `src/app/(auth)/suspendido/page.tsx` |
 | `/tareas` | `src/app/(app)/tareas/page.tsx` |
 | `/volantes` | `src/app/(app)/volantes/page.tsx` |
 
@@ -741,6 +744,13 @@
 | `/api/settings/notifications/rules/[id]` | PUT, PATCH, DELETE | Administración |
 | `/api/settings/notifications/rules/preview` | POST | Administración |
 | `/api/settings/organizations` | GET, POST | Sesión |
+| `/api/settings/saas` | GET | Propio de la ruta |
+| `/api/settings/saas/businesses/[id]` | PUT | Propio de la ruta |
+| `/api/settings/saas/businesses/[id]/payments` | POST | Propio de la ruta |
+| `/api/settings/saas/businesses/[id]/status` | POST | Propio de la ruta |
+| `/api/settings/saas/payments/[id]` | DELETE | Propio de la ruta |
+| `/api/settings/saas/plans` | POST | Propio de la ruta |
+| `/api/settings/saas/plans/[id]` | PUT, DELETE | Propio de la ruta |
 | `/api/settings/sessions` | GET, DELETE | Administración |
 | `/api/settings/team` | GET, POST, PATCH, DELETE | Administración |
 | `/api/settings/tiktok` | GET, PUT, DELETE | Propietario |
@@ -971,6 +981,9 @@
 | `saas_backup_config` | `saasBackupConfig` | Configuración cifrada de respaldos externos de la instancia (Drive + Sheets). |
 | `saas_backup_job` | `saasBackupJob` | Durable queue for manual/daily backups and isolated restore tests. |
 | `saas_backup_run` | `saasBackupRun` | Historial verificable de cada respaldo cifrado y su prueba de restauración. |
+| `saas_payment` | `saasPayment` |  |
+| `saas_plan` | `saasPlan` | Panel SaaS (migración 0178). |
+| `saas_subscription` | `saasSubscription` |  |
 | `service_cost` | `serviceCost` | Costo de prestación por servicio/producto, con vigencia. |
 | `service_order` | `serviceOrder` | Orden de servicio. |
 | `service_order_event` | `serviceOrderEvent` | Bitácora de estados de la orden de servicio (trazabilidad sin borrar historial). |

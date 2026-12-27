@@ -8,6 +8,8 @@ import { isPrimaryInstanceAdmin } from "@/server/global-channel/access";
 import { globalChannelEnabled } from "@/server/global-channel/flag";
 import { auditEnabled } from "@/server/audit/flag";
 import { notificationsEnabled } from "@/server/notifications/flag";
+import { featureOn } from "@/server/features";
+import { hasPlan } from "@/server/saas/service";
 import { getNavPreferences } from "@/server/nav-preferences";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +21,9 @@ export default async function SettingsLayout({
   const navPreferences = await getNavPreferences(session.organizationId);
   const globalChannel = globalChannelEnabled() && (await isPrimaryInstanceAdmin(session));
   const operator = session.role === "owner" && (await isInstanceOwner(session.userId));
-  const access: SettingsAccess = { role: session.role, agenda: agendaEnabled(), notifications: notificationsEnabled(), audit: auditEnabled(), globalChannel, operator, navPreferences };
+  const saas = featureOn("saas");
+  const plan = saas && session.role === "owner" && (await hasPlan(session.organizationId));
+  const access: SettingsAccess = { saas, plan, role: session.role, agenda: agendaEnabled(), notifications: notificationsEnabled(), audit: auditEnabled(), globalChannel, operator, navPreferences };
   return (
     <div className="flex h-full flex-col">
       <PageHeader className="settings-chrome" module="Sistema · Ajustes" title="Ajustes" />

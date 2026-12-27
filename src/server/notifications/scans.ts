@@ -21,6 +21,15 @@ const created = (table: "property_offer" | "contract_document", { organizationId
   select c.id, c.created_at::text as anchor, '{}'::jsonb as data from ${sql.identifier(table)} c
   where c.organization_id = ${organizationId} and c.created_at between ${at(from)} and ${at(to)} order by c.created_at limit ${LIMIT}`;
 
+/** Negocios cuyo último día pagado o de prueba termina en el rango. Es de toda la instancia. */
+const subscriptions = ({ from, to, timezone }: Range) => {
+  const ends = endOfDay(sql`(case when s.status = 'prueba' then s.trial_ends_on else s.paid_until end)`, timezone);
+  return sql`
+    select s.organization_id as id, ${ends}::text as anchor, '{}'::jsonb as data from saas_subscription s
+    where s.status <> 'suspendido' and (case when s.status = 'prueba' then s.trial_ends_on else s.paid_until end) is not null
+      and ${ends} > ${at(from)} and ${ends} <= ${at(to)} order by 2 limit ${LIMIT}`;
+};
+
 /** Insumos con existencia capturada que cumplen `having`; cuenta desde su último cambio. */
 const supplies = (organizationId: string, from: string, to: string, having: SQL) => sql`
   select m.id, greatest(max(v.created_at), m.updated_at)::text as anchor, jsonb_build_object('quedan', coalesce(sum(v.quantity_delta), 0)::float8) as data
@@ -148,6 +157,8 @@ const SCANS: Partial<Record<EventType, { subject: string; ahead?: true; fromNow?
       select m.id, s.created_at::text as anchor, '{}'::jsonb as data from session s join member m on m.user_id = s.user_id
       where m.organization_id = ${organizationId} and s.created_at between ${at(from)} and ${at(to)} order by s.created_at limit ${LIMIT}`,
   },
+  "saas.due_soon": { subject: "subscription", ahead: true, query: subscriptions },
+  "saas.overdue": { subject: "subscription", query: subscriptions },
   "backup.failed": {
     // Es de toda la instancia: la regla solo existe en el negocio principal.
     subject: "backup", fromNow: true,

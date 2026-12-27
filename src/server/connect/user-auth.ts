@@ -1,3 +1,4 @@
+import { isSuspended } from "@/server/saas/access";
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -96,7 +97,7 @@ export async function authenticateConnectUserToken(
     )
     .limit(1);
   const row = rows[0];
-  if (!row) return null;
+  if (!row || await isSuspended(row.organizationId)) return null;
 
   const [integrationRows, memberRows, userRows] = await Promise.all([
     db

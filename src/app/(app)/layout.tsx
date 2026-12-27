@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { getSessionOrNull, getOrphanSession, getViewer } from "@/lib/auth/session";
+import { getSessionOrNull, getOrphanSession, getViewer, isSessionSuspended } from "@/lib/auth/session";
 import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
 import { getBranding } from "@/server/branding";
 import { getBusinessSettings } from "@/server/business-settings";
@@ -34,6 +34,7 @@ export default async function AppLayout({
     // Hay sesión pero ningún negocio todavía (alta pública reciente, o cuenta de
     // cliente aún sin nombrar): mandarlo a /login lo dejaría en un bucle
     // /login → /inbox → /login porque el alta ya abrió sesión válida.
+    if (await isSessionSuspended()) redirect("/suspendido");
     redirect((await getOrphanSession()) ? "/crear-negocio" : "/login");
   }
   const [branding, business, navPreferences] = await Promise.all([

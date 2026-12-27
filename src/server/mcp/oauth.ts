@@ -1,3 +1,4 @@
+import { isSuspended } from "@/server/saas/access";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { getDb } from "@/lib/db";
@@ -420,7 +421,7 @@ export async function resolveMcpBearerToken(
       )
     )
     .limit(1);
-  if (!row) return null;
+  if (!row || await isSuspended(row.organizationId)) return null;
   return {
     userId: row.userId,
     organizationId: row.organizationId,

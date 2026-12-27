@@ -61,6 +61,11 @@ export function withAuth<Args extends unknown[]>(
       session = await requireSession();
     } catch (err) {
       if (err instanceof UnauthorizedError) {
+        // SuspendedError es un UnauthorizedError: la sesión vale, el negocio no.
+        if (err.name === "SuspendedError") {
+          recordApiRequest({ operation, durationMs: performance.now() - startedAt, status: 403 });
+          return apiError(403, "suspended", err.message);
+        }
         recordApiRequest({ operation, durationMs: performance.now() - startedAt, status: 401 });
         return apiError(401, "unauthorized", "No autenticado");
       }
