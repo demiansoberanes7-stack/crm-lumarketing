@@ -430,8 +430,13 @@ const { preferences } = await api("/api/settings/modules");
 await api("/api/settings/modules", "PATCH", { ...preferences, devices: { "/quotes": "mobile", "/suppliers": "desktop" } });
 const menuShows = async (own, href) => own.locator(`aside nav a[href="${href}"]`).isVisible();
 await visit("/tareas");
-await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-await page.locator('aside nav a[href="/tareas"]').waitFor();
+// Recién cargada, la pantalla puede ignorar el primer toque: se repite hasta que abre.
+const mine = page.locator('aside nav a[href="/tareas"]');
+for (let tries = 0; tries < 20 && !(await mine.isVisible()); tries++) {
+  await page.getByRole("button", { name: "Abrir menú de navegación" }).click({ timeout: 1000 }).catch(() => undefined);
+  await page.waitForTimeout(400);
+}
+await mine.waitFor();
 ok("el celular enseña lo suyo y esconde lo de escritorio", (await menuShows(page, "/quotes")) && !(await menuShows(page, "/suppliers")));
 await page.keyboard.press("Escape");
 const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: await context.storageState() });

@@ -86,7 +86,7 @@ check("contrato: respeta un texto", await monto.inputValue(), "15% del total");
 
 // Cotización: el formulario guarda números, no texto.
 await page.goto("/quotes");
-await page.getByRole("button", { name: /nueva cotizaci[oó]n/i }).first().click();
+await page.getByRole("button", { name: /crear cotizaci[oó]n/i }).first().click();
 const precio = page.locator("label", { hasText: "Precio unitario" }).first().locator("xpath=following-sibling::input");
 await precio.click();
 await page.keyboard.type("12500.05");
