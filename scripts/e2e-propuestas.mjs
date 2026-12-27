@@ -87,6 +87,7 @@ try {
   await page.getByLabel("Nombre").fill("Sol Peña");
   await page.getByLabel("Teléfono").fill("664 555 0101");
   await page.getByLabel(/Puedo ofrecer/).tap();
+  check("al corregir se quitan los avisos", (await page.locator('[aria-invalid="true"]').count()) === 0);
   check("el precio lleva comas y la pantalla cabe", (await page.getByLabel("Precio").inputValue()).startsWith("1,200,000") && (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/propuestas-formulario.png`, fullPage: true });
   await page.getByRole("button", { name: "Enviar propiedad" }).tap();
@@ -128,6 +129,7 @@ try {
   await card.waitFor();
   check("el aviso abre la revisión y cabe", await desk.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   check("el texto se muestra como texto", (await card.innerText()).includes("<b>cerca</b>"));
+  await desk.waitForTimeout(500);
   if (SHOTS) await desk.screenshot({ path: `${SHOTS}/propuestas-revision.png` });
   await card.getByRole("button", { name: "Publicar" }).tap();
   await card.waitFor({ state: "detached" });

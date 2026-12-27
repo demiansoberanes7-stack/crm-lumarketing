@@ -111,10 +111,17 @@ export function PublishForm({ slug, businessName, homePath }: { slug: string; bu
       {errors[name] && <span id={`error-${name}`} className={styles.error}>{errors[name]}</span>}
     </label>
   );
-  const optional = "(opcional)";
-
   return (
-    <form ref={form} onSubmit={(event) => void submit(event)} noValidate>
+    <form
+      ref={form}
+      noValidate
+      onSubmit={(event) => void submit(event)}
+      onChange={(event) => {
+        // Al corregir un dato, su aviso se quita sin esperar otro envío.
+        const { name } = event.target as unknown as HTMLInputElement;
+        if (errors[name]) setErrors(({ [name]: _fixed, ...rest }) => rest);
+      }}
+    >
       <h1>Publica tu propiedad</h1>
       <p>Mándanos los datos y las fotos. {businessName} la revisa antes de que aparezca en la página.</p>
 
@@ -126,14 +133,14 @@ export function PublishForm({ slug, businessName, homePath }: { slug: string; bu
           {field("price", "Precio", (props) => <NumberInput {...props} value={price} onValueChange={setPrice} min={0} placeholder="1,200,000.00" />)}
           {field("currency", "Moneda", (props) => <select {...props} defaultValue="MXN"><option value="MXN">Pesos</option><option value="USD">Dólares</option></select>)}
           {field("city", "Ciudad", (props) => <input {...props} maxLength={80} autoComplete="address-level2" />)}
-          {field("neighborhood", "Colonia", (props) => <input {...props} maxLength={120} />, false, optional)}
-          {field("street", "Calle y número", (props) => <input {...props} maxLength={160} autoComplete="street-address" />, true, "(opcional; no se publica)")}
-          {field("bedrooms", "Recámaras", (props) => <input {...props} inputMode="numeric" maxLength={3} />, false, optional)}
-          {field("bathrooms", "Baños", (props) => <input {...props} inputMode="decimal" maxLength={5} />, false, optional)}
-          {field("parking", "Autos", (props) => <input {...props} inputMode="numeric" maxLength={3} />, false, optional)}
-          {field("built", "Construcción m²", (props) => <input {...props} inputMode="decimal" maxLength={11} />, false, optional)}
-          {field("land", "Terreno m²", (props) => <input {...props} inputMode="decimal" maxLength={11} />, false, optional)}
-          {field("description", "Descripción", (props) => <textarea {...props} maxLength={1500} placeholder="Cuenta lo mejor de la propiedad" />, true, optional)}
+          {field("neighborhood", "Colonia", (props) => <input {...props} maxLength={120} placeholder="Opcional" />)}
+          {field("street", "Calle y número", (props) => <input {...props} maxLength={160} autoComplete="street-address" placeholder="Opcional" />, true, "(no se publica)")}
+          {field("bedrooms", "Recámaras", (props) => <input {...props} inputMode="numeric" maxLength={3} placeholder="Opcional" />)}
+          {field("bathrooms", "Baños", (props) => <input {...props} inputMode="decimal" maxLength={5} placeholder="Opcional" />)}
+          {field("parking", "Autos", (props) => <input {...props} inputMode="numeric" maxLength={3} placeholder="Opcional" />)}
+          {field("built", "Construcción m²", (props) => <input {...props} inputMode="decimal" maxLength={11} placeholder="Opcional" />)}
+          {field("land", "Terreno m²", (props) => <input {...props} inputMode="decimal" maxLength={11} placeholder="Opcional" />)}
+          {field("description", "Descripción", (props) => <textarea {...props} maxLength={1500} placeholder="Opcional. Cuenta lo mejor de la propiedad" />, true)}
         </div>
       </section>
 
@@ -163,7 +170,7 @@ export function PublishForm({ slug, businessName, homePath }: { slug: string; bu
         <div className={styles.fields}>
           {field("name", "Nombre", (props) => <input {...props} maxLength={120} autoComplete="name" />, true)}
           {field("phone", "Teléfono", (props) => <input {...props} type="tel" maxLength={32} autoComplete="tel" />)}
-          {field("email", "Correo", (props) => <input {...props} type="email" maxLength={160} autoComplete="email" />, false, optional)}
+          {field("email", "Correo", (props) => <input {...props} type="email" maxLength={160} autoComplete="email" placeholder="Opcional" />)}
         </div>
       </section>
 
