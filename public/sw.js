@@ -75,7 +75,7 @@ const SAVEABLE = [
 ].map(([label, path]) => [label, new RegExp(`^/api/${path}$`)]);
 
 /** Rutas que encajan arriba por su forma, pero no guardan nada. */
-const NOT_SAVEABLE = /^\/api\/(volantes\/pdf|catalog\/(flyer|import|location-from-map-url|export)|contacts\/(import|export))$/;
+const NOT_SAVEABLE = /^\/api\/(volantes\/pdf|catalog\/(landing|flyer|import|location-from-map-url|export)|contacts\/(import|export))$/;
 
 const SECRET_FIELD = /"[^"]*(password|contrase|secret|token|api_?key)[^"]*"\s*:/i;
 

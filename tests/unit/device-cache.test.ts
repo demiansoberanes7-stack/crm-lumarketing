@@ -46,7 +46,7 @@ describe("copia en el dispositivo", () => {
     expect(rules.saveableLabel("PUT", "/api/hojas/hj_1")).toBe("Hoja de cálculo");
     for (const [method, path] of [
       ["DELETE", "/api/contacts/ct_1"], ["POST", "/api/contacts/import"], ["POST", "/api/volantes/pdf"],
-      ["PATCH", "/api/conversations/cv_1"], ["PUT", "/api/settings/ai"], ["POST", "/api/broadcasts/bc_1/start"],
+      ["PATCH", "/api/conversations/cv_1"], ["PUT", "/api/catalog/landing"], ["PUT", "/api/settings/ai"], ["POST", "/api/broadcasts/bc_1/start"],
     ] as const) expect(rules.saveableLabel(method, path), `${method} ${path}`).toBeNull();
   });
 
