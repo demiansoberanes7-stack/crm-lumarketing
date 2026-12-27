@@ -23,17 +23,22 @@ La lista completa es `EVENTS` en `src/lib/notifications/catalog.ts`; las pantall
 
 | Módulo | Eventos |
 | --- | --- |
-| Prospectos y clientes | contacto asignado, prospecto nuevo, cambios de prioridad, monto y etapa, ganado, perdido, sin seguimiento, cliente en riesgo |
-| Bandeja | mensaje nuevo, sin respuesta, la IA pide una persona, mensaje sin enviar |
-| Cotizaciones | enviada, aceptada, rechazada, por vencer, vencida |
-| Proyectos y tareas | proyecto nuevo, cambio de etapa, atrasado; tarea asignada, por vencer, vencida |
-| Crédito y Balance | pago, gasto, cobro atrasado |
+| Prospectos y clientes | contacto asignado, prospecto nuevo, cliente nuevo, cumpleaños, cambios de prioridad, monto y etapa, ganado, perdido, sin seguimiento, cliente en riesgo |
+| Bandeja | mensaje nuevo, sin respuesta, la IA pide una persona, mensaje sin enviar, correo nuevo, comentario nuevo, reseña de Google |
+| Inventario | propiedad por aprobar, oferta nueva, producto agotado en una sucursal |
+| Insumos | por terminarse (llegó a su mínimo), agotado, elaboración registrada |
+| Cotizaciones y contratos | contrato guardado; cotización enviada, aceptada, rechazada, por vencer, vencida |
+| Proyectos y tareas | proyecto nuevo, cambio de etapa, entrega próxima, atrasado, encuesta contestada; tarea asignada, terminada, por vencer, vencida |
+| Crédito y Balance | pago, gasto, cobro por vencer y atrasado, pago de deuda próximo, renta por terminar |
 | Calendario | cita nueva, modificada, próxima |
 | Envíos masivos | terminado, con errores |
-| Equipo | persona nueva |
-| IA, conexiones y sistema | automatización o IA con fallos, conexión caída, webhooks, errores internos, tarea detenida |
+| Equipo | persona nueva, alguien entró al CRM |
+| IA, conexiones y sistema | automatización o IA con fallos, conexión caída, webhooks, errores internos, tarea detenida, respaldo fallido |
 
-«Cliente en riesgo» necesita la función `salud`.
+«Cliente en riesgo» necesita la función `salud`. Un insumo solo avisa si tiene existencia y mínimo capturados.
+
+Nacen apagados, porque pueden sonar mucho: elaboración, correo nuevo, comentario nuevo, contrato guardado, tarea terminada,
+alguien entró al CRM, prospecto perdido y cotización enviada. Se encienden en Ajustes → Notificaciones → Reglas.
 
 ## Celular y computadora
 
@@ -78,5 +83,5 @@ anterior no necesita tocar la base.
 
 - Correo personal por usuario: hoy es una lista del negocio.
 - Plantillas de texto editables, y límites de reintento y conservación desde la pantalla.
-- Existencias bajas, consumo de la IA, cambios de permisos y límites de un plan.
+- Consumo de la IA, cambios de permisos y límites de un plan.
 - Prueba en un iPhone y un Android reales. Lo automático simula el servicio de Apple y Google.
