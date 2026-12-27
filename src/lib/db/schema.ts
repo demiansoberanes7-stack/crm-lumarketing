@@ -5205,3 +5205,72 @@ export const propertySubmission = pgTable(
     index("property_submission_org_status_idx").on(t.organizationId, t.status, t.createdAt),
   ]
 );
+
+/**
+ * Panel SaaS (migración 0178). Son datos de quien opera la instancia, no de un
+ * negocio: `saas_plan` no lleva `organization_id` y solo se lee desde
+ * `src/server/saas/`.
+ */
+export const saasPlan = pgTable("saas_plan", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  name: varchar("name", { length: 80 }).notNull(),
+  description: varchar("description", { length: 300 }),
+  priceCents: bigint("price_cents", { mode: "number" }).notNull().default(0),
+  currency: varchar("currency", { length: 3 }).notNull().default("MXN"),
+  period: varchar("period", { length: 8 }).$type<"mes" | "anio">().notNull().default("mes"),
+  trialDays: integer("trial_days").notNull().default(0),
+  /** Sin valor = sin límite. */
+  maxUsers: integer("max_users"),
+  maxContacts: integer("max_contacts"),
+  maxProperties: integer("max_properties"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const saasSubscription = pgTable(
+  "saas_subscription",
+  {
+    organizationId: varchar("organization_id", { length: 255 }).primaryKey().references(() => organization.id, { onDelete: "cascade" }),
+    planId: varchar("plan_id", { length: 255 }).notNull().references(() => saasPlan.id, { onDelete: "restrict" }),
+    status: varchar("status", { length: 16 }).$type<"prueba" | "activo" | "suspendido">().notNull().default("activo"),
+    /** Lo acordado con este cliente: cambiar el precio del plan no lo mueve. */
+    priceCents: bigint("price_cents", { mode: "number" }).notNull().default(0),
+    currency: varchar("currency", { length: 3 }).notNull().default("MXN"),
+    period: varchar("period", { length: 8 }).$type<"mes" | "anio">().notNull().default("mes"),
+    trialEndsOn: date("trial_ends_on", { mode: "string" }),
+    paidUntil: date("paid_until", { mode: "string" }),
+    suspendedAt: timestamp("suspended_at"),
+    /** Solo las lee quien opera la instancia. */
+    notes: varchar("notes", { length: 1000 }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("saas_subscription_status_idx").on(t.status), index("saas_subscription_plan_idx").on(t.planId)]
+);
+
+export const saasPayment = pgTable(
+  "saas_payment",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    /** Al borrar el negocio el pago se queda: ese dinero sí entró. */
+    organizationId: varchar("organization_id", { length: 255 }).references(() => organization.id, { onDelete: "set null" }),
+    organizationName: varchar("organization_name", { length: 255 }).notNull(),
+    planName: varchar("plan_name", { length: 80 }).notNull(),
+    /** Lo genera el formulario: tocar dos veces no cobra dos veces. */
+    requestId: varchar("request_id", { length: 64 }).notNull(),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    method: varchar("method", { length: 20 }).notNull(),
+    paidOn: date("paid_on", { mode: "string" }).notNull(),
+    coversUntil: date("covers_until", { mode: "string" }).notNull(),
+    /** Cómo estaba antes, para poder anularlo. */
+    previousStatus: varchar("previous_status", { length: 16 }).$type<"prueba" | "activo" | "suspendido">().notNull(),
+    previousPaidUntil: date("previous_paid_until", { mode: "string" }),
+    notes: varchar("notes", { length: 300 }),
+    recordedBy: varchar("recorded_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    voidedAt: timestamp("voided_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("saas_payment_request_uq").on(t.requestId), index("saas_payment_org_idx").on(t.organizationId, t.createdAt)]
+);
