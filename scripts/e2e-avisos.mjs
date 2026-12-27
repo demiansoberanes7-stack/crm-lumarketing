@@ -45,6 +45,8 @@ try {
   for (const rule of rules.filter((item) => !item.active)) await owner.call(`/api/settings/notifications/rules/${rule.id}`, "PATCH", { active: true });
   // Las reglas no avisan de lo anterior a ellas: se fechan antes para no esperar.
   await db`update alert_rule set created_at = now() at time zone 'utc' - interval '2 hours'`;
+  // El aviso sale 8 horas antes del día: con 24 la prueba da igual a cualquier hora.
+  await db`update alert_rule set threshold_minutes = 1440 where event_type = 'contact.birthday'`;
 
   // ── Lo que pasó hace unos minutos ──
   const ago = db`(now() at time zone 'utc' - interval '5 minutes')`;
