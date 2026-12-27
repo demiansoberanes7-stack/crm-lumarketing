@@ -165,7 +165,7 @@ try {
   const rowsUi = list.locator("> li");
   await rowsUi.first().waitFor();
   check("abre con una sola página", (await rowsUi.count()) <= 80, await rowsUi.count());
-  check("el contador dice el total real", await page.getByRole("button", { name: `Todas ${full.length}` }).isVisible());
+  check("el contador dice el total real", (await page.locator("header:has(> div > h2)").first().innerText()).includes(String(full.length)));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/bandeja-paginas.png` });
   const box = list.locator("xpath=..");
   const toEnd = () => box.evaluate((el) => { el.scrollTop = el.scrollHeight; });
@@ -204,9 +204,14 @@ try {
 
   console.log("== Filtros en la pantalla ==");
   const waiting = full.filter((c) => c.lastMessageDirection === "in").length + (missed.lastMessageDirection === "in" ? 0 : 1);
-  await page.getByRole("button", { name: /^Esperando respuesta/ }).click();
+  // Se llega desde el Dashboard; en la Bandeja ya no hay botón.
+  await page.goto(`${BASE}/inbox?filter=waiting`);
   check("«Esperando respuesta» llega hasta el último", await until(async () => { await toEnd(); return (await rowsUi.count()) === waiting; }, 60_000), [await rowsUi.count(), waiting]);
-  await page.getByRole("button", { name: /^Todas/ }).click();
+  await page.getByRole("button", { name: "Ver todas" }).click();
+  const unreadButton = page.getByRole("button", { name: /^No leídas/ });
+  await unreadButton.click();
+  check("«No leídas» se enciende y se apaga con el mismo botón", (await unreadButton.getAttribute("aria-pressed")) === "true" && await until(async () => (await unreadButton.click(), await unreadButton.getAttribute("aria-pressed")) === "false"));
+  check("solo quedan los filtros de asesor y no leídas", (await page.getByLabel("Filtrar por asesor").count()) === 1 && (await page.getByLabel("Filtrar por etapa del embudo").count()) === 0 && (await page.getByRole("button", { name: /^(Todas|Esperando respuesta)/ }).count()) === 0);
   const oldest = all.at(-2).contact.name;
   await page.getByLabel("Buscar conversación").fill(oldest);
   check("buscar encuentra un chat que no se había cargado", await until(async () => (await rowsUi.count()) === 1 && (await rowsUi.first().innerText()).includes(oldest)), await rowsUi.count());

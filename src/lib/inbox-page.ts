@@ -6,7 +6,6 @@ export type InboxFilters = {
   q: string;
   filter: "all" | "unread" | "waiting";
   channel: Channel | "all";
-  stage: string;
   advisor: string;
 };
 
@@ -22,7 +21,6 @@ export function inboxQuery(filters: InboxFilters, channels: readonly Channel[]):
   if (filters.q.trim()) params.set("q", filters.q.trim().slice(0, 200));
   if (filters.filter !== "all") params.set("filter", filters.filter);
   if (filters.channel !== "all") params.set("channel", filters.channel);
-  if (filters.stage !== "all") params.set("stage", filters.stage);
   if (filters.advisor !== "all") params.set("advisor", filters.advisor);
   return params;
 }

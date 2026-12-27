@@ -85,7 +85,6 @@ export function ConversationList({
   const [filter, setFilter] = useState<"all" | "unread" | "waiting">(() =>
     searchParams.get("filter") === "waiting" ? "waiting" : "all"
   );
-  const [stage, setStage] = useState<string>("all");
   const [advisor, setAdvisor] = useState("all");
   const [advisors, setAdvisors] = useState<CrmMember[]>([]);
   const channelParam = searchParams.get("channel");
@@ -96,7 +95,7 @@ export function ConversationList({
       ? (channelParam as Channel)
       : "all"
   );
-  useTapAway(filter !== "all" || inbox !== "all" || stage !== "all" || advisor !== "all", () => { setFilter("all"); setInbox("all"); setStage("all"); setAdvisor("all"); });
+  useTapAway(filter !== "all" || inbox !== "all" || advisor !== "all", () => { setFilter("all"); setInbox("all"); setAdvisor("all"); });
   const inputRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
 
@@ -108,8 +107,8 @@ export function ConversationList({
     return () => clearTimeout(timer);
   }, [query, sentQuery]);
   useEffect(() => {
-    onFiltersChange({ q: sentQuery, filter, channel: inbox, stage, advisor });
-  }, [onFiltersChange, sentQuery, filter, inbox, stage, advisor]);
+    onFiltersChange({ q: sentQuery, filter, channel: inbox, advisor });
+  }, [onFiltersChange, sentQuery, filter, inbox, advisor]);
 
   // El observador se rehace con cada página: si el final sigue a la vista
   // (pocos renglones o pantalla alta), pide la siguiente. También se rehace al
@@ -185,26 +184,20 @@ export function ConversationList({
       matchesQuery(query, {
         text: [c.contact.name],
         phone: c.contact.phone,
-      }) && (stage === "all" || c.stageName === stage)
-      && (advisor === "all" || c.contact.assignedUserId === advisor)
+      }) && (advisor === "all" || c.contact.assignedUserId === advisor)
   );
-  // La bandeja elegida es el filtro de AFUERA: "Todas" y "No leídas" cuentan
-  // dentro de ella, no sobre la suma de los dos canales.
+  // Un enlace puede abrir un solo canal; «No leídas» cuenta dentro de él.
   const inInbox =
     inbox === "all" ? searched : searched.filter((c) => c.channel === inbox);
   // Los conteos son de toda la Bandeja y los da el servidor. Sin ellos (sin
   // conexión, con la última lectura guardada) se cuenta lo que hay cargado.
-  const countOf = (kind: "all" | "unread" | "waiting", fallback: number) =>
+  const countOf = (kind: "unread", fallback: number) =>
     counts
       ? channels
           .filter((ch) => inbox === "all" || ch === inbox)
           .reduce((sum, ch) => sum + (counts.channels[ch]?.[kind] ?? 0), 0)
       : fallback;
-  const inboxCount = (ch: Channel) =>
-    counts ? counts.channels[ch]?.all ?? 0 : searched.filter((c) => c.channel === ch).length;
-  const allCount = countOf("all", inInbox.length);
   const unreadCount = countOf("unread", inInbox.filter((c) => c.unreadCount > 0).length);
-  const waitingCount = countOf("waiting", inInbox.filter((c) => c.lastMessageDirection === "in").length);
   const total = Math.max(counts?.total ?? 0, conversations.length);
   const matching = filter === "unread"
     ? inInbox.filter((c) => c.unreadCount > 0)
@@ -215,12 +208,6 @@ export function ConversationList({
   // Con un solo canal encendido no hay bandejas que distinguir: ni marca en
   // los renglones ni filtro. La pantalla queda exactamente como antes de 014.
   const multiChannel = channels.length > 1;
-
-  // Etapas presentes en la bandeja, en el orden en que llegan del pipeline.
-  const stages: string[] = [...(counts?.stages ?? [])];
-  for (const c of conversations) {
-    if (c.stageName && !stages.includes(c.stageName)) stages.push(c.stageName);
-  }
 
   function clearQuery() {
     if (inputRef.current) inputRef.current.value = "";
@@ -234,10 +221,10 @@ export function ConversationList({
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-[17px] font-bold tracking-tight">Bandeja</h2>
           <span className="font-mono text-[12px] text-text-3">{total}</span>
-          <PhoneOptions className="ml-auto" active={filter !== "all" || inbox !== "all" || stage !== "all" || advisor !== "all"} />
-          {(showEmail || enabledChannels.length > 0) && (
+          <PhoneOptions className="ml-auto" active={filter !== "all" || inbox !== "all" || advisor !== "all"} />
+          {showEmail && (
             <div data-phone-extra className="flex max-w-full items-center gap-1 overflow-x-auto md:ml-auto">
-              {showEmail && <Link href="/inbox?channel=email" data-channel="email" title={emailUnread > 0 ? `Ver buzón de correo · ${emailUnread} sin leer` : "Ver buzón de correo"} aria-label="Ver buzón de correo" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-text-3 hover:bg-accent">
+              <Link href="/inbox?channel=email" data-channel="email" title={emailUnread > 0 ? `Ver buzón de correo · ${emailUnread} sin leer` : "Ver buzón de correo"} aria-label="Ver buzón de correo" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border text-text-3 hover:bg-accent">
                 <span className="relative">
                   <Mail size={14} />
                   {emailUnread > 0 && (
@@ -246,30 +233,7 @@ export function ConversationList({
                     </span>
                   )}
                 </span>
-              </Link>}
-              {/* Solo canales encendidos: un filtro de un canal apagado no filtra nada. */}
-              {enabledChannels.map((ch) => {
-                const on = inbox === ch;
-                return (
-                  <button
-                    key={ch}
-                    data-channel={ch}
-                    onClick={() => setInbox(on ? "all" : ch)}
-                    aria-pressed={on}
-                    title={on ? "Ver todas las bandejas" : `Ver solo ${CHANNEL_LABEL[ch]}`}
-                    className={cn(
-                      "flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-2 text-[11.5px] font-medium transition-colors",
-                      on
-                        ? "border-brand bg-brand-veil text-foreground"
-                        : "text-text-3 hover:bg-accent",
-                      inbox !== "all" && !on && "opacity-45"
-                    )}
-                  >
-                    <ChannelBadge channel={ch} className="h-[13px] w-[13px] rounded-[4px]" />
-                    {inboxCount(ch)}
-                  </button>
-                );
-              })}
+              </Link>
             </div>
           )}
         </div>
@@ -296,34 +260,20 @@ export function ConversationList({
       </header>
 
       <div data-phone-extra className="flex flex-wrap items-center gap-1.5 border-b px-4 py-2.5">
-        {(
-          [
-            { id: "all", label: "Todas", count: allCount },
-            { id: "unread", label: "No leídas", count: unreadCount },
-            { id: "waiting", label: "Esperando respuesta", count: waitingCount },
-          ] as const
-        ).map((f) => (
-          <button
-            key={f.id}
-            onClick={() => setFilter(f.id)}
-            className={cn(
-              "flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12.5px] font-semibold transition-colors",
-              filter === f.id
-                ? "border-brand bg-brand text-brand-fg"
-                : "border-border-strong bg-background text-text-2 hover:border-text-3"
-            )}
-          >
-            {f.label}
-            <span
-              className={cn(
-                "rounded-full px-1.5 text-[11px]",
-                filter === f.id ? "bg-brand-veil" : "bg-secondary text-text-3"
-              )}
-            >
-              {f.count}
-            </span>
-          </button>
-        ))}
+        <button
+          type="button"
+          aria-pressed={filter === "unread"}
+          onClick={() => setFilter(filter === "unread" ? "all" : "unread")}
+          className={cn(
+            "flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[12.5px] font-semibold transition-colors",
+            filter === "unread"
+              ? "border-brand bg-brand text-brand-fg"
+              : "border-border-strong bg-background text-text-2 hover:border-text-3"
+          )}
+        >
+          No leídas
+          <span className={cn("rounded-full px-1.5 text-[11px]", filter === "unread" ? "bg-brand-veil" : "bg-secondary text-text-3")}>{unreadCount}</span>
+        </button>
 
         <select
           value={advisor}
@@ -341,28 +291,15 @@ export function ConversationList({
             <option key={member.userId} value={member.userId}>{member.name || member.email}</option>
           ))}
         </select>
-
-        {stages.length > 0 && (
-          <select
-            value={stage}
-            onChange={(e) => setStage(e.target.value)}
-            aria-label="Filtrar por etapa del embudo"
-            className={cn(
-              "ml-auto min-h-11 min-w-[110px] max-w-[42%] truncate rounded-full border px-2 text-[12.5px] font-semibold transition-colors",
-              stage === "all"
-                ? "border-border-strong bg-background text-text-2 hover:border-text-3"
-                : "border-brand bg-brand text-brand-fg"
-            )}
-          >
-            <option value="all">Toda etapa</option>
-            {stages.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        )}
       </div>
+
+      {/* Se llega así desde un enlace (Dashboard, Conexiones): se dice y se puede quitar. */}
+      {(filter === "waiting" || inbox !== "all") && (
+        <p className="flex items-center justify-between gap-3 border-b bg-subtle px-4 text-xs text-text-2">
+          <span>Viendo solo {[filter === "waiting" && "los que esperan respuesta", inbox !== "all" && CHANNEL_LABEL[inbox]].filter(Boolean).join(" en ")}</span>
+          <button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick={() => { setFilter("all"); setInbox("all"); }}>Ver todas</button>
+        </p>
+      )}
 
       <div className="flex-1 overflow-y-auto overscroll-contain">
         {loading ? (

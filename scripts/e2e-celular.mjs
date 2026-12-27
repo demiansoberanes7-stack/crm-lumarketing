@@ -71,16 +71,19 @@ try {
   }
 
   // ── Calendario ──
-  await header("/bookings", /Buscar cita/, "Agregar cita");
+  await page.goto("/bookings");
+  await page.getByLabel(/Buscar cita/).waitFor();
   const mini = page.locator("[data-month-mini]");
   await mini.waitFor();
   const cell = (day) => mini.locator(`[data-day="${day}"]`);
   check("el mes completo cabe y hoy está elegido", (await mini.locator("[data-day]").count()) >= 28 && (await cell(today).getAttribute("aria-pressed")) === "true");
   check("el día con cita lleva su punto", /1 cita/.test(await cell(today).getAttribute("aria-label")), await cell(today).getAttribute("aria-label"));
   await page.locator("[data-agenda-list]").first().getByText("Visita a Vista Mar").waitFor();
+  check("no hay botón arriba y un día con citas deja agendar otra", (await page.getByRole("button", { name: "Agregar cita" }).count()) === 0 && await page.getByRole("button", { name: "Agendar aquí" }).isVisible());
+  check("el calendario cabe a lo ancho", await fits());
   await shot("calendario");
   await cell(`${month}-01`).tap();
-  await page.getByRole("button", { name: "Agendar aquí" }).waitFor();
+  await page.getByText(/^Sin citas/).waitFor();
   check("un día sin citas ofrece agendar", true);
   await page.getByRole("button", { name: "Agendar aquí" }).tap();
   await page.getByRole("button", { name: "Cerrar formulario" }).waitFor();

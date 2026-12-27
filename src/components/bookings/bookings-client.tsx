@@ -94,9 +94,8 @@ type CalendarTask = {
   activityType?: ActivityTypeId;
 };
 
-/** Calendario con su cabecera: en el teléfono, «Agregar cita» y el buscador quedan arriba. */
+/** Calendario con su cabecera. En el teléfono se agenda desde el día elegido, sin botón arriba. */
 export function BookingsClient() {
-  const phone = useIsPhone();
   const [formOpen, setFormOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<number>();
@@ -108,7 +107,6 @@ export function BookingsClient() {
         title="Calendario"
         phoneExtras
         phoneActive={filtering}
-        actions={phone && !formOpen ? <AddButton full onClick={() => setFormOpen(true)}>Agregar cita</AddButton> : undefined}
       >
         <ModuleSearch className="mt-3" value={query} onChange={setQuery} placeholder="Buscar cita, contacto o fecha…" resultCount={found} />
       </PageHeader>
@@ -317,6 +315,7 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
   const phoneDay = pickedDay?.startsWith(month) ? pickedDay
     : today.startsWith(month) ? today
       : listItems[0]?.dayIso ?? monthStartISO(anchor);
+  const pickedItems = listItems.filter((item) => item.dayIso === phoneDay);
   const searching = query.trim() !== "";
 
   const gridFree: GridFreeSlot[] = slots.map((s) => ({
@@ -552,17 +551,14 @@ function BookingsBoard({ formOpen, setFormOpen, query, onFound, onFilter }: {
                   onMove={(delta) => { touched.current = true; setPickedDay(null); setAnchor((day) => shiftISO(day, "month", delta)); }}
                   onToday={() => { touched.current = false; setPickedDay(null); setAnchor(today || anchor); }}
                 />
-                {listItems.some((item) => item.dayIso === phoneDay) ? (
-                  <AgendaList items={listItems.filter((item) => item.dayIso === phoneDay)} today={today || anchor} onOpen={selectBlock} />
-                ) : (
-                  <section aria-label={dayLabelFullISO(phoneDay)}>
-                    <h3 className="mb-2 text-base font-bold first-letter:uppercase">{phoneDay === today ? "Hoy, " : ""}{dayLabelFullISO(phoneDay)}</h3>
-                    <div className="flex items-center justify-between gap-3 rounded-[16px] border bg-card px-3.5 py-2.5 text-[15px] text-text-2">
-                      Sin citas
-                      <button type="button" className="min-h-11 text-sm font-semibold text-foreground underline underline-offset-4" onClick={() => pick(phoneDay, null)}>Agendar aquí</button>
-                    </div>
-                  </section>
-                )}
+                <section aria-label={dayLabelFullISO(phoneDay)} className="space-y-2">
+                  {pickedItems.length > 0 ? <AgendaList items={pickedItems} today={today || anchor} onOpen={selectBlock} />
+                    : <h3 className="text-base font-bold first-letter:uppercase">{phoneDay === today ? "Hoy, " : ""}{dayLabelFullISO(phoneDay)}</h3>}
+                  <div className="flex items-center justify-between gap-3 rounded-[16px] border bg-card px-3.5 py-2.5 text-[15px] text-text-2">
+                    {pickedItems.length > 0 ? "¿Otra cita este día?" : "Sin citas"}
+                    <button type="button" className="min-h-11 text-sm font-semibold text-foreground underline underline-offset-4" onClick={() => pick(phoneDay, null)}>Agendar aquí</button>
+                  </div>
+                </section>
                 {listItems.some((item) => item.dayIso > phoneDay) && (
                   <div className="border-t pt-4"><AgendaList items={listItems.filter((item) => item.dayIso > phoneDay)} today={today || anchor} onOpen={selectBlock} /></div>
                 )}
