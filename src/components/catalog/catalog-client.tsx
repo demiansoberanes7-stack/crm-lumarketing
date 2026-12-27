@@ -58,6 +58,7 @@ import { DownloadMenu } from "@/components/catalog/download-menu";
 import { FlyerDialog } from "@/components/catalog/flyer-dialog";
 import { ShareInventory } from "@/components/catalog/share-inventory";
 import type { InventoryLanding } from "@/lib/inventory-landing";
+import { PropertySubmissions } from "./property-submissions";
 import { LocationPicker, type PropertyLocation } from "@/components/catalog/location-picker";
 
 interface Product {
@@ -1002,7 +1003,7 @@ export function CatalogClient({
                 Limpiar fotos
               </Link>
             )}
-            {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} />}
+            {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} properties={showProperties} />}
             <Button size="sm" variant="outline" onClick={() => { window.location.href = "/api/catalog/export"; }}>
               <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               {compact ? "Exportar" : "Ficha resumen"}
@@ -1050,6 +1051,19 @@ export function CatalogClient({
               </CollapsibleSection>
             )}
             </div>
+
+            {landing && isAdmin && showProperties && (
+              <PropertySubmissions
+                onChanged={() => void refetch()}
+                onOpen={async (productId) => {
+                  // Pudo llegar después de cargar la lista.
+                  const known = products.find((item) => item.id === productId);
+                  const res = known ? null : await fetch(`/api/catalog/${productId}`).catch(() => null);
+                  const product = known ?? (res?.ok ? ((await res.json().catch(() => null)) as { product?: Product } | null)?.product : undefined);
+                  if (product) setSelectedProduct(product);
+                }}
+              />
+            )}
 
             <ModuleSearch
               className="mb-4"
@@ -1173,15 +1187,15 @@ export function CatalogClient({
                   data-inventario-estado={p.estado}
                   className="flex flex-1 flex-col gap-2 p-3"
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-col gap-2">
                     <div className="min-w-0">
                       {p.tipo === "inmueble" && <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
                         <MapPin className="h-3 w-3 shrink-0" aria-hidden />
                         <span className="truncate">{productLocation(p)}</span>
                       </p>}
-                      <h3 className="mt-1 truncate text-sm font-semibold">{p.name}</h3>
+                      <h3 className="mt-0.5 line-clamp-2 break-words text-base font-semibold leading-snug">{p.name}</h3>
                     </div>
-                    <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
+                    <div className="flex flex-wrap items-center gap-1" onClick={(event) => event.stopPropagation()}>
                       <InventoryStatusSelect product={p} onChange={(estado) => void cambiarEstado(p, estado)} />
                       {!p.available && <span className="rounded-md bg-secondary px-1.5 py-1 text-[10px] text-muted-foreground" title="Archivado: no se publica">Archivado</span>}
                       <DownloadMenu onFicha={() => void descargarFicha(p)} onFlyer={() => setFlyerProduct(p)} disabled={downloadingId === p.id} compact label={`Descargar ficha de ${p.name}`} />
@@ -1189,7 +1203,7 @@ export function CatalogClient({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 shrink-0"
+                          className="h-8 w-8 shrink-0 max-md:h-11 max-md:w-11"
                           onClick={() => setSendingProduct(p)}
                           aria-label={`Enviar ${p.name}`}
                           title="Enviar a un chat"
@@ -1200,7 +1214,7 @@ export function CatalogClient({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 shrink-0"
+                        className="h-8 w-8 shrink-0 max-md:h-11 max-md:w-11"
                         onClick={() => editProduct(p)}
                         aria-label={`Editar ${p.name}`}
                       >
@@ -1209,7 +1223,7 @@ export function CatalogClient({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 shrink-0 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+                        className="h-8 w-8 shrink-0 max-md:h-11 max-md:w-11 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
                         onClick={() => void deleteProduct(p.id)}
                         aria-label="Eliminar"
                       >

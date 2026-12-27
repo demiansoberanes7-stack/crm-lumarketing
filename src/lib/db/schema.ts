@@ -5178,3 +5178,30 @@ export const googleServiceLink = pgTable("google_service_link", {
   lastSyncAt: timestamp("last_sync_at"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.organizationId, t.service] })]);
+
+/** Propiedad que alguien de fuera mandó desde la landing. Su ficha nace en borrador (migración 0177). */
+export const propertySubmission = pgTable(
+  "property_submission",
+  {
+    id: varchar("id", { length: 255 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 })
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Al borrar la ficha se van también los datos de contacto de quien la mandó. */
+    productId: varchar("product_id", { length: 255 }).references(() => catalogProduct.id, { onDelete: "cascade" }),
+    /** Lo genera el formulario: reenviar lo mismo no la duplica. */
+    requestId: varchar("request_id", { length: 64 }).notNull(),
+    status: varchar("status", { length: 16 }).$type<"pendiente" | "aprobada">().notNull().default("pendiente"),
+    /** Datos de contacto de quien la mandó: solo los ve administración. */
+    senderName: varchar("sender_name", { length: 120 }),
+    senderPhone: varchar("sender_phone", { length: 32 }),
+    senderEmail: varchar("sender_email", { length: 160 }),
+    reviewedBy: varchar("reviewed_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("property_submission_request_uq").on(t.organizationId, t.requestId),
+    index("property_submission_org_status_idx").on(t.organizationId, t.status, t.createdAt),
+  ]
+);

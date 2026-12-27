@@ -5,10 +5,10 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 94 |
-| Direcciones de API | 355 |
-| Tablas declaradas en `schema.ts` | 175 |
-| Migraciones registradas | 167 (última: `0176_push`, `when` 1798700000033) |
+| Pantallas | 95 |
+| Direcciones de API | 358 |
+| Tablas declaradas en `schema.ts` | 176 |
+| Migraciones registradas | 168 (última: `0177_property_submission`, `when` 1798700000034) |
 | Procesos de fondo | 21 |
 | Variables de entorno | 89 |
 
@@ -48,6 +48,7 @@
 | `/inteligencia` | `src/app/(app)/inteligencia/page.tsx` |
 | `/inventario/[slug]` | `src/app/inventario/[slug]/page.tsx` |
 | `/inventario/[slug]/[id]` | `src/app/inventario/[slug]/[id]/page.tsx` |
+| `/inventario/[slug]/publicar` | `src/app/inventario/[slug]/publicar/page.tsx` |
 | `/l/[slug]` | `src/app/l/[slug]/page.tsx` |
 | `/l/[slug]/[advisorSlug]` | `src/app/l/[slug]/[advisorSlug]/page.tsx` |
 | `/lab` | `src/app/(app)/lab/page.tsx` |
@@ -255,6 +256,8 @@
 | `/api/catalog/location-from-map-url` | POST | `catalog:access` |
 | `/api/catalog/public/[org]/[slug]` | GET | Propio de la ruta |
 | `/api/catalog/public/[org]/[slug]/lead` | POST | Propio de la ruta |
+| `/api/catalog/submissions` | GET | Administración |
+| `/api/catalog/submissions/[id]` | PATCH | Administración |
 
 ### /api/charges
 
@@ -625,6 +628,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/public/deliveries/[token]` | POST | Propio de la ruta |
+| `/api/public/inventario/[slug]/propiedades` | POST | Propio de la ruta |
 
 ### /api/quotes
 
@@ -954,6 +958,7 @@
 | `project_time_entry` | `projectTimeEntry` |  |
 | `property_offer` | `propertyOffer` | Negociación de una oferta inmobiliaria vinculada a un cliente y propiedad. |
 | `property_offer_event` | `propertyOfferEvent` | Cada propuesta/contraoferta es una entrada inmutable del seguimiento. |
+| `property_submission` | `propertySubmission` | Propiedad que alguien de fuera mandó desde la landing. |
 | `prospect_dismissal` | `prospectDismissal` | Un prospecto descartado. |
 | `push_device` | `pushDevice` | Navegador donde una persona recibe avisos. |
 | `push_key` | `pushKey` | Clave con la que el CRM firma sus avisos ante Apple y Google. |

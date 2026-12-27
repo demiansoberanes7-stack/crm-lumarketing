@@ -8,7 +8,7 @@ import { formatMoneyCents } from "@/lib/money";
 export const LANDING_PAGE_SIZE = 24;
 
 /** Lo que el CRM necesita para el botón «Compartir inventario». */
-export type InventoryLanding = { enabled: boolean; path: string };
+export type InventoryLanding = { enabled: boolean; path: string; /** El público puede mandar propiedades para que se revisen. */ submissions: boolean };
 
 export function inventoryLandingPath(slug: string): string {
   return `/inventario/${encodeURIComponent(slug)}`;

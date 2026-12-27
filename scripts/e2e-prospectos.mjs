@@ -96,19 +96,20 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${BASE}/prospectos`);
   const card = (name) => page.getByRole("button", { name: `Ver ficha de ${name}` });
+  const row = (name) => page.locator("[data-contact-list] li").filter({ has: card(name) });
   await card("Wendy Web").waitFor({ timeout: 60_000 });
   check("el menú enlaza a Prospectos", await page.locator('a[href="/prospectos"]').first().isVisible());
   await card("Wendy Web").getByText("Venta", { exact: true }).waitFor();
-  check("el botón no usa las etiquetas renombradas", (await card("Wendy Web").locator("[data-convert-contact]").innerText()).trim() === "Convertir a cliente");
+  check("el botón no usa las etiquetas renombradas", (await row("Wendy Web").locator("[data-convert-contact]").innerText()).trim() === "Convertir a cliente");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/prospectos.png` });
 
   await page.route("**/api/contacts/ct_*", (route) => route.request().method() === "PATCH" ? route.abort() : route.continue());
-  await card("Wendy Web").locator("[data-convert-contact]").click();
+  await row("Wendy Web").locator("[data-convert-contact]").click();
   await page.getByRole("alert").filter({ hasText: "No se pudo convertir a Wendy Web" }).waitFor();
   check("sin conexión avisa y no lo saca de la lista", await card("Wendy Web").isVisible() && (await names(owner, "cliente")).length === 0);
   await page.unroute("**/api/contacts/ct_*");
 
-  await card("Wendy Web").locator("[data-convert-contact]").focus();
+  await row("Wendy Web").locator("[data-convert-contact]").focus();
   await page.keyboard.press("Enter");
   await page.getByRole("status").filter({ hasText: "Wendy Web ya está en Clientes" }).waitFor();
   await card("Wendy Web").waitFor({ state: "detached" });
@@ -211,7 +212,7 @@ try {
   const phone = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, storageState: await owner.context.storageState(), isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const mobile = await phone.newPage();
   await mobile.goto(`${BASE}/prospectos`);
-  await mobile.locator("[data-convert-contact]").first().waitFor({ timeout: 60_000 });
+  await mobile.locator("[data-contact-list] li").first().waitFor({ timeout: 60_000 });
   check("en el celular no hay desbordamiento", await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   if (SHOTS) await mobile.screenshot({ path: `${SHOTS}/prospectos-celular.png` });
   check("sin errores de JavaScript", errors.length === 0, errors);

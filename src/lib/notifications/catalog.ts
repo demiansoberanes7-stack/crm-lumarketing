@@ -23,6 +23,7 @@ export const priorityRank = (priority: Priority): number => PRIORITIES.indexOf(p
 export const MODULES = {
   prospectos: "Prospectos y clientes",
   bandeja: "Bandeja",
+  inventario: "Inventario",
   cotizaciones: "Cotizaciones",
   proyectos: "Proyectos",
   tareas: "Tareas",
@@ -55,6 +56,7 @@ const LEAD_PRIORITY: EventField = { label: "Prioridad del prospecto", type: "tex
 const amount: EventField = { label: "Monto", type: "money" };
 
 export const EVENTS = {
+  "property.submitted": { label: "Propiedad por aprobar", module: "inventario", category: "negocio", scope: "empresa", priority: "alta", fields: {} },
   "contact.assigned": { label: "Contacto asignado a un asesor", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: {} },
   "lead.created": { label: "Prospecto nuevo", module: "prospectos", category: "negocio", scope: "empresa", priority: "media", fields: {} },
   "lead.priority_changed": { label: "Cambió la prioridad de un prospecto", module: "prospectos", category: "negocio", scope: "empresa", priority: "baja", fields: { to: LEAD_PRIORITY } },
