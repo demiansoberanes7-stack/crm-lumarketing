@@ -1,6 +1,6 @@
 # Bugs y estado
 
-Actualizado el 25 de diciembre de 2026 sobre la versión 1.8.0, con las propuestas 88 a 92.
+Actualizado el 27 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 115.
 
 «Corregido» quiere decir publicado en `main` y probado contra servicios simulados, salvo que
 se diga otra cosa. El repositorio es público: aquí no se describen fallos de seguridad
@@ -31,12 +31,6 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | Pulsar «Reprocesar» en Ajustes → Rendimiento | 9 mensajes del 12 y 13 de diciembre siguen fuera de la Bandeja |
 | Volver a guardar las automatizaciones que no se pueden leer | No se ejecutan |
 
-### Hechos y sin publicar
-
-| Propuesta | Qué trae |
-| --- | --- |
-| [73](https://github.com/demiansoberanes7-stack/crm-lumarketing/pull/73) | Centro de notificaciones. Trae la migración 0166 y espera a que haya un respaldo externo verificado |
-
 ## Sin prueba real
 
 Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
@@ -47,10 +41,20 @@ Funcionan con simuladores. Falta usarlos con la cuenta o el aparato de verdad.
 - Contratos propios hechos en Microsoft Word: se probaron con documentos armados para la prueba.
 - La respuesta real de osv.dev en el panel de Seguridad.
 - La copia para caídas en un iPhone.
+- Avisos con el CRM cerrado, en iPhone y Android.
+- «Limpiar fotos» con el modelo de IA real.
+- Analytics, Search Console y Meta Ads con una cuenta real.
 - Conexión desde ChatGPT u otro asistente.
 - Envíos de WhatsApp y correo, Mercado Libre y Zoom.
 - Recuperación completa de un respaldo.
 - Archivos de Hojas abiertos en Microsoft Excel. Se probaron en LibreOffice.
+
+## Corregidos el 26 de diciembre de 2026
+
+| Bug | Propuesta |
+| --- | --- |
+| En el teléfono, la ventana «Compartir inventario» quedaba oculta | 112 |
+| En el teléfono, los botones de abajo de la ficha se salían de su recuadro | 114 |
 
 ## Corregidos el 25 de diciembre de 2026
 

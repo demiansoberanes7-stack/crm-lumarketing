@@ -1,6 +1,6 @@
 # Manual del sistema
 
-Actualizado el 25 de diciembre de 2026 sobre la versión 1.8.0, con las propuestas 88 a 92.
+Actualizado el 27 de diciembre de 2026 sobre la versión 1.8.0, con lo unido hasta la propuesta 115.
 
 Este es el documento vigente del CRM. Lo acompañan otros dos:
 
@@ -43,14 +43,15 @@ o renombrar módulos en Ajustes.
 
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
-| Inicio | `/inicio` | Asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
+| Inicio | `/inicio` | Pendientes del día y asistente que entiende frases como «agrega nota a Juan: pidió informes». Si el nombre no existe o está repetido, pregunta antes de cambiar algo. Con «Conocimiento», administración carga hasta 10 archivos .md que la IA de consultas usa para contestar a todo el equipo |
+| Notificaciones | `/notificaciones` | Avisos del CRM con sus preferencias por persona. Se abre desde la campana. Un asesor solo recibe lo de sus clientes. Guía: [notificaciones.md](notificaciones.md) |
 | Dashboard | `/dashboard` | Cifras del negocio con filtro por asesor y gráfica de evolución. El asesor ve solo lo suyo. Con `reportes`, administración tiene «Reporte»: comparación con el periodo anterior, costo y ganancia por campaña, descarga para Excel y envío por correo diario, semanal o mensual |
 
 ### Operación
 
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
-| Bandeja | `/inbox` | Chats de todos los canales, con mensajes en vivo, archivos y notas de voz. Siempre abre en el último mensaje. La lista se carga por páginas al bajar. En el correo se archivan algunos o todos, con «Deshacer» |
+| Bandeja | `/inbox` | Chats de todos los canales, con mensajes en vivo, archivos y notas de voz. Siempre abre en el último mensaje. La lista se carga por páginas al bajar. En el correo se archivan algunos o todos, con «Deshacer»; los archivados se pueden eliminar para siempre del CRM, no del servidor de correo |
 | Segmentos | `/segmentos` | Grupos de contactos por reglas: monto, etapa, archivado y otras |
 | IA y Automatización | `/automations` | Reglas por palabra clave, seguimientos y flujos. Solo administración |
 | Pipeline | `/pipeline` | Embudo en tablero. Cada tipo de contacto (Exclusiva, Venta, Renta) tiene el suyo |
@@ -78,7 +79,7 @@ prospecto o cliente: esa es una regla aparte.
 
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
-| Tareas | `/tareas` | Pendientes sueltos o de un proyecto |
+| Tareas | `/tareas` | Pendientes sueltos o de un proyecto, agrupados en Atrasadas, Hoy, Después y Terminadas |
 | Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ganancia, entrega al cliente y encuesta |
 | Hojas de cálculo | `/hojas` | Hojas con fórmulas, plantillas, importación de Excel y CSV y exportación. Hasta 2,000 filas y 78 columnas |
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |
@@ -92,7 +93,7 @@ prospecto o cliente: esa es una regla aparte.
 | --- | --- | --- |
 | Laboratorio | `/lab` | Clientes simulados conversan con el agente y un juez lo califica. Nunca envía mensajes reales |
 | Inteligencia | `/inteligencia` | Tendencias de mercado |
-| Ajustes | `/settings` | Equipo, marca, canales, IA, conexiones, respaldos, diagnóstico y, para quien opera la instancia, seguridad |
+| Ajustes | `/settings` | Equipo, marca, canales, IA, conexiones, notificaciones, datos de Google, respaldos, diagnóstico y, para quien opera la instancia, seguridad |
 
 En las fichas se toca el texto para corregirlo: se guarda solo al salir del campo, y Escape
 lo deja como estaba. En los formularios, el buscador de contactos permite agregar a una persona sin salir. Los
@@ -105,6 +106,9 @@ notificación se borra deslizándola a la izquierda, y tocar un espacio vacío q
 | Página | Dirección | Qué muestra |
 | --- | --- | --- |
 | Web de asesor | `/[asesor]`, `/l/[negocio]/[asesor]` y `/c/[enlace]` | Propiedades publicadas de un asesor, con WhatsApp y formulario |
+| Inventario del negocio | `/inventario/[negocio]` | Logo y propiedades publicadas, sin datos internos. Apagada por defecto: se enciende en Inventario → «Compartir inventario», donde también se pone el WhatsApp de contacto |
+| Publicar mi propiedad | `/inventario/[negocio]/publicar` | Formulario con hasta 10 fotos para que otras personas propongan una propiedad. Se enciende aparte. Llega como borrador y administración la aprueba o rechaza; los datos de contacto nunca salen en la página |
+| Entrega de proyecto | `/entrega/[enlace]` | El cliente acepta o pide cambios y contesta una encuesta. Necesita `proyectos` |
 | Chat web | `/embed/webchat` | Ventana de chat para insertar en otra página |
 | Documentos legales | `/legal/terminos`, `/legal/privacidad` y `/legal/tratamiento-de-datos` | Borradores que solo ve quien opera la instancia hasta que se publican con `LEGAL_PAGES` |
 
@@ -264,9 +268,10 @@ responden 404 si están apagados. Hay que reiniciar para que un cambio surta efe
 | `GLOBAL_CHANNEL` | Monitoreo y Conexión Web |
 | `TRANSCRIPTION` | Notas de voz a texto |
 | `MCP_ENABLED` | Asistentes de IA externos. Está encendido salvo que valga `false` |
+| `NOTIFICATIONS` | Centro de notificaciones. Viene encendido; `off` lo apaga |
 | `DEVICE_CACHE` | Copia en el navegador para seguir viendo el CRM durante una caída. Guía: [copia-en-el-dispositivo.md](copia-en-el-dispositivo.md) |
 | `LEGAL_PAGES` | Publica los documentos legales, si ya no tienen nada entre corchetes |
-| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel) |
+| `FUNCIONES_NUEVAS` | `todas`, o una lista: `auditoria` (actividad y sesiones), `proyectos` (subtareas, horas, presupuesto, entregas y encuesta), `copiloto` (cifras exactas), `salud` (calificación de clientes), `push` (avisos en el celular), `reportes` (reporte por correo y Excel), `fotos` (limpiar fotos con IA) |
 | `KEEP_AWAKE` | El servidor se visita a sí mismo para no dormirse |
 
 ## 9. Desarrollo y pruebas
@@ -408,6 +413,8 @@ revisiones y únela. Si traía una migración, lee antes
 | [plan-acceso-google](plan-acceso-google.md) | Entrar con Google y aprobar accesos | Plan, sin construir |
 | [notificaciones](notificaciones.md) | Eventos, reglas y avisos en el celular | Vigente |
 | [google](google.md) | Analytics, Search Console y Calendar: conexión y errores | Vigente |
+| [capacidad-maxima](capacidad-maxima.md) | Cuántos negocios y personas aguanta, y cuándo crecer | Medición del 25 de diciembre |
+| [diagnostico-evolucion](diagnostico-evolucion.md) | Revisión previa a las funciones nuevas | Diagnóstico |
 | [notas-de-voz](notas-de-voz.md) | Audios y transcripción | Vigente |
 | [mcp](mcp.md) y [mcp-setup](mcp-setup.md) | Asistentes de IA | Vigentes |
 | [agenda-conectores](agenda-conectores.md), [atribucion-capi](atribucion-capi.md), [mercado-libre](mercado-libre.md), [copiloto-agente](copiloto-agente.md) | Módulos opcionales | Guías por módulo |
