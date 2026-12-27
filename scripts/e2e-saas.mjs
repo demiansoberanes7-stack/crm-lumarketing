@@ -1,7 +1,6 @@
 /**
  * Panel SaaS: planes, prueba, límites, pagos a mano, suspensión y permisos.
- * Requiere una base de pruebas VACÍA (la primera empresa opera la instancia) y
- * la app con FUNCIONES_NUEVAS=saas (o todas) y ALLOW_SIGNUP=true.
+ * Requiere una base de pruebas (su empresa pasa a operar la instancia) y la app con FUNCIONES_NUEVAS=saas (o todas) y ALLOW_SIGNUP=true.
  */
 import { chromium } from "playwright";
 import postgres from "postgres";
@@ -31,6 +30,8 @@ try {
   const boss = session();
   await must(boss("/api/auth/sign-up/email", "POST", { email: `jefa-${run}@e2e.test`, password: PASSWORD, name: "Jefa" }));
   await must(boss("/api/auth/organization", "POST", { name: `Principal ${run}` }));
+  // La base puede traer otros recorridos: esta empresa pasa a ser la principal.
+  await sql`update organization set created_at = '1999-01-01' where id = (select m.organization_id from member m join "user" u on u.id = m.user_id where u.email = ${`jefa-${run}@e2e.test`})`;
   const S = "/api/settings/saas";
   const overview = () => must(boss(S));
 

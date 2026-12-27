@@ -126,7 +126,7 @@ function Payments({ payments, reload }: { payments: Payment[]; reload: () => Pro
   </>;
 }
 
-function Dialog({ title, subtitle, onClose, onSubmit, footer, children }: { title: string; subtitle?: string; onClose: () => void; onSubmit?: () => void; footer?: React.ReactNode; children: React.ReactNode }) {
+function Dialog({ title, subtitle, onClose, onSubmit, submitLabel, busy, footer, children }: { title: string; subtitle?: string; onClose: () => void; onSubmit?: () => void; submitLabel?: string; busy?: boolean; footer?: React.ReactNode; children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -141,7 +141,7 @@ function Dialog({ title, subtitle, onClose, onSubmit, footer, children }: { titl
           <button type="button" aria-label="Cerrar" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-2 hover:bg-accent"><X className="h-5 w-5" aria-hidden /></button>
         </header>
         <div className="form-dialog-scroll space-y-3">{children}</div>
-        {footer && <footer className="form-dialog-footer">{footer}</footer>}
+        {(footer || submitLabel) && <footer className="form-dialog-footer">{footer}{submitLabel && <Button type="submit" className="h-11" disabled={busy}>{busy ? "Guardando…" : submitLabel}</Button>}</footer>}
       </form>
     </div>
   );
@@ -175,9 +175,8 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose: ()
     if (result.ok) await onSaved(); else setError(result.message);
   }
   return (
-    <Dialog title={plan ? `Plan ${plan.name}` : "Agregar plan"} onClose={onClose} onSubmit={() => void save()} footer={<>
+    <Dialog title={plan ? `Plan ${plan.name}` : "Agregar plan"} onClose={onClose} onSubmit={() => void save()} submitLabel="Guardar plan" busy={saving} footer={<>
       {plan && plan.businesses === 0 && <Button type="button" variant="outline" className="mr-auto h-11 border-danger-soft text-danger-text" onClick={() => void remove()}>Eliminar</Button>}
-      <Button type="submit" className="h-11" disabled={saving}>{saving ? "Guardando…" : "Guardar plan"}</Button>
     </>}>
       <section className="form-dialog-section space-y-4">
         <Field id="plan-name" label="Nombre"><Input id="plan-name" value={form.name} maxLength={80} placeholder="Básico" onChange={(event) => set({ name: event.target.value })} /></Field>
@@ -239,7 +238,7 @@ function BusinessDialog({ business, data, reload, onClose }: { business: Busines
 
   return (
     <Dialog title={business.name} subtitle={[STATES[business.state].label, endsText(business)].filter(Boolean).join(" · ")} onClose={onClose} onSubmit={save}
-      footer={paying ? undefined : <Button type="submit" className="h-11" disabled={busy}>{busy ? "Guardando…" : "Guardar"}</Button>}>
+      submitLabel={paying ? undefined : "Guardar"} busy={busy}>
       {message && <p key={message.text} ref={(node) => node?.scrollIntoView({ block: "center" })} role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-success-text" : "text-sm text-destructive"}>{message.text}</p>}
       <section className="form-dialog-section space-y-3">
         <h4 className="form-dialog-section-title">Uso</h4>
@@ -331,7 +330,7 @@ function NewBusinessDialog({ plans, reload, onClose }: { plans: Plan[]; reload: 
     </Dialog>
   );
   return (
-    <Dialog title="Agregar negocio" subtitle="Sus datos quedan aparte de los tuyos y de los de los demás." onClose={onClose} onSubmit={() => void save()} footer={<Button type="submit" className="h-11" disabled={busy}>{busy ? "Creando…" : "Crear negocio"}</Button>}>
+    <Dialog title="Agregar negocio" subtitle="Sus datos quedan aparte de los tuyos y de los de los demás." onClose={onClose} onSubmit={() => void save()} submitLabel="Crear negocio" busy={busy}>
       <section className="form-dialog-section space-y-4">
         <Field id="new-business" label="Nombre del negocio"><Input id="new-business" value={form.businessName} maxLength={120} onChange={(event) => set({ businessName: event.target.value })} /></Field>
         <div className="grid gap-3 sm:grid-cols-2">
