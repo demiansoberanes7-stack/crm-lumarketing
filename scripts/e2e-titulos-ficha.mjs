@@ -1,6 +1,6 @@
 /**
  * E2E de los títulos de los datos: en la ficha de una propiedad y en el detalle
- * de una cita se distinguen por color de su valor, y las coordenadas se guardan
+ * de una cita se distinguen de su valor por color o negritas, y las coordenadas se guardan
  * para el mapa pero no se leen en la ficha.
  *
  * La app debe correr en localhost con ALLOW_SIGNUP=true y AGENDA=on.
@@ -59,9 +59,11 @@ for (const theme of ["light", "dark"]) {
   await page.getByText(casa).first().click();
   const ficha = page.getByRole("dialog", { name: "Ficha de propiedad" });
   await ficha.getByText("Características adicionales").waitFor();
-  for (const label of ["Precio", "Recámaras", "Asesor asignado", "Calle", "Código postal"]) {
-    const color = await colorOf(ficha.getByText(label, { exact: true }));
-    check(`${theme}: «${label}» lleva el color de título`, color === EXPECTED[theme], color);
+  check(`${theme}: «Recámaras» lleva el color de título`, (await colorOf(ficha.getByText("Recámaras", { exact: true }))) === EXPECTED[theme]);
+  // Los datos que se corrigen tocándolos llevan su título en negritas.
+  for (const label of ["Precio", "Asesor asignado", "Calle", "Código postal"]) {
+    const weight = await ficha.getByText(label, { exact: true }).first().evaluate((el) => Number(getComputedStyle(el).fontWeight));
+    check(`${theme}: «${label}» lleva su título en negritas`, weight >= 700, weight);
   }
   check(`${theme}: el valor conserva su color`, (await colorOf(ficha.getByText("Avenida De Las Aguas", { exact: true }))) !== EXPECTED[theme]);
   const text = await ficha.textContent();

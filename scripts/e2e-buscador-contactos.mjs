@@ -198,7 +198,7 @@ try {
   await page.getByText("Proveedor: Pinturas Anáhuac").waitFor({ timeout: 60_000 });
   check("el proyecto muestra a su proveedor", true);
   await page.goto(`${BASE}/projects`);
-  await page.getByRole("button", { name: "Agregar proyecto" }).click();
+  await page.getByRole("button", { name: "Agregar proyecto" }).first().click();
   await page.getByRole("combobox", { name: "Contacto (opcional)", exact: true }).waitFor();
   check("un proyecto nuevo usa el mismo buscador", true);
 
@@ -234,7 +234,7 @@ try {
     return target;
   };
   await reaches("/ofertas", "Agregar oferta", "Cliente o prospecto");
-  await reaches("/quotes", /nueva cotizaci/i, "Contacto asociado");
+  await reaches("/quotes", /crear cotizaci/i, "Contacto asociado");
   field = await reaches("/contratos", null, "Cliente");
   await field.option(/Ana María/).click();
   await page.getByText("Datos de Ana María Pérez cargados en el contrato.").waitFor();
