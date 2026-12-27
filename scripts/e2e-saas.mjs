@@ -69,7 +69,8 @@ try {
   await page.getByRole("button", { name: "Listo" }).tap();
   await page.locator("[data-saas-businesses]").getByText("En prueba").waitFor();
   check("el negocio nuevo empieza en prueba", true);
-  check("el negocio principal no sale en la lista", !(await page.locator("[data-saas-businesses]").innerText()).includes("Principal"));
+  const home = (await overview()).businesses.find((item) => item.isPrincipal);
+  check("el negocio principal no sale en la lista", Boolean(home) && (await page.getByRole("button", { name: `Abrir ${home.name}`, exact: true }).count()) === 0 && (await page.getByRole("button", { name: "Abrir Inmobiliaria Prueba", exact: true }).count()) === 1, home?.name);
   await shot("negocios");
 
   const state = async () => { const data = await overview(); return data.businesses.find((item) => item.name === "Inmobiliaria Prueba"); };
