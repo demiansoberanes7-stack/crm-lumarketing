@@ -28,7 +28,6 @@ abiertos. Esos se siguen en el manual privado del proyecto.
 | Conectar Google para los respaldos | La copia automática está lista, pero apagada |
 | Crear la conexión de la web de propiedades y publicar su propuesta | Sus formularios no llegan al CRM |
 | Encender `HEALTH_URL` en GitHub | Nadie recibe aviso si el CRM se cae |
-| Pulsar «Reprocesar» en Ajustes → Rendimiento | 9 mensajes del 12 y 13 de diciembre siguen fuera de la Bandeja |
 | Volver a guardar las automatizaciones que no se pueden leer | No se ejecutan |
 
 ## Sin prueba real
