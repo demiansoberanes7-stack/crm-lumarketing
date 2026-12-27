@@ -21,7 +21,7 @@ describe("Bandeja por páginas", () => {
   });
 
   it("solo manda los filtros elegidos", () => {
-    const none = { q: "  ", filter: "all", channel: "all", stage: "all", advisor: "all" } as const;
+    const none = { q: "  ", filter: "all", channel: "all", advisor: "all" } as const;
     expect(String(inboxQuery(none, ["whatsapp"]))).toBe("channels=whatsapp");
     expect(inboxQuery({ ...none, q: " José ", filter: "unread" }, []).get("q")).toBe("José");
   });
