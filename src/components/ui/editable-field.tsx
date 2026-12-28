@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { FieldMarks } from "@/components/ui/field-icon";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -90,9 +91,10 @@ export function EditableField<T>({
   }
 
   return (
-    <div className={cn("relative rounded-lg [&_a]:relative [&_a]:z-10", className)}>
-      {!hideLabel && <p className={cn("text-xs font-medium text-text-2", labelClassName)}>{label}</p>}
-      <div className="break-words text-sm underline decoration-border-strong decoration-dotted underline-offset-4 max-md:min-h-9 max-md:py-1.5">{display}</div>
+    <div data-editable className={cn("relative rounded-lg [&_a]:relative [&_a]:z-10", className)}>
+      <FieldMarks label={label} go="edit" />
+      {!hideLabel && <p data-field-label className={cn("text-xs font-medium text-text-2", labelClassName)}>{label}</p>}
+      <div data-field-value className="break-words text-sm max-md:min-h-9 max-md:py-1.5">{display}</div>
       {/* Cubre todo el renglón; un enlace dentro del dato queda encima y sigue funcionando. */}
       <button
         type="button"

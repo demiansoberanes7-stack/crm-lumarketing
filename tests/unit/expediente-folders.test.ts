@@ -19,7 +19,9 @@ describe("carpetas de expedientes", () => {
     expect(route).toContain('let safeFolder = ""');
     expect(client).toContain('form.append("folder", folder);');
     expect(client).toContain('activeFolder ?? ""');
-    expect(client).toContain("!folderPaths.includes(doc.folder)");
+    // Fuera de las carpetas se listan todos: un PDF nunca queda oculto.
+    expect(client).toContain("!activeFolder || doc.folder === activeFolder");
+    expect(client).not.toMatch(/"[^"]*en la raíz[^"]*"/);
     expect(client).not.toContain("<select");
   });
 

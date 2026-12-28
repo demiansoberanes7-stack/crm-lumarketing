@@ -16,6 +16,7 @@
  */
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 const PN = "PN-RESP-1";
@@ -66,6 +67,7 @@ mkdirSync(SHOTS, { recursive: true });
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ serviceWorkers: "block", viewport: DESKTOP });
+await sinAccesosRapidos(ctx);
 const req = ctx.request;
 // El canal SSE se corta en el navegador: no aporta nada al diseño y cada
 // stream vivo ocupa una ranura del servidor de `next dev` — a la ~15ª carga

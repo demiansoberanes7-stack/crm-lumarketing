@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "@/lib/auth/client";
+import { resetQuickStart } from "@/lib/quick-start";
 
 /**
  * Inicio de sesión de la instancia.
@@ -51,6 +52,7 @@ export function LoginForm({ signup, legal = false }: { signup: SignupOffer; lega
     const safeCallback = callbackURL && new URL(callbackURL, window.location.origin).origin === window.location.origin
       ? callbackURL
       : "/dashboard";
+    resetQuickStart();
     router.push(safeCallback);
     router.refresh();
   }

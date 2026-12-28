@@ -17,6 +17,11 @@ export function withAdvisor(path: string, code: string | null): string {
   return code ? `${path}${path.includes("?") ? "&" : "?"}a=${code}` : path;
 }
 
+/** Lo que se comparte desde la página: la clave solo hace falta si no es la del asesor asignado. */
+export function sharedPath(path: string, code: string | null, assigned: string | null | undefined): string {
+  return withAdvisor(path, code === assigned ? null : code);
+}
+
 export type LandingMetrics = {
   enabled: boolean;
   totals: { visits: number; visitors: number; opened: number; whatsapp: number; averageSeconds: number; rate: number | null };

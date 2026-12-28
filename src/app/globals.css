@@ -298,37 +298,39 @@
     letter-spacing: -0.035em;
     line-height: 1.2;
   }
-  .form-dialog-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    flex: none;
-    overflow: hidden;
-    border-bottom: 1px solid var(--border-strong);
-    background: var(--bg);
-  }
-  .form-dialog-tab {
+  .form-dialog-pills {
     position: relative;
     display: flex;
-    min-width: 0;
-    min-height: 72px;
+    flex: none;
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-bottom: 1px solid var(--border-strong);
+    background: var(--bg);
+    padding: 10px clamp(14px, 4vw, 42px);
+    scrollbar-width: none;
+  }
+  .form-dialog-pills::-webkit-scrollbar { display: none; }
+  .form-dialog-pill {
+    display: inline-flex;
+    min-height: 44px;
     flex: none;
     align-items: center;
-    justify-content: flex-start;
-    gap: 9px;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    background: transparent;
-    padding: 10px 8px;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--bg-subtle);
+    padding: 0 16px;
     color: var(--text-2);
-    font-size: .84rem;
-    font-weight: 650;
-    line-height: 1.2;
-    text-align: left;
-    cursor: pointer;
+    font-size: .92rem;
+    font-weight: 550;
+    white-space: nowrap;
   }
-  .form-dialog-tab[aria-selected="true"] {
-    border-bottom-color: var(--accent);
+  .form-dialog-pill[aria-current="step"] {
+    border-color: var(--accent);
+    background: var(--accent-tint);
     color: var(--accent-text);
+    font-weight: 650;
   }
   .form-dialog-scroll {
     min-height: 0;
@@ -384,17 +386,6 @@
     }
     .form-dialog-header {
       padding: 12px 16px;
-    }
-    .form-dialog-tabs {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      overflow: hidden;
-    }
-    .form-dialog-tab {
-      min-height: 46px;
-      gap: 7px;
-      padding: 5px 6px;
-      font-size: .8rem;
-      line-height: 1.2;
     }
     .form-dialog-scroll {
       padding: 14px;
@@ -1916,5 +1907,140 @@ body {
 @media (hover: none) {
   [class*="group-hover:opacity-100"] {
     opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   LISTA DESPLEGABLE (select-menu.tsx) y FICHAS (ui/record-sheet.tsx)
+   ========================================================================== */
+.select-menu {
+  animation: select-menu-in 0.14s ease-out;
+}
+@keyframes select-menu-in {
+  from { opacity: 0; }
+}
+/* Con la lista abierta, el campo se ve en uso aunque no tenga el foco. */
+select[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+
+.record-section {
+  border: 1px solid var(--accent-soft);
+  border-radius: 20px;
+  background: var(--accent-tint);
+  padding: 12px;
+}
+.record-grid {
+  display: grid;
+  /* Dos columnas; una sola donde no caben, como en el tablero de tareas. */
+  grid-template-columns: repeat(auto-fit, minmax(max(8.25rem, 34%), 1fr));
+  gap: 8px;
+}
+[data-field-icon],
+[data-field-go] {
+  display: none;
+}
+.record-grid > * {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  padding: 10px 12px;
+}
+.record-grid > form,
+.record-grid > [data-editing] {
+  grid-column: 1 / -1;
+}
+/* Lo que no se puede corregir no parece un botón. */
+.record-grid > [data-readonly] {
+  background: transparent;
+}
+
+/* Un dato que se lee: valor arriba, nombre debajo. El valor reserva el hueco
+   del nombre, así toda la tarjeta es su botón. */
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-icon] {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  display: block;
+  width: 19px;
+  height: 19px;
+  transform: translateY(-50%);
+  color: var(--accent-text);
+  pointer-events: none;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-go] {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: block;
+  width: 15px;
+  height: 15px;
+  transform: translateY(-50%);
+  color: var(--text-2);
+  pointer-events: none;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-value] {
+  order: 1;
+  min-height: 0;
+  padding: 9px 26px 27px 39px !important;
+  border-radius: 13px;
+  background-color: transparent !important;
+  background-image: none !important;
+  font-size: 15px !important;
+  font-weight: 550;
+  line-height: 20px;
+  text-decoration-line: none;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > select[data-field-value] {
+  height: 56px;
+  flex-grow: 1;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-value] > span {
+  text-decoration-line: none;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-label] {
+  order: 2;
+  margin: -25px 10px 9px 39px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-label] label {
+  font-size: inherit !important;
+  font-weight: 400 !important;
+  color: inherit !important;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > [data-field-label] a {
+  /* Libra la flecha de la tarjeta. */
+  margin-right: 18px;
+  position: relative;
+  pointer-events: auto;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > :is([role="status"], [role="alert"]) {
+  order: 3;
+  padding: 0 12px 8px 39px;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > button.absolute {
+  inset: 0;
+  border-radius: 13px;
+}
+.record-grid > :is([data-inline-field], [data-editable], [data-readonly]):not([data-editing]) > :is(button, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .record-grid > :is([data-inline-field], [data-editable]):not([data-readonly], [data-editing]):hover {
+    border-color: var(--text-2);
   }
 }

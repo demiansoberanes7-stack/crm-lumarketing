@@ -29,6 +29,19 @@ export async function advisorCodeOf(organizationId: string, userId: string): Pro
   return member ? (await advisorCode(organizationId, userId)).code : null;
 }
 
+/** Clave del asesor asignado a cada propiedad. Las que no tienen, o es de alguien que ya no está, no salen. */
+export async function assignedCodes(organizationId: string, productIds: string[]): Promise<Map<string, string>> {
+  if (productIds.length === 0) return new Map();
+  const P = schema.catalogProduct;
+  const rows = await getDb().select({ id: P.id, userId: P.assignedUserId }).from(P).where(scoped(P.organizationId, organizationId, inArray(P.id, productIds)));
+  const people = [...new Set(rows.flatMap((row) => row.userId ?? []))];
+  const codes = new Map(await Promise.all(people.map(async (userId) => [userId, await advisorCodeOf(organizationId, userId)] as const)));
+  return new Map(rows.flatMap((row): [string, string][] => {
+    const code = row.userId ? codes.get(row.userId) : null;
+    return code ? [[row.id, code]] : [];
+  }));
+}
+
 async function advisorCode(organizationId: string, userId: string): Promise<{ code: string; whatsapp: string }> {
   const find = () => getDb().select({ code: A.code, whatsapp: A.whatsapp }).from(A).where(scoped(A.organizationId, organizationId, eq(A.userId, userId))).limit(1);
   const [mine] = await find();

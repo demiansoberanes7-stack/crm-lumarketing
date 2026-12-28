@@ -18,7 +18,8 @@ describe("detalle de citas desde el calendario", () => {
     expect(detail).toContain("<MemberPicker");
     expect(detail).toContain("update(partyFields(id))");
     expect(detail).toContain("update({ userId })");
-    expect(detail).toContain("Reagendar");
+    expect(detail).toContain("Reagendar cita");
+    expect(detail).not.toContain("Cancelar cita");
     expect(detail).toContain("Eliminar cita");
   });
 

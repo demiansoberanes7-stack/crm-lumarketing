@@ -42,6 +42,11 @@ function whatsappOf(metadata: Record<string, unknown> | null): string {
   return landingWhatsapp((metadata?.[KEY] as { whatsapp?: unknown } | undefined)?.whatsapp);
 }
 
+/** Solo si está encendida: el cascarón lo pregunta en cada pantalla y no necesita el enlace. */
+export async function inventoryLandingEnabled(organizationId: string): Promise<boolean> {
+  return isEnabled(await readOrganizationMetadata(organizationId));
+}
+
 export async function getInventoryLanding(organizationId: string): Promise<InventoryLanding> {
   const [metadata, rows] = await Promise.all([
     readOrganizationMetadata(organizationId),
@@ -78,7 +83,7 @@ export const resolveLandingBusiness = cache(async (slug: string) => {
   ]);
   return {
     organizationId: organization.id,
-    path: inventoryLandingPath(slug),
+    path: inventoryLandingPath(organization.slug || organization.id),
     // Sin nombre configurado, `branding.name` trae el de fábrica: ese no es el suyo.
     name: business.companyName || (metadata?.branding as { name?: string } | undefined)?.name?.trim() || organization.name,
     branding,

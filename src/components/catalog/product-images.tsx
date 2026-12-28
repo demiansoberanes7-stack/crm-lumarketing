@@ -1,18 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   DndContext,
-  PointerSensor,
   useDraggable,
   useDroppable,
-  useSensor,
-  useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { ChevronLeft, ChevronRight, ImageOff, Star, Trash2, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Star, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AddPhotoTile, PHOTO_GRID, usePhotoSensors } from "@/components/catalog/photo-tiles";
 import { cn } from "@/lib/utils";
 import type { ProductImageDto } from "@/lib/catalog/dto";
 
@@ -25,9 +23,6 @@ import type { ProductImageDto } from "@/lib/catalog/dto";
  * la muestra —no hay `product_id` al que colgar la fila— y lo dice en pantalla
  * en vez de dejar un botón que no hace nada.
  */
-
-/** Lo que el `<input accept>` ofrece; la validación real va por firma de bytes en el servidor. */
-const ACCEPT = ".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif";
 
 /** Las fichas PDF se generan con estas fotos: 1600 px basta y evita PDFs enormes. */
 const MAX_UPLOAD_SIDE = 1600;
@@ -101,9 +96,11 @@ export async function createFichaVariant(file: File, focusX = 50, focusY = 50): 
 type Props = {
   productId: string | null;
   productName: string;
+  /** Tope de fotos por ficha. */
+  max: number;
 };
 
-export function ProductImages({ productId, productName }: Props) {
+export function ProductImages({ productId, productName, max }: Props) {
   const [images, setImages] = useState<ProductImageDto[]>([]);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -112,7 +109,6 @@ export function ProductImages({ productId, productName }: Props) {
   const [zoom, setZoom] = useState<ProductImageDto | null>(null);
   const [focusX, setFocusX] = useState(50);
   const [focusY, setFocusY] = useState(50);
-  const fileRef = useRef<HTMLInputElement>(null);
   const zoomIndex = zoom ? images.findIndex((image) => image.id === zoom.id) : -1;
 
   const navigateZoom = useCallback((direction: -1 | 1) => {
@@ -127,9 +123,7 @@ export function ProductImages({ productId, productName }: Props) {
     setFocusY(50);
   }, [images]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
-  );
+  const sensors = usePhotoSensors();
 
   const refetch = useCallback(async () => {
     if (!productId) return;
@@ -172,14 +166,14 @@ export function ProductImages({ productId, productName }: Props) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [zoom, navigateZoom]);
 
-  async function upload(files: FileList | null) {
-    if (!productId || !files || files.length === 0) return;
+  async function upload(files: File[]) {
+    if (!productId || files.length === 0) return;
     setBusy(true);
     setError(null);
     setOptimized(0);
     // De una en una: el servidor decide el tope por producto y hay que respetar
     // el orden en que el usuario las eligió.
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       const uploadFile = await optimizeProductImage(file);
       if (uploadFile !== file) setOptimized((count) => count + 1);
       let fichaFile: File;
@@ -213,7 +207,6 @@ export function ProductImages({ productId, productName }: Props) {
       setImages((prev) => [...prev, created.image]);
     }
     setBusy(false);
-    if (fileRef.current) fileRef.current.value = "";
   }
 
   async function patch(body: Record<string, unknown>) {
@@ -302,29 +295,6 @@ export function ProductImages({ productId, productName }: Props) {
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-text-3">
-          {images.length === 0
-            ? "Sin fotos todavía."
-            : `${images.length} foto${images.length === 1 ? "" : "s"} · arrastra para reordenar`}
-        </span>
-        <label className="cursor-pointer">
-          <span className="sr-only">Seleccionar imágenes del producto</span>
-          <input
-            ref={fileRef}
-            type="file"
-            accept={ACCEPT}
-            multiple
-            className="sr-only"
-            disabled={busy}
-            onChange={(e) => void upload(e.target.files)}
-          />
-          <span className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm font-medium hover:bg-accent">
-            <Upload className="h-3.5 w-3.5" strokeWidth={1.8} />
-            {busy ? "Subiendo…" : "Agregar fotos"}
-          </span>
-        </label>
-      </div>
       <p className="text-[11px] text-text-3">
         Las fotos mayores de {MAX_UPLOAD_SIDE} px se ajustan al subir para que la ficha PDF se genere sin errores.
       </p>
@@ -348,9 +318,9 @@ export function ProductImages({ productId, productName }: Props) {
             Reintentar
           </button>
         </p>
-      ) : images.length > 0 ? (
+      ) : (
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-          <ul className="flex flex-wrap gap-2">
+          <ul className={PHOTO_GRID}>
             {images.map((image, index) => (
               <ImageTile
                 key={image.id}
@@ -366,9 +336,11 @@ export function ProductImages({ productId, productName }: Props) {
                 disabled={busy}
               />
             ))}
+            {images.length < max && <li><AddPhotoTile busy={busy} disabled={busy} onFiles={(files) => void upload(files)} /></li>}
           </ul>
+          <p className="mt-2 text-sm text-text-2">{images.length}/{max} fotos.{images.length > 1 ? " Arrastra para reordenar." : ""}</p>
         </DndContext>
-      ) : null}
+      )}
 
       {error && (
         <p role="alert" className="text-xs text-destructive">
@@ -464,7 +436,7 @@ function ImageTile({
         setDropRef(node);
       }}
       className={cn(
-        "relative w-28 rounded-md border bg-card p-1",
+        "relative min-w-0 rounded-xl border bg-card p-1",
         isDragging && "opacity-40",
         isOver && "ring-2 ring-brand",
         image.isPrimary && "border-brand-soft bg-brand-tint"
@@ -473,7 +445,7 @@ function ImageTile({
       <div
         {...listeners}
         {...attributes}
-        className="cursor-grab touch-none"
+        className="cursor-grab select-none [-webkit-touch-callout:none]"
         aria-label={`Mover la foto ${index + 1} de ${alt}`}
       >
         {/* El cajón se reserva con la proporción real: sin width/height el

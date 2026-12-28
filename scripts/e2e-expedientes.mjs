@@ -1,8 +1,12 @@
 /** Regresión de expedientes contra la app real y una BD aislada.
  * DATABASE_URL debe apuntar a zorro_test. Ejercita el mismo flujo que la UI:
  * crear expediente → subir PDF → crear carpeta → subir dentro → eliminar.
+ * También abre la pantalla para revisar el historial de archivos, en
+ * computadora y en celular. SHOTS=<carpeta> guarda capturas.
  */
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { chromium, devices } from "playwright";
 import postgres from "postgres";
 
 const base = process.env.APP_BASE_URL ?? "http://localhost:3000";
@@ -40,6 +44,65 @@ async function subirPdf(ownerId, folder, nombre) {
     body: form,
   });
   return { status: response.status, data: await response.json() };
+}
+
+/** Archivos: todos los del expediente, con y sin carpeta, del más nuevo al más viejo. */
+async function revisarHistorial(id, titulo) {
+  const shots = process.env.SHOTS;
+  if (shots) mkdirSync(shots, { recursive: true });
+  // Fechas separadas, y uno subido por alguien que ya no está en el equipo.
+  const orden = ["hermana.pdf", "vigente.pdf", "identificacion.pdf", "raiz.pdf"];
+  for (const [dias, nombre] of orden.entries())
+    await sql`UPDATE expediente_documento SET created_at = now() - ${`${dias} days`}::interval WHERE owner_id = ${id} AND name = ${nombre}`;
+  const exMiembro = `usr_exmiembro_${suffix}`;
+  await sql`INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at) VALUES (${exMiembro}, 'Exmiembro E2E', ${`${exMiembro}@e2e.test`}, false, now(), now())`;
+  await sql`UPDATE expediente_documento SET uploaded_by = ${exMiembro} WHERE owner_id = ${id} AND name = 'raiz.pdf'`;
+  const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {});
+  try {
+    const { defaultBrowserType: _, ...iphone } = devices["iPhone 13"];
+    for (const [equipo, opciones] of [["computadora", { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }], ["celular", iphone]]) {
+      const context = await browser.newContext({ ...opciones, serviceWorkers: "block", locale: "es-MX" });
+      context.setDefaultTimeout(30_000);
+      await context.addCookies(cookie.split("; ").map((par) => ({ name: par.slice(0, par.indexOf("=")), value: par.slice(par.indexOf("=") + 1), url: base })));
+      const page = await context.newPage();
+      await page.goto(`${base}/expedientes`);
+      await page.getByRole("button", { name: titulo }).first().click();
+      const filas = page.locator("[data-expediente-archivo]");
+      await filas.nth(3).waitFor();
+      const textos = await filas.allInnerTexts();
+      check(`${equipo}: el historial trae todos, del más reciente al más antiguo`, textos.length === 4 && orden.every((nombre, i) => textos[i].includes(nombre)));
+      check(`${equipo}: cada archivo dice su carpeta`, ["AB1 / Notas", "Identificaciones / Vigentes", "Identificaciones", "Sin carpeta"].every((carpeta, i) => textos[i].includes(carpeta)));
+      check(`${equipo}: dice quién lo subió`, textos[0].includes("Operador E2E") && textos[3].includes("Ya no está en el equipo"));
+      check(`${equipo}: ya no dice «raíz»`, !/raíz/i.test(await page.locator("[data-expediente-abierto]").innerText()));
+      check(`${equipo}: nada se sale de la pantalla`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (shots) {
+        await page.getByRole("heading", { name: "Archivos", exact: true }).evaluate((titulo) => titulo.scrollIntoView({ block: "start" }));
+        await page.screenshot({ path: `${shots}/historial-${equipo}.png` });
+      }
+      // Tocar los datos del renglón, no solo el nombre, abre el documento.
+      await filas.first().getByText("AB1 / Notas").click({ force: true });
+      await page.getByRole("dialog", { name: "Previsualización de hermana.pdf" }).waitFor();
+      check(`${equipo}: tocar el renglón abre el documento`, true);
+      await page.getByRole("button", { name: "Cerrar previsualización" }).click();
+      await page.locator('[data-expediente-carpeta="Identificaciones"]').click();
+      await page.getByRole("heading", { name: "Archivos en Identificaciones" }).waitFor();
+      check(`${equipo}: dentro de una carpeta solo salen los suyos`, await filas.count() === 1 && (await filas.first().innerText()).includes("identificacion.pdf"));
+      if (equipo === "celular") {
+        // Con muchos archivos se recorta, para que el balance no quede lejos.
+        for (let i = 1; i <= 5; i++) await subirPdf(id, "", `extra-${i}.pdf`);
+        await page.reload();
+        await page.getByRole("button", { name: titulo }).first().click();
+        await page.getByRole("button", { name: "Ver los 9 archivos" }).waitFor();
+        check("con más de ocho archivos salen los ocho más recientes", await filas.count() === 8);
+        await page.getByRole("button", { name: "Ver los 9 archivos" }).click();
+        await page.getByRole("button", { name: "Ver menos" }).waitFor();
+        check("«Ver los 9 archivos» muestra todos", await filas.count() === 9);
+      }
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
 }
 
 try {
@@ -91,6 +154,8 @@ try {
   const carpetas = (await api(`/api/expedientes/carpetas?scope=expediente&ownerId=${id}`)).data.folders.map((folder) => folder.path);
   docs = (await api(`/api/expedientes/documentos?scope=expediente&ownerId=${id}`)).data.documents;
   check("borrar una carpeta no toca otra de nombre parecido", !carpetas.includes("A_1") && carpetas.includes("AB1/Notas") && docs.some((d) => d.id === enHermana.data.documentId && d.folder === "AB1/Notas"));
+
+  await revisarHistorial(id, titulo);
 
   const borrada = await api(`/api/expedientes/carpetas?scope=expediente&ownerId=${id}&folderId=${carpeta.data.folder.id}`, "DELETE");
   check("eliminar carpeta", borrada.status === 200);

@@ -111,8 +111,8 @@ describe("Mejoras de UI y auditoría", () => {
     expect(catalog).toContain("function parseAmountInput(");
     expect(catalog).toContain("Escribe el título del anuncio para guardar la ficha.");
     expect(catalog).toContain("Captura un precio válido para guardar la ficha.");
-    expect(catalog).toContain("<Button variant=\"outline\" disabled={saving} onClick={() => void saveProduct(true)}>");
-    expect(catalog).toContain("<Button disabled={saving} onClick={() => void saveProduct()}>");
+    expect(catalog).toContain('{ label: "Guardar como borrador", run: () => void saveProduct(true) }');
+    expect(catalog).toContain("disabled={saving} onClick={() => void saveProduct()}>");
     expect(catalog).toContain("currency: form.moneda");
   });
 

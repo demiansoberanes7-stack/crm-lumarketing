@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { beat, stoppedWorkers } from "@/server/worker-health";
 import type { EventType } from "@/lib/notifications/catalog";
+import { fireDueReminders } from "@/server/reminders/fire";
 import { LANES, deliverOnce } from "./dispatcher";
 import { processEventsOnce } from "./engine";
 import { recordEvent } from "./events";
@@ -75,6 +76,7 @@ async function scan(): Promise<void> {
 /** La revisión de cada minuto tarda varios segundos: va aparte para no detener los avisos del momento. */
 function tick(): void {
   const now = Date.now();
+  void lane("recordatorios", async () => { if (await fireDueReminders() > 0) kickNotifications(); });
   void processEvents();
   deliver();
   if (now - (worker.scannedAt ?? 0) >= SCAN_EVERY_MS) {

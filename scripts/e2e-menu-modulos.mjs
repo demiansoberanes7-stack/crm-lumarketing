@@ -10,6 +10,7 @@ import { mkdirSync } from "node:fs";
 import postgres from "postgres";
 import sharp from "sharp";
 import { chromium, devices } from "playwright";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 const DB = process.env.DATABASE_URL ?? "";
@@ -56,7 +57,7 @@ try {
   await services.getByText("Impresión de lona", { exact: true }).first().waitFor();
   const brief = await services.innerText();
   check("a la vista solo nombre, costo y ganancia", ["Impresión de lona", "$1,000.00", "$400.00"].every((part) => brief.includes(part)) && !brief.includes("$1,400.00") && !brief.includes("Eliminar"), brief);
-  await services.locator("summary").first().tap();
+  await services.locator("[data-supplier-offer] > button").first().tap();
   const text = await services.innerText();
   check("se ve cuánto cuesta, cuánto ganamos y a cuánto se vende", ["$1,000.00", "$400.00", "$1,400.00", "40%"].every((part) => text.includes(part)), text);
   const above = await page.evaluate(() => document.querySelector("[data-supplier-services]").getBoundingClientRect().top < document.querySelector("[data-supplier-record]").getBoundingClientRect().top);
@@ -192,6 +193,7 @@ try {
   check("otro tipo de archivo se rechaza", await page.getByText("Solo se aceptan archivos .md.").waitFor().then(() => true, () => false));
   await must("/api/settings/team", "POST", { name: "Asesor", email: `asesor-${run}@e2e.test`, password: "password-e2e-123", role: "member" });
   const team = await browser.newContext({ baseURL: BASE });
+  await sinAccesosRapidos(team);
   await team.request.post(`${BASE}/api/auth/sign-in/email`, { headers: { origin: BASE }, data: { email: `asesor-${run}@e2e.test`, password: "password-e2e-123" } });
   check("un asesor no puede cargar ni ver los documentos", (await team.request.get(`${BASE}/api/copilot/knowledge`)).status() === 403 && (await team.request.post(`${BASE}/api/copilot/knowledge`, { headers: { origin: BASE }, multipart: { file: { name: "a.md", mimeType: "text/markdown", buffer: Buffer.from("x") } } })).status() === 403);
   const guest = await team.newPage();

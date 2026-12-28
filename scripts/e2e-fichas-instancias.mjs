@@ -74,8 +74,8 @@ try {
   await page.getByText("Ana Prueba").first().tap();
   await page.locator("[data-contact-record]").waitFor();
   check("ya no hay botón de editar", (await page.getByRole("dialog").getByRole("button", { name: /^Editar (prospecto|cliente)$/ }).count()) === 0);
-  check("los datos se tocan sin lápiz a la vista", (await page.locator("[data-contact-record] [data-inline-field] svg").count()) === 0);
-  check("los títulos van en negritas", await field("Teléfono").locator("label").evaluate((el) => Number(getComputedStyle(el).fontWeight) >= 700));
+  check("los datos se tocan sin lápiz a la vista", (await page.locator("[data-contact-record] [data-inline-field] .lucide-pencil").count()) === 0);
+  check("cada dato va arriba de su nombre, en su tarjeta", await field("Teléfono").evaluate((el) => el.querySelector("[data-field-value]").getBoundingClientRect().top < el.querySelector("label").getBoundingClientRect().top));
   check("el correo se guarda al salir del campo", (await edit("Correo", "ana@e2e.test", "/api/contacts/")) === 200 && (await read()).contact.ficha.email === "ana@e2e.test");
   check("el monto acepta comas", (await edit("Monto", "1,200,000", "/api/contacts/")) === 200 && (await read()).contact.amountCents === 120_000_000, (await read()).contact.amountCents);
   check("y se lee 1,200,000.00", await field("Monto").getByText("1,200,000.00").waitFor().then(() => true, () => false));

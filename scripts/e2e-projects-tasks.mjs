@@ -371,11 +371,11 @@ try {
     console.log("Navegando a Proyectos…");
     await page.goto(`${base}/projects?projectId=${projectId}`, { waitUntil: "domcontentloaded" });
     console.log("Página cargada, esperando contenido del proyecto…");
-    const continueBtn = page.getByRole("button", { name: /Continuar expediente|Revisar expediente/ });
-    await continueBtn.waitFor({ timeout: defaultTimeout });
+    const firstStep = page.getByRole("button", { name: /Información general/ }).first();
+    await firstStep.waitFor({ timeout: defaultTimeout });
     console.log("Expediente visible, abriendo stepper…");
-    check("UI muestra los pasos del expediente", await page.getByRole("button", { name: /Información general/ }).first().isVisible());
-    await continueBtn.click();
+    check("el expediente se abre desde su etapa, sin botón aparte", await page.getByRole("button", { name: /Continuar expediente|Revisar expediente/ }).count() === 0);
+    await firstStep.click();
     await page.getByRole("dialog").waitFor({ timeout: defaultTimeout });
     await page.getByRole("button", { name: "Guardar borrador" }).click();
     await page.getByRole("button", { name: "Guardar borrador" }).getByText("Guardar borrador").waitFor({ timeout: defaultTimeout });
@@ -448,7 +448,7 @@ try {
     check("guardar borrador marca el paso", true);
     await page.getByRole("button", { name: "Salir del expediente" }).click();
     await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: defaultTimeout });
-    await page.getByRole("button", { name: /Continuar expediente|Revisar expediente/ }).click();
+    await page.getByRole("button", { name: /^2\. Objetivos/ }).click();
     await page.getByRole("dialog").waitFor({ timeout: defaultTimeout });
     const reanudado = await page.getByLabel(/^Objetivo principal/).inputValue();
     check("al reabrir se recuperan los datos del borrador", reanudado === "Generar leads calificados desde la web");

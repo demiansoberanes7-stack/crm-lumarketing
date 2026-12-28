@@ -10,6 +10,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { build } from "esbuild";
 import postgres from "postgres";
 import { chromium } from "playwright";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const adminUrl = new URL(process.env.TEST_DATABASE_ADMIN_URL);
 assert(["localhost", "127.0.0.1"].includes(adminUrl.hostname), "Only a local test database is allowed");
@@ -65,6 +66,7 @@ try {
   assert(ready, "Local test app starts");
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ serviceWorkers: "block", baseURL: base });
+  await sinAccesosRapidos(context);
   const auth = await context.request.post("/api/auth/sign-up/email", {
     data: { email: "audit@example.test", password: "audit-local-password", name: "Audit Owner" }, headers: { origin: base },
   });

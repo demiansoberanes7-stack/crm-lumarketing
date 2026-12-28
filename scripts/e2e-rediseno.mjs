@@ -5,6 +5,7 @@
  */
 import { chromium } from "playwright";
 import postgres from "postgres";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;
@@ -21,6 +22,7 @@ const query = async (text, values = []) => [...(await sql.unsafe(text, values))]
 const PASSWORD = "clave-de-prueba-1";
 async function account(email, name, signIn = false) {
   const context = await browser.newContext({ serviceWorkers: "block", baseURL: BASE, locale: "es-MX", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await sinAccesosRapidos(context);
   const call = async (path, method = "GET", body) => {
     const res = await context.request.fetch(path, { method, data: body, headers: { origin: BASE } });
     const data = await res.json().catch(() => null);

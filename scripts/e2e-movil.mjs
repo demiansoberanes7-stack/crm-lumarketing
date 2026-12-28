@@ -8,6 +8,7 @@
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import postgres from "postgres";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3101";
 if (!new Set(["localhost", "127.0.0.1", "::1"]).has(new URL(BASE).hostname)) {
@@ -31,6 +32,7 @@ const context = await browser.newContext({ serviceWorkers: "block",
   hasTouch: true,
   timezoneId: "America/Tijuana",
 });
+await sinAccesosRapidos(context);
 context.setDefaultTimeout(20_000);
 context.setDefaultNavigationTimeout(90_000);
 await context.route("**/api/events*", (route) => route.abort());
@@ -308,7 +310,7 @@ const cutPlaceholders = (scope) => page.locator(`${scope} input[placeholder]`).l
 }).map((input) => input.placeholder));
 /** Título, X y pasos de la ventana que la barra de avance (u otra cosa) está tapando. */
 const hiddenHead = () => page.evaluate(() => {
-  const parts = document.querySelectorAll(".sheet-overlay :is(.sheet-head, .form-dialog-header) :is(h2, h3, button), .sheet-overlay .form-dialog-tab");
+  const parts = document.querySelectorAll(".sheet-overlay :is(.sheet-head, .form-dialog-header) :is(h2, h3, button), .sheet-overlay .form-dialog-pill[aria-current]");
   return [...parts].filter((part) => {
     const box = part.getBoundingClientRect();
     if (!box.width) return false;
@@ -438,8 +440,20 @@ ok("«Listo» sí cierra el llenado", (await guide.count()) === 0);
 await visit("/catalog");
 await options();
 await page.getByRole("button", { name: /^agregar propiedad/i }).first().click();
+await page.locator("[data-register-option=manual]").click();
 await walkForm("Agregar propiedad", page.locator(".sheet-overlay input").locator("visible=true").first());
 await visit("/catalog");
+await options();
+const pills = [page.getByRole("link", { name: "Limpiar fotos" }), page.getByRole("button", { name: "Compartir inventario" }), page.getByRole("button", { name: "Importar", exact: true })];
+for (const width of [360, 390, 430]) {
+  await page.setViewportSize({ width, height: 700 });
+  const row = [];
+  for (const pill of pills) if (await pill.isVisible()) row.push(await pill.evaluate((node) => ({ y: node.getBoundingClientRect().top, right: node.getBoundingClientRect().right, height: node.offsetHeight, cut: node.scrollWidth > node.clientWidth + 1 })));
+  ok(`inventario a ${width} px: sus botones caben en un renglón`, row.length > 0 && row.every((pill) => pill.y === row[0].y && pill.right <= width - 16 && pill.height >= 44 && !pill.cut), JSON.stringify(row));
+}
+await page.setViewportSize({ width: 390, height: 700 });
+await shot("inventario-botones");
+await page.locator("main [data-phone-toggle]:visible").first().tap();
 const download = page.getByRole("button", { name: /elegir archivo/ }).first();
 if (await download.waitFor({ timeout: 5000 }).then(() => true, () => false)) {
   await download.click();
@@ -464,11 +478,11 @@ const PLAIN = {
   "/suppliers": ["[data-category-filter]", 'label:has-text("Mostrar archivados")', ':text("resultado")'],
   "/prospectos": ['[title="Importar"]', '[title="Exportar"]', ':text("resultado")'],
 };
-const LONE = new Set(["/hojas", "/tareas", "/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches"]);
+const LONE = new Set(["/hojas", "/tareas", "/recordatorios", "/ofertas", "/expedientes", "/modulo-insumos", "/volantes", "/branches"]);
 for (const [path, search] of [
   ["/catalog", true], ["/contacts", true], ["/prospectos", true], ["/projects", true], ["/tareas", true], ["/quotes", true], ["/ofertas", true],
   ["/suppliers", true], ["/expedientes", true], ["/bookings", true], ["/pipeline", true], ["/inbox", true], ["/modulo-insumos", true],
-  ["/volantes", false], ["/hojas", false], ["/dashboard", false], ["/balance", true], ["/branches", false], ["/broadcasts", true],
+  ["/volantes", false], ["/hojas", false], ["/recordatorios", false], ["/dashboard", false], ["/balance", true], ["/branches", false], ["/broadcasts", true],
 ]) {
   await visit(path);
   let cut = await cutPlaceholders("main");
@@ -544,7 +558,7 @@ await desktop.close();
 
 console.log("== Ninguna pantalla se mueve de lado ==");
 const routes = [
-  "/dashboard", "/inbox", "/pipeline", "/contacts", "/prospectos", "/quotes", "/catalog", "/volantes", "/hojas", "/balance", "/tareas", "/projects",
+  "/dashboard", "/inbox", "/pipeline", "/contacts", "/prospectos", "/quotes", "/catalog", "/volantes", "/hojas", "/balance", "/tareas", "/recordatorios", "/projects",
   "/expedientes", "/contratos", "/suppliers", "/bookings", "/lab", "/inteligencia", "/inicio", "/segmentos", "/branches",
   "/broadcasts", "/modulo-insumos", "/commercial", "/cuenta", "/settings/business", "/settings/agent", "/settings/roles",
   "/settings/monitoreo-web", "/settings/performance", "/settings/ficha", "/settings/pipelines",

@@ -39,5 +39,5 @@ export async function propertyPages(organizationId: string, products: Row[], fal
   const links = landing.enabled ? await advisorLinks(organizationId, ids) : new Map<string, Link>();
   const origin = getEnv().APP_BASE_URL;
   return Object.fromEntries(properties.map((product) =>
-    [product.id, propertyPage({ landing, origin, short: shorts.get(product.id) ?? "/", product, advisor: links.get(owner(product) ?? "") ?? null })]));
+    [product.id, propertyPage({ landing, origin, short: shorts.get(product.id) ?? "/", product, assigned: product.assignedUserId !== null, advisor: links.get(owner(product) ?? "") ?? null })]));
 }

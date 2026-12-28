@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import { FieldMarks } from "@/components/ui/field-icon";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,7 +39,7 @@ const EDITABLE = "cursor-pointer max-md:min-h-11 hover:bg-accent active:bg-accen
  */
 export function InlineField({
   label, value, display, kind = "text", options = [], onSave, required = false,
-  limit, placeholder, tone, allowText, hideLabel = false, className, valueClassName, action,
+  limit, placeholder, tone, allowText, hideLabel = false, className, valueClassName, action, icon,
 }: {
   label: string;
   /** Valor editable, en texto: «1200.00», «2026-12-25», la clave de la opción… */
@@ -58,6 +60,8 @@ export function InlineField({
   valueClassName?: string;
   /** Algo junto al nombre del dato, como «Llamar». */
   action?: React.ReactNode;
+  /** Si el icono que le toca por su nombre no le queda. */
+  icon?: LucideIcon;
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -105,15 +109,17 @@ export function InlineField({
   };
 
   return (
-    <div className={cn("min-w-0", writing && "max-md:col-span-full", className)} data-inline-field={label}>
-      <div className={cn("flex items-baseline justify-between gap-2", hideLabel && "sr-only")}>
+    <div className={cn("min-w-0", writing && "max-md:col-span-full", className)} data-inline-field={label} data-readonly={onSave ? undefined : ""} data-editing={writing ? "" : undefined}>
+      <FieldMarks label={label} icon={icon} go={!onSave ? undefined : kind === "select" ? "choose" : "edit"} />
+      <div data-field-label className={cn("flex items-baseline justify-between gap-2", hideLabel && "sr-only")}>
         <label htmlFor={id} className="text-xs !font-bold text-foreground max-md:!text-[13px] max-md:!text-text-2">{label}</label>
         {action}
       </div>
       {!onSave ? (
-        <p id={id} className={cn(VALUE, "break-words", shown ? tone : "text-muted-foreground", valueClassName)}>{shown || "Sin capturar"}</p>
+        <p id={id} data-field-value className={cn(VALUE, "break-words", shown ? tone : "text-muted-foreground", valueClassName)}>{shown || "Sin capturar"}</p>
       ) : kind === "select" ? (
         <select
+          data-field-value
           id={id}
           value={draft ?? value}
           disabled={busy}
@@ -124,6 +130,7 @@ export function InlineField({
         </select>
       ) : draft === null ? (
         <button
+          data-field-value
           id={id}
           type="button"
           aria-label={`${label}: ${shown || "sin capturar"}. Editar`}

@@ -1,5 +1,6 @@
 import type { InboxTab } from "@/lib/channels";
 import {
+  AlarmClock,
   BarChart3,
   Beaker,
   Bot,
@@ -245,6 +246,7 @@ export const NAV: NavItem[] = [
   { href: "/branches", label: "Sucursales", icon: Store, section: "comercial" },
   { href: "/balance", label: "Crédito y Balance", icon: DollarSign, section: "comercial" },
   { href: "/tareas", label: "Tareas", icon: ListTodo, taskBadge: "pending", section: "trabajo" },
+  { href: "/recordatorios", label: "Recordatorios", icon: AlarmClock, section: "trabajo" },
   { href: "/projects", label: "Proyectos", icon: FolderKanban, taskBadge: "projects", section: "trabajo" },
   { href: "/hojas", label: "Hojas de cálculo", icon: Sheet, section: "trabajo" },
   { href: "/expedientes", label: "Expedientes", icon: FolderOpen, section: "trabajo" },

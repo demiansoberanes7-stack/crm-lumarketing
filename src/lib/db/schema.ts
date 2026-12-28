@@ -1,5 +1,6 @@
 import type { FollowUp } from "@/lib/follow-ups";
 import type { ContractData } from "@/lib/contract-client-data";
+import type { ReminderRepeat } from "@/lib/reminders";
 import type { FreeFlyer } from "@/lib/flyer/free";
 import type { SpreadsheetContent, SpreadsheetVisibility } from "@/lib/spreadsheet/model";
 import type { EventType, NotificationSchedule, Priority, RuleChannel, RuleCondition, RuleRecipients, Scope } from "@/lib/notifications/catalog";
@@ -5382,6 +5383,39 @@ export const landingStat = pgTable(
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.day, t.advisorId, t.productId] })]
 );
+
+/**
+ * Recordatorios (migración 0186). El plan se guarda en hora de pared del negocio
+ * (`starts_on`, `at_time`); `next_at` y `pending_at` son instantes calculados.
+ */
+export const reminder = pgTable("reminder", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 160 }).notNull(),
+  notes: text("notes"),
+  /** A quién se le avisa. */
+  assignedUserId: varchar("assigned_user_id", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+  createdBy: varchar("created_by", { length: 255 }).references(() => user.id, { onDelete: "set null" }),
+  repeat: varchar("repeat", { length: 10 }).$type<ReminderRepeat>().notNull(),
+  every: integer("every").notNull().default(1),
+  startsOn: date("starts_on").notNull(),
+  atTime: varchar("at_time", { length: 5 }).notNull(),
+  /** Solo por horas: última hora del día en que puede avisar. */
+  untilTime: varchar("until_time", { length: 5 }),
+  active: boolean("active").notNull().default(true),
+  /** Siguiente aviso; `null` = ya no habrá más o está en pausa. */
+  nextAt: timestamp("next_at"),
+  /** Ya avisó y nadie lo ha marcado como hecho. */
+  pendingAt: timestamp("pending_at"),
+  lastDoneAt: timestamp("last_done_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  index("reminder_org_user_idx").on(t.organizationId, t.assignedUserId),
+  index("reminder_due_idx").on(t.nextAt).where(sql`${t.active} = true and ${t.nextAt} is not null`),
+  check("reminder_repeat_check", sql`${t.repeat} in ('once', 'hours', 'days', 'weeks', 'months')`),
+  check("reminder_every_check", sql`${t.every} > 0`),
+]);
 
 /** Enlace corto y público del catálogo (`dominio/nombre`): el de un negocio, el de una persona o el de una ficha. */
 export const shortLink = pgTable(

@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const base = process.env.APP_BASE_URL ?? "http://localhost:3199";
 const local = ["localhost", "127.0.0.1"].includes(new URL(base).hostname);
@@ -13,6 +14,7 @@ const password = process.env.E2E_PASSWORD ?? (local ? "password-e2e-123" : "");
 assert(email && password, "Provide an audit account for production");
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1440, height: 1050 } });
+await sinAccesosRapidos(context);
 const page = await context.newPage();
 page.setDefaultTimeout(30000);
 const pageErrors = [];

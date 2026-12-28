@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataFields } from "@/components/ui/data-fields";
 import { Input } from "@/components/ui/input";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
 import { ModuleSearch } from "@/components/module-search";
@@ -24,27 +25,48 @@ type Documento = {
   name: string;
   bytes: number;
   createdAt: string;
+  uploadedBy: string | null;
 };
 type ExpedienteFolder = { id: string; name: string; path: string; parentPath: string | null; scope: "contrato" | "cliente" | "expediente"; ownerId: string };
 type Dossier = { id: string; title: string; status: string; createdAt: string; assignedUserId: string | null; assignedUserName?: string | null; utilidadCents?: number | null };
 type Selected = { scope: "contrato" | "cliente" | "expediente"; ownerId: string; title: string; assignedUserId: string | null; assignedUserName: string | null };
 
-function DriveFileCard({ doc, onPreview, onDelete }: { doc: Documento; onPreview: () => void; onDelete: () => void }) {
+/** Cuántos documentos del historial se ven antes de «Ver los N archivos»: el balance va después. */
+const HISTORY_PREVIEW = 8;
+
+function DriveFileCard({ doc, folder, uploader, onPreview, onDelete }: {
+  doc: Documento;
+  /** Carpeta en la que está; solo en el historial del expediente completo. */
+  folder?: string;
+  uploader: string;
+  onPreview: () => void;
+  onDelete: () => void;
+}) {
   return (
-    <div className="group flex items-center gap-3 rounded-lg border bg-card p-2.5 text-sm hover:bg-accent">
-      <button type="button" onClick={onPreview} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="shrink-0 rounded-lg bg-brand-soft p-2"><FileText className="h-4 w-4 text-brand-text" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{doc.name}</span>
-          <span className="block text-[11px] text-muted-foreground">PDF · {Math.max(1, Math.round(doc.bytes / 1024))} KB</span>
-        </span>
-        <span className="hidden items-center gap-1 text-xs font-medium text-brand-text sm:inline-flex"><Eye className="h-3.5 w-3.5" /> Abrir</span>
-      </button>
-      <div className="flex shrink-0 items-center gap-1">
-        <button type="button" onClick={onPreview} aria-label={`Previsualizar ${doc.name}`} title="Previsualizar" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground sm:hidden"><Eye className="h-4 w-4" /></button>
-        <a href={`/api/expedientes/documentos/${doc.id}?download=1`} download aria-label={`Descargar ${doc.name}`} title="Descargar" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"><Download className="h-4 w-4" /></a>
-        <button type="button" onClick={onDelete} aria-label={`Eliminar ${doc.name}`} title="Eliminar" className="rounded-md p-1.5 text-muted-foreground hover:bg-danger-tint hover:text-danger-text"><Trash2 className="h-4 w-4" /></button>
+    <div data-expediente-archivo={doc.id} className="group relative rounded-lg border bg-card p-2.5 text-sm hover:bg-accent">
+      <div className="flex items-center gap-3">
+        {/* El toque cubre todo el renglón; descargar y eliminar quedan encima. */}
+        <button type="button" onClick={onPreview} className="flex min-w-0 flex-1 items-center gap-3 text-left after:absolute after:inset-0">
+          <span className="shrink-0 rounded-lg bg-brand-soft p-2"><FileText className="h-4 w-4 text-brand-text" /></span>
+          <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{doc.name}</span>
+          <span className="hidden items-center gap-1 text-xs font-medium text-brand-text sm:inline-flex"><Eye className="h-3.5 w-3.5" /> Abrir</span>
+        </button>
+        <div className="relative z-10 flex shrink-0 items-center gap-1">
+          <button type="button" onClick={onPreview} aria-label={`Previsualizar ${doc.name}`} title="Previsualizar" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground sm:hidden"><Eye className="h-4 w-4" /></button>
+          <a href={`/api/expedientes/documentos/${doc.id}?download=1`} download aria-label={`Descargar ${doc.name}`} title="Descargar" className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"><Download className="h-4 w-4" /></a>
+          <button type="button" onClick={onDelete} aria-label={`Eliminar ${doc.name}`} title="Eliminar" className="rounded-md p-1.5 text-muted-foreground hover:bg-danger-tint hover:text-danger-text"><Trash2 className="h-4 w-4" /></button>
+        </div>
       </div>
+      <DataFields
+        className="mt-2"
+        columns={folder === undefined ? 3 : 4}
+        items={[
+          folder !== undefined && { label: "Carpeta", value: folder },
+          { label: "Fecha", value: new Date(doc.createdAt).toLocaleString("es-MX", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) },
+          { label: "Lo subió", value: uploader },
+          { label: "Tamaño", value: `${Math.max(1, Math.round(doc.bytes / 1024))} KB` },
+        ]}
+      />
     </div>
   );
 }
@@ -62,6 +84,7 @@ export function ExpedientesClient() {
   const [documents, setDocuments] = useState<Documento[]>([]);
   const [folders, setFolders] = useState<ExpedienteFolder[]>([]);
   const [activeFolder, setActiveFolder] = useState<string | null>(null);
+  const [showAllFiles, setShowAllFiles] = useState(false);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [uploadError, setUploadError] = useState("");
@@ -123,6 +146,7 @@ export function ExpedientesClient() {
     setUploadError("");
     setFolderError("");
     setActiveFolder(null);
+    setShowAllFiles(false);
     setCreatingFolder(false);
     setNewFolderName("");
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -282,11 +306,18 @@ export function ExpedientesClient() {
     return parent === (activeFolder ?? "");
   });
   const childFolderRows = childFolders.map((path) => folders.find((folder) => folder.path === path)).filter((folder): folder is ExpedienteFolder => Boolean(folder));
-  const documentosDirectos = documents.filter((doc) => activeFolder
-    ? doc.folder === activeFolder
-    // Un PDF cuya carpeta ya no existe se muestra en la raíz: nunca queda oculto.
-    : !folderPaths.includes(doc.folder));
+  // Fuera de las carpetas se ve el historial de todo el expediente, así ningún
+  // PDF queda oculto; dentro de una, solo lo que guarda.
+  const archivos = documents
+    .filter((doc) => !activeFolder || doc.folder === activeFolder)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const archivosVisibles = activeFolder || showAllFiles ? archivos : archivos.slice(0, HISTORY_PREVIEW);
   const documentosEnSubcarpetas = activeFolder ? documents.filter((doc) => doc.folder.startsWith(`${activeFolder}/`)).length : 0;
+
+  function quienSubio(doc: Documento) {
+    if (!doc.uploadedBy) return "Sin registro";
+    return members.find((member) => member.userId === doc.uploadedBy)?.name ?? "Ya no está en el equipo";
+  }
 
   function documentosEnCarpeta(path: string) {
     return documents.filter((doc) => doc.folder === path || doc.folder.startsWith(`${path}/`)).length;
@@ -445,7 +476,7 @@ export function ExpedientesClient() {
                 }}
               />
               <span className="text-xs text-muted-foreground">
-                {activeFolder ? `Se guardará en ${activeFolder}` : "Se guardará en la raíz del expediente"}
+                {activeFolder ? `Se guardará en ${activeFolder}` : "Se guardará en el expediente, sin carpeta"}
               </span>
             </div>
 
@@ -500,13 +531,30 @@ export function ExpedientesClient() {
 
             <div className="rounded-xl border bg-card p-4">
               <div className="mb-3 flex items-end justify-between gap-2">
-                <h3 className="text-sm font-semibold">Archivos {activeFolder ? `en ${activeFolder.split("/").at(-1)}` : "en la raíz"}</h3>
-                <span className="text-xs text-muted-foreground">{documentosDirectos.length}</span>
+                <div>
+                  <h3 className="text-sm font-semibold">{activeFolder ? `Archivos en ${activeFolder.split("/").at(-1)}` : "Archivos"}</h3>
+                  {!activeFolder && archivos.length > 0 && <p className="text-xs text-muted-foreground">Historial con y sin carpeta, del más reciente al más antiguo.</p>}
+                </div>
+                <span className="text-xs text-muted-foreground">{archivos.length}</span>
               </div>
               <div className="space-y-2">
-                {documentosDirectos.map((doc) => <DriveFileCard key={doc.id} doc={doc} onPreview={() => setPreview(doc)} onDelete={() => void eliminarDocumento(doc)} />)}
+                {archivosVisibles.map((doc) => (
+                  <DriveFileCard
+                    key={doc.id}
+                    doc={doc}
+                    folder={activeFolder ? undefined : doc.folder.split("/").join(" / ") || "Sin carpeta"}
+                    uploader={quienSubio(doc)}
+                    onPreview={() => setPreview(doc)}
+                    onDelete={() => void eliminarDocumento(doc)}
+                  />
+                ))}
               </div>
-              {documentosDirectos.length === 0 && (
+              {!activeFolder && archivos.length > HISTORY_PREVIEW && (
+                <Button size="sm" variant="outline" className="mt-3 w-full" onClick={() => setShowAllFiles((current) => !current)}>
+                  {showAllFiles ? "Ver menos" : `Ver los ${archivos.length} archivos`}
+                </Button>
+              )}
+              {archivos.length === 0 && (
                 <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
                   {documentosEnSubcarpetas > 0
                     ? `Sin archivos aquí. Hay ${documentosEnSubcarpetas} PDF en subcarpetas.`

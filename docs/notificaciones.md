@@ -35,6 +35,7 @@ La lista completa es `EVENTS` en `src/lib/notifications/catalog.ts`; las pantall
 | Cotizaciones y contratos | contrato guardado; cotización enviada, aceptada, rechazada, por vencer, vencida |
 | Proyectos y tareas | proyecto nuevo, cambio de etapa, entrega próxima, atrasado, encuesta contestada; tarea asignada, terminada, por vencer, vencida |
 | Crédito y Balance | pago, gasto, cobro por vencer y atrasado, pago de deuda próximo, renta por terminar |
+| Recordatorios | recordatorio (ver abajo) |
 | Calendario | cita nueva, modificada, próxima |
 | Envíos masivos | terminado, con errores |
 | Equipo | persona nueva, alguien entró al CRM |
@@ -44,6 +45,19 @@ La lista completa es `EVENTS` en `src/lib/notifications/catalog.ts`; las pantall
 
 Nacen apagados, porque pueden sonar mucho: elaboración, correo nuevo, comentario nuevo, contrato guardado, tarea terminada,
 alguien entró al CRM, prospecto perdido y cotización enviada. Se encienden en Ajustes → Notificaciones → Reglas.
+
+## Recordatorios
+
+Módulo `/recordatorios` (`src/lib/reminders.ts`, `src/server/reminders/`, tabla `reminder`). No tiene avisos propios: cada
+10 segundos `fireDueReminders` convierte lo que ya toca en eventos `reminder.due`.
+
+- El plan se guarda en la hora del negocio y cada vez se cuenta desde la primera: el 31 cae el último día de los
+  meses cortos y vuelve al 31. Cambiar la zona horaria recalcula los próximos.
+- Avanzar la fecha y dejar el evento van en la misma transacción, con un turno en la base: dos procesos no repiten.
+- Tras una caída solo cuenta la última vez de cada uno. Con más de tres atrasados, la persona recibe un solo aviso con el total.
+- En horario de silencio, el aviso nuevo de un recordatorio sustituye al que no había salido.
+- Nace con campana y celular. El correo es una lista del negocio, así que se enciende a propósito en Reglas → Recordatorio.
+- Un asesor solo ve y crea los suyos; administración puede ver los del equipo y crearlos para otra persona.
 
 ## Celular y computadora
 

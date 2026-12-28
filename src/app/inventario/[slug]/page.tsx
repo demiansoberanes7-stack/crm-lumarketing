@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getEnv } from "@/lib/env";
 import { listLandingItems, resolveLandingBusiness } from "@/server/catalog/inventory-landing";
-import { landingWhatsappUrl } from "@/lib/inventory-landing";
-import { withAdvisor } from "@/lib/landing-metrics";
-import { resolveLandingAdvisor } from "@/server/catalog/landing-metrics";
+import { inventoryLandingPath, landingWhatsappUrl } from "@/lib/inventory-landing";
+import { sharedPath, withAdvisor } from "@/lib/landing-metrics";
+import { assignedCodes, resolveLandingAdvisor } from "@/server/catalog/landing-metrics";
 import { itemShortPaths } from "@/server/catalog/short-links";
+import { hasShortLanding, ShortLanding, shortLandingMetadata } from "./short-landing";
 import { LandingTracker } from "./landing-tracker";
 import { WhatsappButton } from "./whatsapp-button";
 import { LandingShell } from "./landing-shell";
@@ -19,8 +20,10 @@ type Props = {
   searchParams: Promise<{ q?: string | string[]; p?: string | string[]; a?: string | string[] }>;
 };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const business = await resolveLandingBusiness((await params).slug);
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const business = await resolveLandingBusiness(slug);
+  if (!business && await hasShortLanding(slug)) return shortLandingMetadata({ slug, search: await searchParams, path: inventoryLandingPath(slug) });
   if (!business) return { title: { absolute: "Inventario no disponible" }, robots: "noindex" };
   const title = `${business.name} | Inventario`;
   const description = `Inventario disponible de ${business.name}.`;
@@ -36,6 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function InventoryLandingPage({ params, searchParams }: Props) {
   const [{ slug }, search] = await Promise.all([params, searchParams]);
   const business = await resolveLandingBusiness(slug);
+  if (!business && await hasShortLanding(slug)) return <ShortLanding slug={slug} search={search} />;
   if (!business) notFound();
   const query = typeof search.q === "string" ? search.q.trim().slice(0, 120) : "";
   const advisor = await resolveLandingAdvisor(business.organizationId, search.a);
@@ -52,7 +56,11 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
 
   const itemPath = (id: string) => withAdvisor(`${business.path}/${encodeURIComponent(id)}`, code);
   const origin = getEnv().APP_BASE_URL;
-  const short = await itemShortPaths(business.organizationId, items);
+  const [short, assigned] = await Promise.all([
+    itemShortPaths(business.organizationId, items),
+    assignedCodes(business.organizationId, items.map((item) => item.id)),
+  ]);
+  const shared = (id: string) => { const path = short.get(id); return path ? sharedPath(path, code, assigned.get(id)) : itemPath(id); };
 
   return (
     <LandingShell business={business} code={code}>
@@ -91,7 +99,7 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
                   <p className={styles.meta}>{[item.kind, item.code].filter(Boolean).join(" · ")}</p>
                 </div>
               </Link>
-              <WhatsappButton url={landingWhatsappUrl(advisor?.whatsapp || business.whatsapp, item, new URL(short.get(item.id) ?? itemPath(item.id), origin).href)} about={item.title} product={item.id} inCard />
+              <WhatsappButton url={landingWhatsappUrl(advisor?.whatsapp || business.whatsapp, item, new URL(shared(item.id), origin).href)} about={item.title} product={item.id} inCard />
             </li>
           ))}
         </ul>

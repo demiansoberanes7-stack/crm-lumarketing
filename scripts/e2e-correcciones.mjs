@@ -6,6 +6,7 @@
  * La app debe correr en localhost con ALLOW_SIGNUP=true y AGENDA=on.
  */
 import { chromium } from "playwright";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 if (!["localhost", "127.0.0.1", "::1"].includes(new URL(BASE).hostname)) {
@@ -175,6 +176,7 @@ const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
 try {
   const open = async (session, options) => {
     const context = await browser.newContext({ serviceWorkers: "block", ...options });
+    await sinAccesosRapidos(context);
     await context.addCookies([...session.jar].map(([name, value]) => ({ name, value, url: BASE })));
     return context;
   };

@@ -81,6 +81,7 @@ prospecto o cliente: esa es una regla aparte.
 | --- | --- | --- |
 | Tareas | `/tareas` | Pendientes sueltos o de un proyecto, agrupados en Atrasadas, Hoy, Después y Terminadas |
 | Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ganancia, entrega al cliente y encuesta |
+| Recordatorios | `/recordatorios` | Avisos de una vez o que se repiten por horas, días, semanas o meses, en la campana y el celular |
 | Hojas de cálculo | `/hojas` | Hojas con fórmulas, plantillas, importación de Excel y CSV y exportación. Hasta 2,000 filas y 78 columnas |
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |
 | Contratos | `/contratos` | Se llenan con la ficha del cliente y salen en PDF o Word. Administración puede cargar hasta 10 contratos propios en Word: los datos van como `{{COMPRADOR}}` y las claves nuevas se piden al hacerlo |
@@ -113,6 +114,10 @@ asesor de siempre. Se guardan sumadas por día, sin datos de quien visita, y no 
 En la ficha de una propiedad publicada, «Sitio web» trae solo el enlace de esa propiedad con el número
 de su asesor asignado, listo para copiar. Si escribes otra dirección, se usa la tuya; al borrarla vuelve
 la automática.
+
+Los enlaces son cortos: `/inventario/nombre-de-la-propiedad` y `/inventario/nombre-del-asesor`. El de una
+propiedad abre siempre el WhatsApp de su asesor asignado, aunque alguien lo reenvíe; si cambias de
+asesor, el mismo enlace pasa al nuevo. La forma sin `/inventario` y los enlaces largos siguen abriendo.
 
 ### Panel SaaS
 
