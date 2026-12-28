@@ -138,6 +138,21 @@ try {
   check("pero no tus notas", !(await claraPage.content()).includes("NOTA PRIVADA"));
   if (SHOTS) await claraPage.screenshot({ path: `${SHOTS}/s-mi-plan.png` });
 
+  // ── Cada pestaña con lo suyo ──
+  await page.reload();
+  await page.locator("[data-saas-businesses]").waitFor();
+  check("Negocios no muestra ingresos ni planes", !(await page.locator("[data-saas]").innerText()).includes("Ingreso al mes") && await page.getByRole("button", { name: "Agregar plan" }).count() === 0);
+  await page.getByRole("button", { name: "Planes", exact: true }).tap();
+  check("cada plan lleva debajo sus negocios", await page.locator("[data-saas-plans]").getByRole("button", { name: "Abrir Inmobiliaria Prueba" }).count() === 1 && await page.getByRole("button", { name: "Agregar negocio" }).count() === 0);
+  await shot("planes");
+  await page.getByRole("button", { name: "Pagos", exact: true }).tap();
+  const paidList = await page.locator("[data-saas-payments]").innerText();
+  check("cada negocio lleva debajo sus pagos", paidList.includes("Inmobiliaria Prueba") && paidList.includes("$1,200.00") && paidList.includes("Anulado") && await fits(), paidList);
+  await shot("pagos");
+  await page.getByRole("button", { name: "Registrar pago de Inmobiliaria Prueba" }).tap();
+  check("registrar pago abre directo el formulario", await page.getByLabel("Meses que paga").isVisible());
+  await page.getByRole("button", { name: "Cancelar", exact: true }).tap();
+
   // ── Suspender ──
   await page.reload();
   await page.getByRole("button", { name: "Abrir Inmobiliaria Prueba" }).tap();
