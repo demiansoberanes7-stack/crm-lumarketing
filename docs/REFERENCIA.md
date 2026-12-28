@@ -8,7 +8,7 @@
 | Pantallas | 98 |
 | Direcciones de API | 369 |
 | Tablas declaradas en `schema.ts` | 183 |
-| Migraciones registradas | 172 (última: `0181_message_alert_now`, `when` 1798700000038) |
+| Migraciones registradas | 173 (última: `0182_message_alert_push`, `when` 1798700000039) |
 | Procesos de fondo | 22 |
 | Variables de entorno | 87 |
 

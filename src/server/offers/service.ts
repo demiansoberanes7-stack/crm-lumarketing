@@ -1,3 +1,4 @@
+import { notifySoon } from "@/server/notifications/events";
 import { toContactType } from "@/lib/contact-type-labels";
 import { mine } from "@/server/auth/advisor-scope";
 import { and, asc, desc, eq } from "drizzle-orm";
@@ -100,6 +101,7 @@ export async function createPropertyOffer(input: {
       createdAt: now,
     });
   });
+  notifySoon(input.organizationId, "offer.created");
   return { id, code };
 }
 

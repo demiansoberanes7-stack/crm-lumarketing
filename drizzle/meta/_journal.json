@@ -1196,14 +1196,21 @@
       "idx": 171,
       "version": "7",
       "when": 1798700000037,
-      "tag": "0180_landing_metrics",
+      "tag": "0180_notifications_instant",
       "breakpoints": true
     },
     {
       "idx": 172,
       "version": "7",
       "when": 1798700000038,
-      "tag": "0181_message_alert_now",
+      "tag": "0181_landing_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1798700000039,
+      "tag": "0182_message_alert_push",
       "breakpoints": true
     }
   ]
