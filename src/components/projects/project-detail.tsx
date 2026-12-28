@@ -165,7 +165,7 @@ export function ProjectDetail({
             : <ProjectStatusButton projectId={projectId} status={project.status} pendingSteps={steps.length - completedSteps} onChanged={(label) => { setError(""); setNotice(`Proyecto en estado: ${label}`); void refetch(); onUpdated(); }} />}
         </div>
       </div>
-      <RecordHero lead={<RecordIcon icon={FolderKanban} className="h-12 w-12 self-start rounded-[14px]" />} data-project-summary>
+      <RecordHero lead={<RecordIcon icon={FolderKanban} className="h-12 w-12 self-start rounded-[14px] max-md:hidden" />} data-project-summary>
         <h1 className="break-words text-lg font-bold leading-snug sm:text-xl">{project.name}</h1>
         {project.service && <p className="text-sm">{project.service}</p>}
         <DataFields layout="lines" className="mt-1.5" items={[
