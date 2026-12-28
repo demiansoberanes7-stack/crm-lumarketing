@@ -7,6 +7,8 @@ export type IntegrationProvider =
   | "google_ads"
   | "meta_ads"
   | "ga4"
+  /** Formularios de Meta: página, dataset y desde cuándo importar (usa el token de meta_ads). */
+  | "meta_leads"
   /** Reglas del motor de automatizaciones (reglas editables desde la UI). */
   | "automation_rules"
   /** Flujos visuales tipo n8n, evaluados sobre mensajes entrantes. */
