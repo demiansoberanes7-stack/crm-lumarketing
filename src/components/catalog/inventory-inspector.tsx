@@ -97,7 +97,7 @@ export function InventoryInspector({
   const [activeImage, setActiveImage] = useState(0);
   const [imageOpen, setImageOpen] = useState(false);
   if (!product) return null;
-  const images = product.images.length ? product.images : product.primaryImage ? [product.primaryImage] : [];
+  const images = product.images?.length ? product.images : product.primaryImage ? [product.primaryImage] : [];
   const currentImage = images[Math.min(activeImage, Math.max(images.length - 1, 0))];
   function navigateImage(direction: -1 | 1) {
     if (images.length < 2) return;

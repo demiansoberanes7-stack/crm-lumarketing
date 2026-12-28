@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Eraser, ImagePlus, Share, X } from "lucide-react";
+import { Download, Eraser, ImagePlus, Share, SlidersHorizontal, X } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cleanNames, fitSide, improveLight, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_TYPES, zipName } from "@/lib/photo-edit";
+import { adjustPhoto, AUTO, cleanNames, fitSide, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_TYPES, zipName, type PhotoSettings } from "@/lib/photo-edit";
 import { newCanvas } from "@/lib/photo-eraser";
+import { PhotoAdjust } from "./photo-adjust";
 import { PhotoEditor } from "./photo-editor";
 
-/** `base` ya trae lo que se quitó; `shown` es lo que se ve y se descarga, con la luz corregida o no. */
-type Photo = { id: number; name: string; base: Blob; light: boolean; edited: boolean; shown: Blob; url: string };
+/** `base` ya trae lo que se quitó; `shown` es lo que se ve y se descarga, con sus ajustes. */
+type Photo = { id: number; name: string; base: Blob; settings: PhotoSettings; edited: boolean; shown: Blob; url: string };
 const QUALITY = 0.93;
 
 const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("sin imagen"))), "image/jpeg", QUALITY));
@@ -30,12 +31,12 @@ async function toCanvas(source: Blob): Promise<HTMLCanvasElement> {
     return canvas;
   } finally { URL.revokeObjectURL(url); }
 }
-async function render(canvas: HTMLCanvasElement, light: boolean): Promise<Blob> {
-  if (!light) return toBlob(canvas);
+async function render(canvas: HTMLCanvasElement, settings: PhotoSettings): Promise<Blob> {
+  if (Object.values(settings).every((value) => value === 0)) return toBlob(canvas);
   const [copy, context] = newCanvas(canvas.width, canvas.height);
   context.drawImage(canvas, 0, 0);
   const pixels = context.getImageData(0, 0, copy.width, copy.height);
-  improveLight(pixels.data);
+  adjustPhoto(pixels.data, copy.width, copy.height, settings);
   context.putImageData(pixels, 0, 0);
   const blob = await toBlob(copy);
   // Safari tarda en soltar la memoria de un lienzo si no se vacía.
@@ -49,7 +50,7 @@ export function PhotoCleaner() {
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
-  const [editing, setEditing] = useState<{ id: number; canvas: HTMLCanvasElement } | null>(null);
+  const [editing, setEditing] = useState<{ id: number; canvas: HTMLCanvasElement; mode: "quitar" | "ajustar" } | null>(null);
   const live = useRef<Photo[]>([]);
   const nextId = useRef(1);
   const store = useCallback((list: Photo[]) => { live.current = list; setPhotos(list); }, []);
@@ -70,9 +71,9 @@ export function PhotoCleaner() {
       try {
         const canvas = await toCanvas(file);
         const base = await toBlob(canvas);
-        const shown = await render(canvas, true);
+        const shown = await render(canvas, AUTO);
         canvas.width = canvas.height = 0;
-        store([...live.current, { id: nextId.current++, name: file.name, base, light: true, edited: false, shown, url: URL.createObjectURL(shown) }]);
+        store([...live.current, { id: nextId.current++, name: file.name, base, settings: AUTO, edited: false, shown, url: URL.createObjectURL(shown) }]);
       } catch { left++; }
     }
     setBusy("");
@@ -82,11 +83,24 @@ export function PhotoCleaner() {
     URL.revokeObjectURL(photo.url);
     store(live.current.filter((item) => item.id !== photo.id));
   }
-  async function toggleLight(photo: Photo) {
-    setBusy("Cambiando la luz…");
-    const canvas = await toCanvas(photo.base);
-    replace(photo.id, { light: !photo.light, shown: await render(canvas, !photo.light) });
+  async function adjust(list: Photo[], settings: PhotoSettings) {
+    for (const [index, photo] of list.entries()) {
+      setBusy(list.length > 1 ? `Ajustando ${index + 1} de ${list.length}…` : "Ajustando la foto…");
+      const canvas = await toCanvas(photo.base);
+      replace(photo.id, { settings, shown: await render(canvas, settings) });
+      canvas.width = canvas.height = 0;
+    }
     setBusy("");
+  }
+  function open(photo: Photo, mode: "quitar" | "ajustar") {
+    setBusy("Abriendo la foto…");
+    void toCanvas(photo.base).then((canvas) => setEditing({ id: photo.id, canvas, mode })).finally(() => setBusy(""));
+  }
+  function closeAdjust(settings: PhotoSettings | null, all: boolean) {
+    const { id, canvas } = editing!;
+    setEditing(null);
+    canvas.width = canvas.height = 0;
+    if (settings) void adjust(live.current.filter((photo) => all || photo.id === id), settings);
   }
   async function closeEditor(changed: boolean) {
     const { id, canvas } = editing!;
@@ -94,7 +108,7 @@ export function PhotoCleaner() {
     if (changed) {
       setBusy("Guardando los cambios…");
       const photo = live.current.find((item) => item.id === id)!;
-      replace(id, { base: await toBlob(canvas), shown: await render(canvas, photo.light), edited: true });
+      replace(id, { base: await toBlob(canvas), shown: await render(canvas, photo.settings), edited: true });
       setBusy("");
     }
     canvas.width = canvas.height = 0;
@@ -128,6 +142,8 @@ export function PhotoCleaner() {
   /** En el teléfono, el menú de compartir permite guardarlas directo en Fotos. */
   const canShare = photos.length > 0 && typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Boolean(navigator.canShare?.({ files: results().slice(0, 1) }));
 
+  const nameOf = (id: number) => photos.find((photo) => photo.id === id)?.name ?? "foto";
+
   return (
     <div className="flex h-full flex-col" data-photo-stage={busy ? "trabajando" : "lista"}>
       <PageHeader module="Inventario" title="Limpiar fotos" description="Mejora la luz y quita lo que sobra. Gratis y dentro de tu aparato: las fotos no se envían a ningún lado." />
@@ -149,8 +165,9 @@ export function PhotoCleaner() {
                 <button type="button" aria-label={`Quitar ${photo.name}`} disabled={busy !== ""} onClick={() => remove(photo)} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center"><span className="rounded-full bg-background p-1.5 shadow"><X className="h-4 w-4" /></span></button>
               </div>
               <div className="space-y-2 p-3">
-                <Button variant="outline" className="h-11 w-full" disabled={busy !== ""} aria-label={`Quitar objetos de ${photo.name}`} onClick={() => { setBusy("Abriendo la foto…"); void toCanvas(photo.base).then((canvas) => setEditing({ id: photo.id, canvas })).finally(() => setBusy("")); }}><Eraser className="h-4 w-4" aria-hidden />Quitar objetos o personas</Button>
-                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" disabled={busy !== ""} checked={photo.light} onChange={() => void toggleLight(photo)} />Mejorar luz y color</label>
+                <Button variant="outline" className="h-11 w-full" disabled={busy !== ""} aria-label={`Quitar objetos de ${photo.name}`} onClick={() => open(photo, "quitar")}><Eraser className="h-4 w-4" aria-hidden />Quitar objetos o personas</Button>
+                <Button variant="outline" className="h-11 w-full" disabled={busy !== ""} aria-label={`Ajustar luz y color de ${photo.name}`} onClick={() => open(photo, "ajustar")}><SlidersHorizontal className="h-4 w-4" aria-hidden />Luz, sombras y color</Button>
+                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" disabled={busy !== ""} checked={photo.settings.auto > 0} onChange={() => void adjust([photo], { ...photo.settings, auto: photo.settings.auto ? 0 : 100 })} />Mejora automática</label>
               </div>
             </li>
           ))}</ul>
@@ -166,7 +183,8 @@ export function PhotoCleaner() {
           </div>
         )}
       </div></div>
-      {editing && <PhotoEditor photo={editing.canvas} name={photos.find((photo) => photo.id === editing.id)?.name ?? "foto"} onClose={(changed) => void closeEditor(changed)} />}
+      {editing?.mode === "ajustar" && <PhotoAdjust photo={editing.canvas} name={nameOf(editing.id)} value={photos.find((photo) => photo.id === editing.id)?.settings ?? AUTO} many={photos.length > 1} onClose={closeAdjust} />}
+      {editing?.mode === "quitar" && <PhotoEditor photo={editing.canvas} name={nameOf(editing.id)} onClose={(changed) => void closeEditor(changed)} />}
     </div>
   );
 }
