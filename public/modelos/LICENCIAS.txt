@@ -3,6 +3,13 @@ migan-v2.onnx
   Copia sin cambios de andraniksargsyan/migan, migan_pipeline_v2.onnx.
   SHA-256: 6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b
 
+efficientsam-ti-codificar.onnx, efficientsam-ti-recortar.onnx
+  EfficientSAM-Ti, Yunyang Xiong y otros. Licencia Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+  Copia sin cambios de labelmeai/efficient-sam, onnx-models-20231225: efficient_sam_vitt_encoder.onnx y
+  efficient_sam_vitt_decoder.onnx.
+  SHA-256: 7a73ee65aa2c37237c89b4b18e73082f757ffb173899609c5d97a2bbd4ebb02d (codificar)
+           e1afe46232c3bfa3470a6a81c7d3181836a94ea89528aff4e0f2d2c611989efd (recortar)
+
 ort-1.31.1/
   ONNX Runtime Web 1.31.1, Microsoft Corporation. Licencia MIT.
   Copia sin cambios del paquete npm onnxruntime-web.
