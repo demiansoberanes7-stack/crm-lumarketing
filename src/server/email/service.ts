@@ -4,6 +4,7 @@
  * nodemailer para enviar, imapflow para recibir, mailparser para parsear.
  * Cuentas por organización, inbox unificado, threading, match contactos.
  */
+import { notifySoon } from "@/server/notifications/events";
 import { createHash } from "node:crypto";
 import { eq, and, desc, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -254,6 +255,7 @@ export async function syncInbox(organizationId: string, accountId: string): Prom
     throw err;
   }
 
+  if (synced > 0) notifySoon(organizationId, "email.received");
   return synced;
 }
 
