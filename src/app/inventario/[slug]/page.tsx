@@ -6,6 +6,7 @@ import { listLandingItems, resolveLandingBusiness } from "@/server/catalog/inven
 import { landingWhatsappUrl } from "@/lib/inventory-landing";
 import { withAdvisor } from "@/lib/landing-metrics";
 import { resolveLandingAdvisor } from "@/server/catalog/landing-metrics";
+import { itemShortPaths } from "@/server/catalog/short-links";
 import { LandingTracker } from "./landing-tracker";
 import { WhatsappButton } from "./whatsapp-button";
 import { LandingShell } from "./landing-shell";
@@ -51,6 +52,7 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
 
   const itemPath = (id: string) => withAdvisor(`${business.path}/${encodeURIComponent(id)}`, code);
   const origin = getEnv().APP_BASE_URL;
+  const short = await itemShortPaths(business.organizationId, items);
 
   return (
     <LandingShell business={business} code={code}>
@@ -89,7 +91,7 @@ export default async function InventoryLandingPage({ params, searchParams }: Pro
                   <p className={styles.meta}>{[item.kind, item.code].filter(Boolean).join(" · ")}</p>
                 </div>
               </Link>
-              <WhatsappButton url={landingWhatsappUrl(advisor?.whatsapp || business.whatsapp, item, new URL(itemPath(item.id), origin).href)} about={item.title} product={item.id} inCard />
+              <WhatsappButton url={landingWhatsappUrl(advisor?.whatsapp || business.whatsapp, item, new URL(short.get(item.id) ?? itemPath(item.id), origin).href)} about={item.title} product={item.id} inCard />
             </li>
           ))}
         </ul>

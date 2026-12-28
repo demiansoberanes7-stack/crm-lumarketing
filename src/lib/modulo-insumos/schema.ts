@@ -60,6 +60,8 @@ export const moduloInsumosInstructive = pgTable(
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    /** Borrado que conserva las elaboraciones hechas con él. */
+    deletedAt: timestamp("deleted_at"),
   },
   (t) => [
     index("modulo_insumos_instruction_org_idx").on(t.organizationId, t.active, t.name),

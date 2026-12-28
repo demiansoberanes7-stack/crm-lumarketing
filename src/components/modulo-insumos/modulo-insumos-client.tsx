@@ -7,7 +7,7 @@ import { PhoneList, PhoneRow, Pill } from "@/components/phone-list";
 import { useIsPhone } from "@/components/use-is-phone";
 import { PageHeader } from "@/components/page-header";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Beaker, Copy, Eye, Factory, Pencil, Plus, X } from "lucide-react";
+import { Beaker, Copy, Eye, Factory, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
@@ -375,6 +375,18 @@ export function ModuloInsumosClient() {
     }
   }
 
+  async function borrarInstructivo(instruction: Instruction) {
+    if (!(await confirmAction({ title: `¿Borrar «${instruction.name}»?`, description: "Se borra con todas sus versiones y no se puede recuperar. Lo que ya elaboraste con él y tus existencias no cambian.", confirmLabel: "Borrar" }))) return;
+    try {
+      await responseData(await fetch(`/api/modulo-insumos/instructivos/${instruction.id}`, { method: "DELETE" }));
+      if (selectedInstructionId === instruction.id) setSelectedInstructionId("");
+      setNotice(`Se borró «${instruction.name}».`);
+      await refresh();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se pudo borrar el instructivo.");
+    }
+  }
+
   async function cambiarActivo(instruction: Instruction) {
     const active = !instruction.active;
     if (!active && !(await confirmAction({ title: `¿Desactivar «${instruction.name}»?`, description: "Se conservarán todas sus versiones.", confirmLabel: "Desactivar" }))) return;
@@ -606,6 +618,7 @@ export function ModuloInsumosClient() {
                       <Button size="sm" variant="outline" onClick={() => abrirEdicion(instruction)}><Pencil className="mr-1.5 h-3.5 w-3.5" />Editar</Button>
                       <Button size="icon" variant="ghost" aria-label={`Duplicar ${instruction.name}`} onClick={() => void duplicarInstructivo(instruction)}><Copy className="h-4 w-4" /></Button>
                       <Button size="sm" variant="ghost" onClick={() => void cambiarActivo(instruction)}>{instruction.active ? "Desactivar" : "Activar"}</Button>
+                      <Button size="icon" variant="ghost" className="text-destructive" aria-label={`Borrar ${instruction.name}`} onClick={() => void borrarInstructivo(instruction)}><Trash2 className="h-4 w-4" /></Button>
                     </div>
                   </div>)}
                 </div>

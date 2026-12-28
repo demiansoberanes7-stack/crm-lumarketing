@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { EditableField } from "@/components/ui/editable-field";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ChevronDown, MessageCircle, Pencil, Trash2, X } from "lucide-react";
+import { MessageCircle, Pencil, Trash2, X, Check, UserX, CalendarX } from "lucide-react";
 import { zonedInputToUtc } from "@/lib/caltodo";
 import { webHref } from "@/lib/safe-url";
 import { formatPhone } from "@/lib/utils";
@@ -349,33 +349,26 @@ export function BookingDetail({
         </div>
       )}
 
-      {/* Lo que no es un dato de la cita sino su desenlace. Plegado: se usa una
-          vez por cita y no debe competir con lo que se viene a leer. */}
-      <details className="group border-t pt-1">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm text-text-2 [&::-webkit-details-marker]:hidden">
-          Más acciones
-          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
-        </summary>
-        <div className="flex flex-wrap gap-2 pb-1 pt-1">
+      <section aria-label="Acciones" className="border-t pt-3">
+        <h3 className="mb-2 text-sm font-semibold">Acciones</h3>
+        <div className="grid grid-cols-2 gap-2 pb-1">
           {booking.status === "agendada" && !isBlock && (
             <>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void onAct({ action: "status", status: "realizada" })}>
-                Realizada
+              <Button className="h-12 bg-success-text text-background hover:opacity-90" disabled={busy} onClick={() => void onAct({ action: "status", status: "realizada" })}>
+                <Check aria-hidden /> Realizada
               </Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => void onAct({ action: "status", status: "no_show" })}>
-                No asistió
+              <Button className="h-12 bg-warning-text text-background hover:opacity-90" disabled={busy} onClick={() => void onAct({ action: "status", status: "no_show" })}>
+                <UserX aria-hidden /> No asistió
               </Button>
             </>
           )}
           {booking.status === "agendada" && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void onAct({ action: "cancel" })}>
-              {isBlock ? "Quitar bloqueo" : "Cancelar cita"}
+            <Button variant="outline" className="h-12" disabled={busy} onClick={() => void onAct({ action: "cancel" })}>
+              <CalendarX aria-hidden /> {isBlock ? "Quitar bloqueo" : "Cancelar cita"}
             </Button>
           )}
           <Button
-            size="sm"
-            variant="ghost"
-            className="text-danger-text"
+            className="h-12 bg-danger-text text-background hover:opacity-90"
             disabled={busy}
             onClick={async () => {
               const item = isBlock ? "bloqueo" : "cita";
@@ -384,11 +377,10 @@ export function BookingDetail({
               }
             }}
           >
-            <Trash2 className="h-4 w-4" />
-            {isBlock ? "Eliminar bloqueo" : "Eliminar cita"}
+            <Trash2 aria-hidden /> {isBlock ? "Eliminar bloqueo" : "Eliminar cita"}
           </Button>
         </div>
-      </details>
+      </section>
     </aside>
   );
 }

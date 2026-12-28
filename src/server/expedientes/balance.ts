@@ -2,6 +2,8 @@ import { desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { calcularBalance, type ExpedienteBalance } from "@/lib/expediente-balance";
+import { newId } from "@/lib/db/ids";
+import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { ensureExpedientesSchema } from "./schema";
 
 export async function expedienteExists(organizationId: string, id: string): Promise<boolean> {
@@ -50,17 +52,44 @@ export async function balancesByExpediente(
   return new Map(dossiers.map((row) => [row.id, calcularBalance(row.expectedGainCents, spent.get(row.id) ?? 0)]));
 }
 
+/**
+ * Cerrar la negociación registra la ganancia como ingreso en Contabilidad; los
+ * gastos ya están ahí. Reabrirla lo retira, y corregir la ganancia lo corrige.
+ */
 export async function updateExpedienteBalance(
   organizationId: string,
   id: string,
-  input: { gananciaCents?: number | null; status?: "abierto" | "cerrado" }
-): Promise<boolean> {
+  input: { gananciaCents?: number | null; status?: "abierto" | "cerrado" },
+  userId?: string
+): Promise<"ok" | "not_found" | "sin_ganancia"> {
   await ensureExpedientesSchema();
-  const updated = await getDb().update(schema.expediente)
-    .set({ expectedGainCents: input.gananciaCents, status: input.status })
-    .where(scoped(schema.expediente.organizationId, organizationId, eq(schema.expediente.id, id)))
-    .returning({ id: schema.expediente.id });
-  return updated.length > 0;
+  const { expediente, payment } = schema;
+  const result = await getDb().transaction(async (tx) => {
+    const own = scoped(expediente.organizationId, organizationId, eq(expediente.id, id));
+    const [current] = await tx.select({ title: expediente.title, status: expediente.status, gain: expediente.expectedGainCents }).from(expediente).where(own).limit(1).for("update");
+    if (!current) return { code: "not_found" as const };
+    const status = input.status ?? current.status;
+    const gain = input.gananciaCents === undefined ? current.gain : input.gananciaCents;
+    if (status === "cerrado" && !gain) return { code: "sin_ganancia" as const };
+    await tx.update(expediente).set({ expectedGainCents: gain, status }).where(own);
+
+    const income = scoped(payment.organizationId, organizationId, eq(payment.expedienteId, id));
+    if (status !== "cerrado") {
+      await tx.delete(payment).where(income);
+      return { code: "ok" as const };
+    }
+    const corrected = await tx.update(payment).set({ monto: gain! }).where(income).returning({ id: payment.id });
+    // Solo al cerrar nace el ingreso: si alguien lo borró después en Contabilidad, no reaparece al editar.
+    if (corrected.length > 0 || current.status === "cerrado") return { code: "ok" as const };
+    const paymentId = newId("payment");
+    await tx.insert(payment).values({
+      id: paymentId, organizationId, expedienteId: id, monto: gain!, metodo: "Negociación", referencia: current.title,
+      notas: "Ganancia de una negociación cerrada en Expedientes.", createdBy: userId ?? null,
+    });
+    return { code: "ok" as const, paymentId, monto: gain! };
+  });
+  if ("paymentId" in result && result.paymentId) publishWebhook(organizationId, "payment.created", { paymentId: result.paymentId, monto: result.monto, metodo: "Negociación", contactId: null, chargeId: null });
+  return result.code;
 }
 
 /** Gastos de Contabilidad que todavía no pertenecen a ningún expediente. */

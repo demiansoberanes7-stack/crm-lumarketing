@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeText, DEFAULT_REPORT, localNow, originMetrics, periodRange, previousRange, reportConfigSchema, reportDue, reportEmail, reportRows, type Report } from "@/lib/reports";
+import { changeText, DEFAULT_REPORT, localNow, originMetrics, periodRange, previousRange, reportConfigSchema, reportDue, reportEmail, DEFAULT_LAYOUT, SECTIONS, layoutSchema, reportBlocks, type Report } from "@/lib/reports";
 
 const TZ = "America/Tijuana";
 describe("reportes", () => {
@@ -34,12 +34,18 @@ describe("reportes", () => {
     expect(changeText({ key: "", label: "", value: -50, before: -100, money: true })).toBe("+50%");
   });
   it("el correo no deja pasar etiquetas ni saltos en el asunto", () => {
-    const report: Report = { period: "mes", range: { from: "2026-11-01", to: "2026-11-30" }, previous: { from: "2026-10-01", to: "2026-10-31" }, currency: "MXN", advisors: [], figures: [{ key: "income", label: "Cobrado", value: 120000000, before: 0, money: true }], origins: [{ name: "<img src=x>", prospects: 1, clients: 0, incomeCents: 0, spendCents: null, costPerProspectCents: null, returnPercent: null }] };
+    const report: Report = { period: "mes", range: { from: "2026-11-01", to: "2026-11-30" }, previous: { from: "2026-10-01", to: "2026-10-31" }, currency: "MXN", advisors: [], days: [{ day: "2026-11-01", income: 100, spent: 0, prospects: 1, sent: 0, views: 0, messages_in: 0, messages_out: 0, pieces: 0 }, { day: "2026-11-02", income: 0, spent: 50, prospects: 0, sent: 0, views: 0, messages_in: 0, messages_out: 0, pieces: 0 }], figures: [{ key: "income", label: "Cobrado", value: 120000000, before: 0, money: true }], origins: [{ name: "<img src=x>", prospects: 1, clients: 0, incomeCents: 0, spendCents: null, costPerProspectCents: null, returnPercent: null }] };
     const mail = reportEmail(report, "Casa\r\nBcc: x@y.z", "https://crm.test/dashboard/reporte");
     expect(mail.subject).not.toMatch(/[\r\n]/);
     expect(mail.html).not.toContain("<img");
     expect(mail.text).toContain("1,200,000.00");
-    expect(reportRows(report)[0]).toMatchObject({ Dato: "Cobrado", Valor: 1200000 });
+    expect(mail.html).toContain("Cobrado y gastos por día");
+    // Solo lo elegido, en el orden elegido.
+    const layout = layoutSchema.parse({ sections: [{ key: "origenes", on: true, chart: false }, { key: "finanzas", on: true, chart: false }], hidden: ["income"] });
+    expect(layout.sections).toHaveLength(Object.keys(SECTIONS).length);
+    expect(reportBlocks(report, layout).map((block) => block.key)).toEqual(["origenes"]);
+    expect(reportBlocks(report, DEFAULT_LAYOUT).map((block) => block.key)).toEqual(["finanzas", "ventas", "origenes"]);
+    expect(reportEmail(report, "Casa", "https://crm.test", layout).html).not.toContain("1,200,000.00");
   });
   it("encenderlo pide cuenta y destinatarios", () => {
     expect(reportConfigSchema.safeParse({ ...DEFAULT_REPORT, active: true }).success).toBe(false);

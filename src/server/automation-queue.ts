@@ -8,6 +8,7 @@ import { findAutomationRule, type AutomationTrigger } from "@/server/automation-
 import { getIntegration } from "@/server/integrations";
 import { DEFAULT_FOLLOW_UP_RULE, triggerAiFollowUp } from "@/server/temporal/activities/follow-up";
 import { SendError } from "@/server/inbox/send";
+import { isAssistantFollowUp, sendFollowUp } from "@/server/ai/follow-ups";
 import { isSuspended } from "@/server/saas/access";
 import { beat } from "@/server/worker-health";
 
@@ -202,6 +203,8 @@ export async function runAutomationWorkerOnce(): Promise<void> {
       await recoverStaleExecutions();
       const { scanInactivity } = await import("@/server/automation-events");
       await scanInactivity();
+      const { scanFollowUps } = await import("@/server/ai/follow-ups");
+      await scanFollowUps();
     }
   } catch (err) {
     console.error("[automations] Falló el ciclo del programador:", err);
@@ -279,6 +282,13 @@ async function processExecution(execution: Execution): Promise<void> {
     // ya hechos, y tratarlos como regla enviaba el texto genérico al cliente.
     if (execution.ruleId.startsWith("flow:")) {
       await finishExecution(execution.id, "cancelled", "El flujo se interrumpió a medias y no se reanuda");
+      return;
+    }
+
+    // Segundo y tercer mensaje del asistente: su texto está en su perfil, no en las reglas.
+    if (isAssistantFollowUp(execution.ruleId)) {
+      const skipped = await sendFollowUp(execution.organizationId, execution.conversationId, execution.ruleId);
+      await finishExecution(execution.id, skipped ? "cancelled" : "sent", skipped ?? null);
       return;
     }
 
@@ -362,12 +372,12 @@ async function processExecution(execution: Execution): Promise<void> {
 
 async function finishExecution(
   id: string,
-  status: "cancelled",
-  reason: string
+  status: "cancelled" | "sent",
+  reason: string | null
 ): Promise<void> {
   await getDb()
     .update(schema.automationExecution)
-    .set({ status, error: reason, updatedAt: new Date() })
+    .set({ status, error: reason, ...(status === "sent" ? { sentAt: new Date() } : {}), updatedAt: new Date() })
     .where(eq(schema.automationExecution.id, id));
 }
 
