@@ -33,20 +33,24 @@ export type BadgeVariant =
   | "warning"
   | "destructive";
 
+/**
+ * En pantalla solo hay cuatro estados. `planeacion` y `en_revision` siguen
+ * siendo válidos en la base y en la API, y se leen como «Activo».
+ */
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   borrador: "Borrador",
-  planeacion: "Planeación",
-  en_proceso: "En proceso",
-  en_revision: "En revisión",
-  completado: "Completado",
-  cancelado: "Cancelado",
+  planeacion: "Activo",
+  en_proceso: "Activo",
+  en_revision: "Activo",
+  completado: "Terminado",
+  cancelado: "Descartado",
 };
 
 export const PROJECT_STATUS_BADGE: Record<ProjectStatus, BadgeVariant> = {
   borrador: "secondary",
-  planeacion: "outline",
+  planeacion: "default",
   en_proceso: "default",
-  en_revision: "warning",
+  en_revision: "default",
   completado: "success",
   cancelado: "destructive",
 };

@@ -210,7 +210,7 @@ export function ProjectsClient() {
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          Activos ({projects.length})
+          Proyectos ({projects.length})
         </button>
         <button
           onClick={() => setShowArchived(true)}

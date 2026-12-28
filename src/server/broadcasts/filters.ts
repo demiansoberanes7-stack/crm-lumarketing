@@ -1,16 +1,6 @@
 import { z } from "zod";
+import { BROADCAST_CHANNELS } from "@/lib/scheduled-send";
 import { MEDIUM_VALUES, SOCIAL_NETWORKS } from "@/lib/contact-medium";
-
-/**
- * Un canal de chat por campaña (WhatsApp / Instagram / Messenger / TikTok).
- * Email, comentarios y reseñas quedan FUERA: no son canales de envío libre.
- */
-export const BROADCAST_CHANNELS = [
-  "whatsapp",
-  "instagram",
-  "messenger",
-  "tiktok",
-] as const;
 
 export type BroadcastChannel = (typeof BROADCAST_CHANNELS)[number];
 

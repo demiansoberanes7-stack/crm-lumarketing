@@ -71,7 +71,7 @@ prospecto o cliente: esa es una regla aparte.
 | Inventario | `/catalog` | Propiedades con fotos, ubicación de Google Maps, tipos de crédito, estado y ficha en PDF. Importa y exporta CSV |
 | Insumos | `/modulo-insumos` | Valor en existencia, qué falta reabastecer, para cuántas piezas alcanza, tareas de producción e instructivos |
 | Limpiar fotos | `/fotos` | Mejora la luz sola y quita lo que se marca con el dedo. Todo corre en el teléfono o la computadora de quien la usa: no se envía ninguna foto, no lleva claves y no cuesta. Los modelos están en `public/modelos` |
-| Volantes | `/volantes` | Editor de volantes libres o a partir de una propiedad, con foto horizontal |
+| Volantes | `/volantes` | Editor de volantes libres o a partir de una propiedad, con tres diseños a elegir: Clásico, Portada y Lateral |
 | Sucursales | `/branches` | Existencias por sucursal. La dirección acepta un enlace de Google Maps |
 | Crédito y Balance | `/balance` | Cobros, abonos, gastos, deudas del negocio y metas |
 
@@ -109,6 +109,10 @@ En Inventario → Compartir inventario cada persona tiene su propio enlace. Quie
 al WhatsApp que esa persona guardó; si no guardó ninguno, al número general. Las visitas, fichas
 abiertas, tiempo de lectura y clics salen en el Dashboard, en «Catálogo web», con el filtro por
 asesor de siempre. Se guardan sumadas por día, sin datos de quien visita, y no cuentan las del equipo.
+
+En la ficha de una propiedad publicada, «Sitio web» trae solo el enlace de esa propiedad con el número
+de su asesor asignado, listo para copiar. Si escribes otra dirección, se usa la tuya; al borrarla vuelve
+la automática.
 
 ### Panel SaaS
 

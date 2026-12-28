@@ -17,13 +17,14 @@ describe("partidas de proyecto desde inventario", () => {
   it("el detalle del proyecto omite la sección obsoleta de productos y servicios", () => {
     const detail = read("src", "components", "projects", "project-detail.tsx");
     const orderedSections = [
-      "Avance del proyecto",
-      "Kanban de tareas",
-      "Etapas del proyecto",
       "id=\"nueva-tarea\"",
-      "Resumen de tareas",
-      "Historial de etapas",
+      ">Etapas del proyecto<",
+      "Kanban de tareas",
+      "Avance del proyecto",
+      "<ProjectControlCards",
       "<ProjectQuotesCard",
+      "<ProjectRecordFields",
+      ">Historial de etapas<",
     ].map((selector) => detail.indexOf(selector));
     expect(detail).not.toContain("ProjectItemsCard");
     expect(detail).not.toContain("Productos y servicios del proyecto");

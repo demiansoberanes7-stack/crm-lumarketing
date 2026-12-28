@@ -14,6 +14,8 @@ import { InlineField } from "@/components/ui/inline-field";
 import { parseMoneyToCents } from "@/lib/money";
 import { PDF_TEXT_LIMITS } from "@/lib/pdf-text-limits";
 import { MemberPicker, type CrmMember } from "@/components/member-picker";
+import { PropertyWebsite } from "@/components/catalog/property-website";
+import type { PropertyPage } from "@/lib/inventory-landing";
 import { DownloadMenu } from "@/components/catalog/download-menu";
 import { googleMapsRouteUrl } from "@/lib/google-maps-location";
 import { isCoordinateKey, propertySpecs as readPropertySpecs } from "@/lib/catalog/property-specs";
@@ -59,6 +61,7 @@ function code(product: InventoryProduct) {
 
 export function InventoryInspector({
   product,
+  webPage,
   open,
   onClose,
   onEdit,
@@ -74,6 +77,8 @@ export function InventoryInspector({
   error,
 }: {
   product: InventoryProduct | null;
+  /** Su página pública; solo las propiedades la llevan. */
+  webPage?: PropertyPage | null;
   open: boolean;
   onClose: () => void;
   onEdit: () => void;
@@ -251,7 +256,7 @@ export function InventoryInspector({
                 }}
               />
             ) : <Detail label="Comisión" value={money(commissionAmount, currency)} />)}
-            {isAdmin && <InlineField label="Sitio web" kind="url" value={product.websiteUrl ?? ""} limit={1024} onSave={text("websiteUrl")} />}
+            {(isProperty || isAdmin) && <PropertyWebsite written={product.websiteUrl} page={webPage} onSave={isAdmin ? text("websiteUrl") : undefined} />}
             {isProperty
               ? isAdmin ? <InlineField label="Propietario" value={owner === "—" ? "" : owner} limit={500} onSave={saveCharacteristic(ownerKey)} /> : null
               : <Detail label="Código" value={code(product)} />}

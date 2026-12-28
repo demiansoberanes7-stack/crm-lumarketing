@@ -60,7 +60,7 @@ import { DownloadMenu } from "@/components/catalog/download-menu";
 import { FlyerDialog } from "@/components/catalog/flyer-dialog";
 import { useOpenParam } from "@/lib/use-open-param";
 import { ShareInventory } from "@/components/catalog/share-inventory";
-import type { InventoryLanding, MyLanding } from "@/lib/inventory-landing";
+import type { InventoryLanding, MyLanding, PropertyPage } from "@/lib/inventory-landing";
 import { PropertySubmissions } from "./property-submissions";
 import { LocationPicker, type PropertyLocation } from "@/components/catalog/location-picker";
 
@@ -86,6 +86,8 @@ interface Product {
   primaryImage: ProductImageDto | null;
   /** Galería completa de la ficha, en el orden definido por el negocio. */
   images: ProductImageDto[];
+  /** Página pública de la propiedad; null en productos. */
+  webPage?: PropertyPage | null;
   /** null = sin receta de costos; NO es «cuesta 0». */
   costSummary: { totalCostCents: number; lineCount: number } | null;
 }
@@ -1311,6 +1313,8 @@ export function CatalogClient({
       <InventoryInspector
         key={selectedProduct?.id ?? "none"}
         product={selectedProduct}
+        // De la lista y no de la copia abierta: cambia con el asesor y el estatus.
+        webPage={products.find((item) => item.id === selectedProduct?.id)?.webPage}
         open={Boolean(selectedProduct)}
         onClose={() => setSelectedProduct(null)}
         onEdit={() => { if (selectedProduct) editProduct(selectedProduct); }}

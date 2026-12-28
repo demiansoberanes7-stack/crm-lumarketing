@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RotateCcw, Star, Trash2 } from "lucide-react";
 import { FlyerEditorShell, FlyerField, request, useFlyerActions } from "@/components/catalog/flyer-editor-shell";
+import { FlyerLayoutPicker } from "@/components/catalog/flyer-layout-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -219,6 +220,8 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
                 </select></div>
             </section>
 
+            <FlyerLayoutPicker art={arts[selected]!} photoUrl={photoUrl} disabled={busy} onChange={(layout) => setEdit("layout", layout)} />
+
             <section className="space-y-3">
               <h3 className={heading}>Plantilla</h3>
               <div className="space-y-1"><Label htmlFor="flyer-template" className="text-xs">Plantilla aplicada{styleEdited ? " (con cambios)" : ""}</Label>
@@ -251,7 +254,7 @@ function FlyerEditor({ product, availableProducts, onClose }: { product: FlyerPr
                   {current.doc.values.qrMode === "portal" && !current.doc.portalUrl && <p className="text-xs text-muted-foreground">Este asesor no tiene su página activa; el QR abrirá su WhatsApp.</p>}</div>
                 {current.doc.values.qrMode === "link" && <div className="col-span-full">{field({ key: "qrl", label: "Enlace del QR", placeholder: "https://…", inputMode: "url" })}</div>}
               </div>
-              <p className="text-xs text-muted-foreground">La plantilla guarda esta sección: marca, leyenda, colores, etiqueta de precio y QR.</p>
+              <p className="text-xs text-muted-foreground">La plantilla guarda el diseño y esta sección: marca, leyenda, colores, etiqueta de precio y QR.</p>
             </section>
 
             <section className="space-y-3">
