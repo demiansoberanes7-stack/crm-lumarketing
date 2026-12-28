@@ -113,6 +113,9 @@ const prefixes = {
   marketplaceCredentials: "mlc",
   // Insights de campañas de anuncios (Meta Ads)
   campaignInsight: "cmi",
+  // Formularios de Meta (Lead Ads) y su avance reportado
+  metaFormLead: "mfl",
+  metaLeadEvent: "mle",
   // Comentarios públicos de publicaciones (canal comments)
   socialComment: "soc",
   // Inteligencia de mercado (bandera INTEL)

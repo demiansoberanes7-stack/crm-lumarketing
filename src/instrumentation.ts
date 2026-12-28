@@ -64,6 +64,8 @@ export async function register(): Promise<void> {
     await start("worker de Google Business", startGoogleBusinessWorker, "google-business");
     const { startMetaAdsWorker } = await import("./server/ads/poller");
     await start("worker de Meta Ads", startMetaAdsWorker, "anuncios");
+    const { startMetaLeadsWorker } = await import("./server/meta-leads/worker");
+    await start("formularios de Meta", startMetaLeadsWorker, "formularios-meta");
     const { startCommentsWorker } = await import("./server/comments/poller");
     await start("worker de comentarios", startCommentsWorker, "comentarios");
     const { startMercadoLibreWorker } = await import("./server/mercado-libre/poller");

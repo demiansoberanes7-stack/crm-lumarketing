@@ -6,6 +6,7 @@ import { scoped } from "@/lib/db/tenant";
 import { syncContactType } from "@/server/leads/contact-type";
 import type { LossReason, StageChangeSource, StageKind } from "@/lib/types";
 import { reportStageChange } from "@/server/attribution/conversions";
+import { reportFormLeadStage } from "@/server/meta-leads/events";
 import { publishWebhook } from "@/server/webhooks/dispatcher";
 import { ensurePipelineSchema } from "./pipeline-schema";
 
@@ -257,6 +258,16 @@ export async function moveLeadToStage(input: MoveInput): Promise<MoveResult> {
       contactId: result.lead.contactId,
       toStageId: result.lead.stageId,
       toStageKind,
+    });
+  }
+
+  // 026 — Si el prospecto llegó por un formulario de Meta, su avance queda en la
+  // cola que se le reporta a Meta. Solo escribe en la base; el envío va aparte.
+  if (result.ok && result.changed && !movingArchivedLead) {
+    await reportFormLeadStage({
+      organizationId: input.organizationId,
+      contactId: result.lead.contactId,
+      toStageId: result.lead.stageId,
     });
   }
 
