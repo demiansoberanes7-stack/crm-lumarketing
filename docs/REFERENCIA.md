@@ -5,10 +5,10 @@
 
 | Qué | Cuántas |
 | --- | --- |
-| Pantallas | 99 |
-| Direcciones de API | 373 |
-| Tablas declaradas en `schema.ts` | 185 |
-| Migraciones registradas | 177 (última: `0186_reminders`, `when` 1798700000043) |
+| Pantallas | 100 |
+| Direcciones de API | 377 |
+| Tablas declaradas en `schema.ts` | 187 |
+| Migraciones registradas | 178 (última: `0187_project_share`, `when` 1798700000044) |
 | Procesos de fondo | 22 |
 | Variables de entorno | 87 |
 
@@ -20,6 +20,7 @@
 | `/[advisorSlug]` | `src/app/[advisorSlug]/page.tsx` |
 | `/agent` | `src/app/(app)/agent/page.tsx` |
 | `/automations` | `src/app/(app)/automations/page.tsx` |
+| `/avance/[token]` | `src/app/avance/[token]/page.tsx` |
 | `/balance` | `src/app/(app)/balance/page.tsx` |
 | `/bookings` | `src/app/(app)/bookings/page.tsx` |
 | `/branches` | `src/app/(app)/branches/page.tsx` |
@@ -253,6 +254,8 @@
 | `/api/catalog/flyer` | GET, POST, PUT | `catalog:access` |
 | `/api/catalog/flyer/templates` | POST | `catalog:access` |
 | `/api/catalog/flyer/templates/[id]` | PATCH, DELETE | `catalog:access` |
+| `/api/catalog/from-link` | POST | `catalog:access` |
+| `/api/catalog/from-link/photo` | POST | `catalog:access` |
 | `/api/catalog/images/[imageId]` | DELETE | `catalog:access` |
 | `/api/catalog/images/[imageId]/ficha` | POST | `catalog:access` |
 | `/api/catalog/import` | POST | `catalog:access` |
@@ -401,6 +404,7 @@
 | `/api/expedientes/[id]` | PATCH, DELETE | `expedientes:access` |
 | `/api/expedientes/[id]/balance` | GET, PATCH | `finances:access` |
 | `/api/expedientes/[id]/balance/gastos` | GET, POST, DELETE | `expenses:access` |
+| `/api/expedientes/[id]/balance/ingresos` | GET | `finances:access` |
 | `/api/expedientes/carpetas` | GET, POST, DELETE | `expedientes:access` |
 | `/api/expedientes/documentos` | GET, POST | `expedientes:access` |
 | `/api/expedientes/documentos/[id]` | GET, DELETE | `expedientes:access` |
@@ -540,7 +544,7 @@
 | `/api/modulo-insumos/elaboraciones` | GET, POST | Sesión |
 | `/api/modulo-insumos/elaboraciones/[id]` | PATCH | Sesión |
 | `/api/modulo-insumos/instructivos` | GET, POST | Sesión |
-| `/api/modulo-insumos/instructivos/[id]` | GET, PUT, PATCH, DELETE | Sesión |
+| `/api/modulo-insumos/instructivos/[id]` | GET, PUT, PATCH, DELETE | Administración, Sesión |
 | `/api/modulo-insumos/instructivos/[id]/duplicate` | POST | Sesión |
 | `/api/modulo-insumos/insumos/[id]` | PATCH, DELETE | Sesión |
 | `/api/modulo-insumos/proyeccion` | POST | Sesión |
@@ -627,6 +631,7 @@
 
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
+| `/api/public/avance/[token]` | POST | Propio de la ruta |
 | `/api/public/deliveries/[token]` | POST | Propio de la ruta |
 | `/api/public/inventario/[slug]/foto/[id]` | GET | Propio de la ruta |
 | `/api/public/inventario/[slug]/logo` | GET | Propio de la ruta |
@@ -967,9 +972,11 @@
 | `product_image` | `productImage` | Foto de un producto del catálogo. |
 | `project` | `project` |  |
 | `project_budget` | `projectBudget` |  |
+| `project_client_note` | `projectClientNote` | Notas y dudas que el cliente deja en la liga del avance. |
 | `project_delivery` | `projectDelivery` |  |
 | `project_item` | `projectItem` | Productos / servicios entregados en el expediente. |
 | `project_quote` | `projectQuote` | Cotizaciones vinculadas a un proyecto (tabla puente del ciclo comercial). |
+| `project_share` | `projectShare` | Liga del avance que se manda al cliente (migración 0187). |
 | `project_stage` | `projectStage` |  |
 | `project_stage_event` | `projectStageEvent` |  |
 | `project_step` | `projectStep` | Pasos del expediente. |

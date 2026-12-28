@@ -40,7 +40,7 @@ try {
   await advisor("/api/auth/sign-in/email", "POST", { email: `asesor-${run}@e2e.test`, password: PASSWORD });
 
   const { rules } = await owner.call("/api/settings/notifications/rules");
-  const NEW = ["supply.low", "supply.out", "production.created", "branch.product_out", "offer.created", "contact.customer", "contact.birthday", "email.received", "comment.created", "review.created", "contract.created", "charge.due_soon", "debt.due_soon", "rent.ending", "task.completed", "project.due_soon", "survey.answered", "team.login", "backup.failed"];
+  const NEW = ["supply.low", "supply.out", "production.created", "branch.product_out", "offer.created", "contact.customer", "contact.birthday", "email.received", "comment.created", "review.created", "contract.created", "charge.due_soon", "debt.due_soon", "rent.ending", "task.completed", "project.due_soon", "survey.answered", "project.client_note", "team.login", "backup.failed"];
   check("cada aviso nuevo trae su regla", NEW.every((type) => rules.some((rule) => rule.eventType === type)), NEW.filter((type) => !rules.some((rule) => rule.eventType === type)));
   for (const rule of rules.filter((item) => !item.active)) await owner.call(`/api/settings/notifications/rules/${rule.id}`, "PATCH", { active: true });
   // Las reglas no avisan de lo anterior a ellas: se fechan antes para no esperar.
@@ -79,6 +79,7 @@ try {
   const { projectId } = await owner.call("/api/projects", "POST", { name: "Remodelación", contactId: ana.id });
   await db`update project set status = 'en_proceso', estado = 'activo', end_date = now() + interval '1 day' where id = ${projectId}`;
   await db`insert into project_survey (project_id, organization_id, quality, timing, attention, communication, overall, answered_at) values (${projectId}, ${org}, 5, 5, 5, 5, 5, ${ago})`;
+  await db`insert into project_client_note (id, organization_id, project_id, name, body, created_at) values (${`pnote_${run}`}, ${org}, ${projectId}, ${"Clara"}, ${"Una duda"}, ${ago})`;
   await db`insert into charge (id, organization_id, contact_id, concept, total_amount, paid_amount, due_date, status) values (${`ch_${run}`}, ${org}, ${ana.id}, 'Renta', 100000, 0, now() + interval '1 day', 'pendiente')`;
   await db`insert into company_debt (id, organization_id, concept, creditor, original_amount, remaining_amount, payment_amount, start_date, next_payment_date) values (${`cd_${run}`}, ${org}, 'Camioneta', 'Banco', 100000, 90000, 10000, now()::date, now()::date + 1)`;
   await db`insert into rental_contract (id, organization_id, contact_id, tenant_name, monthly_rent, start_date, end_date) values (${`rc_${run}`}, ${org}, ${ana.id}, 'Ana Prueba', 100000, now()::date, now()::date + 10)`;
@@ -92,7 +93,7 @@ try {
     "offer.created": "Oferta nueva: Vela", "contact.customer": "Cliente nuevo: Ana Prueba", "contact.birthday": "Cumpleaños de: Ana Prueba", "email.received": "Correo nuevo: Ventas",
     "comment.created": "Comentario nuevo: Instagram", "review.created": "Reseña nueva: 2 de 5 estrellas", "contract.created": "Contrato guardado: Contrato de Ana", "charge.due_soon": "Cobro por vencer: Ana Prueba",
     "debt.due_soon": "Pago próximo: Camioneta", "rent.ending": "Renta por terminar: Ana Prueba", "task.completed": "Tarea terminada: Pintar", "project.due_soon": "Entrega próxima: Remodelación",
-    "survey.answered": "Encuesta contestada: Remodelación", "team.login": "Entró al CRM: Asesor", "backup.failed": "Falló un respaldo",
+    "survey.answered": "Encuesta contestada: Remodelación", "project.client_note": "Nota del cliente: Remodelación", "team.login": "Entró al CRM: Asesor", "backup.failed": "Falló un respaldo",
   };
   const inbox = async (call) => (await call("/api/notifications?limit=100")).notifications;
   const until = Date.now() + 170_000;

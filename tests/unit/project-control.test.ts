@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { closesCycle, controlActionSchema, hoursLabel, projectFinance, publicReplySchema, tasksProgress } from "@/lib/project-control";
+import { clientNoteSchema, closesCycle, controlActionSchema, hoursLabel, projectFinance, publicReplySchema, tasksProgress } from "@/lib/project-control";
 import { featureOn } from "@/server/features";
+import { progressToken, progressTokenMatches } from "@/server/projects/progress";
 
+vi.mock("@/lib/env", () => ({ getEnv: () => ({ BETTER_AUTH_SECRET: "secreto-de-prueba" }) }));
 afterEach(() => vi.unstubAllEnvs());
 
 describe("funciones nuevas", () => {
@@ -39,5 +41,19 @@ describe("control de proyectos", () => {
     const survey = { quality: 5, timing: 5, attention: 5, communication: 5, overall: 6 };
     expect(publicReplySchema.safeParse({ survey }).success).toBe(false);
     expect(hoursLabel(95)).toBe("1 h 35 min");
+  });
+
+  it("la liga del avance deja de servir al cambiar de versión o de proyecto", () => {
+    const token = progressToken("prj_a", 1);
+    expect(progressTokenMatches(token, "prj_a", 1)).toBe(true);
+    expect(progressTokenMatches(token, "prj_a", 2)).toBe(false);
+    expect(progressTokenMatches(token, "prj_b", 1)).toBe(false);
+    expect(progressTokenMatches("prj_a.", "prj_a", 1)).toBe(false);
+  });
+
+  it("la nota del cliente necesita nombre y texto, y nada más", () => {
+    expect(clientNoteSchema.safeParse({ name: "Clara", body: "¿Cuándo terminan?" }).success).toBe(true);
+    expect(clientNoteSchema.safeParse({ name: "Clara", body: "   " }).success).toBe(false);
+    expect(clientNoteSchema.safeParse({ name: "Clara", body: "x", projectId: "otro" }).success).toBe(false);
   });
 });

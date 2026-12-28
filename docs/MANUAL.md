@@ -144,6 +144,7 @@ suspende o reactiva.
 | Inventario del negocio | `/inventario/[negocio]` | Logo y propiedades publicadas, sin datos internos. Apagada por defecto: se enciende en Inventario → «Compartir inventario», donde también se pone el WhatsApp de contacto |
 | Publicar mi propiedad | `/inventario/[negocio]/publicar` | Formulario con hasta 10 fotos para que otras personas propongan una propiedad. Se enciende aparte. Llega como borrador y administración la aprueba o rechaza; los datos de contacto nunca salen en la página |
 | Entrega de proyecto | `/entrega/[enlace]` | El cliente acepta o pide cambios y contesta una encuesta. Necesita `proyectos` |
+| Avance de proyecto | `/avance/[enlace]` | El cliente ve el estado, el avance y las etapas de su proyecto y deja notas y dudas. La liga se crea y se desactiva en el proyecto, en «Entregas al cliente»; las tareas solo salen si se marca «Mostrar también los nombres de las tareas». Necesita `proyectos` |
 | Chat web | `/embed/webchat` | Ventana de chat para insertar en otra página |
 | Documentos legales | `/legal/terminos`, `/legal/privacidad` y `/legal/tratamiento-de-datos` | Borradores que solo ve quien opera la instancia hasta que se publican con `LEGAL_PAGES` |
 

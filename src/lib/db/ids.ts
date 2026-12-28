@@ -139,6 +139,7 @@ const prefixes = {
   projectSubtask: "psub",
   projectTimeEntry: "ptime",
   projectDelivery: "pdel",
+  projectClientNote: "pnote",
   // WordPress Connect — integraciones WordPress
   connectIntegration: "ci",
   connectApiKey: "cik",

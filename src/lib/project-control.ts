@@ -30,6 +30,9 @@ export const controlActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("budget.set"), amountCents: cents.nullable(), minutes: z.number().int().min(0).max(10_000_000).nullable(), hourlyCostCents: cents.nullable() }).strict(),
   z.object({ action: z.literal("expense.add"), description: z.string().trim().min(1).max(120), kind: z.enum(EXPENSE_KINDS), amountCents: cents.min(1) }).strict(),
   z.object({ action: z.literal("delivery.add"), title: z.string().trim().min(1).max(255), note: z.string().trim().max(2000).optional(), link: z.string().trim().max(1024).url().refine((url) => /^https?:/i.test(url), "Usa un enlace que empiece con https://").optional() }).strict(),
+  z.object({ action: z.literal("share.set"), active: z.boolean() }).strict(),
+  z.object({ action: z.literal("share.tasks"), show: z.boolean() }).strict(),
+  z.object({ action: z.literal("note.remove"), id }).strict(),
   z.object({ action: z.literal("delivery.respond"), id, status: z.enum(["aceptada", "correcciones"]), comment: z.string().trim().max(2000).optional() }).strict(),
 ]);
 export type ControlAction = z.infer<typeof controlActionSchema>;
@@ -40,6 +43,9 @@ export const publicReplySchema = z.union([
   z.object({ status: z.enum(["aceptada", "correcciones"]), name: z.string().trim().min(2).max(120), comment: z.string().trim().max(2000).optional() }).strict(),
   z.object({ survey: surveySchema }).strict(),
 ]);
+
+/** Nota o duda del cliente en la liga del avance. */
+export const clientNoteSchema = z.object({ name: z.string().trim().min(2).max(120), body: z.string().trim().min(1).max(2000) }).strict();
 
 export const hoursLabel = (minutes: number) => {
   const hours = Math.floor(minutes / 60);

@@ -1,6 +1,6 @@
 /**
  * E2E del control de proyectos: subtareas, dependencias, cronómetro, dinero,
- * entrega aceptada por el cliente sin cuenta y su encuesta.
+ * entrega aceptada por el cliente sin cuenta, su encuesta y la liga del avance con notas.
  *
  * Necesita una base local, DATABASE_URL, ALLOW_SIGNUP=true y FUNCIONES_NUEVAS=todas.
  */
@@ -161,6 +161,54 @@ try {
   const token = path.split("/").at(-1);
   check("no se contesta dos veces", (await post(token, { status: "correcciones", name: "Otra", comment: "x" })) === 409);
   check("un enlace alterado no sirve", (await post(`${token.slice(0, -1)}${token.endsWith("A") ? "B" : "A"}`, { status: "aceptada", name: "Otra" })) === 404);
+
+  console.log("== Liga del avance ==");
+  const share = page.locator("[data-project-share]");
+  await page.reload();
+  await share.getByRole("button", { name: "Crear liga del avance" }).tap();
+  await share.getByRole("link", { name: "Ver como cliente" }).waitFor();
+  const first = (await read()).share.url;
+  await control({ action: "share.set", active: true });
+  check("crearla dos veces no cambia la liga", (await read()).share.url === first);
+  await owner.must(`${api}/steps`, "POST", { label: "Arranque operativo" });
+  const progressPath = new URL(first).pathname;
+  await visit.goto(progressPath);
+  const seenByClient = await visit.locator("main").innerText();
+  check("el cliente ve proyecto, estado, avance y etapas", /Sitio web/.test(seenByClient) && /Borrador|Activo/.test(seenByClient) && /%/.test(seenByClient) && /Arranque operativo/.test(seenByClient), seenByClient);
+  check("no ve dinero, horas, equipo ni tareas", !/Hospedaje|Dominio|Aldo|\$|Programación|Diseño|Horas/.test(seenByClient), seenByClient);
+  await visit.getByRole("button", { name: "Enviar nota" }).tap();
+  check("sin nombre no se envía y dice por qué", (await visit.locator("main").getByRole("alert").innerText()).includes("Escribe tu nombre"));
+  await visit.getByLabel("Tu nombre").fill("Clara");
+  await visit.getByLabel("Tu nota o duda").fill("¿Cuándo queda lista la página de inicio?");
+  await visit.getByRole("button", { name: "Enviar nota" }).tap();
+  await visit.getByText("Recibimos tu nota").waitFor();
+  check("la página del cliente cabe en el teléfono", await visit.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  if (SHOTS) await visit.screenshot({ path: `${SHOTS}/avance-cliente.png`, fullPage: true });
+  await page.reload();
+  await page.locator("[data-client-notes]").getByText("¿Cuándo queda lista la página de inicio?").waitFor();
+  check("la nota aparece en el proyecto", (await read()).share.notes[0].name === "Clara");
+  await share.scrollIntoViewIfNeeded();
+  await shot(page, "avance-equipo");
+  await share.getByLabel(/Mostrar también los nombres de las tareas/).tap();
+  await page.waitForFunction(() => document.querySelector("[data-project-share] input[type=checkbox]")?.checked);
+  await visit.reload();
+  check("con permiso, también ve las tareas", /Programación/.test(await visit.locator("main").innerText()));
+  if (SHOTS) await visit.screenshot({ path: `${SHOTS}/avance-cliente-tareas.png`, fullPage: true });
+  const note = (target, body) => fetch(`${BASE}/api/public/avance/${target}`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify(body) }).then((res) => res.status);
+  const progress = progressPath.split("/").at(-1);
+  check("una liga alterada no sirve", (await note(`${progress.slice(0, -1)}${progress.endsWith("A") ? "B" : "A"}`, { name: "Otra", body: "x" })) === 404);
+  const [saved] = (await read()).share.notes;
+  check("un asesor no borra notas del cliente", (await control({ action: "note.remove", id: saved.id }, advisor)).status === 403);
+  await share.getByRole("button", { name: "Desactivar liga" }).tap();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Desactivar", exact: true }).tap();
+  await share.getByRole("button", { name: "Crear liga del avance" }).waitFor();
+  check("desactivada, la liga ya no abre ni recibe notas", (await visit.goto(progressPath)).status() === 404 && (await note(progress, { name: "Clara", body: "x" })) === 404);
+  await control({ action: "share.set", active: true });
+  const second = (await read()).share.url;
+  check("la liga nueva es distinta y la anterior sigue muerta", second !== first && (await visit.goto(progressPath)).status() === 404 && (await visit.goto(new URL(second).pathname)).status() === 200);
+  const burst = [];
+  for (let i = 0; i < 7; i += 1) burst.push(await note(new URL(second).pathname.split("/").at(-1), { name: "Prisa", body: `n${i}` }));
+  check("muchos envíos seguidos se frenan", burst.includes(429), burst);
   check("sin errores en la página", errors.length === 0, errors);
 } catch (error) {
   failures += 1;

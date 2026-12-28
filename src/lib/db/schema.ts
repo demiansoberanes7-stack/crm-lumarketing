@@ -5162,6 +5162,30 @@ export const projectSurvey = pgTable("project_survey", {
   answeredAt: timestamp("answered_at").notNull().defaultNow(),
 }, (t) => [index("project_survey_org_contact_idx").on(t.organizationId, t.contactId)]);
 
+/** Liga del avance que se manda al cliente (migración 0187). Cambiar `version` deja sin efecto las ligas anteriores. */
+export const projectShare = pgTable("project_share", {
+  projectId: varchar("project_id", { length: 255 }).primaryKey().references(() => project.id, { onDelete: "cascade" }),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  active: boolean("active").notNull().default(true),
+  version: integer("version").notNull().default(1),
+  showTasks: boolean("show_tasks").notNull().default(false),
+  createdBy: varchar("created_by", { length: 255 }),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** Notas y dudas que el cliente deja en la liga del avance. */
+export const projectClientNote = pgTable("project_client_note", {
+  id: varchar("id", { length: 255 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+  projectId: varchar("project_id", { length: 255 }).notNull().references(() => project.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 120 }).notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [
+  index("project_client_note_project_idx").on(t.projectId, t.createdAt.desc()),
+  index("project_client_note_org_idx").on(t.organizationId, t.createdAt),
+]);
+
 /** Consumo de IA por día (migración 0171). */
 export const aiUsage = pgTable("ai_usage", {
   organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),

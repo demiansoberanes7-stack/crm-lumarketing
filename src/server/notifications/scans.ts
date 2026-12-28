@@ -156,6 +156,12 @@ const SCANS: Partial<Record<EventType, { subject: string; ahead?: true; fromNow?
       select s.project_id as id, s.answered_at::text as anchor, jsonb_build_object('overall', s.overall) as data from project_survey s
       where s.organization_id = ${organizationId} and s.answered_at between ${at(from)} and ${at(to)} limit ${LIMIT}`,
   },
+  "project.client_note": {
+    subject: "project", fromNow: true,
+    query: ({ organizationId, from, to }) => sql`
+      select n.project_id as id, n.id as anchor, '{}'::jsonb as data from project_client_note n
+      where n.organization_id = ${organizationId} and n.created_at between ${at(from)} and ${at(to)} order by n.created_at limit ${LIMIT}`,
+  },
   "team.login": {
     subject: "member", fromNow: true,
     query: ({ organizationId, from, to }) => sql`
