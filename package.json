@@ -35,6 +35,7 @@
     "test:e2e:panel-seguridad": "node scripts/e2e-panel-seguridad.mjs",
     "test:e2e:accesos-rapidos": "node scripts/e2e-accesos-rapidos.mjs",
     "test:e2e:propiedad-link": "node scripts/e2e-propiedad-link.mjs",
+    "test:e2e:ads": "node scripts/e2e-publicaciones.mjs",
     "test:e2e:recordatorios": "node scripts/e2e-recordatorios.mjs",
     "test:e2e:registrar": "node scripts/e2e-registrar.mjs",
     "test:e2e:movil": "node scripts/e2e-movil.mjs",

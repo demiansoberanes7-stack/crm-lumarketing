@@ -94,6 +94,10 @@ export async function register(): Promise<void> {
       const { startHealthWorker } = await import("./server/client-health");
       await start("salud de clientes", startHealthWorker);
     }
+    if (featureOn("ads")) {
+      const { startSocialWorker } = await import("./server/social/worker");
+      await start("publicaciones en redes", startSocialWorker, "publicaciones");
+    }
     const { auditEnabled } = await import("./server/audit/flag");
     if (auditEnabled()) {
       const { startAuditPurge } = await import("./server/audit/record");

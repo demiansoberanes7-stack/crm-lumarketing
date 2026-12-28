@@ -37,7 +37,7 @@ const APP_PAGES = [
   "agent", "automations", "balance", "bookings", "branches", "broadcasts", "catalog", "commercial",
   "contacts", "contratos", "copiloto", "cuenta", "dashboard", "email", "expedientes", "fotos", "hojas",
   "ia-automatizacion", "inbox", "inicio", "inteligencia", "lab", "modulo-insumos", "notificaciones", "ofertas",
-  "pipeline", "projects", "prospectos", "quotes", "recordatorios", "segmentos", "settings", "suppliers", "tareas", "volantes",
+  "pipeline", "projects", "prospectos", "publicaciones", "quotes", "recordatorios", "segmentos", "settings", "suppliers", "tareas", "volantes",
 ];
 
 /** Ni se miran: sesión, conexiones en vivo, y el propio latido. */

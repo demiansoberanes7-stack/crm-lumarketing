@@ -215,6 +215,12 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
         .where(scoped(r.organizationId, organizationId, eq(r.assignedUserId, id), eq(r.active, true), isNotNull(r.pendingAt))).limit(1);
       return row?.total ? { label: `tienes ${row.total} por atender`, detail: "Se juntaron mientras el CRM no estuvo disponible.", href: "/recordatorios", contactId: null, owners: [id] } : null;
     }
+    case "social_post": {
+      const p = schema.socialPost;
+      const [row] = await db.select().from(p).where(scoped(p.organizationId, organizationId, eq(p.id, id))).limit(1);
+      const error = row?.facebookStatus === "failed" ? row.facebookError : row?.instagramStatus === "failed" ? row.instagramError : null;
+      return row && error ? { label: row.body.split("\n")[0]!.slice(0, 80) || "sin texto", detail: error, href: "/publicaciones", contactId: null, owners: people(row.createdBy) } : null;
+    }
     case "backup":
       return { label: "", href: "/settings/performance", contactId: null, owners: [], adminOnly: true };
     case "connection":
@@ -274,6 +280,7 @@ const TITLES: Record<EventType, string> = {
   "booking.soon": "Cita próxima",
   "campaign.finished": "Terminó el envío",
   "campaign.failed": "Envío con errores",
+  "post.failed": "No salió la publicación",
   "team.joined": "Se unió al equipo",
   "conversation.unanswered": "Espera respuesta",
   "conversation.handoff": "Markitos pide una persona",

@@ -55,6 +55,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "booking.soon", name: "Cita próxima", recipients: RESPONSIBLE, cooldownMinutes: 0 },
   { type: "campaign.finished", name: "Terminó un envío masivo", recipients: ADMINS, cooldownMinutes: 0 },
   { type: "campaign.failed", name: "Envío masivo con errores", recipients: ADMINS, cooldownMinutes: 0 },
+  { type: "post.failed", name: "Publicación con error", recipients: BOTH, cooldownMinutes: 0 },
   { type: "team.joined", name: "Persona nueva en el equipo", recipients: ADMINS, cooldownMinutes: 0 },
   { type: "conversation.unanswered", name: "Cliente esperando respuesta", recipients: RESPONSIBLE },
   { type: "conversation.handoff", name: "Markitos pide una persona", recipients: RESPONSIBLE },

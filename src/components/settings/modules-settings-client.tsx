@@ -10,7 +10,7 @@ import { ADVISOR_SETTINGS_MODULES, DEVICE_OPTIONS, EMPTY_NAV_PREFERENCES, ROLE_V
 import { CHANNEL_LABEL, INBOX_TABS, type Channel, type InboxTab } from "@/lib/channels";
 import { confirmAction } from "@/components/ui/confirm";
 
-export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: boolean; availableChannels: Channel[] }) {
+export function ModulesSettingsClient({ agenda, ads, availableChannels }: { agenda: boolean; ads: boolean; availableChannels: Channel[] }) {
   const router = useRouter();
   const [preferences, setPreferences] = useState<NavPreferences>(EMPTY_NAV_PREFERENCES);
   const [loaded, setLoaded] = useState(false);
@@ -197,7 +197,7 @@ export function ModulesSettingsClient({ agenda, availableChannels }: { agenda: b
             <CardContent className="divide-y">
               {section.items.map((item) => {
                 const locked = item.href === "/settings";
-                const unavailable = item.agendaOnly && !agenda;
+                const unavailable = (item.agendaOnly && !agenda) || (item.adsOnly && !ads);
                 const visible = locked || !preferences.hidden.includes(item.href);
                 const adminOnly = item.adminOnly || item.ownerOnly;
                 const visibility = locked ? "all" : adminOnly ? "admin" : preferences.roleVisibility[item.href] ?? "all";
