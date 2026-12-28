@@ -91,6 +91,8 @@ export type MessageDto = {
   /** Motivo del fallo en lenguaje llano cuando status = "failed". */
   error: string | null;
   aiGenerated: boolean;
+  /** Salió de «Programar mensaje». */
+  scheduled?: boolean;
   /** 008 — Origen del saliente (en entrantes viene 'operator' y se ignora). */
   origin: "ai" | "operator" | "manual" | "template";
   media: MessageMediaDto | null;

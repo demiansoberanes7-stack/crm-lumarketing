@@ -80,7 +80,7 @@ prospecto o cliente: esa es una regla aparte.
 | Módulo | Dirección | Qué hace |
 | --- | --- | --- |
 | Tareas | `/tareas` | Pendientes sueltos o de un proyecto, agrupados en Atrasadas, Hoy, Después y Terminadas |
-| Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ingresos y egresos (los mismos del balance general), ganancia, entrega al cliente y encuesta |
+| Proyectos | `/projects` | Procesos por pasos, con plantillas por negocio. Con `proyectos`: subtareas, horas, presupuesto, ingresos y egresos por concepto (insumos, viáticos, membresías u otro que se escriba; los mismos del balance general), ganancia, entrega al cliente y encuesta |
 | Recordatorios | `/recordatorios` | Avisos de una vez o que se repiten por horas, días, semanas o meses, en la campana y el celular |
 | Hojas de cálculo | `/hojas` | Hojas con fórmulas, plantillas, importación de Excel y CSV y exportación. Hasta 2,000 filas y 78 columnas |
 | Expedientes | `/expedientes` | Documentos de cada operación por carpetas. El balance y la utilidad solo los ve administración |

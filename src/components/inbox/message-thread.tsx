@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  CalendarClock,
   Check,
   CheckCheck,
   Clock3,
@@ -278,6 +279,14 @@ export function MessageThread({ messages }: { messages: MessageDto[] }) {
                       title="Respuesta generada por IA"
                     >
                       <Sparkles className="h-3 w-3" strokeWidth={1.7} /> IA
+                    </span>
+                  )}
+                  {m.scheduled && (
+                    <span
+                      className="inline-flex items-center gap-0.5 text-[10px] font-medium text-brand"
+                      title="Enviado con «Programar mensaje»"
+                    >
+                      <CalendarClock className="h-3 w-3" strokeWidth={1.7} /> Programado
                     </span>
                   )}
                   {m.origin === "manual" && (

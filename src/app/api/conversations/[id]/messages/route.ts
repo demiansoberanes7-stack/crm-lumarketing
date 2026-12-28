@@ -24,7 +24,7 @@ export const GET = withAuth(async (session, req: Request, ctx: Params) => {
   );
   return Response.json({
     messages: messages.map((r) =>
-      serializeMessage(r.message, r.media, r.comment)
+      serializeMessage(r.message, r.media, r.comment, r.scheduled)
     ),
   });
 });
