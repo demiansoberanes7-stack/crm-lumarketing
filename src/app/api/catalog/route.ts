@@ -32,30 +32,21 @@ export const GET = withPermission("catalog:access", async (session, req: Request
   const url = new URL(req.url);
   const limit = intParam(url, "limit", { fallback: 100, min: 1, max: 500 });
 
-  const products = await listCatalogProducts(session.organizationId, {
+  const [products, supplierRows] = await Promise.all([listCatalogProducts(session.organizationId, {
     limit,
     assignedUserId: canManageTeam(session.role) ? undefined : session.userId,
     includeUnassigned: !canManageTeam(session.role),
-  });
-  // Una sola consulta para toda la lista. Pedir la foto por producto eran 500
-  // viajes al servidor en un catálogo grande, por pantalla.
-  const images = await primaryImagesByProducts(
-    session.organizationId,
-    products.map((p) => p.id)
-  );
-  // Idem con el costo: una consulta para toda la lista, no 500. Si la lectura
-  // falla, falla la rejilla entera — «sin receta» (`null`) es un estado real,
-  // un error disfrazado de catálogo vacío no.
-  const costs = await costSummariesByProducts(
-    session.organizationId,
-    canManageTeam(session.role) ? products.map((p) => p.id) : []
-  );
-  const imagesByProduct = await galleryByProducts(
-    session.organizationId,
-    products.map((p) => p.id)
-  );
-  const supplierRows = await getDb().select({ id: schema.supplier.id, name: schema.supplier.name, tradeName: schema.supplier.tradeName })
-    .from(schema.supplier).where(scoped(schema.supplier.organizationId, session.organizationId));
+  }), getDb().select({ id: schema.supplier.id, name: schema.supplier.name, tradeName: schema.supplier.tradeName })
+    .from(schema.supplier).where(scoped(schema.supplier.organizationId, session.organizationId))]);
+  // Una consulta por dato para toda la lista, no una por producto, y las tres a
+  // la vez. Si falla el costo, falla la rejilla entera: «sin receta» (`null`) es
+  // un estado real, un error disfrazado de catálogo vacío no.
+  const ids = products.map((p) => p.id);
+  const [images, costs, imagesByProduct] = await Promise.all([
+    primaryImagesByProducts(session.organizationId, ids),
+    costSummariesByProducts(session.organizationId, canManageTeam(session.role) ? ids : []),
+    galleryByProducts(session.organizationId, ids),
+  ]);
   const supplierNames = new Map(supplierRows.map((supplier) => [supplier.id, supplier.tradeName || supplier.name]));
 
   return Response.json({

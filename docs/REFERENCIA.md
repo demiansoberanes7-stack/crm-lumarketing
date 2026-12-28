@@ -6,11 +6,11 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 98 |
-| Direcciones de API | 365 |
-| Tablas declaradas en `schema.ts` | 179 |
-| Migraciones registradas | 169 (última: `0178_saas`, `when` 1798700000035) |
-| Procesos de fondo | 21 |
-| Variables de entorno | 90 |
+| Direcciones de API | 369 |
+| Tablas declaradas en `schema.ts` | 183 |
+| Migraciones registradas | 174 (última: `0183_message_alert_push`, `when` 1798700000040) |
+| Procesos de fondo | 22 |
+| Variables de entorno | 87 |
 
 ## Pantallas
 
@@ -256,6 +256,7 @@
 | `/api/catalog/images/[imageId]/ficha` | POST | `catalog:access` |
 | `/api/catalog/import` | POST | `catalog:access` |
 | `/api/catalog/landing` | PATCH | Administración |
+| `/api/catalog/landing/mio` | PATCH | Sesión |
 | `/api/catalog/location-from-map-url` | POST | `catalog:access` |
 | `/api/catalog/public/[org]/[slug]` | GET | Propio de la ruta |
 | `/api/catalog/public/[org]/[slug]/lead` | POST | Propio de la ruta |
@@ -349,6 +350,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/dashboard` | GET | Sesión |
+| `/api/dashboard/catalogo` | GET | Sesión |
 | `/api/dashboard/errors` | GET | Administración |
 | `/api/dashboard/ops` | GET | Sesión |
 
@@ -565,12 +567,6 @@
 | `/api/ofertas/[id]/events` | POST | Sesión; el asesor, solo lo suyo |
 | `/api/ofertas/[id]/pdf` | GET | Sesión; el asesor, solo lo suyo |
 
-### /api/photo-ai
-
-| Dirección | Métodos | Acceso |
-| --- | --- | --- |
-| `/api/photo-ai` | POST | Sesión |
-
 ### /api/pipeline
 
 | Dirección | Métodos | Acceso |
@@ -631,7 +627,9 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/public/deliveries/[token]` | POST | Propio de la ruta |
+| `/api/public/inventario/[slug]/logo` | GET | Propio de la ruta |
 | `/api/public/inventario/[slug]/propiedades` | POST | Propio de la ruta |
+| `/api/public/inventario/[slug]/visita` | POST | Propio de la ruta |
 
 ### /api/quotes
 
@@ -732,6 +730,7 @@
 | `/api/settings/mercado-libre` | GET, PUT, DELETE | Propietario |
 | `/api/settings/messenger` | GET, PUT, DELETE | Propietario |
 | `/api/settings/messenger/webhook` | GET, POST | Propietario |
+| `/api/settings/meta-leads` | GET, POST, PUT, DELETE | Propietario |
 | `/api/settings/modules` | GET, PATCH | Propietario |
 | `/api/settings/notifications/devices` | GET | Administración |
 | `/api/settings/notifications/devices/[id]` | DELETE | Administración |
@@ -921,6 +920,8 @@
 | `intel_video` | `intelVideo` | Videos coincidentes capturados por ingest (muestra cruda del snapshot). |
 | `invitation` | `invitation` |  |
 | `kb_entry` | `kbEntry` |  |
+| `landing_advisor` | `landingAdvisor` | Enlace del catálogo web de cada persona del equipo, y el WhatsApp que abre. |
+| `landing_stat` | `landingStat` | Visitas del catálogo web sumadas por día. |
 | `landing_theme` | `landingTheme` | Temas de landing versionados por organización (CSS + slots, sin JS propio). |
 | `lead` | `lead` |  |
 | `lead_stage_event` | `leadStageEvent` |  |
@@ -936,6 +937,8 @@
 | `message` | `message` |  |
 | `messenger_credentials` | `messengerCredentials` |  |
 | `meta_credentials` | `metaCredentials` |  |
+| `meta_form_lead` | `metaFormLead` | Un envío de un formulario instantáneo de Meta. |
+| `meta_lead_event` | `metaLeadEvent` | Avance de un prospecto que se le reporta a Meta. |
 | `notification` | `notification` | Aviso de una persona. |
 | `notification_delivery` | `notificationDelivery` | Cola e historial de envíos, uno por canal. |
 | `notification_group` | `notificationGroup` |  |
@@ -1015,6 +1018,7 @@ Arrancan con la aplicación desde `src/instrumentation.ts`.
 - worker de campañas
 - worker de Google Business
 - worker de Meta Ads
+- formularios de Meta
 - worker de comentarios
 - worker de Mercado Libre
 - worker de correo
@@ -1101,9 +1105,6 @@ La guía de cada una está en `.env.example`. Los valores reales nunca se escrib
 | `OPENROUTER_JUDGE_MODEL` | No |
 | `OPENROUTER_MODEL` | No |
 | `OSV_BASE_URL` | No |
-| `PHOTO_AI_API_KEY` | No |
-| `PHOTO_AI_MODEL` | No |
-| `PHOTO_AI_RETENTION_MINUTES` | No |
 | `POSTGRES_PASSWORD` | No |
 | `PRODUCT_IMAGE_MAX_BYTES_MB` | No |
 | `PRODUCT_IMAGE_MAX_PER_PRODUCT` | No |

@@ -1,14 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, FileText, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StepFields } from "./step-fields";
 import { PdfActions } from "@/components/pdf-actions";
 import { taskRequest } from "@/components/tasks/api";
-import { cn } from "@/lib/utils";
 import {
   GENERAL_STEP,
   PROJECT_STATUS_BADGE,
@@ -291,7 +290,7 @@ export function ProjectWizard({
         </Button>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] text-muted-foreground">
-            {project.code} · {typeLabel}
+            {project.code} · {typeLabel}{isSummary ? "" : ` · Paso ${current + 1} de ${steps.length}`}
           </p>
           <h3 className="truncate text-sm font-bold">{project.name}</h3>
         </div>
@@ -312,43 +311,6 @@ export function ProjectWizard({
           <span className="text-xs font-medium tabular-nums text-muted-foreground">{avance}%</span>
         </div>
       </header>
-
-      {/* Stepper */}
-      <nav className="overflow-x-auto border-b px-3 py-3 sm:px-6" aria-label="Pasos del proyecto">
-        <ol className="flex min-w-max items-center gap-1.5">
-          {steps.map((s, i) => {
-            const active = i === current;
-            const done = s.status === "completado";
-            return (
-              <li key={s.key}>
-                <button
-                  type="button"
-                  aria-current={active ? "step" : undefined}
-                  onClick={() => goTo(i)}
-                  className={cn(
-                    "flex items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                    active
-                      ? "border-brand bg-primary/10 text-foreground"
-                      : done
-                        ? "border-border text-success-text hover:bg-accent"
-                        : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex h-4 w-4 items-center justify-center rounded-full border text-[10px]",
-                      done ? "border-success-text bg-success-tint" : active ? "border-brand" : "border-border-strong"
-                    )}
-                  >
-                    {done ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : i + 1}
-                  </span>
-                  {s.label}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
 
       {/* Contenido */}
       <div className="flex-1 overflow-y-auto px-3 py-5 sm:px-6">

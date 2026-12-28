@@ -5,6 +5,7 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { serializeServiceCost } from "@/server/commercial/serialize";
+import { productError } from "@/server/party";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,8 @@ export const POST = withAuth(async (session, req: Request) => {
   if (session.role !== "owner" && session.role !== "admin") return apiError(403, "forbidden", "Sólo administración puede configurar servicios");
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
+  const invalid = await productError(session, body.data.catalogProductId);
+  if (invalid) return invalid;
 
   const db = getDb();
   const id = newId("serviceCost");

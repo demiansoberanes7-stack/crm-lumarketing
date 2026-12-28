@@ -2,6 +2,7 @@ import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import { createModuloInsumo, listModuloInsumos } from "@/server/modulo-insumos/service";
 import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
+import { notifySoon } from "@/server/notifications/events";
 import { ensureModuloInsumosSchema } from "@/server/modulo-insumos/schema";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,8 @@ export const POST = withAuth(async (session, request: Request) => {
       userId: session.userId,
       ...body.data,
     });
+    notifySoon(session.organizationId, "supply.low");
+    notifySoon(session.organizationId, "supply.out");
     return Response.json({ ok: true, insumo }, { status: 201 });
   } catch (error) {
     return moduloInsumosErrorResponse(error);

@@ -27,6 +27,7 @@ import { LoadError } from "@/components/load-error";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { AddButton } from "@/components/ui/add-button";
 import { useIsPhone } from "@/components/use-is-phone";
+import { useProgressive } from "@/components/ui/progressive-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -58,7 +59,7 @@ import { patchRecord } from "@/components/ui/inline-field";
 import { DownloadMenu } from "@/components/catalog/download-menu";
 import { FlyerDialog } from "@/components/catalog/flyer-dialog";
 import { ShareInventory } from "@/components/catalog/share-inventory";
-import type { InventoryLanding } from "@/lib/inventory-landing";
+import type { InventoryLanding, MyLanding } from "@/lib/inventory-landing";
 import { PropertySubmissions } from "./property-submissions";
 import { LocationPicker, type PropertyLocation } from "@/components/catalog/location-picker";
 
@@ -573,8 +574,10 @@ export function CatalogClient({
   role = "member",
   landing,
   photos = false,
+  mine = null,
 }: {
   photos?: boolean;
+  mine?: MyLanding | null;
   compact?: boolean;
   onClose?: () => void;
   inventoryMode?: InventoryMode;
@@ -659,7 +662,7 @@ export function CatalogClient({
   const [statusError, setStatusError] = useState("");
 
   const refetch = useCallback(async () => {
-    const res = await fetch("/api/catalog").catch(() => null);
+    const res = await fetch("/api/catalog?limit=500").catch(() => null);
     if (!res?.ok) {
       setListFailed(true);
       setListFailureDetail(await clientApiFailure(res, "/api/catalog"));
@@ -933,6 +936,7 @@ export function CatalogClient({
     if (max !== null && product.price > max) return false;
     return true;
   });
+  const cards = useProgressive(filtered, 24);
 
   const propertyProducts = scopedProducts.filter((product) => product.tipo === "inmueble");
   const productProducts = scopedProducts.filter((product) => product.tipo === "producto");
@@ -1006,7 +1010,7 @@ export function CatalogClient({
                 Limpiar fotos
               </Link>
             )}
-            {!compact && landing && <ShareInventory landing={landing} canManage={isAdmin} properties={showProperties} />}
+            {!compact && landing && <ShareInventory landing={landing} mine={mine} canManage={isAdmin} properties={showProperties} />}
             <Button size="sm" variant="outline" className={compact ? undefined : "max-md:hidden"} onClick={() => { window.location.href = "/api/catalog/export"; }}>
               <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
               {compact ? "Exportar" : "Ficha resumen"}
@@ -1169,7 +1173,7 @@ export function CatalogClient({
           </div>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((p) => (
+            {cards.visible.map((p) => (
               <li
                 key={p.id}
                 role="button"
@@ -1296,6 +1300,7 @@ export function CatalogClient({
                 </div>
               </li>
             ))}
+            {cards.more && <li aria-hidden>{cards.more}</li>}
           </ul>
         )}
       </div>
@@ -1345,41 +1350,14 @@ export function CatalogClient({
             <div className="form-dialog-header">
               <div>
                 <h3 className="form-dialog-title">{editingId ? `Editar ${form.tipo === "producto" ? "producto" : "propiedad"}` : `Agregar ${form.tipo === "producto" ? "producto" : "propiedad"}`}</h3>
-                <p className="text-xs text-muted-foreground">{form.tipo === "producto" ? "Registra el precio, las existencias y los costos para calcular el margen." : "Completa la ficha inmobiliaria por pasos."}</p>
+                <p className="text-xs text-muted-foreground">Paso {FORM_STEPS.findIndex((step) => step.id === formStep) + 1} de {FORM_STEPS.length} · {FORM_STEPS.find((step) => step.id === formStep)!.label}</p>
               </div>
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Cerrar" disabled={saving} onClick={dismissNew}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
 
-            <div className="form-dialog-tabs" role="tablist" aria-label="Secciones de la ficha">
-              {FORM_STEPS.map((step, index) => {
-                const active = formStep === step.id;
-                return (
-                  <button
-                    key={step.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setFormStep(step.id)}
-                      className="form-dialog-tab"
-                  >
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                        active ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
-                      }`}
-                    >
-                      {index + 1}
-                    </span>
-                    <span className={`min-w-0 text-left text-sm leading-tight ${active ? "font-semibold" : ""}`}>
-                      {step.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="form-dialog-scroll">
+            <div key={formStep} className="form-dialog-scroll">
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-6">
                 {formStep === "esencial" && (

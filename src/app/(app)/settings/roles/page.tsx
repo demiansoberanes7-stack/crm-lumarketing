@@ -5,6 +5,7 @@ import { TeamClient } from "@/components/settings/team-client";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { canManageTeam } from "@/lib/auth/team-roles";
 import { isInstanceOwner } from "@/server/auth/on-signup";
+import { featureOn } from "@/server/features";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,8 @@ export default async function RolesSettingsPage() {
       <TeamClient />
       {canProvision ? (
         <>
-          <ClientBusinessesCard />
+          {/* Con el Panel SaaS, los negocios se crean y administran allá. */}
+          {!featureOn("saas") && <ClientBusinessesCard />}
           <Link href="/settings/performance" className="inline-flex rounded-lg border px-4 py-2 text-sm font-medium hover:bg-accent">
             Abrir panel de rendimiento y recursos
           </Link>

@@ -4,6 +4,7 @@ import { apiError, parseBody, withAuth } from "@/lib/api";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { serializeServiceCost } from "@/server/commercial/serialize";
+import { productError } from "@/server/party";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,8 @@ export const PATCH = withAuth(async (session, req: Request, ctx: Params) => {
   if (session.role !== "owner" && session.role !== "admin") return apiError(403, "forbidden", "Sólo administración puede configurar servicios");
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
+  const invalid = await productError(session, body.data.catalogProductId);
+  if (invalid) return invalid;
 
   const cost = await getCost(session.organizationId, id);
   if (!cost) return apiError(404, "not_found", "Costo no encontrado");

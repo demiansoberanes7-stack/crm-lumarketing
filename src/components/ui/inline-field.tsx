@@ -26,7 +26,7 @@ export async function patchRecord(url: string, body: Record<string, unknown>): P
 }
 
 const VALUE = "block w-full min-w-0 rounded-md py-1 text-left text-sm max-md:text-base";
-const UNDERLINE = "md:underline decoration-border-strong decoration-dotted underline-offset-4";
+const UNDERLINE = "underline decoration-border-strong decoration-dotted underline-offset-4";
 /** En el teléfono, todo el renglón se toca con el pulgar. */
 const EDITABLE = "cursor-pointer max-md:min-h-11 hover:bg-accent active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 

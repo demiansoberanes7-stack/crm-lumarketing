@@ -2,6 +2,7 @@ import { z } from "zod";
 import { parseBody, withAuth } from "@/lib/api";
 import { deleteModuloInsumo, updateModuloInsumo } from "@/server/modulo-insumos/service";
 import { moduloInsumosErrorResponse } from "@/server/modulo-insumos/http";
+import { notifySoon } from "@/server/notifications/events";
 import { ensureModuloInsumosSchema } from "@/server/modulo-insumos/schema";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,8 @@ export const PATCH = withAuth(async (session, request: Request, { params }: Para
     const insumo = await updateModuloInsumo({
       organizationId: session.organizationId, materialId: id, userId: session.userId, ...body.data,
     });
+    notifySoon(session.organizationId, "supply.low");
+    notifySoon(session.organizationId, "supply.out");
     return Response.json({ ok: true, insumo });
   } catch (error) {
     return moduloInsumosErrorResponse(error);

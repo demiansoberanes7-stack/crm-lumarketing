@@ -69,6 +69,8 @@ export const requireSession = cache(async (): Promise<SessionContext> => {
     unverifiedSessionToken()
       .then((token) => (token ? resolveMembershipBySessionToken(token) : null))
       .catch(() => null),
+    // Deja lista la lista de negocios suspendidos sin costar otro viaje después.
+    isSuspended(""),
   ]);
   if (!session) throw new UnauthorizedError();
   // La sesión puede crearse antes de que la membresía exista (registro

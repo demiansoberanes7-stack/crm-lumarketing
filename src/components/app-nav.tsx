@@ -118,6 +118,9 @@ function avatarOption(value: string | null | undefined) {
 const VERSION_CLASS =
   "mt-2 hidden text-center font-mono text-[10px] tracking-[0.06em] text-text-2 lg:block";
 
+/** Se tocó en el menú el módulo que ya está abierto: vuelve a su pantalla principal. */
+export const MODULE_HOME = "crm:inicio-del-modulo";
+
 export function AppNav({
   branding,
   businessLogoUrl,
@@ -470,7 +473,7 @@ export function AppNav({
             <div
               role="menu"
               aria-label="Elegir avatar"
-              className="absolute bottom-full left-0 z-50 mb-2 w-60 rounded-xl border bg-popover p-3 shadow-pop"
+              className={cn("absolute inset-x-0 bottom-full z-50 mb-2 rounded-xl border bg-popover p-3 shadow-pop", collapsed && "lg:right-auto lg:w-60")}
             >
               <p className="text-[11px] font-semibold uppercase tracking-wide text-text-3">Tu avatar</p>
               <div className="mt-2 grid grid-cols-5 gap-1.5">
@@ -502,7 +505,7 @@ export function AppNav({
                 type="button"
                 disabled={savingAvatar !== null}
                 onClick={() => void chooseAvatar(null)}
-                className="mt-2 w-full rounded-lg border border-border px-2 py-1.5 text-xs font-semibold text-text-2 hover:bg-accent disabled:opacity-60"
+                className="mt-2 min-h-11 w-full rounded-lg border border-border px-2 py-1.5 text-sm font-semibold lg:min-h-0 lg:text-xs text-text-2 hover:bg-accent disabled:opacity-60"
               >
                 {savingAvatar === "reset" ? "Guardando…" : "Usar iniciales"}
               </button>
@@ -514,14 +517,14 @@ export function AppNav({
               <Link
                 href="/settings"
                 onClick={() => setPickerOpen(false)}
-                className="mt-2 block w-full rounded-lg border border-border px-2 py-1.5 text-center text-xs font-semibold hover:bg-accent"
+                className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-border px-2 py-1.5 text-sm font-semibold lg:min-h-0 lg:text-xs hover:bg-accent"
               >
                 Ajustes
               </Link>
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="mt-2 w-full rounded-lg border border-border px-2 py-1.5 text-xs font-semibold hover:bg-accent"
+                className="mt-2 min-h-11 w-full rounded-lg border border-border px-2 py-1.5 text-sm font-semibold lg:min-h-0 lg:text-xs hover:bg-accent"
               >
                 Cerrar sesión
               </button>
@@ -589,6 +592,7 @@ function NavRow({
   return (
     <Link
       href={item.href}
+      onClick={() => { if (pathname === item.href) window.dispatchEvent(new Event(MODULE_HOME)); }}
       className={navItemClass(active, collapsed, pillReady)}
       aria-label={item.label}
       aria-current={active ? "page" : undefined}
