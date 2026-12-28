@@ -127,6 +127,31 @@ export function weekdayKeyOf(dayISODate: string, tz: string): WeekdayKey | null 
   return key ?? null;
 }
 
+/** «2026-12-26» (o un ISO más largo) → la fecha, solo si existe en el calendario. */
+export function parseDay(value: unknown): string | null {
+  const day = typeof value === "string" ? /^\d{4}-\d{2}-\d{2}(?=$|T)/.exec(value.trim())?.[0] : undefined;
+  if (!day) return null;
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day ? day : null;
+}
+
+/**
+ * «15:00», «9:30» o «3 pm» → "HH:mm". Un «3» suelto no se adivina: podría ser
+ * de la mañana o de la tarde.
+ */
+export function parseClock(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?\s*m\.?)?$/i.exec(value.trim());
+  if (!match || (!match[2] && !match[3])) return null;
+  let hour = Number(match[1]);
+  if (match[3]) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (match[3].toLowerCase() === "p" ? 12 : 0);
+  }
+  const clock = `${String(hour).padStart(2, "0")}:${match[2] ?? "00"}`;
+  return HHMM.test(clock) ? clock : null;
+}
+
 /** Fechas ISO (YYYY-MM-DD) de cada día del rango [from, to] inclusive. */
 export function eachDateInRange(fromISO: string, toISO: string): string[] {
   const out: string[] = [];

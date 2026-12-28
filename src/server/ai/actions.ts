@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseClock, parseDay } from "@/lib/time/slots";
 
 /**
  * Acción tipada del agente: exactamente UNA por turno (FR-021).
@@ -71,19 +72,28 @@ const baseActions = [
  * la bandera encendida: donde no hay agenda, el modelo ni siquiera puede
  * nombrarlas.
  *
- * `reply` es una introducción opcional, NO la lista de horarios: los horarios
- * los pega el motor con las etiquetas reales. Y `startUtc` tiene que ser
- * exactamente uno de los que el sistema ofreció — si no, el motor lo rechaza y
- * se re-ofrece.
+ * `date` y `time` son hora de pared del negocio: el modelo entiende «mañana a
+ * las 3» y el motor calcula el instante. `reply` es una introducción opcional,
+ * NO la lista de horarios. Solo se reserva lo que el sistema ofreció antes.
+ *
+ * Al ofrecer, un dato ilegible se ignora (se ofrece algo más general); al
+ * reservar se rechaza, para que el modelo lo corrija.
  */
 const agendaActions = [
   z.object({
     action: z.literal("offer_slots"),
+    date: z.unknown().transform((value) => parseDay(value) ?? undefined).optional(),
+    time: z.unknown().transform((value) => parseClock(value) ?? undefined).optional(),
     reply: z.string().optional(),
   }),
   z.object({
     action: z.literal("book_slot"),
-    startUtc: z.string().min(1),
+    date: z.unknown().transform((value) => parseDay(value)).pipe(z.string("usa YYYY-MM-DD")),
+    time: z.unknown().transform((value) => parseClock(value)).pipe(z.string("usa HH:mm de 24 horas")),
+    /** Motivo de la cita («Visita a la casa Villa del Sol»): es su título en el calendario. */
+    title: z.string().trim().transform((value) => value.slice(0, 200)).nullish().catch(null),
+    /** Mover la cita que el cliente ya tiene en vez de crear otra. */
+    reschedule: z.boolean().nullish().catch(null),
     reply: z.string().optional(),
   }),
 ] as const;

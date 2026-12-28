@@ -57,7 +57,7 @@ export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = {
   slotMinutes: 30,
   bufferMinutes: 0,
   minNoticeHours: 2,
-  maxDaysAhead: 7,
+  maxDaysAhead: 365,
   timezone: DEFAULT_TIMEZONE,
   connector: DEFAULT_CONNECTOR,
   meetingLink: null,
@@ -67,7 +67,7 @@ export const LIMITS = {
   slotMinutes: { min: 10, max: 240 },
   bufferMinutes: { min: 0, max: 120 },
   minNoticeHours: { min: 0, max: 72 },
-  maxDaysAhead: { min: 1, max: 60 },
+  maxDaysAhead: { min: 1, max: 365 },
 } as const;
 
 type SettingsRow = typeof schema.calendarSettings.$inferSelect;
