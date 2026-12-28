@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { isHumanAgentWindowOpen, isWindowOpenFor, windowRemainingMsFor } from "@/server/inbox/window";
@@ -6,6 +6,7 @@ import { capabilitiesFor } from "@/server/channels/capabilities";
 import { disabledChannelsFor } from "@/server/ai/channel-policy";
 import { commentGroupKey, foldCommentThreads, parseCommentIdentity } from "@/lib/comment-thread";
 import type { Channel } from "@/lib/channels";
+import { isPersonalSend } from "@/lib/scheduled-send";
 import type { ConversationCountsDto, ConversationDto } from "@/lib/types";
 import { digitsOnly, normalizeText } from "@/lib/search";
 import { unaccented } from "@/server/name-search";
@@ -466,7 +467,7 @@ export async function listMessages(
   // este camino separado evita que un desfase de la migración opcional de
   // comentarios rompa WhatsApp, Messenger o cualquier otro hilo.
   if (!groupIds) {
-    const rows = await db
+    const query = db
       .select({ message: schema.message, media: schema.mediaAsset })
       .from(schema.message)
       .leftJoin(
@@ -474,11 +475,24 @@ export async function listMessages(
         eq(schema.message.mediaAssetId, schema.mediaAsset.id)
       )
       .where(messageWhere)
-      .orderBy(schema.message.createdAt);
-    return rows.map((row) => ({ ...row, comment: null }));
+      // Manda la hora que se enseña en la burbuja, no la de llegada: un
+      // mensaje que Meta entregó tarde quedaba debajo de uno posterior.
+      .orderBy(
+        sql`coalesce(${schema.message.waTimestamp}, ${schema.message.createdAt})`,
+        schema.message.createdAt
+      );
+    const [rows, scheduled] = await Promise.all([
+      query,
+      scheduledMessageIds(organizationId, conversationId),
+    ]);
+    return rows.map((row) => ({
+      ...row,
+      comment: null,
+      scheduled: scheduled.has(row.message.id),
+    }));
   }
 
-  return db
+  const rows = await db
     .select({
       message: schema.message,
       media: schema.mediaAsset,
@@ -510,6 +524,37 @@ export async function listMessages(
     // En comentarios manda la hora del comentario, no la de ingesta: un sync
     // tardío inserta varios a la vez y `created_at` los desordenaría.
     .orderBy(sql`coalesce(${schema.message.waTimestamp}, ${schema.message.createdAt})`);
+  return rows.map((row) => ({ ...row, scheduled: false }));
+}
+
+/** Mensajes del chat que salieron de «Programar mensaje», no de una campaña. */
+async function scheduledMessageIds(
+  organizationId: string,
+  conversationId: string
+): Promise<Set<string>> {
+  const rows = await getDb()
+    .select({
+      messageId: schema.broadcastRecipient.messageId,
+      filters: schema.broadcastCampaign.filters,
+    })
+    .from(schema.broadcastRecipient)
+    .innerJoin(
+      schema.broadcastCampaign,
+      eq(schema.broadcastCampaign.id, schema.broadcastRecipient.campaignId)
+    )
+    .where(
+      scoped(
+        schema.broadcastRecipient.organizationId,
+        organizationId,
+        eq(schema.broadcastRecipient.conversationId, conversationId),
+        isNotNull(schema.broadcastRecipient.messageId)
+      )
+    );
+  return new Set(
+    rows.flatMap((row) =>
+      row.messageId && isPersonalSend(row.filters) ? [row.messageId] : []
+    )
+  );
 }
 
 /**

@@ -43,10 +43,10 @@ const graph = await new Promise((resolve, reject) => {
 });
 
 let mid = 0;
-async function writes(psid) {
+async function writes(psid, text = "¿Sigue disponible?", at = Date.now()) {
   const res = await fetch(`${BASE}/api/webhooks/messenger/${VERIFY}`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ object: "page", entry: [{ id: PAGE, time: Date.now(), messaging: [{ sender: { id: psid }, recipient: { id: PAGE }, timestamp: Date.now(), message: { mid: `m_in_${run}_${++mid}`, text: "¿Sigue disponible?" } }] }] }),
+    body: JSON.stringify({ object: "page", entry: [{ id: PAGE, time: Date.now(), messaging: [{ sender: { id: psid }, recipient: { id: PAGE }, timestamp: at, message: { mid: `m_in_${run}_${++mid}`, text } }] }] }),
   });
   if (!res.ok) throw new Error(`webhook ${res.status}`);
 }
@@ -121,6 +121,8 @@ try {
   const thread = await api(`/api/conversations/${ana.chat}/messages`);
   check("y se ve en la Bandeja", thread.messages?.some((m) => m.direction === "out" && m.text === "Hola Ana, ¿agendamos la visita?"), thread);
 
+  check("la respuesta dice que fue programado", thread.messages?.find((m) => m.direction === "out")?.scheduled === true && thread.messages?.find((m) => m.direction === "in")?.scheduled === false, thread);
+
   // ── Una campaña para varios nunca usa esa etiqueta ──
   const mass = await api("/api/broadcasts", "POST", { name: `Masiva ${run}`, channel: "messenger", messageText: "Promoción", filters: { contactIds: [ana.id, beto.id] }, scheduledAt: new Date(Date.now() + 3_600_000).toISOString() });
   const before = sent.length;
@@ -136,11 +138,31 @@ try {
   check("con más de 7 días queda en espera", late.campaign.waitingCount === 1, late);
   await writes(`psid-beto-${run}`);
   await until(async () => (await sql`select last_inbound_at > now() at time zone 'utc' - interval '1 minute' as ok from conversation where id = ${beto.chat}`)[0].ok);
+  // La Bandeja abierta mientras sale: la marca debe llegar sin recargar.
+  const bubble = (text) => page.locator("[data-message-thread] > div > div").filter({ hasText: text });
+  await page.goto(`/inbox?contact=${beto.id}`);
+  await bubble("¿Sigue disponible?").first().waitFor();
   await wait(5_000);
   check("si el cliente escribe antes, no se adelanta la hora", !sent.some((body) => body.message?.text === "Seguimos en contacto"), sent);
   await due(late.campaign.id);
   const lateOut = await until(() => sent.find((body) => body.message?.text === "Seguimos en contacto"));
   check("sale a su hora, ya sin etiqueta", lateOut && !lateOut.tag, lateOut);
+
+  const mark = (text) => bubble(text).getByText("Programado", { exact: true });
+  check("el chat lo marca «Programado» en vivo", await mark("Seguimos en contacto").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  await api(`/api/conversations/${beto.chat}/messages`, "POST", { text: "Escrito a mano" });
+  await bubble("Escrito a mano").waitFor();
+  check("lo escrito a mano no lleva la marca", (await mark("Escrito a mano").count()) === 0);
+
+  // ── Meta entrega tarde un mensaje: va en el lugar de su hora ──
+  await writes(`psid-beto-${run}`, "Llegué tarde", Date.now() - 60_000);
+  await bubble("Llegué tarde").waitFor();
+  const inOrder = async () => { const all = await page.locator("[data-message-thread]").innerText(); return all.indexOf("Llegué tarde") < all.indexOf("Escrito a mano"); };
+  check("un mensaje atrasado se acomoda por su hora", await inOrder());
+  await page.reload();
+  await bubble("Llegué tarde").waitFor();
+  check("y al recargar sigue en su lugar, con la marca puesta", (await inOrder()) && (await mark("Seguimos en contacto").count()) === 1);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/chat.png` });
 
   // ── Sin chat en la Bandeja ──
   const nobody = await api("/api/contacts", "POST", { name: "Sin Chat", phone: "+526641234567" });

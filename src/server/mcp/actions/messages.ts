@@ -83,7 +83,7 @@ export const messagesActions = [
         structuredContent: {
           count: limited.length,
           messages: limited.map((row) =>
-            serializeMessage(row.message, row.media, row.comment)
+            serializeMessage(row.message, row.media, row.comment, row.scheduled)
           ),
         },
       };

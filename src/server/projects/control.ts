@@ -7,7 +7,7 @@ import { scoped } from "@/lib/db/tenant";
 import { getEnv } from "@/lib/env";
 import type { SessionContext } from "@/lib/auth/session";
 import { canManageTeam } from "@/lib/auth/team-roles";
-import { closesCycle, MAX_ENTRY_MINUTES, projectFinance, type ControlAction, type DeliveryStatus } from "@/lib/project-control";
+import { closesCycle, matchConcept, MAX_ENTRY_MINUTES, projectFinance, type ControlAction, type DeliveryStatus } from "@/lib/project-control";
 import { businessToday } from "@/server/business-settings";
 import { createExpense, createPayment, deleteExpense, deletePayment } from "@/server/finances/service";
 import { ProjectError } from "./errors";
@@ -176,10 +176,12 @@ export async function runControl(session: SessionContext, projectId: string, inp
       await db.insert(projectBudget).values({ projectId, organizationId: org, ...values }).onConflictDoUpdate({ target: projectBudget.projectId, set: values });
       return;
     }
-    case "expense.add":
+    case "expense.add": {
+      const used = await db.selectDistinct({ kind: expense.categoria }).from(expense).where(scoped(expense.organizationId, org, eq(expense.projectId, projectId)));
       // Un solo gasto: el mismo que ve Crédito y Balance.
-      await createExpense(org, { descripcion: input.description, categoria: input.kind, monto: input.amountCents, metodo: "Sin especificar", projectId, fecha: await movementDate(org, input.date) }, session.userId);
+      await createExpense(org, { descripcion: input.description, categoria: matchConcept(input.kind, used.map((row) => row.kind)), monto: input.amountCents, metodo: "Sin especificar", projectId, fecha: await movementDate(org, input.date) }, session.userId);
       return;
+    }
     case "expense.remove": {
       found(await db.select({ id: expense.id }).from(expense).where(scoped(expense.organizationId, org, and(eq(expense.id, input.id), eq(expense.projectId, projectId)))));
       await deleteExpense(org, input.id);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clientNoteSchema, closesCycle, controlActionSchema, hoursLabel, projectFinance, publicReplySchema, tasksProgress } from "@/lib/project-control";
+import { clientNoteSchema, closesCycle, controlActionSchema, expensesByConcept, hoursLabel, matchConcept, projectFinance, publicReplySchema, tasksProgress } from "@/lib/project-control";
 import { featureOn } from "@/server/features";
 import { progressToken, progressTokenMatches } from "@/server/projects/progress";
 
@@ -40,6 +40,20 @@ describe("control de proyectos", () => {
     const base = { expenseCents: 20_000, minutes: 0, hourlyCostCents: null, budgetCents: null };
     expect(projectFinance({ ...base, agreedCents: 0, collectedCents: 50_000 })).toMatchObject({ balanceCents: 30_000, profitCents: 30_000 });
     expect(projectFinance({ ...base, agreedCents: 100_000, collectedCents: 50_000 })).toMatchObject({ balanceCents: 30_000, profitCents: 80_000 });
+  });
+
+  it("junta los egresos por concepto aunque cambien acentos o mayúsculas", () => {
+    const rows = [{ kind: "viaticos", amountCents: 100 }, { kind: "Permisos", amountCents: 500 }, { kind: "Viáticos", amountCents: 50 }];
+    expect(expensesByConcept(rows).map(({ concept, amountCents }) => [concept, amountCents])).toEqual([["Permisos", 500], ["Viáticos", 150]]);
+    expect(matchConcept(" MEMBRESIAS ", [])).toBe("Membresías");
+    expect(matchConcept("permisos", ["Permisos"])).toBe("Permisos");
+    expect(matchConcept("Renta  de equipo", [])).toBe("Renta de equipo");
+  });
+
+  it("acepta un concepto escrito a mano, pero no vacío", () => {
+    const expense = { action: "expense.add", description: "Trámite", kind: "Permisos", amountCents: 100 };
+    expect(controlActionSchema.safeParse(expense).success).toBe(true);
+    expect(controlActionSchema.safeParse({ ...expense, kind: "  " }).success).toBe(false);
   });
 
   it("un ingreso necesita monto y método conocidos", () => {
