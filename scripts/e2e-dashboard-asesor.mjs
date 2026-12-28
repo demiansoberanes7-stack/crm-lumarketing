@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import postgres from "postgres";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 for (const url of [BASE, process.env.DATABASE_URL]) {
@@ -156,6 +157,7 @@ const browser = await chromium.launch({
 try {
   const visit = async (call, options) => {
     const context = await browser.newContext({ serviceWorkers: "block", locale: "es-MX", ...options });
+    await sinAccesosRapidos(context);
     await context.addCookies([...call.jar].map(([name, value]) => ({ name, value: decodeURIComponent(value), url: BASE })));
     const page = await context.newPage();
     await page.goto(`${BASE}/dashboard`, { waitUntil: "load", timeout: 90_000 });

@@ -7,6 +7,7 @@
  * META_GRAPH_BASE_URL=<app>/api/dev/wa-mock/graph.
  */
 import { chromium } from "playwright";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 if (!["localhost", "127.0.0.1"].includes(new URL(BASE).hostname)) {
@@ -25,6 +26,7 @@ const browser = await chromium.launch({
 });
 try {
   const context = await browser.newContext({ locale: "es-MX", viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: { origin: BASE } });
+  await sinAccesosRapidos(context);
   const call = async (path, method = "GET", data) => {
     const res = await context.request.fetch(BASE + path, { method, data, timeout: 90_000 });
     if (!res.ok()) throw new Error(`${path}: ${res.status()} ${await res.text()}`);

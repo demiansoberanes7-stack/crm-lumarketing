@@ -20,6 +20,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 const OUT = "docs/screenshots";
@@ -38,6 +39,7 @@ const context = await browser.newContext({
   colorScheme: "light",
   reducedMotion: "reduce",
 });
+await sinAccesosRapidos(context);
 
 // La Bandeja abre el panel de detalles según esta preferencia de escritorio.
 await context.addInitScript(() => {

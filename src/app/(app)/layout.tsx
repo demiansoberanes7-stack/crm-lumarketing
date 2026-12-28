@@ -6,6 +6,7 @@ import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
 import { DEFAULT_BRANDING } from "@/lib/branding";
 import { faviconCacheKey } from "@/lib/favicon";
 import { getBranding, getBrandingContextForRequest } from "@/server/branding";
+import { getInventoryLanding } from "@/server/catalog/inventory-landing";
 import { getBusinessSettings } from "@/server/business-settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { notificationsEnabled } from "@/server/notifications/flag";
@@ -42,10 +43,11 @@ export default async function AppLayout({
     if (await isSessionSuspended()) redirect("/suspendido");
     redirect((await getOrphanSession()) ? "/crear-negocio" : "/login");
   }
-  const [branding, business, navPreferences] = await Promise.all([
+  const [branding, business, navPreferences, landingEnabled] = await Promise.all([
     getBranding(session.organizationId),
     getBusinessSettings(session.organizationId),
     getNavPreferences(session.organizationId).catch(() => EMPTY_NAV_PREFERENCES),
+    getInventoryLanding(session.organizationId).then((landing) => landing.enabled, () => false),
   ]);
   const viewer = await getViewer();
   const theme = normalizeThemePreference(
@@ -69,6 +71,7 @@ export default async function AppLayout({
       deviceCache={deviceCacheEnabled() && !session.visiting}
       deviceOwner={`${session.organizationId}:${session.userId}`}
       visiting={session.visiting ?? null}
+      landingEnabled={landingEnabled}
     >
       <ModuleAccessGate role={session.role} navPreferences={navPreferences} agenda={agendaEnabled()}>
         {children}

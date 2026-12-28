@@ -8,6 +8,7 @@
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import postgres from "postgres";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3101";
 if (!new Set(["localhost", "127.0.0.1", "::1"]).has(new URL(BASE).hostname)) {
@@ -31,6 +32,7 @@ const context = await browser.newContext({ serviceWorkers: "block",
   hasTouch: true,
   timezoneId: "America/Tijuana",
 });
+await sinAccesosRapidos(context);
 context.setDefaultTimeout(20_000);
 context.setDefaultNavigationTimeout(90_000);
 await context.route("**/api/events*", (route) => route.abort());

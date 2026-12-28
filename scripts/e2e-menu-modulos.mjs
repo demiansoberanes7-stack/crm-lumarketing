@@ -10,6 +10,7 @@ import { mkdirSync } from "node:fs";
 import postgres from "postgres";
 import sharp from "sharp";
 import { chromium, devices } from "playwright";
+import { sinAccesosRapidos } from "./lib/accesos-rapidos.mjs";
 
 const BASE = process.env.APP_BASE_URL ?? "http://localhost:3000";
 const DB = process.env.DATABASE_URL ?? "";
@@ -189,6 +190,7 @@ try {
   check("otro tipo de archivo se rechaza", await page.getByText("Solo se aceptan archivos .md.").waitFor().then(() => true, () => false));
   await must("/api/settings/team", "POST", { name: "Asesor", email: `asesor-${run}@e2e.test`, password: "password-e2e-123", role: "member" });
   const team = await browser.newContext({ baseURL: BASE });
+  await sinAccesosRapidos(team);
   await team.request.post(`${BASE}/api/auth/sign-in/email`, { headers: { origin: BASE }, data: { email: `asesor-${run}@e2e.test`, password: "password-e2e-123" } });
   check("un asesor no puede cargar ni ver los documentos", (await team.request.get(`${BASE}/api/copilot/knowledge`)).status() === 403 && (await team.request.post(`${BASE}/api/copilot/knowledge`, { headers: { origin: BASE }, multipart: { file: { name: "a.md", mimeType: "text/markdown", buffer: Buffer.from("x") } } })).status() === 403);
   const guest = await team.newPage();
