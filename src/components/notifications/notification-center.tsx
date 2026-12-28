@@ -41,6 +41,14 @@ export function NotificationCenter() {
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener(NOTIFICATION_SIGNAL, refresh); };
   }, [load]);
 
+  // El número del icono en el celular sigue al de la campana: al leer o borrar, se quita.
+  useEffect(() => {
+    if (unread === null) return;
+    const app = navigator as Navigator & { setAppBadge?: (count: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    void (unread > 0 ? app.setAppBadge?.(unread) : app.clearAppBadge?.())?.catch(() => undefined);
+    if (unread === 0 && "serviceWorker" in navigator) void navigator.serviceWorker.getRegistration().then(async (registration) => { for (const notice of await registration?.getNotifications() ?? []) notice.close(); }).catch(() => undefined);
+  }, [unread]);
+
   useEffect(() => { setOpen(false); }, [pathname]);
 
   useEffect(() => {

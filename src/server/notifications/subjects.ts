@@ -1,3 +1,4 @@
+import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
 import { featureOn } from "@/server/features";
 import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
@@ -40,10 +41,12 @@ export async function loadSubject(db: Executor, organizationId: string, type: st
       return row && !row.archivedAt ? { label: row.name, href: `/contacts?contact=${id}`, contactId: id, owners: people(row.assigned) } : null;
     }
     case "conversation": {
-      const [row] = await db.select({ ...contactJoin, contactId: conversation.contactId, isTest: conversation.isTest }).from(conversation)
+      // Lo que escribió el cliente no se copia: el aviso puede salir en una pantalla bloqueada.
+      const [row] = await db.select({ ...contactJoin, contactId: conversation.contactId, isTest: conversation.isTest,
+        channel: conversation.channel }).from(conversation)
         .innerJoin(contact, eq(contact.id, conversation.contactId))
         .where(scoped(conversation.organizationId, organizationId, eq(conversation.id, id))).limit(1);
-      return row && !row.isTest ? { label: row.name, href: `/inbox?contact=${row.contactId}`, contactId: row.contactId, owners: people(row.assigned) } : null;
+      return row && !row.isTest ? { label: row.name, detail: `Por ${CHANNEL_LABEL[row.channel as Channel] ?? row.channel}.`, href: `/inbox?contact=${row.contactId}`, contactId: row.contactId, owners: people(row.assigned) } : null;
     }
     case "quote": {
       const [row] = await db.select({ ...contactJoin, contactId: quote.contactId, number: quote.quoteNumber, total: quote.total, currency: quote.currency, createdBy: quote.createdBy }).from(quote)

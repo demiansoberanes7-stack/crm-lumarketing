@@ -9,7 +9,8 @@ import { request } from "@/components/notifications/api";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { changeText, FREQUENCIES, PERIODS, rangeText, reportConfigSchema, showFigure, type Frequency, type Period, type Report, type ReportConfig } from "@/lib/reports";
+import { reportBlocks, FREQUENCIES, PERIODS, rangeText, reportConfigSchema, showFigure, type Frequency, type Period, type Report, type ReportConfig } from "@/lib/reports";
+import { ReportBlock, ReportParts } from "./report-parts";
 import { cn } from "@/lib/utils";
 
 type Data = { report: Report; config: ReportConfig; accounts: { id: string; label: string }[] };
@@ -20,6 +21,7 @@ export function ReportClient({ initial }: { initial: Period }) {
   const [period, setPeriod] = useState<Period>(initial);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
+  const [downloading, setDownloading] = useState(false);
   const turn = useRef(0);
   const load = useCallback(async () => {
     const mine = ++turn.current;
@@ -29,60 +31,55 @@ export function ReportClient({ initial }: { initial: Period }) {
   }, [period]);
   useEffect(() => { void load(); }, [load]);
   const report = data?.report;
+  const blocks = data ? reportBlocks(data.report, data.config.layout) : [];
+  async function download() {
+    setDownloading(true);
+    const response = await fetch(`/api/reports/pdf?periodo=${period}`).catch(() => null);
+    setDownloading(false);
+    if (!response?.ok) return setError("No se pudo preparar el PDF. Inténtalo de nuevo.");
+    const href = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = `Reporte-${data?.report.range.from ?? period}-${data?.report.range.to ?? ""}.pdf`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(href), 300_000);
+  }
   const money = (cents: number | null) => (cents === null ? "—" : showFigure(cents, true, report!.currency));
+  const origins = report && (
+    <>
+      <ul className="divide-y rounded-lg border bg-card">{report.origins.slice(0, 10).map((item) => (
+        <li key={item.name} data-origin={item.name} className="p-3 text-sm">
+          <p className="flex justify-between gap-3 font-semibold"><span className="min-w-0 break-words">{item.name}</span><span className="shrink-0 tabular-nums">{money(item.incomeCents)}</span></p>
+          <DataFields className="mt-1.5" columns={5} items={[
+            { label: "Prospectos", value: item.prospects },
+            { label: "Clientes que pagaron", value: item.clients },
+            item.spendCents !== null && { label: "Invertiste", value: money(item.spendCents) },
+            item.spendCents !== null && { label: "Costo por prospecto", value: money(item.costPerProspectCents) },
+            item.spendCents !== null && item.returnPercent !== null && (item.returnPercent < 0
+              ? { label: "Perdiste", value: `${-item.returnPercent}%`, tone: "text-danger-text" }
+              : { label: "Ganaste", value: `${item.returnPercent}%`, tone: "text-success-text" }),
+          ]} />
+        </li>
+      ))}</ul>
+      <p className="text-xs text-text-2">El costo y la ganancia solo aparecen en las campañas con inversión registrada en Conexiones. «Ganaste» compara lo cobrado contra lo invertido en anuncios, sin otros gastos.</p>
+    </>
+  );
   return (
     <div className="flex h-full flex-col">
       <PageHeader module="Dashboard" title="Reporte" description="Cómo va el negocio, comparado con el periodo anterior."
-        actions={<a href={`/api/reports/csv?periodo=${period}`} download className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border-strong px-3 text-sm font-semibold hover:border-foreground max-md:min-h-11"><Download className="h-4 w-4" aria-hidden /> Descargar para Excel</a>} />
+        actions={<Button variant="outline" disabled={downloading} onClick={() => void download()}><Download aria-hidden /> {downloading ? "Preparando…" : "Descargar PDF"}</Button>} />
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><div className="mx-auto max-w-4xl space-y-6">
         <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">Volver al Dashboard</Link>
-        <div role="group" aria-label="Periodo" className="flex gap-2 overflow-x-auto">{(Object.keys(PERIODS) as Period[]).map((key) => (
+        <div role="group" data-swipe-tabs aria-label="Periodo" className="flex gap-2 overflow-x-auto">{(Object.keys(PERIODS) as Period[]).map((key) => (
           <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)} className={cn("min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold", period === key ? "border-foreground bg-foreground text-background" : "border-border-strong bg-card")}>{PERIODS[key]}</button>
         ))}</div>
         {error && <LoadError message={error} onRetry={() => void load()} />}
         {!data && !error && <p className="text-sm text-text-2">Cargando…</p>}
         {data && report && <>
           <p className="text-sm text-text-2"><span className="inline-block first-letter:uppercase">{rangeText(report.range)}</span><span className="block">Antes: {rangeText(report.previous)}</span></p>
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">{report.figures.map((item) => (
-            <div key={item.key} data-figure={item.key} className="min-w-0 rounded-lg border bg-card p-3">
-              <dt className="text-xs text-text-2">{item.label}</dt>
-              <dd className="break-words text-lg font-bold tabular-nums">{showFigure(item.value, item.money, report.currency)}</dd>
-              <dd className="text-xs text-text-2">{changeText(item)}</dd>
-            </div>
-          ))}</dl>
-          <section aria-labelledby="origenes">
-            <h2 id="origenes" className="font-bold">De dónde vienen tus clientes</h2>
-            {report.origins.length === 0 ? <p className="mt-2 rounded-lg border border-dashed p-6 text-center text-sm text-text-2">En este periodo no llegó nadie ni hubo pagos.</p> : (
-              <ul className="mt-2 divide-y rounded-lg border bg-card">{report.origins.map((item) => (
-                <li key={item.name} data-origin={item.name} className="p-3 text-sm">
-                  <p className="flex justify-between gap-3 font-semibold"><span className="min-w-0 break-words">{item.name}</span><span className="shrink-0 tabular-nums">{money(item.incomeCents)}</span></p>
-                  <DataFields className="mt-1.5" columns={5} items={[
-                    { label: "Prospectos", value: item.prospects },
-                    { label: "Clientes que pagaron", value: item.clients },
-                    item.spendCents !== null && { label: "Invertiste", value: money(item.spendCents) },
-                    item.spendCents !== null && { label: "Costo por prospecto", value: money(item.costPerProspectCents) },
-                    item.spendCents !== null && item.returnPercent !== null && (item.returnPercent < 0
-                      ? { label: "Perdiste", value: `${-item.returnPercent}%`, tone: "text-danger-text" }
-                      : { label: "Ganaste", value: `${item.returnPercent}%`, tone: "text-success-text" }),
-                  ]} />
-                </li>
-              ))}</ul>
-            )}
-            <p className="mt-1 text-xs text-text-2">El costo y la ganancia solo aparecen en las campañas con inversión registrada en Conexiones. «Ganaste» compara lo cobrado contra lo invertido en anuncios, sin otros gastos.</p>
-          </section>
-          {report.advisors.length > 0 && <section aria-labelledby="asesores">
-            <h2 id="asesores" className="font-bold">Por asesor</h2>
-            <ul className="mt-2 divide-y rounded-lg border bg-card">{report.advisors.map((item, index) => (
-              <li key={`${item.name}-${index}`} className="p-3 text-sm">
-                <strong className="block break-words font-semibold">{item.name}</strong>
-                <DataFields className="mt-1.5" columns={3} items={[
-                  { label: "Prospectos", value: item.prospects },
-                  { label: "Ventas", value: item.won },
-                  { label: "Ingresos", value: money(item.incomeCents) },
-                ]} />
-              </li>
-            ))}</ul>
-          </section>}
+          {blocks.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-text-2">En este periodo no hay movimientos que mostrar.</p>}
+          {blocks.map((block) => <div key={block.key} className="space-y-2"><ReportBlock block={block} currency={report.currency} />{block.key === "origenes" && origins}</div>)}
+          <ReportParts config={data.config} onSaved={(config) => setData({ ...data, config })} />
           <Schedule config={data.config} accounts={data.accounts} period={period} onSaved={(config) => setData({ ...data, config })} />
         </>}
       </div></div>
@@ -97,7 +94,7 @@ function Schedule({ config, accounts, period, onSaved }: { config: ReportConfig;
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const change = (next: Partial<ReportConfig>) => { setDraft((current) => ({ ...current, ...next })); setMessage(null); };
   // Lo escrito sin tocar «Agregar» también cuenta.
-  const full = () => (email.trim() ? { ...draft, recipients: [...draft.recipients, email.trim()] } : draft);
+  const full = () => ({ ...draft, layout: config.layout, recipients: email.trim() ? [...draft.recipients, email.trim()] : draft.recipients });
   async function save(event: React.FormEvent) {
     event.preventDefault();
     const parsed = reportConfigSchema.safeParse(full());

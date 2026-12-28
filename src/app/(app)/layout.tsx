@@ -6,7 +6,7 @@ import { normalizeThemePreference, THEME_COOKIE } from "@/lib/theme";
 import { DEFAULT_BRANDING } from "@/lib/branding";
 import { faviconCacheKey } from "@/lib/favicon";
 import { getBranding, getBrandingContextForRequest } from "@/server/branding";
-import { getInventoryLanding } from "@/server/catalog/inventory-landing";
+import { inventoryLandingEnabled } from "@/server/catalog/inventory-landing";
 import { getBusinessSettings } from "@/server/business-settings";
 import { agendaEnabled } from "@/server/agenda/flag";
 import { notificationsEnabled } from "@/server/notifications/flag";
@@ -47,7 +47,7 @@ export default async function AppLayout({
     getBranding(session.organizationId),
     getBusinessSettings(session.organizationId),
     getNavPreferences(session.organizationId).catch(() => EMPTY_NAV_PREFERENCES),
-    getInventoryLanding(session.organizationId).then((landing) => landing.enabled, () => false),
+    inventoryLandingEnabled(session.organizationId).catch(() => false),
   ]);
   const viewer = await getViewer();
   const theme = normalizeThemePreference(

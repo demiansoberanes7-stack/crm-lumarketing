@@ -182,6 +182,7 @@ function Preferences() {
           <legend className="px-1 text-sm font-medium">En mis dispositivos</legend>
           <Check checked={push.mobile} onChange={(mobile) => changePush({ mobile })}>Celular y tableta</Check>
           <Check checked={push.desktop} onChange={(desktop) => changePush({ desktop })}>Computadora</Check>
+          <Check checked={push.details} onChange={(details) => changePush({ details })}>Mostrar los datos en la pantalla bloqueada (nombre, insumo, mensaje)</Check>
           <Check checked={push.urgentAnytime} onChange={(urgentAnytime) => changePush({ urgentAnytime })}>Lo crítico puede sonar fuera de mi horario</Check>
           <Field id="push-priority" label="Que suene a partir de esta prioridad">
             <select id="push-priority" className={selectClass} value={push.minPriority} onChange={(event) => changePush({ minPriority: event.target.value as PushPreferences["minPriority"] })}>

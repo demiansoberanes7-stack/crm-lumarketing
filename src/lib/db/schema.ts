@@ -1,3 +1,4 @@
+import type { FollowUp } from "@/lib/follow-ups";
 import type { ContractData } from "@/lib/contract-client-data";
 import type { FreeFlyer } from "@/lib/flyer/free";
 import type { SpreadsheetContent, SpreadsheetVisibility } from "@/lib/spreadsheet/model";
@@ -972,6 +973,8 @@ export const agentProfile = pgTable(
     activeInNewConversations: boolean("active_in_new_conversations").notNull().default(true),
     /** Canales donde la IA no responde; vacío = todos encendidos. */
     disabledChannels: jsonb("disabled_channels").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Segundo y tercer mensaje si el cliente no contesta (`lib/follow-ups.ts`). */
+    followUps: jsonb("follow_ups").$type<FollowUp[]>().notNull().default(sql`'[]'::jsonb`),
     businessIndustry: varchar("business_industry", { length: 100 }),
     businessLocation: varchar("business_location", { length: 255 }),
     businessDescription: text("business_description"),
@@ -2718,6 +2721,8 @@ export const payment = pgTable(
       (): AnyPgColumn => supplier.id,
       { onDelete: "set null" }
     ),
+    /** El ingreso de una negociación cerrada: uno por expediente. */
+    expedienteId: varchar("expediente_id", { length: 255 }).references((): AnyPgColumn => expediente.id, { onDelete: "set null" }),
     fecha: timestamp("fecha").notNull().defaultNow(),
     monto:   money("monto").notNull(),
     metodo: varchar("metodo", { length: 50 }).notNull(),
@@ -2731,6 +2736,7 @@ export const payment = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex("payment_expediente_uq").on(t.expedienteId),
     index("payment_org_idx").on(t.organizationId),
     index("payment_charge_idx").on(t.chargeId),
     index("payment_fecha_idx").on(t.fecha),
@@ -4895,6 +4901,9 @@ export const alertRule = pgTable(
     windowMinutes: integer("window_minutes"),
     priority: varchar("priority", { length: 12 }).$type<Priority>().notNull(),
     recipients: jsonb("recipients").$type<RuleRecipients>().notNull(),
+    /** Texto propio; vacío = el del CRM. Acepta {nombre} y {detalle}. */
+    titleText: varchar("title_text", { length: 120 }),
+    bodyText: varchar("body_text", { length: 300 }),
     schedule: jsonb("schedule").$type<NotificationSchedule>(),
     /** Además de la campana, por dónde sale (migración 0176). */
     channels: jsonb("channels").$type<RuleChannel[]>().notNull().default(["email", "push"]),
@@ -5372,4 +5381,21 @@ export const landingStat = pgTable(
     readSeconds: integer("read_seconds").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.day, t.advisorId, t.productId] })]
+);
+
+/** Enlace corto y público del catálogo (`dominio/nombre`): el de un negocio, el de una persona o el de una ficha. */
+export const shortLink = pgTable(
+  "short_link",
+  {
+    slug: varchar("slug", { length: 80 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 10 }).$type<"catalogo" | "ficha">().notNull(),
+    /** Persona o producto; vacío es el catálogo general. */
+    targetId: varchar("target_id", { length: 255 }).notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("short_link_target_uq").on(t.organizationId, t.kind, t.targetId),
+    check("short_link_kind_check", sql`${t.kind} in ('catalogo', 'ficha')`),
+  ]
 );

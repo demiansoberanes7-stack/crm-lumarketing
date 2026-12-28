@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from "drizz
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
-import { DEFAULT_PREFERENCES, eventDefinition, isEventType, priorityRank, type EventType, type NotificationPreferences, type NotificationSchedule, type Priority, type RuleCondition } from "@/lib/notifications/catalog";
+import { fillText, DEFAULT_PREFERENCES, eventDefinition, isEventType, priorityRank, type EventType, type NotificationPreferences, type NotificationSchedule, type Priority, type RuleCondition } from "@/lib/notifications/catalog";
 import { humanMinutes } from "@/lib/notifications/describe";
 import { nextAllowed } from "@/lib/notifications/schedule";
 import { getBusinessSettings } from "@/server/business-settings";
@@ -134,7 +134,7 @@ async function applyRule(tx: Tx, rule: RuleRow, event: EventRow & { type: EventT
     const [created] = await tx.insert(schema.notification).values({
       id, organizationId, scope: event.scope, userId, ruleId: rule.id,
       eventId: event.id, eventType: event.type, module: definition.module, priority: rule.priority,
-      title: composeTitle(event.type, subject), body: bodyFor(rule, subject, repeated), href: subject.href,
+      title: (rule.titleText && fillText(rule.titleText, subject).slice(0, 200)) || composeTitle(event.type, subject), body: (rule.bodyText && fillText(rule.bodyText, subject).slice(0, 500)) || bodyFor(rule, subject, repeated), href: subject.href,
       subjectType: event.subjectType, subjectId: event.subjectId, contactId: subject.contactId,
       createdAt: now, updatedAt: now,
     }).onConflictDoNothing().returning({ id: schema.notification.id });

@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { InventoryLanding, MyLanding } from "@/lib/inventory-landing";
 import { useOpenParam } from "@/lib/use-open-param";
-import { withAdvisor } from "@/lib/landing-metrics";
 
 /**
  * «Compartir inventario»: enciende la landing pública y da su enlace. Solo
@@ -35,7 +34,7 @@ export function ShareInventory({ landing: initial, mine: initialMine = null, can
   useOpenParam("compartir", show);
 
   if (!canManage && !landing.enabled) return null;
-  const url = open ? new URL(withAdvisor(landing.path, mine?.code ?? null), window.location.origin).href : "";
+  const url = open ? new URL(mine?.short ?? landing.short, window.location.origin).href : "";
 
   async function save(change: { enabled?: boolean; submissions?: boolean; whatsapp?: string }, problem: string) {
     setSaving(true);
