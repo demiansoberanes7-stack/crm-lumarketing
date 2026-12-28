@@ -8,12 +8,13 @@ import {
   Star,
   Trash2,
   X,
+  SlidersHorizontal,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { SupplierDto } from "@/lib/types";
 import { categoryLabel, categoryTone, DEFAULT_SUPPLIER_CATEGORIES, type SupplierCategory } from "@/lib/supplier-categories";
-import { dialHref } from "@/lib/utils";
+import { cn, dialHref } from "@/lib/utils";
 import { mailtoHref, webHref } from "@/lib/safe-url";
 import { AddButton } from "@/components/ui/add-button";
 import { Button } from "@/components/ui/button";
@@ -139,7 +140,7 @@ function SupplierDialog({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Servicio o producto</label>
-              <Input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} placeholder="Ej. instalación de cámaras, diseño gráfico" />
+              <Input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} placeholder="Ej. instalación de cámaras" />
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -278,31 +279,52 @@ export function SuppliersClient({ canManageSuppliers }: { canManageSuppliers: bo
     void refetch();
   }
 
+  const categorySelect = (className: string) => (
+    <select aria-label="Filtrar por categoría" value={category} onChange={(event) => setCategory(event.target.value)} className={className}>
+      <option value="">Todas las categorías</option>
+      {categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+    </select>
+  );
+  const archivedToggle = (
+    <label className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />Mostrar archivados</label>
+  );
+
   return (
     <div className="flex h-full flex-col">
       <PageHeader
         module="Trabajo · Proveedores"
         title="Proveedores"
-        phoneExtras
-        phoneActive={filtered}
         actions={canManageSuppliers ? (
           <AddButton onClick={() => setDialogOpen(true)}>Agregar proveedor</AddButton>
         ) : null}
       >
+        {phone && (
+          <div className="mt-1 flex items-center justify-between gap-3">
+            {archivedToggle}
+            <span className="text-xs tabular-nums text-text-2">{visible.length} {visible.length === 1 ? "resultado" : "resultados"}</span>
+          </div>
+        )}
         <ModuleSearch
-          className="mt-3"
+          className={phone ? "mt-1" : "mt-3"}
           value={query}
           onChange={setQuery}
           placeholder="Buscar proveedor, teléfono o RFC…"
-          resultCount={visible.length}
+          resultCount={phone ? undefined : visible.length}
+          action={phone ? (
+            // El selector va invisible sobre el icono: un toque abre la lista de categorías del teléfono.
+            <label data-category-filter title="Filtrar por categoría" className={cn("relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border-strong text-text-2 focus-within:ring-2 focus-within:ring-ring", category && "bg-accent text-foreground")}>
+              <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
+              {category && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-background" aria-hidden />}
+              {categorySelect("absolute inset-0 h-full w-full cursor-pointer opacity-0")}
+            </label>
+          ) : undefined}
         />
-        <div data-phone-extra className="mt-3 flex flex-wrap items-center gap-3">
-          <select aria-label="Filtrar por categoría" value={category} onChange={(event) => setCategory(event.target.value)} className="h-9 rounded-lg border bg-background px-3 text-sm max-md:h-11 max-md:flex-1">
-            <option value="">Todas las categorías</option>
-            {categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-          <label className="flex min-h-9 items-center gap-2 text-sm max-md:min-h-11"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />Mostrar archivados</label>
-        </div>
+        {!phone && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 max-md:hidden">
+            {categorySelect("h-9 rounded-lg border bg-background px-3 text-sm")}
+            {archivedToggle}
+          </div>
+        )}
       </PageHeader>
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">

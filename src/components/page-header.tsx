@@ -29,6 +29,7 @@ export function PageHeader({
   className,
   phoneExtras,
   phoneActive,
+  phoneRow = false,
 }: {
   /** Ruta de contexto, p. ej. «Comercial · Cotizador». */
   module?: string;
@@ -43,8 +44,10 @@ export function PageHeader({
   phoneExtras?: boolean;
   /** Hay un filtro puesto que en el teléfono no se ve. */
   phoneActive?: boolean;
+  /** En el teléfono todos los botones van junto al título, sin «Opciones». */
+  phoneRow?: boolean;
 }) {
-  const lone = !phoneExtras && isValidElement(actions) && (actions.type === AddButton || actions.type === Button);
+  const lone = phoneRow || !phoneExtras && isValidElement(actions) && (actions.type === AddButton || actions.type === Button);
   const stowed = phoneExtras ?? Boolean(actions);
   return (
     <header
@@ -53,7 +56,7 @@ export function PageHeader({
         className
       )}
     >
-      <div data-header-row className="flex flex-wrap items-start justify-between gap-3">
+      <div data-header-row className={cn("flex flex-wrap items-start justify-between gap-3", phoneRow && "max-md:flex-nowrap max-md:items-center max-md:gap-2")}>
         <div className={cn("min-w-0", stowed ? "max-sm:flex-1 max-sm:self-center" : "max-sm:w-full")}>
           {/* En escritorio el grupo ya se lee en el menú y en la ruta de arriba. */}
           {module ? <p data-phone-extra={stowed ? "" : undefined} className="kicker mb-1 lg:hidden">{module}</p> : null}
@@ -74,7 +77,7 @@ export function PageHeader({
         </div>
         {stowed && !lone ? <PhoneOptions active={phoneActive} /> : null}
         {stowed && !lone ? <span data-header-break aria-hidden /> : null}
-        {actions ? <div data-phone-extra={stowed && !lone ? "close" : undefined} className={cn("flex min-w-0 flex-wrap items-center gap-2 sm:w-auto", lone ? "max-md:[&>button]:h-11 max-md:[&>button]:text-sm" : "w-full")}>{actions}</div> : null}
+        {actions ? <div data-phone-extra={stowed && !lone ? "close" : undefined} className={cn("flex min-w-0 flex-wrap items-center gap-2 sm:w-auto", phoneRow ? "max-md:shrink-0 max-md:flex-nowrap max-md:gap-1.5" : lone ? "max-md:[&>button]:h-11 max-md:[&>button]:text-sm" : "w-full")}>{actions}</div> : null}
       </div>
       {children}
     </header>

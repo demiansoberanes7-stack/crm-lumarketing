@@ -165,7 +165,7 @@ export function LocationPicker({
                 void search(pasted);
               }
             }}
-            placeholder="https://maps.app.goo.gl/… o Ej. Verona Residencial, Tijuana"
+            placeholder="Ej. Verona Residencial, Tijuana"
           />
         </div>
         <Button type="button" onClick={() => void search()} disabled={busy || !query.trim()}>{busy ? "Buscando…" : "Buscar en mapa"}</Button>
