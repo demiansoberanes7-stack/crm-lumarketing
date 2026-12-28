@@ -185,9 +185,22 @@ export function FormGuide() {
       session.current = { scope, scroller, field: target };
       show(target);
     };
-    const onFocusOut = () => {
-      if (!session.current) return;
+    /** Último toque o Enter: si lo hubo, quien salió del campo lo hizo a propósito. */
+    let handled = 0;
+    const onHandled = () => { handled = performance.now(); };
+    const onFocusOut = (event: FocusEvent) => {
+      const leaving = session.current;
+      if (!leaving) return;
       window.clearTimeout(exitTimer.current);
+      // El ✓ del teclado cierra el campo sin tocar la página: se pasa al siguiente.
+      const target = event.target as HTMLElement;
+      const checked = !event.relatedTarget && target === leaving.field && target.isConnected && target.matches(TYPED)
+        && document.visibilityState === "visible" && document.hasFocus() && performance.now() - handled > 600;
+      if (checked) {
+        const stops = stopsIn(leaving.scope);
+        const next = stops.slice(stops.indexOf(target) + 1).find((stop) => stop.matches(TYPED));
+        if (next) { stepping.current = true; focusSoftly(next); stepping.current = false; if (document.activeElement === next) return; }
+      }
       exitTimer.current = window.setTimeout(() => {
         const focused = document.activeElement;
         const active = session.current;
@@ -198,6 +211,7 @@ export function FormGuide() {
     };
     // «Siguiente» del teclado. Si el campo ya usa Enter para lo suyo, se respeta.
     const onKeyDown = (event: KeyboardEvent) => {
+      if (["Enter", "Escape", "Tab"].includes(event.key)) onHandled();
       if (event.key !== "Enter" || event.defaultPrevented || event.isComposing || !session.current) return;
       if (!(event.target instanceof HTMLInputElement)) return;
       event.preventDefault();
@@ -221,6 +235,8 @@ export function FormGuide() {
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", onFocusOut);
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onHandled, true);
+    document.addEventListener("touchend", onHandled, true);
     window.visualViewport?.addEventListener("resize", onViewport);
     return () => {
       removed.disconnect();
@@ -230,6 +246,8 @@ export function FormGuide() {
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onHandled, true);
+      document.removeEventListener("touchend", onHandled, true);
       window.visualViewport?.removeEventListener("resize", onViewport);
     };
   }, [exit, go, reveal, show]);

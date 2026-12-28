@@ -6,9 +6,9 @@
 | Qué | Cuántas |
 | --- | --- |
 | Pantallas | 98 |
-| Direcciones de API | 369 |
-| Tablas declaradas en `schema.ts` | 183 |
-| Migraciones registradas | 175 (última: `0184_follow_ups_alert_text`, `when` 1798700000041) |
+| Direcciones de API | 370 |
+| Tablas declaradas en `schema.ts` | 184 |
+| Migraciones registradas | 176 (última: `0185_short_links`, `when` 1798700000042) |
 | Procesos de fondo | 22 |
 | Variables de entorno | 87 |
 
@@ -539,7 +539,7 @@
 | `/api/modulo-insumos/elaboraciones` | GET, POST | Sesión |
 | `/api/modulo-insumos/elaboraciones/[id]` | PATCH | Sesión |
 | `/api/modulo-insumos/instructivos` | GET, POST | Sesión |
-| `/api/modulo-insumos/instructivos/[id]` | GET, PUT, PATCH | Sesión |
+| `/api/modulo-insumos/instructivos/[id]` | GET, PUT, PATCH, DELETE | Sesión |
 | `/api/modulo-insumos/instructivos/[id]/duplicate` | POST | Sesión |
 | `/api/modulo-insumos/insumos/[id]` | PATCH, DELETE | Sesión |
 | `/api/modulo-insumos/proyeccion` | POST | Sesión |
@@ -627,6 +627,7 @@
 | Dirección | Métodos | Acceso |
 | --- | --- | --- |
 | `/api/public/deliveries/[token]` | POST | Propio de la ruta |
+| `/api/public/inventario/[slug]/foto/[id]` | GET | Propio de la ruta |
 | `/api/public/inventario/[slug]/logo` | GET | Propio de la ruta |
 | `/api/public/inventario/[slug]/propiedades` | POST | Propio de la ruta |
 | `/api/public/inventario/[slug]/visita` | POST | Propio de la ruta |
@@ -991,6 +992,7 @@
 | `service_order` | `serviceOrder` | Orden de servicio. |
 | `service_order_event` | `serviceOrderEvent` | Bitácora de estados de la orden de servicio (trazabilidad sin borrar historial). |
 | `session` | `session` |  |
+| `short_link` | `shortLink` | Enlace corto y público del catálogo (`dominio/nombre`). |
 | `social_comment` | `socialComment` | Comentarios públicos de publicaciones (Instagram / Facebook / TikTok), sincronizados por el poller de `comments`. |
 | `spreadsheet` | `spreadsheet` | Archivo del módulo Hojas de cálculo. |
 | `supplier` | `supplier` |  |

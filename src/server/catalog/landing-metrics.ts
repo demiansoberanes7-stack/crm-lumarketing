@@ -6,13 +6,30 @@ import { zonedDateInput } from "@/lib/dates";
 import { LANDING_HIDDEN_STATES, landingTypes, landingWhatsapp } from "@/lib/inventory-landing";
 import { LANDING_CODE, type LandingHit, type LandingMetrics } from "@/lib/landing-metrics";
 import { getBusinessSettings } from "@/server/business-settings";
+import type { MyLanding } from "@/lib/inventory-landing";
+import { catalogShortPath } from "@/server/catalog/short-links";
 import type { LandingBusiness } from "@/server/catalog/inventory-landing";
 
 const A = schema.landingAdvisor;
 const S = schema.landingStat;
 
 /** El enlace de cada quien. Se crea la primera vez que abre el inventario. */
-export async function myLandingLink(organizationId: string, userId: string): Promise<{ code: string; whatsapp: string }> {
+export async function myLandingLink(organizationId: string, userId: string): Promise<MyLanding> {
+  const [mine, [person], [business]] = await Promise.all([
+    advisorCode(organizationId, userId),
+    getDb().select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, userId)).limit(1),
+    getDb().select({ name: schema.organization.name }).from(schema.organization).where(eq(schema.organization.id, organizationId)).limit(1),
+  ]);
+  return { ...mine, short: await catalogShortPath(organizationId, business?.name ?? "", { userId, name: person?.name ?? "" }) };
+}
+
+/** De quién es una dirección corta. Quien ya no está en el equipo deja de recibir mensajes. */
+export async function advisorCodeOf(organizationId: string, userId: string): Promise<string | null> {
+  const [member] = await getDb().select({ id: schema.member.id }).from(schema.member).where(scoped(schema.member.organizationId, organizationId, eq(schema.member.userId, userId))).limit(1);
+  return member ? (await advisorCode(organizationId, userId)).code : null;
+}
+
+async function advisorCode(organizationId: string, userId: string): Promise<{ code: string; whatsapp: string }> {
   const find = () => getDb().select({ code: A.code, whatsapp: A.whatsapp }).from(A).where(scoped(A.organizationId, organizationId, eq(A.userId, userId))).limit(1);
   const [mine] = await find();
   if (mine) return mine;
@@ -23,7 +40,7 @@ export async function myLandingLink(organizationId: string, userId: string): Pro
 }
 
 export async function saveMyLandingWhatsapp(organizationId: string, userId: string, whatsapp: string) {
-  await myLandingLink(organizationId, userId);
+  await advisorCode(organizationId, userId);
   await getDb().update(A).set({ whatsapp }).where(scoped(A.organizationId, organizationId, eq(A.userId, userId)));
   return myLandingLink(organizationId, userId);
 }

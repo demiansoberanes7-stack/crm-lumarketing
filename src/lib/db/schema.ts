@@ -5382,3 +5382,20 @@ export const landingStat = pgTable(
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.day, t.advisorId, t.productId] })]
 );
+
+/** Enlace corto y público del catálogo (`dominio/nombre`): el de un negocio, el de una persona o el de una ficha. */
+export const shortLink = pgTable(
+  "short_link",
+  {
+    slug: varchar("slug", { length: 80 }).primaryKey(),
+    organizationId: varchar("organization_id", { length: 255 }).notNull().references(() => organization.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 10 }).$type<"catalogo" | "ficha">().notNull(),
+    /** Persona o producto; vacío es el catálogo general. */
+    targetId: varchar("target_id", { length: 255 }).notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("short_link_target_uq").on(t.organizationId, t.kind, t.targetId),
+    check("short_link_kind_check", sql`${t.kind} in ('catalogo', 'ficha')`),
+  ]
+);
