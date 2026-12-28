@@ -1,3 +1,4 @@
+import { notifySoon } from "@/server/notifications/events";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, withPermission } from "@/lib/api";
@@ -71,5 +72,6 @@ export const POST = withPermission("contratos:access", async (session, req: Requ
     createdAt: now,
     updatedAt: now,
   });
+  notifySoon(session.organizationId, "contract.created");
   return Response.json({ contract: { id, title: body.data.title } }, { status: 201 });
 });

@@ -81,7 +81,7 @@ export function RuleForm({ rule, overview, onClose, onSaved }: { rule: Rule | nu
           </select>
         </Field>
         {event.threshold && (
-          <DurationField key={draft.eventType} id="rule-threshold" label={event.threshold.label.replace("Minutos", "Tiempo")} minutes={draft.thresholdMinutes ?? 0} onChange={(thresholdMinutes) => change({ thresholdMinutes })} />
+          <DurationField key={draft.eventType} id="rule-threshold" label={event.threshold.label.replace("Minutos", "Tiempo")} hint={event.threshold.defaultMinutes === 0 ? "Con 0 se avisa al momento." : undefined} minutes={draft.thresholdMinutes ?? 0} onChange={(thresholdMinutes) => change({ thresholdMinutes })} />
         )}
         {fields.length > 0 && (
           <div className="space-y-2">
