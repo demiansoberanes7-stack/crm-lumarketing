@@ -108,7 +108,9 @@ export async function computeAvailability(
   const duration = opts?.durationMinutes ?? settings.slotMinutes;
 
   const from = opts?.fromISO ?? todayInTz(now, tz);
-  const to = opts?.toISO ?? addDaysISO(from, settings.maxDaysAhead);
+  // Sin rango pedido se calculan 60 días como mucho: con la agenda abierta un
+  // año, expandir y etiquetar todos los huecos costaría miles de formatos.
+  const to = opts?.toISO ?? addDaysISO(from, Math.min(settings.maxDaysAhead, 60));
 
   const candidates = buildCandidateSlots(settings, from, to, duration);
   if (candidates.length === 0) return [];
@@ -302,7 +304,7 @@ export function slotRejectionMessage(input: {
     const to = (endHour ?? 0) * 60 + (endMinute ?? 0);
     return minutes >= from && minutes + input.durationMinutes <= to;
   });
-  if (!inside) return "Ese horario cae fuera del horario de atención configurado.";
+  if (!inside) return "Ese horario está fuera del horario de atención.";
   return null;
 }
 

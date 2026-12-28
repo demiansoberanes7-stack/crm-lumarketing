@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
@@ -299,7 +300,7 @@ export function AdminOperationsPanel() {
           <Card>
             <CardHeader><CardTitle className="text-sm">Trabajos en cola</CardTitle></CardHeader>
             <CardContent className="space-y-2">
-              {snapshot.pendingJobs.length ? snapshot.pendingJobs.map((job) => <div key={`${job.queue}-${job.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"><div className="min-w-0"><p className="font-medium">{PENDING_QUEUE_LABELS[job.queue]} · {job.organizationName}</p><p className="truncate font-mono text-xs text-muted-foreground">{job.id} · programada {new Date(job.scheduledAt).toLocaleString("es-MX")}</p></div><Button size="sm" variant="outline" disabled={Boolean(busyAction)} onClick={() => void cancelQueuedJob(job)}>{busyAction === job.id ? "Cancelando…" : "Cancelar"}</Button></div>) : <p className="text-sm text-muted-foreground">No hay turnos de IA ni automatizaciones en cola.</p>}
+              {snapshot.pendingJobs.length ? snapshot.pendingJobs.map((job) => <div key={`${job.queue}-${job.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"><div className="min-w-0"><p className="font-medium">{PENDING_QUEUE_LABELS[job.queue]} · {job.organizationName}</p><DataFields layout="lines" className="mt-0.5" items={[{ label: "Programado", value: new Date(job.scheduledAt).toLocaleString("es-MX") }, { label: "Folio", value: job.id }]} /></div><Button size="sm" variant="outline" disabled={Boolean(busyAction)} onClick={() => void cancelQueuedJob(job)}>{busyAction === job.id ? "Cancelando…" : "Cancelar"}</Button></div>) : <p className="text-sm text-muted-foreground">No hay turnos de IA ni automatizaciones en cola.</p>}
               <p className="text-xs text-muted-foreground">Solo se cancelan turnos de IA y automatizaciones aún en estado “en cola”; los trabajos en curso no se interrumpen.</p>
             </CardContent>
           </Card>
@@ -315,10 +316,11 @@ export function AdminOperationsPanel() {
                   {snapshot.activities.map((item) => (
                     <li key={item.id} className="py-2 text-sm">
                       <p className="font-medium">{ACTION_LABELS[item.action] ?? item.action}{item.targetOrganizationName ? ` · ${item.targetOrganizationName}` : ""}</p>
-                      <p className="break-words text-xs text-muted-foreground">
-                        {new Date(item.createdAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })} · {item.actorEmail}
-                        {typeof item.metadata?.status === "string" ? ` · ${item.metadata.status}` : ""}
-                      </p>
+                      <DataFields layout="lines" className="mt-0.5" items={[
+                        { label: "Fecha", value: new Date(item.createdAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" }) },
+                        { label: "Quién", value: item.actorEmail },
+                        typeof item.metadata?.status === "string" && { label: "Estado", value: item.metadata.status },
+                      ]} />
                     </li>
                   ))}
                 </ul>

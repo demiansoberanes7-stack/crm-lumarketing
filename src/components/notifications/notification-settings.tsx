@@ -1,6 +1,7 @@
 "use client";
 
 import { useTapAway } from "@/lib/use-tap-away";
+import { DataFields } from "@/components/ui/data-fields";
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { LoadError } from "@/components/load-error";
@@ -228,7 +229,7 @@ function History() {
           <ul className="mt-2 space-y-2">
             {data.failedEvents.map((event) => (
               <li key={event.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 break-words">{event.label} · {when(event.createdAt)} · {event.lastError}</span>
+                <span className="min-w-0"><span className="block break-words font-medium">{event.label}</span><DataFields layout="lines" className="mt-0.5" items={[{ label: "Fecha", value: when(event.createdAt) }, event.lastError && { label: "Error", value: event.lastError }]} /></span>
                 <Button size="lg" variant="outline" onClick={() => void retry(event.id)}>Reintentar</Button>
               </li>
             ))}
@@ -241,11 +242,13 @@ function History() {
             <li key={item.id} data-delivery={item.status} className="flex flex-wrap items-start justify-between gap-2 p-3">
               <div className="min-w-0 flex-1 basis-60 space-y-0.5">
                 <p className="break-words text-sm font-medium">{item.title}{item.occurrences > 1 ? ` (${item.occurrences} veces)` : ""}</p>
-                <p className="break-words text-[13px] text-text-2">
-                  Para {item.userName} · {item.ruleName ?? "Regla borrada"} · {when(item.sentAt ?? item.createdAt)}
-                  {item.status === "SENT" ? item.readAt ? " · Leído" : " · Sin leer" : ""}
-                  {item.status === "PENDING" ? ` · Saldrá el ${new Date(item.nextAttemptAt).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : ""}
-                </p>
+                <DataFields layout="lines" items={[
+                  { label: "Para", value: item.userName },
+                  { label: "Regla", value: item.ruleName ?? "Regla borrada" },
+                  { label: item.sentAt ? "Enviado" : "Creado", value: when(item.sentAt ?? item.createdAt) },
+                  item.status === "SENT" && { label: "Lectura", value: item.readAt ? "Leído" : "Sin leer" },
+                  item.status === "PENDING" && { label: "Saldrá el", value: new Date(item.nextAttemptAt).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) },
+                ]} />
                 {item.lastError && <p className="break-words text-[13px] text-danger-text">{item.lastError}</p>}
               </div>
               <div className="flex items-center gap-2">

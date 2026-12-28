@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
@@ -114,28 +113,24 @@ export function InlineField({
       {!onSave ? (
         <p id={id} className={cn(VALUE, "break-words", shown ? tone : "text-muted-foreground", valueClassName)}>{shown || "Sin capturar"}</p>
       ) : kind === "select" ? (
-        <div className="relative">
         <select
           id={id}
           value={draft ?? value}
           disabled={busy}
           onChange={(event) => { setDraft(event.target.value); void commit(event.target.value); }}
-          className={cn(VALUE, EDITABLE, UNDERLINE, "appearance-none truncate border-0 max-md:!bg-none max-md:!pr-6 bg-transparent", value ? tone : "text-muted-foreground", valueClassName)}
+          className={cn(VALUE, EDITABLE, UNDERLINE, "appearance-none truncate border-0 max-md:!bg-none max-md:!pr-0 bg-transparent", value ? tone : "text-muted-foreground", valueClassName)}
         >
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
-        <Pencil className="pointer-events-none absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 text-text-3 md:hidden" aria-hidden />
-        </div>
       ) : draft === null ? (
         <button
           id={id}
           type="button"
           aria-label={`${label}: ${shown || "sin capturar"}. Editar`}
           onClick={() => { setError(""); setDraft(value); }}
-          className={cn(VALUE, EDITABLE, "flex items-center gap-2", shown ? tone : "text-muted-foreground", valueClassName)}
+          className={cn(VALUE, EDITABLE, "flex items-center", shown ? tone : "text-muted-foreground", valueClassName)}
         >
           <span className={cn("min-w-0 whitespace-pre-wrap break-words", UNDERLINE)}>{shown || "Sin capturar"}</span>
-          <Pencil className="ml-auto h-4 w-4 shrink-0 text-text-3" aria-hidden />
         </button>
       ) : kind === "money" ? (
         <NumberInput {...control} min={0} allowText={allowText} maxLength={limit} value={draft} onValueChange={setDraft} />

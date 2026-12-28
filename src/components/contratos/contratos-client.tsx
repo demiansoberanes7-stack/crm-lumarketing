@@ -555,7 +555,11 @@ export function ContratosClient({ organizationId, canManageTemplates }: { organi
                   icon={FileSignature}
                   label={`Abrir ${contrato.title}`}
                   title={contrato.campos.COMPRADOR || contrato.title}
-                  sub={[NOMBRE_PLANTILLA[contrato.template] ?? nombreDePlantilla(contrato.template, propias), contrato.campos.INMUEBLE, new Date(contrato.createdAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · ")}
+                  fields={[
+                    { label: "Tipo", value: NOMBRE_PLANTILLA[contrato.template] ?? nombreDePlantilla(contrato.template, propias) },
+                    contrato.campos.INMUEBLE && { label: "Inmueble", value: contrato.campos.INMUEBLE },
+                    { label: "Creado", value: new Date(contrato.createdAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) },
+                  ]}
                   pills={faltan > 0 ? <Pill tone="warning">{faltan === 1 ? "Falta 1 dato" : `Faltan ${faltan} datos`}</Pill> : <Pill tone="success">Completo</Pill>}
                   value={monto ? formatMoneyCents(monto, "MXN") : undefined}
                   onOpen={() => cargar(contrato)}

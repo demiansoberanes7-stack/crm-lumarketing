@@ -40,7 +40,8 @@ function stopsIn(scope: HTMLElement): HTMLElement[] {
     (element) =>
       element.getClientRects().length > 0 &&
       !element.matches(":disabled, [readonly]") &&
-      !element.closest("[data-no-guide]")
+      // Plegados en «Más opciones»: tienen medidas, pero no se pueden enfocar.
+      !element.closest("[data-no-guide], details:not([open])")
   );
 }
 

@@ -180,7 +180,7 @@ try {
   await page.goto("/hojas");
   await page.getByRole("button", { name: /^Plan estratégico/ }).tap();
   await page.waitForURL(/\/hojas\/.+/);
-  await header("/hojas", /Buscar por nombre/, "Crear hoja");
+  await header("/hojas", /Buscar por nombre/, "Crear hoja", false);
   await page.locator("[data-hojas-list]").getByText("Plan estratégico").waitFor();
   check("las plantillas están debajo", await page.getByRole("heading", { name: "Empieza con una plantilla" }).isVisible());
   await page.getByRole("button", { name: "Opciones de Plan estratégico" }).tap();
@@ -196,7 +196,7 @@ try {
   await page.getByRole("button", { name: "Sucursales", exact: true }).tap();
   await page.locator("[data-branch-list]").waitFor();
 
-  await header("/balance", /Buscar pago/, "Registrar pago");
+  await header("/balance", /Buscar pago/, "Registrar");
   await page.locator("[data-movements]").getByText("Luz de la oficina").waitFor();
   check("Contabilidad enseña el neto y los movimientos", (await page.locator("[data-net-card]").innerText()).includes("1,450.00"));
   await shot("contabilidad");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { DataFields } from "@/components/ui/data-fields";
 import { Upload, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { parseCsv } from "@/lib/csv";
@@ -143,10 +144,11 @@ export function ImportInventoryDialog({
 
             {result && (
               <div className="rounded-md border bg-subtle p-3 text-sm">
-                <p>
-                  <strong>{result.created}</strong> creados · <strong>{result.updated}</strong> actualizados ·{" "}
-                  <strong>{result.skipped}</strong> omitidos
-                </p>
+                <DataFields columns={3} items={[
+                  { label: "Creados", value: result.created },
+                  { label: "Actualizados", value: result.updated },
+                  { label: "Omitidos", value: result.skipped },
+                ]} />
                 {result.errors.length > 0 && (
                   <ul className="mt-2 space-y-0.5 text-xs text-destructive">
                     {result.errors.slice(0, 8).map((e, i) => (

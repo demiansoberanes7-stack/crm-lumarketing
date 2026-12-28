@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DataFields } from "@/components/ui/data-fields";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, X } from "lucide-react";
 import { LoadError } from "@/components/load-error";
@@ -55,7 +56,15 @@ export function ReportClient({ initial }: { initial: Period }) {
               <ul className="mt-2 divide-y rounded-lg border bg-card">{report.origins.map((item) => (
                 <li key={item.name} data-origin={item.name} className="p-3 text-sm">
                   <p className="flex justify-between gap-3 font-semibold"><span className="min-w-0 break-words">{item.name}</span><span className="shrink-0 tabular-nums">{money(item.incomeCents)}</span></p>
-                  <p className="text-text-2">{item.prospects} {item.prospects === 1 ? "prospecto" : "prospectos"} · {item.clients} {item.clients === 1 ? "cliente pagó" : "clientes pagaron"}{item.spendCents !== null && <> · invertiste {money(item.spendCents)} · {money(item.costPerProspectCents)} por prospecto{item.returnPercent !== null && <> · {item.returnPercent < 0 ? `perdiste ${-item.returnPercent}%` : `ganaste ${item.returnPercent}%`}</>}</>}</p>
+                  <DataFields className="mt-1.5" columns={5} items={[
+                    { label: "Prospectos", value: item.prospects },
+                    { label: "Clientes que pagaron", value: item.clients },
+                    item.spendCents !== null && { label: "Invertiste", value: money(item.spendCents) },
+                    item.spendCents !== null && { label: "Costo por prospecto", value: money(item.costPerProspectCents) },
+                    item.spendCents !== null && item.returnPercent !== null && (item.returnPercent < 0
+                      ? { label: "Perdiste", value: `${-item.returnPercent}%`, tone: "text-danger-text" }
+                      : { label: "Ganaste", value: `${item.returnPercent}%`, tone: "text-success-text" }),
+                  ]} />
                 </li>
               ))}</ul>
             )}
@@ -64,7 +73,14 @@ export function ReportClient({ initial }: { initial: Period }) {
           {report.advisors.length > 0 && <section aria-labelledby="asesores">
             <h2 id="asesores" className="font-bold">Por asesor</h2>
             <ul className="mt-2 divide-y rounded-lg border bg-card">{report.advisors.map((item, index) => (
-              <li key={`${item.name}-${index}`} className="flex justify-between gap-3 p-3 text-sm"><span className="min-w-0"><strong className="block break-words font-semibold">{item.name}</strong><span className="text-text-2">{item.prospects} {item.prospects === 1 ? "prospecto" : "prospectos"} · {item.won} {item.won === 1 ? "venta" : "ventas"}</span></span><span className="shrink-0 font-semibold tabular-nums">{money(item.incomeCents)}</span></li>
+              <li key={`${item.name}-${index}`} className="p-3 text-sm">
+                <strong className="block break-words font-semibold">{item.name}</strong>
+                <DataFields className="mt-1.5" columns={3} items={[
+                  { label: "Prospectos", value: item.prospects },
+                  { label: "Ventas", value: item.won },
+                  { label: "Ingresos", value: money(item.incomeCents) },
+                ]} />
+              </li>
             ))}</ul>
           </section>}
           <Schedule config={data.config} accounts={data.accounts} period={period} onSaved={(config) => setData({ ...data, config })} />

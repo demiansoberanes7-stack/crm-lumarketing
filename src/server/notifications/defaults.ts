@@ -66,7 +66,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   { type: "task.assigned", name: "Te asignaron una tarea", recipients: RESPONSIBLE, cooldownMinutes: 0 },
   { type: "task.overdue", name: "Tarea vencida", recipients: RESPONSIBLE },
   { type: "project.created", name: "Proyecto nuevo", recipients: RESPONSIBLE },
-  { type: "booking.created", name: "Cita nueva", recipients: RESPONSIBLE, cooldownMinutes: 0 },
+  { type: "booking.created", name: "Cita nueva", recipients: BOTH, cooldownMinutes: 0 },
   { type: "booking.updated", name: "Cita modificada", recipients: RESPONSIBLE, cooldownMinutes: 5 },
   { type: "automation.failed", name: "Automatización con fallos", recipients: ADMINS, cooldownMinutes: 60 },
   { type: "ai.failed", name: "La IA no pudo responder", recipients: ADMINS, cooldownMinutes: 60 },
