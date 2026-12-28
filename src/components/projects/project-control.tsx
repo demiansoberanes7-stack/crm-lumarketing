@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DataFields } from "@/components/ui/data-fields";
 import { Copy, ExternalLink, Lock, Play, Square, Star, Trash2 } from "lucide-react";
@@ -11,21 +10,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { confirmAction } from "@/components/ui/confirm";
-import { InlineField } from "@/components/ui/inline-field";
 import { Input } from "@/components/ui/input";
 import { DELIVERY_STATUS, hoursLabel, SURVEY_QUESTIONS, tasksProgress, type ControlAction, type DeliveryStatus } from "@/lib/project-control";
 import { cn } from "@/lib/utils";
-import { ProjectRegister } from "./project-register";
+import { MoneyCard, type Finance } from "./project-money";
+import { MoneyRegister, ProjectRegister } from "./project-register";
 import { ProjectShare, type ProjectShareData } from "./project-share";
 
 type Entry = { id: string; taskId: string | null; userId: string; name: string | null; minutes: number; startedAt: string; note: string | null };
-type Finance = {
-  agreedCents: number; collectedCents: number; expenseCents: number; laborCents: number; costCents: number; profitCents: number; marginPercent: number | null;
-  budgetCents: number | null; availableCents: number | null; hourlyCostCents: number | null; budgetMinutes: number | null; minutes: number; foreignQuotes: number; balanceCents: number;
-  incomes: { id: string; description: string; method: string; amountCents: number; at: string; own: boolean }[];
-  openCharges: { id: string; concept: string; pendingCents: number }[];
-  expenses: { id: string; description: string; kind: string; amountCents: number; at: string }[];
-};
 type Control = {
   manager: boolean; userId: string; share: ProjectShareData;
   subtasks: { id: string; taskId: string; title: string; done: boolean }[];
@@ -39,8 +31,6 @@ type Control = {
 type Value = { control: Control | null; tasks: Task[]; busy: boolean; error: string; run: (action: ControlAction) => Promise<boolean>; projectId: string; refresh: () => void };
 
 const Context = createContext<Value | null>(null);
-const pesos = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const toCents = (text: string) => (text.trim() === "" ? null : Math.round(Number(text) * 100));
 const day = (value: string) => new Date(value).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
 const selectClass = "h-11 w-full rounded-md border bg-background px-2 text-base md:h-9 md:text-sm";
 
@@ -138,7 +128,7 @@ export function TaskControl({ task }: { task: Task }) {
 export function ProjectControlCards() {
   const context = useContext(Context);
   if (!context?.control) return null;
-  return <>{context.error && <p role="alert" className="text-sm font-medium text-danger-text">{context.error}</p>}<ProjectRegister {...context} control={context.control} /><TimeCard {...context} control={context.control} />{context.control.finance && <MoneyCard {...context} control={context.control} finance={context.control.finance} />}<DeliveryCard {...context} control={context.control} /></>;
+  return <>{context.error && <p role="alert" className="text-sm font-medium text-danger-text">{context.error}</p>}<ProjectRegister {...context} control={context.control} /><TimeCard {...context} control={context.control} />{context.control.finance && <MoneyCard {...context} finance={context.control.finance} action={<MoneyRegister {...context} control={context.control} />} />}<DeliveryCard {...context} control={context.control} /></>;
 }
 type CardProps = Value & { control: Control };
 
@@ -182,54 +172,6 @@ function TimeCard({ control, tasks, busy, run, projectId }: CardProps) {
             ))}</ul>
           </details>
         )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function MoneyCard({ finance, busy, run }: CardProps & { finance: Finance }) {
-  const setBudget = async (change: Partial<{ amountCents: number | null; minutes: number | null; hourlyCostCents: number | null }>) => {
-    if (!(await run({ action: "budget.set", amountCents: finance.budgetCents, minutes: finance.budgetMinutes, hourlyCostCents: finance.hourlyCostCents, ...change }))) throw new Error("No se guardó. Revisa la cantidad.");
-  };
-  const rows: [string, number, string?][] = [
-    ["Ingresos", finance.collectedCents, "text-success-text"], ["Egresos", finance.expenseCents, "text-danger-text"], ["Saldo", finance.balanceCents, finance.balanceCents < 0 ? "font-bold text-danger-text" : "font-bold"],
-  ];
-  const plan: [string, number, string?][] = [
-    ["Acordado con el cliente", finance.agreedCents], ["Mano de obra (horas)", finance.laborCents], ["Utilidad", finance.profitCents, finance.profitCents < 0 ? "font-bold text-danger-text" : "font-bold text-success-text"],
-  ];
-  const movements = [
-    ...finance.incomes.map((item) => ({ ...item, income: true, note: item.method })),
-    ...finance.expenses.map((item) => ({ ...item, income: false, own: true, note: item.kind })),
-  ].sort((a, b) => b.at.localeCompare(a.at));
-  const table = (items: typeof rows) => <dl className="divide-y rounded-md bg-subtle px-3">{items.map(([label, cents, tone]) => <div key={label} className="flex justify-between gap-3 py-2"><dt className="min-w-0">{label}</dt><dd className={cn("shrink-0 tabular-nums", tone)}>{pesos(cents)}</dd></div>)}</dl>;
-  async function remove(item: (typeof movements)[number]) {
-    if (await confirmAction({ title: `¿Eliminar «${item.description}»?`, description: "También se quita del balance general.", confirmLabel: "Eliminar", tone: "danger" })) await run({ action: item.income ? "income.remove" : "expense.remove", id: item.id });
-  }
-  return (
-    <Card data-project-money>
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
-        <div><CardTitle className="text-sm">Dinero del proyecto</CardTitle><p className="mt-1 text-xs text-text-2">Solo lo ve administración{finance.marginPercent !== null && ` · margen ${finance.marginPercent}%`}</p></div>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {table(rows)}
-        <p className="text-xs text-text-2">Lo que registras aquí también suma en el <Link href="/balance" className="font-semibold underline">balance general</Link>.</p>
-        {movements.length > 0
-          ? <details open><summary className="flex min-h-11 cursor-pointer items-center font-semibold md:min-h-8">Ingresos y egresos ({movements.length})</summary><ul className="divide-y">{movements.map((item) => (
-            <li key={item.id} className="flex items-center gap-2 py-2">
-              <span className="min-w-0 flex-1"><span className="flex justify-between gap-3 font-semibold"><span className="min-w-0 break-words">{item.description}</span><span className={cn("shrink-0 tabular-nums", item.income ? "text-success-text" : "text-danger-text")}>{item.income ? "+" : "-"}{pesos(item.amountCents)}</span></span><DataFields layout="lines" className="mt-0.5" items={[{ label: item.income ? "Ingreso" : "Egreso", value: item.note }, { label: "Día", value: day(item.at) }]} /></span>
-              {item.own && <Button size="icon" variant="ghost" className="h-11 w-11 shrink-0 md:h-8 md:w-8" disabled={busy} aria-label={`Eliminar ${item.description}`} onClick={() => void remove(item)}><Trash2 className="h-4 w-4" /></Button>}
-            </li>
-          ))}</ul></details>
-          : <p className="text-xs text-text-2">Aún no hay movimientos. Toca «Registrar» para agregar un ingreso o un egreso.</p>}
-        {table(plan)}
-        {finance.agreedCents === 0 && <p className="text-xs text-text-2">Lo acordado sale de las cotizaciones aceptadas y vinculadas a este proyecto. Aún no hay ninguna.</p>}
-        {finance.foreignQuotes > 0 && <p className="text-xs text-warning-text">No se suman {finance.foreignQuotes} cotizaciones en otra moneda.</p>}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <InlineField label="Presupuesto de gasto" kind="money" value={finance.budgetCents === null ? "" : (finance.budgetCents / 100).toFixed(2)} display={finance.budgetCents === null ? null : pesos(finance.budgetCents)} placeholder="Sin definir" onSave={(value) => setBudget({ amountCents: toCents(value) })} />
-          <InlineField label="Horas presupuestadas" value={finance.budgetMinutes === null ? "" : String(finance.budgetMinutes / 60)} placeholder="Sin definir" onSave={async (value) => { const hours = value.trim() ? Number(value) : null; if (hours !== null && !(hours >= 0)) throw new Error("Escribe las horas con número."); await setBudget({ minutes: hours === null ? null : Math.round(hours * 60) }); }} />
-          <InlineField label="Costo por hora" kind="money" value={finance.hourlyCostCents === null ? "" : (finance.hourlyCostCents / 100).toFixed(2)} display={finance.hourlyCostCents === null ? null : pesos(finance.hourlyCostCents)} placeholder="Sin definir" onSave={(value) => setBudget({ hourlyCostCents: toCents(value) })} />
-        </div>
-        {finance.availableCents !== null && <p className={cn("font-semibold", finance.availableCents < 0 ? "text-danger-text" : "text-success-text")}>{finance.availableCents < 0 ? `Se pasó del presupuesto por ${pesos(-finance.availableCents)}` : `Quedan ${pesos(finance.availableCents)} del presupuesto`}</p>}
       </CardContent>
     </Card>
   );

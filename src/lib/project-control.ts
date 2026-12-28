@@ -10,7 +10,8 @@ export const SURVEY_QUESTIONS = [
   { key: "communication", label: "Comunicación" },
   { key: "overall", label: "Satisfacción general" },
 ] as const;
-export const EXPENSE_KINDS = ["Materiales", "Mano de obra", "Servicios externos", "Viáticos", "Gastos adicionales", "Otros costos"] as const;
+/** Conceptos de gasto sugeridos. Se puede escribir cualquier otro: es la misma «Categoría» del balance general. */
+export const EXPENSE_KINDS = ["Insumos", "Viáticos", "Membresías", "Materiales", "Mano de obra", "Servicios", "Publicidad"] as const;
 
 export const INCOME_METHODS = ["Transferencia", "Efectivo", "Tarjeta", "Depósito"] as const;
 
@@ -30,7 +31,7 @@ export const controlActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("time.add"), taskId: id.nullable(), minutes: z.number().int().min(1).max(MAX_ENTRY_MINUTES), date: z.string().datetime(), note: z.string().trim().max(255).optional() }).strict(),
   z.object({ action: z.literal("time.remove"), id }).strict(),
   z.object({ action: z.literal("budget.set"), amountCents: cents.nullable(), minutes: z.number().int().min(0).max(10_000_000).nullable(), hourlyCostCents: cents.nullable() }).strict(),
-  z.object({ action: z.literal("expense.add"), description: z.string().trim().min(1).max(120), kind: z.enum(EXPENSE_KINDS), amountCents: cents.min(1), date: z.string().datetime().optional() }).strict(),
+  z.object({ action: z.literal("expense.add"), description: z.string().trim().min(1).max(120), kind: z.string().trim().min(1).max(40), amountCents: cents.min(1), date: z.string().datetime().optional() }).strict(),
   z.object({ action: z.literal("expense.remove"), id }).strict(),
   z.object({ action: z.literal("income.add"), description: z.string().trim().min(1).max(120), method: z.enum(INCOME_METHODS), amountCents: cents.min(1), date: z.string().datetime().optional(), chargeId: id.nullable() }).strict(),
   z.object({ action: z.literal("income.remove"), id }).strict(),
@@ -83,6 +84,26 @@ export function tasksProgress(tasks: { id: string; estado: string }[], subtasks:
     return total + (own.length ? own.filter((item) => item.done).length / own.length : 0);
   }, 0);
   return Math.round((sum / tasks.length) * 100);
+}
+
+const plain = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** «viaticos» y «Viáticos» son el mismo concepto: gana como ya estaba escrito. */
+export function matchConcept(text: string, known: readonly string[]): string {
+  return [...EXPENSE_KINDS, ...known].find((item) => plain(item) === plain(text)) ?? text.replace(/\s+/g, " ").trim();
+}
+
+/** Los egresos juntos por concepto, del que más ha costado al que menos. */
+export function expensesByConcept<T extends { kind: string; amountCents: number }>(expenses: T[]): { concept: string; amountCents: number; items: T[] }[] {
+  const groups = new Map<string, { concept: string; amountCents: number; items: T[] }>();
+  for (const item of expenses) {
+    const key = plain(item.kind);
+    const group = groups.get(key) ?? { concept: matchConcept(item.kind, []), amountCents: 0, items: [] };
+    group.amountCents += Number(item.amountCents);
+    group.items.push(item);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.amountCents - a.amountCents);
 }
 
 export function projectFinance(input: { agreedCents: number; collectedCents: number; expenseCents: number; minutes: number; hourlyCostCents: number | null; budgetCents: number | null }) {

@@ -631,6 +631,8 @@ async function persistOutbound(input: {
   media?: typeof schema.mediaAsset.$inferSelect | null;
   /** Pre-generated ID for idempotent sends (Instagram/Zernio). */
   preGeneratedId?: string;
+  /** Solo para el aviso en vivo; al recargar lo dice `broadcast_recipient`. */
+  scheduled?: boolean;
 }): Promise<string> {
   const db = getDb();
   const msgId = input.preGeneratedId ?? newId("message");
@@ -666,7 +668,7 @@ async function persistOutbound(input: {
     type: "message.new",
     data: {
       conversationId: input.conversationId,
-      message: serializeMessage(message, input.media ?? null),
+      message: serializeMessage(message, input.media ?? null, null, input.scheduled),
     },
   });
 
@@ -693,6 +695,8 @@ export async function sendText(input: {
    * fuera de una respuesta humana.
    */
   humanAgentTagAllowed?: boolean;
+  /** El chat lo marca como «Programado». */
+  scheduled?: boolean;
 }): Promise<SendResult> {
   const target = await prepareSend(input.conversationId, input.organizationId);
   const { credentials } = target;
@@ -755,6 +759,7 @@ export async function sendText(input: {
     aiGenerated: input.aiGenerated,
     origin: input.aiGenerated ? "ai" : "operator",
     preGeneratedId: preGenId,
+    scheduled: input.scheduled,
   });
 
   return { messageId };
@@ -780,6 +785,8 @@ export async function sendTemplate(input: {
   /** Cuerpo aprobado, solo para guardar el texto legible en la bandeja. */
   templateBody?: string | null;
   aiGenerated?: boolean;
+  /** El chat lo marca como «Programado». */
+  scheduled?: boolean;
 }): Promise<SendResult> {
   const target = await prepareSend(input.conversationId, input.organizationId, {
     skipWhatsappWindow: true,
@@ -869,6 +876,7 @@ export async function sendTemplate(input: {
     aiGenerated: input.aiGenerated,
     origin: input.aiGenerated ? "ai" : "operator",
     preGeneratedId: preGenId,
+    scheduled: input.scheduled,
   });
 
   return { messageId };
